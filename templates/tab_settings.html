@@ -1,0 +1,46 @@
+<div id="settings" class="section {% if active_tab == 'settings' %}active{% endif %}">
+    <!-- Профиль пользователя -->
+    <div class="card">
+        <h3>👤 Мой профиль</h3>
+        <form action="/profile/update" method="post">
+            <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">Ваше имя в семье:</div>
+            <input type="text" name="display_name" value="{{ user.display_name }}" required>
+            <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">Новый пароль (минимум 8 симв., заглавная, строчная и цифра):</div>
+            <input type="password" name="new_password" placeholder="Оставьте пустым, если не меняете">
+            <button type="submit">Сохранить профиль</button>
+        </form>
+    </div>
+
+    <!-- Семья и ввод кода приглашения -->
+    <div class="card">
+        <h3>🏠 Семья: {{ family.name }}</h3>
+        <div style="background: #f8fafc; padding: 12px; border-radius: 14px; margin-bottom: 12px; font-size: 14px;">
+            Код вашей семьи для приглашения близких: <b style="font-size: 16px; color: var(--primary);">{{ family.invite_code }}</b>
+        </div>
+        <form action="/profile/join_family" method="post">
+            <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">Хотите присоединиться к другой семье? Введите её код:</div>
+            <div class="row" style="margin-bottom: 0;">
+                <input type="text" name="invite_code" placeholder="Код семьи (напр. A1B2C3)" style="margin: 0; text-transform: uppercase;" required>
+                <button type="submit" class="secondary small" style="height: 48px; white-space: nowrap;">Вступить</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Видимость разделов для участников семьи -->
+    <div class="card">
+        <h3>⚙️ Доступ к разделам</h3>
+        {% for m in members %}
+        <form action="/settings/modules" method="post" style="border: 1px solid var(--border); border-radius: 16px; padding: 12px; margin-bottom: 12px;">
+            <input type="hidden" name="target_user_id" value="{{ m.id }}">
+            <div style="font-weight: 700; margin-bottom: 6px;">👤 {{ m.display_name }}</div>
+            <label class="switch-row"><span>💰 Бюджет и кубышки</span><input type="checkbox" name="show_budget" {% if m.show_budget %}checked{% endif %}></label>
+            <label class="switch-row"><span>🛒 Покупки и рецепты</span><input type="checkbox" name="show_shopping" {% if m.show_shopping %}checked{% endif %}></label>
+            <label class="switch-row"><span>📅 Дела и календарь</span><input type="checkbox" name="show_tasks" {% if m.show_tasks %}checked{% endif %}></label>
+            <label class="switch-row"><span>🚗 Авто</span><input type="checkbox" name="show_auto" {% if m.show_auto %}checked{% endif %}></label>
+            <label class="switch-row"><span>🇬🇧 Английский язык</span><input type="checkbox" name="show_english" {% if m.show_english %}checked{% endif %}></label>
+            <label class="switch-row"><span>💬 Семейный чат</span><input type="checkbox" name="show_chat" {% if m.show_chat %}checked{% endif %}></label>
+            <button type="submit" class="small" style="margin-top: 10px; width: 100%;">Сохранить права</button>
+        </form>
+        {% endfor %}
+    </div>
+</div>

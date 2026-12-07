@@ -1,0 +1,389 @@
+<!-- ШТОРКИ МОДУЛЯ 1 -->
+<div id="sheet-tx" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-tx')">
+    <div class="sheet">
+        <div class="row" style="margin-bottom: 12px;"><h3 id="tx-modal-title" style="margin: 0;">Запись</h3><button class="secondary small" onclick="closeSheet('sheet-tx')">✕</button></div>
+        <form action="/transaction/add" method="post">
+            <input type="hidden" name="t_type" id="tx-type-input" value="expense">
+            <input type="hidden" name="target_period" value="{{ active_period_label if is_editing_archive else '' }}">
+            <input type="number" step="0.01" name="amount" placeholder="Сумма ₽" style="font-size: 22px; font-weight: 700; height: 56px;" required>
+            <div class="chips" id="tx-chips"></div>
+            <input type="hidden" name="category" id="tx-category-input" required>
+            <input type="text" name="comment" placeholder="Комментарий">
+            <button type="submit" id="tx-submit-btn">Сохранить</button>
+        </form>
+    </div>
+</div>
+
+<div id="sheet-budget-archive" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-budget-archive')">
+    <div class="sheet">
+        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">📂 Архив месяцев</h3><button class="secondary small" onclick="closeSheet('sheet-budget-archive')">✕</button></div>
+        <a href="/?tab=budget" style="text-decoration: none;">
+            <button type="button" class="secondary" style="margin-bottom: 8px; justify-content: space-between; padding: 0 14px;">
+                <span>🟢 Текущий ({{ family.current_period }})</span><span>→</span>
+            </button>
+        </a>
+        {% for period, data in budget_archive.items() %}
+        <a href="/?tab=budget&edit_period={{ period }}" style="text-decoration: none;">
+            <button type="button" class="secondary" style="margin-bottom: 8px; justify-content: space-between; padding: 0 14px; font-size: 14px;">
+                <span>📁 {{ period }}</span>
+                <span><b>+{{ data.income | money }} / -{{ data.expense | money }} ₽</b></span>
+            </button>
+        </a>
+        {% endfor %}
+    </div>
+</div>
+
+<div id="sheet-categories" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-categories')">
+    <div class="sheet">
+        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">Категории</h3><button class="secondary small" onclick="closeSheet('sheet-categories')">✕</button></div>
+        <form action="/category/add" method="post" style="margin-bottom: 14px;">
+            <div class="grid-2">
+                <select name="t_type" style="margin: 0;"><option value="expense">Расход</option><option value="income">Доход</option></select>
+                <input type="text" name="name" placeholder="Название" style="margin: 0;" required>
+            </div>
+            <button type="submit" style="margin-top: 8px; height: 42px;">+ Добавить</button>
+        </form>
+        {% for c in categories %}
+        <div class="row" style="margin-bottom: 8px;">
+            <form action="/category/edit/{{ c.id }}" method="post" class="row" style="flex: 1; margin: 0;">
+                <input type="text" name="name" value="{{ c.name }}" style="height: 36px; margin: 0;">
+                <button type="submit" class="secondary small">✓</button>
+            </form>
+            <form action="/category/delete/{{ c.id }}" method="post" style="margin: 0;"><button type="submit" class="danger-soft small">🗑</button></form>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<div id="sheet-piggy" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-piggy')">
+    <div class="sheet">
+        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">Новая кубышка</h3><button class="secondary small" onclick="closeSheet('sheet-piggy')">✕</button></div>
+        <form action="/piggy/add" method="post">
+            <input type="text" name="name" placeholder="Название (Одежда, Квартира...)" required>
+            <input type="text" name="sub_tag" placeholder="Для кого / Сезон (Зима — Полина)">
+            <input type="number" step="0.01" name="target_amount" placeholder="Цель ₽" required>
+            <select name="months_to_goal">
+                <option value="1">Купить сразу (1 мес.)</option>
+                <option value="3" selected>Через 3 месяца</option>
+                <option value="6">Через 6 месяцев</option>
+                <option value="12">Через год</option>
+            </select>
+            <label class="switch-row"><span>Видно всей семье?</span><input type="checkbox" name="is_shared" checked></label>
+            {% if members | length > 2 %}
+            <div style="font-size: 12px; color: var(--muted); margin: 6px 0;">Или выберите конкретных участников:</div>
+            {% for m in members %}{% if m.id != user.id %}
+            <label class="switch-row"><span>{{ m.display_name }}</span><input type="checkbox" name="allowed_ids" value="{{ m.id }}"></label>
+            {% endif %}{% endfor %}
+            {% endif %}
+            <button type="submit" style="margin-top: 10px;">Создать</button>
+        </form>
+    </div>
+</div>
+
+<div id="sheet-mandatory" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-mandatory')">
+    <div class="sheet">
+        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">Шаблон платежа</h3><button class="secondary small" onclick="closeSheet('sheet-mandatory')">✕</button></div>
+        <form action="/mandatory/add" method="post">
+            <input type="text" name="title" placeholder="Название (Ипотека, ЖКХ)" required>
+            <input type="number" step="0.01" name="amount" placeholder="Сумма">
+            <label class="switch-row"><span>Запомнить сумму?</span><input type="checkbox" name="remember_amount"></label>
+            <label class="switch-row"><span>Видно всей семье?</span><input type="checkbox" name="is_shared" checked></label>
+            <button type="submit" style="margin-top: 10px;">Сохранить</button>
+        </form>
+    </div>
+</div>
+
+<div id="sheet-stores" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-stores')">
+    <div class="sheet">
+        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">Магазины</h3><button class="secondary small" onclick="closeSheet('sheet-stores')">✕</button></div>
+        <form action="/store/add" method="post" class="row" style="margin-bottom: 12px;">
+            <input type="text" name="name" placeholder="Новый магазин" style="margin: 0;" required>
+            <button type="submit" class="small" style="height: 48px;">+</button>
+        </form>
+        {% for s in stores %}
+        <div class="row" style="padding: 8px 0; border-bottom: 1px solid #f1f5f9;">
+            <span>{{ s.name }}</span>
+            <form action="/store/delete/{{ s.id }}" method="post" style="margin: 0;"><button type="submit" class="danger-soft small">🗑</button></form>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<div id="sheet-base-basket" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-base-basket')">
+    <div class="sheet">
+        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">📦 Базовая корзина</h3><button class="secondary small" onclick="closeSheet('sheet-base-basket')">✕</button></div>
+        <form action="/shopping/add" method="post" style="background: #f8fafc; padding: 12px; border-radius: 14px; margin-bottom: 12px;">
+            <input type="hidden" name="is_base" value="on">
+            <input type="text" name="name" id="base-prod-input" oninput="filterProducts(this.value, 'base-suggestions', 'base-prod-input')" placeholder="Добавить продукт в шаблон..." autocomplete="off" required>
+            <div id="base-suggestions" class="autocomplete-list" style="display: none;"></div>
+            <div class="grid-2">
+                <select name="store_name" style="margin: 0;">
+                    <option value="Любой">🏪 Любой</option>
+                    {% for s in stores %}<option value="{{ s.name }}">{{ s.name }}</option>{% endfor %}
+                </select>
+                <input type="number" step="0.01" name="max_price" placeholder="Не дороже ₽" style="margin: 0;">
+            </div>
+            <button type="submit" style="margin-top: 8px; height: 42px;">+ В базовую корзину</button>
+        </form>
+        {% for b in shopping_base %}
+        <div class="row" style="padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-size: 14px;">
+            <span>{{ b.name }} <small style="color: var(--muted);">({{ b.store_name }})</small></span>
+            <form action="/shopping/delete/{{ b.id }}" method="post" style="margin: 0;"><button type="submit" class="danger-soft small">🗑</button></form>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+<!-- ШТОРКИ РЕЦЕПТОВ -->
+<div id="sheet-recipe" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-recipe')">
+    <div class="sheet">
+        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">Новый рецепт</h3><button class="secondary small" onclick="closeSheet('sheet-recipe')">✕</button></div>
+        <form action="/recipe/add" method="post">
+            <select name="category">
+                <option value="Супы">Супы</option><option value="Салаты">Салаты</option>
+                <option value="Вторые блюда">Вторые блюда</option><option value="Выпечка">Выпечка</option><option value="Торты">Торты</option>
+            </select>
+            <input type="text" name="title" placeholder="Название блюда" required>
+            <textarea name="ingredients" placeholder="Продукты через запятую (Мука, Молоко, Яйца...)" required></textarea>
+            <textarea name="instructions" placeholder="Как готовить"></textarea>
+            <label class="switch-row"><span>Доступно семье?</span><input type="checkbox" name="is_shared" checked></label>
+            <button type="submit">Сохранить рецепт</button>
+        </form>
+    </div>
+</div>
+
+<div id="sheet-recipe-view" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-recipe-view')">
+    <div class="sheet">
+        <div class="row" style="margin-bottom: 12px;"><h3 id="rv-title" style="margin: 0;">Рецепт</h3><button class="secondary small" onclick="closeSheet('sheet-recipe-view')">✕</button></div>
+        <form id="rv-edit-form" method="post">
+            <select name="category" id="rv-cat">
+                <option value="Супы">Супы</option><option value="Салаты">Салаты</option>
+                <option value="Вторые блюда">Вторые блюда</option><option value="Выпечка">Выпечка</option><option value="Торты">Торты</option>
+            </select>
+            <input type="text" name="title" id="rv-name" required>
+            <textarea name="ingredients" id="rv-ing" required></textarea>
+            <textarea name="instructions" id="rv-inst"></textarea>
+            <button type="submit">💾 Сохранить изменения</button>
+        </form>
+    </div>
+</div>
+
+<div id="sheet-recipe-buy" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-recipe-buy')">
+    <div class="sheet">
+        <div class="row" style="margin-bottom: 12px;"><h3 id="rb-title" style="margin: 0;">🛒 Что нужно купить?</h3><button class="secondary small" onclick="closeSheet('sheet-recipe-buy')">✕</button></div>
+        <form action="/recipe/to_cart_selected" method="post">
+            <div id="rb-ingredients-list" style="margin-bottom: 12px;"></div>
+            <button type="submit" class="success">Добавить выбранное в покупки</button>
+        </form>
+    </div>
+</div>
+
+<!-- ШТОРКА СОЗДАНИЯ ОДИНОЧНОЙ ЗАДАЧИ ИЛИ СПИСКА -->
+<div id="sheet-tasklist" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-tasklist')">
+    <div class="sheet">
+        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">➕ Новая задача / Список</h3><button class="secondary small" onclick="closeSheet('sheet-tasklist')">✕</button></div>
+        <form action="/task/create_smart" method="post">
+            <select name="mode" id="task-create-mode" onchange="toggleTaskMode(this.value)">
+                <option value="single">📌 Отдельная задача (без списка)</option>
+                <option value="list">📋 Список из нескольких задач</option>
+            </select>
+            <input type="text" name="title" id="task-main-title" placeholder="Текст задачи" required>
+            
+            <div id="task-list-extra" style="display: none;">
+                <textarea name="tasks_text" placeholder="Пункты списка (каждый с новой строки)&#10;Пункт 1&#10;Пункт 2" style="height: 90px;"></textarea>
+                <div style="font-size: 12px; font-weight: 600; margin: 4px 0;">⏰ Напоминания для списка:</div>
+                <input type="datetime-local" name="rem1" style="height: 42px; margin-bottom: 8px;">
+                <input type="datetime-local" name="rem2" style="height: 42px; margin-bottom: 8px;">
+            </div>
+
+            <label class="switch-row"><span>Видно всей семье?</span><input type="checkbox" name="is_shared" checked></label>
+            {% if members | length > 2 %}
+            <div style="font-size: 12px; color: var(--muted); margin: 6px 0;">Или выберите конкретных участников:</div>
+            {% for m in members %}{% if m.id != user.id %}
+            <label class="switch-row"><span>{{ m.display_name }}</span><input type="checkbox" name="allowed_ids" value="{{ m.id }}"></label>
+            {% endif %}{% endfor %}
+            {% endif %}
+            <button type="submit" style="margin-top: 10px;">Создать</button>
+        </form>
+    </div>
+</div>
+
+<div id="sheet-edit-list" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-edit-list')">
+    <div class="sheet">
+        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">✏️ Редактировать список</h3><button class="secondary small" onclick="closeSheet('sheet-edit-list')">✕</button></div>
+        <form id="el-form" method="post">
+            <input type="text" name="title" id="el-title" required>
+            <input type="datetime-local" name="rem1" id="el-rem1" style="height: 42px; margin-bottom: 8px;">
+            <input type="datetime-local" name="rem2" id="el-rem2" style="height: 42px; margin-bottom: 8px;">
+            <button type="submit">Сохранить</button>
+        </form>
+    </div>
+</div>
+
+<div id="sheet-edit-item" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-edit-item')">
+    <div class="sheet">
+        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">✏️ Изменить задачу</h3><button class="secondary small" onclick="closeSheet('sheet-edit-item')">✕</button></div>
+        <form id="ei-form" method="post">
+            <input type="text" name="title" id="ei-title" required>
+            <button type="submit">Сохранить</button>
+        </form>
+    </div>
+</div>
+<!-- ШТОРКИ КАЛЕНДАРЯ НАПОМИНАНИЙ И ДР -->
+<div id="sheet-cal-rem" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-cal-rem')">
+    <div class="sheet">
+        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">⏰ Новое напоминание</h3><button class="secondary small" onclick="closeSheet('sheet-cal-rem')">✕</button></div>
+        <form action="/cal/add" method="post">
+            <input type="text" name="title" placeholder="Например: Продлить полис ОСАГО" required>
+            <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">Дата и время:</div>
+            <input type="datetime-local" name="remind_at" required>
+            <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">Повторять:</div>
+            <select name="repeat_interval" onchange="document.getElementById('cal-custom-box').style.display = (this.value === 'custom' ? 'block' : 'none');">
+                <option value="once">Разово</option>
+                <option value="daily">Каждый день</option>
+                <option value="weekly">Раз в неделю</option>
+                <option value="monthly">Раз в месяц</option>
+                <option value="3months">Раз в 3 месяца</option>
+                <option value="6months">Раз в 6 месяцев</option>
+                <option value="yearly">Раз в 1 год</option>
+                <option value="custom">Своя следующая дата</option>
+            </select>
+            <div id="cal-custom-box" style="display: none;">
+                <input type="datetime-local" name="custom_next_date">
+            </div>
+            <label class="switch-row"><span>Видно всей семье?</span><input type="checkbox" name="is_shared" checked></label>
+            {% if members | length > 2 %}
+            <div style="font-size: 12px; color: var(--muted); margin: 6px 0;">Или выберите конкретных участников:</div>
+            {% for m in members %}{% if m.id != user.id %}
+            <label class="switch-row"><span>{{ m.display_name }}</span><input type="checkbox" name="allowed_ids" value="{{ m.id }}"></label>
+            {% endif %}{% endfor %}
+            {% endif %}
+            <button type="submit" style="margin-top: 10px;">Сохранить</button>
+        </form>
+    </div>
+</div>
+
+<div id="sheet-edit-cal" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-edit-cal')">
+    <div class="sheet">
+        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">✏️ Изменить напоминание</h3><button class="secondary small" onclick="closeSheet('sheet-edit-cal')">✕</button></div>
+        <form id="ecal-form" method="post">
+            <input type="text" name="title" id="ecal-title" required>
+            <input type="datetime-local" name="remind_at" id="ecal-dt" required>
+            <select name="repeat_interval" id="ecal-rep">
+                <option value="once">Разово</option>
+                <option value="daily">Каждый день</option>
+                <option value="weekly">Раз в неделю</option>
+                <option value="monthly">Раз в месяц</option>
+                <option value="3months">Раз в 3 месяца</option>
+                <option value="6months">Раз в 6 месяцев</option>
+                <option value="yearly">Раз в 1 год</option>
+                <option value="custom">Своя дата</option>
+            </select>
+            <label class="switch-row"><span>Видно всей семье?</span><input type="checkbox" name="is_shared" id="ecal-shared"></label>
+            <button type="submit" style="margin-top: 10px;">Сохранить изменения</button>
+        </form>
+    </div>
+</div>
+
+<div id="sheet-bday" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-bday')">
+    <div class="sheet">
+        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">Добавить День рождения</h3><button class="secondary small" onclick="closeSheet('sheet-bday')">✕</button></div>
+        <form action="/bday/add" method="post">
+            <input type="text" name="person_name" placeholder="Чей день рождения?" required>
+            <input type="date" name="birth_date" required>
+            <input type="text" name="gift_ideas" placeholder="Идеи для подарка">
+            <label class="switch-row"><span>Видно семье?</span><input type="checkbox" name="is_shared" checked></label>
+            <button type="submit">Сохранить</button>
+        </form>
+    </div>
+</div>
+<!-- ШТОРКИ АВТО -->
+<div id="sheet-car-calc" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-car-calc')">
+    <div class="sheet">
+        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">⚙️ Калькулятор бензина и ТО</h3><button class="secondary small" onclick="closeSheet('sheet-car-calc')">✕</button></div>
+        <form action="/car/settings" method="post">
+            <input type="text" name="car_name" value="{{ car.car_name }}" placeholder="Модель авто" required>
+            <div class="grid-2">
+                <div><small>Текущий пробег (км)</small><input type="number" name="current_mileage" value="{{ car.current_mileage }}" required></div>
+                <div><small>Масло меняли на (км)</small><input type="number" name="last_oil_mileage" value="{{ car.last_oil_mileage }}" required></div>
+            </div>
+            <div class="grid-2">
+                <div><small>Интервал масла (км)</small><input type="number" name="oil_interval" value="{{ car.oil_interval }}" required></div>
+                <div><small>Расход (л/100 км)</small><input type="number" step="0.1" name="avg_consumption" value="{{ car.avg_consumption }}" required></div>
+            </div>
+            <div class="grid-2">
+                <div><small>Рабочих дней в мес.</small><input type="number" name="work_days" value="{{ car.work_days }}" required></div>
+                <div><small>Путь туда-обратно (км)</small><input type="number" step="0.5" name="work_dist_roundtrip" value="{{ car.work_dist_roundtrip }}" required></div>
+            </div>
+            <div class="grid-2">
+                <div><small>Выходных дней в мес.</small><input type="number" name="weekend_days" value="{{ car.weekend_days }}" required></div>
+                <div><small>Дела/магазины в день (км)</small><input type="number" step="0.5" name="weekend_dist_per_day" value="{{ car.weekend_dist_per_day }}" required></div>
+            </div>
+            <div class="grid-2">
+                <div><small>Цена бензина (₽/л)</small><input type="number" step="0.01" name="planned_fuel_price" value="{{ car.planned_fuel_price }}" required></div>
+                <div><small>Запас сверху (%)</small><input type="number" step="1" name="buffer_percent" value="{{ car.buffer_percent }}" required></div>
+            </div>
+            <button type="submit">Рассчитать бюджет</button>
+        </form>
+    </div>
+</div>
+
+<div id="sheet-car-fuel" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-car-fuel')">
+    <div class="sheet">
+        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">⛽ Внести заправку</h3><button class="secondary small" onclick="closeSheet('sheet-car-fuel')">✕</button></div>
+        <form action="/car/fuel" method="post">
+            <input type="number" step="0.01" name="amount" placeholder="Сумма по чеку ₽" style="font-size: 20px; font-weight: 700;" required>
+            <input type="number" step="0.01" name="price_per_liter" value="{{ car.planned_fuel_price }}" placeholder="Цена за литр (напр. 74.38)" required>
+            <input type="number" name="new_mileage" placeholder="Текущий пробег (необязательно)">
+            <button type="submit">Записать заправку</button>
+        </form>
+    </div>
+</div>
+
+<div id="sheet-car-maint" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-car-maint')">
+    <div class="sheet">
+        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">🔧 Запчасти / ТО</h3><button class="secondary small" onclick="closeSheet('sheet-car-maint')">✕</button></div>
+        <form action="/car/maintenance" method="post">
+            <select name="action_type">
+                <option value="parts">🛠 Купил запчасти / ремонт (списать из фонда ТО)</option>
+                <option value="oil_change">🛢 Заменил масло (сбросить счетчик + списать)</option>
+            </select>
+            <input type="text" name="title" placeholder="Комментарий (Масло, фильтры...)" required>
+            <input type="number" step="0.01" name="amount" placeholder="Сумма ₽" required>
+            <input type="number" name="new_mileage" placeholder="Пробег сейчас (при замене масла)">
+            <button type="submit">Сохранить</button>
+        </form>
+    </div>
+</div>
+
+<div id="sheet-car-deposit" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-car-deposit')">
+    <div class="sheet">
+        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">💰 Пополнить фонд ТО</h3><button class="secondary small" onclick="closeSheet('sheet-car-deposit')">✕</button></div>
+        <form action="/car/maintenance" method="post">
+            <input type="hidden" name="action_type" value="deposit">
+            <input type="number" step="0.01" name="amount" placeholder="Сумма взноса ₽" style="font-size: 20px; font-weight: 700;" required>
+            <input type="text" name="title" value="Ежемесячный взнос на амортизацию" placeholder="Комментарий" required>
+            <button type="submit" class="success">Внести в фонд ТО</button>
+        </form>
+    </div>
+</div>
+
+<!-- ШТОРКА ИМПОРТА СЛОВ АНГЛИЙСКОГО -->
+<div id="sheet-eng-import" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-eng-import')">
+    <div class="sheet">
+        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">📥 Загрузить свои слова</h3><button class="secondary small" onclick="closeSheet('sheet-eng-import')">✕</button></div>
+        <form action="/english/import" method="post" enctype="multipart/form-data">
+            <div class="grid-2">
+                <select name="level" style="margin: 0;">
+                    <option value="A0">Уровень A0</option><option value="A1">Уровень A1</option>
+                    <option value="A2">Уровень A2</option><option value="B1" selected>Уровень B1</option>
+                    <option value="B2">Уровень B2</option><option value="C1">Уровень C1</option><option value="C2">Уровень C2</option>
+                </select>
+                <input type="number" name="block_num" value="1" min="1" placeholder="Блок №" style="margin: 0;">
+            </div>
+            <textarea name="words_text" placeholder="Вставьте списком (каждое с новой строки):&#10;слово - перевод&#10;или&#10;слово | [en] | [рус] | перевод" style="height: 110px; margin-top: 10px;"></textarea>
+            <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">Или выберите .txt / .csv файл:</div>
+            <input type="file" name="words_file" accept=".txt,.csv" style="padding: 10px;">
+            <button type="submit" class="success">Загрузить в тренажер</button>
+        </form>
+    </div>
+</div>

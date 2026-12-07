@@ -1,0 +1,98 @@
+<div id="shopping" class="section {% if active_tab == 'shopping' %}active{% endif %}">
+    <div class="card">
+        <div class="row" style="margin-bottom: 10px;">
+            <h3 style="margin: 0;">🛒 Добавить в покупки</h3>
+            <button class="secondary small" onclick="openSheet('sheet-stores')">Магазины 🏪</button>
+        </div>
+        <form action="/shopping/add" method="post">
+            <input type="text" name="name" id="prod-search-input" oninput="filterProducts(this.value, 'prod-suggestions', 'prod-search-input')" placeholder="Начните вводить продукт (напр. М -> Мо...)" autocomplete="off" required>
+            <div id="prod-suggestions" class="autocomplete-list" style="display: none;"></div>
+            
+            <div class="grid-2">
+                <select name="store_name" style="margin: 0;">
+                    <option value="Любой">🏪 Любой магазин</option>
+                    {% for s in stores %}<option value="{{ s.name }}">{{ s.name }}</option>{% endfor %}
+                </select>
+                <input type="number" step="0.01" name="max_price" placeholder="Не дороже ₽" style="margin: 0;">
+            </div>
+            <button type="submit" style="margin-top: 10px;">+ В список покупок</button>
+        </form>
+    </div>
+
+    <div class="card" style="padding: 12px 16px;">
+        <div class="row">
+            <div style="font-weight: 700; font-size: 14px;">📦 Базовая корзина ({{ shopping_base | length }})</div>
+            <div class="row" style="gap: 6px;">
+                <form action="/shopping/load_base" method="post" style="margin: 0;">
+                    <button type="submit" class="small" style="height: 32px;">+ На неделю</button>
+                </form>
+                <button type="button" class="secondary small" style="height: 32px;" onclick="openSheet('sheet-base-basket')">Редактировать</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3 style="margin-bottom: 10px;">📝 Список покупок</h3>
+        {% if not shopping_active %}<div style="font-size: 13px; color: var(--muted);">Список пуст. Добавьте продукты или загрузите базовую корзину.</div>{% endif %}
+
+        {% for item in shopping_active %}
+        <div class="row" style="padding: 10px 0; border-bottom: 1px solid #f1f5f9; opacity: {{ '0.45' if item.is_bought else '1' }};">
+            <form action="/shopping/toggle/{{ item.id }}" method="post" style="margin: 0;">
+                <button type="submit" class="small {{ 'success' if item.is_bought else 'secondary' }}" style="width: 36px; padding: 0;">
+                    {{ '✔' if item.is_bought else '○' }}
+                </button>
+            </form>
+            <div style="flex: 1; text-decoration: {{ 'line-through' if item.is_bought else 'none' }};">
+                <div style="font-weight: 600;">{{ item.name }}</div>
+                <div style="font-size: 12px; color: var(--muted);">
+                    🏪 {{ item.store_name }}
+                    {% if item.max_price > 0 %} • до <b>{{ item.max_price | money }} ₽</b>{% endif %}
+                    {% if item.assigned_to %} • 📩 Для: <b>{{ item.assigned_to }}</b>{% endif %}
+                </div>
+            </div>
+            <form action="/shopping/delete/{{ item.id }}" method="post" style="margin: 0;">
+                <button type="submit" class="danger-soft small">✕</button>
+            </form>
+        </div>
+        {% endfor %}
+
+        {% if shopping_active %}
+        <form action="/shopping/send_to" method="post" class="row" style="margin-top: 12px;">
+            <select name="recipient_name" style="margin: 0; height: 42px;">
+                {% for m in members %}<option value="{{ m.display_name }}">Отправить: {{ m.display_name }}</option>{% endfor %}
+            </select>
+            <button type="submit" class="small" style="height: 42px; white-space: nowrap;">📩 Отправить</button>
+        </form>
+        {% endif %}
+    </div>
+
+    <!-- Книга рецептов с кнопками «Купить нужные продукты» и «Редактировать» -->
+    <div class="card">
+        <div class="row" style="margin-bottom: 10px;">
+            <h3 style="margin: 0;">🍳 Книга рецептов</h3>
+            <button class="small" onclick="openSheet('sheet-recipe')">+ Добавить рецепт</button>
+        </div>
+        {% if not recipes_by_cat %}<div style="font-size: 13px; color: var(--muted);">Пока нет рецептов. Нажмите «+ Добавить рецепт».</div>{% endif %}
+
+        {% for cat, r_list in recipes_by_cat.items() %}
+        <details style="border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px;">
+            <summary style="cursor: pointer; font-weight: 700; font-size: 15px;">
+                {{ cat }} <span style="color: var(--muted); font-weight: 400; font-size: 13px;">({{ r_list | length }})</span>
+            </summary>
+            <div style="margin-top: 10px; border-top: 1px solid #f1f5f9; padding-top: 8px;">
+                {% for r in r_list %}
+                <div style="padding: 8px 0; border-bottom: 1px solid #f8fafc;">
+                    <div style="font-weight: 700; font-size: 15px; color: var(--primary); margin-bottom: 6px;" onclick="openRecipeView({{ r.id }})">
+                        📖 {{ r.title }}
+                    </div>
+                    <div class="row" style="justify-content: flex-start; gap: 6px; flex-wrap: wrap;">
+                        <button type="button" class="small" style="height: 30px; font-size: 12px;" onclick="openRecipeBuyModal({{ r.id }})">🛒 Купить нужные продукты</button>
+                        <button type="button" class="secondary small" style="height: 30px; font-size: 12px;" onclick="openRecipeView({{ r.id }})">✏️ Редактировать</button>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </details>
+        {% endfor %}
+    </div>
+</div>

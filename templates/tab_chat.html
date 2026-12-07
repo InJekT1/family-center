@@ -1,0 +1,57 @@
+<div id="chat" class="section {% if active_tab == 'chat' %}active{% endif %}">
+    <div style="display: flex; flex-direction: column; height: calc(100vh - 145px); background: #e5ddd5; border-radius: 20px; overflow: hidden; box-shadow: 0 4px 16px rgba(0,0,0,0.08);">
+        <!-- Шапка чата как в Telegram -->
+        <div style="background: #2563eb; color: #fff; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+            <div style="font-weight: 700; font-size: 15px;">💬 Чат</div>
+            <select onchange="location.href='/?tab=chat&chat_with=' + this.value" style="margin: 0; height: 34px; font-size: 13px; background: rgba(255,255,255,0.2); color: #fff; border: none; border-radius: 10px; width: auto; padding: 0 10px; font-weight: 600;">
+                <option value="0" style="color: #000;" {% if chat_with == 0 %}selected{% endif %}>🏠 Общий чат семьи</option>
+                {% for m in members %}{% if m.id != user.id %}
+                <option value="{{ m.id }}" style="color: #000;" {% if chat_with == m.id %}selected{% endif %}>👤 Лично: {{ m.display_name }}</option>
+                {% endif %}{% endfor %}
+            </select>
+        </div>
+
+        <!-- Лента сообщений на весь экран -->
+        <div id="chat-box" style="flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: linear-gradient(180deg, #dbeafe 0%, #eff6ff 100%);">
+            {% if not chat_messages %}
+                <div style="text-align: center; color: var(--muted); font-size: 13px; margin: auto; background: rgba(255,255,255,0.8); padding: 10px 16px; border-radius: 14px;">
+                    Сообщений пока нет. Напишите первым!
+                </div>
+            {% endif %}
+            {% for msg in chat_messages %}
+            {% set is_me = (msg.sender_id == user.id) %}
+            <div style="align-self: {{ 'flex-end' if is_me else 'flex-start' }}; max-width: 84%; background: {{ '#dcfce7' if is_me else '#ffffff' }}; color: #0f172a; padding: 8px 12px; border-radius: {{ '16px 16px 4px 16px' if is_me else '16px 16px 16px 4px' }}; box-shadow: 0 1px 3px rgba(0,0,0,0.08);">
+                {% if not is_me and chat_with == 0 %}
+                <div style="font-size: 11px; font-weight: 700; color: #2563eb; margin-bottom: 2px;">{{ msg.sender_name }}</div>
+                {% endif %}
+                
+                {% if msg.audio_path %}
+                <div style="display: flex; align-items: center; gap: 6px; margin-top: 2px;">
+                    <audio id="aud-{{ msg.id }}" controls src="{{ msg.audio_path }}" style="height: 34px; max-width: 195px;"></audio>
+                    <button type="button" class="secondary small" style="height: 30px; padding: 0 8px; font-size: 11px; font-weight: 700;" onclick="cycleAudioSpeed('aud-{{ msg.id }}', this)">1x</button>
+                </div>
+                {% else %}
+                <div style="font-size: 15px; line-height: 1.35; word-break: break-word;">{{ msg.text }}</div>
+                {% endif %}
+                
+                <div style="font-size: 10px; color: #64748b; text-align: right; margin-top: 3px;">
+                    {{ msg.created_at.strftime('%H:%M') if msg.created_at else '' }}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Нижняя панель ввода -->
+        <div style="background: #ffffff; padding: 8px 10px; border-top: 1px solid var(--border);">
+            <div id="voice-status" style="font-size: 12px; color: var(--danger); font-weight: 700; margin-bottom: 6px; text-align: center; display: none;">
+                🔴 Идет запись... Нажмите 🎤 чтобы отправить
+            </div>
+            <form action="/chat/send" method="post" class="row" style="margin-bottom: 0; gap: 6px;">
+                <input type="hidden" name="recipient_id" value="{{ chat_with }}">
+                <input type="text" name="text" placeholder="Сообщение..." style="margin: 0; height: 42px; border-radius: 20px;" required>
+                <button type="button" id="voice-rec-btn" class="secondary small" style="height: 42px; width: 42px; border-radius: 50%; padding: 0; font-size: 18px;" onclick="toggleVoiceRecord({{ chat_with }})">🎤</button>
+                <button type="submit" class="small" style="height: 42px; width: 42px; border-radius: 50%; padding: 0; font-size: 16px;">➤</button>
+            </form>
+        </div>
+    </div>
+</div>

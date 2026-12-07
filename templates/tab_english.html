@@ -1,0 +1,154 @@
+<div id="english" class="section {% if active_tab == 'english' %}active{% endif %}">
+    {% set mastered_ns = namespace(count=0, errors=0) %}
+    {% for w in all_words %}
+        {% if w.id in user_prog %}
+            {% if user_prog[w.id].is_mastered %}{% set mastered_ns.count = mastered_ns.count + 1 %}{% endif %}
+            {% if user_prog[w.id].error_count > 0 %}{% set mastered_ns.errors = mastered_ns.errors + 1 %}{% endif %}
+        {% endif %}
+    {% endfor %}
+
+    <!-- Прогресс и главные кнопки -->
+    <div class="hero-card" style="background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);">
+        <div class="row">
+            <div>
+                <div style="font-size: 12px; opacity: 0.85;">Текущий этап</div>
+                <div style="font-size: 24px; font-weight: 800;">Уровень {{ eng_lvl.unlocked_level }} • Блок {{ eng_lvl.unlocked_block }}</div>
+            </div>
+            <div style="text-align: right;">
+                <div style="font-size: 12px; opacity: 0.85;">Выучено слов</div>
+                <div style="font-size: 22px; font-weight: 800;">{{ mastered_ns.count }} / {{ all_words | length }}</div>
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 14px;">
+            <button type="button" onclick="openStudyMode('cards')" style="background: #ffffff; color: #4f46e5; height: 42px; font-size: 12px; padding: 0 4px;">
+                🃏 Учить слова
+            </button>
+            <button type="button" onclick="openStudyMode('match')" style="background: #e0e7ff; color: #3730a3; height: 42px; font-size: 12px; padding: 0 4px;">
+                🧩 Игра: Пары
+            </button>
+            <button type="button" onclick="startQuiz('exam')" style="background: #fde047; color: #1e1b4b; height: 42px; font-size: 12px; padding: 0 4px;">
+                🏆 Тест блока
+            </button>
+        </div>
+
+        <div class="grid-2" style="margin-top: 8px; gap: 6px;">
+            <button type="button" onclick="openSheet('sheet-eng-import')" style="background: rgba(255,255,255,0.18); color: #fff; height: 36px; font-size: 12px;">
+                📥 Загрузить слова
+            </button>
+            <button type="button" onclick="startQuiz('mistakes')" style="background: {{ '#ef4444' if mastered_ns.errors > 0 else 'rgba(255,255,255,0.18)' }}; color: #fff; height: 36px; font-size: 12px;">
+                🩺 Ошибки ({{ mastered_ns.errors }})
+            </button>
+        </div>
+    </div>
+
+    <!-- ОКНО 1: ИЗУЧЕНИЕ СЛОВ (КАРТОЧКИ И ИГРА НАЙДИ ПАРУ С ВЫБОРОМ УРОВНЯ) -->
+    <div id="study-arena" class="card" style="display: none; border: 2px solid #7c3aed;">
+        <div class="row" style="margin-bottom: 10px;">
+            <span id="study-title" style="font-size: 13px; font-weight: 700; color: #7c3aed;">🃏 Карточки слов</span>
+            <button type="button" class="secondary small" style="height: 28px;" onclick="document.getElementById('study-arena').style.display='none'">Закрыть ✕</button>
+        </div>
+
+        <!-- Выбор уровня для карточек и игры Пары -->
+        <select id="study-level-select" onchange="restartCurrentStudy()" style="height: 40px; font-size: 13px; margin-bottom: 10px;">
+            <option value="CURRENT">Текущий этап ({{ eng_lvl.unlocked_level }}, Блок {{ eng_lvl.unlocked_block }})</option>
+            <option value="ALL">Все уровни (A0 – C2)</option>
+            <option value="A0">Уровень A0 (Алфавит и старт)</option>
+            <option value="A1">Уровень A1 (Начальный)</option>
+            <option value="A2">Уровень A2 (Базовый)</option>
+            <option value="B1">Уровень B1 (Средний)</option>
+            <option value="B2">Уровень B2 (Выше среднего)</option>
+            <option value="C1">Уровень C1 (Продвинутый)</option>
+            <option value="C2">Уровень C2 (В совершенстве)</option>
+        </select>
+
+        <!-- Режим Флеш-карточек -->
+        <div id="flashcard-box" style="display: none;">
+            <div id="fc-card" onclick="flipFlashcard()" style="background: #f5f3ff; border: 1.5px solid #c4b5fd; border-radius: 18px; padding: 26px 14px; text-align: center; cursor: pointer; min-height: 170px; display: flex; flex-direction: column; justify-content: center;">
+                <div id="fc-front">
+                    <div id="fc-word" style="font-size: 30px; font-weight: 800; color: #1e1b4b;">word</div>
+                    <div id="fc-en-tr" style="font-size: 16px; color: #4f46e5; font-family: monospace; margin-top: 6px;">[wɜːd]</div>
+                    <div id="fc-ru-tr" style="font-size: 15px; color: #6d28d9; font-weight: 600; margin-top: 2px;">[уёд]</div>
+                    <div style="font-size: 11px; color: var(--muted); margin-top: 12px;">Нажмите на карточку, чтобы увидеть перевод ↻</div>
+                </div>
+                <div id="fc-back" style="display: none;">
+                    <div style="font-size: 12px; color: var(--muted);">Перевод:</div>
+                    <div id="fc-trans" style="font-size: 24px; font-weight: 800; color: #16a34a; margin-top: 6px;">слово</div>
+                </div>
+            </div>
+            <div class="grid-2" style="margin-top: 12px;">
+                <button type="button" class="secondary" onclick="nextFlashcard(false)">🔄 Повторить позже</button>
+                <button type="button" class="success" onclick="nextFlashcard(true)">✔ Запомнил</button>
+            </div>
+        </div>
+
+        <!-- Режим Игры «Найди пару» -->
+        <div id="match-box" style="display: none;">
+            <div class="row" style="margin-bottom: 8px;">
+                <span id="match-mode-hint" style="font-size: 12px; color: var(--muted);">Соедините пары:</span>
+                <span id="match-round-badge" style="font-size: 12px; font-weight: 700; color: #7c3aed;">Раунд 1</span>
+            </div>
+            <div class="grid-2" id="match-grid">
+                <div id="match-left" style="display: grid; gap: 8px;"></div>
+                <div id="match-right" style="display: grid; gap: 8px;"></div>
+            </div>
+            <div id="match-status" style="text-align: center; font-weight: 700; color: var(--success); margin-top: 10px;"></div>
+        </div>
+    </div>
+
+    <!-- ОКНО 2: ТРЕНАЖЕР И СВОБОДНОЕ ПОВТОРЕНИЕ -->
+    <div class="card">
+        <h3>🔄 Тренировка и Свободное повторение</h3>
+        <div class="grid-2" style="margin-bottom: 8px;">
+            <button type="button" class="secondary" style="height: 42px; font-size: 13px;" onclick="startQuiz('block')">🎯 Тренировать блок</button>
+            <button type="button" style="height: 42px; font-size: 13px;" onclick="startQuiz('free')">🔥 Свободный тест</button>
+        </div>
+        <select id="free-level-select" style="margin: 0; height: 42px;">
+            <option value="ALL">Для свободного теста: Все уровни (A0 – C2)</option>
+            <option value="A0">Уровень A0</option><option value="A1">Уровень A1</option>
+            <option value="A2">Уровень A2</option><option value="B1">Уровень B1</option>
+            <option value="B2">Уровень B2</option><option value="C1">Уровень C1</option>
+            <option value="C2">Уровень C2</option>
+        </select>
+    </div>
+
+    <!-- ЗОНА АКТИВНОГО ТЕСТА / РАБОТЫ НАД ОШИБКАМИ -->
+    <div id="quiz-arena" class="card" style="display: none; border: 2px solid var(--primary);">
+        <div class="row" style="margin-bottom: 10px;">
+            <span id="quiz-mode-badge" style="font-size: 12px; font-weight: 700; color: var(--primary);">Тренировка</span>
+            <span id="quiz-counter" style="font-size: 12px; color: var(--muted);">1 / 10</span>
+        </div>
+
+        <div style="text-align: center; padding: 18px 10px; background: #f8fafc; border-radius: 16px; margin-bottom: 14px;">
+            <div id="quiz-hint" style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">Переведите слово</div>
+            <div id="quiz-question" style="font-size: 28px; font-weight: 800; color: var(--text);">word</div>
+            <div id="quiz-sub" style="font-size: 15px; color: var(--primary); font-family: monospace; margin-top: 4px;">[wɜːd] • [уёд]</div>
+        </div>
+
+        <div id="quiz-options" style="display: grid; gap: 8px;"></div>
+
+        <div id="quiz-typing-box" style="display: none;">
+            <input type="text" id="quiz-type-input" placeholder="Введите слово на английском..." autocomplete="off" style="text-align: center; font-size: 18px; font-weight: 600;">
+            <button type="button" onclick="checkTypedAnswer()">Проверить</button>
+        </div>
+
+        <div id="quiz-feedback" style="margin-top: 10px; text-align: center; font-weight: 700; font-size: 15px;"></div>
+    </div>
+
+    <!-- Мини-тексты -->
+    <div class="card">
+        <h3>📖 Мини-тексты из выученных слов</h3>
+        {% if not available_stories %}
+            <div style="font-size: 13px; color: var(--muted);">Изучите слова первого блока A0, чтобы открыть первый рассказ!</div>
+        {% endif %}
+        {% for st in available_stories %}
+        <div style="background: #f8fafc; border-radius: 14px; padding: 12px; margin-bottom: 8px;">
+            <div style="font-size: 16px; font-weight: 700; color: var(--text); margin-bottom: 4px;">{{ st.en }}</div>
+            <details>
+                <summary style="font-size: 12px; color: var(--primary); cursor: pointer;">Показать перевод</summary>
+                <div style="font-size: 13px; color: var(--muted); margin-top: 4px;">{{ st.ru }}</div>
+            </details>
+        </div>
+        {% endfor %}
+    </div>
+</div>
