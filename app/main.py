@@ -2669,12 +2669,19 @@ async def save_push_subscription(request: Request, db: Session = Depends(databas
         and re.fullmatch(r"[A-Za-z0-9_-]{16,128}", auth)
     ):
         existing = db.query(models.PushSubscription).filter(models.PushSubscription.endpoint == endpoint).first()
-        if not existing:
+        if existing:
+            # Браузерная подписка принадлежит текущему аккаунту: при смене
+            # аккаунта на общем устройстве переносим её, не оставляя уведомления
+            # привязанными к предыдущему пользователю.
+            existing.user_id = user.id
+            existing.p256dh = p256dh
+            existing.auth = auth
+        else:
             db.add(models.PushSubscription(
                 user_id=user.id, endpoint=endpoint,
                 p256dh=p256dh, auth=auth
             ))
-            db.commit()
+        db.commit()
     else:
         return {"status": "error", "message": "Недопустимый адрес или ключи push-подписки"}
     return {"status": "ok"}
