@@ -1,0 +1,180 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+os.environ.setdefault("SESSION_SECRET", "route-test-session-secret")
+os.environ.setdefault("VOICE_UPLOAD_DIR", "/tmp/family-center-route-test-voice")
+
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+from starlette.testclient import TestClient
+
+from app import database, models
+from app.main import app, make_session_cookie, VOICE_UPLOAD_DIR
+import app.main as main_module
+
+
+class RouteAuthorizationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.engine = create_engine(
+            "sqlite://",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
+        cls.TestSessionLocal = sessionmaker(
+            autocommit=False, autoflush=False, bind=cls.engine
+        )
+        cls.original_session_local = database.SessionLocal
+        database.SessionLocal = cls.TestSessionLocal
+        app.dependency_overrides[database.get_db] = cls.override_get_db
+        cls.client = TestClient(app)
+
+    @classmethod
+    def tearDownClass(cls):
+        app.dependency_overrides.pop(database.get_db, None)
+        database.SessionLocal = cls.original_session_local
+        cls.engine.dispose()
+
+    @classmethod
+    def override_get_db(cls):
+        db = cls.TestSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    def setUp(self):
+        models.Base.metadata.drop_all(bind=self.engine)
+        models.Base.metadata.create_all(bind=self.engine)
+        with self.TestSessionLocal() as db:
+            family_a = models.Family(name="Family A", invite_code="family-a")
+            family_b = models.Family(name="Family B", invite_code="family-b")
+            db.add_all([family_a, family_b])
+            db.flush()
+            self.family_a_id = family_a.id
+            self.family_b_id = family_b.id
+
+            self.user_a = models.User(
+                username="user-a", display_name="User A",
+                hashed_password="unused", family_id=family_a.id,
+                show_chat=True, show_health=True,
+            )
+            self.user_b = models.User(
+                username="user-b", display_name="User B",
+                hashed_password="unused", family_id=family_a.id,
+                show_chat=True, show_health=True,
+            )
+            self.user_foreign = models.User(
+                username="user-foreign", display_name="Foreign User",
+                hashed_password="unused", family_id=family_b.id,
+                show_chat=True, show_health=True,
+            )
+            db.add_all([self.user_a, self.user_b, self.user_foreign])
+            db.flush()
+            self.user_a_id = self.user_a.id
+            self.user_b_id = self.user_b.id
+            self.user_foreign_id = self.user_foreign.id
+            db.commit()
+
+        self.client.cookies.clear()
+        self.client.cookies.set("user_id", make_session_cookie(self.user_a_id))
+
+    def test_chat_send_rejects_room_from_another_family(self):
+        with self.TestSessionLocal() as db:
+            room = models.ChatRoom(
+                family_id=self.family_b_id, title="Foreign room",
+                chat_type="group", member_ids="",
+            )
+            db.add(room)
+            db.commit()
+            room_id = room.id
+
+        response = self.client.post(
+            "/api/chat/send",
+            data={"room_id": room_id, "text": "Should not be delivered"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json().get("status"), "error")
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.ChatMessage).count(), 0)
+
+    def test_chat_send_allows_family_wide_group_with_empty_members(self):
+        with self.TestSessionLocal() as db:
+            room = models.ChatRoom(
+                family_id=self.family_a_id, title="Family room",
+                chat_type="group", member_ids="",
+            )
+            db.add(room)
+            db.commit()
+            room_id = room.id
+
+        response = self.client.post(
+            "/api/chat/send",
+            data={"room_id": room_id, "text": "Hello family"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json().get("status"), "ok")
+        with self.TestSessionLocal() as db:
+            message = db.query(models.ChatMessage).one()
+            self.assertEqual(message.family_id, self.family_a_id)
+            self.assertEqual(message.sender_id, self.user_a_id)
+            self.assertEqual(message.text, "Hello family")
+
+    def test_voice_send_accepts_family_wide_group_and_stores_private_file(self):
+        with tempfile.TemporaryDirectory() as upload_dir:
+            original_upload_dir = main_module.VOICE_UPLOAD_DIR
+            main_module.VOICE_UPLOAD_DIR = upload_dir
+            try:
+                with self.TestSessionLocal() as db:
+                    room = models.ChatRoom(
+                        family_id=self.family_a_id, title="Family room",
+                        chat_type="group", member_ids="",
+                    )
+                    db.add(room)
+                    db.commit()
+                    room_id = room.id
+
+                response = self.client.post(
+                    "/api/chat/voice",
+                    data={"room_id": str(room_id), "duration": "3", "waveform": "[1,2]"},
+                    files={"audio": ("voice.webm", b"test-audio", "audio/webm")},
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json().get("status"), "ok")
+                with self.TestSessionLocal() as db:
+                    message = db.query(models.ChatMessage).one()
+                    self.assertTrue(message.audio_path.startswith("/media/voice/"))
+                    filename = Path(message.audio_path).name
+                    self.assertTrue((Path(upload_dir) / filename).is_file())
+            finally:
+                main_module.VOICE_UPLOAD_DIR = original_upload_dir
+
+    def test_checkup_cannot_be_completed_for_member_of_another_family(self):
+        response = self.client.post(
+            "/health/checkup/done",
+            data={"member_id": self.user_foreign_id, "checkup_code": "TEST-001"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.CheckupHistory).count(), 0)
+
+    def test_checkup_can_be_completed_for_member_of_same_family(self):
+        response = self.client.post(
+            "/health/checkup/done",
+            data={"member_id": self.user_b_id, "checkup_code": "TEST-002"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            record = db.query(models.CheckupHistory).one()
+            self.assertEqual(record.family_id, self.family_a_id)
+            self.assertEqual(record.member_id, self.user_b_id)
+            self.assertEqual(record.checkup_code, "TEST-002")
+
+
+if __name__ == "__main__":
+    unittest.main()
