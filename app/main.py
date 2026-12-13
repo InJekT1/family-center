@@ -2322,7 +2322,11 @@ async def forward_list_to_spouse(msg_id: int, request: Request, target_user_id: 
     if not user:
         return RedirectResponse(url="/", status_code=303)
     orig = db.query(models.ChatMessage).filter(models.ChatMessage.id == msg_id, models.ChatMessage.family_id == user.family_id).first()
-    if user and orig and target_user_id > 0:
+    target_user = db.query(models.User).filter(
+        models.User.id == target_user_id,
+        models.User.family_id == user.family_id
+    ).first() if user and target_user_id > 0 else None
+    if user and orig and target_user:
         target_assistant = db.query(models.ChatRoom).filter(
             models.ChatRoom.family_id == user.family_id,
             models.ChatRoom.chat_type == "assistant",
