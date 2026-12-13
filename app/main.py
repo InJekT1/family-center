@@ -136,6 +136,18 @@ MONTHS_RU_NOM = {
     "09": "сентябрь", "10": "октябрь", "11": "ноябрь", "12": "декабрь"
 }
 
+def normalize_expiry_date(value):
+    raw = str(value or "").strip()
+    if not raw:
+        return ""
+    if re.fullmatch(r"(0[1-9]|1[0-2])[./](19|20)\d{2}", raw):
+        month, year = re.split(r"[./]", raw)
+        return f"{year}-{month}"
+    if re.fullmatch(r"(19|20)\d{2}-(0[1-9]|1[0-2])", raw):
+        return raw
+    return ""
+
+
 def format_expiry_ru(value):
     s = str(value or "").strip()
     if len(s) >= 7 and s[4] == "-":
@@ -1198,7 +1210,7 @@ def edit_task_list(list_id: int, request: Request, title: str = Form(...), rem1:
     if not user:
         return RedirectResponse(url="/", status_code=303)
     tl = db.query(models.TaskList).filter(models.TaskList.id == list_id, models.TaskList.family_id == user.family_id).first()
-    if tl and title.strip():
+    if tl and can_user_see(tl, user.id) and title.strip():
         tl.title = title.strip()
         tl.reminders_json = json.dumps([r for r in [rem1, rem2] if r and r.strip()])
         db.commit()
@@ -1208,8 +1220,12 @@ def edit_task_list(list_id: int, request: Request, title: str = Form(...), rem1:
 def add_task_item(list_id: int, request: Request, title: str = Form(...), time_slot: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if user and title.strip():
-        db.add(models.TaskItem(list_id=list_id, family_id=user.family_id, owner_id=user.id, title=title.strip(), time_slot=time_slot.strip()))
-        db.commit()
+        task_list = db.query(models.TaskList).filter(
+            models.TaskList.id == list_id, models.TaskList.family_id == user.family_id
+        ).first()
+        if task_list and can_user_see(task_list, user.id):
+            db.add(models.TaskItem(list_id=list_id, family_id=user.family_id, owner_id=user.id, title=title.strip(), time_slot=time_slot.strip()))
+            db.commit()
     return RedirectResponse(url="/?tab=tasks", status_code=303)
 
 @app.post("/taskitem/edit/{item_id}")
@@ -1218,7 +1234,7 @@ def edit_task_item(item_id: int, request: Request, title: str = Form(...), time_
     if not user:
         return RedirectResponse(url="/", status_code=303)
     item = db.query(models.TaskItem).filter(models.TaskItem.id == item_id, models.TaskItem.family_id == user.family_id).first()
-    if item and title.strip():
+    if item and can_user_see(item, user.id) and title.strip():
         item.title = title.strip()
         item.time_slot = time_slot.strip()
         db.commit()
@@ -1230,7 +1246,7 @@ def toggle_task_item(item_id: int, request: Request, db: Session = Depends(datab
     if not user:
         return RedirectResponse(url="/", status_code=303)
     item = db.query(models.TaskItem).filter(models.TaskItem.id == item_id, models.TaskItem.family_id == user.family_id).first()
-    if user and item:
+    if user and item and can_user_see(item, user.id):
         if not item.is_done:
             item.is_done = True
             item.completed_at = realtime.now_msk()
@@ -1895,18 +1911,32 @@ async def close_month_distribute(request: Request, db: Session = Depends(databas
                 continue
             target = form.get(f"target_{key}", "keep_next")
             if target.startswith("bank_"):
-                bid = int(target.replace("bank_", ""))
-                bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bid, models.PiggyBank.family_id == user.family_id).first()
+                try:
+                    bid = int(target.replace("bank_", "", 1))
+                except ValueError:
+                    bid = 0
+                bank = db.query(models.PiggyBank).filter(
+                    models.PiggyBank.id == bid,
+                    models.PiggyBank.family_id == user.family_id
+                ).first() if bid > 0 else None
                 if bank:
                     bank.current_amount += rem
-                if key == "food":
-                    family.food_fund_budget = 0.0
-                    family.food_fund_spent = 0.0
-                elif key == "household":
-                    family.household_fund_budget = 0.0
-                    family.household_fund_spent = 0.0
-                elif key == "auto" and car:
-                    car.maintenance_fund = 0.0
+                    if key == "food":
+                        family.food_fund_budget = 0.0
+                        family.food_fund_spent = 0.0
+                    elif key == "household":
+                        family.household_fund_budget = 0.0
+                        family.household_fund_spent = 0.0
+                    elif key == "auto" and car:
+                        car.maintenance_fund = 0.0
+                else:
+                    # Неверная цель не должна приводить к потере остатка.
+                    if key == "food":
+                        family.food_fund_budget = rem
+                        family.food_fund_spent = 0.0
+                    elif key == "household":
+                        family.household_fund_budget = rem
+                        family.household_fund_spent = 0.0
             else:
                 if key == "food":
                     family.food_fund_budget = rem
@@ -2031,7 +2061,7 @@ def stop_treatment_course(tr_id: int, request: Request, db: Session = Depends(da
 def add_medicine_item(request: Request, name: str = Form(...), category: str = Form("Прочее"), expiry_date: str = Form(""), quantity_note: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if user and name.strip():
-        db.add(models.MedicineCabinetItem(family_id=user.family_id, name=name.strip(), category=category, expiry_date=expiry_date, quantity_note=quantity_note.strip()))
+        db.add(models.MedicineCabinetItem(family_id=user.family_id, name=name.strip(), category=category, expiry_date=normalize_expiry_date(expiry_date), quantity_note=quantity_note.strip()))
         db.commit()
     return RedirectResponse(url="/?tab=health", status_code=303)
 
@@ -2226,11 +2256,14 @@ async def complete_tasks_batch(request: Request, db: Session = Depends(database.
         now_dt = realtime.now_msk()
 
         if list_id > 0:
-            items = db.query(models.TaskItem).filter(models.TaskItem.list_id == list_id, models.TaskItem.family_id == user.family_id).all()
             tl = db.query(models.TaskList).filter(models.TaskList.id == list_id, models.TaskList.family_id == user.family_id).first()
+            if not tl or not can_user_see(tl, user.id):
+                return RedirectResponse(url="/?tab=tasks", status_code=303)
+            items = db.query(models.TaskItem).filter(models.TaskItem.list_id == list_id, models.TaskItem.family_id == user.family_id).all()
         else:
-            items = db.query(models.TaskItem).filter(models.TaskItem.list_id == None, models.TaskItem.family_id == user.family_id, models.TaskItem.is_archived == False).all()
             tl = None
+            items = db.query(models.TaskItem).filter(models.TaskItem.list_id == None, models.TaskItem.family_id == user.family_id, models.TaskItem.is_archived == False).all()
+        items = [item for item in items if can_user_see(item, user.id)]
 
         undone_left = 0
         for it in items:
@@ -2270,7 +2303,7 @@ def edit_medicine_item(
     if med and name.strip():
         med.name = name.strip()
         med.category = category.strip() or "Прочее"
-        med.expiry_date = expiry_date.strip()
+        med.expiry_date = normalize_expiry_date(expiry_date)
         med.quantity_note = quantity_note.strip()
         db.commit()
     return RedirectResponse(url="/?tab=health", status_code=303)
