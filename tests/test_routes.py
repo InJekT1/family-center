@@ -1205,5 +1205,29 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertTrue(user.push_enabled)
 
 
+    def test_deleting_private_recipe_does_not_publish_its_title_in_meal_plan(self):
+        with self.TestSessionLocal() as db:
+            recipe = models.Recipe(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                category="Dinner", title="Confidential recipe",
+                ingredients="Private ingredient", instructions="",
+                is_shared=False,
+            )
+            db.add(recipe)
+            db.flush()
+            db.add(models.WeeklyMealPlan(
+                family_id=self.family_a_id, day_index=1,
+                meal_type="dinner", recipe_id=recipe.id,
+            ))
+            recipe_id = recipe.id
+            db.commit()
+
+        self.client.post(f"/recipe/delete/{recipe_id}", follow_redirects=False)
+        with self.TestSessionLocal() as db:
+            plan = db.query(models.WeeklyMealPlan).filter_by(family_id=self.family_a_id).one()
+            self.assertIsNone(plan.recipe_id)
+            self.assertEqual(plan.custom_title, "")
+
+
 if __name__ == "__main__":
     unittest.main()
