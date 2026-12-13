@@ -733,6 +733,8 @@ def add_category(request: Request, t_type: str = Form(...), name: str = Form(...
 @app.post("/category/edit/{cat_id}")
 def edit_category(cat_id: int, request: Request, name: str = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     cat = db.query(models.Category).filter(models.Category.id == cat_id, models.Category.family_id == user.family_id).first()
     if cat and name.strip():
         cat.name = name.strip()
@@ -742,6 +744,8 @@ def edit_category(cat_id: int, request: Request, name: str = Form(...), db: Sess
 @app.post("/category/delete/{cat_id}")
 def delete_category(cat_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     cat = db.query(models.Category).filter(models.Category.id == cat_id, models.Category.family_id == user.family_id).first()
     if cat:
         db.delete(cat)
@@ -792,6 +796,8 @@ async def add_transaction(
 @app.post("/transaction/delete/{tx_id}")
 async def delete_transaction(tx_id: int, request: Request, edit_period: str = Form(""), b_mode: str = Form("shared"), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     tx = db.query(models.Transaction).filter(models.Transaction.id == tx_id, models.Transaction.family_id == user.family_id).first()
     if tx:
         db.delete(tx)
@@ -843,6 +849,8 @@ async def distribute_custom(request: Request, db: Session = Depends(database.get
 @app.post("/piggy/adjust/{bank_id}")
 async def adjust_piggy(bank_id: int, request: Request, action: str = Form(...), amount: float = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bank_id, models.PiggyBank.family_id == user.family_id).first()
     if user and bank and amount > 0:
         if action == "add":
@@ -864,6 +872,8 @@ def add_mandatory(request: Request, title: str = Form(...), amount: float = Form
 @app.post("/mandatory/pay/{mp_id}")
 async def pay_mandatory(mp_id: int, request: Request, actual_amount: float = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     mp = db.query(models.MandatoryPayment).filter(models.MandatoryPayment.id == mp_id).first()
     if user and mp:
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
@@ -891,6 +901,8 @@ def edit_piggy(
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bank_id, models.PiggyBank.family_id == user.family_id).first()
     if bank and name.strip():
         bank.name = name.strip()
@@ -903,6 +915,8 @@ def edit_piggy(
 @app.post("/piggy/delete/{bank_id}")
 def delete_piggy(bank_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bank_id, models.PiggyBank.family_id == user.family_id).first()
     if bank:
         db.delete(bank)
@@ -912,6 +926,8 @@ def delete_piggy(bank_id: int, request: Request, db: Session = Depends(database.
 @app.post("/piggy/toggle_share/{bank_id}")
 def toggle_bank_share(bank_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bank_id, models.PiggyBank.owner_id == user.id).first()
     if bank:
         bank.is_shared = not bank.is_shared
@@ -930,6 +946,8 @@ def add_store(request: Request, name: str = Form(...), db: Session = Depends(dat
 @app.post("/store/delete/{store_id}")
 def delete_store(store_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     st = db.query(models.Store).filter(models.Store.id == store_id, models.Store.family_id == user.family_id).first()
     if st:
         db.delete(st)
@@ -951,6 +969,8 @@ def add_shopping(request: Request, name: str = Form(...), store_name: str = Form
 @app.post("/shopping/update/{item_id}")
 def update_shopping_item(item_id: int, request: Request, name: str = Form(...), store_name: str = Form("Любой"), weight: str = Form(""), max_price: float = Form(0.0), actual_price: float = Form(0.0), product_url: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     item = db.query(models.ShoppingItem).filter(models.ShoppingItem.id == item_id, models.ShoppingItem.family_id == user.family_id).first()
     if item and name.strip():
         item.name = name.strip()
@@ -965,6 +985,8 @@ def update_shopping_item(item_id: int, request: Request, name: str = Form(...), 
 @app.post("/shopping/toggle/{item_id}")
 async def toggle_shopping(item_id: int, request: Request, actual_spent: float = Form(0.0), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     item = db.query(models.ShoppingItem).filter(models.ShoppingItem.id == item_id, models.ShoppingItem.family_id == user.family_id).first()
     if user and item:
         item.is_bought = not item.is_bought
@@ -1004,6 +1026,8 @@ async def toggle_shopping(item_id: int, request: Request, actual_spent: float = 
 @app.post("/shopping/delete/{item_id}")
 def delete_shopping(item_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     item = db.query(models.ShoppingItem).filter(models.ShoppingItem.id == item_id, models.ShoppingItem.family_id == user.family_id).first()
     if item:
         db.delete(item)
@@ -1060,6 +1084,8 @@ def add_recipe(request: Request, category: str = Form(...), title: str = Form(..
 @app.post("/recipe/edit/{recipe_id}")
 def edit_recipe(recipe_id: int, request: Request, category: str = Form(...), title: str = Form(...), ingredients: str = Form(...), instructions: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     rec = db.query(models.Recipe).filter(models.Recipe.id == recipe_id, models.Recipe.family_id == user.family_id).first()
     if rec:
         rec.category = category
@@ -1120,6 +1146,8 @@ def create_smart_task(
 @app.post("/tasklist/edit/{list_id}")
 def edit_task_list(list_id: int, request: Request, title: str = Form(...), rem1: str = Form(""), rem2: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     tl = db.query(models.TaskList).filter(models.TaskList.id == list_id, models.TaskList.family_id == user.family_id).first()
     if tl and title.strip():
         tl.title = title.strip()
@@ -1138,6 +1166,8 @@ def add_task_item(list_id: int, request: Request, title: str = Form(...), time_s
 @app.post("/taskitem/edit/{item_id}")
 def edit_task_item(item_id: int, request: Request, title: str = Form(...), time_slot: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     item = db.query(models.TaskItem).filter(models.TaskItem.id == item_id, models.TaskItem.family_id == user.family_id).first()
     if item and title.strip():
         item.title = title.strip()
@@ -1148,6 +1178,8 @@ def edit_task_item(item_id: int, request: Request, title: str = Form(...), time_
 @app.post("/taskitem/toggle/{item_id}")
 def toggle_task_item(item_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     item = db.query(models.TaskItem).filter(models.TaskItem.id == item_id, models.TaskItem.family_id == user.family_id).first()
     if user and item:
         if not item.is_done:
@@ -1172,6 +1204,8 @@ def add_bday(request: Request, person_name: str = Form(...), birth_date: str = F
 @app.post("/bday/edit/{bday_id}")
 def edit_bday(bday_id: int, request: Request, person_name: str = Form(...), birth_date: str = Form(...), gift_ideas: str = Form(""), is_shared: str = Form(None), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     b = db.query(models.Birthday).filter(models.Birthday.id == bday_id, models.Birthday.family_id == user.family_id).first()
     if b and person_name.strip():
         b.person_name = person_name.strip()
@@ -1184,6 +1218,8 @@ def edit_bday(bday_id: int, request: Request, person_name: str = Form(...), birt
 @app.post("/bday/delete/{bday_id}")
 def delete_bday(bday_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     b = db.query(models.Birthday).filter(models.Birthday.id == bday_id, models.Birthday.family_id == user.family_id).first()
     if b:
         db.delete(b)
@@ -1193,6 +1229,8 @@ def delete_bday(bday_id: int, request: Request, db: Session = Depends(database.g
 @app.post("/bday/update_gifts/{bday_id}")
 def update_bday_gifts(bday_id: int, request: Request, gift_ideas: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     b = db.query(models.Birthday).filter(models.Birthday.id == bday_id, models.Birthday.family_id == user.family_id).first()
     if b:
         b.gift_ideas = gift_ideas
@@ -1242,6 +1280,8 @@ def add_calendar_reminder(request: Request, title: str = Form(...), remind_at: s
 @app.post("/cal/edit/{rem_id}")
 def edit_calendar_reminder(rem_id: int, request: Request, title: str = Form(...), remind_at: str = Form(...), repeat_interval: str = Form("once"), custom_next_date: str = Form(""), is_shared: str = Form(None), allowed_ids: list[str] = Form([]), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     rem = db.query(models.CalendarReminder).filter(models.CalendarReminder.id == rem_id, models.CalendarReminder.family_id == user.family_id).first()
     if rem and title.strip():
         rem.title = title.strip()
@@ -1256,6 +1296,8 @@ def edit_calendar_reminder(rem_id: int, request: Request, title: str = Form(...)
 @app.post("/cal/delete/{rem_id}")
 def delete_calendar_reminder(rem_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     rem = db.query(models.CalendarReminder).filter(models.CalendarReminder.id == rem_id, models.CalendarReminder.family_id == user.family_id).first()
     if rem:
         db.delete(rem)
@@ -1265,6 +1307,8 @@ def delete_calendar_reminder(rem_id: int, request: Request, db: Session = Depend
 @app.post("/cal/done/{rem_id}")
 def done_calendar_reminder(rem_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     rem = db.query(models.CalendarReminder).filter(models.CalendarReminder.id == rem_id, models.CalendarReminder.family_id == user.family_id).first()
     if rem:
         if rem.repeat_interval == "once":
@@ -1307,6 +1351,8 @@ def create_chat_room(request: Request, chat_type: str = Form("direct"), target_u
 @app.post("/chat/room/delete/{room_id}")
 def delete_chat_room(room_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     rm = db.query(models.ChatRoom).filter(models.ChatRoom.id == room_id, models.ChatRoom.family_id == user.family_id).first()
     if rm and rm.chat_type != "assistant":
         db.query(models.ChatMessage).filter(models.ChatMessage.room_id == room_id).delete()
@@ -1365,6 +1411,8 @@ async def api_send_chat_message(request: Request, room_id: int = Form(...), text
 @app.post("/api/chat/edit/{msg_id}")
 async def api_edit_chat_message(msg_id: int, request: Request, text: str = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     msg = db.query(models.ChatMessage).filter(models.ChatMessage.id == msg_id, models.ChatMessage.sender_id == user.id).first()
     if msg and text.strip():
         msg.text = text.strip()
@@ -1377,6 +1425,8 @@ async def api_edit_chat_message(msg_id: int, request: Request, text: str = Form(
 @app.post("/api/chat/delete/{msg_id}")
 async def api_delete_chat_message(msg_id: int, request: Request, scope: str = Form("all"), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     msg = db.query(models.ChatMessage).filter(models.ChatMessage.id == msg_id, models.ChatMessage.family_id == user.family_id).first()
     if msg:
         if scope == "all" and msg.sender_id == user.id:
@@ -1438,6 +1488,8 @@ async def api_send_chat_voice(request: Request, room_id: int = Form(...), durati
 @app.post("/car/settings")
 def update_car_settings(request: Request, car_name: str = Form(...), current_mileage: int = Form(...), last_oil_mileage: int = Form(...), oil_interval: int = Form(7500), work_days: int = Form(15), work_dist_roundtrip: float = Form(75.0), weekend_days: int = Form(15), weekend_dist_per_day: float = Form(20.0), avg_consumption: float = Form(10.5), planned_fuel_price: float = Form(75.0), buffer_percent: float = Form(10.0), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
     if user and car:
         car.car_name = car_name
@@ -1461,6 +1513,8 @@ def update_car_settings(request: Request, car_name: str = Form(...), current_mil
 @app.post("/car/mileage")
 def update_car_mileage(request: Request, new_mileage: int = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
     if user and car and new_mileage > 0:
         if new_mileage >= car.current_mileage:
@@ -1473,6 +1527,8 @@ def update_car_mileage(request: Request, new_mileage: int = Form(...), db: Sessi
 @app.post("/car/fuel")
 def add_car_fuel(request: Request, price_per_liter: float = Form(...), amount: float = Form(...), new_mileage: int = Form(0), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
     if user and car and amount > 0:
         liters = round(amount / price_per_liter, 2) if price_per_liter > 0 else 0.0
@@ -1488,6 +1544,8 @@ def add_car_fuel(request: Request, price_per_liter: float = Form(...), amount: f
 @app.post("/car/transfer_remainder")
 def transfer_fuel_remainder(request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
     if user and car:
         rem = car.fuel_budget_month - car.fuel_spent_month
@@ -1501,6 +1559,8 @@ def transfer_fuel_remainder(request: Request, db: Session = Depends(database.get
 @app.post("/car/maintenance")
 async def add_car_maintenance(request: Request, action_type: str = Form(...), title: str = Form(...), amount: float = Form(0.0), new_mileage: int = Form(0), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
     if user and car:
         if new_mileage > car.current_mileage:
@@ -1635,6 +1695,8 @@ def add_status_button(request: Request, emoji: str = Form("🚗"), label: str = 
 @app.post("/status/button/delete/{btn_id}")
 def delete_status_button(btn_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     btn = db.query(models.QuickStatusButton).filter(models.QuickStatusButton.id == btn_id, models.QuickStatusButton.family_id == user.family_id).first()
     if btn:
         db.delete(btn)
@@ -1775,6 +1837,8 @@ async def close_month_distribute(request: Request, db: Session = Depends(databas
 @app.post("/recipe/delete/{recipe_id}")
 def delete_recipe(recipe_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     rec = db.query(models.Recipe).filter(models.Recipe.id == recipe_id, models.Recipe.family_id == user.family_id).first()
     if rec:
         db.delete(rec)
@@ -1810,6 +1874,8 @@ def add_treatment_course(request: Request, patient_name: str = Form(...), medici
 @app.post("/health/treatment/dose/{tr_id}")
 def give_treatment_dose(tr_id: int, request: Request, temp: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     tr = db.query(models.ActiveTreatmentCourse).filter(models.ActiveTreatmentCourse.id == tr_id, models.ActiveTreatmentCourse.family_id == user.family_id).first()
     if user and tr:
         tr.next_dose_at = realtime.now_msk() + timedelta(hours=tr.interval_hours)
@@ -1821,6 +1887,8 @@ def give_treatment_dose(tr_id: int, request: Request, temp: str = Form(""), db: 
 @app.post("/health/treatment/stop/{tr_id}")
 def stop_treatment_course(tr_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     tr = db.query(models.ActiveTreatmentCourse).filter(models.ActiveTreatmentCourse.id == tr_id, models.ActiveTreatmentCourse.family_id == user.family_id).first()
     if tr:
         tr.is_active = False
@@ -1838,6 +1906,8 @@ def add_medicine_item(request: Request, name: str = Form(...), category: str = F
 @app.post("/health/med/to_shop/{med_id}")
 def medicine_to_shopping(med_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     med = db.query(models.MedicineCabinetItem).filter(models.MedicineCabinetItem.id == med_id, models.MedicineCabinetItem.family_id == user.family_id).first()
     if user and med:
         db.add(models.ShoppingItem(family_id=user.family_id, name=med.name, store_name="Аптека", is_base_basket=False))
@@ -1847,6 +1917,8 @@ def medicine_to_shopping(med_id: int, request: Request, db: Session = Depends(da
 @app.post("/health/med/delete/{med_id}")
 def delete_medicine_item(med_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     med = db.query(models.MedicineCabinetItem).filter(models.MedicineCabinetItem.id == med_id, models.MedicineCabinetItem.family_id == user.family_id).first()
     if med:
         db.delete(med)
@@ -1874,6 +1946,8 @@ def add_doctor_visit(request: Request, patient_name: str = Form(...), specialty:
 @app.post("/health/visit/complete/{visit_id}")
 def complete_doctor_visit(visit_id: int, request: Request, doctor_recommendations: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     v = db.query(models.DoctorAppointment).filter(models.DoctorAppointment.id == visit_id, models.DoctorAppointment.family_id == user.family_id).first()
     if v:
         v.is_completed = True
@@ -1900,6 +1974,8 @@ def add_storage_item(request: Request, title: str = Form(...), category: str = F
 @app.post("/storage/delete/{item_id}")
 def delete_storage_item(item_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     st = db.query(models.StorageItem).filter(models.StorageItem.id == item_id, models.StorageItem.family_id == user.family_id).first()
     if st:
         db.delete(st)
@@ -1910,6 +1986,8 @@ def delete_storage_item(item_id: int, request: Request, db: Session = Depends(da
 @app.post("/shopping/import_from_chat/{msg_id}")
 def import_list_from_chat(msg_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     msg = db.query(models.ChatMessage).filter(models.ChatMessage.id == msg_id, models.ChatMessage.family_id == user.family_id).first()
     if user and msg:
         cur_store = "Любой"
@@ -1927,6 +2005,8 @@ def import_list_from_chat(msg_id: int, request: Request, db: Session = Depends(d
 @app.post("/chat/forward_list/{msg_id}")
 async def forward_list_to_spouse(msg_id: int, request: Request, target_user_id: int = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     orig = db.query(models.ChatMessage).filter(models.ChatMessage.id == msg_id, models.ChatMessage.family_id == user.family_id).first()
     if user and orig and target_user_id > 0:
         target_assistant = db.query(models.ChatRoom).filter(
@@ -1975,6 +2055,8 @@ async def save_push_subscription(request: Request, db: Session = Depends(databas
 @app.post("/mandatory/edit/{mp_id}")
 def edit_mandatory(mp_id: int, request: Request, title: str = Form(...), default_amount: float = Form(0.0), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     mp = db.query(models.MandatoryPayment).filter(models.MandatoryPayment.id == mp_id, models.MandatoryPayment.family_id == user.family_id).first()
     if mp and title.strip():
         mp.title = title.strip()
@@ -1985,6 +2067,8 @@ def edit_mandatory(mp_id: int, request: Request, title: str = Form(...), default
 @app.post("/mandatory/delete/{mp_id}")
 def delete_mandatory(mp_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     mp = db.query(models.MandatoryPayment).filter(models.MandatoryPayment.id == mp_id, models.MandatoryPayment.family_id == user.family_id).first()
     if mp:
         db.delete(mp)
@@ -2039,6 +2123,8 @@ def edit_medicine_item(
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     med = db.query(models.MedicineCabinetItem).filter(
         models.MedicineCabinetItem.id == med_id,
         models.MedicineCabinetItem.family_id == user.family_id
@@ -2059,6 +2145,8 @@ def edit_doctor_visit(
     notes: str = Form(""), db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     v = db.query(models.DoctorAppointment).filter(
         models.DoctorAppointment.id == visit_id,
         models.DoctorAppointment.family_id == user.family_id
@@ -2075,6 +2163,8 @@ def edit_doctor_visit(
 @app.post("/health/visit/delete/{visit_id}")
 def delete_doctor_visit(visit_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     v = db.query(models.DoctorAppointment).filter(
         models.DoctorAppointment.id == visit_id,
         models.DoctorAppointment.family_id == user.family_id
@@ -2091,6 +2181,8 @@ def edit_status_button(
     is_active: str = Form(None), db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     btn = db.query(models.QuickStatusButton).filter(
         models.QuickStatusButton.id == btn_id,
         models.QuickStatusButton.family_id == user.family_id
