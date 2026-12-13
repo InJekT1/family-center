@@ -638,20 +638,19 @@ padding: 12px;
         <nav class="bottom-nav">
             <button id="nav-today" class="nav-item {{ 'active' if active_tab == 'today' else '' }}"
                 onclick="showTab('today', this)">
-                <span class="icon">🏠</span>Сегодня
+                <span class="icon">🏠</span>Главная
             </button>
             {% if user.show_shopping %}<button id="nav-shopping"
                 class="nav-item {{ 'active' if active_tab == 'shopping' else '' }}" onclick="showTab('shopping', this)">
-                <span class="icon">🛒</span>Покупки</button>{% endif %} {% if user.show_budget %}<button id="nav-budget"
-                class="nav-item {{ 'active' if active_tab == 'budget' else '' }}" onclick="showTab('budget', this)">
-                <span class="icon">💰</span>Бюджет</button>{% endif %} {% if user.show_tasks %}<button id="nav-tasks"
+                <span class="icon">🛒</span>Покупки</button>{% endif %}
+            {% if user.show_tasks %}<button id="nav-tasks"
                 class="nav-item {{ 'active' if active_tab == 'tasks' else '' }}" onclick="showTab('tasks', this)">
-                <span class="icon">📅</span>Дела</button>{% endif %} {% if user.show_chat %}<button id="nav-chat"
+                <span class="icon">📅</span>Дела</button>{% endif %}
+            {% if user.show_chat %}<button id="nav-chat"
                 class="nav-item {{ 'active' if active_tab == 'chat' else '' }}" onclick="showTab('chat', this)">
-                <span class="icon">💬</span>Чат{% if total_unread_chat > 0 %}<span class="nav-badge">{{
-                    total_unread_chat }}</span>{% endif %}</button>{% endif %}
+                <span class="icon">💬</span>Чат{% if total_unread_chat > 0 %}<span class="nav-badge">{{ total_unread_chat }}</span>{% endif %}</button>{% endif %}
             <button
-                class="nav-item {{ 'active' if active_tab in ['auto', 'english', 'health', 'storage', 'settings'] else '' }}"
+                class="nav-item {{ 'active' if active_tab in ['budget', 'auto', 'english', 'health', 'storage', 'settings'] else '' }}"
                 onclick="openSheet('sheet-more-menu')">
                 <span class="icon">☰</span>Ещё
             </button>
