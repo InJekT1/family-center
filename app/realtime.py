@@ -14,7 +14,7 @@ def now_msk() -> datetime:
     """Возвращает текущее время по Москве (без tzinfo для совместимости с SQLite)"""
     return datetime.now(MSK_TZ).replace(tzinfo=None)
 
-def _backup_sqlite_database(target_engine):
+def _backup_sqlite_database(target_engine, backup_path=None):
     """Create a consistent SQLite backup using SQLite's online backup API."""
     if target_engine.dialect.name != "sqlite":
         return None
@@ -28,8 +28,13 @@ def _backup_sqlite_database(target_engine):
 
     backup_dir = source_path.parent / "backups"
     backup_dir.mkdir(parents=True, exist_ok=True)
-    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-    backup_path = backup_dir / f"{source_path.stem}-{timestamp}.sqlite3"
+    if backup_path is None:
+        timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        backup_path = backup_dir / f"{source_path.stem}-{timestamp}.sqlite3"
+    else:
+        backup_path = Path(backup_path).expanduser().resolve()
+        if backup_path.parent != backup_dir.resolve():
+            raise ValueError("Backup destination must be inside the database backup directory")
 
     try:
         with sqlite3.connect(str(source_path), timeout=30) as source:
@@ -53,15 +58,36 @@ def _backup_sqlite_database(target_engine):
 
 
 def create_daily_database_backup(target_engine=engine, retention=14):
-    """Create and verify a daily backup, then retain only the newest successful copies."""
-    backup_path = _backup_sqlite_database(target_engine)
+    """Create at most one verified daily backup and retain the newest copies."""
+    if target_engine.dialect.name != "sqlite":
+        return None
+    database_path = target_engine.url.database
+    if not database_path or database_path == ":memory:" or database_path.startswith("file:"):
+        return None
+    source_path = Path(database_path).expanduser().resolve()
+    if not source_path.is_file() or source_path.stat().st_size == 0:
+        return None
+
+    backup_dir = source_path.parent / "backups"
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    day = datetime.now(timezone.utc).strftime("%Y%m%d")
+    backup_path = backup_dir / f"{source_path.stem}-{day}-daily.sqlite3"
+    if backup_path.is_file():
+        try:
+            with sqlite3.connect(str(backup_path), timeout=30) as existing:
+                result = existing.execute("PRAGMA integrity_check").fetchone()
+            if result and result[0] == "ok":
+                return backup_path
+        except sqlite3.Error:
+            pass
+        backup_path.unlink(missing_ok=True)
+
+    backup_path = _backup_sqlite_database(target_engine, backup_path=backup_path)
     if backup_path is None:
         return None
 
-    backup_dir = backup_path.parent
-    pattern = f"{Path(target_engine.url.database).stem}-*.sqlite3"
     backups = sorted(
-        backup_dir.glob(pattern),
+        backup_dir.glob(f"{source_path.stem}-*.sqlite3"),
         key=lambda path: path.stat().st_mtime,
         reverse=True,
     )
@@ -72,6 +98,33 @@ def create_daily_database_backup(target_engine=engine, retention=14):
             # Keep the new verified backup even if an old file cannot be pruned.
             pass
     return backup_path
+
+
+def restore_database_backup(backup_path, destination_path):
+    """Restore a verified backup to a new file; never overwrite an existing database."""
+    backup_path = Path(backup_path).expanduser().resolve()
+    destination_path = Path(destination_path).expanduser().resolve()
+    if not backup_path.is_file():
+        raise FileNotFoundError("Backup file does not exist")
+    if destination_path.exists():
+        raise FileExistsError("Restore destination already exists")
+    destination_path.parent.mkdir(parents=True, exist_ok=True)
+
+    try:
+        with sqlite3.connect(str(backup_path), timeout=30) as source:
+            result = source.execute("PRAGMA integrity_check").fetchone()
+            if not result or result[0] != "ok":
+                raise RuntimeError(f"Source backup integrity check failed: {result}")
+            with sqlite3.connect(str(destination_path), timeout=30) as destination:
+                source.backup(destination)
+        with sqlite3.connect(str(destination_path), timeout=30) as restored:
+            result = restored.execute("PRAGMA integrity_check").fetchone()
+            if not result or result[0] != "ok":
+                raise RuntimeError(f"Restored database integrity check failed: {result}")
+    except Exception:
+        destination_path.unlink(missing_ok=True)
+        raise
+    return destination_path
 
 
 def run_auto_migrations(target_engine=engine, create_backup=True):
