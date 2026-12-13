@@ -125,6 +125,15 @@ def can_user_see(obj, user_id: int) -> bool:
         return user_id in ids
     return bool(getattr(obj, "is_shared", True))
 
+def can_access_task(obj, user) -> bool:
+    """При выключенном модуле оставляет доступ только к явно общим или назначенным задачам."""
+    if user.show_tasks:
+        return can_user_see(obj, user.id)
+    allowed = getattr(obj, "allowed_users", "") or ""
+    allowed_ids = {int(x) for x in allowed.split(",") if x.strip().isdigit()}
+    return bool(getattr(obj, "is_shared", False)) or user.id in allowed_ids
+
+
 def format_money(value):
     try:
         val = float(value or 0)
@@ -459,11 +468,11 @@ def home(
 
     # Задачи (активные и архивные)
     all_single_tasks = db.query(models.TaskItem).filter(models.TaskItem.family_id == family.id, models.TaskItem.list_id == None, models.TaskItem.is_archived == False).all()
-    single_tasks = [t for t in all_single_tasks if can_user_see(t, user.id)]
+    single_tasks = [t for t in all_single_tasks if can_access_task(t, user)]
     archived_tasks = db.query(models.TaskItem).filter(models.TaskItem.family_id == family.id, models.TaskItem.is_archived == True).order_by(models.TaskItem.completed_at.desc()).limit(50).all()
 
     all_lists = db.query(models.TaskList).filter(models.TaskList.family_id == family.id, models.TaskList.is_archived == False).all()
-    visible_lists = [l for l in all_lists if can_user_see(l, user.id)]
+    visible_lists = [l for l in all_lists if can_access_task(l, user)]
     task_lists_data = []
     has_assigned_tasks = bool(single_tasks or visible_lists)
     all_reminders_for_push = []
@@ -471,7 +480,7 @@ def home(
     for tl in visible_lists:
         items = [i for i in db.query(models.TaskItem).filter(
             models.TaskItem.list_id == tl.id, models.TaskItem.is_archived == False
-        ).all() if can_user_see(i, user.id)]
+        ).all() if can_access_task(i, user)]
         try:
             rems = json.loads(tl.reminders_json or "[]")
         except Exception:
@@ -1262,7 +1271,7 @@ def edit_task_list(list_id: int, request: Request, title: str = Form(...), rem1:
     if not user:
         return RedirectResponse(url="/", status_code=303)
     tl = db.query(models.TaskList).filter(models.TaskList.id == list_id, models.TaskList.family_id == user.family_id).first()
-    if tl and can_user_see(tl, user.id) and title.strip():
+    if tl and can_access_task(tl, user) and title.strip():
         tl.title = title.strip()
         tl.reminders_json = json.dumps([r for r in [rem1, rem2] if r and r.strip()])
         db.commit()
@@ -1275,7 +1284,7 @@ def add_task_item(list_id: int, request: Request, title: str = Form(...), time_s
         task_list = db.query(models.TaskList).filter(
             models.TaskList.id == list_id, models.TaskList.family_id == user.family_id
         ).first()
-        if task_list and can_user_see(task_list, user.id):
+        if task_list and can_access_task(task_list, user):
             db.add(models.TaskItem(list_id=list_id, family_id=user.family_id, owner_id=user.id, title=title.strip(), time_slot=time_slot.strip()))
             db.commit()
     return RedirectResponse(url="/?tab=tasks", status_code=303)
@@ -1286,7 +1295,7 @@ def edit_task_item(item_id: int, request: Request, title: str = Form(...), time_
     if not user:
         return RedirectResponse(url="/", status_code=303)
     item = db.query(models.TaskItem).filter(models.TaskItem.id == item_id, models.TaskItem.family_id == user.family_id).first()
-    if item and can_user_see(item, user.id) and title.strip():
+    if item and can_access_task(item, user) and title.strip():
         item.title = title.strip()
         item.time_slot = time_slot.strip()
         db.commit()
@@ -1298,7 +1307,7 @@ def toggle_task_item(item_id: int, request: Request, db: Session = Depends(datab
     if not user:
         return RedirectResponse(url="/", status_code=303)
     item = db.query(models.TaskItem).filter(models.TaskItem.id == item_id, models.TaskItem.family_id == user.family_id).first()
-    if user and item and can_user_see(item, user.id):
+    if user and item and can_access_task(item, user):
         if not item.is_done:
             item.is_done = True
             item.completed_at = realtime.now_msk()
@@ -2372,13 +2381,13 @@ async def complete_tasks_batch(request: Request, db: Session = Depends(database.
 
         if list_id > 0:
             tl = db.query(models.TaskList).filter(models.TaskList.id == list_id, models.TaskList.family_id == user.family_id).first()
-            if not tl or not can_user_see(tl, user.id):
+            if not tl or not can_access_task(tl, user):
                 return RedirectResponse(url="/?tab=tasks", status_code=303)
             items = db.query(models.TaskItem).filter(models.TaskItem.list_id == list_id, models.TaskItem.family_id == user.family_id).all()
         else:
             tl = None
             items = db.query(models.TaskItem).filter(models.TaskItem.list_id == None, models.TaskItem.family_id == user.family_id, models.TaskItem.is_archived == False).all()
-        items = [item for item in items if can_user_see(item, user.id)]
+        items = [item for item in items if can_access_task(item, user)]
 
         undone_left = 0
         for it in items:
