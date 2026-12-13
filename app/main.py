@@ -576,7 +576,7 @@ def home(
             list_items_by_id.setdefault(item.list_id, []).append(item)
 
     for tl in visible_lists:
-        items = [i for i in list_items_by_id.get(tl.id, []) if can_access_task(i, user)]
+        items = [i for i in list_items_by_id.get(tl.id, []) if can_access_task_item(i, user, db)]
         try:
             rems = json.loads(tl.reminders_json or "[]")
         except Exception:
