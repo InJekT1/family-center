@@ -649,7 +649,7 @@ padding: 12px;
             {% if user.show_chat %}<button id="nav-chat"
                 class="nav-item {{ 'active' if active_tab == 'chat' else '' }}" onclick="showTab('chat', this)">
                 <span class="icon">💬</span>Чат{% if total_unread_chat > 0 %}<span class="nav-badge">{{ total_unread_chat }}</span>{% endif %}</button>{% endif %}
-            <button
+            <button id="nav-more"
                 class="nav-item {{ 'active' if active_tab in ['budget', 'auto', 'english', 'health', 'storage', 'settings'] else '' }}"
                 onclick="openSheet('sheet-more-menu')">
                 <span class="icon">☰</span>Ещё
@@ -917,6 +917,10 @@ padding: 12px;
             } else {
                 const navBtn = document.getElementById('nav-' + tabId);
                 if (navBtn) navBtn.classList.add('active');
+                else {
+                    const moreTabs = ['budget', 'auto', 'english', 'health', 'storage', 'settings'];
+                    if (moreTabs.includes(tabId)) document.getElementById('nav-more')?.classList.add('active');
+                }
             }
             window.scrollTo({ top: 0, behavior: 'instant' });
             try { history.replaceState(null, '', '/?tab=' + tabId); } catch (e) { }}
