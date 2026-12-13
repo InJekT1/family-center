@@ -7,7 +7,7 @@ from sqlalchemy import create_engine, inspect
 from sqlalchemy.orm import sessionmaker
 
 from app import models
-from app.realtime import create_daily_database_backup, run_auto_migrations
+from app.realtime import create_daily_database_backup, restore_database_backup, run_auto_migrations
 
 
 def run_backup(target_engine):
@@ -29,17 +29,44 @@ class DatabaseMigrationSafetyTests(unittest.TestCase):
                 first = run_backup(test_engine)
                 second = run_backup(test_engine)
                 third = run_backup(test_engine)
-                # Retention=2 intentionally removes the oldest of three verified backups.
-                self.assertFalse(first.is_file())
+                # A daily backup is idempotent: repeated calls reuse the same verified file.
+                self.assertEqual(first, second)
+                self.assertEqual(second, third)
                 self.assertTrue(third.is_file())
                 backups = sorted((database_path.parent / "backups").glob("family-*.sqlite3"))
-                self.assertEqual(len(backups), 2)
+                self.assertEqual(len(backups), 1)
                 with sqlite3.connect(str(third)) as backup:
                     self.assertEqual(backup.execute("PRAGMA integrity_check").fetchone()[0], "ok")
                     self.assertEqual(
                         backup.execute("SELECT name FROM families").fetchone()[0],
                         "Backup test",
                     )
+            finally:
+                test_engine.dispose()
+
+    def test_restore_creates_separate_verified_database_without_overwriting(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database_path = Path(temp_dir) / "family.db"
+            restored_path = Path(temp_dir) / "restored" / "family-restored.db"
+            test_engine = create_engine(f"sqlite:///{database_path}")
+            try:
+                models.Base.metadata.create_all(bind=test_engine)
+                with test_engine.begin() as conn:
+                    conn.exec_driver_sql(
+                        "INSERT INTO families (name, invite_code) VALUES ('Restore test', 'restore-test')"
+                    )
+
+                backup_path = run_backup(test_engine)
+                restored = restore_database_backup(backup_path, restored_path)
+                self.assertEqual(restored, restored_path.resolve())
+                with sqlite3.connect(str(restored)) as db:
+                    self.assertEqual(db.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+                    self.assertEqual(
+                        db.execute("SELECT name FROM families").fetchone()[0],
+                        "Restore test",
+                    )
+                with self.assertRaises(FileExistsError):
+                    restore_database_backup(backup_path, restored_path)
             finally:
                 test_engine.dispose()
 
