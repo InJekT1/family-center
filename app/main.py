@@ -1386,7 +1386,7 @@ async def api_send_chat_message(request: Request, room_id: int = Form(...), text
     ).first()
     if not rm or (rm.chat_type == "assistant" and rm.owner_id != user.id):
         return {"status": "error", "message": "Нет доступа к этой комнате"}
-    if rm.chat_type == "direct":
+    if rm.chat_type in ("direct", "group"):
         member_ids = {int(x) for x in (rm.member_ids or "").split(",") if x.strip().isdigit()}
         if user.id not in member_ids:
             return {"status": "error", "message": "Нет доступа к этой комнате"}
@@ -1489,7 +1489,7 @@ async def api_send_chat_voice(request: Request, room_id: int = Form(...), durati
         ).first()
         if not rm or (rm.chat_type == "assistant" and rm.owner_id != user.id):
             return {"status": "error", "message": "Нет доступа к этой комнате"}
-        if rm.chat_type == "direct":
+        if rm.chat_type in ("direct", "group"):
             member_ids = {int(x) for x in (rm.member_ids or "").split(",") if x.strip().isdigit()}
             if user.id not in member_ids:
                 return {"status": "error", "message": "Нет доступа к этой комнате"}
