@@ -1,0 +1,68 @@
+name: Validate application
+
+on:
+  push:
+    branches:
+      - main
+      - feature/family-center-overhaul
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Compile Python modules
+        run: python -m compileall -q app
+
+      - name: Import application and initialize database
+        env:
+          SESSION_SECRET: ci-only-session-secret
+          VOICE_UPLOAD_DIR: /tmp/family-center-voice
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from app.main import app
+          from app.database import engine
+          from app.models import Base
+
+          assert app is not None
+          assert len(app.routes) > 0
+          Base.metadata.create_all(bind=engine)
+          required_tables = {"families", "users", "dated_meal_plans"}
+          existing_tables = set(Base.metadata.tables)
+          missing = required_tables - existing_tables
+          assert not missing, f"Missing SQLAlchemy models: {sorted(missing)}"
+          print(f"Application imported; {len(app.routes)} routes registered.")
+          PY
+
+      - name: Parse all Jinja templates
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from jinja2 import Environment, FileSystemLoader
+
+          templates_dir = Path("templates")
+          env = Environment(loader=FileSystemLoader(str(templates_dir)))
+          files = sorted(templates_dir.glob("*.html"))
+          assert files, "No HTML templates found"
+          for path in files:
+              env.get_template(path.name)
+          print(f"Parsed {len(files)} Jinja templates.")
+          PY
