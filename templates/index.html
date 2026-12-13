@@ -662,7 +662,7 @@ padding: 12px;
     <script>
         const currentUserId = {{ user.id if user else 0 }};
         const currentFamilyId = {{ family.id if family else 0 }};
-        const activeTabName = {{ (active_tab or 'budget') | tojson }};
+        let activeTabName = {{ (active_tab or 'budget') | tojson }};
         const activeRoomId = {{ active_room.room.id if active_room else 0 }};
 
         const allCategories = [{% if categories %}{% for c in categories %}{ name: {{ c.name | tojson }}, type: {{ c.t_type | tojson }} },{% endfor %}{% endif %}];
@@ -908,6 +908,7 @@ padding: 12px;
         }
 
         function showTab(tabId, btnEl) {
+            activeTabName = tabId;
             document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
             const target = document.getElementById(tabId);
             if (target) target.classList.add('active');
