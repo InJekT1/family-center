@@ -8,6 +8,7 @@ class Family(Base):
     name = Column(String, default="Наша Семья")
     invite_code = Column(String, unique=True, index=True)
     current_period = Column(String, default="")
+    budget_close_day = Column(Integer, default=9)  # последний день семейного цикла (день последнего планового поступления)
     food_fund_budget = Column(Float, default=0.0)
     food_fund_spent = Column(Float, default=0.0)
     household_fund_budget = Column(Float, default=0.0)
@@ -40,6 +41,7 @@ class User(Base):
     push_enabled = Column(Boolean, default=True)
     mute_until = Column(DateTime, nullable=True)
     show_statuses = Column(Boolean, default=True)
+    salary_day = Column(Integer, nullable=True)  # день ежемесячного поступления, 1–31; None — не участвует в авто-закрытии
 
 
 class Category(Base):
@@ -87,6 +89,7 @@ class Transaction(Base):
     comment = Column(String, nullable=True)
     amount = Column(Float)
     is_personal = Column(Boolean, default=False)
+    is_salary_contribution = Column(Boolean, default=False)
     period_label = Column(String, default="")
     is_archived = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.now)
