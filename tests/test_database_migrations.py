@@ -1,0 +1,85 @@
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+
+from sqlalchemy import create_engine, inspect
+from sqlalchemy.orm import sessionmaker
+
+from app import models
+from app.realtime import run_auto_migrations
+
+
+class DatabaseMigrationSafetyTests(unittest.TestCase):
+    def test_migration_preserves_existing_rows_and_creates_one_backup(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database_path = Path(temp_dir) / "family.db"
+            test_engine = create_engine(f"sqlite:///{database_path}")
+
+            try:
+                models.Base.metadata.create_all(bind=test_engine)
+                TestSession = sessionmaker(bind=test_engine)
+                with TestSession() as db:
+                    family = models.Family(name="Migration test", invite_code="migration-test")
+                    db.add(family)
+                    db.flush()
+                    user = models.User(
+                        username="migration-user",
+                        display_name="Migration User",
+                        hashed_password="not-a-real-password",
+                        family_id=family.id,
+                    )
+                    db.add(user)
+                    db.commit()
+                    family_id = family.id
+                    user_id = user.id
+
+                # Simulate an older deployed schema missing a recently added field.
+                with test_engine.begin() as conn:
+                    conn.exec_driver_sql("ALTER TABLE users DROP COLUMN salary_day")
+
+                self.assertNotIn(
+                    "salary_day",
+                    {column["name"] for column in inspect(test_engine).get_columns("users")},
+                )
+
+                run_auto_migrations(target_engine=test_engine)
+
+                columns_after = {
+                    column["name"] for column in inspect(test_engine).get_columns("users")
+                }
+                self.assertIn("salary_day", columns_after)
+
+                with TestSession() as db:
+                    saved_user = db.query(models.User).filter_by(id=user_id).one()
+                    self.assertEqual(saved_user.username, "migration-user")
+                    self.assertEqual(saved_user.family_id, family_id)
+                    self.assertEqual(db.query(models.Family).count(), 1)
+
+                backup_dir = database_path.parent / "backups"
+                backups = list(backup_dir.glob("family-*.sqlite3"))
+                self.assertEqual(len(backups), 1)
+
+                # The backup is a consistent pre-migration copy containing the old data.
+                with sqlite3.connect(backups[0]) as backup:
+                    row = backup.execute(
+                        "SELECT username, family_id FROM users WHERE id = ?",
+                        (user_id,),
+                    ).fetchone()
+                    self.assertEqual(row, ("migration-user", family_id))
+                    backup_columns = {
+                        row[1] for row in backup.execute("PRAGMA table_info(users)")
+                    }
+                    self.assertNotIn("salary_day", backup_columns)
+
+                # Re-running migrations is safe and does not create redundant backups.
+                run_auto_migrations(target_engine=test_engine)
+                self.assertEqual(len(list(backup_dir.glob("family-*.sqlite3"))), 1)
+                with TestSession() as db:
+                    self.assertEqual(db.query(models.User).count(), 1)
+            finally:
+                test_engine.dispose()
+
+
+if __name__ == "__main__":
+    unittest.main()
