@@ -532,7 +532,11 @@
         </form>
         <form action="/shopping/fund/transfer_rem" method="post" style="margin-top: 8px;">
             <input type="hidden" name="fund_type" id="ft-rem-type" value="food">
-            <button type="submit" class="secondary" style="height: 40px; font-size: 13px;">🐷 Перенести остаток в Основную кубышку</button>
+            <div style="font-size:12px;color:var(--muted);margin:4px 0;">Куда перенести остаток:</div>
+            <select name="target_bank_id" required>
+                {% for bank in banks %}<option value="{{ bank.id }}">{{ bank.name }}</option>{% endfor %}
+            </select>
+            <button type="submit" class="secondary" style="height: 40px; font-size: 13px;">🐷 Перенести остаток в выбранную кубышку</button>
         </form>
     </div>
 </div>
@@ -772,3 +776,53 @@
         </form>
     </div>
 </div>
+
+<div id="sheet-dated-meal" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-dated-meal')">
+    <div class="sheet">
+        <div class="row" style="margin-bottom:12px;"><h3 style="margin:0;">📅 Блюдо на конкретную дату</h3><button class="secondary small" onclick="closeSheet('sheet-dated-meal')">✕</button></div>
+        <form action="/mealplan/date/set" method="post">
+            <label style="font-size:12px;color:var(--muted);">Дата</label>
+            <input type="date" name="plan_date" required>
+            <label style="font-size:12px;color:var(--muted);">Приём пищи</label>
+            <select name="meal_type">
+                <option value="breakfast">🌅 Завтрак</option>
+                <option value="lunch">🍲 Обед</option>
+                <option value="dinner" selected>🌙 Ужин</option>
+            </select>
+            <label style="font-size:12px;color:var(--muted);">Рецепт или своё название</label>
+            <select name="recipe_id">
+                <option value="0">— Вписать своё блюдо —</option>
+                {% for cat, r_list in recipes_by_cat.items() %}{% for r in r_list %}
+                <option value="{{ r.id }}">{{ r.title }} ({{ cat }})</option>
+                {% endfor %}{% endfor %}
+            </select>
+            <input type="text" name="custom_title" placeholder="Название блюда (если не выбрали рецепт)">
+            <button type="submit">Сохранить план</button>
+        </form>
+    </div>
+</div>
+
+<div id="sheet-close-month" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-close-month')">
+    <div class="sheet">
+        <div class="row" style="margin-bottom:12px;"><h3 style="margin:0;">🗂 Закрытие периода</h3><button class="secondary small" onclick="closeSheet('sheet-close-month')">✕</button></div>
+        <p style="font-size:12px;color:var(--muted);">Распределите остатки фондов. Перевод в кубышку сохраняется в её балансе; перенос оставляет остаток в соответствующей категории. Операции периода попадут в архив.</p>
+        {% set close_food = [family.food_fund_budget - family.food_fund_spent, 0] | max %}
+        {% set close_house = [family.household_fund_budget - family.household_fund_spent, 0] | max %}
+        {% set close_auto = [car.maintenance_fund if car else 0, 0] | max %}
+        <form action="/budget/close_month_distribute" method="post" onsubmit="return confirm('Закрыть период и сохранить выбранное распределение остатков?');">
+            {% for key, label, amount in [('food','🍏 Продукты',close_food),('household','🧸 Быт / Дети',close_house),('auto','🚗 Автомобиль',close_auto)] %}
+            <div style="border:1px solid var(--border);border-radius:12px;padding:10px;margin-bottom:8px;">
+                <div class="row"><b>{{ label }}</b><b>{{ amount | money }} ₽</b></div>
+                {% if amount > 0 %}
+                <select name="target_{{ key }}">
+                    <option value="keep_next">Оставить в категории на следующий период</option>
+                    {% for bank in banks %}<option value="bank_{{ bank.id }}">Перевести в «{{ bank.name }}»</option>{% endfor %}
+                </select>
+                {% else %}<div style="font-size:12px;color:var(--muted);">Нет остатка для распределения</div>{% endif %}
+            </div>
+            {% endfor %}
+            <button type="submit" class="success">Подтвердить закрытие периода</button>
+        </form>
+    </div>
+</div>
+
