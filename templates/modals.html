@@ -542,6 +542,7 @@
         <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">🧾 Завершить покупки</h3><button class="secondary small" onclick="closeSheet('sheet-close-receipt')">✕</button></div>
         <p style="font-size: 12px; color: var(--muted); margin-top: 0;">Введите итоговую сумму чека. Указанные цены отдельных товаров уже учтены.</p>
         <form action="/shopping/close_receipt" method="post">
+            <input type="hidden" name="selected_item_ids" id="cr-selected-item-ids">
             <select name="fund_type">
                 <option value="food">🍏 Списать из фонда «Продукты»</option>
                 <option value="household">🧸 Списать из фонда «Быт / Дети»</option>
