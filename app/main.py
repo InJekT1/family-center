@@ -598,8 +598,7 @@ def home(
     available_stories = english_data.get_available_stories(known_words_set)
 
     all_rooms = db.query(models.ChatRoom).filter(models.ChatRoom.family_id == family.id).order_by(models.ChatRoom.updated_at.desc()).all()
-    visible_rooms = []
-    total_unread_chat = 0
+    visible_room_objects = []
     for rm in all_rooms:
         if rm.chat_type == "assistant" and rm.owner_id != user.id:
             continue
@@ -607,9 +606,9 @@ def home(
             m_ids = [int(x) for x in rm.member_ids.split(",") if x.strip().isdigit()]
             if user.id not in m_ids:
                 continue
-        visible_rooms.append({"room": rm, "title": rm.title, "last_msg": None, "unread": 0})
+        visible_room_objects.append(rm)
 
-    visible_room_ids = [entry["room"].id for entry in visible_rooms]
+    visible_room_ids = [rm.id for rm in visible_room_objects]
     messages_by_room = {}
     if visible_room_ids:
         room_messages = db.query(models.ChatMessage).filter(
@@ -621,13 +620,7 @@ def home(
 
     visible_rooms = []
     total_unread_chat = 0
-    for rm in all_rooms:
-        if rm.chat_type == "assistant" and rm.owner_id != user.id:
-            continue
-        if rm.chat_type in ("direct", "group") and rm.member_ids:
-            m_ids = [int(x) for x in rm.member_ids.split(",") if x.strip().isdigit()]
-            if user.id not in m_ids:
-                continue
+    for rm in visible_room_objects:
         msgs = messages_by_room.get(rm.id, [])
         visible_msgs = [m for m in msgs if m.deleted_for_user_id != user.id]
         last_m = visible_msgs[0] if visible_msgs else None
