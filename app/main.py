@@ -1234,6 +1234,8 @@ async def toggle_shopping(item_id: int, request: Request, actual_spent: float = 
 
         # Если все товары партии куплены — автоматически удаляем сообщение в Чате с помощником
         if item.is_bought and item.batch_id:
+            # Autoflush выключен: сбрасываем флаг покупки перед подсчётом оставшихся товаров.
+            db.flush()
             remaining = db.query(models.ShoppingItem).filter(
                 models.ShoppingItem.family_id == user.family_id,
                 models.ShoppingItem.batch_id == item.batch_id,
