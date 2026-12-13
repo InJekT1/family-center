@@ -1078,5 +1078,34 @@ class RouteAuthorizationTests(unittest.TestCase):
                 main_module.VOICE_UPLOAD_DIR = original_upload_dir
 
 
+    def test_shopping_rejects_javascript_product_url(self):
+        response = self.client.post(
+            "/shopping/add",
+            data={"name": "Unsafe link", "max_price": "10",
+                  "product_url": "javascript:alert(1)"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            item = db.query(models.ShoppingItem).filter_by(
+                family_id=self.family_a_id, name="Unsafe link"
+            ).one()
+            self.assertEqual(item.product_url, "")
+
+    def test_shopping_keeps_https_product_url(self):
+        response = self.client.post(
+            "/shopping/add",
+            data={"name": "Safe link", "max_price": "10",
+                  "product_url": "https://example.com/item"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            item = db.query(models.ShoppingItem).filter_by(
+                family_id=self.family_a_id, name="Safe link"
+            ).one()
+            self.assertEqual(item.product_url, "https://example.com/item")
+
+
 if __name__ == "__main__":
     unittest.main()
