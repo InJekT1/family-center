@@ -2263,12 +2263,13 @@ def delete_recipe(recipe_id: int, request: Request, db: Session = Depends(databa
         return RedirectResponse(url="/", status_code=303)
     rec = db.query(models.Recipe).filter(models.Recipe.id == recipe_id, models.Recipe.family_id == user.family_id).first()
     if rec and can_user_see(rec, user.id):
-        # Сохраняем название блюда в планах, чтобы удаление рецепта не ломало меню.
+        # Название приватного рецепта нельзя переносить в семейный план.
+        preserved_title = rec.title if rec.is_shared else ""
         for plan in db.query(models.WeeklyMealPlan).filter(
             models.WeeklyMealPlan.family_id == user.family_id,
             models.WeeklyMealPlan.recipe_id == rec.id
         ).all():
-            plan.custom_title = rec.title
+            plan.custom_title = preserved_title
             plan.recipe_id = None
         for plan in db.query(models.DatedMealPlan).filter(
             models.DatedMealPlan.family_id == user.family_id,
