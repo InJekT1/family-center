@@ -1192,5 +1192,18 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertNotIn("Secret archived task", response.text)
 
 
+    def test_notification_settings_ignore_invalid_mute_time(self):
+        response = self.client.post(
+            "/profile/notifications",
+            data={"mute_time": "25:90", "push_enabled": "on"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            self.assertIsNone(user.mute_until)
+            self.assertTrue(user.push_enabled)
+
+
 if __name__ == "__main__":
     unittest.main()
