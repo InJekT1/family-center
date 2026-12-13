@@ -495,10 +495,19 @@ def home(
         tab = "today"
     all_reminders_for_push = []
 
+    visible_list_ids = [tl.id for tl in visible_lists]
+    list_items_by_id = {}
+    if visible_list_ids:
+        list_items = db.query(models.TaskItem).filter(
+            models.TaskItem.family_id == family.id,
+            models.TaskItem.list_id.in_(visible_list_ids),
+            models.TaskItem.is_archived == False
+        ).all()
+        for item in list_items:
+            list_items_by_id.setdefault(item.list_id, []).append(item)
+
     for tl in visible_lists:
-        items = [i for i in db.query(models.TaskItem).filter(
-            models.TaskItem.list_id == tl.id, models.TaskItem.is_archived == False
-        ).all() if can_access_task(i, user)]
+        items = [i for i in list_items_by_id.get(tl.id, []) if can_access_task(i, user)]
         try:
             rems = json.loads(tl.reminders_json or "[]")
         except Exception:
@@ -598,7 +607,28 @@ def home(
             m_ids = [int(x) for x in rm.member_ids.split(",") if x.strip().isdigit()]
             if user.id not in m_ids:
                 continue
-        msgs = db.query(models.ChatMessage).filter(models.ChatMessage.room_id == rm.id, models.ChatMessage.deleted_at == None).order_by(models.ChatMessage.created_at.desc()).all()
+        visible_rooms.append({"room": rm, "title": rm.title, "last_msg": None, "unread": 0})
+
+    visible_room_ids = [entry["room"].id for entry in visible_rooms]
+    messages_by_room = {}
+    if visible_room_ids:
+        room_messages = db.query(models.ChatMessage).filter(
+            models.ChatMessage.room_id.in_(visible_room_ids),
+            models.ChatMessage.deleted_at == None
+        ).order_by(models.ChatMessage.created_at.desc()).all()
+        for message in room_messages:
+            messages_by_room.setdefault(message.room_id, []).append(message)
+
+    visible_rooms = []
+    total_unread_chat = 0
+    for rm in all_rooms:
+        if rm.chat_type == "assistant" and rm.owner_id != user.id:
+            continue
+        if rm.chat_type in ("direct", "group") and rm.member_ids:
+            m_ids = [int(x) for x in rm.member_ids.split(",") if x.strip().isdigit()]
+            if user.id not in m_ids:
+                continue
+        msgs = messages_by_room.get(rm.id, [])
         visible_msgs = [m for m in msgs if m.deleted_for_user_id != user.id]
         last_m = visible_msgs[0] if visible_msgs else None
         unread = sum(1 for m in visible_msgs if m.sender_id != user.id and m.status != "read")
@@ -631,7 +661,10 @@ def home(
                     active_room_presence = "В сети" if age_seconds <= 300 else f"Был(а): {other.last_seen.strftime('%d.%m %H:%M')}"
                 else:
                     active_room_presence = "Не в сети"
-            raw_msgs = db.query(models.ChatMessage).filter(models.ChatMessage.room_id == room_id, models.ChatMessage.deleted_at == None).order_by(models.ChatMessage.created_at.asc()).all()
+            raw_msgs = sorted(
+                messages_by_room.get(room_id, []),
+                key=lambda message: message.created_at or datetime.min
+            )
             grouped_dict = {}
             yesterday = today - timedelta(days=1)
             for m in raw_msgs:
