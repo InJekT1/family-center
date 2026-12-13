@@ -518,56 +518,64 @@ def home(
     required_tab_flag = tab_permissions.get(tab)
     if required_tab_flag and not getattr(user, required_tab_flag, False):
         tab = "today"
-    calendar_period = get_current_period_label()
+    today_for_budget = realtime.now_msk().date()
     active_close = db.query(models.PeriodCloseSnapshot).filter(
         models.PeriodCloseSnapshot.family_id == family.id,
         models.PeriodCloseSnapshot.is_active == True
     ).order_by(models.PeriodCloseSnapshot.id.desc()).first()
-    # Once the calendar reaches the period opened by a manual close,
-    # that close becomes final and the next close can be performed normally.
-    if active_close and active_close.next_period == calendar_period:
-        active_close.is_active = False
-        db.commit()
-        active_close = None
+
+    # A manually closed period remains reversible until its next period actually begins.
+    if active_close:
+        next_start, _ = _period_dates(active_close.next_period)
+        if next_start and today_for_budget >= next_start:
+            active_close.is_active = False
+            db.commit()
+            active_close = None
 
     if not family.current_period:
-        family.current_period = calendar_period
+        family.current_period = get_current_period_label(family.budget_close_day or 9)
         db.commit()
-    elif family.current_period != calendar_period:
+    else:
         active_close = db.query(models.PeriodCloseSnapshot).filter(
             models.PeriodCloseSnapshot.family_id == family.id,
             models.PeriodCloseSnapshot.is_active == True
         ).order_by(models.PeriodCloseSnapshot.id.desc()).first()
-        # A manually closed period is already advanced; do not roll it back
-        # merely because the real calendar date has not reached the 10th yet.
-        if not active_close:
-            previous_period = family.current_period
-            family.food_fund_budget = max(
-                family.food_fund_budget - family.food_fund_spent, 0.0
-            )
-            family.food_fund_spent = 0.0
-            family.household_fund_budget = max(
-                family.household_fund_budget - family.household_fund_spent, 0.0
-            )
-            family.household_fund_spent = 0.0
-            for transaction in db.query(models.Transaction).filter(
-                models.Transaction.family_id == family.id,
-                models.Transaction.is_archived == False
-            ).all():
-                transaction.is_archived = True
-                if not transaction.period_label:
-                    transaction.period_label = previous_period
-            for payment in db.query(models.MandatoryPayment).filter(
-                models.MandatoryPayment.family_id == family.id
-            ).all():
-                payment.is_paid_this_month = False
-            car_for_rollover = db.query(models.CarProfile).filter(
-                models.CarProfile.family_id == family.id
-            ).first()
-            if car_for_rollover:
-                car_for_rollover.fuel_spent_month = 0.0
-            family.current_period = calendar_period
-            db.commit()
+        _, active_period_end = _period_dates(family.current_period)
+        if active_period_end and today_for_budget > active_period_end and not active_close:
+            salary_status_before_close = get_salary_cycle_status(db, family.id, family.current_period)
+            # If salary days are configured, wait until every participating member
+            # explicitly records their salary/advance in this shared period.
+            if not salary_status_before_close["missing"]:
+                previous_period = family.current_period
+                next_period = get_next_period_label(
+                    previous_period, family.budget_close_day or 9
+                )
+                family.food_fund_budget = max(
+                    family.food_fund_budget - family.food_fund_spent, 0.0
+                )
+                family.food_fund_spent = 0.0
+                family.household_fund_budget = max(
+                    family.household_fund_budget - family.household_fund_spent, 0.0
+                )
+                family.household_fund_spent = 0.0
+                for transaction in db.query(models.Transaction).filter(
+                    models.Transaction.family_id == family.id,
+                    models.Transaction.is_archived == False
+                ).all():
+                    transaction.is_archived = True
+                    if not transaction.period_label:
+                        transaction.period_label = previous_period
+                for payment in db.query(models.MandatoryPayment).filter(
+                    models.MandatoryPayment.family_id == family.id
+                ).all():
+                    payment.is_paid_this_month = False
+                car_for_rollover = db.query(models.CarProfile).filter(
+                    models.CarProfile.family_id == family.id
+                ).first()
+                if car_for_rollover:
+                    car_for_rollover.fuel_spent_month = 0.0
+                family.current_period = next_period
+                db.commit()
 
     ensure_default_chat_rooms(family.id, user.id, db)
 
