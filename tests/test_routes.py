@@ -1229,5 +1229,94 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(plan.custom_title, "")
 
 
+    def test_private_assistant_edit_and_delete_events_are_owner_only(self):
+        class BroadcastRecorder:
+            def __init__(self):
+                self.user_calls = []
+                self.family_calls = []
+
+            async def broadcast_to_users(self, family_id, user_ids, payload):
+                self.user_calls.append((family_id, set(user_ids), payload))
+
+            async def broadcast_to_family(self, family_id, payload):
+                self.family_calls.append((family_id, payload))
+
+        with self.TestSessionLocal() as db:
+            room = models.ChatRoom(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Private assistant", chat_type="assistant",
+            )
+            db.add(room)
+            db.flush()
+            message = models.ChatMessage(
+                room_id=room.id, family_id=self.family_a_id,
+                sender_id=self.user_a_id, sender_name="User",
+                text="Private message",
+            )
+            db.add(message)
+            db.commit()
+            message_id = message.id
+
+        recorder = BroadcastRecorder()
+        original_manager = main_module.realtime.manager
+        main_module.realtime.manager = recorder
+        try:
+            self.client.post(
+                f"/api/chat/edit/{message_id}",
+                data={"text": "Edited private message"},
+            )
+            self.client.post(
+                f"/api/chat/delete/{message_id}",
+                data={"scope": "all"},
+            )
+        finally:
+            main_module.realtime.manager = original_manager
+
+        self.assertEqual(len(recorder.family_calls), 0)
+        self.assertEqual(len(recorder.user_calls), 2)
+        self.assertTrue(all(call[1] == {self.user_a_id} for call in recorder.user_calls))
+
+    def test_shopping_completion_only_deletes_owners_assistant_batch_message(self):
+        with self.TestSessionLocal() as db:
+            room_a = models.ChatRoom(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Assistant A", chat_type="assistant",
+            )
+            room_b = models.ChatRoom(
+                family_id=self.family_a_id, owner_id=self.user_b_id,
+                title="Assistant B", chat_type="assistant",
+            )
+            db.add_all([room_a, room_b])
+            db.flush()
+            item = models.ShoppingItem(
+                family_id=self.family_a_id, name="Milk",
+                is_bought=False, batch_id="same-batch",
+            )
+            msg_a = models.ChatMessage(
+                room_id=room_a.id, family_id=self.family_a_id,
+                sender_id=self.user_a_id, sender_name="Assistant",
+                text="List A", shopping_batch_id="same-batch",
+            )
+            msg_b = models.ChatMessage(
+                room_id=room_b.id, family_id=self.family_a_id,
+                sender_id=self.user_b_id, sender_name="Assistant",
+                text="List B", shopping_batch_id="same-batch",
+            )
+            db.add_all([item, msg_a, msg_b])
+            db.commit()
+            item_id, msg_a_id, msg_b_id = item.id, msg_a.id, msg_b.id
+
+        self.client.post(
+            f"/shopping/toggle/{item_id}",
+            data={"actual_spent": "0"},
+            follow_redirects=False,
+        )
+        with self.TestSessionLocal() as db:
+            msg_a = db.query(models.ChatMessage).filter_by(id=msg_a_id).one()
+            msg_b = db.query(models.ChatMessage).filter_by(id=msg_b_id).one()
+            self.assertIsNotNone(msg_a.deleted_at)
+            self.assertIsNone(msg_b.deleted_at)
+
+
 if __name__ == "__main__":
     unittest.main()
