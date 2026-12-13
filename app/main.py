@@ -1192,6 +1192,7 @@ async def delete_shopping_batch(request: Request, db: Session = Depends(database
         db.query(models.ShoppingItem).filter(
             models.ShoppingItem.family_id == user.family_id,
             models.ShoppingItem.is_base_basket == False,
+            models.ShoppingItem.is_bought == True,
             models.ShoppingItem.id.in_(ids)
         ).delete(synchronize_session=False)
         db.commit()
