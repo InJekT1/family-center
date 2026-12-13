@@ -23,6 +23,21 @@
             {% endif %}
         </div>
 
+        {% if not is_editing_archive %}
+        <div style="font-size:11px;opacity:.9;margin-top:5px;">
+            {% if salary_cycle_status.configured %}
+                Автозакрытие после конца периода и поступления зарплаты/аванса от:
+                {% for member in salary_cycle_status.configured %}{{ member.display_name }} ({{ member.salary_day }}-е){% if not loop.last %}, {% endif %}{% endfor %}.
+                {% if salary_cycle_status.missing %}
+                    <div style="margin-top:3px;">Ожидаем отметку: {% for member in salary_cycle_status.missing %}{{ member.display_name }}{% if not loop.last %}, {% endif %}{% endfor %}.</div>
+                {% else %}
+                    <div style="margin-top:3px;">✓ Все запланированные взносы отмечены.</div>
+                {% endif %}
+            {% else %}
+                Автоматическое закрытие — после окончания периода.
+            {% endif %}
+        </div>
+        {% endif %}
         <div style="font-size: 12px; opacity: 0.85;">
             {% if is_editing_archive %}🗂 Архив:{% else %}Период:{% endif %} <b>{{ active_period_label }}</b>
         </div>
