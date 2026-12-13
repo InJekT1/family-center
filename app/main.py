@@ -5,6 +5,7 @@ import secrets
 import hmac
 import hashlib
 import math
+import ipaddress
 from urllib.parse import quote, urlsplit
 from datetime import datetime, date, timedelta
 from fastapi import FastAPI, Depends, Request, Form, UploadFile, File, WebSocket, WebSocketDisconnect
@@ -237,6 +238,35 @@ def safe_external_url(value: str) -> str:
     except ValueError:
         pass
     return ""
+
+
+def is_safe_push_endpoint(value: str) -> bool:
+    raw = str(value or "").strip()
+    if not raw or len(raw) > 2048:
+        return False
+    try:
+        parsed = urlsplit(raw)
+        host = (parsed.hostname or "").lower().rstrip(".")
+        if (
+            parsed.scheme.lower() != "https"
+            or not host
+            or parsed.username
+            or parsed.password
+            or parsed.port not in (None, 443)
+            or host in {"localhost", "metadata.google.internal"}
+            or host.endswith((".local", ".internal", ".localhost", ".test", ".invalid"))
+        ):
+            return False
+        try:
+            address = ipaddress.ip_address(host)
+            if not address.is_global:
+                return False
+        except ValueError:
+            if "." not in host:
+                return False
+        return True
+    except ValueError:
+        return False
 
 
 def normalize_expiry_date(value):
@@ -2600,17 +2630,35 @@ async def save_push_subscription(request: Request, db: Session = Depends(databas
     user = get_current_user(request, db)
     if not user:
         return {"status": "error"}
-    data = await request.json()
+    try:
+        data = await request.json()
+    except Exception:
+        return {"status": "error", "message": "Некорректные данные"}
+    if not isinstance(data, dict):
+        return {"status": "error", "message": "Некорректные данные"}
     endpoint = data.get("endpoint", "")
     keys = data.get("keys", {})
-    if endpoint and keys.get("p256dh") and keys.get("auth"):
+    if not isinstance(keys, dict):
+        return {"status": "error", "message": "Некорректные ключи"}
+    p256dh = keys.get("p256dh", "")
+    auth = keys.get("auth", "")
+    if (
+        isinstance(endpoint, str)
+        and is_safe_push_endpoint(endpoint)
+        and isinstance(p256dh, str)
+        and re.fullmatch(r"[A-Za-z0-9_-]{16,256}", p256dh)
+        and isinstance(auth, str)
+        and re.fullmatch(r"[A-Za-z0-9_-]{16,128}", auth)
+    ):
         existing = db.query(models.PushSubscription).filter(models.PushSubscription.endpoint == endpoint).first()
         if not existing:
             db.add(models.PushSubscription(
                 user_id=user.id, endpoint=endpoint,
-                p256dh=keys["p256dh"], auth=keys["auth"]
+                p256dh=p256dh, auth=auth
             ))
             db.commit()
+    else:
+        return {"status": "error", "message": "Недопустимый адрес или ключи push-подписки"}
     return {"status": "ok"}
 @app.post("/mandatory/edit/{mp_id}")
 def edit_mandatory(mp_id: int, request: Request, title: str = Form(...), default_amount: float = Form(0.0), db: Session = Depends(database.get_db)):
