@@ -1475,7 +1475,13 @@ def create_chat_room(request: Request, chat_type: str = Form("direct"), target_u
     if not user:
         return RedirectResponse(url="/", status_code=303)
     if chat_type == "direct" and target_user_id > 0:
-        pair_str = ",".join(str(x) for x in sorted([user.id, target_user_id]))
+        target_user = db.query(models.User).filter(
+            models.User.id == target_user_id,
+            models.User.family_id == user.family_id
+        ).first()
+        if not target_user or target_user.id == user.id:
+            return RedirectResponse(url="/?tab=chat", status_code=303)
+        pair_str = ",".join(str(x) for x in sorted([user.id, target_user.id]))
         existing = db.query(models.ChatRoom).filter(models.ChatRoom.family_id == user.family_id, models.ChatRoom.chat_type == "direct", models.ChatRoom.member_ids == pair_str).first()
         if existing:
             return RedirectResponse(url=f"/?tab=chat&room_id={existing.id}", status_code=303)
