@@ -472,6 +472,43 @@ class RouteAuthorizationTests(unittest.TestCase):
             )
 
 
+
+    def test_private_savings_bank_cannot_be_modified_by_another_family_member(self):
+        with self.TestSessionLocal() as db:
+            bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Private savings", current_amount=100,
+                target_amount=1000, is_shared=False,
+            )
+            db.add(bank)
+            db.commit()
+            bank_id = bank.id
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        self.client.post(
+            f"/piggy/adjust/{bank_id}",
+            data={"action": "add", "amount": "200"},
+            follow_redirects=False,
+        )
+        self.client.post(
+            f"/piggy/edit/{bank_id}",
+            data={"name": "Changed", "target_amount": "2000", "months_to_goal": "2"},
+            follow_redirects=False,
+        )
+        self.client.post(
+            "/piggy/distribute_custom",
+            data={f"amt_{bank_id}": "500"},
+            follow_redirects=False,
+        )
+        self.client.post(f"/piggy/delete/{bank_id}", follow_redirects=False)
+
+        with self.TestSessionLocal() as db:
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one_or_none()
+            self.assertIsNotNone(bank)
+            self.assertEqual(bank.name, "Private savings")
+            self.assertEqual(bank.current_amount, 100)
+            self.assertEqual(bank.target_amount, 1000)
+
     def test_private_mandatory_payment_cannot_be_paid_by_another_family_member(self):
         with self.TestSessionLocal() as db:
             payment = models.MandatoryPayment(
