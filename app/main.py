@@ -444,10 +444,11 @@ def home(
             weekly_plan_map[(mr.day_index, mr.meal_type)] = mr.custom_title
 
     # Блюда на произвольные даты (ближайшие 90 дней)
-    meal_until = (today + timedelta(days=90)).strftime("%Y-%m-%d")
+    meal_today = realtime.now_msk().date()
+    meal_until = (meal_today + timedelta(days=90)).strftime("%Y-%m-%d")
     dated_meal_rows = db.query(models.DatedMealPlan).filter(
         models.DatedMealPlan.family_id == family.id,
-        models.DatedMealPlan.plan_date >= today.strftime("%Y-%m-%d"),
+        models.DatedMealPlan.plan_date >= meal_today.strftime("%Y-%m-%d"),
         models.DatedMealPlan.plan_date <= meal_until
     ).order_by(models.DatedMealPlan.plan_date, models.DatedMealPlan.meal_type).all()
     dated_meal_plans = []
