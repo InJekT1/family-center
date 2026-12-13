@@ -226,6 +226,76 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(record.member_id, self.user_b_id)
             self.assertEqual(record.checkup_code, "TEST-002")
 
+    def test_voice_send_rejects_non_member_of_direct_room_without_writing_file(self):
+        with tempfile.TemporaryDirectory() as upload_dir:
+            original_upload_dir = main_module.VOICE_UPLOAD_DIR
+            main_module.VOICE_UPLOAD_DIR = upload_dir
+            try:
+                with self.TestSessionLocal() as db:
+                    room = models.ChatRoom(
+                        family_id=self.family_a_id, title="Private room",
+                        chat_type="direct", member_ids=str(self.user_b_id),
+                    )
+                    db.add(room)
+                    db.commit()
+                    room_id = room.id
+
+                response = self.client.post(
+                    "/api/chat/voice",
+                    data={"room_id": str(room_id), "duration": "2", "waveform": "[]"},
+                    files={"audio": ("voice.webm", b"private-audio", "audio/webm")},
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json().get("status"), "error")
+                self.assertEqual(list(Path(upload_dir).iterdir()), [])
+                with self.TestSessionLocal() as db:
+                    self.assertEqual(db.query(models.ChatMessage).count(), 0)
+            finally:
+                main_module.VOICE_UPLOAD_DIR = original_upload_dir
+
+    def test_voice_send_rejects_another_users_assistant_room(self):
+        with tempfile.TemporaryDirectory() as upload_dir:
+            original_upload_dir = main_module.VOICE_UPLOAD_DIR
+            main_module.VOICE_UPLOAD_DIR = upload_dir
+            try:
+                with self.TestSessionLocal() as db:
+                    room = models.ChatRoom(
+                        family_id=self.family_a_id, title="Assistant",
+                        chat_type="assistant", owner_id=self.user_b_id,
+                    )
+                    db.add(room)
+                    db.commit()
+                    room_id = room.id
+
+                response = self.client.post(
+                    "/api/chat/voice",
+                    data={"room_id": str(room_id), "duration": "2", "waveform": "[]"},
+                    files={"audio": ("voice.webm", b"private-audio", "audio/webm")},
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json().get("status"), "error")
+                self.assertEqual(list(Path(upload_dir).iterdir()), [])
+                with self.TestSessionLocal() as db:
+                    self.assertEqual(db.query(models.ChatMessage).count(), 0)
+            finally:
+                main_module.VOICE_UPLOAD_DIR = original_upload_dir
+
+    def test_checkup_is_blocked_when_health_module_is_disabled(self):
+        with self.TestSessionLocal() as db:
+            actor = db.query(models.User).filter(models.User.id == self.user_a_id).one()
+            actor.show_health = False
+            db.commit()
+
+        response = self.client.post(
+            "/health/checkup/done",
+            data={"member_id": self.user_b_id, "checkup_code": "TEST-003"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("err=", response.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.CheckupHistory).count(), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
