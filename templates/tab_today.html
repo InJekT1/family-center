@@ -113,7 +113,9 @@
     <section class="card">
         <div class="today-section-head">
             <h3>☑️ Задачи на сегодня</h3>
+            {% if user.show_tasks or has_assigned_tasks %}
             <button type="button" class="secondary today-link" onclick="showTab('tasks', document.getElementById('nav-tasks'))">Все дела →</button>
+            {% endif %}
         </div>
         {% if not active_today_tasks %}
         <div class="today-empty">На сегодня невыполненных задач нет. Можно выдохнуть! 🌿</div>
