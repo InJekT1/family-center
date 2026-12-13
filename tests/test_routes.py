@@ -325,6 +325,60 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(payment.default_amount, 125.0)
             self.assertEqual(db.query(models.Transaction).count(), 0)
 
+
+    def test_car_maintenance_rejects_unknown_action_without_writing(self):
+        with self.TestSessionLocal() as db:
+            db.add(models.CarProfile(
+                family_id=self.family_a_id, current_mileage=10000,
+                maintenance_fund=500.0,
+            ))
+            db.commit()
+
+        response = self.client.post(
+            "/car/maintenance",
+            data={"action_type": "unexpected", "title": "Bad action",
+                  "amount": "100", "new_mileage": "11000"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            car = db.query(models.CarProfile).filter_by(family_id=self.family_a_id).one()
+            self.assertEqual(car.current_mileage, 10000)
+            self.assertEqual(car.maintenance_fund, 500.0)
+            self.assertEqual(db.query(models.CarLog).count(), 0)
+            self.assertEqual(db.query(models.Transaction).count(), 0)
+
+    def test_car_fuel_rejects_negative_amount(self):
+        with self.TestSessionLocal() as db:
+            db.add(models.CarProfile(
+                family_id=self.family_a_id, current_mileage=10000,
+                fuel_spent_month=200.0, maintenance_fund=500.0,
+            ))
+            db.commit()
+
+        response = self.client.post(
+            "/car/fuel",
+            data={"price_per_liter": "60", "amount": "-100", "new_mileage": "11000"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            car = db.query(models.CarProfile).filter_by(family_id=self.family_a_id).one()
+            self.assertEqual(car.fuel_spent_month, 200.0)
+            self.assertEqual(car.current_mileage, 10000)
+            self.assertEqual(db.query(models.CarLog).count(), 0)
+
+    def test_treatment_rejects_non_positive_interval(self):
+        response = self.client.post(
+            "/health/treatment/add",
+            data={"patient_name": "User A", "medicine_name": "Medicine",
+                  "dosage": "1 tablet", "interval_hours": "0"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.ActiveTreatmentCourse).count(), 0)
+
     def test_shopping_list_cannot_be_forwarded_to_user_from_another_family(self):
         with self.TestSessionLocal() as db:
             room = models.ChatRoom(
