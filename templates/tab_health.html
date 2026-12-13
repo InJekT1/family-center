@@ -37,7 +37,7 @@
             <summary style="cursor: pointer; list-style: none;">
                 <div class="row">
                     <h3 style="margin: 0;">🩺 Запись к врачу ({{ upcoming_visits | length }}) ▾</h3>
-                    <button type="button" class="small" onclick="event.preventDefault(); openSheet('sheet-add-visit');">+ Записаться</button>
+                    <button type="button" class="small" onclick="event.preventDefault(); openAddVisit();">+ Записаться</button>
                 </div>
             </summary>
             <div style="margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px;">
@@ -68,7 +68,7 @@
     <div class="card">
         <div class="row" style="margin-bottom: 10px;">
             <h3 style="margin: 0;">🧰 Домашняя аптечка ({{ medicine_items | length }})</h3>
-            <button type="button" class="small" onclick="openSheet('sheet-add-med')">+ Лекарство</button>
+            <button type="button" class="small" onclick="openAddMed()">+ Лекарство</button>
         </div>
         <input type="text" id="med-search-input" oninput="searchMedicinesLive(this.value)" placeholder="🔍 Поиск лекарства без открытия категорий..." style="height: 40px; font-size: 13px; margin-bottom: 10px;">
         {% for cat_name, cat_list in medicine_items | groupby('obj.category') %}
