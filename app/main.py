@@ -137,6 +137,17 @@ def can_access_task(obj, user) -> bool:
     return bool(getattr(obj, "is_shared", False)) or user.id in allowed_ids
 
 
+def can_access_task_item(item, user, db: Session) -> bool:
+    """Задачи внутри списка наследуют доступность самого списка."""
+    if item.list_id is not None:
+        task_list = db.query(models.TaskList).filter(
+            models.TaskList.id == item.list_id,
+            models.TaskList.family_id == user.family_id
+        ).first()
+        return bool(task_list and can_access_task(task_list, user))
+    return can_access_task(item, user)
+
+
 def format_money(value):
     try:
         val = float(value or 0)
@@ -1298,8 +1309,13 @@ def create_smart_task(
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
-    if user and user.show_tasks and title.strip():
-        allowed_str = ",".join(allowed_ids)
+    if user and user.show_tasks and title.strip() and mode in ("single", "list"):
+        family_user_ids = {
+            str(uid) for (uid,) in db.query(models.User.id).filter(
+                models.User.family_id == user.family_id
+            ).all()
+        }
+        allowed_str = ",".join(uid for uid in allowed_ids if uid in family_user_ids)
         shared_flag = (is_shared == "on")
         if mode == "single":
             db.add(models.TaskItem(
@@ -1342,7 +1358,11 @@ def add_task_item(list_id: int, request: Request, title: str = Form(...), time_s
             models.TaskList.id == list_id, models.TaskList.family_id == user.family_id
         ).first()
         if task_list and can_access_task(task_list, user):
-            db.add(models.TaskItem(list_id=list_id, family_id=user.family_id, owner_id=user.id, title=title.strip(), time_slot=time_slot.strip()))
+            db.add(models.TaskItem(
+                list_id=list_id, family_id=user.family_id, owner_id=user.id,
+                title=title.strip(), time_slot=time_slot.strip(),
+                is_shared=task_list.is_shared, allowed_users=task_list.allowed_users
+            ))
             db.commit()
     return RedirectResponse(url="/?tab=tasks", status_code=303)
 
@@ -1352,7 +1372,7 @@ def edit_task_item(item_id: int, request: Request, title: str = Form(...), time_
     if not user:
         return RedirectResponse(url="/", status_code=303)
     item = db.query(models.TaskItem).filter(models.TaskItem.id == item_id, models.TaskItem.family_id == user.family_id).first()
-    if item and can_access_task(item, user) and title.strip():
+    if item and can_access_task_item(item, user, db) and title.strip():
         item.title = title.strip()
         item.time_slot = time_slot.strip()
         db.commit()
@@ -1364,7 +1384,7 @@ def toggle_task_item(item_id: int, request: Request, db: Session = Depends(datab
     if not user:
         return RedirectResponse(url="/", status_code=303)
     item = db.query(models.TaskItem).filter(models.TaskItem.id == item_id, models.TaskItem.family_id == user.family_id).first()
-    if user and item and can_access_task(item, user):
+    if user and item and can_access_task_item(item, user, db):
         if not item.is_done:
             item.is_done = True
             item.completed_at = realtime.now_msk()
@@ -2534,7 +2554,14 @@ async def complete_tasks_batch(request: Request, db: Session = Depends(database.
         list_id = int(form.get("list_id", 0) or 0)
         done_ids = {int(x) for x in (form.get("done_ids", "") or "").split(",") if x.strip().isdigit()}
         action = form.get("undone_action", "move_one")
+        if action not in ("move_one", "move_each", "delete"):
+            return RedirectResponse(url="/?tab=tasks", status_code=303)
         common_date = (form.get("common_date", "") or "").strip()
+        if common_date:
+            try:
+                datetime.strptime(common_date, "%Y-%m-%d")
+            except ValueError:
+                return RedirectResponse(url="/?tab=tasks", status_code=303)
         split_list = (form.get("split_list", "0") == "1")
         now_dt = realtime.now_msk()
 
@@ -2546,7 +2573,7 @@ async def complete_tasks_batch(request: Request, db: Session = Depends(database.
         else:
             tl = None
             items = db.query(models.TaskItem).filter(models.TaskItem.list_id == None, models.TaskItem.family_id == user.family_id, models.TaskItem.is_archived == False).all()
-        items = [item for item in items if can_access_task(item, user)]
+        items = [item for item in items if can_access_task_item(item, user, db)]
 
         undone_left = 0
         for it in items:
@@ -2563,8 +2590,15 @@ async def complete_tasks_batch(request: Request, db: Session = Depends(database.
                 else:
                     undone_left += 1
                     per_date = (form.get(f"date_{it.id}", "") or "").strip()
+                    if per_date:
+                        try:
+                            datetime.strptime(per_date, "%Y-%m-%d")
+                        except ValueError:
+                            per_date = ""
                     it.due_date = per_date if (action == "move_each" and per_date) else common_date
                     if tl and split_list:
+                        it.is_shared = tl.is_shared
+                        it.allowed_users = tl.allowed_users
                         it.list_id = None
 
         if tl and (undone_left == 0 or split_list or action == "delete"):
