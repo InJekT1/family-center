@@ -1873,17 +1873,121 @@ class RouteAuthorizationTests(unittest.TestCase):
             db.commit()
             snapshot_id = snapshot.id
 
-        original_period_fn = main_module.get_current_period_label
-        main_module.get_current_period_label = lambda: "10.01.2027 – 09.02.2027"
+        original_now_fn = main_module.realtime.now_msk
+        main_module.realtime.now_msk = lambda: datetime(2027, 1, 10, 12, 0)
         try:
             response = self.client.get("/?tab=budget")
         finally:
-            main_module.get_current_period_label = original_period_fn
+            main_module.realtime.now_msk = original_now_fn
         self.assertEqual(response.status_code, 200)
         with self.TestSessionLocal() as db:
             snapshot = db.query(models.PeriodCloseSnapshot).filter_by(id=snapshot_id).one()
             self.assertFalse(snapshot.is_active)
 
+
+
+
+    def test_profile_salary_day_updates_shared_cycle_and_extends_current_period(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            db.commit()
+
+        response = self.client.post(
+            "/profile/update",
+            data={
+                "display_name": "User A",
+                "birth_date": "",
+                "gender": "M",
+                "theme": "light",
+                "show_statuses": "on",
+                "salary_day": "10",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            self.assertEqual(user.salary_day, 10)
+            self.assertEqual(family.budget_close_day, 10)
+            self.assertEqual(family.current_period, "10.12.2026 – 10.01.2027")
+
+    def test_shared_budget_waits_for_all_marked_salary_contributions_before_auto_close(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "11.11.2026 – 10.12.2026"
+            family.budget_close_day = 10
+            user_a = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user_b = db.query(models.User).filter_by(id=self.user_b_id).one()
+            user_a.salary_day = 5
+            user_b.salary_day = 10
+            db.add(models.Transaction(
+                family_id=self.family_a_id,
+                user_id=self.user_a_id,
+                author_name=user_a.display_name,
+                type="income",
+                category="Зарплата",
+                amount=50000,
+                period_label=family.current_period,
+                is_salary_contribution=True,
+                is_archived=False,
+            ))
+            db.commit()
+
+        original_now_fn = main_module.realtime.now_msk
+        main_module.realtime.now_msk = lambda: datetime(2026, 12, 12, 12, 0)
+        try:
+            response = self.client.get("/?tab=budget")
+            self.assertEqual(response.status_code, 200)
+            with self.TestSessionLocal() as db:
+                family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+                self.assertEqual(family.current_period, "11.11.2026 – 10.12.2026")
+
+            response = self.client.post(
+                "/transaction/add",
+                data={
+                    "t_type": "income",
+                    "category": "Зарплата",
+                    "amount": "60000",
+                    "comment": "Взнос супруги",
+                    "is_salary_contribution": "on",
+                },
+                follow_redirects=False,
+            )
+            self.assertEqual(response.status_code, 303)
+            response = self.client.get("/?tab=budget")
+            self.assertEqual(response.status_code, 200)
+        finally:
+            main_module.realtime.now_msk = original_now_fn
+
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            salary_tx = db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id,
+                user_id=self.user_a_id,
+                is_salary_contribution=True,
+            ).one()
+            spouse_tx = db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id,
+                user_id=self.user_a_id,
+                category="Зарплата",
+                amount=60000,
+            ).one()
+            self.assertEqual(family.current_period, "11.12.2026 – 10.01.2027")
+            self.assertTrue(salary_tx.is_archived)
+            self.assertTrue(spouse_tx.is_salary_contribution)
+            self.assertTrue(spouse_tx.is_archived)
+
+    def test_period_end_supports_day_31_and_short_months(self):
+        self.assertEqual(
+            main_module.get_next_period_label("01.01.2027 – 31.01.2027", 31),
+            "01.02.2027 – 28.02.2027",
+        )
+        self.assertEqual(
+            main_module.get_next_period_label("11.01.2027 – 10.02.2027", 31),
+            "11.02.2027 – 31.03.2027",
+        )
 
     def test_registration_password_error_preserves_non_secret_fields(self):
         response = self.client.post(
