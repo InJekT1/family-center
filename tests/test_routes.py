@@ -1808,3 +1808,49 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertFalse(db.query(models.PeriodCloseSnapshot).filter_by(
                 family_id=self.family_a_id, is_active=True
             ).first())
+
+
+    def test_budget_period_automatically_rolls_over_on_the_10th(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.11.2026 – 09.12.2026"
+            family.food_fund_budget = 1000
+            family.food_fund_spent = 250
+            family.household_fund_budget = 600
+            family.household_fund_spent = 100
+            payment = models.MandatoryPayment(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Internet", default_amount=700, is_paid_this_month=True,
+            )
+            car = models.CarProfile(family_id=self.family_a_id, fuel_spent_month=320)
+            transaction = models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                type="expense", category="Food", amount=250,
+                period_label="", is_archived=False,
+            )
+            db.add_all([payment, car, transaction])
+            db.commit()
+            payment_id, car_id, transaction_id = payment.id, car.id, transaction.id
+
+        original_period_fn = main_module.get_current_period_label
+        main_module.get_current_period_label = lambda: "10.12.2026 – 09.01.2027"
+        try:
+            response = self.client.get("/?tab=budget")
+        finally:
+            main_module.get_current_period_label = original_period_fn
+        self.assertEqual(response.status_code, 200)
+
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            payment = db.query(models.MandatoryPayment).filter_by(id=payment_id).one()
+            car = db.query(models.CarProfile).filter_by(id=car_id).one()
+            transaction = db.query(models.Transaction).filter_by(id=transaction_id).one()
+            self.assertEqual(family.current_period, "10.12.2026 – 09.01.2027")
+            self.assertEqual(family.food_fund_budget, 750)
+            self.assertEqual(family.food_fund_spent, 0)
+            self.assertEqual(family.household_fund_budget, 500)
+            self.assertEqual(family.household_fund_spent, 0)
+            self.assertFalse(payment.is_paid_this_month)
+            self.assertEqual(car.fuel_spent_month, 0)
+            self.assertTrue(transaction.is_archived)
+            self.assertEqual(transaction.period_label, "10.11.2026 – 09.12.2026")
