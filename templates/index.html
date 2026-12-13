@@ -1458,7 +1458,9 @@ padding: 12px;
             [...sample].sort(() => Math.random() - 0.5).forEach(w => {
                 const btn = document.createElement('button');
                 btn.type = 'button'; btn.className = 'secondary'; btn.style.cssText = 'height:auto;padding:10px 6px;font-size:13px;';
-                btn.innerHTML = (modeType === 2) ? `<b>${w.ruTr || w.tr}</b>` : `<b>${w.word}</b>`;
+                const label = document.createElement('b');
+                label.textContent = (modeType === 2) ? (w.ruTr || w.tr) : w.word;
+                btn.appendChild(label);
                 btn.onclick = () => { document.querySelectorAll('#match-left button').forEach(b => b.style.border = 'none'); btn.style.border = '2px solid #4f46e5'; matchSelectedLeft = { id: w.id, btn: btn }; };
                 leftCol.appendChild(btn);
             });
