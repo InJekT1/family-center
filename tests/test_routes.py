@@ -831,5 +831,35 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(dated.custom_title, "Baked fish")
 
 
+    def test_shopping_fund_transfer_rejects_unknown_fund_type(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.food_fund_budget = 500
+            bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Savings", current_amount=100, is_shared=True,
+            )
+            db.add(bank)
+            db.commit()
+            bank_id = bank.id
+
+        response = self.client.post(
+            "/shopping/fund/transfer_rem",
+            data={"fund_type": "unexpected", "target_bank_id": str(bank_id)},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            self.assertEqual(family.food_fund_budget, 500)
+            self.assertEqual(bank.current_amount, 100)
+
+    def test_send_shopping_list_without_session_redirects_instead_of_crashing(self):
+        self.client.cookies.clear()
+        response = self.client.post("/shopping/send_to", follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+
+
 if __name__ == "__main__":
     unittest.main()
