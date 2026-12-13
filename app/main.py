@@ -2078,12 +2078,21 @@ async def send_quick_status(request: Request, status_text: str = Form(...), db: 
         log.status_text = status_text.strip()
         log.updated_at = realtime.now_msk()
         db.commit()
-        await realtime.manager.broadcast_to_family(user.family_id, {
+        status_targets = [
+            member.id for member in db.query(models.User).filter(
+                models.User.family_id == user.family_id,
+                models.User.show_statuses == True
+            ).all()
+        ]
+        await realtime.manager.broadcast_to_users(user.family_id, set(status_targets), {
             "type": "new_message", "room_id": 0, "sender_id": user.id,
             "sender": user.display_name, "preview": status_text.strip()
         })
         if push_service:
-            push_service.send_push_to_family(user.family_id, user.id, f"⚡ {user.display_name}", status_text.strip(), "/?tab=today", db)
+            push_service.send_push_to_users(
+                [uid for uid in status_targets if uid != user.id],
+                f"⚡ {user.display_name}", status_text.strip(), "/?tab=today", db
+            )
     return RedirectResponse(url="/?tab=today", status_code=303)
 
 @app.post("/status/button/add")
