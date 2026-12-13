@@ -54,7 +54,7 @@
         </details>
     </section>
 
-    {% set active_today_tasks = single_tasks | selectattr('is_done', 'equalto', False) | list %}
+    {% set active_today_tasks = today_single_tasks | selectattr('is_done', 'equalto', False) | list %}
     {% set has_events = upcoming_visits_today or active_treatments or (bdays | selectattr('days_left', 'le', 7) | list) %}
     <section class="card">
         <div class="today-section-head">
