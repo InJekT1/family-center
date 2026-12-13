@@ -1944,6 +1944,7 @@ class RouteAuthorizationTests(unittest.TestCase):
                 family = db.query(models.Family).filter_by(id=self.family_a_id).one()
                 self.assertEqual(family.current_period, "11.11.2026 – 10.12.2026")
 
+            self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
             response = self.client.post(
                 "/transaction/add",
                 data={
@@ -1970,7 +1971,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             ).one()
             spouse_tx = db.query(models.Transaction).filter_by(
                 family_id=self.family_a_id,
-                user_id=self.user_a_id,
+                user_id=self.user_b_id,
                 category="Зарплата",
                 amount=60000,
             ).one()
@@ -1985,8 +1986,8 @@ class RouteAuthorizationTests(unittest.TestCase):
             "01.02.2027 – 28.02.2027",
         )
         self.assertEqual(
-            main_module.get_next_period_label("11.01.2027 – 10.02.2027", 31),
-            "11.02.2027 – 31.03.2027",
+            main_module.get_next_period_label("11.01.2027 – 10.02.2027", 5),
+            "11.02.2027 – 05.03.2027",
         )
 
     def test_registration_password_error_preserves_non_secret_fields(self):
