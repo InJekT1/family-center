@@ -1736,3 +1736,75 @@ class RouteAuthorizationTests(unittest.TestCase):
                 comment="Mobile",
             ).count(), 1)
 
+
+
+    def test_budget_period_close_can_be_reopened_and_restores_state(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            family.food_fund_budget = 1000
+            family.food_fund_spent = 200
+            family.household_fund_budget = 500
+            family.household_fund_spent = 100
+            car = models.CarProfile(family_id=self.family_a_id, maintenance_fund=300, fuel_spent_month=120)
+            bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Savings", current_amount=50, is_shared=True,
+            )
+            payment = models.MandatoryPayment(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Internet", default_amount=700, is_paid_this_month=True,
+            )
+            transaction = models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                type="expense", category="Food", amount=200,
+                period_label="", is_archived=False,
+            )
+            db.add_all([car, bank, payment, transaction])
+            db.commit()
+            car_id, bank_id, payment_id, transaction_id = car.id, bank.id, payment.id, transaction.id
+
+        response = self.client.post("/budget/close_month_distribute", data={
+            "target_food": f"bank_{bank_id}",
+            "target_household": "keep_next",
+            "target_auto": "keep_next",
+        }, follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            car = db.query(models.CarProfile).filter_by(id=car_id).one()
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            payment = db.query(models.MandatoryPayment).filter_by(id=payment_id).one()
+            transaction = db.query(models.Transaction).filter_by(id=transaction_id).one()
+            self.assertEqual(family.current_period, "10.01.2027 – 09.02.2027")
+            self.assertEqual(bank.current_amount, 850)
+            self.assertEqual(family.food_fund_budget, 0)
+            self.assertEqual(family.household_fund_budget, 400)
+            self.assertFalse(payment.is_paid_this_month)
+            self.assertEqual(car.fuel_spent_month, 0)
+            self.assertTrue(transaction.is_archived)
+            self.assertEqual(transaction.period_label, "10.12.2026 – 09.01.2027")
+
+        response = self.client.post("/budget/reopen_period", follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            car = db.query(models.CarProfile).filter_by(id=car_id).one()
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            payment = db.query(models.MandatoryPayment).filter_by(id=payment_id).one()
+            transaction = db.query(models.Transaction).filter_by(id=transaction_id).one()
+            self.assertEqual(family.current_period, "10.12.2026 – 09.01.2027")
+            self.assertEqual(family.food_fund_budget, 1000)
+            self.assertEqual(family.food_fund_spent, 200)
+            self.assertEqual(family.household_fund_budget, 500)
+            self.assertEqual(family.household_fund_spent, 100)
+            self.assertEqual(bank.current_amount, 50)
+            self.assertTrue(payment.is_paid_this_month)
+            self.assertEqual(car.maintenance_fund, 300)
+            self.assertEqual(car.fuel_spent_month, 120)
+            self.assertFalse(transaction.is_archived)
+            self.assertEqual(transaction.period_label, "")
+            self.assertFalse(db.query(models.PeriodCloseSnapshot).filter_by(
+                family_id=self.family_a_id, is_active=True
+            ).first())
