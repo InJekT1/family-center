@@ -1583,5 +1583,73 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(plan.custom_title, "")
 
 
+    def test_chat_disabled_user_cannot_send_message(self):
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.show_chat = False
+            room = models.ChatRoom(
+                family_id=self.family_a_id, title="Family room",
+                chat_type="group", member_ids="",
+            )
+            db.add(room)
+            db.commit()
+            room_id = room.id
+
+        response = self.client.post(
+            "/api/chat/send",
+            data={"room_id": room_id, "text": "Should not be stored"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json().get("status"), "error")
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.ChatMessage).count(), 0)
+
+    def test_chat_delete_events_respect_chat_module_visibility(self):
+        class BroadcastRecorder:
+            def __init__(self):
+                self.user_calls = []
+                self.family_calls = []
+
+            async def broadcast_to_users(self, family_id, user_ids, payload):
+                self.user_calls.append((family_id, set(user_ids), payload))
+
+            async def broadcast_to_family(self, family_id, payload):
+                self.family_calls.append((family_id, payload))
+
+        with self.TestSessionLocal() as db:
+            member = db.query(models.User).filter_by(id=self.user_b_id).one()
+            member.show_chat = False
+            room = models.ChatRoom(
+                family_id=self.family_a_id, title="Family room",
+                chat_type="group", member_ids="",
+            )
+            db.add(room)
+            db.flush()
+            msg = models.ChatMessage(
+                room_id=room.id, family_id=self.family_a_id,
+                sender_id=self.user_a_id, sender_name="User A",
+                text="Delete me", status="delivered",
+            )
+            db.add(msg)
+            db.commit()
+            msg_id = msg.id
+
+        original_manager = main_module.realtime.manager
+        broadcast = BroadcastRecorder()
+        try:
+            main_module.realtime.manager = broadcast
+            response = self.client.post(
+                f"/api/chat/delete/{msg_id}",
+                data={"scope": "all"},
+            )
+        finally:
+            main_module.realtime.manager = original_manager
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json().get("status"), "ok")
+        self.assertEqual(broadcast.family_calls, [])
+        self.assertEqual(broadcast.user_calls[0][1], {self.user_a_id})
+
+
 if __name__ == "__main__":
     unittest.main()
