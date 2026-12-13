@@ -2580,7 +2580,12 @@ async def forward_list_to_spouse(msg_id: int, request: Request, target_user_id: 
         ))
         target_assistant.updated_at = now_dt
         db.commit()
-        await realtime.manager.broadcast_to_family(user.family_id, {"type": "new_message", "room_id": target_assistant.id, "sender_id": user.id, "sender": user.display_name, "preview": "Переслан список покупок"})
+        if target_user.show_chat:
+            await realtime.manager.broadcast_to_users(user.family_id, {target_user_id}, {
+                "type": "new_message", "room_id": target_assistant.id,
+                "sender_id": user.id, "sender": user.display_name,
+                "preview": "Переслан список покупок"
+            })
     return RedirectResponse(url="/?tab=chat", status_code=303)
 @app.get("/api/push/vapid_public_key")
 def get_vapid_public():
