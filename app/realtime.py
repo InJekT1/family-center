@@ -81,17 +81,28 @@ class FamilyConnectionManager:
                 pair for pair in self.active_connections[family_id] if pair[1] != websocket
             ]
 
-    async def broadcast_to_family(self, family_id: int, payload: dict):
-        if family_id not in self.active_connections:
+    async def broadcast_to_users(self, family_id: int, user_ids: set[int], payload: dict):
+        if family_id not in self.active_connections or not user_ids:
             return
         msg_str = json.dumps(payload, default=str)
         dead = []
-        for uid, ws in self.active_connections[family_id]:
+        for uid, ws in list(self.active_connections[family_id]):
+            if uid not in user_ids:
+                continue
             try:
                 await ws.send_text(msg_str)
             except Exception:
                 dead.append(ws)
         for ws in dead:
             self.disconnect(family_id, ws)
+
+    async def broadcast_to_family(self, family_id: int, payload: dict):
+        if family_id not in self.active_connections:
+            return
+        await self.broadcast_to_users(
+            family_id,
+            {uid for uid, _ in self.active_connections[family_id]},
+            payload
+        )
 
 manager = FamilyConnectionManager()
