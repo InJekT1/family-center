@@ -433,10 +433,11 @@ def home(
     all_lists = db.query(models.TaskList).filter(models.TaskList.family_id == family.id, models.TaskList.is_archived == False).all()
     visible_lists = [l for l in all_lists if can_user_see(l, user.id)]
     task_lists_data = []
+    has_assigned_tasks = bool(single_tasks or visible_lists)
     all_reminders_for_push = []
 
     for tl in visible_lists:
-        items = db.query(models.TaskItem).filter(models.TaskItem.list_id == tl.id).all()
+        items = [i for i in db.query(models.TaskItem).filter(models.TaskItem.list_id == tl.id).all() if can_user_see(i, user.id)]
         try:
             rems = json.loads(tl.reminders_json or "[]")
         except Exception:
@@ -524,7 +525,7 @@ def home(
     for rm in all_rooms:
         if rm.chat_type == "assistant" and rm.owner_id != user.id:
             continue
-        if rm.chat_type == "direct" and rm.member_ids:
+        if rm.chat_type in ("direct", "group") and rm.member_ids:
             m_ids = [int(x) for x in rm.member_ids.split(",") if x.strip().isdigit()]
             if user.id not in m_ids:
                 continue
@@ -546,9 +547,21 @@ def home(
 
     active_room = None
     active_room_grouped = []
+    active_room_presence = "Семейный чат"
     if room_id > 0:
         active_room = next((x for x in visible_rooms if x["room"].id == room_id), None)
         if active_room:
+            active_obj = active_room["room"]
+            if active_obj.chat_type == "assistant":
+                active_room_presence = "Личный чат · автоочистка через 2 часа"
+            elif active_obj.chat_type == "direct":
+                member_ids = [int(x) for x in (active_obj.member_ids or "").split(",") if x.strip().isdigit()]
+                other = next((m for m in family_members if m.id in member_ids and m.id != user.id), None)
+                if other and other.last_seen:
+                    age_seconds = (realtime.now_msk() - other.last_seen).total_seconds()
+                    active_room_presence = "В сети" if age_seconds <= 300 else f"Был(а): {other.last_seen.strftime('%d.%m %H:%M')}"
+                else:
+                    active_room_presence = "Не в сети"
             raw_msgs = db.query(models.ChatMessage).filter(models.ChatMessage.room_id == room_id, models.ChatMessage.deleted_at == None).order_by(models.ChatMessage.created_at.asc()).all()
             grouped_dict = {}
             yesterday = today - timedelta(days=1)
@@ -595,7 +608,7 @@ def home(
             "eng_lvl": eng_lvl, "all_words": all_words, "user_prog": user_prog,
             "available_stories": available_stories, "level_order": english_data.LEVEL_ORDER,
             "chat_rooms": visible_rooms, "active_room": active_room, "active_room_grouped": active_room_grouped,
-            "total_unread_chat": total_unread_chat
+            "total_unread_chat": total_unread_chat, "has_assigned_tasks": has_assigned_tasks, "active_room_presence": active_room_presence
         }
     )
 
@@ -1420,6 +1433,10 @@ def delete_chat_room(room_id: int, request: Request, db: Session = Depends(datab
         return RedirectResponse(url="/", status_code=303)
     rm = db.query(models.ChatRoom).filter(models.ChatRoom.id == room_id, models.ChatRoom.family_id == user.family_id).first()
     if rm and rm.chat_type != "assistant":
+        if rm.chat_type in ("direct", "group") and rm.member_ids:
+            member_ids = {int(x) for x in rm.member_ids.split(",") if x.strip().isdigit()}
+            if user.id not in member_ids:
+                return RedirectResponse(url="/?tab=chat", status_code=303)
         db.query(models.ChatMessage).filter(models.ChatMessage.room_id == room_id).delete()
         db.delete(rm)
         db.commit()
@@ -1484,8 +1501,15 @@ async def api_edit_chat_message(msg_id: int, request: Request, text: str = Form(
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
-    msg = db.query(models.ChatMessage).filter(models.ChatMessage.id == msg_id, models.ChatMessage.sender_id == user.id).first()
+    msg = db.query(models.ChatMessage).filter(models.ChatMessage.id == msg_id, models.ChatMessage.sender_id == user.id, models.ChatMessage.family_id == user.family_id).first()
     if msg and text.strip():
+        room_check = db.query(models.ChatRoom).filter(models.ChatRoom.id == msg.room_id, models.ChatRoom.family_id == user.family_id).first()
+        if not room_check or (room_check.chat_type == "assistant" and room_check.owner_id != user.id):
+            return {"status": "error"}
+        if room_check.chat_type in ("direct", "group") and room_check.member_ids:
+            room_members = {int(x) for x in room_check.member_ids.split(",") if x.strip().isdigit()}
+            if user.id not in room_members:
+                return {"status": "error"}
         msg.text = text.strip()
         msg.edited_at = realtime.now_msk()
         db.commit()
@@ -1510,6 +1534,13 @@ async def api_delete_chat_message(msg_id: int, request: Request, scope: str = Fo
         return RedirectResponse(url="/", status_code=303)
     msg = db.query(models.ChatMessage).filter(models.ChatMessage.id == msg_id, models.ChatMessage.family_id == user.family_id).first()
     if msg:
+        room_check = db.query(models.ChatRoom).filter(models.ChatRoom.id == msg.room_id, models.ChatRoom.family_id == user.family_id).first()
+        if not room_check or (room_check.chat_type == "assistant" and room_check.owner_id != user.id):
+            return {"status": "error"}
+        if room_check.chat_type in ("direct", "group") and room_check.member_ids:
+            room_members = {int(x) for x in room_check.member_ids.split(",") if x.strip().isdigit()}
+            if user.id not in room_members:
+                return {"status": "error"}
         if scope == "all" and msg.sender_id == user.id:
             msg.deleted_at = realtime.now_msk()
         else:
