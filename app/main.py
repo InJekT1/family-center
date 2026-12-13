@@ -997,7 +997,7 @@ async def pay_mandatory(mp_id: int, request: Request, actual_amount: float = For
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
-    mp = db.query(models.MandatoryPayment).filter(models.MandatoryPayment.id == mp_id).first()
+    mp = db.query(models.MandatoryPayment).filter(models.MandatoryPayment.id == mp_id, models.MandatoryPayment.family_id == user.family_id).first()
     if user and mp:
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
         mp.is_paid_this_month = True
