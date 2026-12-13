@@ -81,6 +81,8 @@ async def enforce_module_permissions(request: Request, call_next):
         (("/health",), "show_health"),
         (("/storage",), "show_storage"),
         (("/bday",), "show_bdays"),
+        (("/cal",), "show_tasks"),
+        (("/status",), "show_statuses"),
         (("/chat", "/api/chat"), "show_chat"),
     ]
     required = next((flag for prefixes, flag in module_rules if path.startswith(prefixes)), None)
