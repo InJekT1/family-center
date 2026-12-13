@@ -1146,12 +1146,24 @@ async def pay_mandatory(mp_id: int, request: Request, actual_amount: float = For
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
         if not family:
             return RedirectResponse(url="/?tab=budget", status_code=303)
-        mp.is_paid_this_month = True
-        if mp.remember_amount:
-            mp.default_amount = actual_amount
-        db.add(models.Transaction(family_id=user.family_id, user_id=user.id, author_name=user.display_name, type="expense", category="Обязательный платеж", comment=mp.title, amount=actual_amount, period_label=family.current_period or get_current_period_label(), created_at=realtime.now_msk()))
-        db.commit()
-        await realtime.manager.broadcast_to_family(user.family_id, {"type": "budget_updated"})
+        # Claim payment with a conditional UPDATE. Two concurrent requests may
+        # both read the unpaid row, but only one can change it from unpaid to paid.
+        claimed = db.query(models.MandatoryPayment).filter(
+            models.MandatoryPayment.id == mp_id,
+            models.MandatoryPayment.family_id == user.family_id,
+            models.MandatoryPayment.is_paid_this_month == False,
+        ).update(
+            {models.MandatoryPayment.is_paid_this_month: True},
+            synchronize_session=False,
+        )
+        if claimed == 1:
+            if mp.remember_amount:
+                mp.default_amount = actual_amount
+            db.add(models.Transaction(family_id=user.family_id, user_id=user.id, author_name=user.display_name, type="expense", category="Обязательный платеж", comment=mp.title, amount=actual_amount, period_label=family.current_period or get_current_period_label(), created_at=realtime.now_msk()))
+            db.commit()
+            await realtime.manager.broadcast_to_family(user.family_id, {"type": "budget_updated"})
+        else:
+            db.rollback()
     return RedirectResponse(url="/?tab=budget", status_code=303)
 
 @app.post("/piggy/add")
