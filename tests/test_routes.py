@@ -1306,12 +1306,15 @@ class RouteAuthorizationTests(unittest.TestCase):
             db.commit()
             item_id, msg_a_id, msg_b_id = item.id, msg_a.id, msg_b.id
 
-        self.client.post(
+        response = self.client.post(
             f"/shopping/toggle/{item_id}",
             data={"actual_spent": "0"},
             follow_redirects=False,
         )
+        self.assertEqual(response.status_code, 303)
         with self.TestSessionLocal() as db:
+            purchased_item = db.query(models.ShoppingItem).filter_by(id=item_id).one()
+            self.assertTrue(purchased_item.is_bought, "shopping item was not toggled")
             msg_a = db.query(models.ChatMessage).filter_by(id=msg_a_id).one()
             msg_b = db.query(models.ChatMessage).filter_by(id=msg_b_id).one()
             self.assertIsNotNone(msg_a.deleted_at)
