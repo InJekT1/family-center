@@ -1678,3 +1678,32 @@ class RouteAuthorizationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_push_subscription_is_reassigned_when_browser_account_changes(self):
+        endpoint = "https://push.example.com/subscription/account-switch"
+        with self.TestSessionLocal() as db:
+            db.add(models.PushSubscription(
+                user_id=self.user_a_id, endpoint=endpoint,
+                p256dh="old_public_key_123456", auth="old_auth_key_123456",
+            ))
+            db.commit()
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        response = self.client.post("/api/push/subscribe", json={
+            "endpoint": endpoint,
+            "keys": {
+                "p256dh": "new_public_key_123456",
+                "auth": "new_auth_key_123456",
+            },
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json().get("status"), "ok")
+        with self.TestSessionLocal() as db:
+            subscriptions = db.query(models.PushSubscription).filter_by(
+                endpoint=endpoint
+            ).all()
+            self.assertEqual(len(subscriptions), 1)
+            self.assertEqual(subscriptions[0].user_id, self.user_b_id)
+            self.assertEqual(subscriptions[0].p256dh, "new_public_key_123456")
+            self.assertEqual(subscriptions[0].auth, "new_auth_key_123456")
+
