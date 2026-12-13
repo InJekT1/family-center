@@ -237,7 +237,7 @@ def ensure_default_chat_rooms(family_id: int, user_id: int, db: Session):
     two_hours_ago = realtime.now_msk() - timedelta(hours=2)
     for m in db.query(models.ChatMessage).join(models.ChatRoom).filter(
         models.ChatRoom.chat_type == "assistant",
-        models.ChatMessage.read_at < two_hours_ago,
+        models.ChatMessage.created_at < two_hours_ago,
         models.ChatMessage.deleted_at == None
     ).all():
         m.deleted_at = realtime.now_msk()
@@ -398,6 +398,21 @@ def home(
         elif mr.custom_title:
             weekly_plan_map[(mr.day_index, mr.meal_type)] = mr.custom_title
 
+    # Блюда на произвольные даты (ближайшие 90 дней)
+    meal_until = (today + timedelta(days=90)).strftime("%Y-%m-%d")
+    dated_meal_rows = db.query(models.DatedMealPlan).filter(
+        models.DatedMealPlan.family_id == family.id,
+        models.DatedMealPlan.plan_date >= today.strftime("%Y-%m-%d"),
+        models.DatedMealPlan.plan_date <= meal_until
+    ).order_by(models.DatedMealPlan.plan_date, models.DatedMealPlan.meal_type).all()
+    dated_meal_plans = []
+    for plan in dated_meal_rows:
+        recipe = rec_map.get(plan.recipe_id) if plan.recipe_id else None
+        dated_meal_plans.append({
+            "obj": plan,
+            "title": recipe.title if recipe else (plan.custom_title or "Блюдо не указано")
+        })
+
     # Задачи (активные и архивные)
     all_single_tasks = db.query(models.TaskItem).filter(models.TaskItem.family_id == family.id, models.TaskItem.list_id == None, models.TaskItem.is_archived == False).all()
     single_tasks = [t for t in all_single_tasks if can_user_see(t, user.id)]
@@ -555,7 +570,7 @@ def home(
             "shopping_by_store": shopping_by_store, "shopping_base": shopping_base,
             "shopping_archive": shopping_archive, "unbought_count": unbought_count,
             "purchase_receipts": purchase_receipts,
-            "recipes_by_cat": recipes_by_cat, "weekly_plan_map": weekly_plan_map, "weekly_ingredients": weekly_ing_set,
+            "recipes_by_cat": recipes_by_cat, "weekly_plan_map": weekly_plan_map, "weekly_ingredients": weekly_ing_set, "dated_meal_plans": dated_meal_plans,
             "single_tasks": single_tasks, "archived_tasks": archived_tasks,
             "task_lists_data": task_lists_data, "cal_reminders": cal_reminders,
             "push_reminders": all_reminders_for_push, "bdays": bdays_list,
@@ -700,17 +715,33 @@ def update_notifications(
 @app.post("/chat/room/clear_period/{room_id}")
 def clear_chat_period(room_id: int, request: Request, date_from: str = Form(...), date_to: str = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user and date_from and date_to:
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    room = db.query(models.ChatRoom).filter(
+        models.ChatRoom.id == room_id, models.ChatRoom.family_id == user.family_id
+    ).first()
+    if not room or (room.chat_type == "assistant" and room.owner_id != user.id):
+        return RedirectResponse(url="/?tab=chat", status_code=303)
+    if room.chat_type in ("direct", "group"):
+        member_ids = {int(x) for x in (room.member_ids or "").split(",") if x.strip().isdigit()}
+        if user.id not in member_ids:
+            return RedirectResponse(url="/?tab=chat", status_code=303)
+    try:
         dt1 = datetime.strptime(date_from[:10], "%Y-%m-%d")
         dt2 = datetime.strptime(date_to[:10], "%Y-%m-%d") + timedelta(days=1)
-        for m in db.query(models.ChatMessage).filter(
-            models.ChatMessage.room_id == room_id,
-            models.ChatMessage.family_id == user.family_id,
-            models.ChatMessage.created_at >= dt1,
-            models.ChatMessage.created_at < dt2
-        ).all():
-            m.deleted_at = realtime.now_msk()
-        db.commit()
+    except (TypeError, ValueError):
+        return RedirectResponse(url=f"/?tab=chat&room_id={room_id}", status_code=303)
+    if dt2 <= dt1:
+        return RedirectResponse(url=f"/?tab=chat&room_id={room_id}", status_code=303)
+    for m in db.query(models.ChatMessage).filter(
+        models.ChatMessage.room_id == room_id,
+        models.ChatMessage.family_id == user.family_id,
+        models.ChatMessage.created_at >= dt1,
+        models.ChatMessage.created_at < dt2,
+        models.ChatMessage.deleted_at == None
+    ).all():
+        m.deleted_at = realtime.now_msk()
+    db.commit()
     return RedirectResponse(url=f"/?tab=chat&room_id={room_id}", status_code=303)
 
 @app.post("/profile/join_family")
@@ -1918,6 +1949,46 @@ def set_mealplan_cell(request: Request, day_index: int = Form(...), meal_type: s
         row.custom_title = custom_title.strip()
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
+
+@app.post("/mealplan/date/set")
+def set_dated_mealplan(
+    request: Request,
+    plan_date: str = Form(...),
+    meal_type: str = Form("dinner"),
+    recipe_id: int = Form(0),
+    custom_title: str = Form(""),
+    db: Session = Depends(database.get_db)
+):
+    user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    try:
+        datetime.strptime(plan_date, "%Y-%m-%d")
+    except (TypeError, ValueError):
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
+    if meal_type not in ("breakfast", "lunch", "dinner"):
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
+    recipe = None
+    if recipe_id > 0:
+        recipe = db.query(models.Recipe).filter(
+            models.Recipe.id == recipe_id,
+            models.Recipe.family_id == user.family_id
+        ).first()
+        if not recipe:
+            return RedirectResponse(url="/?tab=shopping", status_code=303)
+    row = db.query(models.DatedMealPlan).filter(
+        models.DatedMealPlan.family_id == user.family_id,
+        models.DatedMealPlan.plan_date == plan_date,
+        models.DatedMealPlan.meal_type == meal_type
+    ).first()
+    if not row:
+        row = models.DatedMealPlan(family_id=user.family_id, plan_date=plan_date, meal_type=meal_type)
+        db.add(row)
+    row.recipe_id = recipe.id if recipe else None
+    row.custom_title = custom_title.strip()
+    db.commit()
+    return RedirectResponse(url="/?tab=shopping", status_code=303)
+
 
 # --- АПТЕЧКА, ЗАПИСЬ К ВРАЧУ, ЧЕКАПЫ И СИСТЕМА ХРАНЕНИЯ ВЕЩЕЙ ---
 @app.post("/health/treatment/add")
