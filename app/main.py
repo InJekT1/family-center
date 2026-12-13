@@ -788,7 +788,7 @@ def clear_chat_period(room_id: int, request: Request, date_from: str = Form(...)
     ).first()
     if not room or (room.chat_type == "assistant" and room.owner_id != user.id):
         return RedirectResponse(url="/?tab=chat", status_code=303)
-    if room.chat_type in ("direct", "group"):
+    if room.chat_type == "direct" or (room.chat_type == "group" and room.member_ids):
         member_ids = {int(x) for x in (room.member_ids or "").split(",") if x.strip().isdigit()}
         if user.id not in member_ids:
             return RedirectResponse(url="/?tab=chat", status_code=303)
@@ -1484,7 +1484,7 @@ async def api_send_chat_message(request: Request, room_id: int = Form(...), text
     ).first()
     if not rm or (rm.chat_type == "assistant" and rm.owner_id != user.id):
         return {"status": "error", "message": "Нет доступа к этой комнате"}
-    if rm.chat_type in ("direct", "group"):
+    if rm.chat_type == "direct" or (rm.chat_type == "group" and rm.member_ids):
         member_ids = {int(x) for x in (rm.member_ids or "").split(",") if x.strip().isdigit()}
         if user.id not in member_ids:
             return {"status": "error", "message": "Нет доступа к этой комнате"}
@@ -1538,7 +1538,7 @@ async def api_edit_chat_message(msg_id: int, request: Request, text: str = Form(
         room_check = db.query(models.ChatRoom).filter(models.ChatRoom.id == msg.room_id, models.ChatRoom.family_id == user.family_id).first()
         if not room_check or (room_check.chat_type == "assistant" and room_check.owner_id != user.id):
             return {"status": "error"}
-        if room_check.chat_type in ("direct", "group") and room_check.member_ids:
+        if room_check.chat_type == "direct" or (room_check.chat_type == "group" and room_check.member_ids):
             room_members = {int(x) for x in room_check.member_ids.split(",") if x.strip().isdigit()}
             if user.id not in room_members:
                 return {"status": "error"}
@@ -1550,7 +1550,7 @@ async def api_edit_chat_message(msg_id: int, request: Request, text: str = Form(
             models.ChatRoom.family_id == user.family_id
         ).first()
         payload = {"type": "edit_message", "id": msg.id, "room_id": msg.room_id, "text": msg.text}
-        if room and room.chat_type in ("direct", "group"):
+        if room and (room.chat_type == "direct" or (room.chat_type == "group" and room.member_ids)):
             member_ids = {int(x) for x in (room.member_ids or "").split(",") if x.strip().isdigit()}
             member_ids.add(user.id)
             await realtime.manager.broadcast_to_users(user.family_id, member_ids, payload)
