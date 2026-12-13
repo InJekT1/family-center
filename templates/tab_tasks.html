@@ -25,9 +25,6 @@
 
                 {% if active_single %}
                 <div id="task-scope-0" style="margin-bottom: 12px;">
-                    <div class="row" style="justify-content:flex-end;margin-bottom:6px;">
-                        <button type="button" class="success small" onclick="openTaskCompleteModal(0, 'Отдельные задачи')">Завершить задачи</button>
-                    </div>
                     <div style="font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 6px;">📌 Отдельные задачи и тайминг:</div>
                     {% for it in active_single %}
                     <div class="row" style="padding: 6px 0; border-bottom: 1px solid var(--border);">
@@ -40,6 +37,9 @@
                         <button type="button" class="secondary small" style="height: 28px; padding: 0 8px; font-size: 11px;" onclick="openEditItem({{ it.id }}, {{ it.title | tojson }}, {{ (it.time_slot or '') | tojson }})">✏️</button>
                     </div>
                     {% endfor %}
+                    <div class="row" style="justify-content:flex-end;margin-top:8px;">
+                        <button type="button" class="success small" onclick="openTaskCompleteModal(0, 'Отдельные задачи')">Завершить задачи</button>
+                    </div>
                 </div>
                 {% endif %}
 
