@@ -458,9 +458,45 @@ def home(
     required_tab_flag = tab_permissions.get(tab)
     if required_tab_flag and not getattr(user, required_tab_flag, False):
         tab = "today"
+    calendar_period = get_current_period_label()
     if not family.current_period:
-        family.current_period = get_current_period_label()
+        family.current_period = calendar_period
         db.commit()
+    elif family.current_period != calendar_period:
+        active_close = db.query(models.PeriodCloseSnapshot).filter(
+            models.PeriodCloseSnapshot.family_id == family.id,
+            models.PeriodCloseSnapshot.is_active == True
+        ).order_by(models.PeriodCloseSnapshot.id.desc()).first()
+        # A manually closed period is already advanced; do not roll it back
+        # merely because the real calendar date has not reached the 10th yet.
+        if not active_close:
+            previous_period = family.current_period
+            family.food_fund_budget = max(
+                family.food_fund_budget - family.food_fund_spent, 0.0
+            )
+            family.food_fund_spent = 0.0
+            family.household_fund_budget = max(
+                family.household_fund_budget - family.household_fund_spent, 0.0
+            )
+            family.household_fund_spent = 0.0
+            for transaction in db.query(models.Transaction).filter(
+                models.Transaction.family_id == family.id,
+                models.Transaction.is_archived == False
+            ).all():
+                transaction.is_archived = True
+                if not transaction.period_label:
+                    transaction.period_label = previous_period
+            for payment in db.query(models.MandatoryPayment).filter(
+                models.MandatoryPayment.family_id == family.id
+            ).all():
+                payment.is_paid_this_month = False
+            car_for_rollover = db.query(models.CarProfile).filter(
+                models.CarProfile.family_id == family.id
+            ).first()
+            if car_for_rollover:
+                car_for_rollover.fuel_spent_month = 0.0
+            family.current_period = calendar_period
+            db.commit()
 
     ensure_default_chat_rooms(family.id, user.id, db)
 
