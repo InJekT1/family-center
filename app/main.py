@@ -295,27 +295,87 @@ templates.env.filters["age_ru"] = format_age_ru
 templates.env.filters["expiry_ru"] = format_expiry_ru
 
 
-def get_current_period_label():
+def _month_day(year: int, month: int, requested_day: int) -> date:
+    """Return a date clamped to the last calendar day of the requested month."""
+    first_next = date(year + (1 if month == 12 else 0), 1 if month == 12 else month + 1, 1)
+    last_day = (first_next - timedelta(days=1)).day
+    return date(year, month, min(max(int(requested_day), 1), last_day))
+
+
+def _period_dates(period_label: str):
+    try:
+        start_raw, end_raw = [part.strip() for part in period_label.split("–", 1)]
+        return (
+            datetime.strptime(start_raw, "%d.%m.%Y").date(),
+            datetime.strptime(end_raw, "%d.%m.%Y").date(),
+        )
+    except (ValueError, TypeError):
+        return None, None
+
+
+def get_current_period_label(close_day: int = 9):
+    """Default cycle remains 10th–9th; configured close days are supported."""
     today = realtime.now_msk().date()
-    if today.day >= 10:
-        start = today.replace(day=10)
-        end = date(today.year + 1, 1, 9) if today.month == 12 else date(today.year, today.month + 1, 9)
+    close_day = min(max(int(close_day or 9), 1), 31)
+    this_close = _month_day(today.year, today.month, close_day)
+    if today > this_close:
+        start = this_close + timedelta(days=1)
+        next_month = 1 if today.month == 12 else today.month + 1
+        next_year = today.year + (1 if today.month == 12 else 0)
+        end = _month_day(next_year, next_month, close_day)
     else:
-        end = today.replace(day=9)
-        start = date(today.year - 1, 12, 10) if today.month == 1 else date(today.year, today.month - 1, 10)
+        prev_month = 12 if today.month == 1 else today.month - 1
+        prev_year = today.year - (1 if today.month == 1 else 0)
+        start = _month_day(prev_year, prev_month, close_day) + timedelta(days=1)
+        end = this_close
     return f"{start.strftime('%d.%m.%Y')} – {end.strftime('%d.%m.%Y')}"
 
 
-def get_next_period_label(period_label: str) -> str:
-    """Return the next 10th–9th period based on the period being closed."""
+def get_next_period_label(period_label: str, close_day: int = 9) -> str:
+    """Start the next cycle the day after the previous close; end on the next configured payday."""
     try:
-        _, end_raw = [part.strip() for part in period_label.split("–", 1)]
-        end_date = datetime.strptime(end_raw, "%d.%m.%Y").date()
+        _, end_date = _period_dates(period_label)
+        if not end_date:
+            return get_current_period_label(close_day)
         start = end_date + timedelta(days=1)
-        end = date(start.year + 1, 1, 9) if start.month == 12 else date(start.year, start.month + 1, 9)
+        close_day = min(max(int(close_day or 9), 1), 31)
+        if start.day <= close_day:
+            end = _month_day(start.year, start.month, close_day)
+        else:
+            next_month = 1 if start.month == 12 else start.month + 1
+            next_year = start.year + (1 if start.month == 12 else 0)
+            end = _month_day(next_year, next_month, close_day)
         return f"{start.strftime('%d.%m.%Y')} – {end.strftime('%d.%m.%Y')}"
     except (ValueError, TypeError):
-        return get_current_period_label()
+        return get_current_period_label(close_day)
+
+
+def get_salary_cycle_status(db: Session, family_id: int, period_label: str):
+    """Configured contributors must explicitly mark their salary/advance in the shared budget."""
+    participants = db.query(models.User).filter(
+        models.User.family_id == family_id,
+        models.User.salary_day != None
+    ).order_by(models.User.display_name).all()
+    if not participants:
+        return {"configured": [], "missing": [], "close_day": 9, "end_date": _period_dates(period_label)[1]}
+
+    marked_user_ids = {
+        row[0] for row in db.query(models.Transaction.user_id).filter(
+            models.Transaction.family_id == family_id,
+            models.Transaction.period_label == period_label,
+            models.Transaction.is_archived == False,
+            models.Transaction.is_personal == False,
+            models.Transaction.type == "income",
+            models.Transaction.is_salary_contribution == True,
+        ).distinct().all()
+    }
+    missing = [person for person in participants if person.id not in marked_user_ids]
+    return {
+        "configured": participants,
+        "missing": missing,
+        "close_day": max(int(person.salary_day) for person in participants),
+        "end_date": _period_dates(period_label)[1],
+    }
 
 
 def _session_secret() -> bytes:
