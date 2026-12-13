@@ -471,6 +471,33 @@ class RouteAuthorizationTests(unittest.TestCase):
                 0,
             )
 
+
+    def test_private_mandatory_payment_cannot_be_paid_by_another_family_member(self):
+        with self.TestSessionLocal() as db:
+            payment = models.MandatoryPayment(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Personal bill", default_amount=500,
+                is_shared=False, is_paid_this_month=False,
+            )
+            db.add(payment)
+            db.commit()
+            payment_id = payment.id
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        response = self.client.post(
+            f"/mandatory/pay/{payment_id}",
+            data={"actual_amount": "500"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            payment = db.query(models.MandatoryPayment).filter_by(id=payment_id).one()
+            self.assertFalse(payment.is_paid_this_month)
+            self.assertEqual(
+                db.query(models.Transaction).filter_by(family_id=self.family_a_id).count(),
+                0,
+            )
+
     def test_mandatory_payment_cannot_be_charged_twice_in_one_month(self):
         with self.TestSessionLocal() as db:
             payment = models.MandatoryPayment(
