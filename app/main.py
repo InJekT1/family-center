@@ -1706,10 +1706,10 @@ def close_shopping_receipt(
         items_payload = []
         now_dt = realtime.now_msk()
         for it in bought_items:
-            it.is_bought = True
-            it.bought_at = now_dt
             label = f"{it.name} ({it.weight})" if it.weight else it.name
             items_payload.append({"name": label, "store": it.store_name or "Любой", "price": it.actual_price or 0.0})
+        if not items_payload:
+            return RedirectResponse(url="/?tab=shopping", status_code=303)
         if fund_type == "household":
             family.household_fund_spent += receipt_total
         else:
@@ -1718,6 +1718,9 @@ def close_shopping_receipt(
             family_id=user.family_id, user_name=user.display_name, fund_type=fund_type,
             total_amount=receipt_total, items_json=json.dumps(items_payload, ensure_ascii=False), created_at=now_dt
         ))
+        # The receipt is the archive record; remove checked products from the active list.
+        for it in bought_items:
+            db.delete(it)
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
