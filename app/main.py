@@ -1390,7 +1390,11 @@ def edit_bday(bday_id: int, request: Request, person_name: str = Form(...), birt
     if not user:
         return RedirectResponse(url="/", status_code=303)
     b = db.query(models.Birthday).filter(models.Birthday.id == bday_id, models.Birthday.family_id == user.family_id).first()
-    if b and person_name.strip():
+    if b and can_user_see(b, user.id) and person_name.strip():
+        try:
+            datetime.strptime(birth_date, "%Y-%m-%d")
+        except (TypeError, ValueError):
+            return RedirectResponse(url="/?tab=tasks", status_code=303)
         b.person_name = person_name.strip()
         b.birth_date = birth_date
         b.gift_ideas = gift_ideas
@@ -1404,7 +1408,7 @@ def delete_bday(bday_id: int, request: Request, db: Session = Depends(database.g
     if not user:
         return RedirectResponse(url="/", status_code=303)
     b = db.query(models.Birthday).filter(models.Birthday.id == bday_id, models.Birthday.family_id == user.family_id).first()
-    if b:
+    if b and can_user_see(b, user.id):
         db.delete(b)
         db.commit()
     return RedirectResponse(url="/?tab=tasks", status_code=303)
@@ -1415,14 +1419,18 @@ def update_bday_gifts(bday_id: int, request: Request, gift_ideas: str = Form("")
     if not user:
         return RedirectResponse(url="/", status_code=303)
     b = db.query(models.Birthday).filter(models.Birthday.id == bday_id, models.Birthday.family_id == user.family_id).first()
-    if b:
+    if b and can_user_see(b, user.id):
         b.gift_ideas = gift_ideas
         db.commit()
     return RedirectResponse(url="/?tab=tasks", status_code=303)
 
 def shift_reminder_date(dt_str: str, interval: str, custom_date: str = "") -> str:
     if interval == "custom" and custom_date:
-        return custom_date
+        try:
+            datetime.strptime(custom_date, "%Y-%m-%dT%H:%M")
+            return custom_date
+        except (TypeError, ValueError):
+            return ""
     try:
         dt = datetime.strptime(dt_str, "%Y-%m-%dT%H:%M")
     except Exception:
@@ -1455,8 +1463,22 @@ def shift_reminder_date(dt_str: str, interval: str, custom_date: str = "") -> st
 @app.post("/cal/add")
 def add_calendar_reminder(request: Request, title: str = Form(...), remind_at: str = Form(...), repeat_interval: str = Form("once"), custom_next_date: str = Form(""), is_shared: str = Form(None), allowed_ids: list[str] = Form([]), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user and title.strip() and remind_at:
-        db.add(models.CalendarReminder(family_id=user.family_id, owner_id=user.id, title=title.strip(), remind_at=remind_at, repeat_interval=repeat_interval, custom_next_date=custom_next_date, is_shared=(is_shared == "on"), allowed_users=",".join(allowed_ids)))
+    allowed_intervals = {"once", "daily", "weekly", "monthly", "3months", "6months", "yearly", "custom"}
+    valid_reminder = bool(title.strip()) and repeat_interval in allowed_intervals
+    try:
+        datetime.strptime(remind_at, "%Y-%m-%dT%H:%M")
+        if repeat_interval == "custom":
+            datetime.strptime(custom_next_date, "%Y-%m-%dT%H:%M")
+    except (TypeError, ValueError):
+        valid_reminder = False
+    if user and valid_reminder:
+        family_user_ids = {
+            str(uid) for (uid,) in db.query(models.User.id).filter(
+                models.User.family_id == user.family_id
+            ).all()
+        }
+        safe_allowed_ids = [uid for uid in allowed_ids if uid in family_user_ids]
+        db.add(models.CalendarReminder(family_id=user.family_id, owner_id=user.id, title=title.strip(), remind_at=remind_at, repeat_interval=repeat_interval, custom_next_date=custom_next_date, is_shared=(is_shared == "on"), allowed_users=",".join(safe_allowed_ids)))
         db.commit()
     return RedirectResponse(url="/?tab=tasks", status_code=303)
 
@@ -1466,13 +1488,27 @@ def edit_calendar_reminder(rem_id: int, request: Request, title: str = Form(...)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     rem = db.query(models.CalendarReminder).filter(models.CalendarReminder.id == rem_id, models.CalendarReminder.family_id == user.family_id).first()
-    if rem and title.strip():
+    if rem and can_user_see(rem, user.id) and title.strip():
+        allowed_intervals = {"once", "daily", "weekly", "monthly", "3months", "6months", "yearly", "custom"}
+        if repeat_interval not in allowed_intervals:
+            return RedirectResponse(url="/?tab=tasks", status_code=303)
+        try:
+            datetime.strptime(remind_at, "%Y-%m-%dT%H:%M")
+            if repeat_interval == "custom":
+                datetime.strptime(custom_next_date, "%Y-%m-%dT%H:%M")
+        except (TypeError, ValueError):
+            return RedirectResponse(url="/?tab=tasks", status_code=303)
         rem.title = title.strip()
         rem.remind_at = remind_at
         rem.repeat_interval = repeat_interval
         rem.custom_next_date = custom_next_date
         rem.is_shared = (is_shared == "on")
-        rem.allowed_users = ",".join(allowed_ids)
+        family_user_ids = {
+            str(uid) for (uid,) in db.query(models.User.id).filter(
+                models.User.family_id == user.family_id
+            ).all()
+        }
+        rem.allowed_users = ",".join(uid for uid in allowed_ids if uid in family_user_ids)
         db.commit()
     return RedirectResponse(url="/?tab=tasks", status_code=303)
 
@@ -1482,7 +1518,7 @@ def delete_calendar_reminder(rem_id: int, request: Request, db: Session = Depend
     if not user:
         return RedirectResponse(url="/", status_code=303)
     rem = db.query(models.CalendarReminder).filter(models.CalendarReminder.id == rem_id, models.CalendarReminder.family_id == user.family_id).first()
-    if rem:
+    if rem and can_user_see(rem, user.id):
         db.delete(rem)
         db.commit()
     return RedirectResponse(url="/?tab=tasks", status_code=303)
@@ -1493,7 +1529,7 @@ def done_calendar_reminder(rem_id: int, request: Request, db: Session = Depends(
     if not user:
         return RedirectResponse(url="/", status_code=303)
     rem = db.query(models.CalendarReminder).filter(models.CalendarReminder.id == rem_id, models.CalendarReminder.family_id == user.family_id).first()
-    if rem:
+    if rem and can_user_see(rem, user.id):
         if rem.repeat_interval == "once":
             db.delete(rem)
         else:
