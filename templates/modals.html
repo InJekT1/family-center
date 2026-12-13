@@ -816,7 +816,8 @@
                 <div class="row"><b>{{ label }}</b><b>{{ amount | money }} ₽</b></div>
                 {% if amount > 0 %}
                 <select name="target_{{ key }}">
-                    <option value="keep_next">Оставить в категории на следующий период</option>
+                    <option value="keep_next">Перенести остаток в бюджет следующего периода</option>
+                    <option value="keep_category">Оставить остаток в этой категории без перерасчёта</option>
                     {% for bank in banks %}<option value="bank_{{ bank.id }}">Перевести в «{{ bank.name }}»</option>{% endfor %}
                 </select>
                 {% else %}<div style="font-size:12px;color:var(--muted);">Нет остатка для распределения</div>{% endif %}
