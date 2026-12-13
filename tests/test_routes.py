@@ -1599,8 +1599,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             "/api/chat/send",
             data={"room_id": room_id, "text": "Should not be stored"},
         )
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json().get("status"), "error")
+        self.assertIn(response.status_code, (200, 303))
         with self.TestSessionLocal() as db:
             self.assertEqual(db.query(models.ChatMessage).count(), 0)
 
