@@ -538,6 +538,8 @@ def home(
             db.commit()
 
     unbought_count = sum(1 for it in shopping_active if not it.is_bought)
+    ru_months = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"]
+    today_label = f"{today.day} {ru_months[today.month - 1]} {today.year}"
 
     return templates.TemplateResponse(
         request=request, name="index.html",
@@ -548,7 +550,7 @@ def home(
             "transactions": transactions, "member_contributions": member_contributions,
             "last_tx": last_tx, "budget_archive": budget_archive,
             "active_period_label": active_period_label, "is_editing_archive": is_editing_archive,
-            "total_income": total_income, "total_expense": total_expense, "free_balance": free_balance,
+            "today_label": today_label, "total_income": total_income, "total_expense": total_expense, "free_balance": free_balance,
             "stores": stores, "catalog": catalog, "shopping_active": shopping_active,
             "shopping_by_store": shopping_by_store, "shopping_base": shopping_base,
             "shopping_archive": shopping_archive, "unbought_count": unbought_count,
