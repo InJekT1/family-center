@@ -1612,7 +1612,7 @@ async def api_delete_chat_message(msg_id: int, request: Request, scope: str = Fo
 @app.get("/media/voice/{filename}")
 def get_private_voice(filename: str, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if not user or not re.fullmatch(r"voice_\d+_[a-f0-9]{12}\.(webm|mp4)", filename):
+    if not user or not user.show_chat or not re.fullmatch(r"voice_\d+_[a-f0-9]{12}\.(webm|mp4)", filename):
         return Response(status_code=404)
     if not filename.startswith(f"voice_{user.family_id}_"):
         return Response(status_code=404)
