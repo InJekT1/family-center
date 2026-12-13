@@ -1558,5 +1558,30 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(user.theme, "light")
 
 
+    def test_deleting_private_recipe_does_not_publish_title_in_dated_plan(self):
+        with self.TestSessionLocal() as db:
+            recipe = models.Recipe(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                category="Dinner", title="Secret dated dish",
+                ingredients="Private ingredient", instructions="",
+                is_shared=False,
+            )
+            db.add(recipe)
+            db.flush()
+            db.add(models.DatedMealPlan(
+                family_id=self.family_a_id, plan_date="2026-12-15",
+                meal_type="dinner", recipe_id=recipe.id,
+            ))
+            recipe_id = recipe.id
+            db.commit()
+
+        response = self.client.post(f"/recipe/delete/{recipe_id}", follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            plan = db.query(models.DatedMealPlan).filter_by(family_id=self.family_a_id).one()
+            self.assertIsNone(plan.recipe_id)
+            self.assertEqual(plan.custom_title, "")
+
+
 if __name__ == "__main__":
     unittest.main()
