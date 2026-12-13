@@ -1,8 +1,11 @@
 import json
-from datetime import datetime
+import os
+import sqlite3
+from pathlib import Path
+from datetime import datetime, timezone
 import pytz
 from fastapi import WebSocket
-from sqlalchemy import text
+from sqlalchemy import text, inspect
 from .database import engine
 
 MSK_TZ = pytz.timezone("Europe/Moscow")
@@ -11,8 +14,39 @@ def now_msk() -> datetime:
     """Возвращает текущее время по Москве (без tzinfo для совместимости с SQLite)"""
     return datetime.now(MSK_TZ).replace(tzinfo=None)
 
-def run_auto_migrations():
-    """Безопасно добавляет новые столбцы в существующую БД без потери данных"""
+def _backup_sqlite_database(target_engine):
+    """Create a consistent SQLite backup using SQLite's online backup API."""
+    if target_engine.dialect.name != "sqlite":
+        return None
+    database_path = target_engine.url.database
+    if not database_path or database_path == ":memory:" or database_path.startswith("file:"):
+        return None
+
+    source_path = Path(database_path).expanduser().resolve()
+    if not source_path.is_file() or source_path.stat().st_size == 0:
+        return None
+
+    backup_dir = source_path.parent / "backups"
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    backup_path = backup_dir / f"{source_path.stem}-{timestamp}.sqlite3"
+
+    try:
+        with sqlite3.connect(str(source_path), timeout=30) as source:
+            with sqlite3.connect(str(backup_path), timeout=30) as destination:
+                source.backup(destination)
+    except Exception:
+        try:
+            backup_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+    return backup_path
+
+
+def run_auto_migrations(target_engine=engine, create_backup=True):
+    """Idempotently add schema changes; back up file-backed SQLite before column changes."""
+
     alter_statements = [
         "ALTER TABLE families ADD COLUMN food_fund_budget FLOAT DEFAULT 0.0",
         "ALTER TABLE families ADD COLUMN food_fund_spent FLOAT DEFAULT 0.0",
@@ -78,7 +112,24 @@ def run_auto_migrations():
         "CREATE INDEX IF NOT EXISTS ix_medicine_cabinet_family_category ON medicine_cabinet (family_id, category)",
     ]
 
-    with engine.begin() as conn:
+    inspector = inspect(target_engine)
+    existing_columns = {
+        table_name: {column["name"] for column in inspector.get_columns(table_name)}
+        for table_name in inspector.get_table_names()
+    }
+    pending_columns = []
+    for stmt in alter_statements:
+        parts = stmt.split()
+        table_name = parts[2]
+        column_name = parts[5]
+        if table_name in existing_columns and column_name not in existing_columns[table_name]:
+            pending_columns.append((table_name, column_name))
+
+    backup_path = None
+    if create_backup and pending_columns:
+        backup_path = _backup_sqlite_database(target_engine)
+
+    with target_engine.begin() as conn:
         for stmt in alter_statements:
             try:
                 conn.execute(text(stmt))
