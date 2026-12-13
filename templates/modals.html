@@ -651,6 +651,8 @@
             <datalist id="patients-datalist">
                 {% for m in members %}<option value="{{ m.display_name }}">{% endfor %}
                 {% for item in bdays %}<option value="{{ item.obj.person_name }}, {{ item.turning_age | age_ru }}">{% endfor %}
+                {% for v in upcoming_visits %}<option value="{{ v.patient_name }}">{% endfor %}
+                {% for v in completed_visits %}<option value="{{ v.patient_name }}">{% endfor %}
             </datalist>
             <input type="text" name="specialty" id="vis-spec" list="doctors-datalist" placeholder="Специалист (Педиатр, Терапевт, ЛОР...)" required>
             <datalist id="doctors-datalist">
