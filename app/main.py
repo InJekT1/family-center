@@ -962,7 +962,7 @@ async def delete_transaction(tx_id: int, request: Request, edit_period: str = Fo
     if not user:
         return RedirectResponse(url="/", status_code=303)
     tx = db.query(models.Transaction).filter(models.Transaction.id == tx_id, models.Transaction.family_id == user.family_id).first()
-    if tx:
+    if tx and (not tx.is_personal or tx.user_id == user.id):
         db.delete(tx)
         db.commit()
         await realtime.manager.broadcast_to_family(user.family_id, {"type": "budget_updated"})
