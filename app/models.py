@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, Boolean, ForeignKey, DateTime
+from sqlalchemy import Column, Integer, String, Float, Boolean, ForeignKey, DateTime, Index
 from datetime import datetime
 from .database import Base
 
@@ -379,3 +379,15 @@ class PushSubscription(Base):
     endpoint = Column(String)
     p256dh = Column(String)
     auth = Column(String)
+
+
+# Composite indexes for the high-frequency family-scoped screens.
+Index("ix_transactions_family_period_created", Transaction.family_id, Transaction.period_label, Transaction.created_at)
+Index("ix_shopping_items_family_bought", ShoppingItem.family_id, ShoppingItem.is_bought)
+Index("ix_tasks_family_list_done", TaskItem.family_id, TaskItem.list_id, TaskItem.is_done)
+Index("ix_task_lists_family", TaskList.family_id)
+Index("ix_chat_messages_room_created", ChatMessage.room_id, ChatMessage.created_at)
+Index("ix_chat_messages_family_created", ChatMessage.family_id, ChatMessage.created_at)
+Index("ix_calendar_reminders_family_time", CalendarReminder.family_id, CalendarReminder.remind_at)
+Index("ix_english_progress_user_word", UserEnglishProgress.user_id, UserEnglishProgress.word_id)
+Index("ix_push_subscriptions_user", PushSubscription.user_id)
