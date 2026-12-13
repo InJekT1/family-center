@@ -148,6 +148,20 @@ def can_access_task_item(item, user, db: Session) -> bool:
     return can_access_task(item, user)
 
 
+def can_access_chat_room(room, user) -> bool:
+    if not room or room.family_id != user.family_id:
+        return False
+    if room.chat_type == "assistant":
+        return room.owner_id == user.id
+    if room.chat_type == "direct" or (room.chat_type == "group" and room.member_ids):
+        member_ids = {
+            int(x) for x in (room.member_ids or "").split(",")
+            if x.strip().isdigit()
+        }
+        return user.id in member_ids
+    return room.chat_type == "group"
+
+
 def format_money(value):
     try:
         val = float(value or 0)
@@ -2460,7 +2474,11 @@ def import_list_from_chat(msg_id: int, request: Request, db: Session = Depends(d
     if not user:
         return RedirectResponse(url="/", status_code=303)
     msg = db.query(models.ChatMessage).filter(models.ChatMessage.id == msg_id, models.ChatMessage.family_id == user.family_id).first()
-    if user and msg:
+    msg_room = db.query(models.ChatRoom).filter(
+        models.ChatRoom.id == msg.room_id,
+        models.ChatRoom.family_id == user.family_id
+    ).first() if msg else None
+    if user and msg and can_access_chat_room(msg_room, user):
         cur_store = "Любой"
         for line in msg.text.splitlines():
             line = line.strip()
@@ -2479,6 +2497,12 @@ async def forward_list_to_spouse(msg_id: int, request: Request, target_user_id: 
     if not user:
         return RedirectResponse(url="/", status_code=303)
     orig = db.query(models.ChatMessage).filter(models.ChatMessage.id == msg_id, models.ChatMessage.family_id == user.family_id).first()
+    orig_room = db.query(models.ChatRoom).filter(
+        models.ChatRoom.id == orig.room_id,
+        models.ChatRoom.family_id == user.family_id
+    ).first() if orig else None
+    if not can_access_chat_room(orig_room, user):
+        orig = None
     target_user = db.query(models.User).filter(
         models.User.id == target_user_id,
         models.User.family_id == user.family_id
