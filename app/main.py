@@ -2348,7 +2348,7 @@ def delete_recipe(recipe_id: int, request: Request, db: Session = Depends(databa
             models.DatedMealPlan.family_id == user.family_id,
             models.DatedMealPlan.recipe_id == rec.id
         ).all():
-            plan.custom_title = rec.title
+            plan.custom_title = preserved_title
             plan.recipe_id = None
         db.delete(rec)
         db.commit()
