@@ -1725,7 +1725,9 @@ def delete_chat_room(room_id: int, request: Request, db: Session = Depends(datab
 @app.post("/api/chat/send")
 async def api_send_chat_message(request: Request, room_id: int = Form(...), text: str = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if not user or not text.strip() or len(text) > 10000:
+    if not user or not user.show_chat:
+        return {"status": "error", "message": "Чат отключён для этого пользователя"}
+    if not text.strip() or len(text) > 10000:
         return {"status": "error", "message": "Сообщение пустое или слишком длинное"}
     rm = db.query(models.ChatRoom).filter(
         models.ChatRoom.id == room_id,
@@ -1778,6 +1780,8 @@ async def api_edit_chat_message(msg_id: int, request: Request, text: str = Form(
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
+    if not user.show_chat:
+        return {"status": "error", "message": "Чат отключён для этого пользователя"}
     msg = db.query(models.ChatMessage).filter(models.ChatMessage.id == msg_id, models.ChatMessage.sender_id == user.id, models.ChatMessage.family_id == user.family_id).first()
     if msg and text.strip() and len(text) <= 10000:
         room_check = db.query(models.ChatRoom).filter(models.ChatRoom.id == msg.room_id, models.ChatRoom.family_id == user.family_id).first()
@@ -1806,6 +1810,8 @@ async def api_delete_chat_message(msg_id: int, request: Request, scope: str = Fo
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
+    if not user.show_chat:
+        return {"status": "error", "message": "Чат отключён для этого пользователя"}
     msg = db.query(models.ChatMessage).filter(models.ChatMessage.id == msg_id, models.ChatMessage.family_id == user.family_id).first()
     if msg:
         room_check = db.query(models.ChatRoom).filter(models.ChatRoom.id == msg.room_id, models.ChatRoom.family_id == user.family_id).first()
@@ -1825,14 +1831,9 @@ async def api_delete_chat_message(msg_id: int, request: Request, scope: str = Fo
             models.ChatRoom.family_id == user.family_id
         ).first()
         payload = {"type": "delete_message", "id": msg.id, "room_id": msg.room_id, "scope": scope, "user_id": user.id}
-        if room and (room.chat_type == "direct" or (room.chat_type == "group" and room.member_ids)):
-            member_ids = {int(x) for x in (room.member_ids or "").split(",") if x.strip().isdigit()}
-            member_ids.add(user.id)
-            await realtime.manager.broadcast_to_users(user.family_id, member_ids, payload)
-        elif room and room.chat_type == "assistant":
-            await realtime.manager.broadcast_to_users(user.family_id, {user.id}, payload)
-        else:
-            await realtime.manager.broadcast_to_family(user.family_id, payload)
+        if room:
+            recipient_ids = chat_room_recipient_ids(room, user, db)
+            await realtime.manager.broadcast_to_users(user.family_id, recipient_ids, payload)
         return {"status": "ok"}
     return {"status": "error"}
 @app.get("/media/voice/{filename}")
@@ -1871,7 +1872,7 @@ def get_private_voice(filename: str, request: Request, db: Session = Depends(dat
 @app.post("/api/chat/voice")
 async def api_send_chat_voice(request: Request, room_id: int = Form(...), duration: int = Form(0), waveform: str = Form("[]"), audio: UploadFile = File(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user and audio and 0 <= duration <= 600 and len(waveform) <= 5000:
+    if user and user.show_chat and audio and 0 <= duration <= 600 and len(waveform) <= 5000:
         rm = db.query(models.ChatRoom).filter(
             models.ChatRoom.id == room_id,
             models.ChatRoom.family_id == user.family_id
