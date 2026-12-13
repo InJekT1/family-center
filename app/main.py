@@ -489,7 +489,7 @@ def home(
     meal_rows = db.query(models.WeeklyMealPlan).filter(models.WeeklyMealPlan.family_id == family.id).all()
     weekly_plan_map = {}
     weekly_ing_set = []
-    rec_map = {r.id: r for r in all_recipes}
+    rec_map = {r.id: r for r in all_recipes if can_user_see(r, user.id)}
     for mr in meal_rows:
         if mr.recipe_id and mr.recipe_id in rec_map:
             r_obj = rec_map[mr.recipe_id]
@@ -522,7 +522,7 @@ def home(
         t for t in db.query(models.TaskItem).filter(
             models.TaskItem.family_id == family.id, models.TaskItem.is_archived == True
         ).order_by(models.TaskItem.completed_at.desc()).limit(100).all()
-        if can_access_task(t, user)
+        if can_access_task_item(t, user, db)
     ]
 
     all_lists = db.query(models.TaskList).filter(models.TaskList.family_id == family.id, models.TaskList.is_archived == False).all()
@@ -2748,7 +2748,7 @@ def _run_scheduled_push_tick():
                     key = f"cal_{c.id}_{cur_min}"
                     if key not in _SENT_PUSH_KEYS:
                         _SENT_PUSH_KEYS.add(key)
-                        targets = [u.id for u in members if can_user_see(c, u.id)]
+                        targets = [u.id for u in members if u.show_tasks and can_user_see(c, u.id)]
                         push_service.send_push_to_users(targets, "⏰ Напоминание", c.title, "/?tab=tasks", db)
 
             for tl in db.query(models.TaskList).filter(models.TaskList.family_id == fam.id, models.TaskList.is_archived == False).all():
@@ -2760,7 +2760,7 @@ def _run_scheduled_push_tick():
                     key = f"tl_{tl.id}_{cur_min}"
                     if key not in _SENT_PUSH_KEYS:
                         _SENT_PUSH_KEYS.add(key)
-                        targets = [u.id for u in members if can_user_see(tl, u.id)]
+                        targets = [u.id for u in members if u.show_tasks and can_user_see(tl, u.id)]
                         push_service.send_push_to_users(targets, "📋 Список задач", tl.title, "/?tab=tasks", db)
 
             for tr in db.query(models.ActiveTreatmentCourse).filter(models.ActiveTreatmentCourse.family_id == fam.id, models.ActiveTreatmentCourse.is_active == True).all():
@@ -2787,7 +2787,7 @@ def _run_scheduled_push_tick():
                         key = f"bday_{b.id}_{now_dt.strftime('%Y-%m-%d')}"
                         if key not in _SENT_PUSH_KEYS:
                             _SENT_PUSH_KEYS.add(key)
-                            targets = [u.id for u in members if can_user_see(b, u.id)]
+                            targets = [u.id for u in members if u.show_bdays and can_user_see(b, u.id)]
                             push_service.send_push_to_users(targets, "🎂 День рождения сегодня!", b.person_name, "/?tab=tasks", db)
 
 async def _push_scheduler_loop():
