@@ -1220,9 +1220,13 @@ async def toggle_shopping(item_id: int, request: Request, actual_spent: float = 
                 models.ShoppingItem.is_bought == False
             ).count()
             if remaining == 0:
-                helper_msgs = db.query(models.ChatMessage).filter(
+                helper_msgs = db.query(models.ChatMessage).join(
+                    models.ChatRoom, models.ChatRoom.id == models.ChatMessage.room_id
+                ).filter(
                     models.ChatMessage.family_id == user.family_id,
-                    models.ChatMessage.shopping_batch_id == item.batch_id
+                    models.ChatMessage.shopping_batch_id == item.batch_id,
+                    models.ChatRoom.chat_type == "assistant",
+                    models.ChatRoom.owner_id == user.id
                 ).all()
                 for hm in helper_msgs:
                     hm.deleted_at = realtime.now_msk()
@@ -1731,6 +1735,8 @@ async def api_edit_chat_message(msg_id: int, request: Request, text: str = Form(
             member_ids = {int(x) for x in (room.member_ids or "").split(",") if x.strip().isdigit()}
             member_ids.add(user.id)
             await realtime.manager.broadcast_to_users(user.family_id, member_ids, payload)
+        elif room and room.chat_type == "assistant":
+            await realtime.manager.broadcast_to_users(user.family_id, {user.id}, payload)
         else:
             await realtime.manager.broadcast_to_family(user.family_id, payload)
         return {"status": "ok"}
@@ -1764,6 +1770,8 @@ async def api_delete_chat_message(msg_id: int, request: Request, scope: str = Fo
             member_ids = {int(x) for x in (room.member_ids or "").split(",") if x.strip().isdigit()}
             member_ids.add(user.id)
             await realtime.manager.broadcast_to_users(user.family_id, member_ids, payload)
+        elif room and room.chat_type == "assistant":
+            await realtime.manager.broadcast_to_users(user.family_id, {user.id}, payload)
         else:
             await realtime.manager.broadcast_to_family(user.family_id, payload)
         return {"status": "ok"}
@@ -1848,6 +1856,8 @@ async def api_send_chat_voice(request: Request, room_id: int = Form(...), durati
             member_ids = {int(x) for x in (rm.member_ids or "").split(",") if x.strip().isdigit()}
             member_ids.add(user.id)
             await realtime.manager.broadcast_to_users(user.family_id, member_ids, payload)
+        elif rm.chat_type == "assistant":
+            await realtime.manager.broadcast_to_users(user.family_id, {user.id}, payload)
         else:
             await realtime.manager.broadcast_to_family(user.family_id, payload)
             if push_service:
