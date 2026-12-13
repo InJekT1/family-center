@@ -7,10 +7,42 @@ from sqlalchemy import create_engine, inspect
 from sqlalchemy.orm import sessionmaker
 
 from app import models
-from app.realtime import run_auto_migrations
+from app.realtime import create_daily_database_backup, run_auto_migrations
+
+
+def run_backup(target_engine):
+    return create_daily_database_backup(target_engine, retention=2)
 
 
 class DatabaseMigrationSafetyTests(unittest.TestCase):
+    def test_daily_backup_is_verified_and_retention_keeps_newest(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database_path = Path(temp_dir) / "family.db"
+            test_engine = create_engine(f"sqlite:///{database_path}")
+            try:
+                models.Base.metadata.create_all(bind=test_engine)
+                with test_engine.begin() as conn:
+                    conn.exec_driver_sql(
+                        "INSERT INTO families (name, invite_code) VALUES ('Backup test', 'backup-test')"
+                    )
+
+                first = run_backup(test_engine)
+                second = run_backup(test_engine)
+                third = run_backup(test_engine)
+                self.assertTrue(first.is_file())
+                self.assertTrue(second.is_file())
+                self.assertTrue(third.is_file())
+                backups = sorted((database_path.parent / "backups").glob("family-*.sqlite3"))
+                self.assertEqual(len(backups), 2)
+                with sqlite3.connect(str(third)) as backup:
+                    self.assertEqual(backup.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+                    self.assertEqual(
+                        backup.execute("SELECT name FROM families").fetchone()[0],
+                        "Backup test",
+                    )
+            finally:
+                test_engine.dispose()
+
     def test_migration_preserves_existing_rows_and_creates_one_backup(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             database_path = Path(temp_dir) / "family.db"
