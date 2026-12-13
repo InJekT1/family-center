@@ -1,4 +1,5 @@
 import os
+import logging
 import re
 import json
 import secrets
@@ -3194,6 +3195,7 @@ def edit_status_button(
 
 import asyncio as _asyncio
 
+logger = logging.getLogger(__name__)
 _SENT_PUSH_KEYS = set()
 
 def _run_scheduled_push_tick():
@@ -3262,9 +3264,22 @@ async def _push_scheduler_loop():
         try:
             await _asyncio.to_thread(_run_scheduled_push_tick)
         except Exception:
-            pass
+            logger.exception("Scheduled push tick failed")
         await _asyncio.sleep(30)
 
+
+async def _daily_database_backup_loop():
+    while True:
+        try:
+            backup_path = await _asyncio.to_thread(realtime.create_daily_database_backup, database.engine, 14)
+            if backup_path:
+                logger.info("Verified database backup created: %s", backup_path)
+        except Exception:
+            logger.exception("Daily database backup failed; existing backups were retained")
+        await _asyncio.sleep(24 * 60 * 60)
+
+
 @app.on_event("startup")
-async def _start_push_scheduler():
+async def _start_background_jobs():
     _asyncio.create_task(_push_scheduler_loop())
+    _asyncio.create_task(_daily_database_backup_loop())
