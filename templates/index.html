@@ -643,7 +643,7 @@ padding: 12px;
             {% if user.show_shopping %}<button id="nav-shopping"
                 class="nav-item {{ 'active' if active_tab == 'shopping' else '' }}" onclick="showTab('shopping', this)">
                 <span class="icon">🛒</span>Покупки</button>{% endif %}
-            {% if user.show_tasks %}<button id="nav-tasks"
+            {% if user.show_tasks or has_assigned_tasks %}<button id="nav-tasks"
                 class="nav-item {{ 'active' if active_tab == 'tasks' else '' }}" onclick="showTab('tasks', this)">
                 <span class="icon">📅</span>Дела</button>{% endif %}
             {% if user.show_chat %}<button id="nav-chat"
@@ -1637,14 +1637,26 @@ padding: 12px;
                 grp.open = Boolean(query && found > 0);
             });
         }
+        function openAddMed() {
+            const f = document.querySelector('#sheet-add-med form');
+            f.action = '/health/med/add';
+            f.reset();
+            openSheet('sheet-add-med');
+        }
         function openEditMed(id, name, cat, exp, note) {
             const f = document.querySelector('#sheet-add-med form');
             f.action = '/health/med/edit/' + id;
             f.name.value = name;
             f.category.value = cat;
-            f.expiry_date.value = exp;
+            f.expiry_date.value = exp.includes('-') ? exp.slice(5, 7) + '.' + exp.slice(0, 4) : exp;
             f.quantity_note.value = note;
             openSheet('sheet-add-med');
+        }
+        function openAddVisit() {
+            const f = document.querySelector('#sheet-add-visit form');
+            f.action = '/health/visit/add';
+            f.reset();
+            openSheet('sheet-add-visit');
         }
         function openEditVisit(id, patient, spec, place, dt, notes) {
             const f = document.querySelector('#sheet-add-visit form');
