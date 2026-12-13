@@ -2068,6 +2068,7 @@ def close_shopping_receipt(
         q = db.query(models.ShoppingItem).filter(
             models.ShoppingItem.family_id == user.family_id,
             models.ShoppingItem.is_base_basket == False,
+            models.ShoppingItem.is_bought == True,
             models.ShoppingItem.id.in_(ids)
         )
         bought_items = q.all()
