@@ -59,12 +59,30 @@ def run_auto_migrations():
 
     ]
 
+    index_statements = [
+        "CREATE INDEX IF NOT EXISTS ix_transactions_family_archive_created ON transactions (family_id, is_archived, created_at)",
+        "CREATE INDEX IF NOT EXISTS ix_shopping_items_family_base_bought ON shopping_items (family_id, is_base_basket, is_bought)",
+        "CREATE INDEX IF NOT EXISTS ix_task_lists_family_archive ON task_lists (family_id, is_archived)",
+        "CREATE INDEX IF NOT EXISTS ix_tasks_family_list_archive_due ON tasks (family_id, list_id, is_archived, due_date)",
+        "CREATE INDEX IF NOT EXISTS ix_chat_rooms_family_type_updated ON chat_rooms (family_id, chat_type, updated_at)",
+        "CREATE INDEX IF NOT EXISTS ix_birthdays_family_date ON birthdays (family_id, birth_date)",
+        "CREATE INDEX IF NOT EXISTS ix_car_logs_family_created ON car_logs (family_id, created_at)",
+        "CREATE INDEX IF NOT EXISTS ix_active_treatments_family_active_dose ON active_treatments (family_id, is_active, next_dose_at)",
+        "CREATE INDEX IF NOT EXISTS ix_doctor_appointments_family_completed_visit ON doctor_appointments (family_id, is_completed, visit_at)",
+        "CREATE INDEX IF NOT EXISTS ix_purchase_receipts_family_archive_created ON purchase_receipts (family_id, is_archived, created_at)",
+        "CREATE INDEX IF NOT EXISTS ix_weekly_meal_plan_family_day_type ON weekly_meal_plan (family_id, day_index, meal_type)",
+        "CREATE INDEX IF NOT EXISTS ix_dated_meal_plans_family_date ON dated_meal_plans (family_id, plan_date)",
+        "CREATE INDEX IF NOT EXISTS ix_medicine_cabinet_family_category ON medicine_cabinet (family_id, category)",
+    ]
+
     with engine.begin() as conn:
         for stmt in alter_statements:
             try:
                 conn.execute(text(stmt))
             except Exception:
                 pass
+        for stmt in index_statements:
+            conn.execute(text(stmt))
 
 class FamilyConnectionManager:
     """Менеджер WebSocket-подключений для мгновенного обновления чатов и бюджета"""
