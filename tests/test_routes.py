@@ -12,7 +12,7 @@ from sqlalchemy.pool import StaticPool
 from starlette.testclient import TestClient
 
 from app import database, models
-from app.main import app, make_session_cookie, VOICE_UPLOAD_DIR
+from app.main import app, make_session_cookie
 import app.main as main_module
 
 
@@ -149,6 +149,57 @@ class RouteAuthorizationTests(unittest.TestCase):
                     self.assertTrue(message.audio_path.startswith("/media/voice/"))
                     filename = Path(message.audio_path).name
                     self.assertTrue((Path(upload_dir) / filename).is_file())
+            finally:
+                main_module.VOICE_UPLOAD_DIR = original_upload_dir
+
+
+    def test_chat_send_rejects_non_member_of_direct_room(self):
+        with self.TestSessionLocal() as db:
+            room = models.ChatRoom(
+                family_id=self.family_a_id, title="Private room",
+                chat_type="direct", member_ids=str(self.user_b_id),
+            )
+            db.add(room)
+            db.commit()
+            room_id = room.id
+
+        response = self.client.post(
+            "/api/chat/send",
+            data={"room_id": room_id, "text": "Should not be delivered"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json().get("status"), "error")
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.ChatMessage).count(), 0)
+
+    def test_private_voice_file_is_visible_only_to_room_member(self):
+        with tempfile.TemporaryDirectory() as upload_dir:
+            original_upload_dir = main_module.VOICE_UPLOAD_DIR
+            main_module.VOICE_UPLOAD_DIR = upload_dir
+            try:
+                filename = f"voice_{self.family_a_id}_abcdef123456.webm"
+                (Path(upload_dir) / filename).write_bytes(b"private-audio")
+                with self.TestSessionLocal() as db:
+                    room = models.ChatRoom(
+                        family_id=self.family_a_id, title="Private room",
+                        chat_type="direct", member_ids=str(self.user_b_id),
+                    )
+                    db.add(room)
+                    db.flush()
+                    db.add(models.ChatMessage(
+                        room_id=room.id, family_id=self.family_a_id,
+                        sender_id=self.user_b_id, sender_name="User B",
+                        text="Voice", audio_path=f"/media/voice/{filename}",
+                    ))
+                    db.commit()
+
+                denied = self.client.get(f"/media/voice/{filename}")
+                self.assertEqual(denied.status_code, 404)
+
+                self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+                allowed = self.client.get(f"/media/voice/{filename}")
+                self.assertEqual(allowed.status_code, 200)
+                self.assertEqual(allowed.content, b"private-audio")
             finally:
                 main_module.VOICE_UPLOAD_DIR = original_upload_dir
 
