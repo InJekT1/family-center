@@ -2018,6 +2018,9 @@ async def close_month_distribute(request: Request, db: Session = Depends(databas
             if rem <= 0:
                 continue
             target = form.get(f"target_{key}", "keep_next")
+            if target == "keep_category":
+                # Не меняем сам фонд: остаток остаётся на своём месте.
+                continue
             if target.startswith("bank_"):
                 try:
                     bid = int(target.replace("bank_", "", 1))
@@ -2040,14 +2043,8 @@ async def close_month_distribute(request: Request, db: Session = Depends(databas
                     elif key == "auto" and car:
                         car.maintenance_fund = 0.0
                 else:
-                    # Неверная цель не должна приводить к потере остатка.
-                    if key == "food":
-                        family.food_fund_budget = rem
-                        family.food_fund_spent = 0.0
-                    elif key == "household":
-                        family.household_fund_budget = rem
-                        family.household_fund_spent = 0.0
-            else:
+                    target = "keep_next"
+            if target == "keep_next":
                 if key == "food":
                     family.food_fund_budget = rem
                     family.food_fund_spent = 0.0
