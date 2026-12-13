@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, Boolean, ForeignKey, DateTime
+from sqlalchemy import Column, Integer, String, Float, Boolean, ForeignKey, DateTime, Index
 from datetime import datetime
 from .database import Base
 
@@ -8,6 +8,7 @@ class Family(Base):
     name = Column(String, default="Наша Семья")
     invite_code = Column(String, unique=True, index=True)
     current_period = Column(String, default="")
+    budget_close_day = Column(Integer, default=9)  # последний день семейного цикла (день последнего планового поступления)
     food_fund_budget = Column(Float, default=0.0)
     food_fund_spent = Column(Float, default=0.0)
     household_fund_budget = Column(Float, default=0.0)
@@ -40,6 +41,7 @@ class User(Base):
     push_enabled = Column(Boolean, default=True)
     mute_until = Column(DateTime, nullable=True)
     show_statuses = Column(Boolean, default=True)
+    salary_day = Column(Integer, nullable=True)  # день ежемесячного поступления, 1–31; None — не участвует в авто-закрытии
 
 
 class Category(Base):
@@ -87,6 +89,7 @@ class Transaction(Base):
     comment = Column(String, nullable=True)
     amount = Column(Float)
     is_personal = Column(Boolean, default=False)
+    is_salary_contribution = Column(Boolean, default=False)
     period_label = Column(String, default="")
     is_archived = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.now)
@@ -362,6 +365,17 @@ class WeeklyMealPlan(Base):
     recipe_id = Column(Integer, ForeignKey("recipes.id"), nullable=True)
     custom_title = Column(String, default="")
 
+class DatedMealPlan(Base):
+    """Блюдо, запланированное на конкретную календарную дату."""
+    __tablename__ = "dated_meal_plans"
+    id = Column(Integer, primary_key=True, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"))
+    plan_date = Column(String, index=True)  # YYYY-MM-DD
+    meal_type = Column(String, default="dinner")
+    recipe_id = Column(Integer, ForeignKey("recipes.id"), nullable=True)
+    custom_title = Column(String, default="")
+
+
 class StorageItem(Base):
     """Система хранения вещей (сезонные, детские, коробки)"""
     __tablename__ = "storage_items"
@@ -379,3 +393,41 @@ class PushSubscription(Base):
     endpoint = Column(String)
     p256dh = Column(String)
     auth = Column(String)
+
+
+class PeriodCloseSnapshot(Base):
+    """Undo data for the most recent manual family budget-period close."""
+    __tablename__ = "period_close_snapshots"
+    id = Column(Integer, primary_key=True, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"), index=True)
+    previous_period = Column(String, default="")
+    next_period = Column(String, default="")
+    snapshot_json = Column(String, default="{}")
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.now)
+
+
+# Composite indexes for the high-frequency family-scoped screens.
+Index("ix_transactions_family_period_created", Transaction.family_id, Transaction.period_label, Transaction.created_at)
+Index("ix_shopping_items_family_bought", ShoppingItem.family_id, ShoppingItem.is_bought)
+Index("ix_tasks_family_list_done", TaskItem.family_id, TaskItem.list_id, TaskItem.is_done)
+Index("ix_task_lists_family", TaskList.family_id)
+Index("ix_chat_messages_room_created", ChatMessage.room_id, ChatMessage.created_at)
+Index("ix_chat_messages_family_created", ChatMessage.family_id, ChatMessage.created_at)
+Index("ix_calendar_reminders_family_time", CalendarReminder.family_id, CalendarReminder.remind_at)
+Index("ix_english_progress_user_word", UserEnglishProgress.user_id, UserEnglishProgress.word_id)
+Index("ix_push_subscriptions_user", PushSubscription.user_id)
+# Additional composite indexes for the main family-scoped list and reminder queries.
+Index("ix_transactions_family_archive_created", Transaction.family_id, Transaction.is_archived, Transaction.created_at)
+Index("ix_shopping_items_family_base_bought", ShoppingItem.family_id, ShoppingItem.is_base_basket, ShoppingItem.is_bought)
+Index("ix_task_lists_family_archive", TaskList.family_id, TaskList.is_archived)
+Index("ix_tasks_family_list_archive_due", TaskItem.family_id, TaskItem.list_id, TaskItem.is_archived, TaskItem.due_date)
+Index("ix_chat_rooms_family_type_updated", ChatRoom.family_id, ChatRoom.chat_type, ChatRoom.updated_at)
+Index("ix_birthdays_family_date", Birthday.family_id, Birthday.birth_date)
+Index("ix_car_logs_family_created", CarLog.family_id, CarLog.created_at)
+Index("ix_active_treatments_family_active_dose", ActiveTreatmentCourse.family_id, ActiveTreatmentCourse.is_active, ActiveTreatmentCourse.next_dose_at)
+Index("ix_doctor_appointments_family_completed_visit", DoctorAppointment.family_id, DoctorAppointment.is_completed, DoctorAppointment.visit_at)
+Index("ix_purchase_receipts_family_archive_created", PurchaseReceipt.family_id, PurchaseReceipt.is_archived, PurchaseReceipt.created_at)
+Index("ix_weekly_meal_plan_family_day_type", WeeklyMealPlan.family_id, WeeklyMealPlan.day_index, WeeklyMealPlan.meal_type)
+Index("ix_dated_meal_plans_family_date", DatedMealPlan.family_id, DatedMealPlan.plan_date)
+Index("ix_medicine_cabinet_family_category", MedicineCabinetItem.family_id, MedicineCabinetItem.category)

@@ -1,11 +1,16 @@
 import os
+import logging
 import re
 import json
 import secrets
-from urllib.parse import quote
+import hmac
+import hashlib
+import math
+import ipaddress
+from urllib.parse import quote, urlsplit
 from datetime import datetime, date, timedelta
 from fastapi import FastAPI, Depends, Request, Form, UploadFile, File, WebSocket, WebSocketDisconnect
-from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse, Response, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
@@ -20,9 +25,9 @@ except Exception:
 models.Base.metadata.create_all(bind=database.engine)
 realtime.run_auto_migrations()
 
-os.makedirs("static/voice", exist_ok=True)
+VOICE_UPLOAD_DIR = os.getenv("VOICE_UPLOAD_DIR", "/data/voice" if os.path.isdir("/data") else "uploads/voice")
+os.makedirs(VOICE_UPLOAD_DIR, exist_ok=True)
 
-app = FastAPI(title="Семейный Центр")
 app = FastAPI(title="Семейный Центр")
 
 @app.get("/static/manifest.json")
@@ -58,7 +63,42 @@ def pwa_sw():
     """
     return Response(content=js_code, media_type="application/javascript")
 
+@app.get("/static/voice/{filename}")
+def deny_public_voice_files(filename: str):
+    # Старые голосовые файлы больше не должны быть доступны напрямую через static.
+    return Response(status_code=404)
+
+
 app.mount("/static", StaticFiles(directory="static"), name="static")
+
+
+@app.middleware("http")
+async def enforce_module_permissions(request: Request, call_next):
+    path = request.url.path
+    module_rules = [
+        (("/transaction", "/category", "/mandatory", "/piggy", "/budget"), "show_budget"),
+        (("/shopping",), "show_shopping"),
+        (("/recipe", "/mealplan"), "show_recipes"),
+        (("/car",), "show_auto"),
+        (("/english",), "show_english"),
+        (("/health",), "show_health"),
+        (("/storage",), "show_storage"),
+        (("/bday",), "show_bdays"),
+        (("/cal",), "show_tasks"),
+        (("/status",), "show_statuses"),
+        (("/chat", "/api/chat"), "show_chat"),
+    ]
+    required = next((flag for prefixes, flag in module_rules if path.startswith(prefixes)), None)
+    if required:
+        user_id = read_session_cookie(request.cookies.get("user_id"))
+        if user_id:
+            with database.SessionLocal() as permission_db:
+                actor = permission_db.query(models.User).filter(models.User.id == user_id).first()
+                if not actor or not getattr(actor, required, False):
+                    return RedirectResponse(url="/?tab=settings&err=Доступ%20к%20разделу%20ограничен", status_code=303)
+    return await call_next(request)
+
+
 templates = Jinja2Templates(directory="templates")
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
@@ -89,6 +129,60 @@ def can_user_see(obj, user_id: int) -> bool:
         ids = [int(x) for x in allowed.split(",") if x.strip().isdigit()]
         return user_id in ids
     return bool(getattr(obj, "is_shared", True))
+
+def can_access_task(obj, user) -> bool:
+    """При выключенном модуле оставляет доступ только к явно общим или назначенным задачам."""
+    if user.show_tasks:
+        return can_user_see(obj, user.id)
+    allowed = getattr(obj, "allowed_users", "") or ""
+    allowed_ids = {int(x) for x in allowed.split(",") if x.strip().isdigit()}
+    return bool(getattr(obj, "is_shared", False)) or user.id in allowed_ids
+
+
+def can_access_task_item(item, user, db: Session) -> bool:
+    """Задачи внутри списка наследуют доступность самого списка."""
+    if item.list_id is not None:
+        task_list = db.query(models.TaskList).filter(
+            models.TaskList.id == item.list_id,
+            models.TaskList.family_id == user.family_id
+        ).first()
+        return bool(task_list and can_access_task(task_list, user))
+    return can_access_task(item, user)
+
+
+def can_access_chat_room(room, user) -> bool:
+    if not room or room.family_id != user.family_id:
+        return False
+    if room.chat_type == "assistant":
+        return room.owner_id == user.id
+    if room.chat_type == "direct" or (room.chat_type == "group" and room.member_ids):
+        member_ids = {
+            int(x) for x in (room.member_ids or "").split(",")
+            if x.strip().isdigit()
+        }
+        return user.id in member_ids
+    return room.chat_type == "group"
+
+
+def chat_room_recipient_ids(room, user, db: Session) -> set[int]:
+    if room.chat_type == "assistant":
+        candidate_ids = {room.owner_id}
+    elif room.chat_type in ("direct", "group") and room.member_ids:
+        candidate_ids = {
+            int(x) for x in room.member_ids.split(",") if x.strip().isdigit()
+        }
+    elif room.chat_type == "group":
+        candidate_ids = None
+    else:
+        candidate_ids = {user.id}
+    query = db.query(models.User.id).filter(
+        models.User.family_id == user.family_id,
+        models.User.show_chat == True
+    )
+    if candidate_ids is not None:
+        query = query.filter(models.User.id.in_(candidate_ids))
+    return {uid for (uid,) in query.all()}
+
 
 def format_money(value):
     try:
@@ -134,6 +228,60 @@ MONTHS_RU_NOM = {
     "09": "сентябрь", "10": "октябрь", "11": "ноябрь", "12": "декабрь"
 }
 
+def safe_external_url(value: str) -> str:
+    raw = str(value or "").strip()
+    if not raw or len(raw) > 2048:
+        return ""
+    try:
+        parsed = urlsplit(raw)
+        if parsed.scheme.lower() in ("http", "https") and parsed.netloc and parsed.hostname:
+            return raw
+    except ValueError:
+        pass
+    return ""
+
+
+def is_safe_push_endpoint(value: str) -> bool:
+    raw = str(value or "").strip()
+    if not raw or len(raw) > 2048:
+        return False
+    try:
+        parsed = urlsplit(raw)
+        host = (parsed.hostname or "").lower().rstrip(".")
+        if (
+            parsed.scheme.lower() != "https"
+            or not host
+            or parsed.username
+            or parsed.password
+            or parsed.port not in (None, 443)
+            or host in {"localhost", "metadata.google.internal"}
+            or host.endswith((".local", ".internal", ".localhost", ".test", ".invalid"))
+        ):
+            return False
+        try:
+            address = ipaddress.ip_address(host)
+            if not address.is_global:
+                return False
+        except ValueError:
+            if "." not in host:
+                return False
+        return True
+    except ValueError:
+        return False
+
+
+def normalize_expiry_date(value):
+    raw = str(value or "").strip()
+    if not raw:
+        return ""
+    if re.fullmatch(r"(0[1-9]|1[0-2])[./](19|20)\d{2}", raw):
+        month, year = re.split(r"[./]", raw)
+        return f"{year}-{month}"
+    if re.fullmatch(r"(19|20)\d{2}-(0[1-9]|1[0-2])", raw):
+        return raw
+    return ""
+
+
 def format_expiry_ru(value):
     s = str(value or "").strip()
     if len(s) >= 7 and s[4] == "-":
@@ -148,24 +296,140 @@ templates.env.filters["age_ru"] = format_age_ru
 templates.env.filters["expiry_ru"] = format_expiry_ru
 
 
-def get_current_period_label():
+def _month_day(year: int, month: int, requested_day: int) -> date:
+    """Return a date clamped to the last calendar day of the requested month."""
+    first_next = date(year + (1 if month == 12 else 0), 1 if month == 12 else month + 1, 1)
+    last_day = (first_next - timedelta(days=1)).day
+    return date(year, month, min(max(int(requested_day), 1), last_day))
+
+
+def _period_dates(period_label: str):
+    try:
+        start_raw, end_raw = [part.strip() for part in period_label.split("–", 1)]
+        return (
+            datetime.strptime(start_raw, "%d.%m.%Y").date(),
+            datetime.strptime(end_raw, "%d.%m.%Y").date(),
+        )
+    except (ValueError, TypeError):
+        return None, None
+
+
+def get_current_period_label(close_day: int = 9):
+    """Default cycle remains 10th–9th; configured close days are supported."""
     today = realtime.now_msk().date()
-    if today.day >= 10:
-        start = today.replace(day=10)
-        end = date(today.year + 1, 1, 9) if today.month == 12 else date(today.year, today.month + 1, 9)
+    close_day = min(max(int(close_day or 9), 1), 31)
+    this_close = _month_day(today.year, today.month, close_day)
+    if today > this_close:
+        start = this_close + timedelta(days=1)
+        next_month = 1 if today.month == 12 else today.month + 1
+        next_year = today.year + (1 if today.month == 12 else 0)
+        end = _month_day(next_year, next_month, close_day)
     else:
-        end = today.replace(day=9)
-        start = date(today.year - 1, 12, 10) if today.month == 1 else date(today.year, today.month - 1, 10)
+        prev_month = 12 if today.month == 1 else today.month - 1
+        prev_year = today.year - (1 if today.month == 1 else 0)
+        start = _month_day(prev_year, prev_month, close_day) + timedelta(days=1)
+        end = this_close
     return f"{start.strftime('%d.%m.%Y')} – {end.strftime('%d.%m.%Y')}"
 
+
+def get_next_period_label(period_label: str, close_day: int = 9) -> str:
+    """Start the next cycle the day after the previous close; end on the next configured payday."""
+    try:
+        _, end_date = _period_dates(period_label)
+        if not end_date:
+            return get_current_period_label(close_day)
+        start = end_date + timedelta(days=1)
+        close_day = min(max(int(close_day or 9), 1), 31)
+        if start.day <= close_day:
+            end = _month_day(start.year, start.month, close_day)
+        else:
+            next_month = 1 if start.month == 12 else start.month + 1
+            next_year = start.year + (1 if start.month == 12 else 0)
+            end = _month_day(next_year, next_month, close_day)
+        return f"{start.strftime('%d.%m.%Y')} – {end.strftime('%d.%m.%Y')}"
+    except (ValueError, TypeError):
+        return get_current_period_label(close_day)
+
+
+def get_salary_cycle_status(db: Session, family_id: int, period_label: str):
+    """Configured contributors must explicitly mark their salary/advance in the shared budget."""
+    participants = db.query(models.User).filter(
+        models.User.family_id == family_id,
+        models.User.salary_day != None
+    ).order_by(models.User.display_name).all()
+    if not participants:
+        return {"configured": [], "missing": [], "close_day": 9, "end_date": _period_dates(period_label)[1]}
+
+    marked_user_ids = {
+        row[0] for row in db.query(models.Transaction.user_id).filter(
+            models.Transaction.family_id == family_id,
+            models.Transaction.period_label == period_label,
+            models.Transaction.is_archived == False,
+            models.Transaction.is_personal == False,
+            models.Transaction.type == "income",
+            models.Transaction.is_salary_contribution == True,
+        ).distinct().all()
+    }
+    missing = [person for person in participants if person.id not in marked_user_ids]
+    return {
+        "configured": participants,
+        "missing": missing,
+        "close_day": max(int(person.salary_day) for person in participants),
+        "end_date": _period_dates(period_label)[1],
+    }
+
+
+def _session_secret() -> bytes:
+    configured = os.getenv("SESSION_SECRET")
+    if configured:
+        return configured.encode("utf-8")
+    secret_path = "/data/.family_session_secret" if os.path.isdir("/data") else ".family_session_secret"
+    try:
+        if os.path.exists(secret_path):
+            with open(secret_path, "rb") as handle:
+                value = handle.read().strip()
+                if value:
+                    return value
+        value = secrets.token_bytes(48)
+        fd = os.open(secret_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(value)
+        return value
+    except FileExistsError:
+        with open(secret_path, "rb") as handle:
+            return handle.read().strip()
+    except OSError as exc:
+        raise RuntimeError("Set SESSION_SECRET to a stable secret in the deployment environment") from exc
+
+
+def make_session_cookie(user_id: int) -> str:
+    raw = str(int(user_id))
+    signature = hmac.new(_session_secret(), raw.encode("ascii"), hashlib.sha256).hexdigest()
+    return raw + "." + signature
+
+
+def read_session_cookie(value: str | None) -> int | None:
+    if not value or "." not in value:
+        return None
+    raw, supplied = value.split(".", 1)
+    if not raw.isdigit() or len(supplied) != 64:
+        return None
+    expected = hmac.new(_session_secret(), raw.encode("ascii"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(supplied, expected):
+        return None
+    return int(raw)
+
+
 def get_current_user(request: Request, db: Session = Depends(database.get_db)):
-    user_id = request.cookies.get("user_id")
+    user_id = read_session_cookie(request.cookies.get("user_id"))
     if not user_id:
         return None
-    u = db.query(models.User).filter(models.User.id == int(user_id)).first()
+    u = db.query(models.User).filter(models.User.id == user_id).first()
     if u:
-        u.last_seen = realtime.now_msk()
-        db.commit()
+        now = realtime.now_msk()
+        if not u.last_seen or (now - u.last_seen).total_seconds() >= 180:
+            u.last_seen = now
+            db.commit()
     return u
 
 def ensure_default_chat_rooms(family_id: int, user_id: int, db: Session):
@@ -192,7 +456,7 @@ def ensure_default_chat_rooms(family_id: int, user_id: int, db: Session):
     two_hours_ago = realtime.now_msk() - timedelta(hours=2)
     for m in db.query(models.ChatMessage).join(models.ChatRoom).filter(
         models.ChatRoom.chat_type == "assistant",
-        models.ChatMessage.read_at < two_hours_ago,
+        models.ChatMessage.created_at < two_hours_ago,
         models.ChatMessage.deleted_at == None
     ).all():
         m.deleted_at = realtime.now_msk()
@@ -210,12 +474,27 @@ def ensure_default_chat_rooms(family_id: int, user_id: int, db: Session):
 
 @app.websocket("/ws/{family_id}/{user_id}")
 async def websocket_endpoint(websocket: WebSocket, family_id: int, user_id: int):
-    await realtime.manager.connect(family_id, user_id, websocket)
+    authenticated_id = read_session_cookie(websocket.cookies.get("user_id"))
+    if authenticated_id is None or authenticated_id != user_id:
+        await websocket.close(code=1008)
+        return
+    db = database.SessionLocal()
     try:
-        while True:
-            await websocket.receive_text()
-    except WebSocketDisconnect:
-        realtime.manager.disconnect(family_id, websocket)
+        member = db.query(models.User).filter(
+            models.User.id == authenticated_id,
+            models.User.family_id == family_id
+        ).first()
+        if not member:
+            await websocket.close(code=1008)
+            return
+        await realtime.manager.connect(family_id, authenticated_id, websocket)
+        try:
+            while True:
+                await websocket.receive_text()
+        except WebSocketDisconnect:
+            realtime.manager.disconnect(family_id, websocket)
+    finally:
+        db.close()
 @app.get("/", response_class=HTMLResponse)
 def home(
     request: Request,
@@ -232,9 +511,72 @@ def home(
         return templates.TemplateResponse(request=request, name="index.html", context={"user": None, "err": err})
     
     family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
+    tab_permissions = {
+        "budget": "show_budget", "shopping": "show_shopping",
+        "auto": "show_auto", "english": "show_english",
+        "health": "show_health", "storage": "show_storage", "chat": "show_chat"
+    }
+    required_tab_flag = tab_permissions.get(tab)
+    if required_tab_flag and not getattr(user, required_tab_flag, False):
+        tab = "today"
+    today_for_budget = realtime.now_msk().date()
+    active_close = db.query(models.PeriodCloseSnapshot).filter(
+        models.PeriodCloseSnapshot.family_id == family.id,
+        models.PeriodCloseSnapshot.is_active == True
+    ).order_by(models.PeriodCloseSnapshot.id.desc()).first()
+
+    # A manually closed period remains reversible until its next period actually begins.
+    if active_close:
+        next_start, _ = _period_dates(active_close.next_period)
+        if next_start and today_for_budget >= next_start:
+            active_close.is_active = False
+            db.commit()
+            active_close = None
+
     if not family.current_period:
-        family.current_period = get_current_period_label()
+        family.current_period = get_current_period_label(family.budget_close_day or 9)
         db.commit()
+    else:
+        active_close = db.query(models.PeriodCloseSnapshot).filter(
+            models.PeriodCloseSnapshot.family_id == family.id,
+            models.PeriodCloseSnapshot.is_active == True
+        ).order_by(models.PeriodCloseSnapshot.id.desc()).first()
+        _, active_period_end = _period_dates(family.current_period)
+        if active_period_end and today_for_budget > active_period_end and not active_close:
+            salary_status_before_close = get_salary_cycle_status(db, family.id, family.current_period)
+            # If salary days are configured, wait until every participating member
+            # explicitly records their salary/advance in this shared period.
+            if not salary_status_before_close["missing"]:
+                previous_period = family.current_period
+                next_period = get_next_period_label(
+                    previous_period, family.budget_close_day or 9
+                )
+                family.food_fund_budget = max(
+                    family.food_fund_budget - family.food_fund_spent, 0.0
+                )
+                family.food_fund_spent = 0.0
+                family.household_fund_budget = max(
+                    family.household_fund_budget - family.household_fund_spent, 0.0
+                )
+                family.household_fund_spent = 0.0
+                for transaction in db.query(models.Transaction).filter(
+                    models.Transaction.family_id == family.id,
+                    models.Transaction.is_archived == False
+                ).all():
+                    transaction.is_archived = True
+                    if not transaction.period_label:
+                        transaction.period_label = previous_period
+                for payment in db.query(models.MandatoryPayment).filter(
+                    models.MandatoryPayment.family_id == family.id
+                ).all():
+                    payment.is_paid_this_month = False
+                car_for_rollover = db.query(models.CarProfile).filter(
+                    models.CarProfile.family_id == family.id
+                ).first()
+                if car_for_rollover:
+                    car_for_rollover.fuel_spent_month = 0.0
+                family.current_period = next_period
+                db.commit()
 
     ensure_default_chat_rooms(family.id, user.id, db)
 
@@ -326,7 +668,7 @@ def home(
     meal_rows = db.query(models.WeeklyMealPlan).filter(models.WeeklyMealPlan.family_id == family.id).all()
     weekly_plan_map = {}
     weekly_ing_set = []
-    rec_map = {r.id: r for r in all_recipes}
+    rec_map = {r.id: r for r in all_recipes if can_user_see(r, user.id)}
     for mr in meal_rows:
         if mr.recipe_id and mr.recipe_id in rec_map:
             r_obj = rec_map[mr.recipe_id]
@@ -338,18 +680,62 @@ def home(
         elif mr.custom_title:
             weekly_plan_map[(mr.day_index, mr.meal_type)] = mr.custom_title
 
+    # Блюда на любые будущие даты
+    meal_today = realtime.now_msk().date()
+    dated_meal_rows = db.query(models.DatedMealPlan).filter(
+        models.DatedMealPlan.family_id == family.id,
+        models.DatedMealPlan.plan_date >= meal_today.strftime("%Y-%m-%d")
+    ).order_by(models.DatedMealPlan.plan_date, models.DatedMealPlan.meal_type).all()
+    dated_meal_plans = []
+    for plan in dated_meal_rows:
+        recipe = rec_map.get(plan.recipe_id) if plan.recipe_id else None
+        dated_meal_plans.append({
+            "obj": plan,
+            "title": recipe.title if recipe else (plan.custom_title or "Блюдо не указано")
+        })
+
     # Задачи (активные и архивные)
     all_single_tasks = db.query(models.TaskItem).filter(models.TaskItem.family_id == family.id, models.TaskItem.list_id == None, models.TaskItem.is_archived == False).all()
-    single_tasks = [t for t in all_single_tasks if can_user_see(t, user.id)]
-    archived_tasks = db.query(models.TaskItem).filter(models.TaskItem.family_id == family.id, models.TaskItem.is_archived == True).order_by(models.TaskItem.completed_at.desc()).limit(50).all()
+    single_tasks = [t for t in all_single_tasks if can_access_task(t, user)]
+    archived_task_rows = db.query(models.TaskItem).filter(
+        models.TaskItem.family_id == family.id, models.TaskItem.is_archived == True
+    ).order_by(models.TaskItem.completed_at.desc()).limit(100).all()
+    archived_parent_ids = {t.list_id for t in archived_task_rows if t.list_id is not None}
+    archived_parent_map = {
+        tl.id: tl for tl in db.query(models.TaskList).filter(
+            models.TaskList.family_id == family.id,
+            models.TaskList.id.in_(archived_parent_ids)
+        ).all()
+    } if archived_parent_ids else {}
+    archived_tasks = [
+        t for t in archived_task_rows
+        if (
+            can_access_task(t, user) if t.list_id is None
+            else bool(archived_parent_map.get(t.list_id) and can_access_task(archived_parent_map[t.list_id], user))
+        )
+    ]
 
     all_lists = db.query(models.TaskList).filter(models.TaskList.family_id == family.id, models.TaskList.is_archived == False).all()
-    visible_lists = [l for l in all_lists if can_user_see(l, user.id)]
+    visible_lists = [l for l in all_lists if can_access_task(l, user)]
     task_lists_data = []
+    has_assigned_tasks = bool(single_tasks or visible_lists)
+    if tab == "tasks" and not user.show_tasks and not has_assigned_tasks:
+        tab = "today"
     all_reminders_for_push = []
 
+    visible_list_ids = [tl.id for tl in visible_lists]
+    list_items_by_id = {}
+    if visible_list_ids:
+        list_items = db.query(models.TaskItem).filter(
+            models.TaskItem.family_id == family.id,
+            models.TaskItem.list_id.in_(visible_list_ids),
+            models.TaskItem.is_archived == False
+        ).all()
+        for item in list_items:
+            list_items_by_id.setdefault(item.list_id, []).append(item)
+
     for tl in visible_lists:
-        items = db.query(models.TaskItem).filter(models.TaskItem.list_id == tl.id).all()
+        items = [i for i in list_items_by_id.get(tl.id, []) if can_access_task_item(i, user, db)]
         try:
             rems = json.loads(tl.reminders_json or "[]")
         except Exception:
@@ -360,21 +746,34 @@ def home(
         task_lists_data.append({"list": tl, "items": items, "reminders": rems})
 
     all_cal = db.query(models.CalendarReminder).filter(models.CalendarReminder.family_id == family.id).order_by(models.CalendarReminder.remind_at).all()
-    cal_reminders = [c for c in all_cal if can_user_see(c, user.id)]
+    cal_reminders = [c for c in all_cal if user.show_tasks and can_user_see(c, user.id)]
     for c in cal_reminders:
         all_reminders_for_push.append({"title": c.title, "dt": c.remind_at})
 
     all_bdays = db.query(models.Birthday).filter(models.Birthday.family_id == family.id).all()
     bdays_list = []
     today = realtime.now_msk().date()
+    today_single_tasks = [t for t in single_tasks if not t.due_date or t.due_date <= today.strftime("%Y-%m-%d")]
+    today_tasks = list(today_single_tasks)
+    for task_entry in task_lists_data:
+        today_tasks.extend([
+            item for item in task_entry["items"]
+            if not item.is_done and not item.is_archived
+            and (not item.due_date or item.due_date <= today.strftime("%Y-%m-%d"))
+        ])
     for b in all_bdays:
         if not can_user_see(b, user.id):
             continue
         try:
             bdate = datetime.strptime(b.birth_date, "%Y-%m-%d").date()
-            next_bday = bdate.replace(year=today.year)
+            def birthday_in_year(year):
+                try:
+                    return bdate.replace(year=year)
+                except ValueError:
+                    return date(year, 2, 28)
+            next_bday = birthday_in_year(today.year)
             if next_bday < today:
-                next_bday = next_bday.replace(year=today.year + 1)
+                next_bday = birthday_in_year(today.year + 1)
             days_left = (next_bday - today).days
             turning_age = next_bday.year - bdate.year
         except Exception:
@@ -427,16 +826,30 @@ def home(
     available_stories = english_data.get_available_stories(known_words_set)
 
     all_rooms = db.query(models.ChatRoom).filter(models.ChatRoom.family_id == family.id).order_by(models.ChatRoom.updated_at.desc()).all()
-    visible_rooms = []
-    total_unread_chat = 0
+    visible_room_objects = []
     for rm in all_rooms:
         if rm.chat_type == "assistant" and rm.owner_id != user.id:
             continue
-        if rm.chat_type == "direct" and rm.member_ids:
+        if rm.chat_type in ("direct", "group") and rm.member_ids:
             m_ids = [int(x) for x in rm.member_ids.split(",") if x.strip().isdigit()]
             if user.id not in m_ids:
                 continue
-        msgs = db.query(models.ChatMessage).filter(models.ChatMessage.room_id == rm.id, models.ChatMessage.deleted_at == None).order_by(models.ChatMessage.created_at.desc()).all()
+        visible_room_objects.append(rm)
+
+    visible_room_ids = [rm.id for rm in visible_room_objects]
+    messages_by_room = {}
+    if visible_room_ids:
+        room_messages = db.query(models.ChatMessage).filter(
+            models.ChatMessage.room_id.in_(visible_room_ids),
+            models.ChatMessage.deleted_at == None
+        ).order_by(models.ChatMessage.created_at.desc()).all()
+        for message in room_messages:
+            messages_by_room.setdefault(message.room_id, []).append(message)
+
+    visible_rooms = []
+    total_unread_chat = 0
+    for rm in visible_room_objects:
+        msgs = messages_by_room.get(rm.id, [])
         visible_msgs = [m for m in msgs if m.deleted_for_user_id != user.id]
         last_m = visible_msgs[0] if visible_msgs else None
         unread = sum(1 for m in visible_msgs if m.sender_id != user.id and m.status != "read")
@@ -454,10 +867,25 @@ def home(
 
     active_room = None
     active_room_grouped = []
+    active_room_presence = "Семейный чат"
     if room_id > 0:
         active_room = next((x for x in visible_rooms if x["room"].id == room_id), None)
         if active_room:
-            raw_msgs = db.query(models.ChatMessage).filter(models.ChatMessage.room_id == room_id, models.ChatMessage.deleted_at == None).order_by(models.ChatMessage.created_at.asc()).all()
+            active_obj = active_room["room"]
+            if active_obj.chat_type == "assistant":
+                active_room_presence = "Личный чат · автоочистка через 2 часа"
+            elif active_obj.chat_type == "direct":
+                member_ids = [int(x) for x in (active_obj.member_ids or "").split(",") if x.strip().isdigit()]
+                other = next((m for m in family_members if m.id in member_ids and m.id != user.id), None)
+                if other and other.last_seen:
+                    age_seconds = (realtime.now_msk() - other.last_seen).total_seconds()
+                    active_room_presence = "В сети" if age_seconds <= 300 else f"Был(а): {other.last_seen.strftime('%d.%m %H:%M')}"
+                else:
+                    active_room_presence = "Не в сети"
+            raw_msgs = sorted(
+                messages_by_room.get(room_id, []),
+                key=lambda message: message.created_at or datetime.min
+            )
             grouped_dict = {}
             yesterday = today - timedelta(days=1)
             for m in raw_msgs:
@@ -473,103 +901,155 @@ def home(
             db.commit()
 
     unbought_count = sum(1 for it in shopping_active if not it.is_bought)
+    ru_months = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"]
+    today_label = f"{today.day} {ru_months[today.month - 1]} {today.year}"
+    salary_cycle_status = get_salary_cycle_status(db, family.id, family.current_period)
 
     return templates.TemplateResponse(
         request=request, name="index.html",
         context={
             "user": user, "family": family, "members": family_members, "active_tab": tab,
             "b_mode": b_mode, "err": err, "ok_msg": ok_msg,
-            "banks": visible_banks, "mandatory": mandatory, "categories": categories,
-            "transactions": transactions, "member_contributions": member_contributions,
-            "last_tx": last_tx, "budget_archive": budget_archive,
+            "banks": visible_banks if user.show_budget else [], "mandatory": mandatory if user.show_budget else [], "categories": categories if user.show_budget else [],
+            "transactions": transactions if user.show_budget else [], "member_contributions": member_contributions if user.show_budget else {},
+            "last_tx": last_tx if user.show_budget else None, "budget_archive": budget_archive if user.show_budget else {},
             "active_period_label": active_period_label, "is_editing_archive": is_editing_archive,
-            "total_income": total_income, "total_expense": total_expense, "free_balance": free_balance,
-            "stores": stores, "catalog": catalog, "shopping_active": shopping_active,
-            "shopping_by_store": shopping_by_store, "shopping_base": shopping_base,
-            "shopping_archive": shopping_archive, "unbought_count": unbought_count,
-            "purchase_receipts": purchase_receipts,
-            "recipes_by_cat": recipes_by_cat, "weekly_plan_map": weekly_plan_map, "weekly_ingredients": weekly_ing_set,
-            "single_tasks": single_tasks, "archived_tasks": archived_tasks,
+            "active_period_close": db.query(models.PeriodCloseSnapshot).filter(
+                models.PeriodCloseSnapshot.family_id == family.id,
+                models.PeriodCloseSnapshot.is_active == True
+            ).order_by(models.PeriodCloseSnapshot.id.desc()).first(),
+            "salary_cycle_status": salary_cycle_status,
+            "today_label": today_label, "now_msk_str": realtime.now_msk().strftime("%Y-%m-%dT%H:%M"), "total_income": total_income if user.show_budget else 0, "total_expense": total_expense if user.show_budget else 0, "free_balance": free_balance if user.show_budget else 0,
+            "stores": stores if user.show_shopping else [], "catalog": catalog if user.show_shopping else [], "shopping_active": shopping_active if user.show_shopping else [],
+            "shopping_by_store": shopping_by_store if user.show_shopping else {}, "shopping_base": shopping_base if user.show_shopping else [],
+            "shopping_archive": shopping_archive if user.show_shopping else [], "unbought_count": unbought_count if user.show_shopping else 0,
+            "purchase_receipts": purchase_receipts if user.show_shopping else [],
+            "recipes_by_cat": recipes_by_cat if user.show_recipes else {}, "weekly_plan_map": weekly_plan_map if user.show_recipes else {}, "weekly_ingredients": weekly_ing_set if user.show_recipes else [], "dated_meal_plans": dated_meal_plans if user.show_recipes else [],
+            "single_tasks": single_tasks, "today_single_tasks": today_single_tasks, "today_tasks": today_tasks, "archived_tasks": archived_tasks,
             "task_lists_data": task_lists_data, "cal_reminders": cal_reminders,
-            "push_reminders": all_reminders_for_push, "bdays": bdays_list,
-            "status_buttons": status_buttons, "family_statuses": family_statuses,
-            "active_treatments": active_treatments, "medicine_items": medicine_items,
-            "upcoming_visits": upcoming_visits, "completed_visits": completed_visits,
-            "upcoming_visits_today": upcoming_visits_today, "recommended_checkups": recommended_checkups,
-            "storage_items": storage_items,
-            "car": car, "mileage_due": mileage_due, "car_logs": car_logs,
-            "eng_lvl": eng_lvl, "all_words": all_words, "user_prog": user_prog,
-            "available_stories": available_stories, "level_order": english_data.LEVEL_ORDER,
-            "chat_rooms": visible_rooms, "active_room": active_room, "active_room_grouped": active_room_grouped,
-            "total_unread_chat": total_unread_chat
+            "push_reminders": all_reminders_for_push, "bdays": bdays_list if user.show_bdays else [],
+            "status_buttons": status_buttons if user.show_statuses else [], "family_statuses": family_statuses if user.show_statuses else [],
+            "active_treatments": active_treatments if user.show_health else [], "medicine_items": medicine_items if user.show_health else [],
+            "upcoming_visits": upcoming_visits if user.show_health else [], "completed_visits": completed_visits if user.show_health else [],
+            "upcoming_visits_today": upcoming_visits_today if user.show_health else [], "recommended_checkups": recommended_checkups if user.show_health else [],
+            "storage_items": storage_items if user.show_storage else [],
+            "car": car if user.show_auto else None, "mileage_due": mileage_due if user.show_auto else False, "car_logs": car_logs if user.show_auto else [],
+            "eng_lvl": eng_lvl if user.show_english else None, "all_words": all_words if user.show_english else [], "user_prog": user_prog if user.show_english else {},
+            "available_stories": available_stories if user.show_english else [], "level_order": english_data.LEVEL_ORDER,
+            "chat_rooms": visible_rooms if user.show_chat else [], "active_room": active_room if user.show_chat else None, "active_room_grouped": active_room_grouped if user.show_chat else [],
+            "total_unread_chat": total_unread_chat if user.show_chat else 0, "has_assigned_tasks": has_assigned_tasks, "active_room_presence": active_room_presence
         }
     )
 
 
 @app.post("/register")
 def register(
-    username: str = Form(...), display_name: str = Form(...),
-    password: str = Form(...), invite_code: str = Form(None),
+    request: Request,
+    username: str = Form(...),
+    display_name: str = Form(...),
+    password: str = Form(...),
+    confirm_password: str = Form(""),
+    invite_code: str = Form(None),
     db: Session = Depends(database.get_db)
 ):
+    username_clean = username.strip().lower()
+    display_name_clean = display_name.strip()
+    invite_clean = (invite_code or "").strip().upper()
+
+    def registration_error(message: str):
+        # Keep non-secret fields in the rendered form; never echo a password.
+        return templates.TemplateResponse(
+            request=request,
+            name="index.html",
+            context={
+                "user": None,
+                "err": message,
+                "reg_name": display_name_clean,
+                "reg_username": username_clean,
+                "reg_invite": invite_code or "",
+            },
+            status_code=400,
+        )
+
+    if not re.fullmatch(r"[a-z0-9_.-]{3,32}", username_clean) or not display_name_clean or len(display_name_clean) > 60:
+        return registration_error("Проверьте данные: логин — 3–32 символа (латиница, цифры, точка, дефис или подчёркивание), имя — до 60 символов.")
     pw_err = check_password_errors(password)
     if pw_err:
-        return RedirectResponse(url=f"/?err={quote(pw_err)}", status_code=303)
+        return registration_error(pw_err)
+    if not confirm_password:
+        return registration_error("Повторите пароль во втором поле для подтверждения.")
+    if password != confirm_password:
+        return registration_error("Пароли не совпадают. Проверьте оба поля и попробуйте ещё раз.")
+    if db.query(models.User).filter(models.User.username == username_clean).first():
+        return registration_error("Этот логин уже занят. Придумайте другой логин.")
 
-    if db.query(models.User).filter(models.User.username == username.lower()).first():
-        return RedirectResponse(url=f"/?err={quote('Этот логин уже занят, придумайте другой.')}", status_code=303)
+    family = None
+    is_admin = False
+    try:
+        if invite_clean:
+            family = db.query(models.Family).filter(
+                models.Family.invite_code == invite_clean
+            ).first()
+            if not family:
+                return registration_error("Семья с таким кодом приглашения не найдена. Проверьте код или оставьте поле пустым, чтобы создать новую семью.")
+        else:
+            family = models.Family(
+                name=f"Семья ({display_name_clean})",
+                invite_code=secrets.token_hex(3).upper(),
+                current_period=get_current_period_label()
+            )
+            db.add(family)
+            db.flush()
+            is_admin = True
 
-    hashed_pw = pwd_context.hash(password)
-    if invite_code and invite_code.strip():
-        family = db.query(models.Family).filter(models.Family.invite_code == invite_code.strip().upper()).first()
-        if not family:
-            return RedirectResponse(url=f"/?err={quote('Семья с таким кодом приглашения не найдена.')}", status_code=303)
-        is_admin = False
-    else:
-        family = models.Family(
-            name=f"Семья ({display_name})",
-            invite_code=secrets.token_hex(3).upper(),
-            current_period=get_current_period_label()
+        new_user = models.User(
+            username=username_clean,
+            display_name=display_name_clean,
+            hashed_password=pwd_context.hash(password),
+            family_id=family.id,
+            is_admin=is_admin
         )
-        db.add(family)
-        db.commit()
-        db.refresh(family)
-        is_admin = True
+        db.add(new_user)
+        db.flush()
 
-    new_user = models.User(
-        username=username.lower(), display_name=display_name,
-        hashed_password=hashed_pw, family_id=family.id, is_admin=is_admin
-    )
-    db.add(new_user)
-    db.commit()
-    db.refresh(new_user)
+        if is_admin:
+            db.add_all([
+                models.PiggyBank(family_id=family.id, owner_id=new_user.id, name="Основная кубышка", is_main=True, allocation_percent=70.0, is_shared=False),
+                models.PiggyBank(family_id=family.id, owner_id=new_user.id, name="Подушка безопасности", target_amount=300000, months_to_goal=12, allocation_percent=30.0, is_shared=True),
+            ])
+            for t_type, name in [("income", "Зарплата"), ("income", "Аванс"), ("income", "Прочее"), ("expense", "Продукты"), ("expense", "Дети"), ("expense", "Бензин")]:
+                db.add(models.Category(family_id=family.id, t_type=t_type, name=name))
+            for store_name in ["Магнит", "Пятёрочка", "Ашан", "Ozon", "ВкусВилл"]:
+                db.add(models.Store(family_id=family.id, name=store_name))
+            for product_name in ["Молоко", "Мука", "Морковь", "Масло сливочное", "Макароны", "Хлеб", "Яйца", "Сыр", "Курица", "Картофель", "Сахар", "Чай"]:
+                db.add(models.ProductCatalog(family_id=family.id, name=product_name))
+            db.add(models.CarProfile(family_id=family.id, last_mileage_check=realtime.now_msk()))
 
-    if is_admin:
-        db.add_all([
-            models.PiggyBank(family_id=family.id, owner_id=new_user.id, name="Основная кубышка", is_main=True, allocation_percent=70.0, is_shared=False),
-            models.PiggyBank(family_id=family.id, owner_id=new_user.id, name="Подушка безопасности", target_amount=300000, months_to_goal=12, allocation_percent=30.0, is_shared=True),
-        ])
-        for t_type, name in [("income", "Зарплата (10 число)"), ("income", "Аванс (25 число)"), ("income", "Прочее"), ("expense", "Продукты"), ("expense", "Дети"), ("expense", "Бензин")]:
-            db.add(models.Category(family_id=family.id, t_type=t_type, name=name))
-        for st in ["Магнит", "Пятёрочка", "Ашан", "Ozon", "ВкусВилл"]:
-            db.add(models.Store(family_id=family.id, name=st))
-        for prod in ["Молоко", "Мука", "Морковь", "Масло сливочное", "Макароны", "Хлеб", "Яйца", "Сыр", "Курица", "Картофель", "Сахар", "Чай"]:
-            db.add(models.ProductCatalog(family_id=family.id, name=prod))
-        db.add(models.CarProfile(family_id=family.id, last_mileage_check=realtime.now_msk()))
         db.commit()
+        db.refresh(new_user)
+    except Exception:
+        db.rollback()
+        raise
 
     resp = RedirectResponse(url="/", status_code=303)
-    # Вечная сессия на 1 год (31536000 сек), чтобы на iPhone не вылетало
-    resp.set_cookie(key="user_id", value=str(new_user.id), max_age=31536000, httponly=True, samesite="lax")
+    resp.set_cookie(
+        key="user_id",
+        value=make_session_cookie(new_user.id),
+        max_age=2592000,
+        httponly=True,
+        secure=True,
+        samesite="lax",
+        path="/"
+    )
     return resp
 
 @app.post("/login")
 def login(username: str = Form(...), password: str = Form(...), db: Session = Depends(database.get_db)):
-    user = db.query(models.User).filter(models.User.username == username.lower()).first()
+    user = db.query(models.User).filter(models.User.username == username.strip().lower()).first()
     if not user or not pwd_context.verify(password, user.hashed_password):
         return RedirectResponse(url=f"/?err={quote('Неверный логин или пароль. Проверьте раскладку и повторите попытку.')}", status_code=303)
     resp = RedirectResponse(url="/", status_code=303)
-    resp.set_cookie(key="user_id", value=str(user.id), max_age=31536000, httponly=True, samesite="lax")
+    resp.set_cookie(key="user_id", value=make_session_cookie(user.id), max_age=2592000, httponly=True, secure=True, samesite="lax", path="/")
     return resp
 
 @app.get("/logout")
@@ -581,16 +1061,33 @@ def logout():
 @app.post("/profile/update")
 def update_profile(
     request: Request,
-    display_name: str = Form(...),
+    display_name: str = Form(""),
     birth_date: str = Form(""),
     gender: str = Form("M"),
     new_password: str = Form(""),
     theme: str = Form("light"),
     show_statuses: str = Form(None),
+    salary_day: str = Form(""),
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
     if user:
+        allowed_themes = {"light", "tg_dark", "emerald", "royal", "sand", "lavender", "graphite", "peach"}
+        if len(display_name.strip()) > 60:
+            return RedirectResponse(url="/?tab=settings&err=Имя%20не%20должно%20превышать%2060%20символов", status_code=303)
+        if birth_date.strip():
+            try:
+                datetime.strptime(birth_date, "%Y-%m-%d")
+            except (TypeError, ValueError):
+                return RedirectResponse(url="/?tab=settings&err=Некорректная%20дата%20рождения", status_code=303)
+        salary_day_value = None
+        if salary_day.strip():
+            try:
+                salary_day_value = int(salary_day)
+            except (TypeError, ValueError):
+                return RedirectResponse(url="/?tab=settings&err=Некорректный%20день%20зарплаты", status_code=303)
+            if not 1 <= salary_day_value <= 31:
+                return RedirectResponse(url="/?tab=settings&err=День%20зарплаты%20должен%20быть%20от%201%20до%2031", status_code=303)
         if new_password.strip():
             pw_err = check_password_errors(new_password.strip())
             if pw_err:
@@ -600,8 +1097,30 @@ def update_profile(
             user.display_name = display_name.strip()
         user.birth_date = birth_date.strip()
         user.gender = gender if gender in ("M", "F") else "M"
-        user.theme = theme
+        user.theme = theme if theme in allowed_themes else "light"
         user.show_statuses = (show_statuses == "on")
+        user.salary_day = salary_day_value
+
+        family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
+        if family:
+            configured_days = [
+                int(member.salary_day) for member in db.query(models.User).filter(
+                    models.User.family_id == family.id,
+                    models.User.id != user.id,
+                    models.User.salary_day != None
+                ).all()
+            ]
+            if salary_day_value is not None:
+                configured_days.append(salary_day_value)
+            family.budget_close_day = max(configured_days) if configured_days else 9
+            # Do not shorten a cycle already in progress. Extend it if a configured payday
+            # falls after its current end date, so that the last salary is not pushed out.
+            if family.current_period and configured_days:
+                period_start, period_end = _period_dates(family.current_period)
+                if period_end:
+                    required_end = _month_day(period_end.year, period_end.month, family.budget_close_day)
+                    if required_end > period_end:
+                        family.current_period = f"{period_start.strftime('%d.%m.%Y')} – {required_end.strftime('%d.%m.%Y')}"
         db.commit()
     return RedirectResponse(url=f"/?tab=settings&ok_msg={quote('Профиль сохранён!')}", status_code=303)
 
@@ -611,6 +1130,8 @@ def update_notifications(
     push_enabled: str = Form(None),
     mute_minutes: int = Form(0),
     mute_time: str = Form(""),
+    mute_hours: int = Form(0),
+    mute_extra_minutes: int = Form(0),
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
@@ -618,9 +1139,13 @@ def update_notifications(
         user.push_enabled = (push_enabled == "on")
         now_dt = realtime.now_msk()
         if mute_minutes > 0:
-            user.mute_until = now_dt + timedelta(minutes=mute_minutes)
-        elif mute_time and ":" in mute_time:
-            hh, mm = [int(x) for x in mute_time.split(":")[:2]]
+            user.mute_until = now_dt + timedelta(minutes=min(mute_minutes, 1440))
+        elif mute_hours > 0 or mute_extra_minutes > 0:
+            duration_minutes = min(max(mute_hours, 0), 24) * 60 + min(max(mute_extra_minutes, 0), 59)
+            if duration_minutes > 0:
+                user.mute_until = now_dt + timedelta(minutes=duration_minutes)
+        elif re.fullmatch(r"(?:[01]\\d|2[0-3]):[0-5]\\d", mute_time or ""):
+            hh, mm = [int(x) for x in mute_time.split(":")]
             target_dt = now_dt.replace(hour=hh, minute=mm, second=0, microsecond=0)
             if target_dt <= now_dt:
                 target_dt += timedelta(days=1)
@@ -633,17 +1158,33 @@ def update_notifications(
 @app.post("/chat/room/clear_period/{room_id}")
 def clear_chat_period(room_id: int, request: Request, date_from: str = Form(...), date_to: str = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user and date_from and date_to:
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    room = db.query(models.ChatRoom).filter(
+        models.ChatRoom.id == room_id, models.ChatRoom.family_id == user.family_id
+    ).first()
+    if not room or (room.chat_type == "assistant" and room.owner_id != user.id):
+        return RedirectResponse(url="/?tab=chat", status_code=303)
+    if room.chat_type == "direct" or (room.chat_type == "group" and room.member_ids):
+        member_ids = {int(x) for x in (room.member_ids or "").split(",") if x.strip().isdigit()}
+        if user.id not in member_ids:
+            return RedirectResponse(url="/?tab=chat", status_code=303)
+    try:
         dt1 = datetime.strptime(date_from[:10], "%Y-%m-%d")
         dt2 = datetime.strptime(date_to[:10], "%Y-%m-%d") + timedelta(days=1)
-        for m in db.query(models.ChatMessage).filter(
-            models.ChatMessage.room_id == room_id,
-            models.ChatMessage.family_id == user.family_id,
-            models.ChatMessage.created_at >= dt1,
-            models.ChatMessage.created_at < dt2
-        ).all():
-            m.deleted_at = realtime.now_msk()
-        db.commit()
+    except (TypeError, ValueError):
+        return RedirectResponse(url=f"/?tab=chat&room_id={room_id}", status_code=303)
+    if dt2 <= dt1:
+        return RedirectResponse(url=f"/?tab=chat&room_id={room_id}", status_code=303)
+    for m in db.query(models.ChatMessage).filter(
+        models.ChatMessage.room_id == room_id,
+        models.ChatMessage.family_id == user.family_id,
+        models.ChatMessage.created_at >= dt1,
+        models.ChatMessage.created_at < dt2,
+        models.ChatMessage.deleted_at == None
+    ).all():
+        m.deleted_at = realtime.now_msk()
+    db.commit()
     return RedirectResponse(url=f"/?tab=chat&room_id={room_id}", status_code=303)
 
 @app.post("/profile/join_family")
@@ -660,7 +1201,7 @@ def join_family(request: Request, invite_code: str = Form(...), db: Session = De
 @app.post("/category/add")
 def add_category(request: Request, t_type: str = Form(...), name: str = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user and name.strip():
+    if user and t_type in ("income", "expense") and name.strip():
         db.add(models.Category(family_id=user.family_id, t_type=t_type, name=name.strip()))
         db.commit()
     return RedirectResponse(url="/?tab=budget", status_code=303)
@@ -668,6 +1209,8 @@ def add_category(request: Request, t_type: str = Form(...), name: str = Form(...
 @app.post("/category/edit/{cat_id}")
 def edit_category(cat_id: int, request: Request, name: str = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     cat = db.query(models.Category).filter(models.Category.id == cat_id, models.Category.family_id == user.family_id).first()
     if cat and name.strip():
         cat.name = name.strip()
@@ -677,6 +1220,8 @@ def edit_category(cat_id: int, request: Request, name: str = Form(...), db: Sess
 @app.post("/category/delete/{cat_id}")
 def delete_category(cat_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     cat = db.query(models.Category).filter(models.Category.id == cat_id, models.Category.family_id == user.family_id).first()
     if cat:
         db.delete(cat)
@@ -692,11 +1237,16 @@ async def add_transaction(
     comment: str = Form(""),
     is_personal: str = Form(None),
     target_period: str = Form(""),
+    is_salary_contribution: str = Form(None),
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
     if user:
+        if t_type not in ("income", "expense") or not category.strip() or not math.isfinite(amount) or amount <= 0:
+            return RedirectResponse(url="/?tab=budget", status_code=303)
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
+        if not family:
+            return RedirectResponse(url="/?tab=budget", status_code=303)
         cur_p = family.current_period or get_current_period_label()
         use_p = target_period.strip() if target_period.strip() else cur_p
         is_arch = (use_p != cur_p)
@@ -705,7 +1255,8 @@ async def add_transaction(
         db.add(models.Transaction(
             family_id=user.family_id, user_id=user.id, author_name=user.display_name,
             type=t_type, category=category, amount=amount, comment=comment,
-            is_personal=pers_flag, period_label=use_p, is_archived=is_arch,
+            is_personal=pers_flag, is_salary_contribution=(t_type == "income" and not pers_flag and is_salary_contribution == "on"),
+            period_label=use_p, is_archived=is_arch,
             created_at=realtime.now_msk()
         ))
         db.commit()
@@ -727,8 +1278,10 @@ async def add_transaction(
 @app.post("/transaction/delete/{tx_id}")
 async def delete_transaction(tx_id: int, request: Request, edit_period: str = Form(""), b_mode: str = Form("shared"), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     tx = db.query(models.Transaction).filter(models.Transaction.id == tx_id, models.Transaction.family_id == user.family_id).first()
-    if tx:
+    if tx and (not tx.is_personal or tx.user_id == user.id):
         db.delete(tx)
         db.commit()
         await realtime.manager.broadcast_to_family(user.family_id, {"type": "budget_updated"})
@@ -739,21 +1292,12 @@ async def delete_transaction(tx_id: int, request: Request, edit_period: str = Fo
 
 @app.post("/budget/close_month")
 def close_month(request: Request, db: Session = Depends(database.get_db)):
+    # Совместимость со старыми открытыми страницами: закрытие теперь всегда
+    # начинается с окна распределения остатков, а не обнуляет их молча.
     user = get_current_user(request, db)
-    if user:
-        family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
-        for t in db.query(models.Transaction).filter(models.Transaction.family_id == user.family_id, models.Transaction.is_archived == False).all():
-            t.is_archived = True
-            if not t.period_label:
-                t.period_label = family.current_period
-        for mp in db.query(models.MandatoryPayment).filter(models.MandatoryPayment.family_id == user.family_id).all():
-            mp.is_paid_this_month = False
-        car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
-        if car:
-            car.fuel_spent_month = 0.0
-        family.current_period = get_current_period_label()
-        db.commit()
-    return RedirectResponse(url="/?tab=budget", status_code=303)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    return RedirectResponse(url="/?tab=budget&close_month=1", status_code=303)
 
 @app.post("/piggy/distribute_custom")
 async def distribute_custom(request: Request, db: Session = Depends(database.get_db)):
@@ -763,11 +1307,13 @@ async def distribute_custom(request: Request, db: Session = Depends(database.get
         form = await request.form()
         banks = db.query(models.PiggyBank).filter(models.PiggyBank.family_id == user.family_id).all()
         for b in banks:
+            if not can_user_see(b, user.id):
+                continue
             val_str = form.get(f"amt_{b.id}", "").strip()
             if val_str:
                 try:
                     amt = float(val_str)
-                    if amt > 0:
+                    if math.isfinite(amt) and amt > 0:
                         b.current_amount += amt
                 except ValueError:
                     pass
@@ -778,11 +1324,13 @@ async def distribute_custom(request: Request, db: Session = Depends(database.get
 @app.post("/piggy/adjust/{bank_id}")
 async def adjust_piggy(bank_id: int, request: Request, action: str = Form(...), amount: float = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bank_id, models.PiggyBank.family_id == user.family_id).first()
-    if user and bank and amount > 0:
+    if bank and can_user_see(bank, user.id) and action in ("add", "sub") and math.isfinite(amount) and amount > 0:
         if action == "add":
             bank.current_amount += amount
-        elif action == "sub":
+        else:
             bank.current_amount = max(bank.current_amount - amount, 0.0)
         db.commit()
         await realtime.manager.broadcast_to_family(user.family_id, {"type": "budget_updated"})
@@ -791,30 +1339,48 @@ async def adjust_piggy(bank_id: int, request: Request, action: str = Form(...), 
 @app.post("/mandatory/add")
 def add_mandatory(request: Request, title: str = Form(...), amount: float = Form(0.0), remember_amount: str = Form(None), is_shared: str = Form(None), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user:
-        db.add(models.MandatoryPayment(family_id=user.family_id, owner_id=user.id, title=title, default_amount=amount, remember_amount=(remember_amount == "on"), is_shared=(is_shared == "on")))
+    if user and title.strip() and math.isfinite(amount) and amount >= 0:
+        db.add(models.MandatoryPayment(family_id=user.family_id, owner_id=user.id, title=title.strip(), default_amount=amount, remember_amount=(remember_amount == "on"), is_shared=(is_shared == "on")))
         db.commit()
     return RedirectResponse(url="/?tab=budget", status_code=303)
 
 @app.post("/mandatory/pay/{mp_id}")
 async def pay_mandatory(mp_id: int, request: Request, actual_amount: float = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    mp = db.query(models.MandatoryPayment).filter(models.MandatoryPayment.id == mp_id).first()
-    if user and mp:
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    mp = db.query(models.MandatoryPayment).filter(models.MandatoryPayment.id == mp_id, models.MandatoryPayment.family_id == user.family_id).first()
+    if mp and can_user_see(mp, user.id) and not mp.is_paid_this_month and math.isfinite(actual_amount) and actual_amount > 0:
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
-        mp.is_paid_this_month = True
-        if mp.remember_amount:
-            mp.default_amount = actual_amount
-        db.add(models.Transaction(family_id=user.family_id, user_id=user.id, author_name=user.display_name, type="expense", category="Обязательный платеж", comment=mp.title, amount=actual_amount, period_label=family.current_period or get_current_period_label(), created_at=realtime.now_msk()))
-        db.commit()
-        await realtime.manager.broadcast_to_family(user.family_id, {"type": "budget_updated"})
+        if not family:
+            return RedirectResponse(url="/?tab=budget", status_code=303)
+        # Claim payment with a conditional UPDATE. Two concurrent requests may
+        # both read the unpaid row, but only one can change it from unpaid to paid.
+        claimed = db.query(models.MandatoryPayment).filter(
+            models.MandatoryPayment.id == mp_id,
+            models.MandatoryPayment.family_id == user.family_id,
+            models.MandatoryPayment.is_paid_this_month == False,
+        ).update(
+            {models.MandatoryPayment.is_paid_this_month: True},
+            synchronize_session=False,
+        )
+        if claimed == 1:
+            if mp.remember_amount:
+                mp.default_amount = actual_amount
+            db.add(models.Transaction(family_id=user.family_id, user_id=user.id, author_name=user.display_name, type="expense", category="Обязательный платеж", comment=mp.title, amount=actual_amount, period_label=family.current_period or get_current_period_label(), created_at=realtime.now_msk()))
+            db.commit()
+            await realtime.manager.broadcast_to_family(user.family_id, {"type": "budget_updated"})
+        else:
+            db.rollback()
     return RedirectResponse(url="/?tab=budget", status_code=303)
 
 @app.post("/piggy/add")
 def add_piggy(request: Request, name: str = Form(...), sub_tag: str = Form(""), target_amount: float = Form(0.0), months_to_goal: int = Form(3), is_shared: str = Form(None), allowed_ids: list[str] = Form([]), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user:
-        db.add(models.PiggyBank(family_id=user.family_id, owner_id=user.id, name=name, sub_tag=sub_tag, target_amount=target_amount, months_to_goal=max(months_to_goal, 1), is_shared=(is_shared == "on"), allowed_users=",".join(allowed_ids)))
+    if user and name.strip() and math.isfinite(target_amount) and target_amount >= 0 and months_to_goal > 0:
+        valid_ids = {str(member.id) for member in db.query(models.User).filter(models.User.family_id == user.family_id).all()}
+        allowed_ids = [member_id for member_id in allowed_ids if member_id in valid_ids]
+        db.add(models.PiggyBank(family_id=user.family_id, owner_id=user.id, name=name.strip(), sub_tag=sub_tag.strip(), target_amount=target_amount, months_to_goal=max(months_to_goal, 1), is_shared=(is_shared == "on"), allowed_users=",".join(allowed_ids)))
         db.commit()
     return RedirectResponse(url="/?tab=budget", status_code=303)
 
@@ -826,8 +1392,10 @@ def edit_piggy(
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bank_id, models.PiggyBank.family_id == user.family_id).first()
-    if bank and name.strip():
+    if bank and can_user_see(bank, user.id) and name.strip() and math.isfinite(target_amount) and target_amount >= 0 and months_to_goal > 0:
         bank.name = name.strip()
         bank.sub_tag = sub_tag.strip()
         bank.target_amount = target_amount
@@ -838,8 +1406,10 @@ def edit_piggy(
 @app.post("/piggy/delete/{bank_id}")
 def delete_piggy(bank_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bank_id, models.PiggyBank.family_id == user.family_id).first()
-    if bank:
+    if bank and can_user_see(bank, user.id):
         db.delete(bank)
         db.commit()
     return RedirectResponse(url="/?tab=budget", status_code=303)
@@ -847,6 +1417,8 @@ def delete_piggy(bank_id: int, request: Request, db: Session = Depends(database.
 @app.post("/piggy/toggle_share/{bank_id}")
 def toggle_bank_share(bank_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bank_id, models.PiggyBank.owner_id == user.id).first()
     if bank:
         bank.is_shared = not bank.is_shared
@@ -865,6 +1437,8 @@ def add_store(request: Request, name: str = Form(...), db: Session = Depends(dat
 @app.post("/store/delete/{store_id}")
 def delete_store(store_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     st = db.query(models.Store).filter(models.Store.id == store_id, models.Store.family_id == user.family_id).first()
     if st:
         db.delete(st)
@@ -874,34 +1448,38 @@ def delete_store(store_id: int, request: Request, db: Session = Depends(database
 @app.post("/shopping/add")
 def add_shopping(request: Request, name: str = Form(...), store_name: str = Form("Любой"), weight: str = Form(""), max_price: float = Form(0.0), product_url: str = Form(""), is_base: str = Form(None), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user and name.strip():
+    if user and name.strip() and math.isfinite(max_price) and max_price >= 0:
         clean_name = name.strip()
         exists = db.query(models.ProductCatalog).filter(models.ProductCatalog.family_id == user.family_id, models.ProductCatalog.name.ilike(clean_name)).first()
         if not exists:
             db.add(models.ProductCatalog(family_id=user.family_id, name=clean_name.capitalize()))
-        db.add(models.ShoppingItem(family_id=user.family_id, name=clean_name, store_name=store_name, weight=weight.strip(), max_price=max_price, product_url=product_url.strip(), is_base_basket=(is_base == "on")))
+        db.add(models.ShoppingItem(family_id=user.family_id, name=clean_name, store_name=store_name, weight=weight.strip(), max_price=max_price, product_url=safe_external_url(product_url), is_base_basket=(is_base == "on")))
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
 @app.post("/shopping/update/{item_id}")
 def update_shopping_item(item_id: int, request: Request, name: str = Form(...), store_name: str = Form("Любой"), weight: str = Form(""), max_price: float = Form(0.0), actual_price: float = Form(0.0), product_url: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     item = db.query(models.ShoppingItem).filter(models.ShoppingItem.id == item_id, models.ShoppingItem.family_id == user.family_id).first()
-    if item and name.strip():
+    if item and name.strip() and math.isfinite(max_price) and max_price >= 0 and math.isfinite(actual_price) and actual_price >= 0:
         item.name = name.strip()
         item.store_name = store_name
         item.weight = weight.strip()
         item.max_price = max_price
         item.actual_price = actual_price
-        item.product_url = product_url.strip()
+        item.product_url = safe_external_url(product_url)
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
 @app.post("/shopping/toggle/{item_id}")
 async def toggle_shopping(item_id: int, request: Request, actual_spent: float = Form(0.0), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     item = db.query(models.ShoppingItem).filter(models.ShoppingItem.id == item_id, models.ShoppingItem.family_id == user.family_id).first()
-    if user and item:
+    if user and item and math.isfinite(actual_spent) and actual_spent >= 0:
         item.is_bought = not item.is_bought
         item.bought_at = realtime.now_msk() if item.is_bought else None
 
@@ -918,6 +1496,8 @@ async def toggle_shopping(item_id: int, request: Request, actual_spent: float = 
 
         # Если все товары партии куплены — автоматически удаляем сообщение в Чате с помощником
         if item.is_bought and item.batch_id:
+            # Autoflush выключен: сбрасываем флаг покупки перед подсчётом оставшихся товаров.
+            db.flush()
             remaining = db.query(models.ShoppingItem).filter(
                 models.ShoppingItem.family_id == user.family_id,
                 models.ShoppingItem.batch_id == item.batch_id,
@@ -929,16 +1509,43 @@ async def toggle_shopping(item_id: int, request: Request, actual_spent: float = 
                     models.ChatMessage.shopping_batch_id == item.batch_id
                 ).all()
                 for hm in helper_msgs:
+                    helper_room = db.query(models.ChatRoom).filter(
+                        models.ChatRoom.id == hm.room_id,
+                        models.ChatRoom.family_id == user.family_id,
+                        models.ChatRoom.chat_type == "assistant",
+                        models.ChatRoom.owner_id == user.id
+                    ).first()
+                    if not helper_room:
+                        continue
                     hm.deleted_at = realtime.now_msk()
-                    await realtime.manager.broadcast_to_family(user.family_id, {
+                    await realtime.manager.broadcast_to_users(user.family_id, {user.id}, {
                         "type": "delete_message", "id": hm.id, "room_id": hm.room_id, "scope": "all", "user_id": user.id
                     })
+        db.commit()
+    return RedirectResponse(url="/?tab=shopping", status_code=303)
+
+@app.post("/shopping/delete_batch")
+async def delete_shopping_batch(request: Request, db: Session = Depends(database.get_db)):
+    user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    form = await request.form()
+    ids = list({int(x) for x in (form.get("selected_item_ids", "") or "").split(",") if x.strip().isdigit()})
+    if ids:
+        db.query(models.ShoppingItem).filter(
+            models.ShoppingItem.family_id == user.family_id,
+            models.ShoppingItem.is_base_basket == False,
+            models.ShoppingItem.is_bought == True,
+            models.ShoppingItem.id.in_(ids)
+        ).delete(synchronize_session=False)
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
 @app.post("/shopping/delete/{item_id}")
 def delete_shopping(item_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     item = db.query(models.ShoppingItem).filter(models.ShoppingItem.id == item_id, models.ShoppingItem.family_id == user.family_id).first()
     if item:
         db.delete(item)
@@ -958,6 +1565,7 @@ def load_base_basket(request: Request, db: Session = Depends(database.get_db)):
 @app.post("/shopping/send_to")
 async def send_shopping_list(request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    assistant_room = None
     if user:
         items = db.query(models.ShoppingItem).filter(models.ShoppingItem.family_id == user.family_id, models.ShoppingItem.is_base_basket == False, models.ShoppingItem.is_bought == False).all()
         if items:
@@ -987,20 +1595,22 @@ async def send_shopping_list(request: Request, db: Session = Depends(database.ge
 @app.post("/recipe/add")
 def add_recipe(request: Request, category: str = Form(...), title: str = Form(...), ingredients: str = Form(...), instructions: str = Form(""), is_shared: str = Form(None), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user:
-        db.add(models.Recipe(family_id=user.family_id, owner_id=user.id, category=category, title=title, ingredients=ingredients, instructions=instructions, is_shared=(is_shared == "on")))
+    if user and category.strip() and title.strip() and ingredients.strip():
+        db.add(models.Recipe(family_id=user.family_id, owner_id=user.id, category=category.strip(), title=title.strip(), ingredients=ingredients.strip(), instructions=instructions.strip(), is_shared=(is_shared == "on")))
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
 @app.post("/recipe/edit/{recipe_id}")
 def edit_recipe(recipe_id: int, request: Request, category: str = Form(...), title: str = Form(...), ingredients: str = Form(...), instructions: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     rec = db.query(models.Recipe).filter(models.Recipe.id == recipe_id, models.Recipe.family_id == user.family_id).first()
-    if rec:
-        rec.category = category
-        rec.title = title
-        rec.ingredients = ingredients
-        rec.instructions = instructions
+    if rec and can_user_see(rec, user.id) and category.strip() and title.strip() and ingredients.strip():
+        rec.category = category.strip()
+        rec.title = title.strip()
+        rec.ingredients = ingredients.strip()
+        rec.instructions = instructions.strip()
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
@@ -1008,9 +1618,10 @@ def edit_recipe(recipe_id: int, request: Request, category: str = Form(...), tit
 def recipe_to_cart_selected(request: Request, selected_items: list[str] = Form([]), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if user and selected_items:
-        for prod in selected_items:
-            if prod.strip():
-                db.add(models.ShoppingItem(family_id=user.family_id, name=prod.strip(), store_name="Любой", is_base_basket=False))
+        for prod in selected_items[:100]:
+            clean_product = prod.strip()[:200]
+            if clean_product:
+                db.add(models.ShoppingItem(family_id=user.family_id, name=clean_product, store_name="Любой", is_base_basket=False))
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 # --- ДЕЛА: ЗАДАЧИ С ТАЙМИНГОМ, КАЛЕНДАРЬ И РЕДАКТИРОВАНИЕ ДР ---
@@ -1028,8 +1639,13 @@ def create_smart_task(
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
-    if user and title.strip():
-        allowed_str = ",".join(allowed_ids)
+    if user and user.show_tasks and title.strip() and mode in ("single", "list"):
+        family_user_ids = {
+            str(uid) for (uid,) in db.query(models.User.id).filter(
+                models.User.family_id == user.family_id
+            ).all()
+        }
+        allowed_str = ",".join(uid for uid in allowed_ids if uid in family_user_ids)
         shared_flag = (is_shared == "on")
         if mode == "single":
             db.add(models.TaskItem(
@@ -1055,8 +1671,10 @@ def create_smart_task(
 @app.post("/tasklist/edit/{list_id}")
 def edit_task_list(list_id: int, request: Request, title: str = Form(...), rem1: str = Form(""), rem2: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     tl = db.query(models.TaskList).filter(models.TaskList.id == list_id, models.TaskList.family_id == user.family_id).first()
-    if tl and title.strip():
+    if tl and can_access_task(tl, user) and title.strip():
         tl.title = title.strip()
         tl.reminders_json = json.dumps([r for r in [rem1, rem2] if r and r.strip()])
         db.commit()
@@ -1066,15 +1684,25 @@ def edit_task_list(list_id: int, request: Request, title: str = Form(...), rem1:
 def add_task_item(list_id: int, request: Request, title: str = Form(...), time_slot: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if user and title.strip():
-        db.add(models.TaskItem(list_id=list_id, family_id=user.family_id, owner_id=user.id, title=title.strip(), time_slot=time_slot.strip()))
-        db.commit()
+        task_list = db.query(models.TaskList).filter(
+            models.TaskList.id == list_id, models.TaskList.family_id == user.family_id
+        ).first()
+        if task_list and can_access_task(task_list, user):
+            db.add(models.TaskItem(
+                list_id=list_id, family_id=user.family_id, owner_id=user.id,
+                title=title.strip(), time_slot=time_slot.strip(),
+                is_shared=task_list.is_shared, allowed_users=task_list.allowed_users
+            ))
+            db.commit()
     return RedirectResponse(url="/?tab=tasks", status_code=303)
 
 @app.post("/taskitem/edit/{item_id}")
 def edit_task_item(item_id: int, request: Request, title: str = Form(...), time_slot: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     item = db.query(models.TaskItem).filter(models.TaskItem.id == item_id, models.TaskItem.family_id == user.family_id).first()
-    if item and title.strip():
+    if item and can_access_task_item(item, user, db) and title.strip():
         item.title = title.strip()
         item.time_slot = time_slot.strip()
         db.commit()
@@ -1083,8 +1711,10 @@ def edit_task_item(item_id: int, request: Request, title: str = Form(...), time_
 @app.post("/taskitem/toggle/{item_id}")
 def toggle_task_item(item_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     item = db.query(models.TaskItem).filter(models.TaskItem.id == item_id, models.TaskItem.family_id == user.family_id).first()
-    if user and item:
+    if user and item and can_access_task_item(item, user, db):
         if not item.is_done:
             item.is_done = True
             item.completed_at = realtime.now_msk()
@@ -1099,16 +1729,26 @@ def toggle_task_item(item_id: int, request: Request, db: Session = Depends(datab
 @app.post("/bday/add")
 def add_bday(request: Request, person_name: str = Form(...), birth_date: str = Form(...), gift_ideas: str = Form(""), is_shared: str = Form(None), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user:
-        db.add(models.Birthday(family_id=user.family_id, owner_id=user.id, person_name=person_name, birth_date=birth_date, gift_ideas=gift_ideas, is_shared=(is_shared == "on")))
+    if user and person_name.strip():
+        try:
+            datetime.strptime(birth_date, "%Y-%m-%d")
+        except (TypeError, ValueError):
+            return RedirectResponse(url="/?tab=tasks", status_code=303)
+        db.add(models.Birthday(family_id=user.family_id, owner_id=user.id, person_name=person_name.strip(), birth_date=birth_date, gift_ideas=gift_ideas, is_shared=(is_shared == "on")))
         db.commit()
     return RedirectResponse(url="/?tab=tasks", status_code=303)
 
 @app.post("/bday/edit/{bday_id}")
 def edit_bday(bday_id: int, request: Request, person_name: str = Form(...), birth_date: str = Form(...), gift_ideas: str = Form(""), is_shared: str = Form(None), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     b = db.query(models.Birthday).filter(models.Birthday.id == bday_id, models.Birthday.family_id == user.family_id).first()
-    if b and person_name.strip():
+    if b and can_user_see(b, user.id) and person_name.strip():
+        try:
+            datetime.strptime(birth_date, "%Y-%m-%d")
+        except (TypeError, ValueError):
+            return RedirectResponse(url="/?tab=tasks", status_code=303)
         b.person_name = person_name.strip()
         b.birth_date = birth_date
         b.gift_ideas = gift_ideas
@@ -1119,8 +1759,10 @@ def edit_bday(bday_id: int, request: Request, person_name: str = Form(...), birt
 @app.post("/bday/delete/{bday_id}")
 def delete_bday(bday_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     b = db.query(models.Birthday).filter(models.Birthday.id == bday_id, models.Birthday.family_id == user.family_id).first()
-    if b:
+    if b and can_user_see(b, user.id):
         db.delete(b)
         db.commit()
     return RedirectResponse(url="/?tab=tasks", status_code=303)
@@ -1128,15 +1770,21 @@ def delete_bday(bday_id: int, request: Request, db: Session = Depends(database.g
 @app.post("/bday/update_gifts/{bday_id}")
 def update_bday_gifts(bday_id: int, request: Request, gift_ideas: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     b = db.query(models.Birthday).filter(models.Birthday.id == bday_id, models.Birthday.family_id == user.family_id).first()
-    if b:
+    if b and can_user_see(b, user.id):
         b.gift_ideas = gift_ideas
         db.commit()
     return RedirectResponse(url="/?tab=tasks", status_code=303)
 
 def shift_reminder_date(dt_str: str, interval: str, custom_date: str = "") -> str:
     if interval == "custom" and custom_date:
-        return custom_date
+        try:
+            datetime.strptime(custom_date, "%Y-%m-%dT%H:%M")
+            return custom_date
+        except (TypeError, ValueError):
+            return ""
     try:
         dt = datetime.strptime(dt_str, "%Y-%m-%dT%H:%M")
     except Exception:
@@ -1169,30 +1817,62 @@ def shift_reminder_date(dt_str: str, interval: str, custom_date: str = "") -> st
 @app.post("/cal/add")
 def add_calendar_reminder(request: Request, title: str = Form(...), remind_at: str = Form(...), repeat_interval: str = Form("once"), custom_next_date: str = Form(""), is_shared: str = Form(None), allowed_ids: list[str] = Form([]), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user and title.strip() and remind_at:
-        db.add(models.CalendarReminder(family_id=user.family_id, owner_id=user.id, title=title.strip(), remind_at=remind_at, repeat_interval=repeat_interval, custom_next_date=custom_next_date, is_shared=(is_shared == "on"), allowed_users=",".join(allowed_ids)))
+    allowed_intervals = {"once", "daily", "weekly", "monthly", "3months", "6months", "yearly", "custom"}
+    valid_reminder = bool(title.strip()) and repeat_interval in allowed_intervals
+    try:
+        datetime.strptime(remind_at, "%Y-%m-%dT%H:%M")
+        if repeat_interval == "custom":
+            datetime.strptime(custom_next_date, "%Y-%m-%dT%H:%M")
+    except (TypeError, ValueError):
+        valid_reminder = False
+    if user and valid_reminder:
+        family_user_ids = {
+            str(uid) for (uid,) in db.query(models.User.id).filter(
+                models.User.family_id == user.family_id
+            ).all()
+        }
+        safe_allowed_ids = [uid for uid in allowed_ids if uid in family_user_ids]
+        db.add(models.CalendarReminder(family_id=user.family_id, owner_id=user.id, title=title.strip(), remind_at=remind_at, repeat_interval=repeat_interval, custom_next_date=custom_next_date, is_shared=(is_shared == "on"), allowed_users=",".join(safe_allowed_ids)))
         db.commit()
     return RedirectResponse(url="/?tab=tasks", status_code=303)
 
 @app.post("/cal/edit/{rem_id}")
 def edit_calendar_reminder(rem_id: int, request: Request, title: str = Form(...), remind_at: str = Form(...), repeat_interval: str = Form("once"), custom_next_date: str = Form(""), is_shared: str = Form(None), allowed_ids: list[str] = Form([]), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     rem = db.query(models.CalendarReminder).filter(models.CalendarReminder.id == rem_id, models.CalendarReminder.family_id == user.family_id).first()
-    if rem and title.strip():
+    if rem and can_user_see(rem, user.id) and title.strip():
+        allowed_intervals = {"once", "daily", "weekly", "monthly", "3months", "6months", "yearly", "custom"}
+        if repeat_interval not in allowed_intervals:
+            return RedirectResponse(url="/?tab=tasks", status_code=303)
+        try:
+            datetime.strptime(remind_at, "%Y-%m-%dT%H:%M")
+            if repeat_interval == "custom":
+                datetime.strptime(custom_next_date, "%Y-%m-%dT%H:%M")
+        except (TypeError, ValueError):
+            return RedirectResponse(url="/?tab=tasks", status_code=303)
         rem.title = title.strip()
         rem.remind_at = remind_at
         rem.repeat_interval = repeat_interval
         rem.custom_next_date = custom_next_date
         rem.is_shared = (is_shared == "on")
-        rem.allowed_users = ",".join(allowed_ids)
+        family_user_ids = {
+            str(uid) for (uid,) in db.query(models.User.id).filter(
+                models.User.family_id == user.family_id
+            ).all()
+        }
+        rem.allowed_users = ",".join(uid for uid in allowed_ids if uid in family_user_ids)
         db.commit()
     return RedirectResponse(url="/?tab=tasks", status_code=303)
 
 @app.post("/cal/delete/{rem_id}")
 def delete_calendar_reminder(rem_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     rem = db.query(models.CalendarReminder).filter(models.CalendarReminder.id == rem_id, models.CalendarReminder.family_id == user.family_id).first()
-    if rem:
+    if rem and can_user_see(rem, user.id):
         db.delete(rem)
         db.commit()
     return RedirectResponse(url="/?tab=tasks", status_code=303)
@@ -1200,8 +1880,10 @@ def delete_calendar_reminder(rem_id: int, request: Request, db: Session = Depend
 @app.post("/cal/done/{rem_id}")
 def done_calendar_reminder(rem_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     rem = db.query(models.CalendarReminder).filter(models.CalendarReminder.id == rem_id, models.CalendarReminder.family_id == user.family_id).first()
-    if rem:
+    if rem and can_user_see(rem, user.id):
         if rem.repeat_interval == "once":
             db.delete(rem)
         else:
@@ -1222,7 +1904,13 @@ def create_chat_room(request: Request, chat_type: str = Form("direct"), target_u
     if not user:
         return RedirectResponse(url="/", status_code=303)
     if chat_type == "direct" and target_user_id > 0:
-        pair_str = ",".join(str(x) for x in sorted([user.id, target_user_id]))
+        target_user = db.query(models.User).filter(
+            models.User.id == target_user_id,
+            models.User.family_id == user.family_id
+        ).first()
+        if not target_user or target_user.id == user.id:
+            return RedirectResponse(url="/?tab=chat", status_code=303)
+        pair_str = ",".join(str(x) for x in sorted([user.id, target_user.id]))
         existing = db.query(models.ChatRoom).filter(models.ChatRoom.family_id == user.family_id, models.ChatRoom.chat_type == "direct", models.ChatRoom.member_ids == pair_str).first()
         if existing:
             return RedirectResponse(url=f"/?tab=chat&room_id={existing.id}", status_code=303)
@@ -1242,8 +1930,14 @@ def create_chat_room(request: Request, chat_type: str = Form("direct"), target_u
 @app.post("/chat/room/delete/{room_id}")
 def delete_chat_room(room_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     rm = db.query(models.ChatRoom).filter(models.ChatRoom.id == room_id, models.ChatRoom.family_id == user.family_id).first()
     if rm and rm.chat_type != "assistant":
+        if rm.chat_type in ("direct", "group") and rm.member_ids:
+            member_ids = {int(x) for x in rm.member_ids.split(",") if x.strip().isdigit()}
+            if user.id not in member_ids:
+                return RedirectResponse(url="/?tab=chat", status_code=303)
         db.query(models.ChatMessage).filter(models.ChatMessage.room_id == room_id).delete()
         db.delete(rm)
         db.commit()
@@ -1251,17 +1945,27 @@ def delete_chat_room(room_id: int, request: Request, db: Session = Depends(datab
 @app.post("/api/chat/send")
 async def api_send_chat_message(request: Request, room_id: int = Form(...), text: str = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if not user or not text.strip():
-        return {"status": "error"}
+    if not user or not user.show_chat:
+        return {"status": "error", "message": "Чат отключён для этого пользователя"}
+    if not text.strip() or len(text) > 10000:
+        return {"status": "error", "message": "Сообщение пустое или слишком длинное"}
+    rm = db.query(models.ChatRoom).filter(
+        models.ChatRoom.id == room_id,
+        models.ChatRoom.family_id == user.family_id
+    ).first()
+    if not rm or (rm.chat_type == "assistant" and rm.owner_id != user.id):
+        return {"status": "error", "message": "Нет доступа к этой комнате"}
+    if rm.chat_type == "direct" or (rm.chat_type == "group" and rm.member_ids):
+        member_ids = {int(x) for x in (rm.member_ids or "").split(",") if x.strip().isdigit()}
+        if user.id not in member_ids:
+            return {"status": "error", "message": "Нет доступа к этой комнате"}
     now_dt = realtime.now_msk()
     msg = models.ChatMessage(
         room_id=room_id, family_id=user.family_id, sender_id=user.id,
         sender_name=user.display_name, text=text.strip(), status="delivered", created_at=now_dt
     )
     db.add(msg)
-    rm = db.query(models.ChatRoom).filter(models.ChatRoom.id == room_id).first()
-    if rm:
-        rm.updated_at = now_dt
+    rm.updated_at = now_dt
     db.commit()
     db.refresh(msg)
     payload = {
@@ -1284,57 +1988,141 @@ async def api_send_chat_message(request: Request, room_id: int = Form(...), text
         return {"status": "ok", "message": payload, "ai_message": {
             "id": ai_msg.id, "sender_id": 0, "sender": "Помощник", "text": ai_msg.text, "time": ai_dt.strftime("%H:%M")
         }}
-    await realtime.manager.broadcast_to_family(user.family_id, payload)
-    if push_service:
-        push_service.send_push_to_family(user.family_id, user.id, f"💬 {user.display_name}", msg.text[:90], f"/?tab=chat&room_id={room_id}", db)
+    recipient_ids = chat_room_recipient_ids(rm, user, db)
+    await realtime.manager.broadcast_to_users(user.family_id, recipient_ids, payload)
+    if rm.chat_type == "group" and not rm.member_ids and push_service:
+        push_targets = [uid for uid in recipient_ids if uid != user.id]
+        push_service.send_push_to_users(push_targets, f"💬 {user.display_name}", msg.text[:90], f"/?tab=chat&room_id={room_id}", db)
     return {"status": "ok", "message": payload}
 
 @app.post("/api/chat/edit/{msg_id}")
 async def api_edit_chat_message(msg_id: int, request: Request, text: str = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    msg = db.query(models.ChatMessage).filter(models.ChatMessage.id == msg_id, models.ChatMessage.sender_id == user.id).first()
-    if msg and text.strip():
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    if not user.show_chat:
+        return {"status": "error", "message": "Чат отключён для этого пользователя"}
+    msg = db.query(models.ChatMessage).filter(models.ChatMessage.id == msg_id, models.ChatMessage.sender_id == user.id, models.ChatMessage.family_id == user.family_id).first()
+    if msg and text.strip() and len(text) <= 10000:
+        room_check = db.query(models.ChatRoom).filter(models.ChatRoom.id == msg.room_id, models.ChatRoom.family_id == user.family_id).first()
+        if not room_check or (room_check.chat_type == "assistant" and room_check.owner_id != user.id):
+            return {"status": "error"}
+        if room_check.chat_type == "direct" or (room_check.chat_type == "group" and room_check.member_ids):
+            room_members = {int(x) for x in room_check.member_ids.split(",") if x.strip().isdigit()}
+            if user.id not in room_members:
+                return {"status": "error"}
         msg.text = text.strip()
         msg.edited_at = realtime.now_msk()
         db.commit()
-        await realtime.manager.broadcast_to_family(user.family_id, {"type": "edit_message", "id": msg.id, "room_id": msg.room_id, "text": msg.text})
+        room = db.query(models.ChatRoom).filter(
+            models.ChatRoom.id == msg.room_id,
+            models.ChatRoom.family_id == user.family_id
+        ).first()
+        payload = {"type": "edit_message", "id": msg.id, "room_id": msg.room_id, "text": msg.text}
+        if room:
+            recipient_ids = chat_room_recipient_ids(room, user, db)
+            await realtime.manager.broadcast_to_users(user.family_id, recipient_ids, payload)
         return {"status": "ok"}
     return {"status": "error"}
 
 @app.post("/api/chat/delete/{msg_id}")
 async def api_delete_chat_message(msg_id: int, request: Request, scope: str = Form("all"), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    if not user.show_chat:
+        return {"status": "error", "message": "Чат отключён для этого пользователя"}
     msg = db.query(models.ChatMessage).filter(models.ChatMessage.id == msg_id, models.ChatMessage.family_id == user.family_id).first()
     if msg:
+        room_check = db.query(models.ChatRoom).filter(models.ChatRoom.id == msg.room_id, models.ChatRoom.family_id == user.family_id).first()
+        if not room_check or (room_check.chat_type == "assistant" and room_check.owner_id != user.id):
+            return {"status": "error"}
+        if room_check.chat_type == "direct" or (room_check.chat_type == "group" and room_check.member_ids):
+            room_members = {int(x) for x in room_check.member_ids.split(",") if x.strip().isdigit()}
+            if user.id not in room_members:
+                return {"status": "error"}
         if scope == "all" and msg.sender_id == user.id:
             msg.deleted_at = realtime.now_msk()
         else:
             msg.deleted_for_user_id = user.id
         db.commit()
-        await realtime.manager.broadcast_to_family(user.family_id, {"type": "delete_message", "id": msg.id, "room_id": msg.room_id, "scope": scope, "user_id": user.id})
+        room = db.query(models.ChatRoom).filter(
+            models.ChatRoom.id == msg.room_id,
+            models.ChatRoom.family_id == user.family_id
+        ).first()
+        payload = {"type": "delete_message", "id": msg.id, "room_id": msg.room_id, "scope": scope, "user_id": user.id}
+        if room:
+            recipient_ids = chat_room_recipient_ids(room, user, db)
+            await realtime.manager.broadcast_to_users(user.family_id, recipient_ids, payload)
         return {"status": "ok"}
     return {"status": "error"}
+@app.get("/media/voice/{filename}")
+def get_private_voice(filename: str, request: Request, db: Session = Depends(database.get_db)):
+    user = get_current_user(request, db)
+    if not user or not user.show_chat or not re.fullmatch(r"voice_\d+_[a-f0-9]{12}\.(webm|mp4)", filename):
+        return Response(status_code=404)
+    if not filename.startswith(f"voice_{user.family_id}_"):
+        return Response(status_code=404)
+    audio_url = f"/media/voice/{filename}"
+    msg = db.query(models.ChatMessage).filter(
+        models.ChatMessage.family_id == user.family_id,
+        models.ChatMessage.audio_path.in_([audio_url, f"/static/voice/{filename}"])
+    ).first()
+    if not msg:
+        return Response(status_code=404)
+    room = db.query(models.ChatRoom).filter(
+        models.ChatRoom.id == msg.room_id,
+        models.ChatRoom.family_id == user.family_id
+    ).first()
+    if not room or (room.chat_type == "assistant" and room.owner_id != user.id):
+        return Response(status_code=404)
+    if room.chat_type == "direct" or (room.chat_type == "group" and room.member_ids):
+        members = {int(x) for x in room.member_ids.split(",") if x.strip().isdigit()}
+        if user.id not in members:
+            return Response(status_code=404)
+    path = os.path.join(VOICE_UPLOAD_DIR, filename)
+    if not os.path.isfile(path):
+        legacy_path = os.path.join("static", "voice", filename)
+        path = legacy_path if os.path.isfile(legacy_path) else path
+    if not os.path.isfile(path):
+        return Response(status_code=404)
+    return FileResponse(path, media_type="audio/webm" if filename.endswith(".webm") else "audio/mp4")
+
+
 @app.post("/api/chat/voice")
 async def api_send_chat_voice(request: Request, room_id: int = Form(...), duration: int = Form(0), waveform: str = Form("[]"), audio: UploadFile = File(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user and audio:
-        ext = "webm" if "webm" in (audio.content_type or "") else "mp4"
+    if user and user.show_chat and audio and 0 <= duration <= 600 and len(waveform) <= 5000:
+        rm = db.query(models.ChatRoom).filter(
+            models.ChatRoom.id == room_id,
+            models.ChatRoom.family_id == user.family_id
+        ).first()
+        if not rm or (rm.chat_type == "assistant" and rm.owner_id != user.id):
+            return {"status": "error", "message": "Нет доступа к этой комнате"}
+        if rm.chat_type == "direct" or (rm.chat_type == "group" and rm.member_ids):
+            member_ids = {int(x) for x in (rm.member_ids or "").split(",") if x.strip().isdigit()}
+            if user.id not in member_ids:
+                return {"status": "error", "message": "Нет доступа к этой комнате"}
+        content_type = (audio.content_type or "").lower()
+        if not (content_type.startswith("audio/webm") or content_type.startswith("audio/mp4") or content_type.startswith("audio/m4a")):
+            return {"status": "error", "message": "Поддерживаются голосовые файлы WebM или MP4"}
+        ext = "webm" if content_type.startswith("audio/webm") else "mp4"
         fname = f"voice_{user.family_id}_{secrets.token_hex(6)}.{ext}"
-        fpath = os.path.join("static", "voice", fname)
-        content = await audio.read()
+        fpath = os.path.join(VOICE_UPLOAD_DIR, fname)
+        content = await audio.read(15 * 1024 * 1024 + 1)
+        if not content or len(content) > 15 * 1024 * 1024:
+            return {"status": "error", "message": "Голосовое сообщение должно быть не больше 15 МБ"}
         with open(fpath, "wb") as f:
             f.write(content)
         now_dt = realtime.now_msk()
         msg = models.ChatMessage(
             room_id=room_id, family_id=user.family_id, sender_id=user.id,
             sender_name=user.display_name, text="🎤 Голосовое сообщение",
-            audio_path=f"/static/voice/{fname}", voice_duration=duration,
+            audio_path=f"/media/voice/{fname}", voice_duration=duration,
             voice_waveform=waveform, status="delivered", created_at=now_dt
         )
         db.add(msg)
-        rm = db.query(models.ChatRoom).filter(models.ChatRoom.id == room_id).first()
-        if rm:
-            rm.updated_at = now_dt
+        rm.updated_at = now_dt
         db.commit()
         db.refresh(msg)
         payload = {
@@ -1344,10 +2132,12 @@ async def api_send_chat_voice(request: Request, room_id: int = Form(...), durati
             "waveform": waveform, "time": now_dt.strftime("%H:%M"),
             "status": "delivered", "preview": "🎤 Голосовое сообщение"
         }
-        await realtime.manager.broadcast_to_family(user.family_id, payload)
-        if push_service:
-            push_service.send_push_to_family(user.family_id, user.id, f"💬 {user.display_name}", msg.text[:90], f"/?tab=chat&room_id={room_id}", db)
-            push_service.send_push_to_family(user.family_id, user.id, f"🎤 {user.display_name}", f"Голосовое сообщение ({duration} сек.)", f"/?tab=chat&room_id={room_id}", db)
+        recipient_ids = chat_room_recipient_ids(rm, user, db)
+        await realtime.manager.broadcast_to_users(user.family_id, recipient_ids, payload)
+        if rm.chat_type == "group" and not rm.member_ids and push_service:
+            # One notification per voice message; avoid duplicate generic + voice pushes.
+            push_targets = [uid for uid in recipient_ids if uid != user.id]
+            push_service.send_push_to_users(push_targets, f"🎤 {user.display_name}", f"Голосовое сообщение ({duration} сек.)", f"/?tab=chat&room_id={room_id}", db)
         return {"status": "ok", "message": payload}
     return {"status": "error"}
 
@@ -1355,9 +2145,26 @@ async def api_send_chat_voice(request: Request, room_id: int = Form(...), durati
 @app.post("/car/settings")
 def update_car_settings(request: Request, car_name: str = Form(...), current_mileage: int = Form(...), last_oil_mileage: int = Form(...), oil_interval: int = Form(7500), work_days: int = Form(15), work_dist_roundtrip: float = Form(75.0), weekend_days: int = Form(15), weekend_dist_per_day: float = Form(20.0), avg_consumption: float = Form(10.5), planned_fuel_price: float = Form(75.0), buffer_percent: float = Form(10.0), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
-    if user and car:
-        car.car_name = car_name
+    numeric_values = (work_dist_roundtrip, weekend_dist_per_day, avg_consumption, planned_fuel_price, buffer_percent)
+    valid_settings = (
+        all(math.isfinite(value) for value in numeric_values)
+        and bool(car_name.strip())
+        and current_mileage >= 0
+        and last_oil_mileage >= 0
+        and 1000 <= oil_interval <= 30000
+        and 0 <= work_days <= 31
+        and 0 <= weekend_days <= 31
+        and 0 <= work_dist_roundtrip <= 5000
+        and 0 <= weekend_dist_per_day <= 5000
+        and 1 <= avg_consumption <= 100
+        and 0 < planned_fuel_price <= 10000
+        and 0 <= buffer_percent <= 100
+    )
+    if user and car and valid_settings:
+        car.car_name = car_name.strip()
         car.current_mileage = current_mileage
         car.last_oil_mileage = last_oil_mileage
         car.oil_interval = oil_interval
@@ -1378,6 +2185,8 @@ def update_car_settings(request: Request, car_name: str = Form(...), current_mil
 @app.post("/car/mileage")
 def update_car_mileage(request: Request, new_mileage: int = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
     if user and car and new_mileage > 0:
         if new_mileage >= car.current_mileage:
@@ -1390,9 +2199,11 @@ def update_car_mileage(request: Request, new_mileage: int = Form(...), db: Sessi
 @app.post("/car/fuel")
 def add_car_fuel(request: Request, price_per_liter: float = Form(...), amount: float = Form(...), new_mileage: int = Form(0), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
-    if user and car and amount > 0:
-        liters = round(amount / price_per_liter, 2) if price_per_liter > 0 else 0.0
+    if user and car and math.isfinite(amount) and math.isfinite(price_per_liter) and amount > 0 and price_per_liter > 0 and new_mileage >= 0:
+        liters = round(amount / price_per_liter, 2)
         car.fuel_spent_month += amount
         car.maintenance_fund = max(car.maintenance_fund - amount, 0.0) # Списываем из общего фонда Авто
         if new_mileage > car.current_mileage:
@@ -1405,6 +2216,8 @@ def add_car_fuel(request: Request, price_per_liter: float = Form(...), amount: f
 @app.post("/car/transfer_remainder")
 def transfer_fuel_remainder(request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
     if user and car:
         rem = car.fuel_budget_month - car.fuel_spent_month
@@ -1418,8 +2231,11 @@ def transfer_fuel_remainder(request: Request, db: Session = Depends(database.get
 @app.post("/car/maintenance")
 async def add_car_maintenance(request: Request, action_type: str = Form(...), title: str = Form(...), amount: float = Form(0.0), new_mileage: int = Form(0), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
-    if user and car:
+    allowed_actions = {"deposit", "parts", "oil_change"}
+    if user and car and action_type in allowed_actions and math.isfinite(amount) and amount >= 0 and new_mileage >= 0 and title.strip():
         if new_mileage > car.current_mileage:
             car.current_mileage = new_mileage
             car.last_mileage_check = realtime.now_msk()
@@ -1450,7 +2266,7 @@ async def add_car_maintenance(request: Request, action_type: str = Form(...), ti
 @app.post("/english/answer")
 def english_answer(request: Request, word_id: int = Form(...), is_correct: int = Form(...), mode: str = Form("quiz"), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user:
+    if user and user.show_english:
         prog = db.query(models.UserEnglishProgress).filter(models.UserEnglishProgress.user_id == user.id, models.UserEnglishProgress.word_id == word_id).first()
         if not prog:
             prog = models.UserEnglishProgress(user_id=user.id, word_id=word_id, correct_count=0, error_count=0)
@@ -1476,7 +2292,7 @@ def english_answer(request: Request, word_id: int = Form(...), is_correct: int =
 @app.post("/english/unlock_next")
 def unlock_next_english(request: Request, next_level: str = Form(...), next_block: int = Form(1), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user:
+    if user and user.show_english and next_level in ("A0", "A1", "A2", "B1", "B2", "C1", "C2") and 1 <= next_block <= 100:
         lvl = db.query(models.UserEnglishLevel).filter(models.UserEnglishLevel.user_id == user.id).first()
         if lvl:
             lvl.unlocked_level = next_level
@@ -1487,12 +2303,17 @@ def unlock_next_english(request: Request, next_level: str = Form(...), next_bloc
 @app.post("/english/import")
 async def import_english_words(request: Request, level: str = Form("B1"), block_num: int = Form(1), words_text: str = Form(""), words_file: UploadFile = File(None), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user:
+    if user and user.show_english:
+        if level not in english_data.LEVEL_ORDER or not 1 <= block_num <= 100 or len(words_text or "") > 100000:
+            return RedirectResponse(url="/?tab=english", status_code=303)
         combined = words_text or ""
         if words_file and words_file.filename:
-            raw = await words_file.read()
+            raw = await words_file.read(1024 * 1024 + 1)
+            if len(raw) > 1024 * 1024:
+                return RedirectResponse(url="/?tab=english", status_code=303)
             combined += "\n" + raw.decode("utf-8", errors="ignore")
-        english_data.parse_and_import_words(combined, level, block_num, db)
+        if len(combined) <= 100000:
+            english_data.parse_and_import_words(combined, level, block_num, db)
     return RedirectResponse(url="/?tab=english", status_code=303)
 
 @app.post("/settings/modules")
@@ -1504,6 +2325,10 @@ def update_module_visibility(
     show_storage: str = Form(None), db: Session = Depends(database.get_db)
 ):
     current_user = get_current_user(request, db)
+    if not current_user:
+        return RedirectResponse(url="/", status_code=303)
+    if not current_user.is_admin:
+        return RedirectResponse(url="/?tab=settings", status_code=303)
     target = db.query(models.User).filter(models.User.id == target_user_id, models.User.family_id == current_user.family_id).first()
     if target and current_user.is_admin:
         if current_user.is_admin and target.id != current_user.id:
@@ -1533,12 +2358,21 @@ async def send_quick_status(request: Request, status_text: str = Form(...), db: 
         log.status_text = status_text.strip()
         log.updated_at = realtime.now_msk()
         db.commit()
-        await realtime.manager.broadcast_to_family(user.family_id, {
+        status_targets = [
+            member.id for member in db.query(models.User).filter(
+                models.User.family_id == user.family_id,
+                models.User.show_statuses == True
+            ).all()
+        ]
+        await realtime.manager.broadcast_to_users(user.family_id, set(status_targets), {
             "type": "new_message", "room_id": 0, "sender_id": user.id,
             "sender": user.display_name, "preview": status_text.strip()
         })
         if push_service:
-            push_service.send_push_to_family(user.family_id, user.id, f"⚡ {user.display_name}", status_text.strip(), "/?tab=today", db)
+            push_service.send_push_to_users(
+                [uid for uid in status_targets if uid != user.id],
+                f"⚡ {user.display_name}", status_text.strip(), "/?tab=today", db
+            )
     return RedirectResponse(url="/?tab=today", status_code=303)
 
 @app.post("/status/button/add")
@@ -1552,6 +2386,8 @@ def add_status_button(request: Request, emoji: str = Form("🚗"), label: str = 
 @app.post("/status/button/delete/{btn_id}")
 def delete_status_button(btn_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     btn = db.query(models.QuickStatusButton).filter(models.QuickStatusButton.id == btn_id, models.QuickStatusButton.family_id == user.family_id).first()
     if btn:
         db.delete(btn)
@@ -1562,8 +2398,10 @@ def delete_status_button(btn_id: int, request: Request, db: Session = Depends(da
 @app.post("/shopping/fund/topup")
 async def topup_shopping_fund(request: Request, fund_type: str = Form("food"), amount: float = Form(...), deduct_budget: str = Form(None), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user and amount > 0:
+    if user and math.isfinite(amount) and amount > 0 and fund_type in ("food", "household"):
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
+        if not family:
+            return RedirectResponse(url="/?tab=shopping", status_code=303)
         if fund_type == "household":
             family.household_fund_budget += amount
             f_title = "Пополнение фонда: Быт / Дети"
@@ -1588,11 +2426,17 @@ def transfer_shopping_fund_rem(
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
-    if user:
+    if user and fund_type in ("food", "household"):
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
+        if not family:
+            return RedirectResponse(url="/?tab=shopping", status_code=303)
         bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == target_bank_id, models.PiggyBank.family_id == user.family_id).first()
+        if bank and not can_user_see(bank, user.id):
+            bank = None
         if not bank:
             bank = db.query(models.PiggyBank).filter(models.PiggyBank.family_id == user.family_id, models.PiggyBank.is_main == True).first()
+            if bank and not can_user_see(bank, user.id):
+                bank = None
         if fund_type == "household":
             rem = family.household_fund_budget - family.household_fund_spent
             if rem > 0 and bank:
@@ -1615,18 +2459,27 @@ def close_shopping_receipt(
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
-    if user and receipt_total > 0:
+    if user and math.isfinite(receipt_total) and receipt_total > 0 and fund_type in ("food", "household"):
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
-        ids = [int(x) for x in selected_item_ids.split(",") if x.strip().isdigit()]
-        q = db.query(models.ShoppingItem).filter(models.ShoppingItem.family_id == user.family_id, models.ShoppingItem.is_base_basket == False)
-        bought_items = q.filter(models.ShoppingItem.id.in_(ids)).all() if ids else q.filter(models.ShoppingItem.is_bought == True).all()
+        if not family:
+            return RedirectResponse(url="/?tab=shopping", status_code=303)
+        ids = list({int(x) for x in selected_item_ids.split(",") if x.strip().isdigit()})
+        if not ids:
+            return RedirectResponse(url="/?tab=shopping", status_code=303)
+        q = db.query(models.ShoppingItem).filter(
+            models.ShoppingItem.family_id == user.family_id,
+            models.ShoppingItem.is_base_basket == False,
+            models.ShoppingItem.is_bought == True,
+            models.ShoppingItem.id.in_(ids)
+        )
+        bought_items = q.all()
         items_payload = []
         now_dt = realtime.now_msk()
         for it in bought_items:
-            it.is_bought = True
-            it.bought_at = now_dt
             label = f"{it.name} ({it.weight})" if it.weight else it.name
             items_payload.append({"name": label, "store": it.store_name or "Любой", "price": it.actual_price or 0.0})
+        if not items_payload:
+            return RedirectResponse(url="/?tab=shopping", status_code=303)
         if fund_type == "household":
             family.household_fund_spent += receipt_total
         else:
@@ -1635,30 +2488,96 @@ def close_shopping_receipt(
             family_id=user.family_id, user_name=user.display_name, fund_type=fund_type,
             total_amount=receipt_total, items_json=json.dumps(items_payload, ensure_ascii=False), created_at=now_dt
         ))
+        # The receipt is the archive record; remove checked products from the active list.
+        for it in bought_items:
+            db.delete(it)
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
 @app.post("/budget/close_month_distribute")
 async def close_month_distribute(request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user:
-        form = await request.form()
-        family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
-        car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
-        sources = [
-            ("food", max(family.food_fund_budget - family.food_fund_spent, 0.0)),
-            ("household", max(family.household_fund_budget - family.household_fund_spent, 0.0)),
-            ("auto", max(car.maintenance_fund, 0.0) if car else 0.0),
-        ]
-        for key, rem in sources:
-            if rem <= 0:
-                continue
-            target = form.get(f"target_{key}", "keep_next")
-            if target.startswith("bank_"):
-                bid = int(target.replace("bank_", ""))
-                bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bid, models.PiggyBank.family_id == user.family_id).first()
-                if bank:
-                    bank.current_amount += rem
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
+    if not family:
+        return RedirectResponse(url="/?tab=budget", status_code=303)
+
+    # A close remains reversible until explicitly undone or superseded.
+    active_close = db.query(models.PeriodCloseSnapshot).filter(
+        models.PeriodCloseSnapshot.family_id == family.id,
+        models.PeriodCloseSnapshot.is_active == True
+    ).order_by(models.PeriodCloseSnapshot.id.desc()).first()
+    if active_close:
+        return RedirectResponse(url="/?tab=budget&close_error=already_closed", status_code=303)
+
+    form = await request.form()
+    car = db.query(models.CarProfile).filter(models.CarProfile.family_id == family.id).first()
+    transactions = db.query(models.Transaction).filter(
+        models.Transaction.family_id == family.id,
+        models.Transaction.is_archived == False
+    ).all()
+    banks = db.query(models.PiggyBank).filter(models.PiggyBank.family_id == family.id).all()
+    mandatory_payments = db.query(models.MandatoryPayment).filter(
+        models.MandatoryPayment.family_id == family.id
+    ).all()
+
+    snapshot = {
+        "family": {
+            "current_period": family.current_period,
+            "food_fund_budget": family.food_fund_budget,
+            "food_fund_spent": family.food_fund_spent,
+            "household_fund_budget": family.household_fund_budget,
+            "household_fund_spent": family.household_fund_spent,
+        },
+        "car": ({
+            "id": car.id,
+            "maintenance_fund": car.maintenance_fund,
+            "fuel_spent_month": car.fuel_spent_month,
+        } if car else None),
+        "banks": [{"id": b.id, "current_amount": b.current_amount} for b in banks],
+        "mandatory": [{"id": mp.id, "is_paid_this_month": bool(mp.is_paid_this_month)} for mp in mandatory_payments],
+        "transactions": [
+            {"id": t.id, "is_archived": bool(t.is_archived), "period_label": t.period_label}
+            for t in transactions
+        ],
+    }
+    previous_period = family.current_period or get_current_period_label()
+    next_period = get_next_period_label(previous_period, family.budget_close_day or 9)
+    close_record = models.PeriodCloseSnapshot(
+        family_id=family.id,
+        previous_period=previous_period,
+        next_period=next_period,
+        snapshot_json=json.dumps(snapshot, ensure_ascii=False),
+        is_active=True,
+        created_at=realtime.now_msk(),
+    )
+    db.add(close_record)
+
+    sources = [
+        ("food", max(family.food_fund_budget - family.food_fund_spent, 0.0)),
+        ("household", max(family.household_fund_budget - family.household_fund_spent, 0.0)),
+        ("auto", max(car.maintenance_fund, 0.0) if car else 0.0),
+    ]
+    for key, rem in sources:
+        if rem <= 0:
+            continue
+        target = form.get(f"target_{key}", "keep_next")
+        if target == "keep_category":
+            continue
+        if target.startswith("bank_"):
+            try:
+                bid = int(target.replace("bank_", "", 1))
+            except ValueError:
+                bid = 0
+            bank = db.query(models.PiggyBank).filter(
+                models.PiggyBank.id == bid,
+                models.PiggyBank.family_id == family.id
+            ).first() if bid > 0 else None
+            if bank and not can_user_see(bank, user.id):
+                bank = None
+            if bank:
+                bank.current_amount += rem
                 if key == "food":
                     family.food_fund_budget = 0.0
                     family.food_fund_spent = 0.0
@@ -1668,29 +2587,118 @@ async def close_month_distribute(request: Request, db: Session = Depends(databas
                 elif key == "auto" and car:
                     car.maintenance_fund = 0.0
             else:
-                if key == "food":
-                    family.food_fund_budget = rem
-                    family.food_fund_spent = 0.0
-                elif key == "household":
-                    family.household_fund_budget = rem
-                    family.household_fund_spent = 0.0
-        for t in db.query(models.Transaction).filter(models.Transaction.family_id == user.family_id, models.Transaction.is_archived == False).all():
-            t.is_archived = True
-            if not t.period_label:
-                t.period_label = family.current_period
-        for mp in db.query(models.MandatoryPayment).filter(models.MandatoryPayment.family_id == user.family_id).all():
-            mp.is_paid_this_month = False
-        if car:
-            car.fuel_spent_month = 0.0
-        family.current_period = get_current_period_label()
+                target = "keep_next"
+        if target == "keep_next":
+            if key == "food":
+                family.food_fund_budget = rem
+                family.food_fund_spent = 0.0
+            elif key == "household":
+                family.household_fund_budget = rem
+                family.household_fund_spent = 0.0
+
+    for transaction in transactions:
+        transaction.is_archived = True
+        if not transaction.period_label:
+            transaction.period_label = previous_period
+    for payment in mandatory_payments:
+        payment.is_paid_this_month = False
+    if car:
+        car.fuel_spent_month = 0.0
+    family.current_period = next_period
+    db.commit()
+    return RedirectResponse(url="/?tab=budget&period_closed=1", status_code=303)
+
+
+@app.post("/budget/reopen_period")
+def reopen_budget_period(request: Request, db: Session = Depends(database.get_db)):
+    user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    close_record = db.query(models.PeriodCloseSnapshot).filter(
+        models.PeriodCloseSnapshot.family_id == user.family_id,
+        models.PeriodCloseSnapshot.is_active == True
+    ).order_by(models.PeriodCloseSnapshot.id.desc()).first()
+    if not close_record:
+        return RedirectResponse(url="/?tab=budget", status_code=303)
+
+    try:
+        snapshot = json.loads(close_record.snapshot_json or "{}")
+        family_state = snapshot["family"]
+        family = db.query(models.Family).filter(
+            models.Family.id == user.family_id
+        ).first()
+        if not family:
+            raise ValueError("Family not found")
+
+        family.current_period = family_state["current_period"]
+        family.food_fund_budget = family_state["food_fund_budget"]
+        family.food_fund_spent = family_state["food_fund_spent"]
+        family.household_fund_budget = family_state["household_fund_budget"]
+        family.household_fund_spent = family_state["household_fund_spent"]
+
+        car_state = snapshot.get("car")
+        if car_state:
+            car = db.query(models.CarProfile).filter(
+                models.CarProfile.id == car_state["id"],
+                models.CarProfile.family_id == user.family_id
+            ).first()
+            if car:
+                car.maintenance_fund = car_state["maintenance_fund"]
+                car.fuel_spent_month = car_state["fuel_spent_month"]
+
+        for item in snapshot.get("banks", []):
+            bank = db.query(models.PiggyBank).filter(
+                models.PiggyBank.id == item["id"],
+                models.PiggyBank.family_id == user.family_id
+            ).first()
+            if bank:
+                bank.current_amount = item["current_amount"]
+
+        for item in snapshot.get("mandatory", []):
+            payment = db.query(models.MandatoryPayment).filter(
+                models.MandatoryPayment.id == item["id"],
+                models.MandatoryPayment.family_id == user.family_id
+            ).first()
+            if payment:
+                payment.is_paid_this_month = item["is_paid_this_month"]
+
+        for item in snapshot.get("transactions", []):
+            transaction = db.query(models.Transaction).filter(
+                models.Transaction.id == item["id"],
+                models.Transaction.family_id == user.family_id
+            ).first()
+            if transaction:
+                transaction.is_archived = item["is_archived"]
+                transaction.period_label = item["period_label"]
+
+        close_record.is_active = False
         db.commit()
-    return RedirectResponse(url="/?tab=budget", status_code=303)
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError):
+        db.rollback()
+        return RedirectResponse(url="/?tab=budget&close_error=restore_failed", status_code=303)
+    return RedirectResponse(url="/?tab=budget&period_reopened=1", status_code=303)
 
 @app.post("/recipe/delete/{recipe_id}")
 def delete_recipe(recipe_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     rec = db.query(models.Recipe).filter(models.Recipe.id == recipe_id, models.Recipe.family_id == user.family_id).first()
-    if rec:
+    if rec and can_user_see(rec, user.id):
+        # Название приватного рецепта нельзя переносить в семейный план.
+        preserved_title = rec.title if rec.is_shared else ""
+        for plan in db.query(models.WeeklyMealPlan).filter(
+            models.WeeklyMealPlan.family_id == user.family_id,
+            models.WeeklyMealPlan.recipe_id == rec.id
+        ).all():
+            plan.custom_title = preserved_title
+            plan.recipe_id = None
+        for plan in db.query(models.DatedMealPlan).filter(
+            models.DatedMealPlan.family_id == user.family_id,
+            models.DatedMealPlan.recipe_id == rec.id
+        ).all():
+            plan.custom_title = preserved_title
+            plan.recipe_id = None
         db.delete(rec)
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
@@ -1698,21 +2706,78 @@ def delete_recipe(recipe_id: int, request: Request, db: Session = Depends(databa
 @app.post("/mealplan/set")
 def set_mealplan_cell(request: Request, day_index: int = Form(...), meal_type: str = Form(...), recipe_id: int = Form(0), custom_title: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user:
-        row = db.query(models.WeeklyMealPlan).filter(models.WeeklyMealPlan.family_id == user.family_id, models.WeeklyMealPlan.day_index == day_index, models.WeeklyMealPlan.meal_type == meal_type).first()
-        if not row:
-            row = models.WeeklyMealPlan(family_id=user.family_id, day_index=day_index, meal_type=meal_type)
-            db.add(row)
-        row.recipe_id = recipe_id if recipe_id > 0 else None
-        row.custom_title = custom_title.strip()
-        db.commit()
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    if day_index not in range(7) or meal_type not in ("breakfast", "lunch", "dinner") or recipe_id < 0:
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
+    recipe = None
+    if recipe_id > 0:
+        recipe = db.query(models.Recipe).filter(
+            models.Recipe.id == recipe_id,
+            models.Recipe.family_id == user.family_id
+        ).first()
+        if not recipe or not can_user_see(recipe, user.id):
+            return RedirectResponse(url="/?tab=shopping", status_code=303)
+    row = db.query(models.WeeklyMealPlan).filter(
+        models.WeeklyMealPlan.family_id == user.family_id,
+        models.WeeklyMealPlan.day_index == day_index,
+        models.WeeklyMealPlan.meal_type == meal_type
+    ).first()
+    if not row:
+        row = models.WeeklyMealPlan(family_id=user.family_id, day_index=day_index, meal_type=meal_type)
+        db.add(row)
+    row.recipe_id = recipe.id if recipe else None
+    row.custom_title = custom_title.strip()
+    db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
+
+@app.post("/mealplan/date/set")
+def set_dated_mealplan(
+    request: Request,
+    plan_date: str = Form(...),
+    meal_type: str = Form("dinner"),
+    recipe_id: int = Form(0),
+    custom_title: str = Form(""),
+    db: Session = Depends(database.get_db)
+):
+    user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    try:
+        datetime.strptime(plan_date, "%Y-%m-%d")
+    except (TypeError, ValueError):
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
+    if meal_type not in ("breakfast", "lunch", "dinner"):
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
+    recipe = None
+    if recipe_id > 0:
+        recipe = db.query(models.Recipe).filter(
+            models.Recipe.id == recipe_id,
+            models.Recipe.family_id == user.family_id
+        ).first()
+        if not recipe or not can_user_see(recipe, user.id):
+            return RedirectResponse(url="/?tab=shopping", status_code=303)
+    if not recipe and not custom_title.strip():
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
+    row = db.query(models.DatedMealPlan).filter(
+        models.DatedMealPlan.family_id == user.family_id,
+        models.DatedMealPlan.plan_date == plan_date,
+        models.DatedMealPlan.meal_type == meal_type
+    ).first()
+    if not row:
+        row = models.DatedMealPlan(family_id=user.family_id, plan_date=plan_date, meal_type=meal_type)
+        db.add(row)
+    row.recipe_id = recipe.id if recipe else None
+    row.custom_title = custom_title.strip()
+    db.commit()
+    return RedirectResponse(url="/?tab=shopping", status_code=303)
+
 
 # --- АПТЕЧКА, ЗАПИСЬ К ВРАЧУ, ЧЕКАПЫ И СИСТЕМА ХРАНЕНИЯ ВЕЩЕЙ ---
 @app.post("/health/treatment/add")
 def add_treatment_course(request: Request, patient_name: str = Form(...), medicine_name: str = Form(...), dosage: str = Form(...), interval_hours: float = Form(6.0), last_temp: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user and medicine_name.strip():
+    if user and patient_name.strip() and medicine_name.strip() and dosage.strip() and math.isfinite(interval_hours) and 0 < interval_hours <= 720:
         next_dt = realtime.now_msk() + timedelta(hours=interval_hours)
         db.add(models.ActiveTreatmentCourse(
             family_id=user.family_id, patient_name=patient_name, medicine_name=medicine_name.strip(),
@@ -1724,8 +2789,10 @@ def add_treatment_course(request: Request, patient_name: str = Form(...), medici
 @app.post("/health/treatment/dose/{tr_id}")
 def give_treatment_dose(tr_id: int, request: Request, temp: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     tr = db.query(models.ActiveTreatmentCourse).filter(models.ActiveTreatmentCourse.id == tr_id, models.ActiveTreatmentCourse.family_id == user.family_id).first()
-    if user and tr:
+    if user and tr and tr.is_active:
         tr.next_dose_at = realtime.now_msk() + timedelta(hours=tr.interval_hours)
         if temp.strip():
             tr.last_temp = temp.strip()
@@ -1735,6 +2802,8 @@ def give_treatment_dose(tr_id: int, request: Request, temp: str = Form(""), db: 
 @app.post("/health/treatment/stop/{tr_id}")
 def stop_treatment_course(tr_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     tr = db.query(models.ActiveTreatmentCourse).filter(models.ActiveTreatmentCourse.id == tr_id, models.ActiveTreatmentCourse.family_id == user.family_id).first()
     if tr:
         tr.is_active = False
@@ -1745,13 +2814,15 @@ def stop_treatment_course(tr_id: int, request: Request, db: Session = Depends(da
 def add_medicine_item(request: Request, name: str = Form(...), category: str = Form("Прочее"), expiry_date: str = Form(""), quantity_note: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if user and name.strip():
-        db.add(models.MedicineCabinetItem(family_id=user.family_id, name=name.strip(), category=category, expiry_date=expiry_date, quantity_note=quantity_note.strip()))
+        db.add(models.MedicineCabinetItem(family_id=user.family_id, name=name.strip(), category=category, expiry_date=normalize_expiry_date(expiry_date), quantity_note=quantity_note.strip()))
         db.commit()
     return RedirectResponse(url="/?tab=health", status_code=303)
 
 @app.post("/health/med/to_shop/{med_id}")
 def medicine_to_shopping(med_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     med = db.query(models.MedicineCabinetItem).filter(models.MedicineCabinetItem.id == med_id, models.MedicineCabinetItem.family_id == user.family_id).first()
     if user and med:
         db.add(models.ShoppingItem(family_id=user.family_id, name=med.name, store_name="Аптека", is_base_basket=False))
@@ -1761,6 +2832,8 @@ def medicine_to_shopping(med_id: int, request: Request, db: Session = Depends(da
 @app.post("/health/med/delete/{med_id}")
 def delete_medicine_item(med_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     med = db.query(models.MedicineCabinetItem).filter(models.MedicineCabinetItem.id == med_id, models.MedicineCabinetItem.family_id == user.family_id).first()
     if med:
         db.delete(med)
@@ -1770,12 +2843,18 @@ def delete_medicine_item(med_id: int, request: Request, db: Session = Depends(da
 @app.post("/health/visit/add")
 def add_doctor_visit(request: Request, patient_name: str = Form(...), specialty: str = Form(...), clinic_place: str = Form(""), visit_at: str = Form(...), notes: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user and specialty.strip() and visit_at:
+    if user and patient_name.strip() and specialty.strip() and visit_at:
+        try:
+            datetime.strptime(visit_at, "%Y-%m-%dT%H:%M")
+        except ValueError:
+            return RedirectResponse(url="/?tab=health", status_code=303)
         dup = db.query(models.DoctorAppointment).filter(
             models.DoctorAppointment.family_id == user.family_id,
             models.DoctorAppointment.patient_name == patient_name.strip(),
             models.DoctorAppointment.specialty == specialty.strip(),
+            models.DoctorAppointment.clinic_place == clinic_place.strip(),
             models.DoctorAppointment.visit_at == visit_at,
+            models.DoctorAppointment.notes == notes.strip(),
             models.DoctorAppointment.is_completed == False
         ).first()
         if dup:
@@ -1788,19 +2867,32 @@ def add_doctor_visit(request: Request, patient_name: str = Form(...), specialty:
 @app.post("/health/visit/complete/{visit_id}")
 def complete_doctor_visit(visit_id: int, request: Request, doctor_recommendations: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     v = db.query(models.DoctorAppointment).filter(models.DoctorAppointment.id == visit_id, models.DoctorAppointment.family_id == user.family_id).first()
-    if v:
-        v.is_completed = True
-        v.doctor_recommendations = doctor_recommendations.strip()
-        db.commit()
+    if v and not v.is_completed:
+        try:
+            visit_dt = datetime.strptime(v.visit_at, "%Y-%m-%dT%H:%M")
+        except (TypeError, ValueError):
+            return RedirectResponse(url="/?tab=health", status_code=303)
+        # Не разрешаем завершить приём раньше назначенного времени.
+        if realtime.now_msk() >= visit_dt:
+            v.is_completed = True
+            v.doctor_recommendations = doctor_recommendations.strip()
+            db.commit()
     return RedirectResponse(url="/?tab=health", status_code=303)
 
 @app.post("/health/checkup/done")
 def complete_checkup(request: Request, member_id: int = Form(...), checkup_code: str = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if user:
-        db.add(models.CheckupHistory(family_id=user.family_id, member_id=member_id, checkup_code=checkup_code, completed_at=realtime.now_msk()))
-        db.commit()
+        member = db.query(models.User).filter(
+            models.User.id == member_id,
+            models.User.family_id == user.family_id
+        ).first()
+        if member:
+            db.add(models.CheckupHistory(family_id=user.family_id, member_id=member.id, checkup_code=checkup_code, completed_at=realtime.now_msk()))
+            db.commit()
     return RedirectResponse(url="/?tab=health", status_code=303)
 
 @app.post("/storage/add")
@@ -1814,6 +2906,8 @@ def add_storage_item(request: Request, title: str = Form(...), category: str = F
 @app.post("/storage/delete/{item_id}")
 def delete_storage_item(item_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     st = db.query(models.StorageItem).filter(models.StorageItem.id == item_id, models.StorageItem.family_id == user.family_id).first()
     if st:
         db.delete(st)
@@ -1824,8 +2918,14 @@ def delete_storage_item(item_id: int, request: Request, db: Session = Depends(da
 @app.post("/shopping/import_from_chat/{msg_id}")
 def import_list_from_chat(msg_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     msg = db.query(models.ChatMessage).filter(models.ChatMessage.id == msg_id, models.ChatMessage.family_id == user.family_id).first()
-    if user and msg:
+    msg_room = db.query(models.ChatRoom).filter(
+        models.ChatRoom.id == msg.room_id,
+        models.ChatRoom.family_id == user.family_id
+    ).first() if msg else None
+    if user and msg and can_access_chat_room(msg_room, user):
         cur_store = "Любой"
         for line in msg.text.splitlines():
             line = line.strip()
@@ -1841,8 +2941,20 @@ def import_list_from_chat(msg_id: int, request: Request, db: Session = Depends(d
 @app.post("/chat/forward_list/{msg_id}")
 async def forward_list_to_spouse(msg_id: int, request: Request, target_user_id: int = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     orig = db.query(models.ChatMessage).filter(models.ChatMessage.id == msg_id, models.ChatMessage.family_id == user.family_id).first()
-    if user and orig and target_user_id > 0:
+    orig_room = db.query(models.ChatRoom).filter(
+        models.ChatRoom.id == orig.room_id,
+        models.ChatRoom.family_id == user.family_id
+    ).first() if orig else None
+    if not can_access_chat_room(orig_room, user):
+        orig = None
+    target_user = db.query(models.User).filter(
+        models.User.id == target_user_id,
+        models.User.family_id == user.family_id
+    ).first() if user and target_user_id > 0 else None
+    if user and orig and target_user:
         target_assistant = db.query(models.ChatRoom).filter(
             models.ChatRoom.family_id == user.family_id,
             models.ChatRoom.chat_type == "assistant",
@@ -1861,7 +2973,12 @@ async def forward_list_to_spouse(msg_id: int, request: Request, target_user_id: 
         ))
         target_assistant.updated_at = now_dt
         db.commit()
-        await realtime.manager.broadcast_to_family(user.family_id, {"type": "new_message", "room_id": target_assistant.id, "sender_id": user.id, "sender": user.display_name, "preview": "Переслан список покупок"})
+        if target_user.show_chat:
+            await realtime.manager.broadcast_to_users(user.family_id, {target_user_id}, {
+                "type": "new_message", "room_id": target_assistant.id,
+                "sender_id": user.id, "sender": user.display_name,
+                "preview": "Переслан список покупок"
+            })
     return RedirectResponse(url="/?tab=chat", status_code=303)
 @app.get("/api/push/vapid_public_key")
 def get_vapid_public():
@@ -1874,23 +2991,50 @@ async def save_push_subscription(request: Request, db: Session = Depends(databas
     user = get_current_user(request, db)
     if not user:
         return {"status": "error"}
-    data = await request.json()
+    try:
+        data = await request.json()
+    except Exception:
+        return {"status": "error", "message": "Некорректные данные"}
+    if not isinstance(data, dict):
+        return {"status": "error", "message": "Некорректные данные"}
     endpoint = data.get("endpoint", "")
     keys = data.get("keys", {})
-    if endpoint and keys.get("p256dh") and keys.get("auth"):
+    if not isinstance(keys, dict):
+        return {"status": "error", "message": "Некорректные ключи"}
+    p256dh = keys.get("p256dh", "")
+    auth = keys.get("auth", "")
+    if (
+        isinstance(endpoint, str)
+        and is_safe_push_endpoint(endpoint)
+        and isinstance(p256dh, str)
+        and re.fullmatch(r"[A-Za-z0-9_-]{16,256}", p256dh)
+        and isinstance(auth, str)
+        and re.fullmatch(r"[A-Za-z0-9_-]{16,128}", auth)
+    ):
         existing = db.query(models.PushSubscription).filter(models.PushSubscription.endpoint == endpoint).first()
-        if not existing:
+        if existing:
+            # Браузерная подписка принадлежит текущему аккаунту: при смене
+            # аккаунта на общем устройстве переносим её, не оставляя уведомления
+            # привязанными к предыдущему пользователю.
+            existing.user_id = user.id
+            existing.p256dh = p256dh
+            existing.auth = auth
+        else:
             db.add(models.PushSubscription(
                 user_id=user.id, endpoint=endpoint,
-                p256dh=keys["p256dh"], auth=keys["auth"]
+                p256dh=p256dh, auth=auth
             ))
-            db.commit()
+        db.commit()
+    else:
+        return {"status": "error", "message": "Недопустимый адрес или ключи push-подписки"}
     return {"status": "ok"}
 @app.post("/mandatory/edit/{mp_id}")
 def edit_mandatory(mp_id: int, request: Request, title: str = Form(...), default_amount: float = Form(0.0), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     mp = db.query(models.MandatoryPayment).filter(models.MandatoryPayment.id == mp_id, models.MandatoryPayment.family_id == user.family_id).first()
-    if mp and title.strip():
+    if mp and can_user_see(mp, user.id) and title.strip() and math.isfinite(default_amount) and default_amount >= 0:
         mp.title = title.strip()
         mp.default_amount = default_amount
         db.commit()
@@ -1899,8 +3043,10 @@ def edit_mandatory(mp_id: int, request: Request, title: str = Form(...), default
 @app.post("/mandatory/delete/{mp_id}")
 def delete_mandatory(mp_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     mp = db.query(models.MandatoryPayment).filter(models.MandatoryPayment.id == mp_id, models.MandatoryPayment.family_id == user.family_id).first()
-    if mp:
+    if mp and can_user_see(mp, user.id):
         db.delete(mp)
         db.commit()
     return RedirectResponse(url="/?tab=budget", status_code=303)
@@ -1913,32 +3059,51 @@ async def complete_tasks_batch(request: Request, db: Session = Depends(database.
         list_id = int(form.get("list_id", 0) or 0)
         done_ids = {int(x) for x in (form.get("done_ids", "") or "").split(",") if x.strip().isdigit()}
         action = form.get("undone_action", "move_one")
+        if action not in ("move_one", "move_each", "delete"):
+            return RedirectResponse(url="/?tab=tasks", status_code=303)
         common_date = (form.get("common_date", "") or "").strip()
+        if common_date:
+            try:
+                datetime.strptime(common_date, "%Y-%m-%d")
+            except ValueError:
+                return RedirectResponse(url="/?tab=tasks", status_code=303)
         split_list = (form.get("split_list", "0") == "1")
         now_dt = realtime.now_msk()
 
         if list_id > 0:
-            items = db.query(models.TaskItem).filter(models.TaskItem.list_id == list_id, models.TaskItem.family_id == user.family_id).all()
             tl = db.query(models.TaskList).filter(models.TaskList.id == list_id, models.TaskList.family_id == user.family_id).first()
+            if not tl or not can_access_task(tl, user):
+                return RedirectResponse(url="/?tab=tasks", status_code=303)
+            items = db.query(models.TaskItem).filter(models.TaskItem.list_id == list_id, models.TaskItem.family_id == user.family_id).all()
         else:
-            items = db.query(models.TaskItem).filter(models.TaskItem.list_id == None, models.TaskItem.family_id == user.family_id, models.TaskItem.is_archived == False).all()
             tl = None
+            items = db.query(models.TaskItem).filter(models.TaskItem.list_id == None, models.TaskItem.family_id == user.family_id, models.TaskItem.is_archived == False).all()
+        items = [item for item in items if can_access_task_item(item, user, db)]
 
         undone_left = 0
         for it in items:
-            if it.id in done_ids:
+            if it.id in done_ids or it.is_done:
                 it.is_done = True
                 it.is_archived = True
-                it.completed_at = now_dt
-                it.completed_by = user.display_name
+                if not it.completed_at:
+                    it.completed_at = now_dt
+                if not it.completed_by:
+                    it.completed_by = user.display_name
             elif not it.is_done:
                 if action == "delete":
                     db.delete(it)
                 else:
                     undone_left += 1
                     per_date = (form.get(f"date_{it.id}", "") or "").strip()
+                    if per_date:
+                        try:
+                            datetime.strptime(per_date, "%Y-%m-%d")
+                        except ValueError:
+                            per_date = ""
                     it.due_date = per_date if (action == "move_each" and per_date) else common_date
                     if tl and split_list:
+                        it.is_shared = tl.is_shared
+                        it.allowed_users = tl.allowed_users
                         it.list_id = None
 
         if tl and (undone_left == 0 or split_list or action == "delete"):
@@ -1953,6 +3118,8 @@ def edit_medicine_item(
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     med = db.query(models.MedicineCabinetItem).filter(
         models.MedicineCabinetItem.id == med_id,
         models.MedicineCabinetItem.family_id == user.family_id
@@ -1960,7 +3127,7 @@ def edit_medicine_item(
     if med and name.strip():
         med.name = name.strip()
         med.category = category.strip() or "Прочее"
-        med.expiry_date = expiry_date.strip()
+        med.expiry_date = normalize_expiry_date(expiry_date)
         med.quantity_note = quantity_note.strip()
         db.commit()
     return RedirectResponse(url="/?tab=health", status_code=303)
@@ -1973,11 +3140,17 @@ def edit_doctor_visit(
     notes: str = Form(""), db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     v = db.query(models.DoctorAppointment).filter(
         models.DoctorAppointment.id == visit_id,
         models.DoctorAppointment.family_id == user.family_id
     ).first()
-    if v and specialty.strip() and visit_at:
+    if v and patient_name.strip() and specialty.strip() and visit_at:
+        try:
+            datetime.strptime(visit_at, "%Y-%m-%dT%H:%M")
+        except (TypeError, ValueError):
+            return RedirectResponse(url="/?tab=health", status_code=303)
         v.patient_name = patient_name.strip()
         v.specialty = specialty.strip()
         v.clinic_place = clinic_place.strip()
@@ -1989,6 +3162,8 @@ def edit_doctor_visit(
 @app.post("/health/visit/delete/{visit_id}")
 def delete_doctor_visit(visit_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     v = db.query(models.DoctorAppointment).filter(
         models.DoctorAppointment.id == visit_id,
         models.DoctorAppointment.family_id == user.family_id
@@ -2005,6 +3180,8 @@ def edit_status_button(
     is_active: str = Form(None), db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
     btn = db.query(models.QuickStatusButton).filter(
         models.QuickStatusButton.id == btn_id,
         models.QuickStatusButton.family_id == user.family_id
@@ -2018,6 +3195,7 @@ def edit_status_button(
 
 import asyncio as _asyncio
 
+logger = logging.getLogger(__name__)
 _SENT_PUSH_KEYS = set()
 
 def _run_scheduled_push_tick():
@@ -2039,7 +3217,7 @@ def _run_scheduled_push_tick():
                     key = f"cal_{c.id}_{cur_min}"
                     if key not in _SENT_PUSH_KEYS:
                         _SENT_PUSH_KEYS.add(key)
-                        targets = [u.id for u in members if can_user_see(c, u.id)]
+                        targets = [u.id for u in members if u.show_tasks and can_user_see(c, u.id)]
                         push_service.send_push_to_users(targets, "⏰ Напоминание", c.title, "/?tab=tasks", db)
 
             for tl in db.query(models.TaskList).filter(models.TaskList.family_id == fam.id, models.TaskList.is_archived == False).all():
@@ -2051,7 +3229,7 @@ def _run_scheduled_push_tick():
                     key = f"tl_{tl.id}_{cur_min}"
                     if key not in _SENT_PUSH_KEYS:
                         _SENT_PUSH_KEYS.add(key)
-                        targets = [u.id for u in members if can_user_see(tl, u.id)]
+                        targets = [u.id for u in members if u.show_tasks and can_user_see(tl, u.id)]
                         push_service.send_push_to_users(targets, "📋 Список задач", tl.title, "/?tab=tasks", db)
 
             for tr in db.query(models.ActiveTreatmentCourse).filter(models.ActiveTreatmentCourse.family_id == fam.id, models.ActiveTreatmentCourse.is_active == True).all():
@@ -2059,7 +3237,8 @@ def _run_scheduled_push_tick():
                     key = f"med_{tr.id}_{cur_min}"
                     if key not in _SENT_PUSH_KEYS:
                         _SENT_PUSH_KEYS.add(key)
-                        push_service.send_push_to_family(fam.id, 0, f"💊 Приём лекарства: {tr.patient_name}", f"{tr.medicine_name} ({tr.dosage})", "/?tab=health", db)
+                        health_targets = [member.id for member in members if member.show_health]
+                        push_service.send_push_to_users(health_targets, f"💊 Приём лекарства: {tr.patient_name}", f"{tr.medicine_name} ({tr.dosage})", "/?tab=health", db)
 
             for v in db.query(models.DoctorAppointment).filter(models.DoctorAppointment.family_id == fam.id, models.DoctorAppointment.is_completed == False).all():
                 v_str = (v.visit_at or "")[:16]
@@ -2068,7 +3247,8 @@ def _run_scheduled_push_tick():
                     if key not in _SENT_PUSH_KEYS:
                         _SENT_PUSH_KEYS.add(key)
                         prefix = "Через 1 час врач" if v_str == in_60m else "Время приёма у врача"
-                        push_service.send_push_to_family(fam.id, 0, f"🩺 {prefix}", f"{v.patient_name} — {v.specialty}", "/?tab=health", db)
+                        health_targets = [member.id for member in members if member.show_health]
+                        push_service.send_push_to_users(health_targets, f"🩺 {prefix}", f"{v.patient_name} — {v.specialty}", "/?tab=health", db)
 
             if now_dt.strftime("%H:%M") == "09:00":
                 for b in db.query(models.Birthday).filter(models.Birthday.family_id == fam.id).all():
@@ -2076,7 +3256,7 @@ def _run_scheduled_push_tick():
                         key = f"bday_{b.id}_{now_dt.strftime('%Y-%m-%d')}"
                         if key not in _SENT_PUSH_KEYS:
                             _SENT_PUSH_KEYS.add(key)
-                            targets = [u.id for u in members if can_user_see(b, u.id)]
+                            targets = [u.id for u in members if u.show_bdays and can_user_see(b, u.id)]
                             push_service.send_push_to_users(targets, "🎂 День рождения сегодня!", b.person_name, "/?tab=tasks", db)
 
 async def _push_scheduler_loop():
@@ -2084,9 +3264,22 @@ async def _push_scheduler_loop():
         try:
             await _asyncio.to_thread(_run_scheduled_push_tick)
         except Exception:
-            pass
+            logger.exception("Scheduled push tick failed")
         await _asyncio.sleep(30)
 
+
+async def _daily_database_backup_loop():
+    while True:
+        try:
+            backup_path = await _asyncio.to_thread(realtime.create_daily_database_backup, database.engine, 14)
+            if backup_path:
+                logger.info("Verified database backup created: %s", backup_path)
+        except Exception:
+            logger.exception("Daily database backup failed; existing backups were retained")
+        await _asyncio.sleep(24 * 60 * 60)
+
+
 @app.on_event("startup")
-async def _start_push_scheduler():
+async def _start_background_jobs():
     _asyncio.create_task(_push_scheduler_loop())
+    _asyncio.create_task(_daily_database_backup_loop())

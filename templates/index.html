@@ -41,7 +41,7 @@
             background: var(--bg);
             color: var(--text);
             padding-top: calc(54px + env(safe-area-inset-top));
-            padding-bottom: calc(82px + env(safe-area-inset-bottom));
+            padding-bottom: calc(104px + env(safe-area-inset-bottom));
         }
 
         .ios-topbar {
@@ -227,19 +227,41 @@
             border-color: #2563eb;
         }
 
+        .profile-shortcut {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: auto;
+            min-width: 88px;
+            height: 34px;
+            padding: 0 10px;
+            border: 1px solid var(--border);
+            border-radius: 11px;
+            background: var(--card);
+            color: var(--primary);
+            font-size: 12px;
+            font-weight: 750;
+            white-space: nowrap;
+        }
+
         .bottom-nav {
             position: fixed;
-            bottom: 0;
             left: 0;
             right: 0;
-            z-index: 90;
-            background: var(--header-bg);
-            backdrop-filter: blur(14px);
-            -webkit-backdrop-filter: blur(14px);
-            border-top: 1px solid var(--border);
-            display: flex;
+            bottom: 0;
+            z-index: 110;
+            display: flex !important;
+            visibility: visible;
             justify-content: space-around;
-            padding: 6px 2px calc(10px + env(safe-area-inset-bottom)) 2px;
+            align-items: stretch;
+            min-height: 58px;
+            padding: 6px 2px calc(8px + env(safe-area-inset-bottom, 0px));
+            background: var(--header-bg);
+            -webkit-backdrop-filter: blur(14px);
+            backdrop-filter: blur(14px);
+            border-top: 1px solid var(--border);
+            box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.06);
+            isolation: isolate;
         }
 
         .nav-item {
@@ -505,8 +527,13 @@
     {% if user %}
     <header class="ios-topbar">
         <div style="font-weight: 800; font-size: 16px">🏠 Семейный Помощник</div>
-        <div style="font-size: 12px; color: var(--muted); font-weight: 600">
-            {{ user.display_name }}
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+            <span style="font-size:12px;color:var(--muted);font-weight:600;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                {{ user.display_name }}
+            </span>
+            <button type="button" class="profile-shortcut" onclick="showTab('settings', null)" aria-label="Открыть профиль и настройки" title="Профиль и настройки">
+                ⚙️ Профиль
+            </button>
         </div>
     </header>
     {% endif %}
@@ -536,26 +563,29 @@
                 <button type="submit">Войти</button>
             </form>
         </div>
-        <div class="card">
-            <h3>Регистрация</h3>
-            <div style="
-        background: #eff6ff;
-        color: #1e40af;
-        font-size: 12px;
-        padding: 10px;
-        border-radius: 12px;
-        margin-bottom: 10px;
-        ">
-                <b>Требования к паролю:</b> минимум 8 символов, заглавная буква (A-Z),
-                строчная буква (a-z), цифра (0-9) и спецсимвол (!@#$%).
-            </div>
-            <form action="/register" method="post">
-                <input type="text" name="display_name" value="{{ reg_name or '' }}" placeholder="Ваше имя" required />
-                <input type="text" name="username" value="{{ reg_username or '' }}" placeholder="Логин" required />
-                <input type="password" name="password" placeholder="Пароль (напр. Family2026!)" required />
-                <input type="text" name="invite_code" value="{{ reg_invite or '' }}"
-                    placeholder="Код семьи (если подключаетесь)" />
-                <button type="submit" class="secondary">Создать аккаунт</button>
+        <div class="card" style="border: 1.5px solid var(--accent);">
+            <h3 style="margin-bottom: 6px;">✨ Создать аккаунт</h3>
+            <p style="font-size:13px;color:var(--muted);margin:0 0 14px;">
+                Зарегистрируйтесь, чтобы вести семейные дела и бюджет вместе.
+            </p>
+            <form action="/register" method="post" autocomplete="on">
+                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:5px;">Как к вам обращаться</label>
+                <input type="text" name="display_name" value="{{ reg_name or '' }}" placeholder="Например, Анна" autocomplete="name" maxlength="60" required />
+                <label style="display:block;font-size:12px;font-weight:600;margin:10px 0 5px;">Логин для входа</label>
+                <input type="text" name="username" value="{{ reg_username or '' }}" placeholder="Например, anna_25" autocomplete="username" minlength="3" maxlength="32" autocapitalize="none" required />
+                <div style="font-size:11px;color:var(--muted);margin-top:-4px;">Латинские буквы, цифры, точка, дефис или подчёркивание.</div>
+                <label style="display:block;font-size:12px;font-weight:600;margin:12px 0 5px;">Пароль</label>
+                <input type="password" name="password" placeholder="Придумайте пароль" autocomplete="new-password" minlength="8" required />
+                <input type="password" name="confirm_password" placeholder="Повторите пароль" autocomplete="new-password" minlength="8" required />
+                <div style="background:var(--surface-2, #f3f4f6);font-size:11px;color:var(--muted);padding:10px;border-radius:10px;margin:8px 0 12px;">
+                    Пароль: минимум 8 символов, заглавная и строчная латинские буквы, цифра и спецсимвол.
+                </div>
+                <details style="margin:8px 0 12px;">
+                    <summary style="font-size:13px;font-weight:600;cursor:pointer;">Уже есть код семьи?</summary>
+                    <p style="font-size:11px;color:var(--muted);margin:6px 0;">Введите код, чтобы присоединиться к существующей семье. Если оставить поле пустым, будет создана новая семья.</p>
+                    <input type="text" name="invite_code" value="{{ reg_invite or '' }}" placeholder="Код приглашения" autocomplete="off" autocapitalize="characters" />
+                </details>
+                <button type="submit" class="secondary" style="width:100%;height:48px;">Создать аккаунт</button>
             </form>
         </div>
         {% else %} {% if err %}
@@ -638,20 +668,19 @@ padding: 12px;
         <nav class="bottom-nav">
             <button id="nav-today" class="nav-item {{ 'active' if active_tab == 'today' else '' }}"
                 onclick="showTab('today', this)">
-                <span class="icon">🏠</span>Сегодня
+                <span class="icon">🏠</span>Главная
             </button>
             {% if user.show_shopping %}<button id="nav-shopping"
                 class="nav-item {{ 'active' if active_tab == 'shopping' else '' }}" onclick="showTab('shopping', this)">
-                <span class="icon">🛒</span>Покупки</button>{% endif %} {% if user.show_budget %}<button id="nav-budget"
-                class="nav-item {{ 'active' if active_tab == 'budget' else '' }}" onclick="showTab('budget', this)">
-                <span class="icon">💰</span>Бюджет</button>{% endif %} {% if user.show_tasks %}<button id="nav-tasks"
+                <span class="icon">🛒</span>Покупки</button>{% endif %}
+            {% if user.show_tasks or has_assigned_tasks %}<button id="nav-tasks"
                 class="nav-item {{ 'active' if active_tab == 'tasks' else '' }}" onclick="showTab('tasks', this)">
-                <span class="icon">📅</span>Дела</button>{% endif %} {% if user.show_chat %}<button id="nav-chat"
+                <span class="icon">📅</span>Дела</button>{% endif %}
+            {% if user.show_chat %}<button id="nav-chat"
                 class="nav-item {{ 'active' if active_tab == 'chat' else '' }}" onclick="showTab('chat', this)">
-                <span class="icon">💬</span>Чат{% if total_unread_chat > 0 %}<span class="nav-badge">{{
-                    total_unread_chat }}</span>{% endif %}</button>{% endif %}
-            <button
-                class="nav-item {{ 'active' if active_tab in ['auto', 'english', 'health', 'storage', 'settings'] else '' }}"
+                <span class="icon">💬</span>Чат{% if total_unread_chat > 0 %}<span class="nav-badge">{{ total_unread_chat }}</span>{% endif %}</button>{% endif %}
+            <button id="nav-more"
+                class="nav-item {{ 'active' if active_tab in ['budget', 'auto', 'english', 'health', 'storage', 'settings'] else '' }}"
                 onclick="openSheet('sheet-more-menu')">
                 <span class="icon">☰</span>Ещё
             </button>
@@ -662,14 +691,14 @@ padding: 12px;
     <script>
         const currentUserId = {{ user.id if user else 0 }};
         const currentFamilyId = {{ family.id if family else 0 }};
-        const activeTabName = {{ (active_tab or 'budget') | tojson }};
+        let activeTabName = {{ (active_tab or 'budget') | tojson }};
         const activeRoomId = {{ active_room.room.id if active_room else 0 }};
 
         const allCategories = [{% if categories %}{% for c in categories %}{ name: {{ c.name | tojson }}, type: {{ c.t_type | tojson }} },{% endfor %}{% endif %}];
         const productCatalog = [{% if catalog %}{% for p in catalog %}{{ p.name | tojson }},{% endfor %}{% endif %}];
         const allShopItems = {
             {% if shopping_active %}{% for it in shopping_active %}
-            {{ it.id }}: { id: {{ it.id }}, name: {{ it.name | tojson }}, store: {{ it.store_name | tojson }}, price: {{ it.max_price | tojson }}, url: {{ (it.product_url or '') | tojson }} },
+            {{ it.id }}: { id: {{ it.id }}, name: {{ it.name | tojson }}, store: {{ it.store_name | tojson }}, price: {{ it.max_price | tojson }}, actualPrice: {{ it.actual_price | tojson }}, weight: {{ (it.weight or '') | tojson }}, url: {{ (it.product_url or '') | tojson }} },
             {% endfor %}{% endif %}
         };
         const allRecipes = {
@@ -765,6 +794,8 @@ padding: 12px;
             document.getElementById('sd-name').value = it.name;
             document.getElementById('sd-store').value = it.store;
             document.getElementById('sd-price').value = it.price || '';
+            document.getElementById('sd-weight').value = it.weight || '';
+            document.getElementById('sd-actual-price').value = it.actualPrice || '';
             document.getElementById('sd-url').value = it.url || '';
             document.getElementById('sd-form').action = '/shopping/update/' + id;
             const linkBox = document.getElementById('sd-link-box');
@@ -796,7 +827,9 @@ padding: 12px;
             lines.forEach((step, idx) => {
                 const div = document.createElement('div');
                 div.style.cssText = 'padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 12px; cursor: pointer; font-size: 14px; line-height: 1.4;';
-                div.innerHTML = `<b>Шаг ${idx + 1}.</b> ${step}`;
+                const stepLabel = document.createElement('b');
+                stepLabel.textContent = `Шаг ${idx + 1}. `;
+                div.append(stepLabel, document.createTextNode(step));
                 div.onclick = () => {
                     const done = div.style.opacity === '0.45';
                     div.style.opacity = done ? '1' : '0.45';
@@ -830,7 +863,14 @@ padding: 12px;
             items.forEach(prod => {
                 const lbl = document.createElement('label');
                 lbl.className = 'switch-row';
-                lbl.innerHTML = `<span>${prod}</span><input type="checkbox" name="selected_items" value="${prod}" checked>`;
+                const span = document.createElement('span');
+                span.textContent = prod;
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.name = 'selected_items';
+                checkbox.value = prod;
+                checkbox.checked = true;
+                lbl.append(span, checkbox);
                 container.appendChild(lbl);
             });
             openSheet('sheet-recipe-buy');
@@ -898,7 +938,67 @@ padding: 12px;
             openSheet('sheet-edit-bday');
         }
 
+        function openDatedMealModal() {
+            const form = document.querySelector('#sheet-dated-meal form');
+            if (form) form.reset();
+            openSheet('sheet-dated-meal');
+        }
+
+        function openClearChatPeriod(roomId) {
+            document.getElementById('clear-chat-period-form').action = '/chat/room/clear_period/' + roomId;
+            openSheet('sheet-clear-chat-period');
+        }
+
+        function openTaskCompleteModal(listId, title) {
+            const boxes = Array.from(document.querySelectorAll('.task-batch-cb[data-list-id="' + listId + '"]'));
+            const selected = boxes.filter(box => box.checked).map(box => box.value);
+            document.getElementById('task-batch-title').textContent = '☑️ ' + (title || 'Завершение задач');
+            document.getElementById('task-batch-list-id').value = listId;
+            document.getElementById('task-batch-done-ids').value = selected.join(',');
+            const splitWrap = document.getElementById('task-batch-split-wrap');
+            splitWrap.style.display = Number(listId) > 0 ? 'flex' : 'none';
+            splitWrap.querySelector('input').checked = false;
+            const dateList = document.getElementById('task-batch-date-list');
+            dateList.replaceChildren();
+            boxes.filter(box => !box.checked).forEach(box => {
+                const row = document.createElement('label');
+                row.style.cssText = 'display:block;font-size:13px;margin:8px 0;';
+                const titleNode = document.createElement('span');
+                const taskRow = box.closest('.row');
+                const titleText = taskRow ? taskRow.querySelector('div[style*="flex: 1"]')?.textContent.trim() : 'Задача';
+                titleNode.textContent = titleText || 'Задача';
+                const dateInput = document.createElement('input');
+                dateInput.type = 'date';
+                dateInput.name = 'date_' + box.value;
+                dateInput.required = true;
+                dateInput.style.marginTop = '4px';
+                row.append(titleNode, dateInput);
+                dateList.append(row);
+            });
+            document.getElementById('task-batch-action').value = boxes.some(box => !box.checked) ? 'move_one' : 'delete';
+            document.getElementById('task-batch-common-date').value = '';
+            updateTaskBatchAction();
+            openSheet('sheet-task-complete');
+        }
+        function updateTaskBatchAction() {
+            const action = document.getElementById('task-batch-action').value;
+            const commonWrap = document.getElementById('task-batch-common-date-wrap');
+            const commonDate = document.getElementById('task-batch-common-date');
+            const eachWrap = document.getElementById('task-batch-date-list');
+            commonWrap.style.display = action === 'move_one' ? 'block' : 'none';
+            commonDate.required = action === 'move_one';
+            eachWrap.style.display = action === 'move_each' ? 'block' : 'none';
+            eachWrap.querySelectorAll('input[type="date"]').forEach(input => input.required = action === 'move_each');
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (new URLSearchParams(window.location.search).get('close_month') === '1') {
+                openSheet('sheet-close-month');
+            }
+        });
+
         function showTab(tabId, btnEl) {
+            activeTabName = tabId;
             document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
             const target = document.getElementById(tabId);
             if (target) target.classList.add('active');
@@ -908,6 +1008,10 @@ padding: 12px;
             } else {
                 const navBtn = document.getElementById('nav-' + tabId);
                 if (navBtn) navBtn.classList.add('active');
+                else {
+                    const moreTabs = ['budget', 'auto', 'english', 'health', 'storage', 'settings'];
+                    if (moreTabs.includes(tabId)) document.getElementById('nav-more')?.classList.add('active');
+                }
             }
             window.scrollTo({ top: 0, behavior: 'instant' });
             try { history.replaceState(null, '', '/?tab=' + tabId); } catch (e) { }}
@@ -931,6 +1035,17 @@ padding: 12px;
             document.getElementById('tx-type-input').value = type;
             document.getElementById('tx-modal-title').innerText = type === 'income' ? '📈 Добавить доход' : '📉 Добавить расход';
             document.getElementById('tx-submit-btn').style.background = type === 'income' ? '#16a34a' : '#ef4444';
+            const salaryWrap = document.getElementById('tx-salary-wrap');
+            const salaryCheckbox = salaryWrap ? salaryWrap.querySelector('input[name="is_salary_contribution"]') : null;
+            const personalCheckbox = document.querySelector('#sheet-tx input[name="is_personal"]');
+            const syncSalaryVisibility = () => {
+                const showSalaryMarker = type === 'income' && !(personalCheckbox && personalCheckbox.checked);
+                if (salaryWrap) salaryWrap.style.display = showSalaryMarker ? 'flex' : 'none';
+                if (!showSalaryMarker && salaryCheckbox) salaryCheckbox.checked = false;
+            };
+            if (personalCheckbox) personalCheckbox.onchange = syncSalaryVisibility;
+            if (salaryCheckbox) salaryCheckbox.checked = false;
+            syncSalaryVisibility();
             const chipsContainer = document.getElementById('tx-chips');
             chipsContainer.innerHTML = '';
             const filtered = allCategories.filter(c => c.type === type);
@@ -978,6 +1093,45 @@ padding: 12px;
         let editingMsgId = 0;
         let ctxTargetMsgId = 0;
         let longPressTimer = null;
+
+        let msgSwipeStartX = 0;
+        let msgSwipeStartY = 0;
+        function startMsgSwipe(e, el) {
+            msgSwipeStartX = e.touches[0].clientX;
+            msgSwipeStartY = e.touches[0].clientY;
+            el.dataset.swipeStart = '1';
+        }
+        function moveMsgSwipe(e, el) {
+            if (!el.dataset.swipeStart) return;
+            const dx = e.touches[0].clientX - msgSwipeStartX;
+            const dy = e.touches[0].clientY - msgSwipeStartY;
+            if (Math.abs(dx) > 10 || Math.abs(dy) > 10) cancelMsgLongPress();
+            if (dx < -25 && Math.abs(dx) > Math.abs(dy)) {
+                el.style.transform = 'translateX(-70px)';
+                if (!el.querySelector('.msg-swipe-delete')) {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'msg-swipe-delete';
+                    btn.textContent = 'Удалить';
+                    btn.onclick = (ev) => {
+                        ev.stopPropagation();
+                        const rowId = el.id.replace('msg-row-', '');
+                        const voice = Boolean(el.querySelector('audio'));
+                        const mine = el.classList.contains('msg-out');
+                        openMsgContext(null, Number(rowId), mine, voice);
+                    };
+                    el.appendChild(btn);
+                }
+            }
+        }
+        function endMsgSwipe(e, el, msgId, isMe, isVoice) {
+            delete el.dataset.swipeStart;
+            const dx = e.changedTouches[0].clientX - msgSwipeStartX;
+            if (dx >= -25) {
+                el.style.transform = '';
+                el.querySelector('.msg-swipe-delete')?.remove();
+            }
+        }
 
         function startMsgLongPress(e, msgId, isMe, isVoice) {
             longPressTimer = setTimeout(() => openMsgContext(e, msgId, isMe, isVoice), 500);
@@ -1060,7 +1214,10 @@ padding: 12px;
                 const data = await res.json();
                 const tempEl = document.getElementById('msg-row-' + tempId);
                 if (tempEl) tempEl.remove();
-                if (data.status === 'ok') appendIncomingBubble(data.message);
+                if (data.status === 'ok') {
+                    appendIncomingBubble(data.message);
+                    if (data.ai_message) appendIncomingBubble(data.ai_message);
+                }
             } catch (err) {
                 const tempEl = document.getElementById('msg-row-' + tempId);
                 if (tempEl) {
@@ -1077,12 +1234,35 @@ padding: 12px;
             const div = document.createElement('div');
             div.id = 'msg-row-' + m.id;
             div.className = 'msg-bubble ' + (isMe ? 'msg-out' : 'msg-in');
-            let bodyHtml = m.audio_path
-                ? `<audio controls src="${m.audio_path}" style="height:34px;max-width:200px;"></audio>`
-                : `<div id="msg-text-${m.id}" style="white-space:pre-line;">${m.text}</div>`;
-            let senderHtml = (!isMe && m.sender) ? `<div style="font-size:11px;font-weight:700;color:#2563eb;margin-bottom:2px;">${m.sender}</div>` : '';
-            let tick = isMe ? (m.status === 'sending' ? '🕒' : '✓') : '';
-            div.innerHTML = `${senderHtml}${bodyHtml}<div class="msg-meta"><span id="msg-edited-${m.id}"></span><span>${m.time || ''}</span><span>${tick}</span></div>`;
+            if (!isMe && m.sender) {
+                const sender = document.createElement('div');
+                sender.style.cssText = 'font-size:11px;font-weight:700;color:#2563eb;margin-bottom:2px;';
+                sender.textContent = m.sender;
+                div.appendChild(sender);
+            }
+            if (m.audio_path && typeof m.audio_path === 'string' && m.audio_path.startsWith('/media/voice/')) {
+                const audio = document.createElement('audio');
+                audio.controls = true;
+                audio.src = m.audio_path;
+                audio.style.cssText = 'height:34px;max-width:200px;';
+                div.appendChild(audio);
+            } else {
+                const messageText = document.createElement('div');
+                messageText.id = 'msg-text-' + m.id;
+                messageText.style.whiteSpace = 'pre-line';
+                messageText.textContent = m.text || '';
+                div.appendChild(messageText);
+            }
+            const meta = document.createElement('div');
+            meta.className = 'msg-meta';
+            const edited = document.createElement('span');
+            edited.id = 'msg-edited-' + m.id;
+            const time = document.createElement('span');
+            time.textContent = m.time || '';
+            const tick = document.createElement('span');
+            tick.textContent = isMe ? (m.status === 'sending' ? '🕒' : '✓') : '';
+            meta.append(edited, time, tick);
+            div.appendChild(meta);
             box.appendChild(div);
             scrollChatBottom();
         }
@@ -1319,7 +1499,9 @@ padding: 12px;
             [...sample].sort(() => Math.random() - 0.5).forEach(w => {
                 const btn = document.createElement('button');
                 btn.type = 'button'; btn.className = 'secondary'; btn.style.cssText = 'height:auto;padding:10px 6px;font-size:13px;';
-                btn.innerHTML = (modeType === 2) ? `<b>${w.ruTr || w.tr}</b>` : `<b>${w.word}</b>`;
+                const label = document.createElement('b');
+                label.textContent = (modeType === 2) ? (w.ruTr || w.tr) : w.word;
+                btn.appendChild(label);
                 btn.onclick = () => { document.querySelectorAll('#match-left button').forEach(b => b.style.border = 'none'); btn.style.border = '2px solid #4f46e5'; matchSelectedLeft = { id: w.id, btn: btn }; };
                 leftCol.appendChild(btn);
             });
@@ -1404,8 +1586,30 @@ padding: 12px;
                 const sameLvlBlocks = engWords.filter(w => w.level === currentUnlockedLevel && w.block > currentUnlockedBlock);
                 let nextLvl = currentUnlockedLevel, nextBlk = currentUnlockedBlock + 1;
                 if (!sameLvlBlocks.length) { const idx = levelOrder.indexOf(currentUnlockedLevel); if (idx >= 0 && idx + 1 < levelOrder.length) { nextLvl = levelOrder[idx + 1]; nextBlk = 1; }}
-                optBox.innerHTML = `<form action="/english/unlock_next" method="post"><input type="hidden" name="next_level" value="${nextLvl}"><input type="hidden" name="next_block" value="${nextBlk}"><button type="submit" class="success">🎉 Открыть ${nextLvl} (Блок ${nextBlk})</button></form>`;
-            } else { optBox.innerHTML = `<button type="button" onclick="location.href='/?tab=english'">Завершить</button>`; }}
+                const form = document.createElement('form');
+                form.action = '/english/unlock_next';
+                form.method = 'post';
+                const levelInput = document.createElement('input');
+                levelInput.type = 'hidden';
+                levelInput.name = 'next_level';
+                levelInput.value = nextLvl;
+                const blockInput = document.createElement('input');
+                blockInput.type = 'hidden';
+                blockInput.name = 'next_block';
+                blockInput.value = String(nextBlk);
+                const submit = document.createElement('button');
+                submit.type = 'submit';
+                submit.className = 'success';
+                submit.textContent = `🎉 Открыть ${nextLvl} (Блок ${nextBlk})`;
+                form.append(levelInput, blockInput, submit);
+                optBox.appendChild(form);
+            } else {
+                const finish = document.createElement('button');
+                finish.type = 'button';
+                finish.textContent = 'Завершить';
+                finish.addEventListener('click', () => { location.href = '/?tab=english'; });
+                optBox.appendChild(finish);
+            }}
         // --- SERVICE WORKER И МГНОВЕННАЯ СИНХРОНИЗАЦИЯ (POLLING 3.5 СЕК) ---
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('/static/sw.js').catch(() => { });
@@ -1434,10 +1638,31 @@ padding: 12px;
             document.getElementById('ft-title').innerText = type === 'food' ? '🍏 Фонд «Продукты»' : '🧸 Фонд «Быт / Дети»';
             openSheet('sheet-fund-topup');
         }
+        function openEditMandatory(id, title, amount) {
+            document.getElementById('emp-form').action = '/mandatory/edit/' + id;
+            document.getElementById('emp-title').value = title || '';
+            document.getElementById('emp-amt').value = amount ?? 0;
+            openSheet('sheet-edit-mandatory');
+        }
+
+        function getSelectedShoppingIds() {
+            return Array.from(document.querySelectorAll('.shop-item-cb:checked')).map(el => el.value);
+        }
+        function submitSelectedShoppingDelete() {
+            const ids = getSelectedShoppingIds();
+            if (!ids.length) { alert('Сначала отметьте товары для удаления.'); return; }
+            if (!confirm('Удалить выбранные товары из списка?')) return;
+            document.getElementById('shopping-delete-ids').value = ids.join(',');
+            document.getElementById('shopping-bulk-delete').submit();
+        }
+
         function openCloseReceiptModal() {
+            const ids = getSelectedShoppingIds();
+            if (!ids.length) { alert('Отметьте товары, которые хотите включить в чек.'); return; }
+            document.getElementById('cr-selected-item-ids').value = ids.join(',');
             let sumKnown = 0;
-            Object.values(allShopItems).forEach(it => { if (it.actualPrice > 0) sumKnown += it.actualPrice; });
-            if (sumKnown > 0) document.getElementById('cr-total-input').value = sumKnown;
+            ids.forEach(id => { const it = allShopItems[id]; if (it && it.actualPrice > 0) sumKnown += it.actualPrice; });
+            document.getElementById('cr-total-input').value = sumKnown > 0 ? sumKnown : '';
             openSheet('sheet-close-receipt');
         }
         function switchRecipeSubTab(mode) {
@@ -1463,7 +1688,17 @@ padding: 12px;
             document.getElementById('mc-day').value = dayIdx;
             document.getElementById('mc-meal').value = mealType;
             document.getElementById('mc-title').innerText = '🗓 ' + title;
-            document.getElementById('mc-custom').value = currentVal || '';
+            const recipeSelect = document.getElementById('mc-rec-select');
+            recipeSelect.value = '0';
+            const matchedRecipe = Array.from(recipeSelect.options).find(opt =>
+                opt.value !== '0' && currentVal && opt.text.startsWith(currentVal + ' (')
+            );
+            if (matchedRecipe) {
+                recipeSelect.value = matchedRecipe.value;
+                document.getElementById('mc-custom').value = '';
+            } else {
+                document.getElementById('mc-custom').value = currentVal || '';
+            }
             openSheet('sheet-meal-cell');
         }
 
@@ -1577,14 +1812,26 @@ padding: 12px;
                 grp.open = Boolean(query && found > 0);
             });
         }
+        function openAddMed() {
+            const f = document.querySelector('#sheet-add-med form');
+            f.action = '/health/med/add';
+            f.reset();
+            openSheet('sheet-add-med');
+        }
         function openEditMed(id, name, cat, exp, note) {
             const f = document.querySelector('#sheet-add-med form');
             f.action = '/health/med/edit/' + id;
             f.name.value = name;
             f.category.value = cat;
-            f.expiry_date.value = exp;
+            f.expiry_date.value = exp.includes('-') ? exp.slice(5, 7) + '.' + exp.slice(0, 4) : exp;
             f.quantity_note.value = note;
             openSheet('sheet-add-med');
+        }
+        function openAddVisit() {
+            const f = document.querySelector('#sheet-add-visit form');
+            f.action = '/health/visit/add';
+            f.reset();
+            openSheet('sheet-add-visit');
         }
         function openEditVisit(id, patient, spec, place, dt, notes) {
             const f = document.querySelector('#sheet-add-visit form');

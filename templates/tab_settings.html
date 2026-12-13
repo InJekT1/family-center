@@ -39,6 +39,8 @@
     <div class="card">
         <h3>🎨 Тема оформления и Личные данные</h3>
         <form action="/profile/update" method="post">
+            <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">Имя в семейном приложении</label>
+            <input type="text" name="display_name" value="{{ user.display_name or '' }}" maxlength="60" placeholder="Ваше имя">
             <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">Тема приложения и чата:</div>
             <select name="theme">
                 <option value="light" {% if user.theme == 'light' %}selected{% endif %}>☀️ Классический светлый</option>
@@ -51,13 +53,29 @@
                 <option value="peach" {% if user.theme == 'peach' %}selected{% endif %}>🍑 Нежный персик</option>
             </select>
 
-            <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">Выберите дату рождения (для чекапов):</div>
-            <input type="date" name="birth_date" value="{{ user.birth_date or '' }}">
-            <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">Пол:</div>
-            <select name="gender">
-                <option value="M" {% if user.gender == 'M' %}selected{% endif %}>Мужской</option>
-                <option value="F" {% if user.gender == 'F' %}selected{% endif %}>Женский</option>
-            </select>
+            <div style="display:grid;grid-template-columns:1fr;gap:6px;margin:10px 0;">
+                <label style="display:block;font-size:12px;color:var(--muted);">Дата рождения (для чекапов)
+                    <input type="date" name="birth_date" value="{{ user.birth_date or '' }}" style="display:block;width:100%;margin-top:4px;">
+                </label>
+                <label style="display:block;font-size:12px;color:var(--muted);">Пол
+                    <select name="gender" style="display:block;width:100%;margin-top:4px;">
+                        <option value="M" {% if user.gender == 'M' %}selected{% endif %}>Мужской</option>
+                        <option value="F" {% if user.gender == 'F' %}selected{% endif %}>Женский</option>
+                    </select>
+                </label>
+            </div>
+            <div style="margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:12px;">
+                <label style="display:block;font-size:12px;font-weight:600;">📅 Мой день зарплаты / регулярного взноса</label>
+                <select name="salary_day" style="margin-top:5px;">
+                    <option value="" {% if user.salary_day is none %}selected{% endif %}>Не указывать</option>
+                    {% for day in range(1, 32) %}
+                    <option value="{{ day }}" {% if user.salary_day == day %}selected{% endif %}>{{ day }}-е число</option>
+                    {% endfor %}
+                </select>
+                <div style="font-size:11px;color:var(--muted);margin-top:5px;">
+                    У каждого члена семьи своя дата. Семейный бюджет остаётся общим. Автозакрытие дождётся отмеченного зарплатного/авансового взноса от всех участников, у которых указана дата.
+                </div>
+            </div>
             <label class="switch-row">
                 <span>⚡ Показывать быстрые статусы на экране «Сегодня»</span>
                 <input type="checkbox" name="show_statuses" {% if user.show_statuses != False %}checked{% endif %}>
@@ -82,11 +100,25 @@
                 <button type="submit" name="mute_minutes" value="60" class="secondary small">60 мин</button>
                 <button type="submit" name="mute_minutes" value="-1" class="secondary small">Снять тишину</button>
             </div>
-            <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">Или выберите время (ЧЧ:ММ), до которого заглушить:</div>
+            <div style="font-size:12px;color:var(--muted);margin:10px 0 4px;">Или задайте собственную длительность:</div>
+            <div class="row" style="gap:8px;">
+                <label style="flex:1;font-size:12px;">Часы
+                    <select name="mute_hours" style="margin-top:4px;">
+                        {% for h in range(0,25) %}<option value="{{ h }}">{{ h }} ч</option>{% endfor %}
+                    </select>
+                </label>
+                <label style="flex:1;font-size:12px;">Минуты
+                    <select name="mute_extra_minutes" style="margin-top:4px;">
+                        {% for m in range(0,60,5) %}<option value="{{ m }}">{{ m }} мин</option>{% endfor %}
+                    </select>
+                </label>
+            </div>
+            <div style="font-size:12px;color:var(--muted);margin:8px 0 4px;">Или до определённого времени:</div>
             <div class="row">
                 <input type="time" name="mute_time" style="margin: 0; flex: 1;">
                 <button type="submit" class="small" style="height: 46px;">Задать</button>
             </div>
+            <button type="submit" class="secondary" style="margin-top:8px;">Сохранить настройки уведомлений</button>
         </form>
     </div>
 

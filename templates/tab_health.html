@@ -37,7 +37,7 @@
             <summary style="cursor: pointer; list-style: none;">
                 <div class="row">
                     <h3 style="margin: 0;">🩺 Запись к врачу ({{ upcoming_visits | length }}) ▾</h3>
-                    <button type="button" class="small" onclick="event.preventDefault(); openSheet('sheet-add-visit');">+ Записаться</button>
+                    <button type="button" class="small" onclick="event.preventDefault(); openAddVisit();">+ Записаться</button>
                 </div>
             </summary>
             <div style="margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px;">
@@ -65,10 +65,34 @@
         </details>
     </div>
 
+    {% if completed_visits %}
+    <div class="card">
+        <details>
+            <summary style="cursor:pointer;font-weight:700;">📂 Архив приёмов ({{ completed_visits | length }})</summary>
+            <div style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px;">
+                {% for v in completed_visits %}
+                <div style="padding:10px 0;border-bottom:1px solid var(--border);">
+                    <div style="font-weight:700;">{{ v.patient_name }} — {{ v.specialty }}</div>
+                    <div style="font-size:12px;color:var(--muted);">📅 {{ v.visit_at | date_ru }} в {{ v.visit_at[11:16] }}{% if v.clinic_place %} · {{ v.clinic_place }}{% endif %}</div>
+                    {% if v.notes %}<div style="font-size:12px;color:var(--muted);">📝 {{ v.notes }}</div>{% endif %}
+                    {% if v.doctor_recommendations %}<div style="font-size:12px;margin-top:4px;">Назначения: {{ v.doctor_recommendations }}</div>{% endif %}
+                    <div class="row" style="justify-content:flex-start;gap:6px;margin-top:7px;">
+                        <button type="button" class="secondary small" onclick="openEditVisit({{ v.id }}, {{ v.patient_name | tojson }}, {{ v.specialty | tojson }}, {{ (v.clinic_place or '') | tojson }}, {{ v.visit_at | tojson }}, {{ (v.notes or '') | tojson }})">✏️</button>
+                        <form action="/health/visit/delete/{{ v.id }}" method="post" style="margin:0;" onsubmit="return confirm('Удалить запись из архива?');">
+                            <button type="submit" class="danger-soft small">🗑</button>
+                        </form>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </details>
+    </div>
+    {% endif %}
+
     <div class="card">
         <div class="row" style="margin-bottom: 10px;">
             <h3 style="margin: 0;">🧰 Домашняя аптечка ({{ medicine_items | length }})</h3>
-            <button type="button" class="small" onclick="openSheet('sheet-add-med')">+ Лекарство</button>
+            <button type="button" class="small" onclick="openAddMed()">+ Лекарство</button>
         </div>
         <input type="text" id="med-search-input" oninput="searchMedicinesLive(this.value)" placeholder="🔍 Поиск лекарства без открытия категорий..." style="height: 40px; font-size: 13px; margin-bottom: 10px;">
         {% for cat_name, cat_list in medicine_items | groupby('obj.category') %}

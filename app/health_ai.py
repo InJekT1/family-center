@@ -1,8 +1,7 @@
 import os
 import json
 import uuid
-import ssl
-import urllib.request
+import httpx
 from datetime import datetime, date
 
 def get_recommended_checkups(members: list, completed_codes: set, today: date) -> list:
@@ -12,8 +11,10 @@ def get_recommended_checkups(members: list, completed_codes: set, today: date) -
             continue
         try:
             bdate = datetime.strptime(m.birth_date[:10], "%Y-%m-%d").date()
-            age_years = (today - bdate).days // 365
-            age_months = (today - bdate).days // 30
+            age_years = today.year - bdate.year - ((today.month, today.day) < (bdate.month, bdate.day))
+            age_months = (today.year - bdate.year) * 12 + today.month - bdate.month
+            if today.day < bdate.day:
+                age_months -= 1
         except Exception:
             continue
 
@@ -68,51 +69,39 @@ async def ask_gigachat(prompt: str) -> str:
             "• Отправляйте сюда списки покупок и пересылайте их супругу.\n"
             "• Чтобы включить генеративные ответы нейросети GigaChat от Сбера, добавьте ключ в переменную GIGACHAT_AUTH_KEY."
         )
+    timeout = httpx.Timeout(25.0, connect=10.0)
     try:
-        ctx = ssl._create_unverified_context()
-        oauth_host = "ngw.devices.sberbank.ru:9443"
-        api_host = "gigachat.devices.sberbank.ru"
-        
-        req_tok = urllib.request.Request(
-            f"https://{oauth_host}/api/v2/oauth",
-            data=b"scope=GIGACHAT_API_PERS",
-            headers={
-                "Content-Type": "application/x-www-form-urlencoded",
-                "Accept": "application/json",
-                "RqUID": str(uuid.uuid4()),
-                "Authorization": f"Basic {auth_key}"
-            }
-        )
-        with urllib.request.urlopen(req_tok, context=ctx, timeout=15) as r1:
-            raw_tok = r1.read().decode("utf-8", errors="ignore")
-            access_token = json.loads(raw_tok).get("access_token")
-        if not access_token:
-            return f"⚠️ Не удалось получить токен GigaChat. Ответ: {raw_tok[:120]}"
-
-        body = json.dumps({
-            "model": "GigaChat",
-            "messages": [
-                {"role": "system", "content": "Ты полезный семейный ИИ-помощник. Отвечай кратко, по делу и на русском языке."},
-                {"role": "user", "content": prompt}
-            ]
-        }).encode("utf-8")
-        req_chat = urllib.request.Request(
-            f"https://{api_host}/api/v1/chat/completions",
-            data=body,
-            headers={
-                "Content-Type": "application/json",
-                "Accept": "application/json",
-                "Authorization": f"Bearer {access_token}"
-            }
-        )
-        with urllib.request.urlopen(req_chat, context=ctx, timeout=25) as r2:
-            raw_chat = r2.read().decode("utf-8", errors="ignore")
-            choices = json.loads(raw_chat).get("choices", [])
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            token_response = await client.post(
+                "https://ngw.devices.sberbank.ru:9443/api/v2/oauth",
+                data={"scope": "GIGACHAT_API_PERS"},
+                headers={
+                    "Accept": "application/json",
+                    "RqUID": str(uuid.uuid4()),
+                    "Authorization": f"Basic {auth_key}",
+                },
+            )
+            token_response.raise_for_status()
+            access_token = token_response.json().get("access_token")
+            if not access_token:
+                return "⚠️ Не удалось получить токен GigaChat."
+            chat_response = await client.post(
+                "https://gigachat.devices.sberbank.ru/api/v1/chat/completions",
+                json={
+                    "model": "GigaChat",
+                    "messages": [
+                        {"role": "system", "content": "Ты полезный семейный ИИ-помощник. Отвечай кратко, по делу и на русском языке."},
+                        {"role": "user", "content": prompt},
+                    ],
+                },
+                headers={"Accept": "application/json", "Authorization": f"Bearer {access_token}"},
+            )
+            chat_response.raise_for_status()
+            choices = chat_response.json().get("choices", [])
             if choices:
                 return choices[0]["message"]["content"]
-    except urllib.error.HTTPError as he:
-        err_body = he.read().decode("utf-8", errors="ignore")
-        return f"⚠️ Ошибка GigaChat ({he.code}): {err_body[:150]}"
-    except Exception as e:
-        return f"⚠️ Ошибка связи с GigaChat: {e}"
+    except httpx.HTTPStatusError as exc:
+        return f"⚠️ Ошибка GigaChat ({exc.response.status_code}): {exc.response.text[:150]}"
+    except Exception as exc:
+        return f"⚠️ Ошибка связи с GigaChat: {str(exc)[:150]}"
     return "🤖 Помощник на связи!"

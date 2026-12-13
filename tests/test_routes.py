@@ -1,0 +1,2026 @@
+import os
+import tempfile
+import unittest
+from datetime import datetime
+from pathlib import Path
+
+os.environ.setdefault("SESSION_SECRET", "route-test-session-secret")
+os.environ.setdefault("VOICE_UPLOAD_DIR", "/tmp/family-center-route-test-voice")
+
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+from starlette.testclient import TestClient
+
+from app import database, models
+from app.main import app, make_session_cookie
+import app.main as main_module
+
+
+class RouteAuthorizationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.engine = create_engine(
+            "sqlite://",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
+        cls.TestSessionLocal = sessionmaker(
+            autocommit=False, autoflush=False, bind=cls.engine
+        )
+        cls.original_session_local = database.SessionLocal
+        database.SessionLocal = cls.TestSessionLocal
+        app.dependency_overrides[database.get_db] = cls.override_get_db
+        cls.client = TestClient(app)
+
+    @classmethod
+    def tearDownClass(cls):
+        app.dependency_overrides.pop(database.get_db, None)
+        database.SessionLocal = cls.original_session_local
+        cls.engine.dispose()
+
+    @classmethod
+    def override_get_db(cls):
+        db = cls.TestSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    def setUp(self):
+        models.Base.metadata.drop_all(bind=self.engine)
+        models.Base.metadata.create_all(bind=self.engine)
+        with self.TestSessionLocal() as db:
+            family_a = models.Family(name="Family A", invite_code="family-a")
+            family_b = models.Family(name="Family B", invite_code="family-b")
+            db.add_all([family_a, family_b])
+            db.flush()
+            self.family_a_id = family_a.id
+            self.family_b_id = family_b.id
+
+            self.user_a = models.User(
+                username="user-a", display_name="User A",
+                hashed_password="unused", family_id=family_a.id,
+                show_chat=True, show_health=True,
+            )
+            self.user_b = models.User(
+                username="user-b", display_name="User B",
+                hashed_password="unused", family_id=family_a.id,
+                show_chat=True, show_health=True,
+            )
+            self.user_foreign = models.User(
+                username="user-foreign", display_name="Foreign User",
+                hashed_password="unused", family_id=family_b.id,
+                show_chat=True, show_health=True,
+            )
+            db.add_all([self.user_a, self.user_b, self.user_foreign])
+            db.flush()
+            self.user_a_id = self.user_a.id
+            self.user_b_id = self.user_b.id
+            self.user_foreign_id = self.user_foreign.id
+            db.commit()
+
+        self.client.cookies.clear()
+        self.client.cookies.set("user_id", make_session_cookie(self.user_a_id))
+
+    def test_chat_send_rejects_room_from_another_family(self):
+        with self.TestSessionLocal() as db:
+            room = models.ChatRoom(
+                family_id=self.family_b_id, title="Foreign room",
+                chat_type="group", member_ids="",
+            )
+            db.add(room)
+            db.commit()
+            room_id = room.id
+
+        response = self.client.post(
+            "/api/chat/send",
+            data={"room_id": room_id, "text": "Should not be delivered"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json().get("status"), "error")
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.ChatMessage).count(), 0)
+
+    def test_chat_send_allows_family_wide_group_with_empty_members(self):
+        with self.TestSessionLocal() as db:
+            room = models.ChatRoom(
+                family_id=self.family_a_id, title="Family room",
+                chat_type="group", member_ids="",
+            )
+            db.add(room)
+            db.commit()
+            room_id = room.id
+
+        response = self.client.post(
+            "/api/chat/send",
+            data={"room_id": room_id, "text": "Hello family"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json().get("status"), "ok")
+        with self.TestSessionLocal() as db:
+            message = db.query(models.ChatMessage).one()
+            self.assertEqual(message.family_id, self.family_a_id)
+            self.assertEqual(message.sender_id, self.user_a_id)
+            self.assertEqual(message.text, "Hello family")
+
+    def test_voice_send_accepts_family_wide_group_and_stores_private_file(self):
+        with tempfile.TemporaryDirectory() as upload_dir:
+            original_upload_dir = main_module.VOICE_UPLOAD_DIR
+            main_module.VOICE_UPLOAD_DIR = upload_dir
+            try:
+                with self.TestSessionLocal() as db:
+                    room = models.ChatRoom(
+                        family_id=self.family_a_id, title="Family room",
+                        chat_type="group", member_ids="",
+                    )
+                    db.add(room)
+                    db.commit()
+                    room_id = room.id
+
+                response = self.client.post(
+                    "/api/chat/voice",
+                    data={"room_id": str(room_id), "duration": "3", "waveform": "[1,2]"},
+                    files={"audio": ("voice.webm", b"test-audio", "audio/webm")},
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json().get("status"), "ok")
+                with self.TestSessionLocal() as db:
+                    message = db.query(models.ChatMessage).one()
+                    self.assertTrue(message.audio_path.startswith("/media/voice/"))
+                    filename = Path(message.audio_path).name
+                    self.assertTrue((Path(upload_dir) / filename).is_file())
+            finally:
+                main_module.VOICE_UPLOAD_DIR = original_upload_dir
+
+
+    def test_chat_send_rejects_non_member_of_direct_room(self):
+        with self.TestSessionLocal() as db:
+            room = models.ChatRoom(
+                family_id=self.family_a_id, title="Private room",
+                chat_type="direct", member_ids=str(self.user_b_id),
+            )
+            db.add(room)
+            db.commit()
+            room_id = room.id
+
+        response = self.client.post(
+            "/api/chat/send",
+            data={"room_id": room_id, "text": "Should not be delivered"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json().get("status"), "error")
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.ChatMessage).count(), 0)
+
+    def test_private_voice_file_is_visible_only_to_room_member(self):
+        with tempfile.TemporaryDirectory() as upload_dir:
+            original_upload_dir = main_module.VOICE_UPLOAD_DIR
+            main_module.VOICE_UPLOAD_DIR = upload_dir
+            try:
+                filename = f"voice_{self.family_a_id}_abcdef123456.webm"
+                (Path(upload_dir) / filename).write_bytes(b"private-audio")
+                with self.TestSessionLocal() as db:
+                    room = models.ChatRoom(
+                        family_id=self.family_a_id, title="Private room",
+                        chat_type="direct", member_ids=str(self.user_b_id),
+                    )
+                    db.add(room)
+                    db.flush()
+                    db.add(models.ChatMessage(
+                        room_id=room.id, family_id=self.family_a_id,
+                        sender_id=self.user_b_id, sender_name="User B",
+                        text="Voice", audio_path=f"/media/voice/{filename}",
+                    ))
+                    db.commit()
+
+                denied = self.client.get(f"/media/voice/{filename}")
+                self.assertEqual(denied.status_code, 404)
+
+                self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+                allowed = self.client.get(f"/media/voice/{filename}")
+                self.assertEqual(allowed.status_code, 200)
+                self.assertEqual(allowed.content, b"private-audio")
+            finally:
+                main_module.VOICE_UPLOAD_DIR = original_upload_dir
+
+    def test_checkup_cannot_be_completed_for_member_of_another_family(self):
+        response = self.client.post(
+            "/health/checkup/done",
+            data={"member_id": self.user_foreign_id, "checkup_code": "TEST-001"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.CheckupHistory).count(), 0)
+
+    def test_checkup_can_be_completed_for_member_of_same_family(self):
+        response = self.client.post(
+            "/health/checkup/done",
+            data={"member_id": self.user_b_id, "checkup_code": "TEST-002"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            record = db.query(models.CheckupHistory).one()
+            self.assertEqual(record.family_id, self.family_a_id)
+            self.assertEqual(record.member_id, self.user_b_id)
+            self.assertEqual(record.checkup_code, "TEST-002")
+
+    def test_voice_send_rejects_non_member_of_direct_room_without_writing_file(self):
+        with tempfile.TemporaryDirectory() as upload_dir:
+            original_upload_dir = main_module.VOICE_UPLOAD_DIR
+            main_module.VOICE_UPLOAD_DIR = upload_dir
+            try:
+                with self.TestSessionLocal() as db:
+                    room = models.ChatRoom(
+                        family_id=self.family_a_id, title="Private room",
+                        chat_type="direct", member_ids=str(self.user_b_id),
+                    )
+                    db.add(room)
+                    db.commit()
+                    room_id = room.id
+
+                response = self.client.post(
+                    "/api/chat/voice",
+                    data={"room_id": str(room_id), "duration": "2", "waveform": "[]"},
+                    files={"audio": ("voice.webm", b"private-audio", "audio/webm")},
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json().get("status"), "error")
+                self.assertEqual(list(Path(upload_dir).iterdir()), [])
+                with self.TestSessionLocal() as db:
+                    self.assertEqual(db.query(models.ChatMessage).count(), 0)
+            finally:
+                main_module.VOICE_UPLOAD_DIR = original_upload_dir
+
+    def test_voice_send_rejects_another_users_assistant_room(self):
+        with tempfile.TemporaryDirectory() as upload_dir:
+            original_upload_dir = main_module.VOICE_UPLOAD_DIR
+            main_module.VOICE_UPLOAD_DIR = upload_dir
+            try:
+                with self.TestSessionLocal() as db:
+                    room = models.ChatRoom(
+                        family_id=self.family_a_id, title="Assistant",
+                        chat_type="assistant", owner_id=self.user_b_id,
+                    )
+                    db.add(room)
+                    db.commit()
+                    room_id = room.id
+
+                response = self.client.post(
+                    "/api/chat/voice",
+                    data={"room_id": str(room_id), "duration": "2", "waveform": "[]"},
+                    files={"audio": ("voice.webm", b"private-audio", "audio/webm")},
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json().get("status"), "error")
+                self.assertEqual(list(Path(upload_dir).iterdir()), [])
+                with self.TestSessionLocal() as db:
+                    self.assertEqual(db.query(models.ChatMessage).count(), 0)
+            finally:
+                main_module.VOICE_UPLOAD_DIR = original_upload_dir
+
+    def test_checkup_is_blocked_when_health_module_is_disabled(self):
+        with self.TestSessionLocal() as db:
+            actor = db.query(models.User).filter(models.User.id == self.user_a_id).one()
+            actor.show_health = False
+            db.commit()
+
+        response = self.client.post(
+            "/health/checkup/done",
+            data={"member_id": self.user_b_id, "checkup_code": "TEST-003"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("err=", response.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.CheckupHistory).count(), 0)
+
+    def test_user_cannot_pay_mandatory_payment_from_another_family(self):
+        with self.TestSessionLocal() as db:
+            payment = models.MandatoryPayment(
+                family_id=self.family_b_id,
+                owner_id=self.user_foreign_id,
+                title="Foreign family bill",
+                default_amount=125.0,
+                remember_amount=True,
+                is_paid_this_month=False,
+                is_shared=True,
+            )
+            db.add(payment)
+            db.commit()
+            payment_id = payment.id
+
+        response = self.client.post(
+            f"/mandatory/pay/{payment_id}",
+            data={"actual_amount": "125"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            payment = db.query(models.MandatoryPayment).filter(
+                models.MandatoryPayment.id == payment_id
+            ).one()
+            self.assertFalse(payment.is_paid_this_month)
+            self.assertEqual(payment.default_amount, 125.0)
+            self.assertEqual(db.query(models.Transaction).count(), 0)
+
+
+
+    def test_car_settings_reject_non_finite_fuel_price(self):
+        with self.TestSessionLocal() as db:
+            db.add(models.CarProfile(
+                family_id=self.family_a_id, car_name="Existing car",
+                current_mileage=50000, planned_fuel_price=70.0,
+                fuel_budget_month=12000.0,
+            ))
+            db.commit()
+
+        response = self.client.post(
+            "/car/settings",
+            data={
+                "car_name": "Changed car", "current_mileage": "51000",
+                "last_oil_mileage": "48000", "oil_interval": "7500",
+                "work_days": "15", "work_dist_roundtrip": "75",
+                "weekend_days": "15", "weekend_dist_per_day": "20",
+                "avg_consumption": "10", "planned_fuel_price": "nan",
+                "buffer_percent": "10",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            car = db.query(models.CarProfile).filter_by(family_id=self.family_a_id).one()
+            self.assertEqual(car.car_name, "Existing car")
+            self.assertEqual(car.current_mileage, 50000)
+            self.assertEqual(car.planned_fuel_price, 70.0)
+            self.assertEqual(car.fuel_budget_month, 12000.0)
+
+    def test_car_maintenance_rejects_unknown_action_without_writing(self):
+        with self.TestSessionLocal() as db:
+            db.add(models.CarProfile(
+                family_id=self.family_a_id, current_mileage=10000,
+                maintenance_fund=500.0,
+            ))
+            db.commit()
+
+        response = self.client.post(
+            "/car/maintenance",
+            data={"action_type": "unexpected", "title": "Bad action",
+                  "amount": "100", "new_mileage": "11000"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            car = db.query(models.CarProfile).filter_by(family_id=self.family_a_id).one()
+            self.assertEqual(car.current_mileage, 10000)
+            self.assertEqual(car.maintenance_fund, 500.0)
+            self.assertEqual(db.query(models.CarLog).count(), 0)
+            self.assertEqual(db.query(models.Transaction).count(), 0)
+
+    def test_car_fuel_rejects_negative_amount(self):
+        with self.TestSessionLocal() as db:
+            db.add(models.CarProfile(
+                family_id=self.family_a_id, current_mileage=10000,
+                fuel_spent_month=200.0, maintenance_fund=500.0,
+            ))
+            db.commit()
+
+        response = self.client.post(
+            "/car/fuel",
+            data={"price_per_liter": "60", "amount": "-100", "new_mileage": "11000"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            car = db.query(models.CarProfile).filter_by(family_id=self.family_a_id).one()
+            self.assertEqual(car.fuel_spent_month, 200.0)
+            self.assertEqual(car.current_mileage, 10000)
+            self.assertEqual(db.query(models.CarLog).count(), 0)
+
+    def test_treatment_rejects_non_positive_interval(self):
+        response = self.client.post(
+            "/health/treatment/add",
+            data={"patient_name": "User A", "medicine_name": "Medicine",
+                  "dosage": "1 tablet", "interval_hours": "0"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.ActiveTreatmentCourse).count(), 0)
+
+
+
+
+
+    def test_receipt_does_not_delete_unpurchased_selected_items(self):
+        with self.TestSessionLocal() as db:
+            bought = models.ShoppingItem(
+                family_id=self.family_a_id, name="Bought item",
+                is_base_basket=False, is_bought=True, actual_price=100,
+            )
+            not_bought = models.ShoppingItem(
+                family_id=self.family_a_id, name="Not bought item",
+                is_base_basket=False, is_bought=False,
+            )
+            db.add_all([bought, not_bought])
+            db.commit()
+            bought_id, not_bought_id = bought.id, not_bought.id
+
+        response = self.client.post(
+            "/shopping/close_receipt",
+            data={"fund_type": "food", "receipt_total": "100",
+                  "selected_item_ids": f"{bought_id},{not_bought_id}"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            remaining = db.query(models.ShoppingItem).filter_by(
+                id=not_bought_id, family_id=self.family_a_id
+            ).one_or_none()
+            self.assertIsNotNone(remaining)
+            self.assertIsNone(db.query(models.ShoppingItem).filter_by(id=bought_id).one_or_none())
+            receipt = db.query(models.PurchaseReceipt).filter_by(family_id=self.family_a_id).one()
+            self.assertEqual(receipt.total_amount, 100)
+
+    def test_transaction_rejects_non_finite_amount(self):
+        response = self.client.post(
+            "/transaction/add",
+            data={"t_type": "expense", "category": "Food",
+                  "amount": "nan", "comment": "invalid"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.Transaction).filter_by(family_id=self.family_a_id).count(),
+                0,
+            )
+
+    def test_transaction_rejects_unknown_type(self):
+        response = self.client.post(
+            "/transaction/add",
+            data={"t_type": "transfer", "category": "Food",
+                  "amount": "100", "comment": "invalid"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.Transaction).filter_by(family_id=self.family_a_id).count(),
+                0,
+            )
+
+
+
+
+    def test_personal_transaction_cannot_be_deleted_by_another_family_member(self):
+        with self.TestSessionLocal() as db:
+            transaction = models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                author_name="User A", type="expense", category="Personal",
+                amount=250, is_personal=True, period_label="test",
+            )
+            db.add(transaction)
+            db.commit()
+            transaction_id = transaction.id
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        response = self.client.post(
+            f"/transaction/delete/{transaction_id}",
+            data={"b_mode": "shared"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            transaction = db.query(models.Transaction).filter_by(id=transaction_id).one_or_none()
+            self.assertIsNotNone(transaction)
+            self.assertEqual(transaction.amount, 250)
+
+    def test_private_savings_bank_cannot_be_modified_by_another_family_member(self):
+        with self.TestSessionLocal() as db:
+            bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Private savings", current_amount=100,
+                target_amount=1000, is_shared=False,
+            )
+            db.add(bank)
+            db.commit()
+            bank_id = bank.id
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        self.client.post(
+            f"/piggy/adjust/{bank_id}",
+            data={"action": "add", "amount": "200"},
+            follow_redirects=False,
+        )
+        self.client.post(
+            f"/piggy/edit/{bank_id}",
+            data={"name": "Changed", "target_amount": "2000", "months_to_goal": "2"},
+            follow_redirects=False,
+        )
+        self.client.post(
+            "/piggy/distribute_custom",
+            data={f"amt_{bank_id}": "500"},
+            follow_redirects=False,
+        )
+        self.client.post(f"/piggy/delete/{bank_id}", follow_redirects=False)
+
+        with self.TestSessionLocal() as db:
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one_or_none()
+            self.assertIsNotNone(bank)
+            self.assertEqual(bank.name, "Private savings")
+            self.assertEqual(bank.current_amount, 100)
+            self.assertEqual(bank.target_amount, 1000)
+
+    def test_private_mandatory_payment_cannot_be_paid_by_another_family_member(self):
+        with self.TestSessionLocal() as db:
+            payment = models.MandatoryPayment(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Personal bill", default_amount=500,
+                is_shared=False, is_paid_this_month=False,
+            )
+            db.add(payment)
+            db.commit()
+            payment_id = payment.id
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        response = self.client.post(
+            f"/mandatory/pay/{payment_id}",
+            data={"actual_amount": "500"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            payment = db.query(models.MandatoryPayment).filter_by(id=payment_id).one()
+            self.assertFalse(payment.is_paid_this_month)
+            self.assertEqual(
+                db.query(models.Transaction).filter_by(family_id=self.family_a_id).count(),
+                0,
+            )
+
+    def test_mandatory_payment_cannot_be_charged_twice_in_one_month(self):
+        with self.TestSessionLocal() as db:
+            payment = models.MandatoryPayment(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Internet", default_amount=1000,
+                is_paid_this_month=True, remember_amount=True,
+            )
+            db.add(payment)
+            db.commit()
+            payment_id = payment.id
+
+        response = self.client.post(
+            f"/mandatory/pay/{payment_id}",
+            data={"actual_amount": "1200"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.Transaction).filter_by(
+                    family_id=self.family_a_id,
+                    category="Обязательный платеж",
+                    comment="Internet",
+                ).count(),
+                0,
+            )
+            payment = db.query(models.MandatoryPayment).filter_by(id=payment_id).one()
+            self.assertEqual(payment.default_amount, 1000)
+
+    def test_direct_chat_cannot_be_created_with_user_from_another_family(self):
+        response = self.client.post(
+            "/chat/room/create",
+            data={"chat_type": "direct", "target_user_id": str(self.user_foreign_id)},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.ChatRoom).filter(
+                    models.ChatRoom.family_id == self.family_a_id,
+                    models.ChatRoom.chat_type == "direct",
+                ).count(),
+                0,
+            )
+
+    def test_direct_chat_can_be_created_with_user_from_same_family(self):
+        response = self.client.post(
+            "/chat/room/create",
+            data={"chat_type": "direct", "target_user_id": str(self.user_b_id)},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            room = db.query(models.ChatRoom).filter(
+                models.ChatRoom.family_id == self.family_a_id,
+                models.ChatRoom.chat_type == "direct",
+            ).one()
+            self.assertEqual(
+                set(room.member_ids.split(",")),
+                {str(self.user_a_id), str(self.user_b_id)},
+            )
+
+    def test_weekly_mealplan_rejects_recipe_from_another_family(self):
+        with self.TestSessionLocal() as db:
+            recipe = models.Recipe(
+                family_id=self.family_b_id, owner_id=self.user_foreign_id,
+                category="Dinner", title="Foreign recipe",
+                ingredients="Ingredient", instructions="", is_shared=True,
+            )
+            db.add(recipe)
+            db.commit()
+            recipe_id = recipe.id
+
+        response = self.client.post(
+            "/mealplan/set",
+            data={"day_index": "0", "meal_type": "dinner",
+                  "recipe_id": str(recipe_id), "custom_title": ""},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.WeeklyMealPlan).filter_by(family_id=self.family_a_id).count(),
+                0,
+            )
+
+    def test_weekly_mealplan_accepts_recipe_from_same_family(self):
+        with self.TestSessionLocal() as db:
+            recipe = models.Recipe(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                category="Dinner", title="Family recipe",
+                ingredients="Ingredient", instructions="", is_shared=True,
+            )
+            db.add(recipe)
+            db.commit()
+            recipe_id = recipe.id
+
+        response = self.client.post(
+            "/mealplan/set",
+            data={"day_index": "0", "meal_type": "dinner",
+                  "recipe_id": str(recipe_id), "custom_title": ""},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            row = db.query(models.WeeklyMealPlan).filter_by(family_id=self.family_a_id).one()
+            self.assertEqual(row.recipe_id, recipe_id)
+
+    def test_shopping_list_cannot_be_forwarded_to_user_from_another_family(self):
+        with self.TestSessionLocal() as db:
+            room = models.ChatRoom(
+                family_id=self.family_a_id, title="Family chat",
+                chat_type="group", member_ids="",
+            )
+            db.add(room)
+            db.flush()
+            message = models.ChatMessage(
+                room_id=room.id, family_id=self.family_a_id,
+                sender_id=self.user_a_id, sender_name="User A",
+                text="Shopping list",
+            )
+            db.add(message)
+            db.commit()
+            message_id = message.id
+
+        response = self.client.post(
+            f"/chat/forward_list/{message_id}",
+            data={"target_user_id": self.user_foreign_id},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.ChatRoom).filter(
+                    models.ChatRoom.family_id == self.family_a_id,
+                    models.ChatRoom.chat_type == "assistant",
+                    models.ChatRoom.owner_id == self.user_foreign_id,
+                ).count(),
+                0,
+            )
+            self.assertEqual(db.query(models.ChatMessage).count(), 1)
+
+
+    def test_shopping_rejects_non_finite_prices(self):
+        response = self.client.post(
+            "/shopping/add",
+            data={"name": "Milk", "max_price": "nan"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.ShoppingItem).filter_by(family_id=self.family_a_id).count(),
+                0,
+            )
+
+    def test_shopping_toggle_rejects_non_finite_actual_spend(self):
+        with self.TestSessionLocal() as db:
+            item = models.ShoppingItem(
+                family_id=self.family_a_id, name="Milk", is_bought=False,
+            )
+            db.add(item)
+            db.commit()
+            item_id = item.id
+
+        response = self.client.post(
+            f"/shopping/toggle/{item_id}",
+            data={"actual_spent": "inf"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            item = db.query(models.ShoppingItem).filter_by(id=item_id).one()
+            self.assertFalse(item.is_bought)
+            self.assertEqual(
+                db.query(models.Transaction).filter_by(family_id=self.family_a_id).count(),
+                0,
+            )
+
+    def test_private_recipe_cannot_be_edited_or_deleted_by_another_member(self):
+        with self.TestSessionLocal() as db:
+            recipe = models.Recipe(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                category="Dinner", title="Private recipe",
+                ingredients="Rice", instructions="Cook", is_shared=False,
+            )
+            db.add(recipe)
+            db.commit()
+            recipe_id = recipe.id
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        self.client.post(
+            f"/recipe/edit/{recipe_id}",
+            data={"category": "Changed", "title": "Changed",
+                  "ingredients": "Changed", "instructions": "Changed"},
+            follow_redirects=False,
+        )
+        self.client.post(f"/recipe/delete/{recipe_id}", follow_redirects=False)
+
+        with self.TestSessionLocal() as db:
+            recipe = db.query(models.Recipe).filter_by(id=recipe_id).one()
+            self.assertEqual(recipe.title, "Private recipe")
+            self.assertEqual(recipe.ingredients, "Rice")
+
+    def test_mealplan_rejects_private_recipe_owned_by_another_member(self):
+        with self.TestSessionLocal() as db:
+            recipe = models.Recipe(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                category="Dinner", title="Private recipe",
+                ingredients="Rice", instructions="", is_shared=False,
+            )
+            db.add(recipe)
+            db.commit()
+            recipe_id = recipe.id
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        self.client.post(
+            "/mealplan/set",
+            data={"day_index": "0", "meal_type": "dinner",
+                  "recipe_id": str(recipe_id), "custom_title": ""},
+            follow_redirects=False,
+        )
+        self.client.post(
+            "/mealplan/date/set",
+            data={"plan_date": "2026-12-14", "meal_type": "dinner",
+                  "recipe_id": str(recipe_id), "custom_title": ""},
+            follow_redirects=False,
+        )
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.WeeklyMealPlan).filter_by(family_id=self.family_a_id).count(),
+                0,
+            )
+            self.assertEqual(
+                db.query(models.DatedMealPlan).filter_by(family_id=self.family_a_id).count(),
+                0,
+            )
+
+    def test_deleting_recipe_preserves_weekly_and_dated_meal_titles(self):
+        with self.TestSessionLocal() as db:
+            recipe = models.Recipe(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                category="Dinner", title="Baked fish",
+                ingredients="Fish", instructions="Bake", is_shared=True,
+            )
+            db.add(recipe)
+            db.flush()
+            db.add_all([
+                models.WeeklyMealPlan(
+                    family_id=self.family_a_id, day_index=0,
+                    meal_type="dinner", recipe_id=recipe.id,
+                ),
+                models.DatedMealPlan(
+                    family_id=self.family_a_id, plan_date="2026-12-14",
+                    meal_type="dinner", recipe_id=recipe.id,
+                ),
+            ])
+            recipe_id = recipe.id
+            db.commit()
+
+        response = self.client.post(f"/recipe/delete/{recipe_id}", follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertIsNone(db.query(models.Recipe).filter_by(id=recipe_id).one_or_none())
+            weekly = db.query(models.WeeklyMealPlan).filter_by(family_id=self.family_a_id).one()
+            dated = db.query(models.DatedMealPlan).filter_by(family_id=self.family_a_id).one()
+            self.assertIsNone(weekly.recipe_id)
+            self.assertIsNone(dated.recipe_id)
+            self.assertEqual(weekly.custom_title, "Baked fish")
+            self.assertEqual(dated.custom_title, "Baked fish")
+
+
+    def test_shopping_fund_transfer_rejects_unknown_fund_type(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.food_fund_budget = 500
+            bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Savings", current_amount=100, is_shared=True,
+            )
+            db.add(bank)
+            db.commit()
+            bank_id = bank.id
+
+        response = self.client.post(
+            "/shopping/fund/transfer_rem",
+            data={"fund_type": "unexpected", "target_bank_id": str(bank_id)},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            self.assertEqual(family.food_fund_budget, 500)
+            self.assertEqual(bank.current_amount, 100)
+
+    def test_send_shopping_list_without_session_redirects_instead_of_crashing(self):
+        self.client.cookies.clear()
+        response = self.client.post("/shopping/send_to", follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+
+
+    def test_private_calendar_reminder_cannot_be_edited_deleted_or_completed_by_member(self):
+        with self.TestSessionLocal() as db:
+            reminder = models.CalendarReminder(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Private reminder", remind_at="2026-12-14T09:00",
+                repeat_interval="once", is_shared=False,
+            )
+            db.add(reminder)
+            db.commit()
+            reminder_id = reminder.id
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        self.client.post(
+            f"/cal/edit/{reminder_id}",
+            data={"title": "Changed", "remind_at": "2026-12-15T09:00",
+                  "repeat_interval": "once"},
+            follow_redirects=False,
+        )
+        self.client.post(f"/cal/done/{reminder_id}", follow_redirects=False)
+        self.client.post(f"/cal/delete/{reminder_id}", follow_redirects=False)
+        with self.TestSessionLocal() as db:
+            reminder = db.query(models.CalendarReminder).filter_by(id=reminder_id).one()
+            self.assertEqual(reminder.title, "Private reminder")
+            self.assertEqual(reminder.remind_at, "2026-12-14T09:00")
+
+    def test_calendar_rejects_invalid_date_and_repeat_interval(self):
+        response = self.client.post(
+            "/cal/add",
+            data={"title": "Bad reminder", "remind_at": "not-a-date",
+                  "repeat_interval": "run-everything"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.CalendarReminder).filter_by(family_id=self.family_a_id).count(),
+                0,
+            )
+
+    def test_private_birthday_cannot_be_deleted_by_another_member(self):
+        with self.TestSessionLocal() as db:
+            birthday = models.Birthday(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                person_name="Private person", birth_date="1990-01-01",
+                is_shared=False,
+            )
+            db.add(birthday)
+            db.commit()
+            birthday_id = birthday.id
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        self.client.post(f"/bday/delete/{birthday_id}", follow_redirects=False)
+        with self.TestSessionLocal() as db:
+            birthday = db.query(models.Birthday).filter_by(id=birthday_id).one_or_none()
+            self.assertIsNotNone(birthday)
+
+
+    def test_private_task_list_items_cannot_be_edited_or_completed_by_other_member(self):
+        with self.TestSessionLocal() as db:
+            task_list = models.TaskList(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Private list", is_shared=False,
+            )
+            db.add(task_list)
+            db.flush()
+            item = models.TaskItem(
+                list_id=task_list.id, family_id=self.family_a_id,
+                owner_id=self.user_a_id, title="Private task",
+                is_shared=True,
+            )
+            db.add(item)
+            db.commit()
+            item_id = item.id
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        self.client.post(
+            f"/taskitem/edit/{item_id}",
+            data={"title": "Changed", "time_slot": ""},
+            follow_redirects=False,
+        )
+        self.client.post(f"/taskitem/toggle/{item_id}", follow_redirects=False)
+        with self.TestSessionLocal() as db:
+            item = db.query(models.TaskItem).filter_by(id=item_id).one()
+            self.assertEqual(item.title, "Private task")
+            self.assertFalse(item.is_done)
+
+    def test_splitting_private_task_list_keeps_child_tasks_private(self):
+        with self.TestSessionLocal() as db:
+            task_list = models.TaskList(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Private list", is_shared=False,
+            )
+            db.add(task_list)
+            db.flush()
+            item = models.TaskItem(
+                list_id=task_list.id, family_id=self.family_a_id,
+                owner_id=self.user_a_id, title="Private task",
+                is_shared=False,
+            )
+            db.add(item)
+            db.commit()
+            list_id, item_id = task_list.id, item.id
+
+        response = self.client.post(
+            "/tasks/complete_batch",
+            data={"list_id": str(list_id), "done_ids": "",
+                  "undone_action": "move_one", "common_date": "2026-12-15",
+                  "split_list": "1"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            item = db.query(models.TaskItem).filter_by(id=item_id).one()
+            self.assertIsNone(item.list_id)
+            self.assertFalse(item.is_shared)
+
+    def test_birthday_rejects_invalid_date(self):
+        response = self.client.post(
+            "/bday/add",
+            data={"person_name": "Test person", "birth_date": "not-a-date"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.Birthday).filter_by(family_id=self.family_a_id).count(),
+                0,
+            )
+
+
+    def test_private_assistant_message_cannot_be_imported_or_forwarded_by_another_member(self):
+        with self.TestSessionLocal() as db:
+            room = models.ChatRoom(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Private assistant", chat_type="assistant",
+            )
+            db.add(room)
+            db.flush()
+            message = models.ChatMessage(
+                room_id=room.id, family_id=self.family_a_id,
+                sender_id=self.user_a_id, sender_name="Assistant",
+                text="🛒 Список покупок:\\n\\n• Secret product",
+            )
+            db.add(message)
+            db.commit()
+            message_id = message.id
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        self.client.post(f"/shopping/import_from_chat/{message_id}", follow_redirects=False)
+        self.client.post(
+            f"/chat/forward_list/{message_id}",
+            data={"target_user_id": str(self.user_a_id)},
+            follow_redirects=False,
+        )
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.ShoppingItem).filter_by(family_id=self.family_a_id).count(),
+                0,
+            )
+            self.assertEqual(
+                db.query(models.ChatRoom).filter(
+                    models.ChatRoom.family_id == self.family_a_id,
+                    models.ChatRoom.chat_type == "assistant",
+                    models.ChatRoom.owner_id == self.user_a_id,
+                ).count(),
+                1,
+            )
+            self.assertEqual(db.query(models.ChatMessage).count(), 1)
+
+
+    def test_chat_send_rejects_oversized_text(self):
+        with self.TestSessionLocal() as db:
+            room = models.ChatRoom(
+                family_id=self.family_a_id, title="Family room",
+                chat_type="group", member_ids="",
+            )
+            db.add(room)
+            db.commit()
+            room_id = room.id
+
+        response = self.client.post(
+            "/api/chat/send",
+            data={"room_id": room_id, "text": "x" * 10001},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json().get("status"), "error")
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.ChatMessage).count(), 0)
+
+    def test_voice_send_rejects_negative_duration_without_saving_file(self):
+        with tempfile.TemporaryDirectory() as upload_dir:
+            original_upload_dir = main_module.VOICE_UPLOAD_DIR
+            main_module.VOICE_UPLOAD_DIR = upload_dir
+            try:
+                with self.TestSessionLocal() as db:
+                    room = models.ChatRoom(
+                        family_id=self.family_a_id, title="Family room",
+                        chat_type="group", member_ids="",
+                    )
+                    db.add(room)
+                    db.commit()
+                    room_id = room.id
+
+                response = self.client.post(
+                    "/api/chat/voice",
+                    data={"room_id": str(room_id), "duration": "-1", "waveform": "[]"},
+                    files={"audio": ("voice.webm", b"private-audio", "audio/webm")},
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json().get("status"), "error")
+                self.assertEqual(list(Path(upload_dir).iterdir()), [])
+                with self.TestSessionLocal() as db:
+                    self.assertEqual(db.query(models.ChatMessage).count(), 0)
+            finally:
+                main_module.VOICE_UPLOAD_DIR = original_upload_dir
+
+
+    def test_shopping_rejects_javascript_product_url(self):
+        response = self.client.post(
+            "/shopping/add",
+            data={"name": "Unsafe link", "max_price": "10",
+                  "product_url": "javascript:alert(1)"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            item = db.query(models.ShoppingItem).filter_by(
+                family_id=self.family_a_id, name="Unsafe link"
+            ).one()
+            self.assertEqual(item.product_url, "")
+
+    def test_shopping_keeps_https_product_url(self):
+        response = self.client.post(
+            "/shopping/add",
+            data={"name": "Safe link", "max_price": "10",
+                  "product_url": "https://example.com/item"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            item = db.query(models.ShoppingItem).filter_by(
+                family_id=self.family_a_id, name="Safe link"
+            ).one()
+            self.assertEqual(item.product_url, "https://example.com/item")
+
+
+    def test_health_push_targets_only_members_with_health_module_enabled(self):
+        from datetime import datetime
+
+        class PushRecorder:
+            def __init__(self):
+                self.targets = []
+
+            def send_push_to_users(self, user_ids, title, body, url, db):
+                self.targets.append((list(user_ids), title, body, url))
+
+        with self.TestSessionLocal() as db:
+            member = db.query(models.User).filter_by(id=self.user_b_id).one()
+            member.show_health = False
+            db.add(models.ActiveTreatmentCourse(
+                family_id=self.family_a_id, patient_name="Family member",
+                medicine_name="Medicine", dosage="1 tablet",
+                interval_hours=8, next_dose_at=datetime(2026, 12, 13, 12, 0),
+                is_active=True,
+            ))
+            db.commit()
+
+        original_push = main_module.push_service
+        original_now = main_module.realtime.now_msk
+        recorder = PushRecorder()
+        try:
+            main_module.push_service = recorder
+            main_module.realtime.now_msk = lambda: datetime(2026, 12, 13, 12, 0)
+            main_module._run_scheduled_push_tick()
+        finally:
+            main_module.push_service = original_push
+            main_module.realtime.now_msk = original_now
+
+        self.assertEqual(len(recorder.targets), 1)
+        self.assertEqual(recorder.targets[0][0], [self.user_a_id])
+
+
+    def test_home_does_not_expose_private_recipe_through_meal_plans(self):
+        with self.TestSessionLocal() as db:
+            recipe = models.Recipe(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                category="Dinner", title="Secret private dish",
+                ingredients="Secret ingredient", instructions="Secret steps",
+                is_shared=False,
+            )
+            db.add(recipe)
+            db.flush()
+            db.add_all([
+                models.WeeklyMealPlan(
+                    family_id=self.family_a_id, day_index=0,
+                    meal_type="dinner", recipe_id=recipe.id,
+                ),
+                models.DatedMealPlan(
+                    family_id=self.family_a_id, plan_date="2026-12-14",
+                    meal_type="dinner", recipe_id=recipe.id,
+                ),
+            ])
+            db.commit()
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        response = self.client.get("/?tab=shopping")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("Secret private dish", response.text)
+        self.assertNotIn("Secret ingredient", response.text)
+
+    def test_home_does_not_expose_archived_tasks_from_private_list(self):
+        with self.TestSessionLocal() as db:
+            task_list = models.TaskList(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Secret list", is_shared=False, is_archived=True,
+            )
+            db.add(task_list)
+            db.flush()
+            db.add(models.TaskItem(
+                list_id=task_list.id, family_id=self.family_a_id,
+                owner_id=self.user_a_id, title="Secret archived task",
+                is_shared=True, is_done=True, is_archived=True,
+            ))
+            db.commit()
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        response = self.client.get("/?tab=tasks")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("Secret archived task", response.text)
+
+
+    def test_notification_settings_ignore_invalid_mute_time(self):
+        response = self.client.post(
+            "/profile/notifications",
+            data={"mute_time": "25:90", "push_enabled": "on"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            self.assertIsNone(user.mute_until)
+            self.assertTrue(user.push_enabled)
+
+
+    def test_deleting_private_recipe_does_not_publish_its_title_in_meal_plan(self):
+        with self.TestSessionLocal() as db:
+            recipe = models.Recipe(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                category="Dinner", title="Confidential recipe",
+                ingredients="Private ingredient", instructions="",
+                is_shared=False,
+            )
+            db.add(recipe)
+            db.flush()
+            db.add(models.WeeklyMealPlan(
+                family_id=self.family_a_id, day_index=1,
+                meal_type="dinner", recipe_id=recipe.id,
+            ))
+            recipe_id = recipe.id
+            db.commit()
+
+        self.client.post(f"/recipe/delete/{recipe_id}", follow_redirects=False)
+        with self.TestSessionLocal() as db:
+            plan = db.query(models.WeeklyMealPlan).filter_by(family_id=self.family_a_id).one()
+            self.assertIsNone(plan.recipe_id)
+            self.assertEqual(plan.custom_title, "")
+
+
+    def test_private_assistant_edit_and_delete_events_are_owner_only(self):
+        class BroadcastRecorder:
+            def __init__(self):
+                self.user_calls = []
+                self.family_calls = []
+
+            async def broadcast_to_users(self, family_id, user_ids, payload):
+                self.user_calls.append((family_id, set(user_ids), payload))
+
+            async def broadcast_to_family(self, family_id, payload):
+                self.family_calls.append((family_id, payload))
+
+        with self.TestSessionLocal() as db:
+            room = models.ChatRoom(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Private assistant", chat_type="assistant",
+            )
+            db.add(room)
+            db.flush()
+            message = models.ChatMessage(
+                room_id=room.id, family_id=self.family_a_id,
+                sender_id=self.user_a_id, sender_name="User",
+                text="Private message",
+            )
+            db.add(message)
+            db.commit()
+            message_id = message.id
+
+        recorder = BroadcastRecorder()
+        original_manager = main_module.realtime.manager
+        main_module.realtime.manager = recorder
+        try:
+            self.client.post(
+                f"/api/chat/edit/{message_id}",
+                data={"text": "Edited private message"},
+            )
+            self.client.post(
+                f"/api/chat/delete/{message_id}",
+                data={"scope": "all"},
+            )
+        finally:
+            main_module.realtime.manager = original_manager
+
+        self.assertEqual(len(recorder.family_calls), 0)
+        self.assertEqual(len(recorder.user_calls), 2)
+        self.assertTrue(all(call[1] == {self.user_a_id} for call in recorder.user_calls))
+
+    def test_shopping_completion_only_deletes_owners_assistant_batch_message(self):
+        with self.TestSessionLocal() as db:
+            room_a = models.ChatRoom(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Assistant A", chat_type="assistant",
+            )
+            room_b = models.ChatRoom(
+                family_id=self.family_a_id, owner_id=self.user_b_id,
+                title="Assistant B", chat_type="assistant",
+            )
+            db.add_all([room_a, room_b])
+            db.flush()
+            item = models.ShoppingItem(
+                family_id=self.family_a_id, name="Milk",
+                is_bought=False, batch_id="same-batch",
+            )
+            msg_a = models.ChatMessage(
+                room_id=room_a.id, family_id=self.family_a_id,
+                sender_id=self.user_a_id, sender_name="Assistant",
+                text="List A", shopping_batch_id="same-batch",
+            )
+            msg_b = models.ChatMessage(
+                room_id=room_b.id, family_id=self.family_a_id,
+                sender_id=self.user_b_id, sender_name="Assistant",
+                text="List B", shopping_batch_id="same-batch",
+            )
+            db.add_all([item, msg_a, msg_b])
+            db.commit()
+            item_id, msg_a_id, msg_b_id = item.id, msg_a.id, msg_b.id
+
+        response = self.client.post(
+            f"/shopping/toggle/{item_id}",
+            data={"actual_spent": "0"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            purchased_item = db.query(models.ShoppingItem).filter_by(id=item_id).one()
+            self.assertTrue(purchased_item.is_bought, "shopping item was not toggled")
+            msg_a = db.query(models.ChatMessage).filter_by(id=msg_a_id).one()
+            msg_b = db.query(models.ChatMessage).filter_by(id=msg_b_id).one()
+            self.assertIsNotNone(msg_a.deleted_at)
+            self.assertIsNone(msg_b.deleted_at)
+
+
+    def test_quick_status_reaches_only_members_who_allow_statuses(self):
+        class RealtimeRecorder:
+            def __init__(self):
+                self.calls = []
+
+            async def broadcast_to_users(self, family_id, user_ids, payload):
+                self.calls.append((family_id, set(user_ids), payload))
+
+        class PushRecorder:
+            def __init__(self):
+                self.calls = []
+
+            def send_push_to_users(self, user_ids, title, body, url, db):
+                self.calls.append(list(user_ids))
+
+        with self.TestSessionLocal() as db:
+            member = db.query(models.User).filter_by(id=self.user_b_id).one()
+            member.show_statuses = False
+            db.commit()
+
+        original_manager = main_module.realtime.manager
+        original_push = main_module.push_service
+        realtime_recorder = RealtimeRecorder()
+        push_recorder = PushRecorder()
+        main_module.realtime.manager = realtime_recorder
+        main_module.push_service = push_recorder
+        try:
+            self.client.post("/status/send", data={"status_text": "At work"})
+        finally:
+            main_module.realtime.manager = original_manager
+            main_module.push_service = original_push
+
+        self.assertEqual(len(realtime_recorder.calls), 1)
+        self.assertEqual(realtime_recorder.calls[0][1], {self.user_a_id})
+        self.assertEqual(push_recorder.calls, [[]])
+
+
+    def test_chat_events_exclude_family_members_without_chat_module(self):
+        class BroadcastRecorder:
+            def __init__(self):
+                self.user_calls = []
+                self.family_calls = []
+
+            async def broadcast_to_users(self, family_id, user_ids, payload):
+                self.user_calls.append((family_id, set(user_ids), payload))
+
+            async def broadcast_to_family(self, family_id, payload):
+                self.family_calls.append((family_id, payload))
+
+        class PushRecorder:
+            def __init__(self):
+                self.calls = []
+
+            def send_push_to_users(self, user_ids, title, body, url, db):
+                self.calls.append(list(user_ids))
+
+        with self.TestSessionLocal() as db:
+            member = db.query(models.User).filter_by(id=self.user_b_id).one()
+            member.show_chat = False
+            room = models.ChatRoom(
+                family_id=self.family_a_id, title="Family room",
+                chat_type="group", member_ids="",
+            )
+            db.add(room)
+            db.commit()
+            room_id = room.id
+
+        original_manager = main_module.realtime.manager
+        original_push = main_module.push_service
+        broadcast = BroadcastRecorder()
+        push = PushRecorder()
+        try:
+            main_module.realtime.manager = broadcast
+            main_module.push_service = push
+            response = self.client.post(
+                "/api/chat/send",
+                data={"room_id": room_id, "text": "Visible only to chat-enabled members"},
+            )
+        finally:
+            main_module.realtime.manager = original_manager
+            main_module.push_service = original_push
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json().get("status"), "ok")
+        self.assertEqual(broadcast.family_calls, [])
+        self.assertEqual(broadcast.user_calls[0][1], {self.user_a_id})
+        self.assertEqual(push.calls, [[]])
+
+
+    def test_home_does_not_expose_active_child_task_from_private_list(self):
+        with self.TestSessionLocal() as db:
+            task_list = models.TaskList(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Secret active list", is_shared=False,
+            )
+            db.add(task_list)
+            db.flush()
+            db.add(models.TaskItem(
+                list_id=task_list.id, family_id=self.family_a_id,
+                owner_id=self.user_a_id, title="Secret active child",
+                is_shared=True, is_done=False, is_archived=False,
+            ))
+            db.commit()
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        response = self.client.get("/?tab=tasks")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("Secret active child", response.text)
+
+
+    def test_push_subscription_rejects_local_and_insecure_endpoints(self):
+        for endpoint in ("http://push.example.com/sub", "https://127.0.0.1/push", "https://metadata.google.internal/latest"):
+            response = self.client.post(
+                "/api/push/subscribe",
+                json={
+                    "endpoint": endpoint,
+                    "keys": {"p256dh": "A" * 87, "auth": "B" * 22},
+                },
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json().get("status"), "error")
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.PushSubscription).count(), 0)
+
+    def test_push_subscription_accepts_https_public_endpoint(self):
+        response = self.client.post(
+            "/api/push/subscribe",
+            json={
+                "endpoint": "https://push.example.com/subscription/123",
+                "keys": {"p256dh": "A" * 87, "auth": "B" * 22},
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json().get("status"), "ok")
+        with self.TestSessionLocal() as db:
+            subscription = db.query(models.PushSubscription).one()
+            self.assertEqual(subscription.user_id, self.user_a_id)
+            self.assertEqual(subscription.endpoint, "https://push.example.com/subscription/123")
+
+    def test_push_subscription_rejects_non_object_json(self):
+        response = self.client.post("/api/push/subscribe", json=["not", "an", "object"])
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json().get("status"), "error")
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.PushSubscription).count(), 0)
+
+
+    def test_stopped_treatment_course_cannot_record_another_dose(self):
+        from datetime import datetime
+
+        previous_next_dose = datetime(2026, 12, 14, 8, 0)
+        with self.TestSessionLocal() as db:
+            course = models.ActiveTreatmentCourse(
+                family_id=self.family_a_id, patient_name="Patient",
+                medicine_name="Medicine", dosage="1 tablet",
+                interval_hours=8, next_dose_at=previous_next_dose,
+                is_active=False,
+            )
+            db.add(course)
+            db.commit()
+            course_id = course.id
+
+        response = self.client.post(
+            f"/health/treatment/dose/{course_id}",
+            data={"temp": "36.6"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            course = db.query(models.ActiveTreatmentCourse).filter_by(id=course_id).one()
+            self.assertEqual(course.next_dose_at, previous_next_dose)
+            self.assertEqual(course.last_temp, "")
+
+
+    def test_doctor_visit_edit_rejects_invalid_date(self):
+        with self.TestSessionLocal() as db:
+            visit = models.DoctorAppointment(
+                family_id=self.family_a_id, patient_name="Patient",
+                specialty="Therapist", visit_at="2026-12-20T10:00",
+                clinic_place="Clinic", notes="Original",
+            )
+            db.add(visit)
+            db.commit()
+            visit_id = visit.id
+
+        response = self.client.post(
+            f"/health/visit/edit/{visit_id}",
+            data={"patient_name": "Changed", "specialty": "Changed",
+                  "visit_at": "not-a-date", "clinic_place": "Changed",
+                  "notes": "Changed"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            visit = db.query(models.DoctorAppointment).filter_by(id=visit_id).one()
+            self.assertEqual(visit.patient_name, "Patient")
+            self.assertEqual(visit.visit_at, "2026-12-20T10:00")
+            self.assertEqual(visit.notes, "Original")
+
+
+    def test_registration_rejects_invalid_username_before_creating_user(self):
+        response = self.client.post(
+            "/register",
+            data={"username": "bad user!", "display_name": "New User",
+                  "password": "StrongPass1!"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("bad user!", response.text)
+        self.assertIn("New User", response.text)
+        with self.TestSessionLocal() as db:
+            self.assertIsNone(db.query(models.User).filter_by(username="bad user!").one_or_none())
+
+    def test_profile_rejects_invalid_birth_date_without_changing_profile(self):
+        response = self.client.post(
+            "/profile/update",
+            data={"display_name": "Changed Name", "birth_date": "not-a-date",
+                  "gender": "M", "theme": "light"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            self.assertEqual(user.display_name, "User A")
+            self.assertEqual(user.birth_date, "")
+
+    def test_profile_falls_back_to_supported_theme(self):
+        response = self.client.post(
+            "/profile/update",
+            data={"display_name": "User A", "birth_date": "",
+                  "gender": "M", "theme": "unexpected-theme"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            self.assertEqual(user.theme, "light")
+
+
+    def test_deleting_private_recipe_does_not_publish_title_in_dated_plan(self):
+        with self.TestSessionLocal() as db:
+            recipe = models.Recipe(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                category="Dinner", title="Secret dated dish",
+                ingredients="Private ingredient", instructions="",
+                is_shared=False,
+            )
+            db.add(recipe)
+            db.flush()
+            db.add(models.DatedMealPlan(
+                family_id=self.family_a_id, plan_date="2026-12-15",
+                meal_type="dinner", recipe_id=recipe.id,
+            ))
+            recipe_id = recipe.id
+            db.commit()
+
+        response = self.client.post(f"/recipe/delete/{recipe_id}", follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            plan = db.query(models.DatedMealPlan).filter_by(family_id=self.family_a_id).one()
+            self.assertIsNone(plan.recipe_id)
+            self.assertEqual(plan.custom_title, "")
+
+
+    def test_chat_disabled_user_cannot_send_message(self):
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.show_chat = False
+            room = models.ChatRoom(
+                family_id=self.family_a_id, title="Family room",
+                chat_type="group", member_ids="",
+            )
+            db.add(room)
+            db.commit()
+            room_id = room.id
+
+        response = self.client.post(
+            "/api/chat/send",
+            data={"room_id": room_id, "text": "Should not be stored"},
+        )
+        self.assertIn(response.status_code, (200, 303))
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.ChatMessage).count(), 0)
+
+    def test_chat_delete_events_respect_chat_module_visibility(self):
+        class BroadcastRecorder:
+            def __init__(self):
+                self.user_calls = []
+                self.family_calls = []
+
+            async def broadcast_to_users(self, family_id, user_ids, payload):
+                self.user_calls.append((family_id, set(user_ids), payload))
+
+            async def broadcast_to_family(self, family_id, payload):
+                self.family_calls.append((family_id, payload))
+
+        with self.TestSessionLocal() as db:
+            member = db.query(models.User).filter_by(id=self.user_b_id).one()
+            member.show_chat = False
+            room = models.ChatRoom(
+                family_id=self.family_a_id, title="Family room",
+                chat_type="group", member_ids="",
+            )
+            db.add(room)
+            db.flush()
+            msg = models.ChatMessage(
+                room_id=room.id, family_id=self.family_a_id,
+                sender_id=self.user_a_id, sender_name="User A",
+                text="Delete me", status="delivered",
+            )
+            db.add(msg)
+            db.commit()
+            msg_id = msg.id
+
+        original_manager = main_module.realtime.manager
+        broadcast = BroadcastRecorder()
+        try:
+            main_module.realtime.manager = broadcast
+            response = self.client.post(
+                f"/api/chat/delete/{msg_id}",
+                data={"scope": "all"},
+            )
+        finally:
+            main_module.realtime.manager = original_manager
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json().get("status"), "ok")
+        self.assertEqual(broadcast.family_calls, [])
+        self.assertEqual(broadcast.user_calls[0][1], {self.user_a_id})
+
+
+    def test_english_import_respects_module_visibility_and_level_allowlist(self):
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.show_english = False
+            db.commit()
+        response = self.client.post(
+            "/english/import",
+            data={"level": "C2", "block_num": "1", "words_text": "intrude - вмешиваться"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.EnglishWord).count(), 0)
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.show_english = True
+            db.commit()
+        response = self.client.post(
+            "/english/import",
+            data={"level": "ROOT", "block_num": "1", "words_text": "intrude - вмешиваться"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.EnglishWord).count(), 0)
+
+
+
+    def test_push_subscription_is_reassigned_when_browser_account_changes(self):
+        endpoint = "https://push.example.com/subscription/account-switch"
+        with self.TestSessionLocal() as db:
+            db.add(models.PushSubscription(
+                user_id=self.user_a_id, endpoint=endpoint,
+                p256dh="old_public_key_123456", auth="old_auth_key_123456",
+            ))
+            db.commit()
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        response = self.client.post("/api/push/subscribe", json={
+            "endpoint": endpoint,
+            "keys": {
+                "p256dh": "new_public_key_123456",
+                "auth": "new_auth_key_123456",
+            },
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json().get("status"), "ok")
+        with self.TestSessionLocal() as db:
+            subscriptions = db.query(models.PushSubscription).filter_by(
+                endpoint=endpoint
+            ).all()
+            self.assertEqual(len(subscriptions), 1)
+            self.assertEqual(subscriptions[0].user_id, self.user_b_id)
+            self.assertEqual(subscriptions[0].p256dh, "new_public_key_123456")
+            self.assertEqual(subscriptions[0].auth, "new_auth_key_123456")
+
+    def test_mandatory_payment_duplicate_submit_creates_one_transaction(self):
+        with self.TestSessionLocal() as db:
+            payment = models.MandatoryPayment(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Mobile", default_amount=500,
+                is_paid_this_month=False, remember_amount=True,
+            )
+            db.add(payment)
+            db.commit()
+            payment_id = payment.id
+
+        for amount in ("500", "500"):
+            response = self.client.post(
+                f"/mandatory/pay/{payment_id}",
+                data={"actual_amount": amount},
+                follow_redirects=False,
+            )
+            self.assertEqual(response.status_code, 303)
+
+        with self.TestSessionLocal() as db:
+            payment = db.query(models.MandatoryPayment).filter_by(
+                id=payment_id
+            ).one()
+            self.assertTrue(payment.is_paid_this_month)
+            self.assertEqual(payment.default_amount, 500)
+            self.assertEqual(db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id,
+                category="Обязательный платеж",
+                comment="Mobile",
+            ).count(), 1)
+
+
+
+    def test_budget_period_close_can_be_reopened_and_restores_state(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            family.food_fund_budget = 1000
+            family.food_fund_spent = 200
+            family.household_fund_budget = 500
+            family.household_fund_spent = 100
+            car = models.CarProfile(family_id=self.family_a_id, maintenance_fund=300, fuel_spent_month=120)
+            bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Savings", current_amount=50, is_shared=True,
+            )
+            payment = models.MandatoryPayment(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Internet", default_amount=700, is_paid_this_month=True,
+            )
+            transaction = models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                type="expense", category="Food", amount=200,
+                period_label="", is_archived=False,
+            )
+            db.add_all([car, bank, payment, transaction])
+            db.commit()
+            car_id, bank_id, payment_id, transaction_id = car.id, bank.id, payment.id, transaction.id
+
+        response = self.client.post("/budget/close_month_distribute", data={
+            "target_food": f"bank_{bank_id}",
+            "target_household": "keep_next",
+            "target_auto": "keep_next",
+        }, follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            car = db.query(models.CarProfile).filter_by(id=car_id).one()
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            payment = db.query(models.MandatoryPayment).filter_by(id=payment_id).one()
+            transaction = db.query(models.Transaction).filter_by(id=transaction_id).one()
+            self.assertEqual(family.current_period, "10.01.2027 – 09.02.2027")
+            self.assertEqual(bank.current_amount, 850)
+            self.assertEqual(family.food_fund_budget, 0)
+            self.assertEqual(family.household_fund_budget, 400)
+            self.assertFalse(payment.is_paid_this_month)
+            self.assertEqual(car.fuel_spent_month, 0)
+            self.assertTrue(transaction.is_archived)
+            self.assertEqual(transaction.period_label, "10.12.2026 – 09.01.2027")
+
+        response = self.client.post("/budget/reopen_period", follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            car = db.query(models.CarProfile).filter_by(id=car_id).one()
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            payment = db.query(models.MandatoryPayment).filter_by(id=payment_id).one()
+            transaction = db.query(models.Transaction).filter_by(id=transaction_id).one()
+            self.assertEqual(family.current_period, "10.12.2026 – 09.01.2027")
+            self.assertEqual(family.food_fund_budget, 1000)
+            self.assertEqual(family.food_fund_spent, 200)
+            self.assertEqual(family.household_fund_budget, 500)
+            self.assertEqual(family.household_fund_spent, 100)
+            self.assertEqual(bank.current_amount, 50)
+            self.assertTrue(payment.is_paid_this_month)
+            self.assertEqual(car.maintenance_fund, 300)
+            self.assertEqual(car.fuel_spent_month, 120)
+            self.assertFalse(transaction.is_archived)
+            self.assertEqual(transaction.period_label, "")
+            self.assertFalse(db.query(models.PeriodCloseSnapshot).filter_by(
+                family_id=self.family_a_id, is_active=True
+            ).first())
+
+
+    def test_budget_period_automatically_rolls_over_on_the_10th(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.11.2026 – 09.12.2026"
+            family.food_fund_budget = 1000
+            family.food_fund_spent = 250
+            family.household_fund_budget = 600
+            family.household_fund_spent = 100
+            payment = models.MandatoryPayment(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Internet", default_amount=700, is_paid_this_month=True,
+            )
+            car = models.CarProfile(family_id=self.family_a_id, fuel_spent_month=320)
+            transaction = models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                type="expense", category="Food", amount=250,
+                period_label="", is_archived=False,
+            )
+            db.add_all([payment, car, transaction])
+            db.commit()
+            payment_id, car_id, transaction_id = payment.id, car.id, transaction.id
+
+        original_period_fn = main_module.get_current_period_label
+        main_module.get_current_period_label = lambda: "10.12.2026 – 09.01.2027"
+        try:
+            response = self.client.get("/?tab=budget")
+        finally:
+            main_module.get_current_period_label = original_period_fn
+        self.assertEqual(response.status_code, 200)
+
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            payment = db.query(models.MandatoryPayment).filter_by(id=payment_id).one()
+            car = db.query(models.CarProfile).filter_by(id=car_id).one()
+            transaction = db.query(models.Transaction).filter_by(id=transaction_id).one()
+            self.assertEqual(family.current_period, "10.12.2026 – 09.01.2027")
+            self.assertEqual(family.food_fund_budget, 750)
+            self.assertEqual(family.food_fund_spent, 0)
+            self.assertEqual(family.household_fund_budget, 500)
+            self.assertEqual(family.household_fund_spent, 0)
+            self.assertFalse(payment.is_paid_this_month)
+            self.assertEqual(car.fuel_spent_month, 0)
+            self.assertTrue(transaction.is_archived)
+            self.assertEqual(transaction.period_label, "10.11.2026 – 09.12.2026")
+
+
+    def test_manual_close_undo_window_ends_when_next_period_starts(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            snapshot = models.PeriodCloseSnapshot(
+                family_id=self.family_a_id,
+                previous_period="10.12.2026 – 09.01.2027",
+                next_period="10.01.2027 – 09.02.2027",
+                snapshot_json="{}",
+                is_active=True,
+            )
+            db.add(snapshot)
+            db.commit()
+            snapshot_id = snapshot.id
+
+        original_now_fn = main_module.realtime.now_msk
+        main_module.realtime.now_msk = lambda: datetime(2027, 1, 10, 12, 0)
+        try:
+            response = self.client.get("/?tab=budget")
+        finally:
+            main_module.realtime.now_msk = original_now_fn
+        self.assertEqual(response.status_code, 200)
+        with self.TestSessionLocal() as db:
+            snapshot = db.query(models.PeriodCloseSnapshot).filter_by(id=snapshot_id).one()
+            self.assertFalse(snapshot.is_active)
+
+
+
+
+    def test_profile_salary_day_updates_shared_cycle_and_extends_current_period(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            db.commit()
+
+        response = self.client.post(
+            "/profile/update",
+            data={
+                "display_name": "User A",
+                "birth_date": "",
+                "gender": "M",
+                "theme": "light",
+                "show_statuses": "on",
+                "salary_day": "10",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            self.assertEqual(user.salary_day, 10)
+            self.assertEqual(family.budget_close_day, 10)
+            self.assertEqual(family.current_period, "10.12.2026 – 10.01.2027")
+
+    def test_shared_budget_waits_for_all_marked_salary_contributions_before_auto_close(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "11.11.2026 – 10.12.2026"
+            family.budget_close_day = 10
+            user_a = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user_b = db.query(models.User).filter_by(id=self.user_b_id).one()
+            user_a.salary_day = 5
+            user_b.salary_day = 10
+            db.add(models.Transaction(
+                family_id=self.family_a_id,
+                user_id=self.user_a_id,
+                author_name=user_a.display_name,
+                type="income",
+                category="Зарплата",
+                amount=50000,
+                period_label=family.current_period,
+                is_salary_contribution=True,
+                is_archived=False,
+            ))
+            db.commit()
+
+        original_now_fn = main_module.realtime.now_msk
+        main_module.realtime.now_msk = lambda: datetime(2026, 12, 12, 12, 0)
+        try:
+            response = self.client.get("/?tab=budget")
+            self.assertEqual(response.status_code, 200)
+            with self.TestSessionLocal() as db:
+                family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+                self.assertEqual(family.current_period, "11.11.2026 – 10.12.2026")
+
+            self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+            response = self.client.post(
+                "/transaction/add",
+                data={
+                    "t_type": "income",
+                    "category": "Зарплата",
+                    "amount": "60000",
+                    "comment": "Взнос супруги",
+                    "is_salary_contribution": "on",
+                },
+                follow_redirects=False,
+            )
+            self.assertEqual(response.status_code, 303)
+            response = self.client.get("/?tab=budget")
+            self.assertEqual(response.status_code, 200)
+        finally:
+            main_module.realtime.now_msk = original_now_fn
+
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            salary_tx = db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id,
+                user_id=self.user_a_id,
+                is_salary_contribution=True,
+            ).one()
+            spouse_tx = db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id,
+                user_id=self.user_b_id,
+                category="Зарплата",
+                amount=60000,
+            ).one()
+            self.assertEqual(family.current_period, "11.12.2026 – 10.01.2027")
+            self.assertTrue(salary_tx.is_archived)
+            self.assertTrue(spouse_tx.is_salary_contribution)
+            self.assertTrue(spouse_tx.is_archived)
+
+    def test_period_end_supports_day_31_and_short_months(self):
+        self.assertEqual(
+            main_module.get_next_period_label("01.01.2027 – 31.01.2027", 31),
+            "01.02.2027 – 28.02.2027",
+        )
+        self.assertEqual(
+            main_module.get_next_period_label("11.01.2027 – 10.02.2027", 5),
+            "11.02.2027 – 05.03.2027",
+        )
+
+    def test_registration_password_error_preserves_non_secret_fields(self):
+        response = self.client.post(
+            "/register",
+            data={
+                "display_name": "Анна",
+                "username": "anna_25",
+                "password": "weak",
+                "confirm_password": "weak",
+                "invite_code": "ABC123",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Анна", response.text)
+        self.assertIn("anna_25", response.text)
+        self.assertIn("ABC123", response.text)
+        self.assertNotIn('value="weak"', response.text)
+
+    def test_registration_rejects_mismatched_password_confirmation(self):
+        response = self.client.post(
+            "/register",
+            data={
+                "display_name": "Анна",
+                "username": "anna_26",
+                "password": "StrongPass1!",
+                "confirm_password": "DifferentPass1!",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Пароли не совпадают", response.text)
+        with self.TestSessionLocal() as db:
+            self.assertIsNone(db.query(models.User).filter_by(username="anna_26").one_or_none())
