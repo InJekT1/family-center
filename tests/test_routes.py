@@ -1107,5 +1107,41 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(item.product_url, "https://example.com/item")
 
 
+    def test_health_push_targets_only_members_with_health_module_enabled(self):
+        from datetime import datetime
+
+        class PushRecorder:
+            def __init__(self):
+                self.targets = []
+
+            def send_push_to_users(self, user_ids, title, body, url, db):
+                self.targets.append((list(user_ids), title, body, url))
+
+        with self.TestSessionLocal() as db:
+            member = db.query(models.User).filter_by(id=self.user_b_id).one()
+            member.show_health = False
+            db.add(models.ActiveTreatmentCourse(
+                family_id=self.family_a_id, patient_name="Family member",
+                medicine_name="Medicine", dosage="1 tablet",
+                interval_hours=8, next_dose_at=datetime(2026, 12, 13, 12, 0),
+                is_active=True,
+            ))
+            db.commit()
+
+        original_push = main_module.push_service
+        original_now = main_module.realtime.now_msk
+        recorder = PushRecorder()
+        try:
+            main_module.push_service = recorder
+            main_module.realtime.now_msk = lambda: datetime(2026, 12, 13, 12, 0)
+            main_module._run_scheduled_push_tick()
+        finally:
+            main_module.push_service = original_push
+            main_module.realtime.now_msk = original_now
+
+        self.assertEqual(len(recorder.targets), 1)
+        self.assertEqual(recorder.targets[0][0], [self.user_a_id])
+
+
 if __name__ == "__main__":
     unittest.main()
