@@ -908,6 +908,12 @@ padding: 12px;
             openSheet('sheet-edit-bday');
         }
 
+        function openDatedMealModal() {
+            const form = document.querySelector('#sheet-dated-meal form');
+            if (form) form.reset();
+            openSheet('sheet-dated-meal');
+        }
+
         function openClearChatPeriod(roomId) {
             document.getElementById('clear-chat-period-form').action = '/chat/room/clear_period/' + roomId;
             openSheet('sheet-clear-chat-period');
