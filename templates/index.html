@@ -906,6 +906,48 @@ padding: 12px;
             openSheet('sheet-edit-bday');
         }
 
+        function openTaskCompleteModal(listId, title) {
+            const boxes = Array.from(document.querySelectorAll('.task-batch-cb[data-list-id="' + listId + '"]'));
+            const selected = boxes.filter(box => box.checked).map(box => box.value);
+            document.getElementById('task-batch-title').textContent = '☑️ ' + (title || 'Завершение задач');
+            document.getElementById('task-batch-list-id').value = listId;
+            document.getElementById('task-batch-done-ids').value = selected.join(',');
+            const splitWrap = document.getElementById('task-batch-split-wrap');
+            splitWrap.style.display = Number(listId) > 0 ? 'flex' : 'none';
+            splitWrap.querySelector('input').checked = false;
+            const dateList = document.getElementById('task-batch-date-list');
+            dateList.replaceChildren();
+            boxes.filter(box => !box.checked).forEach(box => {
+                const row = document.createElement('label');
+                row.style.cssText = 'display:block;font-size:13px;margin:8px 0;';
+                const titleNode = document.createElement('span');
+                const taskRow = box.closest('.row');
+                const titleText = taskRow ? taskRow.querySelector('div[style*="flex: 1"]')?.textContent.trim() : 'Задача';
+                titleNode.textContent = titleText || 'Задача';
+                const dateInput = document.createElement('input');
+                dateInput.type = 'date';
+                dateInput.name = 'date_' + box.value;
+                dateInput.required = true;
+                dateInput.style.marginTop = '4px';
+                row.append(titleNode, dateInput);
+                dateList.append(row);
+            });
+            document.getElementById('task-batch-action').value = 'move_one';
+            document.getElementById('task-batch-common-date').value = '';
+            updateTaskBatchAction();
+            openSheet('sheet-task-complete');
+        }
+        function updateTaskBatchAction() {
+            const action = document.getElementById('task-batch-action').value;
+            const commonWrap = document.getElementById('task-batch-common-date-wrap');
+            const commonDate = document.getElementById('task-batch-common-date');
+            const eachWrap = document.getElementById('task-batch-date-list');
+            commonWrap.style.display = action === 'move_one' ? 'block' : 'none';
+            commonDate.required = action === 'move_one';
+            eachWrap.style.display = action === 'move_each' ? 'block' : 'none';
+            eachWrap.querySelectorAll('input[type="date"]').forEach(input => input.required = action === 'move_each');
+        }
+
         function showTab(tabId, btnEl) {
             activeTabName = tabId;
             document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
