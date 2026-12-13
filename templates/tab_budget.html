@@ -11,9 +11,7 @@
                 </a>
             </div>
             {% if not is_editing_archive %}
-            <form action="/budget/close_month" method="post" style="margin: 0;" onsubmit="return confirm('Закрыть текущий месяц и перенести все операции в архив?');">
-                <button type="submit" class="small" style="background: rgba(255,255,255,0.22); height: 32px; font-size: 11px;">Закрыть месяц 🗂</button>
-            </form>
+            <button type="button" class="small" style="background: rgba(255,255,255,0.22); height: 32px; font-size: 11px;" onclick="openSheet('sheet-close-month')">Закрыть период 🗂</button>
             {% else %}
             <a href="/?tab=budget" style="text-decoration: none;"><button type="button" class="small" style="background: #fff; color: #b45309; height: 32px; font-size: 11px;">К текущему ↩</button></a>
             {% endif %}
