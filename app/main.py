@@ -1056,6 +1056,7 @@ def update_profile(
     new_password: str = Form(""),
     theme: str = Form("light"),
     show_statuses: str = Form(None),
+    salary_day: str = Form(""),
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
@@ -1068,6 +1069,14 @@ def update_profile(
                 datetime.strptime(birth_date, "%Y-%m-%d")
             except (TypeError, ValueError):
                 return RedirectResponse(url="/?tab=settings&err=Некорректная%20дата%20рождения", status_code=303)
+        salary_day_value = None
+        if salary_day.strip():
+            try:
+                salary_day_value = int(salary_day)
+            except (TypeError, ValueError):
+                return RedirectResponse(url="/?tab=settings&err=Некорректный%20день%20зарплаты", status_code=303)
+            if not 1 <= salary_day_value <= 31:
+                return RedirectResponse(url="/?tab=settings&err=День%20зарплаты%20должен%20быть%20от%201%20до%2031", status_code=303)
         if new_password.strip():
             pw_err = check_password_errors(new_password.strip())
             if pw_err:
@@ -1079,6 +1088,27 @@ def update_profile(
         user.gender = gender if gender in ("M", "F") else "M"
         user.theme = theme if theme in allowed_themes else "light"
         user.show_statuses = (show_statuses == "on")
+        user.salary_day = salary_day_value
+
+        family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
+        if family:
+            configured_days = [
+                int(member.salary_day) for member in db.query(models.User).filter(
+                    models.User.family_id == family.id,
+                    models.User.salary_day != None
+                ).all()
+            ]
+            if salary_day_value is not None:
+                configured_days.append(salary_day_value)
+            family.budget_close_day = max(configured_days) if configured_days else 9
+            # Do not shorten a cycle already in progress. Extend it if a configured payday
+            # falls after its current end date, so that the last salary is not pushed out.
+            if family.current_period and configured_days:
+                period_start, period_end = _period_dates(family.current_period)
+                if period_end:
+                    required_end = _month_day(period_end.year, period_end.month, family.budget_close_day)
+                    if required_end > period_end:
+                        family.current_period = f"{period_start.strftime('%d.%m.%Y')} – {required_end.strftime('%d.%m.%Y')}"
         db.commit()
     return RedirectResponse(url=f"/?tab=settings&ok_msg={quote('Профиль сохранён!')}", status_code=303)
 
