@@ -1075,7 +1075,10 @@ padding: 12px;
         function endMsgSwipe(e, el, msgId, isMe, isVoice) {
             delete el.dataset.swipeStart;
             const dx = e.changedTouches[0].clientX - msgSwipeStartX;
-            if (dx >= -25) el.style.transform = '';
+            if (dx >= -25) {
+                el.style.transform = '';
+                el.querySelector('.msg-swipe-delete')?.remove();
+            }
         }
 
         function startMsgLongPress(e, msgId, isMe, isVoice) {
