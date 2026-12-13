@@ -796,7 +796,9 @@ padding: 12px;
             lines.forEach((step, idx) => {
                 const div = document.createElement('div');
                 div.style.cssText = 'padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 12px; cursor: pointer; font-size: 14px; line-height: 1.4;';
-                div.innerHTML = `<b>Шаг ${idx + 1}.</b> ${step}`;
+                const stepLabel = document.createElement('b');
+                stepLabel.textContent = `Шаг ${idx + 1}. `;
+                div.append(stepLabel, document.createTextNode(step));
                 div.onclick = () => {
                     const done = div.style.opacity === '0.45';
                     div.style.opacity = done ? '1' : '0.45';
@@ -830,7 +832,14 @@ padding: 12px;
             items.forEach(prod => {
                 const lbl = document.createElement('label');
                 lbl.className = 'switch-row';
-                lbl.innerHTML = `<span>${prod}</span><input type="checkbox" name="selected_items" value="${prod}" checked>`;
+                const span = document.createElement('span');
+                span.textContent = prod;
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.name = 'selected_items';
+                checkbox.value = prod;
+                checkbox.checked = true;
+                lbl.append(span, checkbox);
                 container.appendChild(lbl);
             });
             openSheet('sheet-recipe-buy');
@@ -1077,12 +1086,35 @@ padding: 12px;
             const div = document.createElement('div');
             div.id = 'msg-row-' + m.id;
             div.className = 'msg-bubble ' + (isMe ? 'msg-out' : 'msg-in');
-            let bodyHtml = m.audio_path
-                ? `<audio controls src="${m.audio_path}" style="height:34px;max-width:200px;"></audio>`
-                : `<div id="msg-text-${m.id}" style="white-space:pre-line;">${m.text}</div>`;
-            let senderHtml = (!isMe && m.sender) ? `<div style="font-size:11px;font-weight:700;color:#2563eb;margin-bottom:2px;">${m.sender}</div>` : '';
-            let tick = isMe ? (m.status === 'sending' ? '🕒' : '✓') : '';
-            div.innerHTML = `${senderHtml}${bodyHtml}<div class="msg-meta"><span id="msg-edited-${m.id}"></span><span>${m.time || ''}</span><span>${tick}</span></div>`;
+            if (!isMe && m.sender) {
+                const sender = document.createElement('div');
+                sender.style.cssText = 'font-size:11px;font-weight:700;color:#2563eb;margin-bottom:2px;';
+                sender.textContent = m.sender;
+                div.appendChild(sender);
+            }
+            if (m.audio_path && typeof m.audio_path === 'string' && m.audio_path.startsWith('/static/voice/')) {
+                const audio = document.createElement('audio');
+                audio.controls = true;
+                audio.src = m.audio_path;
+                audio.style.cssText = 'height:34px;max-width:200px;';
+                div.appendChild(audio);
+            } else {
+                const messageText = document.createElement('div');
+                messageText.id = 'msg-text-' + m.id;
+                messageText.style.whiteSpace = 'pre-line';
+                messageText.textContent = m.text || '';
+                div.appendChild(messageText);
+            }
+            const meta = document.createElement('div');
+            meta.className = 'msg-meta';
+            const edited = document.createElement('span');
+            edited.id = 'msg-edited-' + m.id;
+            const time = document.createElement('span');
+            time.textContent = m.time || '';
+            const tick = document.createElement('span');
+            tick.textContent = isMe ? (m.status === 'sending' ? '🕒' : '✓') : '';
+            meta.append(edited, time, tick);
+            div.appendChild(meta);
             box.appendChild(div);
             scrollChatBottom();
         }
