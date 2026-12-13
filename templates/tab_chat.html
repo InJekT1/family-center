@@ -11,6 +11,7 @@
 .msg-in { align-self: flex-start; background: var(--msg-in-bg); color: var(--msg-in-text); border-bottom-left-radius: 4px; }
 .msg-out { align-self: flex-end; background: var(--msg-out-bg); color: var(--msg-out-text); border-bottom-right-radius: 4px; }
 .msg-meta { font-size: 10px; opacity: 0.72; text-align: right; margin-top: 3px; display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.msg-swipe-delete { position:absolute; right:-74px; top:0; width:68px; height:100%; border:0; border-radius:12px; background:#ef4444; color:#fff; font-size:11px; font-weight:800; padding:0 4px; }
 .tg-input-bar { background: var(--card); padding: 8px 10px; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .wave-bars { display: flex; align-items: center; gap: 2px; height: 22px; cursor: pointer; }
 .wave-bar { width: 3px; background: currentColor; border-radius: 2px; }
@@ -81,8 +82,9 @@
             {% set is_me = (msg.sender_id == user.id and msg.sender_name != 'Помощник') %}
             <div id="msg-row-{{ msg.id }}" class="msg-bubble {{ 'msg-out' if is_me else 'msg-in' }}"
                  oncontextmenu="openMsgContext(event, {{ msg.id }}, {{ 'true' if is_me else 'false' }}, {{ 'true' if msg.audio_path else 'false' }})"
-                 ontouchstart="startMsgLongPress(event, {{ msg.id }}, {{ 'true' if is_me else 'false' }}, {{ 'true' if msg.audio_path else 'false' }})"
-                 ontouchend="cancelMsgLongPress()">
+                 ontouchstart="startMsgLongPress(event, {{ msg.id }}, {{ 'true' if is_me else 'false' }}, {{ 'true' if msg.audio_path else 'false' }}); startMsgSwipe(event, this)"
+                 ontouchmove="moveMsgSwipe(event, this)"
+                 ontouchend="cancelMsgLongPress(); endMsgSwipe(event, this, {{ msg.id }}, {{ 'true' if is_me else 'false' }}, {{ 'true' if msg.audio_path else 'false' }})">
                 {% if not is_me and rm.chat_type != 'direct' %}
                 <div style="font-size: 11px; font-weight: 700; opacity: 0.8; margin-bottom: 2px;">{{ msg.sender_name }}</div>
                 {% endif %}
