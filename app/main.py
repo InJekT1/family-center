@@ -5,7 +5,7 @@ import secrets
 import hmac
 import hashlib
 import math
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from datetime import datetime, date, timedelta
 from fastapi import FastAPI, Depends, Request, Form, UploadFile, File, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse, Response, FileResponse
@@ -205,6 +205,19 @@ MONTHS_RU_NOM = {
     "05": "май", "06": "июнь", "07": "июль", "08": "август",
     "09": "сентябрь", "10": "октябрь", "11": "ноябрь", "12": "декабрь"
 }
+
+def safe_external_url(value: str) -> str:
+    raw = str(value or "").strip()
+    if not raw or len(raw) > 2048:
+        return ""
+    try:
+        parsed = urlsplit(raw)
+        if parsed.scheme.lower() in ("http", "https") and parsed.netloc and parsed.hostname:
+            return raw
+    except ValueError:
+        pass
+    return ""
+
 
 def normalize_expiry_date(value):
     raw = str(value or "").strip()
@@ -1147,7 +1160,7 @@ def add_shopping(request: Request, name: str = Form(...), store_name: str = Form
         exists = db.query(models.ProductCatalog).filter(models.ProductCatalog.family_id == user.family_id, models.ProductCatalog.name.ilike(clean_name)).first()
         if not exists:
             db.add(models.ProductCatalog(family_id=user.family_id, name=clean_name.capitalize()))
-        db.add(models.ShoppingItem(family_id=user.family_id, name=clean_name, store_name=store_name, weight=weight.strip(), max_price=max_price, product_url=product_url.strip(), is_base_basket=(is_base == "on")))
+        db.add(models.ShoppingItem(family_id=user.family_id, name=clean_name, store_name=store_name, weight=weight.strip(), max_price=max_price, product_url=safe_external_url(product_url), is_base_basket=(is_base == "on")))
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
@@ -1163,7 +1176,7 @@ def update_shopping_item(item_id: int, request: Request, name: str = Form(...), 
         item.weight = weight.strip()
         item.max_price = max_price
         item.actual_price = actual_price
-        item.product_url = product_url.strip()
+        item.product_url = safe_external_url(product_url)
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
