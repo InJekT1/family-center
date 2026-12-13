@@ -1479,7 +1479,9 @@ async def api_send_chat_voice(request: Request, room_id: int = Form(...), durati
                 return {"status": "error", "message": "Нет доступа к этой комнате"}
         ext = "webm" if "webm" in (audio.content_type or "") else "mp4"
         fname = f"voice_{user.family_id}_{secrets.token_hex(6)}.{ext}"
-        fpath = os.path.join("static", "voice", fname)
+        voice_dir = os.path.join("static", "voice")
+        os.makedirs(voice_dir, exist_ok=True)
+        fpath = os.path.join(voice_dir, fname)
         content = await audio.read(15 * 1024 * 1024 + 1)
         if not content or len(content) > 15 * 1024 * 1024:
             return {"status": "error", "message": "Голосовое сообщение должно быть не больше 15 МБ"}
@@ -1503,10 +1505,15 @@ async def api_send_chat_voice(request: Request, room_id: int = Form(...), durati
             "waveform": waveform, "time": now_dt.strftime("%H:%M"),
             "status": "delivered", "preview": "🎤 Голосовое сообщение"
         }
-        await realtime.manager.broadcast_to_family(user.family_id, payload)
-        if push_service:
-            push_service.send_push_to_family(user.family_id, user.id, f"💬 {user.display_name}", msg.text[:90], f"/?tab=chat&room_id={room_id}", db)
-            push_service.send_push_to_family(user.family_id, user.id, f"🎤 {user.display_name}", f"Голосовое сообщение ({duration} сек.)", f"/?tab=chat&room_id={room_id}", db)
+        if rm.chat_type in ("direct", "group"):
+            member_ids = {int(x) for x in (rm.member_ids or "").split(",") if x.strip().isdigit()}
+            member_ids.add(user.id)
+            await realtime.manager.broadcast_to_users(user.family_id, member_ids, payload)
+        else:
+            await realtime.manager.broadcast_to_family(user.family_id, payload)
+            if push_service:
+                # One notification per voice message; avoid duplicate generic + voice pushes.
+                push_service.send_push_to_family(user.family_id, user.id, f"🎤 {user.display_name}", f"Голосовое сообщение ({duration} сек.)", f"/?tab=chat&room_id={room_id}", db)
         return {"status": "ok", "message": payload}
     return {"status": "error"}
 
