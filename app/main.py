@@ -459,6 +459,17 @@ def home(
     if required_tab_flag and not getattr(user, required_tab_flag, False):
         tab = "today"
     calendar_period = get_current_period_label()
+    active_close = db.query(models.PeriodCloseSnapshot).filter(
+        models.PeriodCloseSnapshot.family_id == family.id,
+        models.PeriodCloseSnapshot.is_active == True
+    ).order_by(models.PeriodCloseSnapshot.id.desc()).first()
+    # Once the calendar reaches the period opened by a manual close,
+    # that close becomes final and the next close can be performed normally.
+    if active_close and active_close.next_period == calendar_period:
+        active_close.is_active = False
+        db.commit()
+        active_close = None
+
     if not family.current_period:
         family.current_period = calendar_period
         db.commit()
