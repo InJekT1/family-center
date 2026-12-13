@@ -2431,7 +2431,7 @@ def give_treatment_dose(tr_id: int, request: Request, temp: str = Form(""), db: 
     if not user:
         return RedirectResponse(url="/", status_code=303)
     tr = db.query(models.ActiveTreatmentCourse).filter(models.ActiveTreatmentCourse.id == tr_id, models.ActiveTreatmentCourse.family_id == user.family_id).first()
-    if user and tr:
+    if user and tr and tr.is_active:
         tr.next_dose_at = realtime.now_msk() + timedelta(hours=tr.interval_hours)
         if temp.strip():
             tr.last_temp = temp.strip()
