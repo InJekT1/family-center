@@ -702,5 +702,134 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(db.query(models.ChatMessage).count(), 1)
 
 
+    def test_shopping_rejects_non_finite_prices(self):
+        response = self.client.post(
+            "/shopping/add",
+            data={"name": "Milk", "max_price": "nan"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.ShoppingItem).filter_by(family_id=self.family_a_id).count(),
+                0,
+            )
+
+    def test_shopping_toggle_rejects_non_finite_actual_spend(self):
+        with self.TestSessionLocal() as db:
+            item = models.ShoppingItem(
+                family_id=self.family_a_id, name="Milk", is_bought=False,
+            )
+            db.add(item)
+            db.commit()
+            item_id = item.id
+
+        response = self.client.post(
+            f"/shopping/toggle/{item_id}",
+            data={"actual_spent": "inf"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            item = db.query(models.ShoppingItem).filter_by(id=item_id).one()
+            self.assertFalse(item.is_bought)
+            self.assertEqual(
+                db.query(models.Transaction).filter_by(family_id=self.family_a_id).count(),
+                0,
+            )
+
+    def test_private_recipe_cannot_be_edited_or_deleted_by_another_member(self):
+        with self.TestSessionLocal() as db:
+            recipe = models.Recipe(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                category="Dinner", title="Private recipe",
+                ingredients="Rice", instructions="Cook", is_shared=False,
+            )
+            db.add(recipe)
+            db.commit()
+            recipe_id = recipe.id
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        self.client.post(
+            f"/recipe/edit/{recipe_id}",
+            data={"category": "Changed", "title": "Changed",
+                  "ingredients": "Changed", "instructions": "Changed"},
+            follow_redirects=False,
+        )
+        self.client.post(f"/recipe/delete/{recipe_id}", follow_redirects=False)
+
+        with self.TestSessionLocal() as db:
+            recipe = db.query(models.Recipe).filter_by(id=recipe_id).one()
+            self.assertEqual(recipe.title, "Private recipe")
+            self.assertEqual(recipe.ingredients, "Rice")
+
+    def test_mealplan_rejects_private_recipe_owned_by_another_member(self):
+        with self.TestSessionLocal() as db:
+            recipe = models.Recipe(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                category="Dinner", title="Private recipe",
+                ingredients="Rice", instructions="", is_shared=False,
+            )
+            db.add(recipe)
+            db.commit()
+            recipe_id = recipe.id
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        self.client.post(
+            "/mealplan/set",
+            data={"day_index": "0", "meal_type": "dinner",
+                  "recipe_id": str(recipe_id), "custom_title": ""},
+            follow_redirects=False,
+        )
+        self.client.post(
+            "/mealplan/date/set",
+            data={"plan_date": "2026-12-14", "meal_type": "dinner",
+                  "recipe_id": str(recipe_id), "custom_title": ""},
+            follow_redirects=False,
+        )
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.WeeklyMealPlan).filter_by(family_id=self.family_a_id).count(),
+                0,
+            )
+            self.assertEqual(
+                db.query(models.DatedMealPlan).filter_by(family_id=self.family_a_id).count(),
+                0,
+            )
+
+    def test_deleting_recipe_preserves_weekly_and_dated_meal_titles(self):
+        with self.TestSessionLocal() as db:
+            recipe = models.Recipe(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                category="Dinner", title="Baked fish",
+                ingredients="Fish", instructions="Bake", is_shared=True,
+            )
+            db.add(recipe)
+            db.flush()
+            db.add_all([
+                models.WeeklyMealPlan(
+                    family_id=self.family_a_id, day_index=0,
+                    meal_type="dinner", recipe_id=recipe.id,
+                ),
+                models.DatedMealPlan(
+                    family_id=self.family_a_id, plan_date="2026-12-14",
+                    meal_type="dinner", recipe_id=recipe.id,
+                ),
+            ])
+            recipe_id = recipe.id
+            db.commit()
+
+        response = self.client.post(f"/recipe/delete/{recipe_id}", follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertIsNone(db.query(models.Recipe).filter_by(id=recipe_id).one_or_none())
+            weekly = db.query(models.WeeklyMealPlan).filter_by(family_id=self.family_a_id).one()
+            dated = db.query(models.DatedMealPlan).filter_by(family_id=self.family_a_id).one()
+            self.assertIsNone(weekly.recipe_id)
+            self.assertIsNone(dated.recipe_id)
+            self.assertEqual(weekly.custom_title, "Baked fish")
+            self.assertEqual(dated.custom_title, "Baked fish")
+
+
 if __name__ == "__main__":
     unittest.main()
