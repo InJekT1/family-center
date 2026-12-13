@@ -908,6 +908,11 @@ padding: 12px;
             openSheet('sheet-edit-bday');
         }
 
+        function openClearChatPeriod(roomId) {
+            document.getElementById('clear-chat-period-form').action = '/chat/room/clear_period/' + roomId;
+            openSheet('sheet-clear-chat-period');
+        }
+
         function openTaskCompleteModal(listId, title) {
             const boxes = Array.from(document.querySelectorAll('.task-batch-cb[data-list-id="' + listId + '"]'));
             const selected = boxes.filter(box => box.checked).map(box => box.value);
