@@ -1707,3 +1707,34 @@ if __name__ == "__main__":
             self.assertEqual(subscriptions[0].p256dh, "new_public_key_123456")
             self.assertEqual(subscriptions[0].auth, "new_auth_key_123456")
 
+    def test_mandatory_payment_duplicate_submit_creates_one_transaction(self):
+        with self.TestSessionLocal() as db:
+            payment = models.MandatoryPayment(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Mobile", default_amount=500,
+                is_paid_this_month=False, remember_amount=True,
+            )
+            db.add(payment)
+            db.commit()
+            payment_id = payment.id
+
+        for amount in ("500", "500"):
+            response = self.client.post(
+                f"/mandatory/pay/{payment_id}",
+                data={"actual_amount": amount},
+                follow_redirects=False,
+            )
+            self.assertEqual(response.status_code, 303)
+
+        with self.TestSessionLocal() as db:
+            payment = db.query(models.MandatoryPayment).filter_by(
+                id=payment_id
+            ).one()
+            self.assertTrue(payment.is_paid_this_month)
+            self.assertEqual(payment.default_amount, 500)
+            self.assertEqual(db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id,
+                category="Обязательный платеж",
+                comment="Mobile",
+            ).count(), 1)
+
