@@ -873,63 +873,103 @@ def home(
 
 @app.post("/register")
 def register(
-    username: str = Form(...), display_name: str = Form(...),
-    password: str = Form(...), invite_code: str = Form(None),
+    request: Request,
+    username: str = Form(...),
+    display_name: str = Form(...),
+    password: str = Form(...),
+    confirm_password: str = Form(""),
+    invite_code: str = Form(None),
     db: Session = Depends(database.get_db)
 ):
     username_clean = username.strip().lower()
     display_name_clean = display_name.strip()
+    invite_clean = (invite_code or "").strip().upper()
+
+    def registration_error(message: str):
+        # Keep non-secret fields in the rendered form; never echo a password.
+        return templates.TemplateResponse(
+            request=request,
+            name="index.html",
+            context={
+                "user": None,
+                "err": message,
+                "reg_name": display_name_clean,
+                "reg_username": username_clean,
+                "reg_invite": invite_code or "",
+            },
+            status_code=400,
+        )
+
     if not re.fullmatch(r"[a-z0-9_.-]{3,32}", username_clean) or not display_name_clean or len(display_name_clean) > 60:
-        return RedirectResponse(url=f"/?err={quote('Логин: 3–32 символа (латиница, цифры, точка, дефис или подчёркивание); имя — до 60 символов.')}", status_code=303)
+        return registration_error("Проверьте данные: логин — 3–32 символа (латиница, цифры, точка, дефис или подчёркивание), имя — до 60 символов.")
     pw_err = check_password_errors(password)
     if pw_err:
-        return RedirectResponse(url=f"/?err={quote(pw_err)}", status_code=303)
-
+        return registration_error(pw_err)
+    if not confirm_password:
+        return registration_error("Повторите пароль во втором поле для подтверждения.")
+    if password != confirm_password:
+        return registration_error("Пароли не совпадают. Проверьте оба поля и попробуйте ещё раз.")
     if db.query(models.User).filter(models.User.username == username_clean).first():
-        return RedirectResponse(url=f"/?err={quote('Этот логин уже занят, придумайте другой.')}", status_code=303)
+        return registration_error("Этот логин уже занят. Придумайте другой логин.")
 
-    hashed_pw = pwd_context.hash(password)
-    if invite_code and invite_code.strip():
-        family = db.query(models.Family).filter(models.Family.invite_code == invite_code.strip().upper()).first()
-        if not family:
-            return RedirectResponse(url=f"/?err={quote('Семья с таким кодом приглашения не найдена.')}", status_code=303)
-        is_admin = False
-    else:
-        family = models.Family(
-            name=f"Семья ({display_name})",
-            invite_code=secrets.token_hex(3).upper(),
-            current_period=get_current_period_label()
+    family = None
+    is_admin = False
+    try:
+        if invite_clean:
+            family = db.query(models.Family).filter(
+                models.Family.invite_code == invite_clean
+            ).first()
+            if not family:
+                return registration_error("Семья с таким кодом приглашения не найдена. Проверьте код или оставьте поле пустым, чтобы создать новую семью.")
+        else:
+            family = models.Family(
+                name=f"Семья ({display_name_clean})",
+                invite_code=secrets.token_hex(3).upper(),
+                current_period=get_current_period_label()
+            )
+            db.add(family)
+            db.flush()
+            is_admin = True
+
+        new_user = models.User(
+            username=username_clean,
+            display_name=display_name_clean,
+            hashed_password=pwd_context.hash(password),
+            family_id=family.id,
+            is_admin=is_admin
         )
-        db.add(family)
-        db.commit()
-        db.refresh(family)
-        is_admin = True
+        db.add(new_user)
+        db.flush()
 
-    new_user = models.User(
-        username=username_clean, display_name=display_name_clean,
-        hashed_password=hashed_pw, family_id=family.id, is_admin=is_admin
-    )
-    db.add(new_user)
-    db.commit()
-    db.refresh(new_user)
+        if is_admin:
+            db.add_all([
+                models.PiggyBank(family_id=family.id, owner_id=new_user.id, name="Основная кубышка", is_main=True, allocation_percent=70.0, is_shared=False),
+                models.PiggyBank(family_id=family.id, owner_id=new_user.id, name="Подушка безопасности", target_amount=300000, months_to_goal=12, allocation_percent=30.0, is_shared=True),
+            ])
+            for t_type, name in [("income", "Зарплата"), ("income", "Аванс"), ("income", "Прочее"), ("expense", "Продукты"), ("expense", "Дети"), ("expense", "Бензин")]:
+                db.add(models.Category(family_id=family.id, t_type=t_type, name=name))
+            for store_name in ["Магнит", "Пятёрочка", "Ашан", "Ozon", "ВкусВилл"]:
+                db.add(models.Store(family_id=family.id, name=store_name))
+            for product_name in ["Молоко", "Мука", "Морковь", "Масло сливочное", "Макароны", "Хлеб", "Яйца", "Сыр", "Курица", "Картофель", "Сахар", "Чай"]:
+                db.add(models.ProductCatalog(family_id=family.id, name=product_name))
+            db.add(models.CarProfile(family_id=family.id, last_mileage_check=realtime.now_msk()))
 
-    if is_admin:
-        db.add_all([
-            models.PiggyBank(family_id=family.id, owner_id=new_user.id, name="Основная кубышка", is_main=True, allocation_percent=70.0, is_shared=False),
-            models.PiggyBank(family_id=family.id, owner_id=new_user.id, name="Подушка безопасности", target_amount=300000, months_to_goal=12, allocation_percent=30.0, is_shared=True),
-        ])
-        for t_type, name in [("income", "Зарплата (10 число)"), ("income", "Аванс (25 число)"), ("income", "Прочее"), ("expense", "Продукты"), ("expense", "Дети"), ("expense", "Бензин")]:
-            db.add(models.Category(family_id=family.id, t_type=t_type, name=name))
-        for st in ["Магнит", "Пятёрочка", "Ашан", "Ozon", "ВкусВилл"]:
-            db.add(models.Store(family_id=family.id, name=st))
-        for prod in ["Молоко", "Мука", "Морковь", "Масло сливочное", "Макароны", "Хлеб", "Яйца", "Сыр", "Курица", "Картофель", "Сахар", "Чай"]:
-            db.add(models.ProductCatalog(family_id=family.id, name=prod))
-        db.add(models.CarProfile(family_id=family.id, last_mileage_check=realtime.now_msk()))
         db.commit()
+        db.refresh(new_user)
+    except Exception:
+        db.rollback()
+        raise
 
     resp = RedirectResponse(url="/", status_code=303)
-    # Вечная сессия на 1 год (31536000 сек), чтобы на iPhone не вылетало
-    resp.set_cookie(key="user_id", value=make_session_cookie(new_user.id), max_age=2592000, httponly=True, secure=True, samesite="lax", path="/")
+    resp.set_cookie(
+        key="user_id",
+        value=make_session_cookie(new_user.id),
+        max_age=2592000,
+        httponly=True,
+        secure=True,
+        samesite="lax",
+        path="/"
+    )
     return resp
 
 @app.post("/login")
