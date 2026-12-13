@@ -11,8 +11,10 @@ def get_recommended_checkups(members: list, completed_codes: set, today: date) -
             continue
         try:
             bdate = datetime.strptime(m.birth_date[:10], "%Y-%m-%d").date()
-            age_years = (today - bdate).days // 365
-            age_months = (today - bdate).days // 30
+            age_years = today.year - bdate.year - ((today.month, today.day) < (bdate.month, bdate.day))
+            age_months = (today.year - bdate.year) * 12 + today.month - bdate.month
+            if today.day < bdate.day:
+                age_months -= 1
         except Exception:
             continue
 
