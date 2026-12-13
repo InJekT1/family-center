@@ -806,7 +806,7 @@
 <div id="sheet-close-month" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-close-month')">
     <div class="sheet">
         <div class="row" style="margin-bottom:12px;"><h3 style="margin:0;">🗂 Закрытие периода</h3><button class="secondary small" onclick="closeSheet('sheet-close-month')">✕</button></div>
-        <p style="font-size:12px;color:var(--muted);">Распределите остатки фондов. Перевод в кубышку сохраняется в её балансе; перенос оставляет остаток в соответствующей категории. Операции периода попадут в архив.</p>
+        <p style="font-size:12px;color:var(--muted);">Расчётный период длится с 10-го по 9-е число. При закрытии остатки распределяются, операции архивируются, а следующий период начинается с 10-го. Закрытие можно отменить кнопкой «Вернуть предыдущий период».</p>
         {% set close_food = [family.food_fund_budget - family.food_fund_spent, 0] | max %}
         {% set close_house = [family.household_fund_budget - family.household_fund_spent, 0] | max %}
         {% set close_auto = [car.maintenance_fund if car else 0, 0] | max %}
