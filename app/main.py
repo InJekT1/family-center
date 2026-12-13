@@ -305,6 +305,19 @@ def get_current_period_label():
         start = date(today.year - 1, 12, 10) if today.month == 1 else date(today.year, today.month - 1, 10)
     return f"{start.strftime('%d.%m.%Y')} – {end.strftime('%d.%m.%Y')}"
 
+
+def get_next_period_label(period_label: str) -> str:
+    """Return the next 10th–9th period based on the period being closed."""
+    try:
+        _, end_raw = [part.strip() for part in period_label.split("–", 1)]
+        end_date = datetime.strptime(end_raw, "%d.%m.%Y").date()
+        start = end_date + timedelta(days=1)
+        end = date(start.year + 1, 1, 9) if start.month == 12 else date(start.year, start.month + 1, 9)
+        return f"{start.strftime('%d.%m.%Y')} – {end.strftime('%d.%m.%Y')}"
+    except (ValueError, TypeError):
+        return get_current_period_label()
+
+
 def _session_secret() -> bytes:
     configured = os.getenv("SESSION_SECRET")
     if configured:
@@ -784,6 +797,10 @@ def home(
             "transactions": transactions if user.show_budget else [], "member_contributions": member_contributions if user.show_budget else {},
             "last_tx": last_tx if user.show_budget else None, "budget_archive": budget_archive if user.show_budget else {},
             "active_period_label": active_period_label, "is_editing_archive": is_editing_archive,
+            "active_period_close": db.query(models.PeriodCloseSnapshot).filter(
+                models.PeriodCloseSnapshot.family_id == family.id,
+                models.PeriodCloseSnapshot.is_active == True
+            ).order_by(models.PeriodCloseSnapshot.id.desc()).first(),
             "today_label": today_label, "now_msk_str": realtime.now_msk().strftime("%Y-%m-%dT%H:%M"), "total_income": total_income if user.show_budget else 0, "total_expense": total_expense if user.show_budget else 0, "free_balance": free_balance if user.show_budget else 0,
             "stores": stores if user.show_shopping else [], "catalog": catalog if user.show_shopping else [], "shopping_active": shopping_active if user.show_shopping else [],
             "shopping_by_store": shopping_by_store if user.show_shopping else {}, "shopping_base": shopping_base if user.show_shopping else [],
@@ -2289,63 +2306,186 @@ def close_shopping_receipt(
 @app.post("/budget/close_month_distribute")
 async def close_month_distribute(request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user:
-        form = await request.form()
-        family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
-        car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
-        sources = [
-            ("food", max(family.food_fund_budget - family.food_fund_spent, 0.0)),
-            ("household", max(family.household_fund_budget - family.household_fund_spent, 0.0)),
-            ("auto", max(car.maintenance_fund, 0.0) if car else 0.0),
-        ]
-        for key, rem in sources:
-            if rem <= 0:
-                continue
-            target = form.get(f"target_{key}", "keep_next")
-            if target == "keep_category":
-                # Не меняем сам фонд: остаток остаётся на своём месте.
-                continue
-            if target.startswith("bank_"):
-                try:
-                    bid = int(target.replace("bank_", "", 1))
-                except ValueError:
-                    bid = 0
-                bank = db.query(models.PiggyBank).filter(
-                    models.PiggyBank.id == bid,
-                    models.PiggyBank.family_id == user.family_id
-                ).first() if bid > 0 else None
-                if bank and not can_user_see(bank, user.id):
-                    bank = None
-                if bank:
-                    bank.current_amount += rem
-                    if key == "food":
-                        family.food_fund_budget = 0.0
-                        family.food_fund_spent = 0.0
-                    elif key == "household":
-                        family.household_fund_budget = 0.0
-                        family.household_fund_spent = 0.0
-                    elif key == "auto" and car:
-                        car.maintenance_fund = 0.0
-                else:
-                    target = "keep_next"
-            if target == "keep_next":
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
+    if not family:
+        return RedirectResponse(url="/?tab=budget", status_code=303)
+
+    # A close remains reversible until explicitly undone or superseded.
+    active_close = db.query(models.PeriodCloseSnapshot).filter(
+        models.PeriodCloseSnapshot.family_id == family.id,
+        models.PeriodCloseSnapshot.is_active == True
+    ).order_by(models.PeriodCloseSnapshot.id.desc()).first()
+    if active_close:
+        return RedirectResponse(url="/?tab=budget&close_error=already_closed", status_code=303)
+
+    form = await request.form()
+    car = db.query(models.CarProfile).filter(models.CarProfile.family_id == family.id).first()
+    transactions = db.query(models.Transaction).filter(
+        models.Transaction.family_id == family.id,
+        models.Transaction.is_archived == False
+    ).all()
+    banks = db.query(models.PiggyBank).filter(models.PiggyBank.family_id == family.id).all()
+    mandatory_payments = db.query(models.MandatoryPayment).filter(
+        models.MandatoryPayment.family_id == family.id
+    ).all()
+
+    snapshot = {
+        "family": {
+            "current_period": family.current_period,
+            "food_fund_budget": family.food_fund_budget,
+            "food_fund_spent": family.food_fund_spent,
+            "household_fund_budget": family.household_fund_budget,
+            "household_fund_spent": family.household_fund_spent,
+        },
+        "car": ({
+            "id": car.id,
+            "maintenance_fund": car.maintenance_fund,
+            "fuel_spent_month": car.fuel_spent_month,
+        } if car else None),
+        "banks": [{"id": b.id, "current_amount": b.current_amount} for b in banks],
+        "mandatory": [{"id": mp.id, "is_paid_this_month": bool(mp.is_paid_this_month)} for mp in mandatory_payments],
+        "transactions": [
+            {"id": t.id, "is_archived": bool(t.is_archived), "period_label": t.period_label}
+            for t in transactions
+        ],
+    }
+    previous_period = family.current_period or get_current_period_label()
+    next_period = get_next_period_label(previous_period)
+    close_record = models.PeriodCloseSnapshot(
+        family_id=family.id,
+        previous_period=previous_period,
+        next_period=next_period,
+        snapshot_json=json.dumps(snapshot, ensure_ascii=False),
+        is_active=True,
+        created_at=realtime.now_msk(),
+    )
+    db.add(close_record)
+
+    sources = [
+        ("food", max(family.food_fund_budget - family.food_fund_spent, 0.0)),
+        ("household", max(family.household_fund_budget - family.household_fund_spent, 0.0)),
+        ("auto", max(car.maintenance_fund, 0.0) if car else 0.0),
+    ]
+    for key, rem in sources:
+        if rem <= 0:
+            continue
+        target = form.get(f"target_{key}", "keep_next")
+        if target == "keep_category":
+            continue
+        if target.startswith("bank_"):
+            try:
+                bid = int(target.replace("bank_", "", 1))
+            except ValueError:
+                bid = 0
+            bank = db.query(models.PiggyBank).filter(
+                models.PiggyBank.id == bid,
+                models.PiggyBank.family_id == family.id
+            ).first() if bid > 0 else None
+            if bank and not can_user_see(bank, user.id):
+                bank = None
+            if bank:
+                bank.current_amount += rem
                 if key == "food":
-                    family.food_fund_budget = rem
+                    family.food_fund_budget = 0.0
                     family.food_fund_spent = 0.0
                 elif key == "household":
-                    family.household_fund_budget = rem
+                    family.household_fund_budget = 0.0
                     family.household_fund_spent = 0.0
-        for t in db.query(models.Transaction).filter(models.Transaction.family_id == user.family_id, models.Transaction.is_archived == False).all():
-            t.is_archived = True
-            if not t.period_label:
-                t.period_label = family.current_period
-        for mp in db.query(models.MandatoryPayment).filter(models.MandatoryPayment.family_id == user.family_id).all():
-            mp.is_paid_this_month = False
-        if car:
-            car.fuel_spent_month = 0.0
-        family.current_period = get_current_period_label()
+                elif key == "auto" and car:
+                    car.maintenance_fund = 0.0
+            else:
+                target = "keep_next"
+        if target == "keep_next":
+            if key == "food":
+                family.food_fund_budget = rem
+                family.food_fund_spent = 0.0
+            elif key == "household":
+                family.household_fund_budget = rem
+                family.household_fund_spent = 0.0
+
+    for transaction in transactions:
+        transaction.is_archived = True
+        if not transaction.period_label:
+            transaction.period_label = previous_period
+    for payment in mandatory_payments:
+        payment.is_paid_this_month = False
+    if car:
+        car.fuel_spent_month = 0.0
+    family.current_period = next_period
+    db.commit()
+    return RedirectResponse(url="/?tab=budget&period_closed=1", status_code=303)
+
+
+@app.post("/budget/reopen_period")
+def reopen_budget_period(request: Request, db: Session = Depends(database.get_db)):
+    user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    close_record = db.query(models.PeriodCloseSnapshot).filter(
+        models.PeriodCloseSnapshot.family_id == user.family_id,
+        models.PeriodCloseSnapshot.is_active == True
+    ).order_by(models.PeriodCloseSnapshot.id.desc()).first()
+    if not close_record:
+        return RedirectResponse(url="/?tab=budget", status_code=303)
+
+    try:
+        snapshot = json.loads(close_record.snapshot_json or "{}")
+        family_state = snapshot["family"]
+        family = db.query(models.Family).filter(
+            models.Family.id == user.family_id
+        ).first()
+        if not family:
+            raise ValueError("Family not found")
+
+        family.current_period = family_state["current_period"]
+        family.food_fund_budget = family_state["food_fund_budget"]
+        family.food_fund_spent = family_state["food_fund_spent"]
+        family.household_fund_budget = family_state["household_fund_budget"]
+        family.household_fund_spent = family_state["household_fund_spent"]
+
+        car_state = snapshot.get("car")
+        if car_state:
+            car = db.query(models.CarProfile).filter(
+                models.CarProfile.id == car_state["id"],
+                models.CarProfile.family_id == user.family_id
+            ).first()
+            if car:
+                car.maintenance_fund = car_state["maintenance_fund"]
+                car.fuel_spent_month = car_state["fuel_spent_month"]
+
+        for item in snapshot.get("banks", []):
+            bank = db.query(models.PiggyBank).filter(
+                models.PiggyBank.id == item["id"],
+                models.PiggyBank.family_id == user.family_id
+            ).first()
+            if bank:
+                bank.current_amount = item["current_amount"]
+
+        for item in snapshot.get("mandatory", []):
+            payment = db.query(models.MandatoryPayment).filter(
+                models.MandatoryPayment.id == item["id"],
+                models.MandatoryPayment.family_id == user.family_id
+            ).first()
+            if payment:
+                payment.is_paid_this_month = item["is_paid_this_month"]
+
+        for item in snapshot.get("transactions", []):
+            transaction = db.query(models.Transaction).filter(
+                models.Transaction.id == item["id"],
+                models.Transaction.family_id == user.family_id
+            ).first()
+            if transaction:
+                transaction.is_archived = item["is_archived"]
+                transaction.period_label = item["period_label"]
+
+        close_record.is_active = False
         db.commit()
-    return RedirectResponse(url="/?tab=budget", status_code=303)
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError):
+        db.rollback()
+        return RedirectResponse(url="/?tab=budget&close_error=restore_failed", status_code=303)
+    return RedirectResponse(url="/?tab=budget&period_reopened=1", status_code=303)
 
 @app.post("/recipe/delete/{recipe_id}")
 def delete_recipe(recipe_id: int, request: Request, db: Session = Depends(database.get_db)):
