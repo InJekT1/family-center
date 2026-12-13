@@ -5,3 +5,8 @@ jinja2
 python-multipart
 passlib[bcrypt]
 bcrypt==4.0.1
+pytz
+websockets
+httpx
+pywebpush
+cryptography

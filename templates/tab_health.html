@@ -1,0 +1,100 @@
+<div id="health" class="section {% if active_tab == 'health' %}active{% endif %}">
+    <!-- БЛОК 1: СЕЙЧАС ПРИНИМАЕМ (ТРЕКЕР ЛЕЧЕНИЯ И ТЕМПЕРАТУРЫ) -->
+    <div class="card">
+        <div class="row" style="margin-bottom: 10px;">
+            <h3 style="margin: 0;">💊 Сейчас принимаем</h3>
+            <button type="button" class="small" onclick="openSheet('sheet-add-treatment')">+ Назначить</button>
+        </div>
+        {% if not active_treatments %}<div style="font-size: 13px; color: var(--muted);">Активных курсов приёма лекарств нет.</div>{% endif %}
+        {% for tr in active_treatments %}
+        <div style="border: 1.5px solid #fca5a5; background: #fef2f2; border-radius: 16px; padding: 12px; margin-bottom: 10px; color: #7f1d1d;">
+            <div class="row">
+                <div>
+                    <div style="font-weight: 800; font-size: 15px;">{{ tr.patient_name }} — {{ tr.medicine_name }}</div>
+                    <div style="font-size: 12px;">Доза: <b>{{ tr.dosage }}</b> • Интервал: каждые {{ tr.interval_hours }} ч.</div>
+                    <div style="font-size: 13px; margin-top: 4px; color: #b91c1c;">
+                        ⏰ Следующий приём: <b>{{ tr.next_dose_at.strftime('%d.%m в %H:%M') if tr.next_dose_at else 'сейчас' }}</b>
+                        {% if tr.last_temp %} • 🌡 {{ tr.last_temp }}°{% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="row" style="margin-top: 8px; gap: 6px;">
+                <form action="/health/treatment/dose/{{ tr.id }}" method="post" class="row" style="margin: 0; flex: 1; gap: 4px;">
+                    <input type="text" name="temp" placeholder="Темп. °C" style="width: 85px; height: 36px; margin: 0; font-size: 13px; background: #fff; color: #000;">
+                    <button type="submit" class="success small" style="height: 36px; flex: 1;">✔ Дал(а) дозу</button>
+                </form>
+                <form action="/health/treatment/stop/{{ tr.id }}" method="post" style="margin: 0;" onsubmit="return confirm('Завершить этот курс лечения?');">
+                    <button type="submit" class="danger-soft small" style="height: 36px;">Завершить</button>
+                </form>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    {% set now_iso = now_msk_str if now_msk_str else '' %}
+    <div class="card">
+        <details>
+            <summary style="cursor: pointer; list-style: none;">
+                <div class="row">
+                    <h3 style="margin: 0;">🩺 Запись к врачу ({{ upcoming_visits | length }}) ▾</h3>
+                    <button type="button" class="small" onclick="event.preventDefault(); openSheet('sheet-add-visit');">+ Записаться</button>
+                </div>
+            </summary>
+            <div style="margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px;">
+                {% if not upcoming_visits %}<div style="font-size: 13px; color: var(--muted);">Предстоящих визитов к врачу нет.</div>{% endif %}
+                {% for v in upcoming_visits %}
+                {% set is_due = (now_iso and v.visit_at <= now_iso) %}
+                <div style="border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px;">
+                    <div style="font-weight: 700; font-size: 15px;">{{ v.patient_name }} — {{ v.specialty }}</div>
+                    <div style="font-size: 12px; color: var(--primary);">📅 {{ v.visit_at | date_ru }} в {{ v.visit_at[11:16] }}{% if v.clinic_place %} • {{ v.clinic_place }}{% endif %}</div>
+                    {% if v.notes %}<div style="font-size: 12px; color: var(--muted);">📝 {{ v.notes }}</div>{% endif %}
+                    <div class="row" style="margin-top: 8px; gap: 6px; flex-wrap: wrap;">
+                        {% if is_due %}
+                        <button type="button" class="success small" style="height: 32px;" onclick="openCompleteVisitModal({{ v.id }}, {{ v.specialty | tojson }})">✔ Приём прошёл</button>
+                        {% else %}
+                        <button type="button" class="small" style="height: 32px; background: #eab308; color: #1e293b;" onclick="alert('Время приёма ещё не наступило: {{ v.visit_at | date_ru }} в {{ v.visit_at[11:16] }}')">⏳ Ожидание приёма</button>
+                        {% endif %}
+                        <button type="button" class="secondary small" style="height: 32px; padding: 0 8px;" onclick="openEditVisit({{ v.id }}, {{ v.patient_name | tojson }}, {{ v.specialty | tojson }}, {{ (v.clinic_place or '') | tojson }}, {{ v.visit_at | tojson }}, {{ (v.notes or '') | tojson }})">✏️</button>
+                        <form action="/health/visit/delete/{{ v.id }}" method="post" style="margin: 0;">
+                            <button type="submit" class="danger-soft small" style="height: 32px; padding: 0 8px;">🗑</button>
+                        </form>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </details>
+    </div>
+
+    <div class="card">
+        <div class="row" style="margin-bottom: 10px;">
+            <h3 style="margin: 0;">🧰 Домашняя аптечка ({{ medicine_items | length }})</h3>
+            <button type="button" class="small" onclick="openSheet('sheet-add-med')">+ Лекарство</button>
+        </div>
+        <input type="text" id="med-search-input" oninput="searchMedicinesLive(this.value)" placeholder="🔍 Поиск лекарства без открытия категорий..." style="height: 40px; font-size: 13px; margin-bottom: 10px;">
+        {% for cat_name, cat_list in medicine_items | groupby('obj.category') %}
+        <details class="med-cat-group" style="border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px; margin-bottom: 8px;">
+            <summary style="cursor: pointer; font-weight: 700; font-size: 14px;">{{ cat_name }} ({{ cat_list | length }})</summary>
+            <div style="margin-top: 8px;">
+                {% for m in cat_list %}
+                <div class="med-row" data-mname="{{ m.obj.name | lower }}" style="padding: 8px; border-radius: 12px; margin-bottom: 6px; border: 1px solid {{ '#f59e0b' if m.expiring_soon else 'var(--border)' }}; background: {{ '#fef3c7' if m.expiring_soon else 'transparent' }};">
+                    <div class="row">
+                        <div style="flex: 1;">
+                            <div style="font-weight: 700; font-size: 14px;">{{ m.obj.name }}</div>
+                            <div style="font-size: 12px; color: var(--muted);">
+                                Годен до: <b>{{ m.obj.expiry_date | expiry_ru }}</b>{% if m.expiring_soon %} • ⚠️ Истекает!{% endif %}{% if m.obj.quantity_note %} • {{ m.obj.quantity_note }}{% endif %}
+                            </div>
+                        </div>
+                        <button type="button" class="secondary small" style="height: 30px; padding: 0 7px;" onclick="openEditMed({{ m.obj.id }}, {{ m.obj.name | tojson }}, {{ m.obj.category | tojson }}, {{ (m.obj.expiry_date or '') | tojson }}, {{ (m.obj.quantity_note or '') | tojson }})">✏️</button>
+                        <form action="/health/med/to_shop/{{ m.obj.id }}" method="post" style="margin: 0;">
+                            <button type="submit" class="small" style="height: 30px; padding: 0 7px;">🛒</button>
+                        </form>
+                        <form action="/health/med/delete/{{ m.obj.id }}" method="post" style="margin: 0;">
+                            <button type="submit" class="danger-soft small" style="height: 30px; padding: 0 7px;">🗑</button>
+                        </form>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </details>
+        {% endfor %}
+    </div>

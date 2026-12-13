@@ -1,0 +1,27 @@
+<div id="storage" class="section {% if active_tab == 'storage' %}active{% endif %}">
+    <div class="card">
+        <div class="row" style="margin-bottom: 10px;">
+            <h3 style="margin: 0;">📦 Система хранения вещей</h3>
+            <button type="button" class="small" onclick="openSheet('sheet-add-storage')">+ Вещь / Коробка</button>
+        </div>
+
+        <input type="text" id="storage-search" oninput="filterStorageItems(this.value)" placeholder="🔍 Поиск вещи (например: зимний комбинезон, ёлка...)" style="margin-bottom: 10px;">
+
+        {% if not storage_items %}<div style="font-size: 13px; color: var(--muted);">Каталог пуст. Запишите, где лежат сезонные или детские вещи.</div>{% endif %}
+        <div id="storage-list">
+            {% for st in storage_items %}
+            <div class="storage-row" data-search="{{ (st.title ~ ' ' ~ st.category ~ ' ' ~ st.location) | lower }}" style="padding: 10px 0; border-bottom: 1px solid var(--border);">
+                <div class="row">
+                    <div style="flex: 1;">
+                        <div style="font-weight: 700; font-size: 15px;">{{ st.title }} <span style="font-size: 11px; background: rgba(37,99,235,0.12); color: var(--primary); padding: 2px 7px; border-radius: 6px;">{{ st.category }}</span></div>
+                        <div style="font-size: 13px; color: var(--muted); margin-top: 2px;">📍 <b>{{ st.location }}</b></div>
+                    </div>
+                    <form action="/storage/delete/{{ st.id }}" method="post" style="margin: 0;">
+                        <button type="submit" class="danger-soft small" style="height: 32px; padding: 0 8px;">🗑</button>
+                    </form>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>

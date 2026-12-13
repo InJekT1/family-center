@@ -1,30 +1,57 @@
 <div id="budget" class="section {% if active_tab == 'budget' %}active{% endif %}">
     <div class="hero-card" style="{{ 'background: linear-gradient(135deg, #b45309 0%, #d97706 100%);' if is_editing_archive else '' }}">
-        <div class="row" style="flex-wrap: wrap; gap: 6px;">
-            <div style="font-size: 13px; opacity: 0.9;">
-                {% if is_editing_archive %}🗂 Архив:{% else %}Период:{% endif %} <b>{{ active_period_label }}</b>
+        <!-- Переключатель Совместный / Личный бюджет -->
+        <div class="row" style="margin-bottom: 10px; gap: 6px;">
+            <div style="display: flex; background: rgba(255,255,255,0.18); border-radius: 12px; padding: 3px; flex: 1;">
+                <a href="/?tab=budget&b_mode=shared" style="flex: 1; text-align: center; text-decoration: none; padding: 6px 4px; border-radius: 9px; font-size: 12px; font-weight: 700; {{ 'background: #fff; color: #1e40af;' if b_mode != 'personal' else 'color: #fff;' }}">
+                    👨‍👩‍👧 Совместный
+                </a>
+                <a href="/?tab=budget&b_mode=personal" style="flex: 1; text-align: center; text-decoration: none; padding: 6px 4px; border-radius: 9px; font-size: 12px; font-weight: 700; {{ 'background: #fff; color: #1e40af;' if b_mode == 'personal' else 'color: #fff;' }}">
+                    👤 Личный
+                </a>
             </div>
-            <div class="row" style="gap: 6px;">
-                <button type="button" class="small" style="background: rgba(255,255,255,0.22); height: 28px; font-size: 11px;" onclick="openSheet('sheet-budget-archive')">Архив месяцев 📂</button>
-                {% if not is_editing_archive %}
-                <form action="/budget/close_month" method="post" style="margin: 0;" onsubmit="return confirm('Закрыть текущий месяц и перенести все операции в архив?');">
-                    <button type="submit" class="small" style="background: rgba(255,255,255,0.22); height: 28px; font-size: 11px;">Закрыть месяц 🗂</button>
-                </form>
-                {% else %}
-                <a href="/?tab=budget" style="text-decoration: none;"><button type="button" class="small" style="background: #fff; color: #b45309; height: 28px; font-size: 11px;">К текущему ↩</button></a>
-                {% endif %}
-            </div>
+            {% if not is_editing_archive %}
+            <form action="/budget/close_month" method="post" style="margin: 0;" onsubmit="return confirm('Закрыть текущий месяц и перенести все операции в архив?');">
+                <button type="submit" class="small" style="background: rgba(255,255,255,0.22); height: 32px; font-size: 11px;">Закрыть месяц 🗂</button>
+            </form>
+            {% else %}
+            <a href="/?tab=budget" style="text-decoration: none;"><button type="button" class="small" style="background: #fff; color: #b45309; height: 32px; font-size: 11px;">К текущему ↩</button></a>
+            {% endif %}
         </div>
-        <div style="font-size: 32px; font-weight: 800; margin: 6px 0 14px 0; letter-spacing: 0.5px;">{{ free_balance | money }} ₽</div>
+
+        <div style="font-size: 12px; opacity: 0.85;">
+            {% if is_editing_archive %}🗂 Архив:{% else %}Период:{% endif %} <b>{{ active_period_label }}</b>
+        </div>
+        <div style="font-size: 32px; font-weight: 800; margin: 4px 0 12px 0;">{{ free_balance | money }} ₽</div>
+
         <div class="row" style="background: rgba(255,255,255,0.14); padding: 10px 14px; border-radius: 14px; font-size: 14px;">
             <div>📈 Доход: <b>+{{ total_income | money }} ₽</b></div>
             <div>📉 Расход: <b>-{{ total_expense | money }} ₽</b></div>
         </div>
+
+        <!-- Вклад каждого из супругов (в Совместном режиме) -->
+        {% if b_mode != 'personal' and member_contributions %}
+        <div style="margin-top: 8px; background: rgba(0,0,0,0.14); padding: 8px 12px; border-radius: 12px; font-size: 12px;">
+            {% for m_name, stats in member_contributions.items() %}
+            <div class="row" style="margin-bottom: 2px;">
+                <span>👤 <b>{{ m_name }}</b>:</span>
+                <span>+{{ stats.income | money }} ₽ / -{{ stats.expense | money }} ₽</span>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- Кто совершил последнюю операцию -->
+        {% if last_tx %}
+        <div style="font-size: 11px; opacity: 0.9; margin-top: 8px;">
+            🕒 Последняя операция: <b>{{ last_tx.author_name or 'Участник' }}</b> ({{ '+' if last_tx.type == 'income' else '-' }}{{ last_tx.amount | money }} ₽ • {{ last_tx.category }})
+        </div>
+        {% endif %}
+
         {% if free_balance > 0 and not is_editing_archive %}
-        <form action="/piggy/distribute" method="post" style="margin-top: 12px;">
-            <input type="hidden" name="amount_to_split" value="{{ free_balance }}">
-            <button type="submit" style="background: #ffffff; color: #1e40af; height: 42px; font-size: 14px;">✨ Распределить {{ free_balance | money }} ₽</button>
-        </form>
+        <button type="button" onclick="openSheet('sheet-distribute')" style="background: #ffffff; color: #1e40af; height: 42px; font-size: 14px; margin-top: 10px;">
+            ✨ Распределить ({{ free_balance | money }} ₽)
+        </button>
         {% endif %}
     </div>
 
@@ -33,16 +60,49 @@
         <button onclick="openTxModal('income')" style="background: #16a34a;">➕ Доход</button>
     </div>
 
-    <!-- Сворачиваемый блок Кубышек -->
+    <!-- ОБЯЗАТЕЛЬНЫЕ ПЛАТЕЖИ (сразу под Доход/Расход, сворачиваемые) -->
     <div class="card">
-        <details open>
+        <details>
             <summary style="cursor: pointer; list-style: none;">
                 <div class="row">
-                    <h3 style="margin: 0;">🐷 Кубышки и Планы ({{ banks | length }}) ▾</h3>
+                    <h3 style="margin: 0;">📌 Обязательные платежи ({{ mandatory | length }}) ▾</h3>
+                    <button type="button" class="secondary small" onclick="event.preventDefault(); openSheet('sheet-mandatory');">+ Шаблон</button>
+                </div>
+            </summary>
+            <div style="margin-top: 12px; border-top: 1px solid #f1f5f9; padding-top: 10px;">
+                {% if not mandatory %}<div style="font-size: 13px; color: var(--muted);">Шаблонов платежей пока нет.</div>{% endif %}
+                {% for mp in mandatory %}
+                <div style="margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--border);">
+                    <form action="/mandatory/pay/{{ mp.id }}" method="post" class="row" style="margin: 0;">
+                        <div style="flex: 2;">
+                            <div style="font-weight: 600; font-size: 15px;">{{ mp.title }} {% if not mp.is_shared %}<small>🔒</small>{% endif %}</div>
+                            {% if mp.is_paid_this_month %}<span style="color: var(--success); font-size: 12px;">✔ Оплачено ({{ mp.default_amount | money }} ₽)</span>{% endif %}
+                        </div>
+                        <input type="number" step="0.01" name="actual_amount" value="{{ mp.default_amount if mp.remember_amount else '' }}" placeholder="₽" style="width: 90px; height: 38px; margin: 0;" required>
+                        <button type="submit" class="small" style="height: 38px;">Оплатить</button>
+                    </form>
+                    <div class="row" style="justify-content: flex-end; gap: 6px; margin-top: 6px;">
+                        <button type="button" class="secondary small" style="height: 28px; padding: 0 8px; font-size: 11px;" onclick="openEditMandatory({{ mp.id }}, {{ mp.title | tojson }}, {{ mp.default_amount }})">✏️ Изменить</button>
+                        <form action="/mandatory/delete/{{ mp.id }}" method="post" style="margin: 0;">
+                            <button type="submit" class="danger-soft small" style="height: 28px; padding: 0 8px; font-size: 11px;">🗑 Удалить</button>
+                        </form>
+                    </div>
+                </div>
+                {% endfor %}
+
+            </div>
+        </details>
+    </div>
+    <!-- НАКОПЛЕНИЯ И ПЛАНЫ (с редактированием и удалением любых разделов) -->
+    <div class="card">
+        <details>
+            <summary style="cursor: pointer; list-style: none;">
+                <div class="row">
+                    <h3 style="margin: 0;">🐷 Накопления и планы ({{ banks | length }}) ▾</h3>
                     <button type="button" class="small" onclick="event.preventDefault(); openSheet('sheet-piggy');">+ Цель</button>
                 </div>
             </summary>
-            <div style="margin-top: 12px;">
+            <div style="margin-top: 12px; border-top: 1px solid #f1f5f9; padding-top: 10px;">
                 {% for b in banks %}
                 {% set rem = b.target_amount - b.current_amount %}
                 <div style="border: 1px solid var(--border); border-radius: 16px; padding: 12px; margin-bottom: 10px;">
@@ -52,9 +112,7 @@
                                 {{ b.name }}
                                 {% if b.sub_tag %}<span style="font-size: 11px; background: #e0e7ff; color: #1d4ed8; padding: 2px 7px; border-radius: 6px;">{{ b.sub_tag }}</span>{% endif %}
                             </div>
-                            <div style="font-size: 12px; color: var(--muted); margin-top: 2px;">
-                                Доля: <b>{{ b.allocation_percent }}%</b> {% if not b.is_main %}• Срок: {{ b.months_to_goal }} мес.{% endif %}
-                            </div>
+                            <div style="font-size: 12px; color: var(--muted);">Срок: {{ b.months_to_goal }} мес.</div>
                         </div>
                         <div style="text-align: right;">
                             <div style="font-weight: 800; font-size: 17px; color: var(--success);">{{ b.current_amount | money }} ₽</div>
@@ -78,65 +136,53 @@
                             <button type="submit" name="action" value="add" class="success small" style="height: 32px; padding: 0 10px;">+</button>
                             <button type="submit" name="action" value="sub" class="danger-soft small" style="height: 32px; padding: 0 10px;">−</button>
                         </form>
-                        {% if not b.is_main %}
-                        <form action="/piggy/set_percent/{{ b.id }}" method="post" class="row" style="margin: 0; gap: 4px;">
-                            <input type="number" step="0.5" name="new_percent" value="{{ b.allocation_percent }}" style="width: 65px; height: 32px; margin: 0; font-size: 13px; padding: 0 6px;" required>
-                            <button type="submit" class="secondary small" style="height: 32px; padding: 0 8px;">% ✓</button>
-                        </form>
-                        {% endif %}
+                        <div class="row" style="margin: 0; gap: 4px;">
+                            {% if b.owner_id == user.id %}
+                            <form action="/piggy/toggle_share/{{ b.id }}" method="post" style="margin: 0;">
+                                <button type="submit" class="secondary small" style="height: 32px; padding: 0 8px;">{% if b.is_shared %}👁{% else %}🔒{% endif %}</button>
+                            </form>
+                            {% endif %}
+                            <button type="button" class="secondary small" style="height: 32px; padding: 0 8px;" onclick="openEditPiggy({{ b.id }})">✏️</button>
+                            <form action="/piggy/delete/{{ b.id }}" method="post" style="margin: 0;" onsubmit="return confirm('Удалить этот раздел накоплений?');"><button type="submit" class="danger-soft small" style="height: 32px; padding: 0 8px;">🗑</button></form>
+                        </div>
                     </div>
-                    {% if b.owner_id == user.id %}
-                    <div class="row" style="margin-top: 8px; justify-content: flex-start;">
-                        <form action="/piggy/toggle_share/{{ b.id }}" method="post" style="margin: 0;">
-                            <button type="submit" class="secondary small">{% if b.is_shared %}👁 Видно семье{% else %}🔒 Только мне{% endif %}</button>
-                        </form>
-                        {% if not b.is_main %}
-                        <form action="/piggy/delete/{{ b.id }}" method="post" style="margin: 0;"><button type="submit" class="danger-soft small">Удалить</button></form>
-                        {% endif %}
-                    </div>
-                    {% endif %}
                 </div>
                 {% endfor %}
             </div>
         </details>
     </div>
 
+    <!-- ОПЕРАЦИИ (сворачиваемый блок, с автором каждой операции) -->
     <div class="card">
-        <div class="row" style="margin-bottom: 10px;">
-            <h3 style="margin: 0;">📌 Обязательные платежи</h3>
-            <button class="secondary small" onclick="openSheet('sheet-mandatory')">+ Шаблон</button>
-        </div>
-        {% for mp in mandatory %}
-        <form action="/mandatory/pay/{{ mp.id }}" method="post" class="row" style="margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid #f1f5f9;">
-            <div style="flex: 2;">
-                <div style="font-weight: 600; font-size: 15px;">{{ mp.title }}</div>
-                {% if mp.is_paid_this_month %}<span style="color: var(--success); font-size: 12px;">✔ Оплачено ({{ mp.default_amount | money }} ₽)</span>{% endif %}
+        <details>
+            <summary style="cursor: pointer; list-style: none;">
+                <div class="row">
+                    <h3 style="margin: 0;">🧾 Операции ({{ transactions | length }}) ▾</h3>
+                    <button type="button" class="secondary small" onclick="event.preventDefault(); openSheet('sheet-categories');">Категории ⚙️</button>
+                </div>
+            </summary>
+            <div style="margin-top: 12px; border-top: 1px solid #f1f5f9; padding-top: 10px;">
+                {% if not transactions %}<div style="font-size: 13px; color: var(--muted);">Операций в этом режиме пока нет.</div>{% endif %}
+                {% for t in transactions %}
+                <div class="row" style="padding: 8px 0; border-bottom: 1px solid #f1f5f9;">
+                    <div style="flex: 1;">
+                        <div style="font-weight: 600; font-size: 14px;">{{ t.category }}</div>
+                        <div style="font-size: 11px; color: var(--muted);">
+                            👤 {{ t.author_name or 'Участник' }} • {{ t.created_at.strftime('%d.%m %H:%M') if t.created_at else '' }}
+                            {% if t.comment %} • {{ t.comment }}{% endif %}
+                        </div>
+                    </div>
+                    <div style="font-weight: 700; color: {{ 'var(--success)' if t.type == 'income' else 'var(--text)' }};">
+                        {{ '+' if t.type == 'income' else '-' }}{{ t.amount | money }} ₽
+                    </div>
+                    <form action="/transaction/delete/{{ t.id }}" method="post" style="margin: 0;">
+                        <input type="hidden" name="b_mode" value="{{ b_mode }}">
+                        <input type="hidden" name="edit_period" value="{{ active_period_label if is_editing_archive else '' }}">
+                        <button type="submit" class="danger-soft small" style="padding: 0 8px; height: 28px;">✕</button>
+                    </form>
+                </div>
+                {% endfor %}
             </div>
-            <input type="number" step="0.01" name="actual_amount" value="{{ mp.default_amount if mp.remember_amount else '' }}" placeholder="₽" style="width: 100px; height: 40px; margin: 0;" required>
-            <button type="submit" class="small" style="height: 40px;">Оплатить</button>
-        </form>
-        {% endfor %}
-    </div>
-
-    <div class="card">
-        <div class="row" style="margin-bottom: 10px;">
-            <h3 style="margin: 0;">🧾 Операции ({{ active_period_label }})</h3>
-            <button class="secondary small" onclick="openSheet('sheet-categories')">Категории ⚙️</button>
-        </div>
-        {% for t in transactions %}
-        <div class="row" style="padding: 8px 0; border-bottom: 1px solid #f1f5f9;">
-            <div style="flex: 1;">
-                <div style="font-weight: 600; font-size: 14px;">{{ t.category }}</div>
-                {% if t.comment %}<div style="font-size: 12px; color: var(--muted);">{{ t.comment }}</div>{% endif %}
-            </div>
-            <div style="font-weight: 700; color: {{ 'var(--success)' if t.type == 'income' else 'var(--text)' }};">
-                {{ '+' if t.type == 'income' else '-' }}{{ t.amount | money }} ₽
-            </div>
-            <form action="/transaction/delete/{{ t.id }}" method="post" style="margin: 0;">
-                <input type="hidden" name="edit_period" value="{{ active_period_label if is_editing_archive else '' }}">
-                <button type="submit" class="danger-soft small" style="padding: 0 8px; height: 28px;">✕</button>
-            </form>
-        </div>
-        {% endfor %}
+        </details>
     </div>
 </div>

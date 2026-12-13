@@ -1,705 +1,1602 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
+
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>Семейный Центр</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="manifest" href="/static/manifest.json" />
+    <title>Семейный Помощник</title>
     <style>
         :root {
-            --bg: #f4f6f9; --card: #ffffff; --primary: #2563eb; --primary-soft: #eff6ff;
-            --success: #16a34a; --danger: #dc2626; --warning: #d97706; --text: #0f172a;
-            --muted: #64748b; --border: #e2e8f0;
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --text: #0f172a;
+            --muted: #64748b;
+            --primary: #2563eb;
+            --primary-text: #ffffff;
+            --success: #16a34a;
+            --danger: #dc2626;
+            --warning: #d97706;
+            --border: #e2e8f0;
+            --header-bg: rgba(255, 255, 255, 0.92);
+            --chat-bg: linear-gradient(180deg, #dbeafe 0%, #eff6ff 100%);
+            --msg-in-bg: #ffffff;
+            --msg-in-text: #0f172a;
+            --msg-out-bg: #2563eb;
+            --msg-out-text: #ffffff;
         }
-        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
-            background: var(--bg); color: var(--text); margin: 0;
-            padding: 16px 14px calc(90px + env(safe-area-inset-bottom)) 14px;
+            margin: 0;
+            font-family:
+                -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            padding-top: calc(54px + env(safe-area-inset-top));
+            padding-bottom: calc(82px + env(safe-area-inset-bottom));
         }
-        .container { max-width: 540px; margin: 0 auto; }
-        .card { background: var(--card); border-radius: 20px; padding: 16px; margin-bottom: 14px; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04); }
-        .hero-card { background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%); color: white; border-radius: 24px; padding: 20px; margin-bottom: 16px; box-shadow: 0 10px 25px rgba(37, 99, 235, 0.25); }
-        h2, h3 { margin: 0 0 12px 0; font-size: 18px; font-weight: 700; }
-        input, select, textarea {
-            width: 100%; height: 48px; padding: 0 14px; margin-bottom: 12px;
-            border-radius: 14px; border: 1.5px solid var(--border); background: #f8fafc;
-            font-size: 16px; color: var(--text); font-family: inherit;
+
+        .ios-topbar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 95;
+            padding-top: env(safe-area-inset-top);
+            height: calc(50px + env(safe-area-inset-top));
+            background: var(--header-bg);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-left: 16px;
+            padding-right: 16px;
         }
-        textarea { height: 80px; padding: 12px 14px; resize: vertical; }
+
+        .container {
+            max-width: 540px;
+            margin: 0 auto;
+            padding: 12px 14px;
+        }
+
+        .section {
+            display: none;
+        }
+
+        .section.active {
+            display: block;
+        }
+
+        .card {
+            background: var(--card);
+            border-radius: 20px;
+            padding: 16px;
+            margin-bottom: 12px;
+            box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
+            border: 1px solid rgba(0, 0, 0, 0.03);
+        }
+
+        .hero-card {
+            background: linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%);
+            color: #fff;
+            border-radius: 24px;
+            padding: 18px;
+            margin-bottom: 14px;
+            box-shadow: 0 8px 20px rgba(37, 99, 235, 0.22);
+        }
+
+        h2,
+        h3 {
+            margin: 0 0 10px 0;
+            font-size: 17px;
+        }
+
+        .row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        input,
+        select,
+        textarea {
+            width: 100%;
+            height: 46px;
+            border: 1.5px solid var(--border);
+            border-radius: 14px;
+            padding: 0 12px;
+            font-size: 15px;
+            background: var(--card);
+            color: var(--text);
+            margin-bottom: 10px;
+            font-family: inherit;
+        }
+
+        textarea {
+            height: 85px;
+            padding: 10px 12px;
+            resize: vertical;
+        }
+
         button {
-            width: 100%; height: 48px; border-radius: 14px; border: none; background: var(--primary);
-            color: white; font-size: 16px; font-weight: 600; cursor: pointer;
-            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            width: 100%;
+            height: 46px;
+            border: none;
+            border-radius: 14px;
+            background: var(--primary);
+            color: var(--primary-text);
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
         }
-        button:active { transform: scale(0.98); }
-        button.secondary { background: #e2e8f0; color: var(--text); }
-        button.success { background: var(--success); }
-        button.danger-soft { background: #fee2e2; color: var(--danger); }
-        button.small { height: 34px; padding: 0 12px; font-size: 13px; width: auto; border-radius: 10px; }
-        .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-        .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-        .chip { padding: 8px 14px; border-radius: 20px; background: #f1f5f9; color: var(--text); font-size: 14px; font-weight: 500; border: 1.5px solid transparent; cursor: pointer; }
-        .chip.selected { background: var(--primary-soft); color: var(--primary); border-color: var(--primary); font-weight: 600; }
-        .progress-bg { width: 100%; height: 8px; background: #e2e8f0; border-radius: 99px; overflow: hidden; margin: 8px 0; }
-        .progress-fill { height: 100%; background: var(--primary); border-radius: 99px; }
+
+        button.secondary {
+            background: rgba(148, 163, 184, 0.18);
+            color: var(--text);
+        }
+
+        button.success {
+            background: var(--success);
+            color: #fff;
+        }
+
+        button.danger-soft {
+            background: #fee2e2;
+            color: var(--danger);
+        }
+
+        button.small {
+            width: auto;
+            height: 34px;
+            padding: 0 12px;
+            font-size: 13px;
+            border-radius: 10px;
+        }
+
+        .progress-bg {
+            width: 100%;
+            height: 8px;
+            background: rgba(148, 163, 184, 0.25);
+            border-radius: 6px;
+            overflow: hidden;
+            margin-top: 8px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--success);
+            border-radius: 6px;
+        }
+
+        .switch-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 0;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        .switch-row input {
+            width: 20px;
+            height: 20px;
+            margin: 0;
+        }
+
+        .chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 12px;
+        }
+
+        .chip {
+            padding: 8px 12px;
+            border-radius: 12px;
+            background: rgba(148, 163, 184, 0.15);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1.5px solid transparent;
+        }
+
+        .chip.selected {
+            background: #dbeafe;
+            color: #1d4ed8;
+            border-color: #2563eb;
+        }
+
         .bottom-nav {
-            position: fixed; bottom: 0; left: 0; right: 0; background: rgba(255, 255, 255, 0.94);
-            backdrop-filter: blur(12px); border-top: 1px solid var(--border); display: flex;
-            justify-content: space-around; padding: 8px 4px calc(8px + env(safe-area-inset-bottom)) 4px; z-index: 90;
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 90;
+            background: var(--header-bg);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: space-around;
+            padding: 6px 2px calc(10px + env(safe-area-inset-bottom)) 2px;
         }
-        .nav-item { background: none; color: var(--muted); height: auto; flex-direction: column; font-size: 11px; font-weight: 600; gap: 3px; padding: 4px; }
-        .nav-item span.icon { font-size: 20px; }
-        .nav-item.active { color: var(--primary); }
-        .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); z-index: 100; align-items: flex-end; }
-        .modal-backdrop.open { display: flex; }
-        .sheet { background: white; width: 100%; max-width: 540px; margin: 0 auto; border-radius: 24px 24px 0 0; padding: 20px 16px calc(24px + env(safe-area-inset-bottom)) 16px; max-height: 88vh; overflow-y: auto; }
-        .section { display: none; }
-        .section.active { display: block; }
-        .switch-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #f1f5f9; }
-        .switch-row input[type="checkbox"] { width: 22px; height: 22px; margin: 0; }
-        .autocomplete-list { background: #fff; border: 1px solid var(--border); border-radius: 12px; margin-top: -8px; margin-bottom: 10px; overflow: hidden; }
-        .autocomplete-item { padding: 10px 14px; border-bottom: 1px solid #f1f5f9; cursor: pointer; font-weight: 500; }
-        .autocomplete-item:hover { background: var(--primary-soft); }
+
+        .nav-item {
+            position: relative;
+            background: none;
+            color: var(--muted);
+            flex-direction: column;
+            height: auto;
+            padding: 4px 2px;
+            font-size: 10px;
+            font-weight: 700;
+            gap: 2px;
+            border-radius: 8px;
+        }
+
+        .nav-item .icon {
+            font-size: 20px;
+        }
+
+        .nav-item.active {
+            color: var(--primary);
+            background: none;
+        }
+
+        .nav-badge {
+            position: absolute;
+            top: 0;
+            right: 14%;
+            background: #ef4444;
+            color: #fff;
+            font-size: 10px;
+            font-weight: 800;
+            padding: 1px 5px;
+            border-radius: 10px;
+        }
+
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            z-index: 100;
+            display: none;
+            align-items: flex-end;
+            justify-content: center;
+        }
+
+        .modal-backdrop.open {
+            display: flex;
+        }
+
+        .sheet {
+            background: var(--card);
+            color: var(--text);
+            width: 100%;
+            max-width: 540px;
+            border-radius: 24px 24px 0 0;
+            padding: 18px;
+            padding-bottom: calc(20px + env(safe-area-inset-bottom));
+            max-height: 88vh;
+            overflow-y: auto;
+        }
+
+        /* 8 УЛУЧШЕННЫХ ЦВЕТОВЫХ ТЕМ (WCAG AA КОНТРАСТ + ГАРМОНИЧНЫЕ ЧАТЫ) */
+        body[data-theme="tg_dark"] {
+            --bg: #0b1120;
+            --card: #1e293b;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --primary: #3b82f6;
+            --primary-text: #ffffff;
+            --border: #334155;
+            --header-bg: rgba(15, 23, 42, 0.92);
+            --chat-bg: linear-gradient(180deg, #090d16 0%, #111827 100%);
+            --msg-in-bg: #1e293b;
+            --msg-in-text: #f8fafc;
+            --msg-out-bg: #2563eb;
+            --msg-out-text: #ffffff;
+        }
+
+        body[data-theme="emerald"] {
+            --bg: #ecfdf5;
+            --card: #ffffff;
+            --text: #064e3b;
+            --muted: #047857;
+            --primary: #059669;
+            --primary-text: #ffffff;
+            --border: #a7f3d0;
+            --header-bg: rgba(236, 253, 245, 0.92);
+            --chat-bg: linear-gradient(180deg, #d1fae5 0%, #ecfdf5 100%);
+            --msg-in-bg: #ffffff;
+            --msg-in-text: #064e3b;
+            --msg-out-bg: #059669;
+            --msg-out-text: #ffffff;
+        }
+
+        body[data-theme="emerald"] .hero-card,
+        body[data-theme="emerald"] .tg-header {
+            background: linear-gradient(135deg,
+                    #065f46 0%,
+                    #10b981 100%) !important;
+        }
+
+        body[data-theme="royal"] {
+            --bg: #eef2ff;
+            --card: #ffffff;
+            --text: #1e1b4b;
+            --muted: #4338ca;
+            --primary: #4f46e5;
+            --primary-text: #ffffff;
+            --border: #c7d2fe;
+            --header-bg: rgba(238, 242, 255, 0.92);
+            --chat-bg: linear-gradient(180deg, #e0e7ff 0%, #eef2ff 100%);
+            --msg-in-bg: #ffffff;
+            --msg-in-text: #1e1b4b;
+            --msg-out-bg: #4f46e5;
+            --msg-out-text: #ffffff;
+        }
+
+        body[data-theme="royal"] .hero-card,
+        body[data-theme="royal"] .tg-header {
+            background: linear-gradient(135deg,
+                    #312e81 0%,
+                    #4f46e5 100%) !important;
+        }
+
+        body[data-theme="sand"] {
+            --bg: #fefce8;
+            --card: #ffffff;
+            --text: #451a03;
+            --muted: #92400e;
+            --primary: #d97706;
+            --primary-text: #ffffff;
+            --border: #fde68a;
+            --header-bg: rgba(254, 252, 232, 0.92);
+            --chat-bg: linear-gradient(180deg, #fef3c7 0%, #fffbeb 100%);
+            --msg-in-bg: #ffffff;
+            --msg-in-text: #451a03;
+            --msg-out-bg: #d97706;
+            --msg-out-text: #ffffff;
+        }
+
+        body[data-theme="sand"] .hero-card,
+        body[data-theme="sand"] .tg-header {
+            background: linear-gradient(135deg,
+                    #92400e 0%,
+                    #d97706 100%) !important;
+        }
+
+        body[data-theme="lavender"] {
+            --bg: #faf5ff;
+            --card: #ffffff;
+            --text: #3b0764;
+            --muted: #6b21a8;
+            --primary: #9333ea;
+            --primary-text: #ffffff;
+            --border: #e9d5ff;
+            --header-bg: rgba(250, 245, 255, 0.92);
+            --chat-bg: linear-gradient(180deg, #f3e8ff 0%, #faf5ff 100%);
+            --msg-in-bg: #ffffff;
+            --msg-in-text: #3b0764;
+            --msg-out-bg: #9333ea;
+            --msg-out-text: #ffffff;
+        }
+
+        body[data-theme="lavender"] .hero-card,
+        body[data-theme="lavender"] .tg-header {
+            background: linear-gradient(135deg,
+                    #581c87 0%,
+                    #9333ea 100%) !important;
+        }
+
+        body[data-theme="graphite"] {
+            --bg: #121214;
+            --card: #202024;
+            --text: #f4f4f5;
+            --muted: #a1a1aa;
+            --primary: #f4f4f5;
+            --primary-text: #121214;
+            --border: #323238;
+            --header-bg: rgba(18, 18, 20, 0.92);
+            --chat-bg: #0c0c0e;
+            --msg-in-bg: #27272a;
+            --msg-in-text: #f4f4f5;
+            --msg-out-bg: #e4e4e7;
+            --msg-out-text: #121214;
+        }
+
+        body[data-theme="peach"] {
+            --bg: #fff1f2;
+            --card: #ffffff;
+            --text: #4c0519;
+            --muted: #9f1239;
+            --primary: #e11d48;
+            --primary-text: #ffffff;
+            --border: #fecdd3;
+            --header-bg: rgba(255, 241, 242, 0.92);
+            --chat-bg: linear-gradient(180deg, #ffe4e6 0%, #fff1f2 100%);
+            --msg-in-bg: #ffffff;
+            --msg-in-text: #4c0519;
+            --msg-out-bg: #e11d48;
+            --msg-out-text: #ffffff;
+        }
+
+        body[data-theme="peach"] .hero-card,
+        body[data-theme="peach"] .tg-header {
+            background: linear-gradient(135deg,
+                    #9f1239 0%,
+                    #f43f5e 100%) !important;
+        }
+
+        button {
+            transition:
+                transform 0.07s ease,
+                opacity 0.12s ease;
+            touch-action: manipulation;
+        }
+
+        button:active {
+            transform: scale(0.96);
+            opacity: 0.85;
+        }
+
+        button.is-busy {
+            opacity: 0.55;
+            pointer-events: none;
+        }
+
+        .row-checked {
+            background: rgba(22, 163, 74, 0.13) !important;
+            border-radius: 10px;
+        }
+
+        .vu-track {
+            width: 100%;
+            height: 10px;
+            background: rgba(148, 163, 184, 0.28);
+            border-radius: 6px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+
+        .vu-fill {
+            height: 100%;
+            width: 4%;
+            background: linear-gradient(90deg, #16a34a, #f59e0b, #ef4444);
+            transition: width 0.06s linear;
+        }
+
+        .swipe-del-btn {
+            background: #dc2626 !important;
+            color: #fff !important;
+            width: auto !important;
+            padding: 0 14px !important;
+            height: 38px !important;
+            border-radius: 10px !important;
+            font-size: 12px !important;
+            flex-shrink: 0;
+        }
     </style>
 </head>
-<body>
-<div class="container">
 
-{% if not user %}
-    <div style="text-align: center; margin: 20px 0;">
-        <div style="font-size: 40px;">🏠</div>
-        <h1 style="margin: 8px 0 4px 0; font-size: 24px;">Семейный Центр</h1>
-    </div>
-    {% if err %}
-    <div class="card" style="background: #fef2f2; border: 1.5px solid #ef4444; color: #b91c1c; font-weight: 600; font-size: 14px;">
-        ⚠️ {{ err }}
-    </div>
-    {% endif %}
-    <div class="card">
-        <h3>Вход</h3>
-        <form action="/login" method="post">
-            <input type="text" name="username" placeholder="Логин" required>
-            <input type="password" name="password" placeholder="Пароль" required>
-            <button type="submit">Войти</button>
-        </form>
-    </div>
-    <div class="card">
-        <h3>Регистрация</h3>
-        <div style="background: #eff6ff; color: #1e40af; font-size: 12px; padding: 10px; border-radius: 12px; margin-bottom: 10px;">
-            <b>Требования к паролю:</b> минимум 8 символов, заглавная буква (A-Z), строчная буква (a-z), цифра (0-9) и спецсимвол (!@#$%).
+<body data-theme="{{ user.theme if user and user.theme else 'light' }}">
+    {% if user %}
+    <header class="ios-topbar">
+        <div style="font-weight: 800; font-size: 16px">🏠 Семейный Помощник</div>
+        <div style="font-size: 12px; color: var(--muted); font-weight: 600">
+            {{ user.display_name }}
         </div>
-        <form action="/register" method="post">
-            <input type="text" name="display_name" placeholder="Ваше имя" required>
-            <input type="text" name="username" placeholder="Логин" required>
-            <input type="password" name="password" placeholder="Пароль (напр. Family2026!)" required>
-            <input type="text" name="invite_code" placeholder="Код семьи (если подключаетесь)">
-            <button type="submit" class="secondary">Создать аккаунт</button>
-        </form>
-    </div>
-
-{% else %}
-    {% if err %}
-    <div class="card" style="background: #fef2f2; border: 1.5px solid #ef4444; color: #b91c1c; font-weight: 600; font-size: 13px; padding: 12px;">
-        ⚠️ {{ err }}
-    </div>
-    {% endif %}
-    {% if ok_msg %}
-    <div class="card" style="background: #f0fdf4; border: 1.5px solid #22c55e; color: #15803d; font-weight: 600; font-size: 13px; padding: 12px;">
-        ✔ {{ ok_msg }}
-    </div>
+    </header>
     {% endif %}
 
-    <div class="row" style="margin-bottom: 14px;">
-        <div>
-            <div style="font-size: 18px; font-weight: 700;">Привет, {{ user.display_name }} 👋</div>
-            <div style="font-size: 12px; color: var(--muted);">Код семьи: <b>{{ family.invite_code }}</b></div>
+    <div class="container">
+        {% if not user %}
+        <div style="text-align: center; margin: 10px 0 18px 0">
+            <div style="font-size: 40px">🏠</div>
+            <h1 style="margin: 6px 0 4px 0; font-size: 24px">Семейный Помощник</h1>
         </div>
-        <a href="/logout" style="text-decoration: none;"><button class="secondary small">Выйти</button></a>
+        {% if err %}
+        <div class="card" style="
+        background: #fef2f2;
+        border: 1.5px solid #ef4444;
+        color: #b91c1c;
+        font-weight: 600;
+        font-size: 14px;
+        ">
+            ⚠️ {{ err }}
+        </div>
+        {% endif %}
+        <div class="card">
+            <h3>Вход</h3>
+            <form action="/login" method="post">
+                <input type="text" name="username" value="{{ reg_username or '' }}" placeholder="Логин" required />
+                <input type="password" name="password" placeholder="Пароль" required />
+                <button type="submit">Войти</button>
+            </form>
+        </div>
+        <div class="card">
+            <h3>Регистрация</h3>
+            <div style="
+        background: #eff6ff;
+        color: #1e40af;
+        font-size: 12px;
+        padding: 10px;
+        border-radius: 12px;
+        margin-bottom: 10px;
+        ">
+                <b>Требования к паролю:</b> минимум 8 символов, заглавная буква (A-Z),
+                строчная буква (a-z), цифра (0-9) и спецсимвол (!@#$%).
+            </div>
+            <form action="/register" method="post">
+                <input type="text" name="display_name" value="{{ reg_name or '' }}" placeholder="Ваше имя" required />
+                <input type="text" name="username" value="{{ reg_username or '' }}" placeholder="Логин" required />
+                <input type="password" name="password" placeholder="Пароль (напр. Family2026!)" required />
+                <input type="text" name="invite_code" value="{{ reg_invite or '' }}"
+                    placeholder="Код семьи (если подключаетесь)" />
+                <button type="submit" class="secondary">Создать аккаунт</button>
+            </form>
+        </div>
+        {% else %} {% if err %}
+        <div class="card" style="
+background: #fef2f2;
+border: 1.5px solid #ef4444;
+color: #b91c1c;
+font-weight: 600;
+font-size: 13px;
+padding: 12px;
+">
+            ⚠️ {{ err }}
+        </div>
+        {% endif %} {% if ok_msg %}
+        <div class="card" style="
+background: #f0fdf4;
+border: 1.5px solid #22c55e;
+color: #15803d;
+font-weight: 600;
+font-size: 13px;
+padding: 12px;
+">
+            ✔ {{ ok_msg }}
+        </div>
+        {% endif %} {% include "tab_today.html" %} {% include "tab_shopping.html"
+        %} {% include "tab_budget.html" %} {% include "tab_tasks.html" %} {%
+        include "tab_chat.html" %} {% include "tab_auto.html" %} {% include
+        "tab_english.html" %} {% include "tab_health.html" %} {% include
+        "tab_storage.html" %} {% include "tab_settings.html" %} {% include
+        "modals.html" %}
+
+        <div id="sheet-more-menu" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-more-menu')">
+            <div class="sheet">
+                <div class="row" style="margin-bottom: 12px">
+                    <h3 style="margin: 0">📂 Дополнительные разделы</h3>
+                    <button class="secondary small" onclick="closeSheet('sheet-more-menu')">
+                        ✕
+                    </button>
+                </div>
+                <div class="grid-2" style="gap: 10px">
+                    {% if user.show_health %}<button type="button" class="secondary"
+                        style="height: 54px; flex-direction: column; gap: 2px" onclick="
+                    closeSheet('sheet-more-menu');
+                    showTab('health', null);
+                    ">
+                        <span>💊</span><span style="font-size: 12px">Аптечка и Врачи</span></button>{% endif %} {% if
+                    user.show_auto %}<button type="button" class="secondary"
+                        style="height: 54px; flex-direction: column; gap: 2px" onclick="
+                        closeSheet('sheet-more-menu');
+                        showTab('auto', null);
+                        ">
+                        <span>🚗</span><span style="font-size: 12px">Авто</span></button>{% endif %} {% if
+                    user.show_english %}<button type="button" class="secondary"
+                        style="height: 54px; flex-direction: column; gap: 2px" onclick="
+                        closeSheet('sheet-more-menu');
+                        showTab('english', null);
+                        ">
+                        <span>🇬🇧</span><span style="font-size: 12px">Английский</span></button>{% endif %} {% if
+                    user.show_storage %}<button type="button" class="secondary"
+                        style="height: 54px; flex-direction: column; gap: 2px" onclick="
+                            closeSheet('sheet-more-menu');
+                            showTab('storage', null);
+                            ">
+                        <span>📦</span><span style="font-size: 12px">Хранение вещей</span></button>{% endif %}
+                    <button type="button" style="
+                                height: 54px;
+                                flex-direction: column;
+                                gap: 2px;
+                                grid-column: span 2;
+                                " onclick="
+                                closeSheet('sheet-more-menu');
+                                showTab('settings', null);
+                                ">
+                        <span>⚙️</span><span style="font-size: 12px">Профиль, Семья и Архивы</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <nav class="bottom-nav">
+            <button id="nav-today" class="nav-item {{ 'active' if active_tab == 'today' else '' }}"
+                onclick="showTab('today', this)">
+                <span class="icon">🏠</span>Сегодня
+            </button>
+            {% if user.show_shopping %}<button id="nav-shopping"
+                class="nav-item {{ 'active' if active_tab == 'shopping' else '' }}" onclick="showTab('shopping', this)">
+                <span class="icon">🛒</span>Покупки</button>{% endif %} {% if user.show_budget %}<button id="nav-budget"
+                class="nav-item {{ 'active' if active_tab == 'budget' else '' }}" onclick="showTab('budget', this)">
+                <span class="icon">💰</span>Бюджет</button>{% endif %} {% if user.show_tasks %}<button id="nav-tasks"
+                class="nav-item {{ 'active' if active_tab == 'tasks' else '' }}" onclick="showTab('tasks', this)">
+                <span class="icon">📅</span>Дела</button>{% endif %} {% if user.show_chat %}<button id="nav-chat"
+                class="nav-item {{ 'active' if active_tab == 'chat' else '' }}" onclick="showTab('chat', this)">
+                <span class="icon">💬</span>Чат{% if total_unread_chat > 0 %}<span class="nav-badge">{{
+                    total_unread_chat }}</span>{% endif %}</button>{% endif %}
+            <button
+                class="nav-item {{ 'active' if active_tab in ['auto', 'english', 'health', 'storage', 'settings'] else '' }}"
+                onclick="openSheet('sheet-more-menu')">
+                <span class="icon">☰</span>Ещё
+            </button>
+        </nav>
+        {% endif %}
     </div>
 
-    {% include "tab_budget.html" %}
-    {% include "tab_shopping.html" %}
-    {% include "tab_tasks.html" %}
-    {% include "tab_auto.html" %}
-    {% include "tab_english.html" %}
-    {% include "tab_chat.html" %}
-    {% include "tab_settings.html" %}
-    {% include "modals.html" %}
+    <script>
+        const currentUserId = {{ user.id if user else 0 }};
+        const currentFamilyId = {{ family.id if family else 0 }};
+        const activeTabName = {{ (active_tab or 'budget') | tojson }};
+        const activeRoomId = {{ active_room.room.id if active_room else 0 }};
 
-    <nav class="bottom-nav">
-        {% if user.show_budget %}<button class="nav-item {{ 'active' if active_tab == 'budget' else '' }}" onclick="showTab('budget', this)"><span class="icon">💰</span>Бюджет</button>{% endif %}
-        {% if user.show_shopping %}<button class="nav-item {{ 'active' if active_tab == 'shopping' else '' }}" onclick="showTab('shopping', this)"><span class="icon">🛒</span>Покупки</button>{% endif %}
-        {% if user.show_tasks %}<button class="nav-item {{ 'active' if active_tab == 'tasks' else '' }}" onclick="showTab('tasks', this)"><span class="icon">📅</span>Дела</button>{% endif %}
-        {% if user.show_auto %}<button class="nav-item {{ 'active' if active_tab == 'auto' else '' }}" onclick="showTab('auto', this)"><span class="icon">🚗</span>Авто</button>{% endif %}
-        {% if user.show_english %}<button class="nav-item {{ 'active' if active_tab == 'english' else '' }}" onclick="showTab('english', this)"><span class="icon">🇬🇧</span>Учить</button>{% endif %}
-        {% if user.show_chat %}<button class="nav-item {{ 'active' if active_tab == 'chat' else '' }}" onclick="showTab('chat', this)"><span class="icon">💬</span>Чат</button>{% endif %}
-        <button class="nav-item {{ 'active' if active_tab == 'settings' else '' }}" onclick="showTab('settings', this)"><span class="icon">⚙️</span>Профиль</button>
-    </nav>
-{% endif %}
-</div>
-
-
-<script>
-const allCategories = [{% if categories %}{% for c in categories %}{ name: {{ c.name | tojson }}, type: {{ c.t_type | tojson }} },{% endfor %}{% endif %}];
-const productCatalog = [{% if catalog %}{% for p in catalog %}{{ p.name | tojson }},{% endfor %}{% endif %}];
-const allRecipes = {
-    {% if recipes_by_cat %}{% for cat, r_list in recipes_by_cat.items() %}{% for r in r_list %}
-    {{ r.id }}: { id: {{ r.id }}, category: {{ r.category | tojson }}, title: {{ r.title | tojson }}, ingredients: {{ r.ingredients | tojson }}, instructions: {{ r.instructions | tojson }} },
-    {% endfor %}{% endfor %}{% endif %}
-};
-const allTaskLists = {
-    {% if task_lists_data %}{% for entry in task_lists_data %}
-    {{ entry.list.id }}: { title: {{ entry.list.title | tojson }}, rems: {{ entry.reminders | tojson }} },
-    {% endfor %}{% endif %}
-};
-const allCalRems = {
-    {% if cal_reminders %}{% for c in cal_reminders %}
-    {{ c.id }}: { title: {{ c.title | tojson }}, dt: {{ c.remind_at | tojson }}, rep: {{ c.repeat_interval | tojson }}, shared: {{ 'true' if c.is_shared else 'false' }} },
-    {% endfor %}{% endif %}
-};
-const pushReminders = {{ push_reminders | tojson if push_reminders else '[]' }};
-
-function filterProducts(val, boxId, inputId) {
-    const box = document.getElementById(boxId);
-    if (!box) return;
-    const q = val.trim().toLowerCase();
-    if (!q) { box.style.display = 'none'; return; }
-    const matches = productCatalog.filter(p => p.toLowerCase().startsWith(q));
-    if (!matches.length) { box.style.display = 'none'; return; }
-    box.innerHTML = '';
-    matches.slice(0, 6).forEach(m => {
-        const div = document.createElement('div');
-        div.className = 'autocomplete-item';
-        div.innerText = m;
-        div.onclick = () => {
-            document.getElementById(inputId).value = m;
-            box.style.display = 'none';
+        const allCategories = [{% if categories %}{% for c in categories %}{ name: {{ c.name | tojson }}, type: {{ c.t_type | tojson }} },{% endfor %}{% endif %}];
+        const productCatalog = [{% if catalog %}{% for p in catalog %}{{ p.name | tojson }},{% endfor %}{% endif %}];
+        const allShopItems = {
+            {% if shopping_active %}{% for it in shopping_active %}
+            {{ it.id }}: { id: {{ it.id }}, name: {{ it.name | tojson }}, store: {{ it.store_name | tojson }}, price: {{ it.max_price | tojson }}, url: {{ (it.product_url or '') | tojson }} },
+            {% endfor %}{% endif %}
         };
-        box.appendChild(div);
-    });
-    box.style.display = 'block';
-}
-
-function openRecipeView(id) {
-    const r = allRecipes[id];
-    if (!r) return;
-    document.getElementById('rv-title').innerText = r.title;
-    document.getElementById('rv-cat').value = r.category;
-    document.getElementById('rv-name').value = r.title;
-    document.getElementById('rv-ing').value = r.ingredients;
-    document.getElementById('rv-inst').value = r.instructions;
-    document.getElementById('rv-edit-form').action = '/recipe/edit/' + r.id;
-    openSheet('sheet-recipe-view');
-}
-
-function openRecipeBuyModal(id) {
-    const r = allRecipes[id];
-    if (!r) return;
-    document.getElementById('rb-title').innerText = '🛒 ' + r.title;
-    const container = document.getElementById('rb-ingredients-list');
-    container.innerHTML = '';
-    const items = r.ingredients.replace(/\n/g, ',').split(',').map(s => s.trim()).filter(Boolean);
-    items.forEach(prod => {
-        const lbl = document.createElement('label');
-        lbl.className = 'switch-row';
-        lbl.innerHTML = `<span>${prod}</span><input type="checkbox" name="selected_items" value="${prod}" checked>`;
-        container.appendChild(lbl);
-    });
-    openSheet('sheet-recipe-buy');
-}
-
-function toggleTaskMode(mode) {
-    const extra = document.getElementById('task-list-extra');
-    const titleInp = document.getElementById('task-main-title');
-    if (mode === 'list') {
-        extra.style.display = 'block';
-        titleInp.placeholder = 'Название списка (напр. Подготовка к поездке)';
-    } else {
-        extra.style.display = 'none';
-        titleInp.placeholder = 'Текст отдельной задачи';
-    }
-}
-
-function openEditList(id) {
-    const l = allTaskLists[id];
-    if (!l) return;
-    document.getElementById('el-title').value = l.title;
-    document.getElementById('el-rem1').value = l.rems[0] || '';
-    document.getElementById('el-rem2').value = l.rems[1] || '';
-    document.getElementById('el-form').action = '/tasklist/edit/' + id;
-    openSheet('sheet-edit-list');
-}
-
-function openEditItem(id, title) {
-    document.getElementById('ei-title').value = title;
-    document.getElementById('ei-form').action = '/taskitem/edit/' + id;
-    openSheet('sheet-edit-item');
-}
-
-function openEditCalRem(id) {
-    const c = allCalRems[id];
-    if (!c) return;
-    document.getElementById('ecal-title').value = c.title;
-    document.getElementById('ecal-dt').value = c.dt;
-    document.getElementById('ecal-rep').value = c.rep;
-    document.getElementById('ecal-shared').checked = c.shared;
-    document.getElementById('ecal-form').action = '/cal/edit/' + id;
-    openSheet('sheet-edit-cal');
-}
-
-function showTab(tabId, btn) {
-    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
-    document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
-    document.getElementById(tabId).classList.add('active');
-    btn.classList.add('active');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-
-function openSheet(id) { document.getElementById(id).classList.add('open'); }
-function closeSheet(id) { document.getElementById(id).classList.remove('open'); }
-function closeSheetOnBg(e, id) { if (e.target.id === id) closeSheet(id); }
-
-function openTxModal(type) {
-    document.getElementById('tx-type-input').value = type;
-    document.getElementById('tx-modal-title').innerText = type === 'income' ? '📈 Добавить доход' : '📉 Добавить расход';
-    document.getElementById('tx-submit-btn').style.background = type === 'income' ? '#16a34a' : '#ef4444';
-    const chipsContainer = document.getElementById('tx-chips');
-    chipsContainer.innerHTML = '';
-    const filtered = allCategories.filter(c => c.type === type);
-    filtered.forEach((cat, idx) => {
-        const chip = document.createElement('div');
-        chip.className = 'chip' + (idx === 0 ? ' selected' : '');
-        chip.innerText = cat.name;
-        if (idx === 0) document.getElementById('tx-category-input').value = cat.name;
-        chip.onclick = () => {
-            document.querySelectorAll('#tx-chips .chip').forEach(el => el.classList.remove('selected'));
-            chip.classList.add('selected');
-            document.getElementById('tx-category-input').value = cat.name;
+        const allRecipes = {
+            {% if recipes_by_cat %}{% for cat, r_list in recipes_by_cat.items() %}{% for r in r_list %}
+            {{ r.id }}: { id: {{ r.id }}, category: {{ r.category | tojson }}, title: {{ r.title | tojson }}, ingredients: {{ r.ingredients | tojson }}, instructions: {{ r.instructions | tojson }} },
+            {% endfor %}{% endfor %}{% endif %}
         };
-        chipsContainer.appendChild(chip);
-    });
-    openSheet('sheet-tx');
-}
-
-// --- ЧАТ: СКОРОСТЬ ГОЛОСОВЫХ И ЗАПИСЬ ---
-function cycleAudioSpeed(audioId, btn) {
-    const aud = document.getElementById(audioId);
-    if (!aud) return;
-    const speeds = [1.0, 1.5, 2.0];
-    const nextIdx = (speeds.indexOf(aud.playbackRate) + 1) % speeds.length;
-    aud.playbackRate = speeds[nextIdx];
-    btn.innerText = speeds[nextIdx] + 'x';
-}
-
-let mediaRecorder = null;
-let audioChunks = [];
-
-async function toggleVoiceRecord(recipientId) {
-    const btn = document.getElementById('voice-rec-btn');
-    const st = document.getElementById('voice-status');
-    if (mediaRecorder && mediaRecorder.state === "recording") {
-        mediaRecorder.stop();
-        btn.style.background = '#e2e8f0';
-        st.style.display = 'none';
-        return;
-    }
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        alert("Браузер блокирует микрофон на незащищенном соединении (HTTP). Для голосовых на iPhone нужен HTTPS.");
-        return;
-    }
-    try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        mediaRecorder = new MediaRecorder(stream);
-        audioChunks = [];
-        mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
-        mediaRecorder.onstop = async () => {
-            const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType });
-            const fd = new FormData();
-            fd.append("audio", blob, "voice.webm");
-            fd.append("recipient_id", recipientId || 0);
-            await fetch("/chat/voice", { method: "POST", body: fd });
-            location.href = "/?tab=chat&chat_with=" + (recipientId || 0);
+        const allTaskLists = {
+            {% if task_lists_data %}{% for entry in task_lists_data %}
+            {{ entry.list.id }}: { title: {{ entry.list.title | tojson }}, rems: {{ entry.reminders | tojson }} },
+            {% endfor %}{% endif %}
         };
-        mediaRecorder.start();
-        btn.style.background = '#fee2e2';
-        st.style.display = 'block';
-    } catch (err) {
-        alert("Не удалось включить микрофон. На iPhone/Android запись работает только по HTTPS-ссылке.");
-    }
-}
+        const allCalRems = {
+            {% if cal_reminders %}{% for c in cal_reminders %}
+            {{ c.id }}: { title: {{ c.title | tojson }}, dt: {{ c.remind_at | tojson }}, rep: {{ c.repeat_interval | tojson }}, shared: {{ 'true' if c.is_shared else 'false' }} },
+            {% endfor %}{% endif %}
+        };
+        const allBdays = {
+            {% if bdays %}{% for item in bdays %}
+            {{ item.obj.id }}: { name: {{ item.obj.person_name | tojson }}, date: {{ item.obj.birth_date | tojson }}, gifts: {{ (item.obj.gift_ideas or '') | tojson }}, shared: {{ 'true' if item.obj.is_shared else 'false' }} },
+            {% endfor %}{% endif %}
+        };
+        const allPiggyBanks = {
+            {% if banks %}{% for b in banks %}
+            {{ b.id }}: { name: {{ b.name | tojson }}, tag: {{ (b.sub_tag or '') | tojson }}, target: {{ b.target_amount or 0 }}, months: {{ b.months_to_goal or 0 }} },
+            {% endfor %}{% endif %}
+        };
 
-function requestPushPermission() {
-    if (!("Notification" in window)) {
-        alert("Ваш браузер не поддерживает уведомления.");
-        return;
-    }
-    Notification.requestPermission().then(perm => {
-        if (perm === "granted") {
-            new Notification("Семейный Центр", { body: "Уведомления успешно включены!" });
+        function openEditPiggy(id) {
+            const b = allPiggyBanks[id];
+            if (!b) return;
+            document.getElementById('epiggy-name').value = b.name;
+            document.getElementById('epiggy-tag').value = b.tag;
+            document.getElementById('epiggy-target').value = b.target;
+            document.getElementById('epiggy-months').value = b.months;
+            document.getElementById('epiggy-form').action = '/piggy/edit/' + id;
+            openSheet('sheet-edit-piggy');
         }
-    });
-}
+        const pushReminders = {{ push_reminders | tojson if push_reminders else '[]' }};
 
-setInterval(() => {
-    if (!("Notification" in window) || Notification.permission !== "granted") return;
-    const now = new Date();
-    const pad = n => String(n).padStart(2, '0');
-    const currentStr = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
-    pushReminders.forEach(r => {
-        const key = "notified_" + r.title + "_" + r.dt;
-        if (r.dt === currentStr && !localStorage.getItem(key)) {
-            new Notification("⏰ Напоминание", { body: r.title });
-            localStorage.setItem(key, "1");
+        // --- REAL-TIME WEBSOCKETS (МГНОВЕННЫЕ СООБЩЕНИЯ И СИНХРОНИЗАЦИЯ БЮДЖЕТА) ---
+        if (currentFamilyId > 0) {
+            const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const ws = new WebSocket(`${wsProto}//${location.host}/ws/${currentFamilyId}/${currentUserId}`);
+            ws.onmessage = function (event) {
+                const data = JSON.parse(event.data);
+                if (data.type === 'budget_updated' && activeTabName === 'budget') {
+                    location.reload();
+                } else if (data.type === 'new_message') {
+                    if (data.sender_id !== currentUserId && "Notification" in window && Notification.permission === "granted") {
+                        new Notification(`💬 ${data.sender}`, { body: data.preview || 'Новое сообщение' });
+                    }
+                    if (activeTabName === 'chat') {
+                        if (activeRoomId === data.room_id) {
+                            appendIncomingBubble(data);
+                        } else if (activeRoomId === 0) {
+                            location.reload();
+                        }}
+                } else if (data.type === 'edit_message' && activeTabName === 'chat' && activeRoomId === data.room_id) {
+                    const el = document.getElementById('msg-text-' + data.id);
+                    const ed = document.getElementById('msg-edited-' + data.id);
+                    if (el) el.innerText = data.text;
+                    if (ed) ed.innerText = 'изменено';
+                } else if (data.type === 'delete_message' && activeTabName === 'chat' && activeRoomId === data.room_id) {
+                    if (data.scope === 'all' || data.user_id === currentUserId) {
+                        const row = document.getElementById('msg-row-' + data.id);
+                        if (row) row.remove();
+                    }}
+            };
         }
-    });
-}, 15000);
 
-// --- АНГЛИЙСКИЙ ЯЗЫК: КАРТОЧКИ, ПАРЫ И РАБОТА НАД ОШИБКАМИ ---
-const engWords = [
-    {% if all_words %}{% for w in all_words %}
-    {
-        id: {{ w.id }}, level: {{ w.level | tojson }}, block: {{ w.block_num }},
-        word: {{ w.word | tojson }}, tr: {{ w.transcription | tojson }},
-        ruTr: {{ (w.ru_transcription or '') | tojson }}, trans: {{ w.translation | tojson }},
-        grp: {{ (w.confusable_group or '') | tojson }},
-        count: {{ user_prog[w.id].correct_count if (user_prog and w.id in user_prog) else 0 }},
-        errors: {{ user_prog[w.id].error_count if (user_prog and w.id in user_prog) else 0 }},
-        mastered: {{ 'true' if (user_prog and w.id in user_prog and user_prog[w.id].is_mastered) else 'false' }}
-    },
-    {% endfor %}{% endif %}
-];
-const currentUnlockedLevel = {{ eng_lvl.unlocked_level | tojson if eng_lvl else '"A0"' }};
-const currentUnlockedBlock = {{ eng_lvl.unlocked_block if eng_lvl else 1 }};
-const levelOrder = {{ level_order | tojson if level_order else '["A0","A1","A2","B1","B2","C1","C2"]' }};
+        function filterProducts(val, boxId, inputId) {
+            const box = document.getElementById(boxId);
+            if (!box) return;
+            const q = val.trim().toLowerCase();
+            if (!q) { box.style.display = 'none'; return; }
+            const matches = productCatalog.filter(p => p.toLowerCase().startsWith(q));
+            if (!matches.length) { box.style.display = 'none'; return; }
+            box.innerHTML = '';
+            matches.slice(0, 6).forEach(m => {
+                const div = document.createElement('div');
+                div.className = 'autocomplete-item';
+                div.innerText = m;
+                div.onclick = () => { document.getElementById(inputId).value = m; box.style.display = 'none'; };
+                box.appendChild(div);
+            });
+            box.style.display = 'block';
+        }
 
-let currentStudyMode = 'cards';
-let studyDeck = [];
-let fcIdx = 0;
-let matchPool = [];
-let matchRound = 1;
-let matchSelectedLeft = null;
-let matchPairsLeft = 0;
-
-function getStudyPoolByLevel() {
-    const selLvl = document.getElementById('study-level-select').value;
-    if (selLvl === 'ALL') return [...engWords];
-    if (selLvl === 'CURRENT') {
-        const cur = engWords.filter(w => w.level === currentUnlockedLevel && w.block === currentUnlockedBlock);
-        return cur.length ? cur : [...engWords];
-    }
-    const byLvl = engWords.filter(w => w.level === selLvl);
-    return byLvl.length ? byLvl : [...engWords];
-}
-
-function restartCurrentStudy() {
-    openStudyMode(currentStudyMode);
-}
-
-function openStudyMode(mode) {
-    currentStudyMode = mode;
-    const pool = getStudyPoolByLevel();
-    document.getElementById('quiz-arena').style.display = 'none';
-    document.getElementById('study-arena').style.display = 'block';
-
-    if (mode === 'cards') {
-        document.getElementById('study-title').innerText = '🃏 Изучение слов (Карточки)';
-        document.getElementById('flashcard-box').style.display = 'block';
-        document.getElementById('match-box').style.display = 'none';
-        // Исключаем слова, которые уже отмечены как "Выучено" (mastered)
-        studyDeck = pool.filter(w => !w.mastered).sort(() => Math.random() - 0.5);
-        fcIdx = 0;
-        renderFlashcard();
-    } else {
-        document.getElementById('study-title').innerText = '🧩 Игра: Найди пару';
-        document.getElementById('flashcard-box').style.display = 'none';
-        document.getElementById('match-box').style.display = 'block';
-        matchPool = [...pool];
-        matchRound = 1;
-        startMatchGame();
-    }
-}
-
-function renderFlashcard() {
-    if (!studyDeck.length) {
-        document.getElementById('fc-front').style.display = 'block';
-        document.getElementById('fc-back').style.display = 'none';
-        document.getElementById('fc-word').innerText = '🎉 Все слова выучены!';
-        document.getElementById('fc-en-tr').innerText = '';
-        document.getElementById('fc-ru-tr').innerText = 'Выберите другой уровень выше или перейдите к тестам.';
-        return;
-    }
-    if (fcIdx >= studyDeck.length) fcIdx = 0;
-    const w = studyDeck[fcIdx];
-    document.getElementById('fc-front').style.display = 'block';
-    document.getElementById('fc-back').style.display = 'none';
-    document.getElementById('fc-word').innerText = w.word;
-    document.getElementById('fc-en-tr').innerText = w.tr;
-    document.getElementById('fc-ru-tr').innerText = w.ruTr;
-    document.getElementById('fc-trans').innerText = w.trans;
-}
-
-function flipFlashcard() {
-    if (!studyDeck.length) return;
-    const f = document.getElementById('fc-front');
-    const b = document.getElementById('fc-back');
-    const isFront = f.style.display !== 'none';
-    f.style.display = isFront ? 'none' : 'block';
-    b.style.display = isFront ? 'block' : 'none';
-}
-
-function nextFlashcard(known) {
-    if (!studyDeck.length) return;
-    const w = studyDeck[fcIdx];
-    if (known && w) {
-        w.mastered = true;
-        sendProgress(w.id, 1, 'card_master');
-        studyDeck.splice(fcIdx, 1); // Убираем выученное слово из колоды!
-    } else {
-        fcIdx++;
-    }
-    renderFlashcard();
-}
-function startMatchGame() {
-    const sample = [...matchPool].sort(() => Math.random() - 0.5).slice(0, 5);
-    matchPairsLeft = sample.length;
-    matchSelectedLeft = null;
-    document.getElementById('match-status').innerText = '';
-    document.getElementById('match-round-badge').innerText = `Раунд ${matchRound}`;
-
-    const modeType = (matchRound - 1) % 3;
-    const hints = [
-        'Соедините: Слово ↔ Перевод',
-        'Соедините: Слово ↔ Русская транскрипция',
-        'Соедините: Русская транскрипция ↔ Перевод'
-    ];
-    document.getElementById('match-mode-hint').innerText = hints[modeType];
-
-    const leftCol = document.getElementById('match-left');
-    const rightCol = document.getElementById('match-right');
-    leftCol.innerHTML = '';
-    rightCol.innerHTML = '';
-
-    const leftItems = [...sample].sort(() => Math.random() - 0.5);
-    const rightItems = [...sample].sort(() => Math.random() - 0.5);
-
-    leftItems.forEach(w => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'secondary';
-        btn.style.height = 'auto';
-        btn.style.padding = '10px 6px';
-        btn.style.fontSize = '13px';
-        btn.innerHTML = (modeType === 2) ? `<b>${w.ruTr || w.tr}</b>` : `<b>${w.word}</b>`;
-        btn.onclick = () => {
-            document.querySelectorAll('#match-left button').forEach(b => b.style.border = 'none');
-            btn.style.border = '2px solid #4f46e5';
-            matchSelectedLeft = { id: w.id, btn: btn };
-        };
-        leftCol.appendChild(btn);
-    });
-
-    rightItems.forEach(w => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'secondary';
-        btn.style.height = 'auto';
-        btn.style.padding = '10px 6px';
-        btn.style.fontSize = '13px';
-        btn.innerText = (modeType === 1) ? (w.ruTr || w.tr) : w.trans;
-        btn.onclick = () => {
-            if (!matchSelectedLeft) return;
-            if (matchSelectedLeft.id === w.id) {
-                matchSelectedLeft.btn.style.visibility = 'hidden';
-                btn.style.visibility = 'hidden';
-                sendProgress(w.id, 1, 'match');
-                matchSelectedLeft = null;
-                matchPairsLeft--;
-                if (matchPairsLeft === 0) {
-                    document.getElementById('match-status').innerText = '🎉 Отлично! Загружаю новые слова...';
-                    matchRound++;
-                    setTimeout(() => startMatchGame(), 900);
-                }
+        function openShopItemDetail(id) {
+            const it = allShopItems[id];
+            if (!it) return;
+            document.getElementById('sd-name').value = it.name;
+            document.getElementById('sd-store').value = it.store;
+            document.getElementById('sd-price').value = it.price || '';
+            document.getElementById('sd-url').value = it.url || '';
+            document.getElementById('sd-form').action = '/shopping/update/' + id;
+            const linkBox = document.getElementById('sd-link-box');
+            if (it.url) {
+                document.getElementById('sd-link-btn').href = it.url;
+                linkBox.style.display = 'block';
             } else {
-                btn.style.background = '#fee2e2';
-                setTimeout(() => { btn.style.background = '#e2e8f0'; }, 400);
+                linkBox.style.display = 'none';
             }
-        };
-        rightCol.appendChild(btn);
-    });
-}
-let quizQueue = [];
-let quizIdx = 0;
-let quizCorrect = 0;
-let quizMode = 'block';
-let currentQ = null;
-
-function startQuiz(mode) {
-    quizMode = mode;
-    quizIdx = 0;
-    quizCorrect = 0;
-    let pool = [];
-
-    if (mode === 'mistakes') {
-        pool = engWords.filter(w => w.errors > 0);
-        if (!pool.length) {
-            alert("Ошибок пока нет! Пройдите тесты, чтобы слова с ошибками попадали сюда.");
-            return;
+            openSheet('sheet-shop-detail');
         }
-    } else if (mode === 'free') {
-        const selLvl = document.getElementById('free-level-select').value;
-        pool = selLvl === 'ALL' ? [...engWords] : engWords.filter(w => w.level === selLvl);
-    } else {
-        pool = engWords.filter(w => w.level === currentUnlockedLevel && w.block === currentUnlockedBlock);
-    }
 
-    if (!pool.length) { alert("Слова для этого блока не найдены."); return; }
-    quizQueue = pool.sort(() => Math.random() - 0.5).slice(0, 10);
-    document.getElementById('study-arena').style.display = 'none';
-    document.getElementById('quiz-arena').style.display = 'block';
+        function openBuyConfirmModal(id) {
+            const it = allShopItems[id];
+            if (!it) return;
+            document.getElementById('bc-title').innerText = '✔ Куплено: ' + it.name;
+            document.getElementById('bc-form').action = '/shopping/toggle/' + id;
+            openSheet('sheet-buy-confirm');
+        }
 
-    const titles = {
-        'exam': '🏆 Итоговый тест блока',
-        'free': '🔥 Свободное повторение',
-        'mistakes': '🩺 Работа над ошибками',
-        'block': '🎯 Тренировка блока'
-    };
-    document.getElementById('quiz-mode-badge').innerText = titles[mode] || 'Тренировка';
-    renderNextQuestion();
-}
+        function openRecipeReadModal(id) {
+            const r = allRecipes[id];
+            if (!r) return;
+            document.getElementById('rr-title').innerText = '📖 ' + r.title;
+            document.getElementById('rr-ing').innerText = r.ingredients;
+            const stepsBox = document.getElementById('rr-steps');
+            stepsBox.innerHTML = '';
+            const lines = (r.instructions || 'Нет описания шагов').split(/\n|\.\s+/).map(s => s.trim()).filter(Boolean);
+            lines.forEach((step, idx) => {
+                const div = document.createElement('div');
+                div.style.cssText = 'padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 12px; cursor: pointer; font-size: 14px; line-height: 1.4;';
+                div.innerHTML = `<b>Шаг ${idx + 1}.</b> ${step}`;
+                div.onclick = () => {
+                    const done = div.style.opacity === '0.45';
+                    div.style.opacity = done ? '1' : '0.45';
+                    div.style.textDecoration = done ? 'none' : 'line-through';
+                    div.style.background = done ? '#fff' : '#f0fdf4';
+                };
+                stepsBox.appendChild(div);
+            });
+            openSheet('sheet-recipe-read');
+        }
 
-function renderNextQuestion() {
-    document.getElementById('quiz-feedback').innerText = '';
-    if (quizIdx >= quizQueue.length) {
-        finishQuiz();
-        return;
-    }
-    currentQ = quizQueue[quizIdx];
-    document.getElementById('quiz-counter').innerText = `${quizIdx + 1} / ${quizQueue.length}`;
+        function openRecipeEditModal(id) {
+            const r = allRecipes[id];
+            if (!r) return;
+            document.getElementById('rv-title').innerText = '✏️ ' + r.title;
+            document.getElementById('rv-cat').value = r.category;
+            document.getElementById('rv-name').value = r.title;
+            document.getElementById('rv-ing').value = r.ingredients;
+            document.getElementById('rv-inst').value = r.instructions;
+            document.getElementById('rv-edit-form').action = '/recipe/edit/' + r.id;
+            openSheet('sheet-recipe-view');
+        }
 
-    const optBox = document.getElementById('quiz-options');
-    const typeBox = document.getElementById('quiz-typing-box');
-    optBox.innerHTML = '';
+        function openRecipeBuyModal(id) {
+            const r = allRecipes[id];
+            if (!r) return;
+            document.getElementById('rb-title').innerText = '🛒 ' + r.title;
+            const container = document.getElementById('rb-ingredients-list');
+            container.innerHTML = '';
+            const items = r.ingredients.replace(/\n/g, ',').split(',').map(s => s.trim()).filter(Boolean);
+            items.forEach(prod => {
+                const lbl = document.createElement('label');
+                lbl.className = 'switch-row';
+                lbl.innerHTML = `<span>${prod}</span><input type="checkbox" name="selected_items" value="${prod}" checked>`;
+                container.appendChild(lbl);
+            });
+            openSheet('sheet-recipe-buy');
+        }
 
-    if ((currentQ.count >= 2 || quizMode === 'mistakes') && quizMode !== 'free' && currentQ.word.length > 2) {
-        currentQ.qType = 'type';
-        document.getElementById('quiz-hint').innerText = 'Напишите слово на английском:';
-        document.getElementById('quiz-question').innerText = currentQ.trans;
-        document.getElementById('quiz-sub').innerText = `${currentQ.tr} • ${currentQ.ruTr}`;
-        optBox.style.display = 'none';
-        typeBox.style.display = 'block';
-        document.getElementById('quiz-type-input').value = '';
-        document.getElementById('quiz-type-input').focus();
-        return;
-    }
+        function openSmartTaskModal() {
 
-    optBox.style.display = 'grid';
-    typeBox.style.display = 'none';
+            const now = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            const wheel = document.getElementById('task-time-wheel');
+            if (wheel) wheel.value = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+            openSheet('sheet-tasklist');
+        }
 
-    const dir = Math.floor(Math.random() * 3);
-    currentQ.qType = dir;
+        function toggleTaskMode(mode) {
+            const extra = document.getElementById('task-list-extra');
+            const singleTime = document.getElementById('task-single-time');
+            const titleInp = document.getElementById('task-main-title');
+            if (mode === 'list') {
+                extra.style.display = 'block';
+                singleTime.style.display = 'none';
+                titleInp.placeholder = 'Название списка (напр. Подготовка к поездке)';
+            } else {
+                extra.style.display = 'none';
+                singleTime.style.display = 'block';
+                titleInp.placeholder = 'Текст отдельной задачи';
+            }}
 
-    if (dir === 0) {
-        document.getElementById('quiz-hint').innerText = 'Выберите перевод слова:';
-        document.getElementById('quiz-question').innerText = currentQ.word;
-        document.getElementById('quiz-sub').innerText = `${currentQ.tr} • ${currentQ.ruTr}`;
-    } else if (dir === 1) {
-        document.getElementById('quiz-hint').innerText = 'Как это будет по-английски?';
-        document.getElementById('quiz-question').innerText = currentQ.trans;
-        document.getElementById('quiz-sub').innerText = '';
-    } else {
-        document.getElementById('quiz-hint').innerText = 'Прочитайте транскрипцию и выберите перевод:';
-        document.getElementById('quiz-question').innerText = `${currentQ.tr} ${currentQ.ruTr}`;
-        document.getElementById('quiz-sub').innerText = 'Только транскрипция';
-    }
+        function openEditList(id) {
+            const l = allTaskLists[id];
+            if (!l) return;
+            document.getElementById('el-title').value = l.title;
+            document.getElementById('el-rem1').value = l.rems[0] || '';
+            document.getElementById('el-rem2').value = l.rems[1] || '';
+            document.getElementById('el-form').action = '/tasklist/edit/' + id;
+            openSheet('sheet-edit-list');
+        }
 
-    let sameGrp = engWords.filter(w => w.id !== currentQ.id && w.grp && w.grp === currentQ.grp);
-    let otherWords = engWords.filter(w => w.id !== currentQ.id && (!w.grp || w.grp !== currentQ.grp)).sort(() => Math.random() - 0.5);
-    let distractors = [...sameGrp, ...otherWords].slice(0, 3);
-    const choices = [currentQ, ...distractors].sort(() => Math.random() - 0.5);
+        function openEditItem(id, title, timeSlot) {
+            document.getElementById('ei-title').value = title;
+            document.getElementById('ei-time').value = timeSlot || '';
+            document.getElementById('ei-form').action = '/taskitem/edit/' + id;
+            openSheet('sheet-edit-item');
+        }
 
-    choices.forEach(ch => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'secondary';
-        btn.style.height = 'auto';
-        btn.style.padding = '12px';
-        btn.innerText = (dir === 1) ? `${ch.word} ${ch.tr} ${ch.ruTr}` : ch.trans;
-        btn.onclick = () => submitChoice(ch.id === currentQ.id, btn);
-        optBox.appendChild(btn);
-    });
-}
-function submitChoice(isOk, btn) {
-    if (isOk) {
-        btn.style.background = '#16a34a';
-        btn.style.color = '#fff';
-        quizCorrect++;
-        document.getElementById('quiz-feedback').style.color = '#16a34a';
-        document.getElementById('quiz-feedback').innerText = '✔ Верно!';
-    } else {
-        btn.style.background = '#dc2626';
-        btn.style.color = '#fff';
-        document.getElementById('quiz-feedback').style.color = '#dc2626';
-        document.getElementById('quiz-feedback').innerText = `✖ Ошибка! Правильно: ${currentQ.word} — ${currentQ.trans}`;
-    }
-    sendProgress(currentQ.id, isOk ? 1 : 0, quizMode);
-    setTimeout(() => { quizIdx++; renderNextQuestion(); }, 950);
-}
+        function openEditCalRem(id) {
+            const c = allCalRems[id];
+            if (!c) return;
+            document.getElementById('ecal-title').value = c.title;
+            document.getElementById('ecal-dt').value = c.dt;
+            document.getElementById('ecal-rep').value = c.rep;
+            document.getElementById('ecal-shared').checked = c.shared;
+            document.getElementById('ecal-form').action = '/cal/edit/' + id;
+            openSheet('sheet-edit-cal');
+        }
 
-function checkTypedAnswer() {
-    const val = document.getElementById('quiz-type-input').value.trim().toLowerCase();
-    const isOk = (val === currentQ.word.toLowerCase());
-    if (isOk) {
-        quizCorrect++;
-        document.getElementById('quiz-feedback').style.color = '#16a34a';
-        document.getElementById('quiz-feedback').innerText = '✔ Отлично!';
-    } else {
-        document.getElementById('quiz-feedback').style.color = '#dc2626';
-        document.getElementById('quiz-feedback').innerText = `✖ Правильно: ${currentQ.word}`;
-    }
-    sendProgress(currentQ.id, isOk ? 1 : 0, quizMode);
-    setTimeout(() => { quizIdx++; renderNextQuestion(); }, 1100);
-}
+        function openEditBday(id) {
+            const b = allBdays[id];
+            if (!b) return;
+            document.getElementById('ebday-name').value = b.name;
+            document.getElementById('ebday-date').value = b.date;
+            document.getElementById('ebday-gifts').value = b.gifts;
+            document.getElementById('ebday-shared').checked = b.shared;
+            document.getElementById('ebday-form').action = '/bday/edit/' + id;
+            openSheet('sheet-edit-bday');
+        }
 
-function sendProgress(wordId, isCorrect, mode = 'quiz') {
-    const fd = new FormData();
-    fd.append('word_id', wordId);
-    fd.append('is_correct', isCorrect);
-    fd.append('mode', mode);
-    fetch('/english/answer', { method: 'POST', body: fd });
-}
-
-function finishQuiz() {
-    const pct = Math.round((quizCorrect / quizQueue.length) * 100);
-    const optBox = document.getElementById('quiz-options');
-    document.getElementById('quiz-typing-box').style.display = 'none';
-    optBox.style.display = 'block';
-    document.getElementById('quiz-hint').innerText = 'Результат тренировки';
-    document.getElementById('quiz-question').innerText = `${quizCorrect} из ${quizQueue.length} (${pct}%)`;
-    document.getElementById('quiz-sub').innerText = '';
-
-    if (quizMode === 'exam' && pct >= 85) {
-        const sameLvlBlocks = engWords.filter(w => w.level === currentUnlockedLevel && w.block > currentUnlockedBlock);
-        let nextLvl = currentUnlockedLevel;
-        let nextBlk = currentUnlockedBlock + 1;
-        if (!sameLvlBlocks.length) {
-            const idx = levelOrder.indexOf(currentUnlockedLevel);
-            if (idx >= 0 && idx + 1 < levelOrder.length) {
-                nextLvl = levelOrder[idx + 1];
-                nextBlk = 1;
+        function showTab(tabId, btnEl) {
+            document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
+            const target = document.getElementById(tabId);
+            if (target) target.classList.add('active');
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            if (btnEl) {
+                btnEl.classList.add('active');
+            } else {
+                const navBtn = document.getElementById('nav-' + tabId);
+                if (navBtn) navBtn.classList.add('active');
             }
+            window.scrollTo({ top: 0, behavior: 'instant' });
+            try { history.replaceState(null, '', '/?tab=' + tabId); } catch (e) { }}
+
+        function openSheet(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.add('open');
         }
-        optBox.innerHTML = `<form action="/english/unlock_next" method="post">
-            <input type="hidden" name="next_level" value="${nextLvl}">
-            <input type="hidden" name="next_block" value="${nextBlk}">
-            <button type="submit" class="success">🎉 Тест сдан! Открыть ${nextLvl} (Блок ${nextBlk})</button>
-        </form>`;
-    } else {
-        optBox.innerHTML = `<button type="button" onclick="location.href='/?tab=english'">Завершить и обновить прогресс</button>`;
-    }
-}
-</script>
+
+        function closeSheet(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.remove('open');
+        }
+
+        function closeSheetOnBg(e, id) {
+            if (e.target && e.target.id === id) closeSheet(id);
+        }
+
+
+        function openTxModal(type) {
+            document.getElementById('tx-type-input').value = type;
+            document.getElementById('tx-modal-title').innerText = type === 'income' ? '📈 Добавить доход' : '📉 Добавить расход';
+            document.getElementById('tx-submit-btn').style.background = type === 'income' ? '#16a34a' : '#ef4444';
+            const chipsContainer = document.getElementById('tx-chips');
+            chipsContainer.innerHTML = '';
+            const filtered = allCategories.filter(c => c.type === type);
+            filtered.forEach((cat, idx) => {
+                const chip = document.createElement('div');
+                chip.className = 'chip' + (idx === 0 ? ' selected' : '');
+                chip.innerText = cat.name;
+                if (idx === 0) document.getElementById('tx-category-input').value = cat.name;
+                chip.onclick = () => {
+                    document.querySelectorAll('#tx-chips .chip').forEach(el => el.classList.remove('selected'));
+                    chip.classList.add('selected');
+                    document.getElementById('tx-category-input').value = cat.name;
+                };
+                chipsContainer.appendChild(chip);
+            });
+            openSheet('sheet-tx');
+        }
+
+        // --- МЕССЕНДЖЕР TELEGRAM / MAX ---
+        function scrollChatBottom() {
+            const box = document.getElementById('tg-messages-box');
+            if (box) box.scrollTop = box.scrollHeight;
+        }
+        window.addEventListener('load', scrollChatBottom);
+
+        let touchStartX = 0;
+        function handleRoomTouchStart(e) { touchStartX = e.touches[0].clientX; }
+        function handleRoomTouchMove(e, el) {
+            const diff = e.touches[0].clientX - touchStartX;
+            if (diff < 0 && diff > -90) el.style.transform = `translateX(${diff}px)`;
+        }
+        function handleRoomTouchEnd(e, el, rmId, rmType) {
+            const diff = e.changedTouches[0].clientX - touchStartX;
+            el.style.transform = 'translateX(0)';
+            if (diff < -65 && rmType !== 'assistant') {
+                if (confirm('Удалить этот чат?')) {
+                    const f = document.createElement('form');
+                    f.method = 'POST';
+                    f.action = '/chat/room/delete/' + rmId;
+                    document.body.appendChild(f);
+                    f.submit();
+                }}
+        }
+
+        let editingMsgId = 0;
+        let ctxTargetMsgId = 0;
+        let longPressTimer = null;
+
+        function startMsgLongPress(e, msgId, isMe, isVoice) {
+            longPressTimer = setTimeout(() => openMsgContext(e, msgId, isMe, isVoice), 500);
+        }
+        function cancelMsgLongPress() { if (longPressTimer) clearTimeout(longPressTimer); }
+
+        function openMsgContext(e, msgId, isMe, isVoice) {
+            if (e) e.preventDefault();
+            ctxTargetMsgId = msgId;
+            document.getElementById('ctx-copy-btn').style.display = isVoice ? 'none' : 'block';
+            document.getElementById('ctx-edit-btn').style.display = (isMe && !isVoice) ? 'block' : 'none';
+            document.getElementById('ctx-del-all-btn').style.display = isMe ? 'block' : 'none';
+            openSheet('sheet-msg-context');
+        }
+
+        function ctxCopyMsg() {
+            const el = document.getElementById('msg-text-' + ctxTargetMsgId);
+            if (el && navigator.clipboard) navigator.clipboard.writeText(el.innerText);
+            closeSheet('sheet-msg-context');
+        }
+
+        function ctxStartEditMsg() {
+            const el = document.getElementById('msg-text-' + ctxTargetMsgId);
+            if (!el) return;
+            editingMsgId = ctxTargetMsgId;
+            const inp = document.getElementById('chat-msg-input');
+            inp.value = el.innerText;
+            document.getElementById('edit-banner').style.display = 'flex';
+            onChatInputChange();
+            closeSheet('sheet-msg-context');
+            inp.focus();
+        }
+
+        function cancelEditMsg() {
+            editingMsgId = 0;
+            document.getElementById('chat-msg-input').value = '';
+            document.getElementById('edit-banner').style.display = 'none';
+            onChatInputChange();
+        }
+
+        async function ctxDeleteMsg(scope) {
+            closeSheet('sheet-msg-context');
+            const fd = new FormData();
+            fd.append('scope', scope);
+            await fetch('/api/chat/delete/' + ctxTargetMsgId, { method: 'POST', body: fd });
+            const row = document.getElementById('msg-row-' + ctxTargetMsgId);
+            if (row) row.remove();
+        }
+
+        function onChatInputChange() {
+            const inp = document.getElementById('chat-msg-input');
+            const btn = document.getElementById('chat-action-btn');
+            if (!inp || !btn) return;
+            btn.innerText = inp.value.trim().length > 0 ? (editingMsgId ? '✔' : '➤') : '🎤';
+        }
+
+        async function sendOrSaveChatMsg(roomId) {
+            const inp = document.getElementById('chat-msg-input');
+            const text = inp.value.trim();
+            if (!text) return;
+            inp.value = '';
+            onChatInputChange();
+
+            if (editingMsgId > 0) {
+                const fd = new FormData();
+                fd.append('text', text);
+                await fetch('/api/chat/edit/' + editingMsgId, { method: 'POST', body: fd });
+                cancelEditMsg();
+                return;
+            }
+
+            const tempId = 'temp-' + Date.now();
+            appendIncomingBubble({ id: tempId, sender_id: currentUserId, text: text, time: '...', status: 'sending' });
+
+            try {
+                const fd = new FormData();
+                fd.append('room_id', roomId);
+                fd.append('text', text);
+                const res = await fetch('/api/chat/send', { method: 'POST', body: fd });
+                const data = await res.json();
+                const tempEl = document.getElementById('msg-row-' + tempId);
+                if (tempEl) tempEl.remove();
+                if (data.status === 'ok') appendIncomingBubble(data.message);
+            } catch (err) {
+                const tempEl = document.getElementById('msg-row-' + tempId);
+                if (tempEl) {
+                    tempEl.style.border = '1.5px solid #ef4444';
+                    tempEl.innerHTML += `<div style="color:#dc2626;font-size:11px;margin-top:4px;" onclick="location.reload()">⚠️ Не отправлено. Нажмите для повтора</div>`;
+                }}
+        }
+
+        function appendIncomingBubble(m) {
+            if (document.getElementById('msg-row-' + m.id)) return;
+            const box = document.getElementById('tg-messages-box');
+            if (!box) return;
+            const isMe = (m.sender_id === currentUserId);
+            const div = document.createElement('div');
+            div.id = 'msg-row-' + m.id;
+            div.className = 'msg-bubble ' + (isMe ? 'msg-out' : 'msg-in');
+            let bodyHtml = m.audio_path
+                ? `<audio controls src="${m.audio_path}" style="height:34px;max-width:200px;"></audio>`
+                : `<div id="msg-text-${m.id}" style="white-space:pre-line;">${m.text}</div>`;
+            let senderHtml = (!isMe && m.sender) ? `<div style="font-size:11px;font-weight:700;color:#2563eb;margin-bottom:2px;">${m.sender}</div>` : '';
+            let tick = isMe ? (m.status === 'sending' ? '🕒' : '✓') : '';
+            div.innerHTML = `${senderHtml}${bodyHtml}<div class="msg-meta"><span id="msg-edited-${m.id}"></span><span>${m.time || ''}</span><span>${tick}</span></div>`;
+            box.appendChild(div);
+            scrollChatBottom();
+        }
+        // --- ГОЛОСОВЫЕ СООБЩЕНИЯ: ЗАЖАТИЕ, СВАЙП ОТМЕНЫ И ПЛЕЕР ---
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let voiceRecStartTime = 0;
+        let voiceStartY = 0;
+        let voiceCancelled = false;
+        let voiceRoomId = 0;
+
+        async function startHoldVoice(e, roomId) {
+            if (document.getElementById('chat-msg-input').value.trim()) return;
+            e.preventDefault();
+            voiceRoomId = roomId;
+            voiceCancelled = false;
+            voiceStartY = e.touches ? e.touches[0].clientY : e.clientY;
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                alert("Запись голоса доступна только по защищенному HTTPS-соединению.");
+                return;
+            }
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mediaRecorder = new MediaRecorder(stream);
+                audioChunks = [];
+                voiceRecStartTime = Date.now();
+                mediaRecorder.ondataavailable = ev => { if (ev.data.size > 0) audioChunks.push(ev.data); };
+                mediaRecorder.onstop = async () => {
+                    stream.getTracks().forEach(t => t.stop());
+                    document.getElementById('voice-rec-overlay').style.display = 'none';
+                    if (voiceCancelled || audioChunks.length === 0) return;
+                    const durSec = Math.max(1, Math.round((Date.now() - voiceRecStartTime) / 1000));
+                    const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType });
+                    const fd = new FormData();
+                    fd.append("room_id", voiceRoomId);
+                    fd.append("duration", durSec);
+                    fd.append("audio", blob, "voice.webm");
+                    const res = await fetch("/api/chat/voice", { method: "POST", body: fd });
+                    const data = await res.json();
+                    if (data.status === "ok") appendIncomingBubble(data.message);
+                };
+                mediaRecorder.start();
+                document.getElementById('voice-rec-overlay').style.display = 'block';
+            } catch (err) {
+                alert("Разрешите доступ к микрофону в настройках браузера.");
+            }}
+
+        function moveHoldVoice(e) {
+            if (!mediaRecorder || mediaRecorder.state !== "recording") return;
+            const curY = e.touches ? e.touches[0].clientY : e.clientY;
+            if (voiceStartY - curY > 60) {
+                voiceCancelled = true;
+                document.getElementById('voice-rec-overlay').innerText = "❌ Запись отменена";
+            }}
+
+        function stopHoldVoice(e) {
+            if (mediaRecorder && mediaRecorder.state === "recording") {
+                mediaRecorder.stop();
+                document.getElementById('voice-rec-overlay').innerText = "🔴 Запись голоса... Свайп вверх — отмена, отпустите — отправить";
+            }}
+
+        function toggleVoicePlay(audioId, btn) {
+            const aud = document.getElementById(audioId);
+            if (!aud) return;
+            document.querySelectorAll('audio').forEach(a => {
+                if (a.id !== audioId && !a.paused) { a.pause(); }});
+            if (aud.paused) {
+                aud.play();
+                btn.innerText = '⏸';
+            } else {
+                aud.pause();
+                btn.innerText = '▶';
+            }}
+
+        function seekVoice(e, audioId, box) {
+            const aud = document.getElementById(audioId);
+            if (!aud || !aud.duration) return;
+            const rect = box.getBoundingClientRect();
+            const pct = Math.min(Math.max((e.clientX - rect.left) / rect.width, 0), 1);
+            aud.currentTime = pct * aud.duration;
+        }
+
+        function onVoiceEnded(audioId) {
+            const allAudios = Array.from(document.querySelectorAll('#tg-messages-box audio'));
+            const idx = allAudios.findIndex(a => a.id === audioId);
+            if (idx >= 0 && idx + 1 < allAudios.length) {
+                allAudios[idx + 1].play();
+            }}
+
+        function cycleAudioSpeed(audioId, btn) {
+            const aud = document.getElementById(audioId);
+            if (!aud) return;
+            const speeds = [1.0, 1.5, 2.0];
+            const nextIdx = (speeds.indexOf(aud.playbackRate) + 1) % speeds.length;
+            aud.playbackRate = speeds[nextIdx];
+            btn.innerText = speeds[nextIdx] + 'x';
+        }
+
+        function urlBase64ToUint8Array(base64String) {
+            const padding = '='.repeat((4 - base64String.length % 4) % 4);
+            const base64 = (base64String + padding).replace(/\-/g, '+').replace(/_/g, '/');
+            const rawData = window.atob(base64);
+            const outputArray = new Uint8Array(rawData.length);
+            for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+            return outputArray;
+        }
+
+        async function requestPushPermission() {
+            if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+                alert("На iPhone сначала нажмите «Поделиться» → «На экран Домой», затем откройте приложение с иконки.");
+                return;
+            }
+            const perm = await Notification.requestPermission();
+            if (perm !== "granted") {
+                alert("Уведомления запрещены в настройках браузера.");
+                return;
+            }
+            try {
+                const reg = await navigator.serviceWorker.ready;
+                const keyRes = await fetch("/api/push/vapid_public_key");
+                const { public_key } = await keyRes.json();
+                const sub = await reg.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: urlBase64ToUint8Array(public_key)
+                });
+                await fetch("/api/push/subscribe", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(sub.toJSON())
+                });
+                alert("✔ Фоновые уведомления включены! Теперь они будут приходить даже при закрытом приложении.");
+            } catch (err) {
+                alert("Ошибка подписки Push: " + err);
+            }}
+
+        setInterval(() => {
+            if (!("Notification" in window) || Notification.permission !== "granted") return;
+            const now = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            const currentStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+            pushReminders.forEach(r => {
+                const key = "notified_" + r.title + "_" + r.dt;
+                if (r.dt === currentStr && !localStorage.getItem(key)) {
+                    new Notification("⏰ Напоминание", { body: r.title });
+                    localStorage.setItem(key, "1");
+                }});
+        }, 15000);
+        // --- АНГЛИЙСКИЙ ЯЗЫК ---
+        const engWords = [
+            {% if all_words %}{% for w in all_words %}
+        { id: {{ w.id }}, level: {{ w.level | tojson }}, block: {{ w.block_num }}, word: {{ w.word | tojson }}, tr: {{ w.transcription | tojson }}, ruTr: {{ (w.ru_transcription or '') | tojson }}, trans: {{ w.translation | tojson }}, grp: {{ (w.confusable_group or '') | tojson }}, count: {{ user_prog[w.id].correct_count if (user_prog and w.id in user_prog) else 0 }}, errors: {{ user_prog[w.id].error_count if (user_prog and w.id in user_prog) else 0 }}, mastered: {{ 'true' if (user_prog and w.id in user_prog and user_prog[w.id].is_mastered) else 'false' }} },
+        {% endfor %} {% endif %}
+            ];
+        const currentUnlockedLevel = {{ eng_lvl.unlocked_level | tojson if eng_lvl else '"A0"' }};
+        const currentUnlockedBlock = {{ eng_lvl.unlocked_block if eng_lvl else 1 }};
+        const levelOrder = {{ level_order | tojson if level_order else '["A0","A1","A2","B1","B2","C1","C2"]' }};
+
+        let currentStudyMode = 'cards', studyDeck = [], fcIdx = 0, matchPool = [], matchRound = 1, matchSelectedLeft = null, matchPairsLeft = 0;
+
+        function getStudyPoolByLevel() {
+            const selLvl = document.getElementById('study-level-select').value;
+            if (selLvl === 'ALL') return [...engWords];
+            if (selLvl === 'CURRENT') {
+                const cur = engWords.filter(w => w.level === currentUnlockedLevel && w.block === currentUnlockedBlock);
+                return cur.length ? cur : [...engWords];
+            }
+            const byLvl = engWords.filter(w => w.level === selLvl);
+            return byLvl.length ? byLvl : [...engWords];
+        }
+        function restartCurrentStudy() { openStudyMode(currentStudyMode); }
+        function openStudyMode(mode) {
+            currentStudyMode = mode;
+            const pool = getStudyPoolByLevel();
+            document.getElementById('quiz-arena').style.display = 'none';
+            document.getElementById('study-arena').style.display = 'block';
+            if (mode === 'cards') {
+                document.getElementById('study-title').innerText = '🃏 Изучение слов';
+                document.getElementById('flashcard-box').style.display = 'block';
+                document.getElementById('match-box').style.display = 'none';
+                studyDeck = pool.filter(w => !w.mastered).sort(() => Math.random() - 0.5);
+                fcIdx = 0;
+                renderFlashcard();
+            } else {
+                document.getElementById('study-title').innerText = '🧩 Игра: Найди пару';
+                document.getElementById('flashcard-box').style.display = 'none';
+                document.getElementById('match-box').style.display = 'block';
+                matchPool = [...pool];
+                matchRound = 1;
+                startMatchGame();
+            }}
+        function renderFlashcard() {
+            if (!studyDeck.length) {
+                document.getElementById('fc-front').style.display = 'block';
+                document.getElementById('fc-back').style.display = 'none';
+                document.getElementById('fc-word').innerText = '🎉 Все слова выучены!';
+                document.getElementById('fc-en-tr').innerText = '';
+                document.getElementById('fc-ru-tr').innerText = 'Выберите другой уровень выше.';
+                return;
+            }
+            if (fcIdx >= studyDeck.length) fcIdx = 0;
+            const w = studyDeck[fcIdx];
+            document.getElementById('fc-front').style.display = 'block';
+            document.getElementById('fc-back').style.display = 'none';
+            document.getElementById('fc-word').innerText = w.word;
+            document.getElementById('fc-en-tr').innerText = w.tr;
+            document.getElementById('fc-ru-tr').innerText = w.ruTr;
+            document.getElementById('fc-trans').innerText = w.trans;
+        }
+        function flipFlashcard() {
+            if (!studyDeck.length) return;
+            const f = document.getElementById('fc-front'), b = document.getElementById('fc-back');
+            const isFront = f.style.display !== 'none';
+            f.style.display = isFront ? 'none' : 'block';
+            b.style.display = isFront ? 'block' : 'none';
+        }
+        function nextFlashcard(known) {
+            if (!studyDeck.length) return;
+            const w = studyDeck[fcIdx];
+            if (known && w) { w.mastered = true; sendProgress(w.id, 1, 'card_master'); studyDeck.splice(fcIdx, 1); }
+            else fcIdx++;
+            renderFlashcard();
+        }
+        function startMatchGame() {
+            const sample = [...matchPool].sort(() => Math.random() - 0.5).slice(0, 5);
+            matchPairsLeft = sample.length; matchSelectedLeft = null;
+            document.getElementById('match-status').innerText = '';
+            document.getElementById('match-round-badge').innerText = `Раунд ${matchRound}`;
+            const modeType = (matchRound - 1) % 3;
+            const hints = ['Слово ↔ Перевод', 'Слово ↔ Рус. транскрипция', 'Рус. транскрипция ↔ Перевод'];
+            document.getElementById('match-mode-hint').innerText = hints[modeType];
+            const leftCol = document.getElementById('match-left'), rightCol = document.getElementById('match-right');
+            leftCol.innerHTML = ''; rightCol.innerHTML = '';
+            [...sample].sort(() => Math.random() - 0.5).forEach(w => {
+                const btn = document.createElement('button');
+                btn.type = 'button'; btn.className = 'secondary'; btn.style.cssText = 'height:auto;padding:10px 6px;font-size:13px;';
+                btn.innerHTML = (modeType === 2) ? `<b>${w.ruTr || w.tr}</b>` : `<b>${w.word}</b>`;
+                btn.onclick = () => { document.querySelectorAll('#match-left button').forEach(b => b.style.border = 'none'); btn.style.border = '2px solid #4f46e5'; matchSelectedLeft = { id: w.id, btn: btn }; };
+                leftCol.appendChild(btn);
+            });
+            [...sample].sort(() => Math.random() - 0.5).forEach(w => {
+                const btn = document.createElement('button');
+                btn.type = 'button'; btn.className = 'secondary'; btn.style.cssText = 'height:auto;padding:10px 6px;font-size:13px;';
+                btn.innerText = (modeType === 1) ? (w.ruTr || w.tr) : w.trans;
+                btn.onclick = () => {
+                    if (!matchSelectedLeft) return;
+                    if (matchSelectedLeft.id === w.id) {
+                        matchSelectedLeft.btn.style.visibility = 'hidden'; btn.style.visibility = 'hidden';
+                        sendProgress(w.id, 1, 'match'); matchSelectedLeft = null; matchPairsLeft--;
+                        if (matchPairsLeft === 0) { document.getElementById('match-status').innerText = '🎉 Загружаю новые слова...'; matchRound++; setTimeout(() => startMatchGame(), 900); }} else { btn.style.background = '#fee2e2'; setTimeout(() => { btn.style.background = '#e2e8f0'; }, 400); }};
+                rightCol.appendChild(btn);
+            });
+        }
+        let quizQueue = [], quizIdx = 0, quizCorrect = 0, quizMode = 'block', currentQ = null;
+        function startQuiz(mode) {
+            quizMode = mode; quizIdx = 0; quizCorrect = 0;
+            let pool = mode === 'mistakes' ? engWords.filter(w => w.errors > 0) : (mode === 'free' ? (document.getElementById('free-level-select').value === 'ALL' ? [...engWords] : engWords.filter(w => w.level === document.getElementById('free-level-select').value)) : engWords.filter(w => w.level === currentUnlockedLevel && w.block === currentUnlockedBlock));
+            if (!pool.length) { alert("Нет слов для тренировки."); return; }
+            quizQueue = pool.sort(() => Math.random() - 0.5).slice(0, 10);
+            document.getElementById('study-arena').style.display = 'none';
+            document.getElementById('quiz-arena').style.display = 'block';
+            document.getElementById('quiz-mode-badge').innerText = mode === 'mistakes' ? '🩺 Работа над ошибками' : (mode === 'exam' ? '🏆 Тест блока' : '🎯 Тренировка');
+            renderNextQuestion();
+        }
+        function renderNextQuestion() {
+            document.getElementById('quiz-feedback').innerText = '';
+            if (quizIdx >= quizQueue.length) { finishQuiz(); return; }
+            currentQ = quizQueue[quizIdx];
+            document.getElementById('quiz-counter').innerText = `${quizIdx + 1} / ${quizQueue.length}`;
+            const optBox = document.getElementById('quiz-options'), typeBox = document.getElementById('quiz-typing-box');
+            optBox.innerHTML = '';
+            if ((currentQ.count >= 2 || quizMode === 'mistakes') && quizMode !== 'free' && currentQ.word.length > 2) {
+                document.getElementById('quiz-hint').innerText = 'Напишите слово на английском:';
+                document.getElementById('quiz-question').innerText = currentQ.trans;
+                document.getElementById('quiz-sub').innerText = `${currentQ.tr} • ${currentQ.ruTr}`;
+                optBox.style.display = 'none'; typeBox.style.display = 'block';
+                document.getElementById('quiz-type-input').value = ''; return;
+            }
+            optBox.style.display = 'grid'; typeBox.style.display = 'none';
+            const dir = Math.floor(Math.random() * 3);
+            if (dir === 0) { document.getElementById('quiz-hint').innerText = 'Перевод слова:'; document.getElementById('quiz-question').innerText = currentQ.word; document.getElementById('quiz-sub').innerText = `${currentQ.tr} • ${currentQ.ruTr}`; }
+            else if (dir === 1) { document.getElementById('quiz-hint').innerText = 'По-английски:'; document.getElementById('quiz-question').innerText = currentQ.trans; document.getElementById('quiz-sub').innerText = ''; }
+            else { document.getElementById('quiz-hint').innerText = 'По транскрипции:'; document.getElementById('quiz-question').innerText = `${currentQ.tr} ${currentQ.ruTr}`; document.getElementById('quiz-sub').innerText = ''; }
+            let sameGrp = engWords.filter(w => w.id !== currentQ.id && w.grp && w.grp === currentQ.grp);
+            let otherWords = engWords.filter(w => w.id !== currentQ.id && (!w.grp || w.grp !== currentQ.grp)).sort(() => Math.random() - 0.5);
+            [currentQ, ...[...sameGrp, ...otherWords].slice(0, 3)].sort(() => Math.random() - 0.5).forEach(ch => {
+                const btn = document.createElement('button');
+                btn.type = 'button'; btn.className = 'secondary'; btn.style.cssText = 'height:auto;padding:12px;';
+                btn.innerText = (dir === 1) ? `${ch.word} ${ch.tr} ${ch.ruTr}` : ch.trans;
+                btn.onclick = () => submitChoice(ch.id === currentQ.id, btn);
+                optBox.appendChild(btn);
+            });
+        }
+        function submitChoice(isOk, btn) {
+            btn.style.background = isOk ? '#16a34a' : '#dc2626'; btn.style.color = '#fff';
+            if (isOk) { quizCorrect++; document.getElementById('quiz-feedback').style.color = '#16a34a'; document.getElementById('quiz-feedback').innerText = '✔ Верно!'; }
+            else { document.getElementById('quiz-feedback').style.color = '#dc2626'; document.getElementById('quiz-feedback').innerText = `✖ Правильно: ${currentQ.word} — ${currentQ.trans}`; }
+            sendProgress(currentQ.id, isOk ? 1 : 0, quizMode);
+            setTimeout(() => { quizIdx++; renderNextQuestion(); }, 950);
+        }
+        function checkTypedAnswer() {
+            const val = document.getElementById('quiz-type-input').value.trim().toLowerCase();
+            const isOk = (val === currentQ.word.toLowerCase());
+            if (isOk) { quizCorrect++; document.getElementById('quiz-feedback').style.color = '#16a34a'; document.getElementById('quiz-feedback').innerText = '✔ Отлично!'; }
+            else { document.getElementById('quiz-feedback').style.color = '#dc2626'; document.getElementById('quiz-feedback').innerText = `✖ Правильно: ${currentQ.word}`; }
+            sendProgress(currentQ.id, isOk ? 1 : 0, quizMode);
+            setTimeout(() => { quizIdx++; renderNextQuestion(); }, 1100);
+        }
+        function sendProgress(wordId, isCorrect, mode = 'quiz') {
+            const fd = new FormData(); fd.append('word_id', wordId); fd.append('is_correct', isCorrect); fd.append('mode', mode);
+            fetch('/english/answer', { method: 'POST', body: fd });
+        }
+        function finishQuiz() {
+            const pct = Math.round((quizCorrect / quizQueue.length) * 100);
+            const optBox = document.getElementById('quiz-options');
+            document.getElementById('quiz-typing-box').style.display = 'none'; optBox.style.display = 'block';
+            document.getElementById('quiz-hint').innerText = 'Результат'; document.getElementById('quiz-question').innerText = `${quizCorrect} из ${quizQueue.length} (${pct}%)`; document.getElementById('quiz-sub').innerText = '';
+            if (quizMode === 'exam' && pct >= 85) {
+                const sameLvlBlocks = engWords.filter(w => w.level === currentUnlockedLevel && w.block > currentUnlockedBlock);
+                let nextLvl = currentUnlockedLevel, nextBlk = currentUnlockedBlock + 1;
+                if (!sameLvlBlocks.length) { const idx = levelOrder.indexOf(currentUnlockedLevel); if (idx >= 0 && idx + 1 < levelOrder.length) { nextLvl = levelOrder[idx + 1]; nextBlk = 1; }}
+                optBox.innerHTML = `<form action="/english/unlock_next" method="post"><input type="hidden" name="next_level" value="${nextLvl}"><input type="hidden" name="next_block" value="${nextBlk}"><button type="submit" class="success">🎉 Открыть ${nextLvl} (Блок ${nextBlk})</button></form>`;
+            } else { optBox.innerHTML = `<button type="button" onclick="location.href='/?tab=english'">Завершить</button>`; }}
+        // --- SERVICE WORKER И МГНОВЕННАЯ СИНХРОНИЗАЦИЯ (POLLING 3.5 СЕК) ---
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/static/sw.js').catch(() => { });
+        }
+
+        // Свайп влево для удаления товара в покупках
+        let shopTouchX = 0;
+        function handleShopTouchStart(e) { shopTouchX = e.touches[0].clientX; }
+        function handleShopTouchMove(e, el) {
+            const diff = e.touches[0].clientX - shopTouchX;
+            if (diff < 0 && diff > -90) el.style.transform = `translateX(${diff}px)`;
+        }
+        function handleShopTouchEnd(e, el, itemId) {
+            const diff = e.changedTouches[0].clientX - shopTouchX;
+            el.style.transform = 'translateX(0)';
+            if (diff < -65 && confirm('Удалить товар из списка?')) {
+                const f = document.createElement('form');
+                f.method = 'POST'; f.action = '/shopping/delete/' + itemId;
+                document.body.appendChild(f); f.submit();
+            }}
+
+        // Резервные фонды покупок, закрытие чека и Меню на неделю
+        function openFundModal(type) {
+            document.getElementById('ft-type').value = type;
+            document.getElementById('ft-rem-type').value = type;
+            document.getElementById('ft-title').innerText = type === 'food' ? '🍏 Фонд «Продукты»' : '🧸 Фонд «Быт / Дети»';
+            openSheet('sheet-fund-topup');
+        }
+        function openCloseReceiptModal() {
+            let sumKnown = 0;
+            Object.values(allShopItems).forEach(it => { if (it.actualPrice > 0) sumKnown += it.actualPrice; });
+            if (sumKnown > 0) document.getElementById('cr-total-input').value = sumKnown;
+            openSheet('sheet-close-receipt');
+        }
+        function switchRecipeSubTab(mode) {
+            document.getElementById('subtab-recipes').style.display = mode === 'recipes' ? 'block' : 'none';
+            document.getElementById('subtab-mealplan').style.display = mode === 'mealplan' ? 'block' : 'none';
+            document.getElementById('btn-sub-recipes').className = mode === 'recipes' ? '' : 'secondary';
+            document.getElementById('btn-sub-mealplan').className = mode === 'mealplan' ? '' : 'secondary';
+        }
+        function filterRecipesByName(q) {
+            const query = q.trim().toLowerCase();
+            document.querySelectorAll('.recipe-cat-box').forEach(box => {
+                let visibleCount = 0;
+                box.querySelectorAll('.recipe-item-row').forEach(row => {
+                    const match = !query || row.dataset.rname.includes(query);
+                    row.style.display = match ? 'block' : 'none';
+                    if (match) visibleCount++;
+                });
+                box.style.display = visibleCount > 0 ? 'block' : 'none';
+                if (query && visibleCount > 0) box.open = true;
+            });
+        }
+        function openMealCellModal(dayIdx, mealType, title, currentVal) {
+            document.getElementById('mc-day').value = dayIdx;
+            document.getElementById('mc-meal').value = mealType;
+            document.getElementById('mc-title').innerText = '🗓 ' + title;
+            document.getElementById('mc-custom').value = currentVal || '';
+            openSheet('sheet-meal-cell');
+        }
+
+        // Аптечка, запись к врачу и система хранения вещей
+        function filterMedsByCat(cat) {
+            document.querySelectorAll('.med-row').forEach(r => {
+                r.style.display = (cat === 'ALL' || r.dataset.cat === cat) ? 'block' : 'none';
+            });
+        }
+        function openCompleteVisitModal(id, spec) {
+            document.getElementById('cv-title').innerText = '✔ Итоги: ' + spec;
+            document.getElementById('cv-form').action = '/health/visit/complete/' + id;
+            openSheet('sheet-complete-visit');
+        }
+        function prefillVisit(patient, spec) {
+            document.getElementById('vis-patient').value = patient;
+            document.getElementById('vis-spec').value = spec;
+            openSheet('sheet-add-visit');
+        }
+        function filterStorageItems(q) {
+            const query = q.trim().toLowerCase();
+            document.querySelectorAll('.storage-row').forEach(r => {
+                r.style.display = (!query || r.dataset.search.includes(query)) ? 'block' : 'none';
+            });
+        }
+        function openForwardListModal(msgId) {
+            document.getElementById('fl-form').action = '/chat/forward_list/' + msgId;
+            openSheet('sheet-forward-list');
+        }
+
+        // Голосовой ввод (Web Speech API) для покупок и задач с разбивкой по союзу «и» и запятым
+        const lastSubmitMap = {};
+        document.addEventListener('submit', function (e) {
+            const form = e.target;
+            if (!form || form.dataset.allowRepeat === '1') return;
+            const key = form.action + '|' + Array.from(new FormData(form).entries()).map(p => p[0] + '=' + p[1]).join('&');
+            const now = Date.now();
+            if (lastSubmitMap[key] && (now - lastSubmitMap[key]) < 2200) {
+                e.preventDefault();
+                return;
+            }
+            lastSubmitMap[key] = now;
+            const btn = form.querySelector('button[type="submit"]');
+            if (btn) {
+                btn.classList.add('is-busy');
+                setTimeout(() => btn.classList.remove('is-busy'), 2000);
+            }}, true);
+
+        let vdRec = null, vdStream = null, vdAudioCtx = null, vdRaf = null, vdTarget = '', vdText = '';
+        async function startVoiceDictation(target) {
+            const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRec) { alert('Голосовой ввод не поддерживается в этом браузере.'); return; }
+            vdTarget = target;
+            vdText = '';
+            document.getElementById('vd-preview').innerText = 'Говорите — текст появится здесь...';
+            openSheet('sheet-voice-dictate');
+            try {
+                vdStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                vdAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const src = vdAudioCtx.createMediaStreamSource(vdStream);
+                const analyser = vdAudioCtx.createAnalyser();
+                analyser.fftSize = 256;
+                src.connect(analyser);
+                const arr = new Uint8Array(analyser.frequencyBinCount);
+                const tick = () => {
+                    analyser.getByteFrequencyData(arr);
+                    const avg = arr.reduce((a, b) => a + b, 0) / arr.length;
+                    document.getElementById('vd-vu-bar').style.width = Math.min(100, Math.max(4, Math.round(avg * 1.9))) + '%';
+                    vdRaf = requestAnimationFrame(tick);
+                };
+                tick();
+            } catch (err) { }
+            vdRec = new SpeechRec();
+            vdRec.lang = 'ru-RU';
+            vdRec.continuous = true;
+            vdRec.interimResults = true;
+            vdRec.onresult = (e) => {
+                let full = '';
+                for (let i = 0; i < e.results.length; i++) full += e.results[i][0].transcript + ' ';
+                vdText = full.trim();
+                document.getElementById('vd-preview').innerText = vdText || 'Слушаю...';
+            };
+            vdRec.start();
+        }
+        function stopVoiceModal(applyText) {
+            if (vdRaf) cancelAnimationFrame(vdRaf);
+            if (vdRec) { try { vdRec.stop(); } catch (e) { } vdRec = null; }
+            if (vdStream) { vdStream.getTracks().forEach(t => t.stop()); vdStream = null; }
+            if (vdAudioCtx) { try { vdAudioCtx.close(); } catch (e) { } vdAudioCtx = null; }
+            closeSheet('sheet-voice-dictate');
+            if (applyText && vdText) {
+                const items = vdText.split(/,|\s+и\s+/i).map(s => s.trim()).filter(Boolean);
+                if (vdTarget === 'shopping') {
+                    document.getElementById('prod-search-input').value = items.join(', ');
+                } else if (vdTarget === 'tasks') {
+                    openSmartTaskModal();
+                    document.getElementById('task-main-title').value = items.join(', ');
+                }}
+        }
+
+        function searchMedicinesLive(q) {
+            const query = q.trim().toLowerCase();
+            document.querySelectorAll('.med-cat-group').forEach(grp => {
+                let found = 0;
+                grp.querySelectorAll('.med-row').forEach(r => {
+                    const ok = !query || r.dataset.mname.includes(query);
+                    r.style.display = ok ? 'block' : 'none';
+                    if (ok) found++;
+                });
+                grp.style.display = found > 0 ? 'block' : 'none';
+                grp.open = Boolean(query && found > 0);
+            });
+        }
+        function openEditMed(id, name, cat, exp, note) {
+            const f = document.querySelector('#sheet-add-med form');
+            f.action = '/health/med/edit/' + id;
+            f.name.value = name;
+            f.category.value = cat;
+            f.expiry_date.value = exp;
+            f.quantity_note.value = note;
+            openSheet('sheet-add-med');
+        }
+        function openEditVisit(id, patient, spec, place, dt, notes) {
+            const f = document.querySelector('#sheet-add-visit form');
+            f.action = '/health/visit/edit/' + id;
+            f.patient_name.value = patient;
+            f.specialty.value = spec;
+            f.clinic_place.value = place;
+            f.visit_at.value = dt;
+            f.notes.value = notes;
+            openSheet('sheet-add-visit');
+        }
+    </script>
 </body>
+
 </html>

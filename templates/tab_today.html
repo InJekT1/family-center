@@ -1,0 +1,124 @@
+<div id="today" class="section {% if active_tab == 'today' %}active{% endif %}">
+    <!-- Быстрые статусы (1 тап) -->
+    <div class="card">
+        <div class="row" style="margin-bottom: 8px;">
+            <h3 style="margin: 0;">⚡ Быстрые статусы</h3>
+            <button type="button" class="secondary small" style="height: 28px; font-size: 11px;" onclick="showTab('settings', null)">Настроить ⚙️</button>
+        </div>
+
+        {% if family_statuses %}
+        <div style="background: rgba(37,99,235,0.08); border-radius: 12px; padding: 8px 12px; margin-bottom: 10px; font-size: 13px;">
+            {% for st in family_statuses %}
+            <div class="row" style="margin-bottom: 2px;">
+                <span><b>{{ st.user_name }}</b>: {{ st.status_text }}</span>
+                <span style="font-size: 11px; color: var(--muted);">{{ st.updated_at.strftime('%H:%M') if st.updated_at else '' }}</span>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="grid-2" style="gap: 6px;">
+            {% for btn in status_buttons %}
+            <form action="/status/send" method="post" style="margin: 0;">
+                <input type="hidden" name="status_text" value="{{ btn.emoji }} {{ btn.label }}">
+                <button type="submit" class="secondary" style="height: 40px; font-size: 13px; justify-content: flex-start; padding: 0 10px;">
+                    {{ btn.emoji }} {{ btn.label }}
+                </button>
+            </form>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Активный курс лечения (если запущен) -->
+    {% if active_treatments %}
+    <div class="card" style="border: 1.5px solid #ef4444; background: #fef2f2;">
+        <h3 style="color: #b91c1c; margin-bottom: 8px;">💊 Сейчас принимаем</h3>
+        {% for tr in active_treatments %}
+        <div class="row" style="padding: 6px 0; border-bottom: 1px solid #fecaca;">
+            <div>
+                <div style="font-weight: 700; font-size: 14px; color: #7f1d1d;">{{ tr.patient_name }}: {{ tr.medicine_name }} ({{ tr.dosage }})</div>
+                <div style="font-size: 12px; color: #991b1b;">
+                    Следующий приём: <b>{{ tr.next_dose_at.strftime('%H:%M') if tr.next_dose_at else 'сейчас' }}</b>
+                    {% if tr.last_temp %} • Темп.: {{ tr.last_temp }}°{% endif %}
+                </div>
+            </div>
+            <form action="/health/treatment/dose/{{ tr.id }}" method="post" style="margin: 0;">
+                <button type="submit" class="success small" style="height: 34px;">✔ Дал(а)</button>
+            </form>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Плашка записи к врачу (если визит сегодня или завтра) -->
+    {% if upcoming_visits_today %}
+    <div class="card" style="border: 1.5px solid #2563eb; background: #eff6ff;">
+        <h3 style="color: #1e40af; margin-bottom: 6px;">🩺 Запись к врачу</h3>
+        {% for v in upcoming_visits_today %}
+        <div style="font-size: 14px; padding: 4px 0;">
+            <b>{{ v.patient_name }}</b> — {{ v.specialty }}<br>
+            <span style="font-size: 12px; color: var(--muted);">📅 {{ v.visit_at | date_ru }} в {{ v.visit_at[11:16] }} • {{ v.clinic_place }} {% if v.notes %}({{ v.notes }}){% endif %}</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Сводка бюджета + быстрый расход (если открыт доступ) -->
+    {% if user.show_budget %}
+    <div class="hero-card" style="padding: 16px;">
+        <div class="row">
+            <div>
+                <div style="font-size: 12px; opacity: 0.85;">Остаток бюджета</div>
+                <div style="font-size: 26px; font-weight: 800;">{{ free_balance | money }} ₽</div>
+            </div>
+            <button type="button" onclick="openTxModal('expense')" style="background: #ef4444; width: auto; height: 42px; padding: 0 14px; font-size: 14px;">
+                ➖ Расход
+            </button>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Активная корзина покупок -->
+    {% if user.show_shopping %}
+    <div class="card" onclick="showTab('shopping', document.getElementById('nav-shopping'))" style="cursor: pointer;">
+        <div class="row">
+            <div>
+                <h3 style="margin: 0;">🛒 Активная корзина</h3>
+                <div style="font-size: 13px; color: var(--muted); margin-top: 2px;">
+                    Осталось купить: <b>{{ unbought_count }} поз.</b> в <b>{{ shopping_by_store | length }} магаз.</b>
+                </div>
+            </div>
+            <span style="font-size: 18px; color: var(--primary); font-weight: 700;">→</span>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Дела на сегодня и ближайшие дни рождения (< 7 дней) -->
+    <div class="card">
+        <div class="row" style="margin-bottom: 8px;">
+            <h3 style="margin: 0;">📅 Дела и события на сегодня</h3>
+            <button type="button" class="secondary small" style="height: 28px;" onclick="showTab('tasks', document.getElementById('nav-tasks'))">Все →</button>
+        </div>
+
+        {% for item in bdays %}{% if item.days_left <= 7 %}
+        <div style="background: #fef3c7; color: #92400e; padding: 8px 10px; border-radius: 10px; font-size: 13px; margin-bottom: 6px; font-weight: 600;">
+            🎂 {{ item.obj.person_name }} — {% if item.days_left == 0 %}Сегодня!{% else %}через {{ item.days_left }} дн.{% endif %} ({{ item.turning_age | age_ru }})
+        </div>
+        {% endif %}{% endfor %}
+
+        {% set active_today_tasks = single_tasks | selectattr('is_done', 'equalto', False) | list %}
+        {% if not active_today_tasks %}
+            <div style="font-size: 13px; color: var(--muted);">На сегодня невыполненных задач нет.</div>
+        {% endif %}
+        {% for t in active_today_tasks[:6] %}
+        <div class="row" style="padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 14px;">
+            <form action="/taskitem/toggle/{{ t.id }}" method="post" style="margin: 0;">
+                <button type="submit" class="secondary small" style="width: 30px; height: 30px; padding: 0;">○</button>
+            </form>
+            <div style="flex: 1;">
+                {% if t.time_slot %}<b style="color: var(--primary);">{{ t.time_slot }}</b> {% endif %}{{ t.title }}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>

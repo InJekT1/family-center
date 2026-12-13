@@ -8,6 +8,10 @@ class Family(Base):
     name = Column(String, default="Наша Семья")
     invite_code = Column(String, unique=True, index=True)
     current_period = Column(String, default="")
+    food_fund_budget = Column(Float, default=0.0)
+    food_fund_spent = Column(Float, default=0.0)
+    household_fund_budget = Column(Float, default=0.0)
+    household_fund_spent = Column(Float, default=0.0)
 
 class User(Base):
     __tablename__ = "users"
@@ -17,6 +21,10 @@ class User(Base):
     hashed_password = Column(String)
     family_id = Column(Integer, ForeignKey("families.id"), nullable=True)
     is_admin = Column(Boolean, default=False)
+    role = Column(String, default="close_circle") # close_circle или relative
+    birth_date = Column(String, default="")       # YYYY-MM-DD для чекапов
+    gender = Column(String, default="M")          # M или F
+    theme = Column(String, default="light")
 
     show_budget = Column(Boolean, default=True)
     show_shopping = Column(Boolean, default=True)
@@ -24,6 +32,15 @@ class User(Base):
     show_auto = Column(Boolean, default=True)
     show_english = Column(Boolean, default=True)
     show_chat = Column(Boolean, default=True)
+    show_health = Column(Boolean, default=True)
+    show_recipes = Column(Boolean, default=True)
+    show_bdays = Column(Boolean, default=True)
+    show_storage = Column(Boolean, default=True)
+    last_seen = Column(DateTime, nullable=True)
+    push_enabled = Column(Boolean, default=True)
+    mute_until = Column(DateTime, nullable=True)
+    show_statuses = Column(Boolean, default=True)
+
 
 class Category(Base):
     __tablename__ = "categories"
@@ -46,7 +63,7 @@ class PiggyBank(Base):
     allocation_percent = Column(Float, default=0.0)
     is_manual_percent = Column(Boolean, default=False)
     is_shared = Column(Boolean, default=True)
-    allowed_users = Column(String, default="") # Список ID через запятую, если выбран точечный доступ
+    allowed_users = Column(String, default="")
 
 class MandatoryPayment(Base):
     __tablename__ = "mandatory_payments"
@@ -64,10 +81,12 @@ class Transaction(Base):
     id = Column(Integer, primary_key=True, index=True)
     family_id = Column(Integer, ForeignKey("families.id"))
     user_id = Column(Integer, ForeignKey("users.id"))
+    author_name = Column(String, default="")
     type = Column(String)
     category = Column(String)
     comment = Column(String, nullable=True)
     amount = Column(Float)
+    is_personal = Column(Boolean, default=False)
     period_label = Column(String, default="")
     is_archived = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.now)
@@ -91,9 +110,17 @@ class ShoppingItem(Base):
     name = Column(String)
     store_name = Column(String, default="Любой")
     max_price = Column(Float, default=0.0)
+    product_url = Column(String, default="")
+    batch_id = Column(String, default="")
     is_bought = Column(Boolean, default=False)
+    bought_at = Column(DateTime, nullable=True)
     is_base_basket = Column(Boolean, default=False)
     assigned_to = Column(String, nullable=True)
+    actual_price = Column(Float, default=0.0)
+    last_price = Column(Float, default=0.0)
+    weight = Column(String, default="")
+
+
 
 class Recipe(Base):
     __tablename__ = "recipes"
@@ -113,20 +140,25 @@ class TaskList(Base):
     title = Column(String)
     reminders_json = Column(String, default="[]")
     is_shared = Column(Boolean, default=True)
-    allowed_users = Column(String, default="") # Точечный доступ (ID через запятую)
+    allowed_users = Column(String, default="")
+    is_archived = Column(Boolean, default=False)
 
 class TaskItem(Base):
     __tablename__ = "tasks"
     id = Column(Integer, primary_key=True, index=True)
-    list_id = Column(Integer, ForeignKey("task_lists.id"), nullable=True) # None = одиночная задача
+    list_id = Column(Integer, ForeignKey("task_lists.id"), nullable=True)
     family_id = Column(Integer, ForeignKey("families.id"))
     owner_id = Column(Integer, ForeignKey("users.id"))
     title = Column(String)
+    time_slot = Column(String, default="") # Тайминг распорядка дня (напр. 08:30)
     is_shared = Column(Boolean, default=True)
     allowed_users = Column(String, default="")
     is_done = Column(Boolean, default=False)
     completed_at = Column(DateTime, nullable=True)
     completed_by = Column(String, nullable=True)
+    is_archived = Column(Boolean, default=False)
+    due_date = Column(String, default="")
+
 
 class Birthday(Base):
     __tablename__ = "birthdays"
@@ -150,16 +182,37 @@ class CalendarReminder(Base):
     is_shared = Column(Boolean, default=True)
     allowed_users = Column(String, default="")
 
+class ChatRoom(Base):
+    """Комнаты чатов: личные, групповые и Чат с помощником"""
+    __tablename__ = "chat_rooms"
+    id = Column(Integer, primary_key=True, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"))
+    title = Column(String, default="")
+    chat_type = Column(String, default="group") # direct, group, assistant
+    member_ids = Column(String, default="")     # ID участников через запятую
+    updated_at = Column(DateTime, default=datetime.now)
+    owner_id = Column(Integer, nullable=True)
+
 class ChatMessage(Base):
     __tablename__ = "chat_messages"
     id = Column(Integer, primary_key=True, index=True)
+    room_id = Column(Integer, ForeignKey("chat_rooms.id"), nullable=True)
     family_id = Column(Integer, ForeignKey("families.id"))
     sender_id = Column(Integer, ForeignKey("users.id"))
-    recipient_id = Column(Integer, ForeignKey("users.id"), nullable=True) # None = Общий чат семьи
+    recipient_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     sender_name = Column(String)
     text = Column(String, default="")
     audio_path = Column(String, nullable=True)
+    voice_duration = Column(Integer, default=0)     # Длительность в секундах
+    voice_waveform = Column(String, default="[]")   # JSON массив амплитуд
+    status = Column(String, default="read")         # sent, delivered, read
+    shopping_batch_id = Column(String, default="")  # Связь со списком покупок в Помощнике
+    read_at = Column(DateTime, nullable=True)
+    edited_at = Column(DateTime, nullable=True)
+    deleted_at = Column(DateTime, nullable=True)
+    deleted_for_user_id = Column(Integer, nullable=True)
     created_at = Column(DateTime, default=datetime.now)
+    owner_id = Column(Integer, nullable=True)
 
 class CarProfile(Base):
     __tablename__ = "car_profiles"
@@ -179,6 +232,7 @@ class CarProfile(Base):
     fuel_budget_month = Column(Float, default=0.0)
     fuel_spent_month = Column(Float, default=0.0)
     maintenance_fund = Column(Float, default=0.0)
+    last_mileage_check = Column(DateTime, default=datetime.now) # Дата последнего внесения пробега
 
 class CarLog(Base):
     __tablename__ = "car_logs"
@@ -209,8 +263,8 @@ class UserEnglishProgress(Base):
     user_id = Column(Integer, ForeignKey("users.id"))
     word_id = Column(Integer, ForeignKey("english_words.id"))
     correct_count = Column(Integer, default=0)
-    error_count = Column(Integer, default=0) # Счетчик ошибок для раздела "Работа над ошибками"
-    is_mastered = Column(Boolean, default=False) # True = убрано из карточек изучения
+    error_count = Column(Integer, default=0)
+    is_mastered = Column(Boolean, default=False)
     last_practiced = Column(DateTime, default=datetime.now)
 
 class UserEnglishLevel(Base):
@@ -219,3 +273,109 @@ class UserEnglishLevel(Base):
     user_id = Column(Integer, ForeignKey("users.id"), unique=True)
     unlocked_level = Column(String, default="A0")
     unlocked_block = Column(Integer, default=1)
+
+class QuickStatusButton(Base):
+    """Настраиваемые кнопки быстрых статусов на экране Сегодня"""
+    __tablename__ = "quick_status_buttons"
+    id = Column(Integer, primary_key=True, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"))
+    emoji = Column(String, default="🚗")
+    label = Column(String)
+    is_active = Column(Boolean, default=True)
+
+
+class FamilyStatusLog(Base):
+    """Текущий активный статус члена семьи"""
+    __tablename__ = "family_status_logs"
+    id = Column(Integer, primary_key=True, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"))
+    user_id = Column(Integer, ForeignKey("users.id"))
+    user_name = Column(String)
+    status_text = Column(String)
+    updated_at = Column(DateTime, default=datetime.now)
+
+class PurchaseReceipt(Base):
+    """Закрытые чеки покупок для иерархии День -> Магазин -> Товары"""
+    __tablename__ = "purchase_receipts"
+    id = Column(Integer, primary_key=True, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"))
+    user_name = Column(String)
+    fund_type = Column(String, default="food") # food (Продукты) или household (Быт / Дети)
+    total_amount = Column(Float, default=0.0)
+    items_json = Column(String, default="[]") # Список купленных позиций с ценами и магазинами
+    is_archived = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=datetime.now)
+
+class MedicineCabinetItem(Base):
+    """Домашняя аптечка (каталог лекарств и сроки годности)"""
+    __tablename__ = "medicine_cabinet"
+    id = Column(Integer, primary_key=True, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"))
+    name = Column(String)
+    category = Column(String, default="Прочее") # Жаропонижающее, Горло/Нос, ЖКТ, Перевязка и др.
+    expiry_date = Column(String) # Формат YYYY-MM
+    quantity_note = Column(String, default="")
+
+class ActiveTreatmentCourse(Base):
+    """Блок 'Сейчас принимаем' (трекер приёма лекарств и температуры)"""
+    __tablename__ = "active_treatments"
+    id = Column(Integer, primary_key=True, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"))
+    patient_name = Column(String)
+    medicine_name = Column(String)
+    dosage = Column(String)
+    interval_hours = Column(Float, default=6.0)
+    next_dose_at = Column(DateTime)
+    last_temp = Column(String, default="")
+    is_active = Column(Boolean, default=True)
+    logs_json = Column(String, default="[]")
+
+class DoctorAppointment(Base):
+    """Запись к врачу и архив здоровья"""
+    __tablename__ = "doctor_appointments"
+    id = Column(Integer, primary_key=True, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"))
+    patient_name = Column(String)
+    specialty = Column(String)
+    clinic_place = Column(String, default="")
+    visit_at = Column(String) # YYYY-MM-DDTHH:MM
+    notes = Column(String, default="")
+    doctor_recommendations = Column(String, default="")
+    is_completed = Column(Boolean, default=False)
+
+class CheckupHistory(Base):
+    """Пройденные чекапы Минздрава РФ (№ 514н / № 404н)"""
+    __tablename__ = "checkup_history"
+    id = Column(Integer, primary_key=True, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"))
+    member_id = Column(Integer, ForeignKey("users.id"))
+    checkup_code = Column(String)
+    completed_at = Column(DateTime, default=datetime.now)
+
+class WeeklyMealPlan(Base):
+    """Планировщик Меню на неделю (Пн-Вс, Завтрак/Обед/Ужин)"""
+    __tablename__ = "weekly_meal_plan"
+    id = Column(Integer, primary_key=True, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"))
+    day_index = Column(Integer) # 0=Пн .. 6=Вс
+    meal_type = Column(String)  # breakfast, lunch, dinner
+    recipe_id = Column(Integer, ForeignKey("recipes.id"), nullable=True)
+    custom_title = Column(String, default="")
+
+class StorageItem(Base):
+    """Система хранения вещей (сезонные, детские, коробки)"""
+    __tablename__ = "storage_items"
+    id = Column(Integer, primary_key=True, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"))
+    title = Column(String)
+    category = Column(String, default="Сезонное")
+    location = Column(String)
+
+class PushSubscription(Base):
+    """Подписки iOS/Android на системные Web Push уведомления"""
+    __tablename__ = "push_subscriptions"
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"))
+    endpoint = Column(String)
+    p256dh = Column(String)
+    auth = Column(String)

@@ -1,57 +1,151 @@
+<style>
+.tg-container { display: flex; flex-direction: column; height: calc(100dvh - 142px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); background: var(--card); border-radius: 20px; overflow: hidden; box-shadow: 0 4px 16px rgba(0,0,0,0.06); position: relative; }
+.tg-header { background: var(--primary); color: var(--primary-text); padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }
+.tg-list { flex: 1; overflow-y: auto; }
+.tg-chat-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--border); cursor: pointer; position: relative; transition: transform 0.2s; background: var(--card); }
+.tg-avatar { width: 46px; height: 46px; border-radius: 50%; background: linear-gradient(135deg, #3b82f6, #6366f1); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px; flex-shrink: 0; }
+.tg-fab { position: absolute; right: 16px; bottom: 16px; height: 46px; padding: 0 16px; border-radius: 24px; background: var(--primary); color: var(--primary-text); border: none; font-size: 13px; font-weight: 700; box-shadow: 0 6px 16px rgba(37,99,235,0.35); display: flex; align-items: center; gap: 6px; cursor: pointer; width: auto; }
+.tg-messages { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: var(--chat-bg); }
+.date-divider { align-self: center; background: rgba(15,23,42,0.22); color: #fff; font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 12px; margin: 4px 0; }
+.msg-bubble { max-width: 84%; padding: 9px 12px; border-radius: 16px; position: relative; font-size: 15px; line-height: 1.38; word-break: break-word; box-shadow: 0 1px 3px rgba(0,0,0,0.08); user-select: none; }
+.msg-in { align-self: flex-start; background: var(--msg-in-bg); color: var(--msg-in-text); border-bottom-left-radius: 4px; }
+.msg-out { align-self: flex-end; background: var(--msg-out-bg); color: var(--msg-out-text); border-bottom-right-radius: 4px; }
+.msg-meta { font-size: 10px; opacity: 0.72; text-align: right; margin-top: 3px; display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.tg-input-bar { background: var(--card); padding: 8px 10px; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.wave-bars { display: flex; align-items: center; gap: 2px; height: 22px; cursor: pointer; }
+.wave-bar { width: 3px; background: currentColor; border-radius: 2px; }
+</style>
+
 <div id="chat" class="section {% if active_tab == 'chat' %}active{% endif %}">
-    <div style="display: flex; flex-direction: column; height: calc(100vh - 145px); background: #e5ddd5; border-radius: 20px; overflow: hidden; box-shadow: 0 4px 16px rgba(0,0,0,0.08);">
-        <!-- Шапка чата как в Telegram -->
-        <div style="background: #2563eb; color: #fff; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-            <div style="font-weight: 700; font-size: 15px;">💬 Чат</div>
-            <select onchange="location.href='/?tab=chat&chat_with=' + this.value" style="margin: 0; height: 34px; font-size: 13px; background: rgba(255,255,255,0.2); color: #fff; border: none; border-radius: 10px; width: auto; padding: 0 10px; font-weight: 600;">
-                <option value="0" style="color: #000;" {% if chat_with == 0 %}selected{% endif %}>🏠 Общий чат семьи</option>
-                {% for m in members %}{% if m.id != user.id %}
-                <option value="{{ m.id }}" style="color: #000;" {% if chat_with == m.id %}selected{% endif %}>👤 Лично: {{ m.display_name }}</option>
-                {% endif %}{% endfor %}
-            </select>
+    <div class="tg-container">
+        {% if not active_room %}
+        <div class="tg-header">
+            <div style="font-weight: 800; font-size: 17px;">💬 Сообщения</div>
+            <span style="font-size: 11px; opacity: 0.85;">Свайп влево — удалить</span>
         </div>
 
-        <!-- Лента сообщений на весь экран -->
-        <div id="chat-box" style="flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: linear-gradient(180deg, #dbeafe 0%, #eff6ff 100%);">
-            {% if not chat_messages %}
-                <div style="text-align: center; color: var(--muted); font-size: 13px; margin: auto; background: rgba(255,255,255,0.8); padding: 10px 16px; border-radius: 14px;">
-                    Сообщений пока нет. Напишите первым!
+        <div class="tg-list">
+            {% for item in chat_rooms %}
+            {% set rm = item.room %}
+            <div class="tg-chat-row" ontouchstart="handleRoomTouchStart(event)" ontouchmove="handleRoomTouchMove(event, this)" ontouchend="handleRoomTouchEnd(event, this, {{ rm.id }}, '{{ rm.chat_type }}')" onclick="location.href='/?tab=chat&room_id={{ rm.id }}'">
+                <div class="tg-avatar" style="{{ 'background: linear-gradient(135deg, #10b981, #059669);' if rm.chat_type == 'assistant' else '' }}">
+                    {% if rm.chat_type == 'assistant' %}🤖{% elif rm.chat_type == 'group' %}👨‍👩‍👧{% else %}{{ item.title[0] | upper }}{% endif %}
                 </div>
-            {% endif %}
-            {% for msg in chat_messages %}
-            {% set is_me = (msg.sender_id == user.id) %}
-            <div style="align-self: {{ 'flex-end' if is_me else 'flex-start' }}; max-width: 84%; background: {{ '#dcfce7' if is_me else '#ffffff' }}; color: #0f172a; padding: 8px 12px; border-radius: {{ '16px 16px 4px 16px' if is_me else '16px 16px 16px 4px' }}; box-shadow: 0 1px 3px rgba(0,0,0,0.08);">
-                {% if not is_me and chat_with == 0 %}
-                <div style="font-size: 11px; font-weight: 700; color: #2563eb; margin-bottom: 2px;">{{ msg.sender_name }}</div>
-                {% endif %}
-                
-                {% if msg.audio_path %}
-                <div style="display: flex; align-items: center; gap: 6px; margin-top: 2px;">
-                    <audio id="aud-{{ msg.id }}" controls src="{{ msg.audio_path }}" style="height: 34px; max-width: 195px;"></audio>
-                    <button type="button" class="secondary small" style="height: 30px; padding: 0 8px; font-size: 11px; font-weight: 700;" onclick="cycleAudioSpeed('aud-{{ msg.id }}', this)">1x</button>
-                </div>
-                {% else %}
-                <div style="font-size: 15px; line-height: 1.35; word-break: break-word;">{{ msg.text }}</div>
-                {% endif %}
-                
-                <div style="font-size: 10px; color: #64748b; text-align: right; margin-top: 3px;">
-                    {{ msg.created_at.strftime('%H:%M') if msg.created_at else '' }}
+                <div style="flex: 1; min-width: 0;">
+                    <div class="row" style="margin-bottom: 2px;">
+                        <div style="font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ item.title }}</div>
+                        <div style="font-size: 11px; color: var(--muted);">
+                            {{ item.last_msg.created_at.strftime('%H:%M') if item.last_msg and item.last_msg.created_at else '' }}
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div style="font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 210px;">
+                            {% if item.last_msg %}{{ item.last_msg.text }}{% else %}{{ 'Личный ИИ-помощник (GigaChat)' if rm.chat_type == 'assistant' else 'Нет сообщений' }}{% endif %}
+                        </div>
+                        {% if item.unread > 0 %}
+                        <span style="background: #ef4444; color: #fff; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 10px;">{{ item.unread }}</span>
+                        {% elif item.last_msg and item.last_msg.sender_id == user.id %}
+                        <span style="font-size: 11px; color: #16a34a;">{{ '✓✓' if item.last_msg.status == 'read' else '✓' }}</span>
+                        {% endif %}
+                    </div>
                 </div>
             </div>
             {% endfor %}
         </div>
 
-        <!-- Нижняя панель ввода -->
-        <div style="background: #ffffff; padding: 8px 10px; border-top: 1px solid var(--border);">
-            <div id="voice-status" style="font-size: 12px; color: var(--danger); font-weight: 700; margin-bottom: 6px; text-align: center; display: none;">
-                🔴 Идет запись... Нажмите 🎤 чтобы отправить
+        <button type="button" class="tg-fab" onclick="openSheet('sheet-new-chat')">✎ Написать лично</button>
+        {% else %}
+        {% set rm = active_room.room %}
+        <div class="tg-header">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <a href="/?tab=chat" style="color: inherit; text-decoration: none; font-size: 20px; font-weight: 700; padding-right: 4px;">←</a>
+                <div class="tg-avatar" style="width: 36px; height: 36px; font-size: 15px; background: rgba(255,255,255,0.22);">
+                    {% if rm.chat_type == 'assistant' %}🤖{% elif rm.chat_type == 'group' %}👨‍👩‍👧{% else %}{{ active_room.title[0] | upper }}{% endif %}
+                </div>
+                <div>
+                    <div style="font-weight: 700; font-size: 15px;">{{ active_room.title }}</div>
+                    <div style="font-size: 11px; opacity: 0.85;">{{ 'Личный ИИ-чат • автоочистка 2 ч.' if rm.chat_type == 'assistant' else 'В сети' }}</div>
+                </div>
             </div>
-            <form action="/chat/send" method="post" class="row" style="margin-bottom: 0; gap: 6px;">
-                <input type="hidden" name="recipient_id" value="{{ chat_with }}">
-                <input type="text" name="text" placeholder="Сообщение..." style="margin: 0; height: 42px; border-radius: 20px;" required>
-                <button type="button" id="voice-rec-btn" class="secondary small" style="height: 42px; width: 42px; border-radius: 50%; padding: 0; font-size: 18px;" onclick="toggleVoiceRecord({{ chat_with }})">🎤</button>
-                <button type="submit" class="small" style="height: 42px; width: 42px; border-radius: 50%; padding: 0; font-size: 16px;">➤</button>
+            {% if rm.chat_type != 'assistant' %}
+            <form action="/chat/room/delete/{{ rm.id }}" method="post" style="margin: 0;" onsubmit="return confirm('Удалить этот чат целиком?');">
+                <button type="submit" style="background: rgba(255,255,255,0.2); height: 30px; padding: 0 8px; font-size: 12px; width: auto;">🗑</button>
             </form>
+            {% endif %}
         </div>
+
+        <div class="tg-messages" id="tg-messages-box">
+            {% for group_date, msgs_in_day in active_room_grouped %}
+            <div class="date-divider">{{ group_date }}</div>
+            {% for msg in msgs_in_day %}
+            {% set is_me = (msg.sender_id == user.id and msg.sender_name != 'Помощник') %}
+            <div id="msg-row-{{ msg.id }}" class="msg-bubble {{ 'msg-out' if is_me else 'msg-in' }}"
+                 oncontextmenu="openMsgContext(event, {{ msg.id }}, {{ 'true' if is_me else 'false' }}, {{ 'true' if msg.audio_path else 'false' }})"
+                 ontouchstart="startMsgLongPress(event, {{ msg.id }}, {{ 'true' if is_me else 'false' }}, {{ 'true' if msg.audio_path else 'false' }})"
+                 ontouchend="cancelMsgLongPress()">
+                {% if not is_me and rm.chat_type != 'direct' %}
+                <div style="font-size: 11px; font-weight: 700; opacity: 0.8; margin-bottom: 2px;">{{ msg.sender_name }}</div>
+                {% endif %}
+
+                {% if msg.audio_path %}
+                <div style="display: flex; align-items: center; gap: 8px; min-width: 195px;">
+                    <button type="button" class="small" style="width: 34px; height: 34px; border-radius: 50%; padding: 0;" onclick="toggleVoicePlay('aud-{{ msg.id }}', this)">▶</button>
+                    <div style="flex: 1;" onclick="seekVoice(event, 'aud-{{ msg.id }}', this)">
+                        <div class="wave-bars">
+                            {% for h in [8,14,20,12,18,22,10,16,20,14,9,17,21,13,10] %}
+                            <div class="wave-bar" style="height: {{ h }}px;"></div>
+                            {% endfor %}
+                        </div>
+                        <div style="font-size: 10px; opacity: 0.8; margin-top: 2px;">{{ msg.voice_duration or 0 }} сек.</div>
+                    </div>
+                    <button type="button" class="secondary small" style="height: 26px; padding: 0 6px; font-size: 11px; font-weight: 700;" onclick="cycleAudioSpeed('aud-{{ msg.id }}', this)">1x</button>
+                    <audio id="aud-{{ msg.id }}" src="{{ msg.audio_path }}" preload="metadata" onended="onVoiceEnded('aud-{{ msg.id }}')"></audio>
+                </div>
+                {% else %}
+                <div id="msg-text-{{ msg.id }}" style="white-space: pre-line;">{{ msg.text }}</div>
+                {% if msg.shopping_batch_id %}
+                <div style="margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap;">
+                    <form action="/shopping/import_from_chat/{{ msg.id }}" method="post" style="margin: 0;">
+                        <button type="submit" class="success small" style="height: 30px; font-size: 11px;">🛒 Добавить в мою корзину</button>
+                    </form>
+                    {% if rm.chat_type == 'assistant' %}
+                    <button type="button" class="secondary small" style="height: 30px; font-size: 11px;" onclick="openForwardListModal({{ msg.id }})">↪ Переслать супругу</button>
+                    {% endif %}
+                </div>
+                {% endif %}
+                {% endif %}
+
+                <div class="msg-meta">
+                    <span id="msg-edited-{{ msg.id }}">{{ 'изменено' if msg.edited_at else '' }}</span>
+                    <span>{{ msg.created_at.strftime('%H:%M') if msg.created_at else '' }}</span>
+                    {% if is_me %}<span>{{ '✓✓' if msg.status == 'read' else '✓' }}</span>{% endif %}
+                </div>
+            </div>
+            {% endfor %}
+            {% endfor %}
+        </div>
+
+        <div id="edit-banner" style="display: none; background: rgba(37,99,235,0.12); padding: 6px 12px; border-top: 1px solid var(--border); font-size: 12px; color: var(--primary); justify-content: space-between; align-items: center;">
+            <span>✏️ Редактирование сообщения</span>
+            <button type="button" class="secondary small" style="height: 24px; padding: 0 8px;" onclick="cancelEditMsg()">✕</button>
+        </div>
+
+        <div id="voice-rec-overlay" style="display: none; background: #fef2f2; padding: 8px 12px; border-top: 1px solid #fecaca; color: #dc2626; font-size: 13px; font-weight: 700; justify-content: space-between; align-items: center;"
+             ontouchstart="voiceSwipeStartX = event.touches[0].clientX"
+             ontouchmove="if(voiceSwipeStartX - event.touches[0].clientX > 60) cancelOneTapVoice()">
+            <span>🔴 Идёт запись голоса... (свайп влево — отмена)</span>
+            <div style="display: flex; gap: 6px;">
+                <button type="button" class="danger-soft small" style="height: 28px; font-size: 11px;" onclick="cancelOneTapVoice()">Отмена</button>
+                <button type="button" class="success small" style="height: 28px; font-size: 11px;" onclick="finishOneTapVoice()">Отправить ➤</button>
+            </div>
+        </div>
+
+        <div class="tg-input-bar">
+            <input type="text" id="chat-msg-input" placeholder="{{ 'Спросите ИИ-помощника...' if rm.chat_type == 'assistant' else 'Сообщение...' }}" oninput="onChatInputChange()" onkeydown="if(event.key==='Enter') sendOrSaveChatMsg({{ rm.id }})" style="margin: 0; height: 42px; border-radius: 20px; flex: 1;">
+            <button type="button" id="chat-action-btn" class="small"
+                    style="height: 42px; width: 42px; border-radius: 50%; padding: 0; font-size: 18px;"
+                    onclick="onChatActionBtnClick({{ rm.id }})">🎤</button>
+        </div>
+        {% endif %}
     </div>
 </div>

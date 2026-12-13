@@ -1,57 +1,44 @@
 <div id="tasks" class="section {% if active_tab == 'tasks' %}active{% endif %}">
-    <div class="card" style="padding: 12px 16px; background: #eff6ff; border: 1px solid #bfdbfe;">
+    <div class="card" style="padding: 10px 14px; background: rgba(37,99,235,0.08); border: 1px solid rgba(37,99,235,0.2);">
         <div class="row">
-            <div style="font-size: 13px; color: #1e40af;">🔔 Уведомления на телефон</div>
+            <div style="font-size: 13px; color: var(--primary); font-weight: 600;">🔔 Системные уведомления</div>
             <button type="button" class="small" style="height: 30px; font-size: 12px;" onclick="requestPushPermission()">Включить</button>
         </div>
     </div>
 
-    <!-- 1. ЗАДАЧИ И СПИСКИ ДЕЛ -->
+    <!-- 1. ЗАДАЧИ И РАСПОРЯДОК ДНЯ -->
     <div class="card">
         <details open>
             <summary style="cursor: pointer; list-style: none;">
                 <div class="row">
                     <h3 style="margin: 0;">📋 Задачи и Списки ▾</h3>
-                    <button type="button" class="small" onclick="event.preventDefault(); openSheet('sheet-tasklist');">+ Добавить</button>
+                    <div class="row" style="gap: 4px;">
+                        <button type="button" class="secondary small" onclick="event.preventDefault(); startVoiceDictation('tasks');">🎤</button>
+                        <button type="button" class="small" onclick="event.preventDefault(); openSmartTaskModal();">+ Добавить</button>
+                    </div>
                 </div>
             </summary>
 
-            <div style="margin-top: 12px; border-top: 1px solid #f1f5f9; padding-top: 10px;">
+            <div style="margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px;">
                 {% set active_single = single_tasks | selectattr('is_done', 'equalto', False) | list %}
                 {% set done_single = single_tasks | selectattr('is_done', 'equalto', True) | list %}
 
                 {% if active_single %}
                 <div style="margin-bottom: 12px;">
-                    <div style="font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 6px;">📌 Отдельные задачи:</div>
+                    <div style="font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 6px;">📌 Отдельные задачи и тайминг:</div>
                     {% for it in active_single %}
-                    <div class="row" style="padding: 6px 0; border-bottom: 1px solid #f1f5f9;">
+                    <div class="row" style="padding: 6px 0; border-bottom: 1px solid var(--border);">
                         <form action="/taskitem/toggle/{{ it.id }}" method="post" style="margin: 0;">
                             <button type="submit" class="secondary small" style="width: 32px; height: 32px; padding: 0;">○</button>
                         </form>
-                        <div style="flex: 1; font-size: 14px; font-weight: 600;">{{ it.title }} {% if not it.is_shared %}<small>🔒</small>{% endif %}</div>
-                        <button type="button" class="secondary small" style="height: 28px; padding: 0 8px; font-size: 11px;" onclick="openEditItem({{ it.id }}, {{ it.title | tojson }})">✏️</button>
+                        <div style="flex: 1; font-size: 14px; font-weight: 600;">
+                            {% if it.time_slot %}<span style="background: rgba(37,99,235,0.14); color: var(--primary); padding: 2px 6px; border-radius: 6px; font-size: 12px; margin-right: 4px;">{{ it.time_slot }}</span>{% endif %}
+                            {{ it.title }} {% if not it.is_shared %}<small title="Личная">🔒</small>{% endif %}
+                        </div>
+                        <button type="button" class="secondary small" style="height: 28px; padding: 0 8px; font-size: 11px;" onclick="openEditItem({{ it.id }}, {{ it.title | tojson }}, {{ (it.time_slot or '') | tojson }})">✏️</button>
                     </div>
                     {% endfor %}
                 </div>
-                {% endif %}
-
-                {% if done_single %}
-                <details style="margin-bottom: 12px;">
-                    <summary style="font-size: 12px; color: var(--muted); cursor: pointer;">✔ Выполненные отдельные задачи ({{ done_single | length }})</summary>
-                    <div style="margin-top: 6px;">
-                        {% for it in done_single %}
-                        <div class="row" style="padding: 5px 0; font-size: 13px;">
-                            <form action="/taskitem/toggle/{{ it.id }}" method="post" style="margin: 0;" onsubmit="return confirm('Точно ли хотите перенести в невыполненные?');">
-                                <button type="submit" class="success small" style="width: 30px; height: 30px; padding: 0;">✔</button>
-                            </form>
-                            <div style="flex: 1;">
-                                <div style="text-decoration: line-through; color: var(--muted);">{{ it.title }}</div>
-                                <div style="font-size: 11px; color: var(--muted);">{{ it.completed_by }} • {{ it.completed_at.strftime('%d.%m.%Y %H:%M') if it.completed_at else '' }}</div>
-                            </div>
-                        </div>
-                        {% endfor %}
-                    </div>
-                </details>
                 {% endif %}
 
                 {% for entry in task_lists_data %}
@@ -71,33 +58,34 @@
                     </div>
 
                     {% for it in active_sub %}
-                    <div class="row" style="padding: 6px 0; border-bottom: 1px solid #f1f5f9;">
+                    <div class="row" style="padding: 6px 0; border-bottom: 1px solid var(--border);">
                         <form action="/taskitem/toggle/{{ it.id }}" method="post" style="margin: 0;">
                             <button type="submit" class="secondary small" style="width: 32px; height: 32px; padding: 0;">○</button>
                         </form>
-                        <div style="flex: 1; font-size: 14px;">{{ it.title }}</div>
-                        <button type="button" class="secondary small" style="height: 28px; padding: 0 8px; font-size: 11px;" onclick="openEditItem({{ it.id }}, {{ it.title | tojson }})">✏️</button>
+                        <div style="flex: 1; font-size: 14px;">
+                            {% if it.time_slot %}<span style="background: rgba(37,99,235,0.14); color: var(--primary); padding: 2px 6px; border-radius: 6px; font-size: 12px; margin-right: 4px; font-weight: 700;">{{ it.time_slot }}</span>{% endif %}
+                            {{ it.title }}
+                        </div>
+                        <button type="button" class="secondary small" style="height: 28px; padding: 0 8px; font-size: 11px;" onclick="openEditItem({{ it.id }}, {{ it.title | tojson }}, {{ (it.time_slot or '') | tojson }})">✏️</button>
                     </div>
                     {% endfor %}
 
-                    <form action="/taskitem/add/{{ tl.id }}" method="post" class="row" style="margin-top: 8px; margin-bottom: 0;">
-                        <input type="text" name="title" placeholder="+ Добавить пункт..." style="height: 38px; font-size: 13px; margin: 0;" required>
+                    <form action="/taskitem/add/{{ tl.id }}" method="post" class="row" style="margin-top: 8px; margin-bottom: 0; gap: 4px;">
+                        <input type="time" name="time_slot" style="width: 92px; height: 38px; font-size: 12px; margin: 0; padding: 0 6px;">
+                        <input type="text" name="title" placeholder="+ Пункт..." style="height: 38px; font-size: 13px; margin: 0;" required>
                         <button type="submit" class="small" style="height: 38px;">+</button>
                     </form>
 
                     {% if done_sub %}
-                    <details style="margin-top: 10px; padding-top: 6px; border-top: 1px dashed var(--border);">
+                    <details style="margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--border);">
                         <summary style="font-size: 12px; color: var(--muted); cursor: pointer;">✔ Выполненные ({{ done_sub | length }})</summary>
                         <div style="margin-top: 6px;">
                             {% for it in done_sub %}
-                            <div class="row" style="padding: 5px 0; font-size: 13px;">
-                                <form action="/taskitem/toggle/{{ it.id }}" method="post" style="margin: 0;" onsubmit="return confirm('Точно ли хотите перенести в невыполненные?');">
-                                    <button type="submit" class="success small" style="width: 30px; height: 30px; padding: 0;">✔</button>
+                            <div class="row" style="padding: 4px 0; font-size: 13px;">
+                                <form action="/taskitem/toggle/{{ it.id }}" method="post" style="margin: 0;">
+                                    <button type="submit" class="success small" style="width: 28px; height: 28px; padding: 0;">✔</button>
                                 </form>
-                                <div style="flex: 1;">
-                                    <div style="text-decoration: line-through; color: var(--muted);">{{ it.title }}</div>
-                                    <div style="font-size: 11px; color: var(--muted);">{{ it.completed_by }} • {{ it.completed_at.strftime('%d.%m.%Y %H:%M') if it.completed_at else '' }}</div>
-                                </div>
+                                <div style="flex: 1; text-decoration: line-through; color: var(--muted);">{{ it.title }}</div>
                             </div>
                             {% endfor %}
                         </div>
@@ -118,18 +106,14 @@
                 </div>
             </summary>
 
-            <div style="margin-top: 12px; border-top: 1px solid #f1f5f9; padding-top: 10px;">
+            <div style="margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px;">
                 {% if not cal_reminders %}<div style="font-size: 13px; color: var(--muted);">Запланированных напоминаний пока нет.</div>{% endif %}
                 {% set rep_names = {'once': 'Разово', 'daily': 'Каждый день', 'weekly': 'Раз в неделю', 'monthly': 'Раз в месяц', '3months': 'Раз в 3 месяца', '6months': 'Раз в 6 месяцев', 'yearly': 'Раз в год', 'custom': 'Своя дата'} %}
                 {% for c in cal_reminders %}
-                <div style="padding: 10px 0; border-bottom: 1px solid #f1f5f9;">
-                    <div class="row">
-                        <div style="flex: 1;">
-                            <div style="font-weight: 700; font-size: 15px;">{{ c.title }} {% if not c.is_shared %}<small>🔒 Личное</small>{% endif %}</div>
-                            <div style="font-size: 12px; color: var(--primary);">
-                                📅 {{ c.remind_at | date_ru }} в {{ c.remind_at[11:16] }} • 🔁 {{ rep_names.get(c.repeat_interval, 'Разово') }}
-                            </div>
-                        </div>
+                <div style="padding: 10px 0; border-bottom: 1px solid var(--border);">
+                    <div style="font-weight: 700; font-size: 15px;">{{ c.title }} {% if not c.is_shared %}<small>🔒 Личное</small>{% endif %}</div>
+                    <div style="font-size: 12px; color: var(--primary); margin-top: 2px;">
+                        📅 {{ c.remind_at | date_ru }} в {{ c.remind_at[11:16] }} • 🔁 {{ rep_names.get(c.repeat_interval, 'Разово') }}
                     </div>
                     <div class="row" style="margin-top: 8px; justify-content: flex-start; gap: 6px;">
                         <form action="/cal/done/{{ c.id }}" method="post" style="margin: 0;">
@@ -146,7 +130,8 @@
         </details>
     </div>
 
-    <!-- 3. ДНИ РОЖДЕНИЯ -->
+    <!-- 3. ДНИ РОЖДЕНИЯ (С ПРОВЕРКОЙ ПУСТОГО ПОЛЯ ПОДАРКОВ И РЕДАКТИРОВАНИЕМ) -->
+    {% if user.show_bdays %}
     <div class="card">
         <details>
             <summary style="cursor: pointer; list-style: none;">
@@ -156,29 +141,37 @@
                 </div>
             </summary>
 
-            <div style="margin-top: 12px; border-top: 1px solid #f1f5f9; padding-top: 10px;">
+            <div style="margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px;">
                 {% if not bdays %}<div style="font-size: 13px; color: var(--muted);">Список дней рождения пуст.</div>{% endif %}
                 {% for item in bdays %}
                 {% set b = item.obj %}
-                <div style="border: 1px solid {{ '#f59e0b' if item.days_left <= 30 else 'var(--border)' }}; background: {{ '#fffbeb' if item.days_left <= 30 else '#fff' }}; border-radius: 16px; padding: 12px; margin-bottom: 10px;">
+                <div style="border: 1px solid {{ '#f59e0b' if item.days_left <= 30 else 'var(--border)' }}; background: {{ 'rgba(245,158,11,0.08)' if item.days_left <= 30 else 'transparent' }}; border-radius: 16px; padding: 12px; margin-bottom: 10px;">
                     <div class="row">
                         <div>
                             <strong>{{ b.person_name }}</strong>
                             <div style="font-size: 12px; color: var(--muted);">
-                                Дата: <b>{{ b.birth_date | date_ru }}</b> • Исполнится: <b>{{ item.turning_age }} лет</b>
+                                Дата: <b>{{ b.birth_date | date_ru }}</b> • Исполнится: <b>{{ item.turning_age | age_ru }}</b>
                             </div>
                         </div>
                         <span style="font-size: 12px; font-weight: 700; text-align: right; color: {{ 'var(--danger)' if item.days_left <= 30 else 'var(--primary)' }};">
                             {% if item.days_left == 0 %}🎉 Сегодня!{% elif item.days_left <= 30 %}⚠️ Через {{ item.days_left }} дн.<br><small>Пора за подарком!</small>{% else %}Через {{ item.days_left }} дн.{% endif %}
                         </span>
                     </div>
-                    <form action="/bday/update_gifts/{{ b.id }}" method="post" style="margin-top: 8px; margin-bottom: 0;">
+                    <form action="/bday/update_gifts/{{ b.id }}" method="post" style="margin-top: 8px; margin-bottom: 8px;" onsubmit="if(!this.gift_ideas.value.trim()){ alert('Поле пустое — добавьте идею подарка перед сохранением'); return false; }">
                         <input type="text" name="gift_ideas" value="{{ b.gift_ideas }}" placeholder="Идеи подарков..." style="height: 38px; font-size: 13px; margin-bottom: 6px;">
                         <button type="submit" class="secondary small">Сохранить идеи</button>
                     </form>
+                    <div class="row" style="justify-content: flex-start; gap: 6px; border-top: 1px dashed var(--border); padding-top: 8px;">
+                        <button type="button" class="secondary small" style="height: 30px; font-size: 12px;" onclick="openEditBday({{ b.id }})">✏️ Редактировать</button>
+                        <form action="/bday/delete/{{ b.id }}" method="post" style="margin: 0;" onsubmit="return confirm('Удалить день рождения?');">
+                            <button type="submit" class="danger-soft small" style="height: 30px; font-size: 12px;">🗑 Удалить</button>
+                        </form>
+                    </div>
                 </div>
                 {% endfor %}
             </div>
         </details>
     </div>
+    {% endif %}
 </div>
+
