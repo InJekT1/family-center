@@ -1143,5 +1143,54 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(recorder.targets[0][0], [self.user_a_id])
 
 
+    def test_home_does_not_expose_private_recipe_through_meal_plans(self):
+        with self.TestSessionLocal() as db:
+            recipe = models.Recipe(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                category="Dinner", title="Secret private dish",
+                ingredients="Secret ingredient", instructions="Secret steps",
+                is_shared=False,
+            )
+            db.add(recipe)
+            db.flush()
+            db.add_all([
+                models.WeeklyMealPlan(
+                    family_id=self.family_a_id, day_index=0,
+                    meal_type="dinner", recipe_id=recipe.id,
+                ),
+                models.DatedMealPlan(
+                    family_id=self.family_a_id, plan_date="2026-12-14",
+                    meal_type="dinner", recipe_id=recipe.id,
+                ),
+            ])
+            db.commit()
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        response = self.client.get("/?tab=shopping")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("Secret private dish", response.text)
+        self.assertNotIn("Secret ingredient", response.text)
+
+    def test_home_does_not_expose_archived_tasks_from_private_list(self):
+        with self.TestSessionLocal() as db:
+            task_list = models.TaskList(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Secret list", is_shared=False, is_archived=True,
+            )
+            db.add(task_list)
+            db.flush()
+            db.add(models.TaskItem(
+                list_id=task_list.id, family_id=self.family_a_id,
+                owner_id=self.user_a_id, title="Secret archived task",
+                is_shared=True, is_done=True, is_archived=True,
+            ))
+            db.commit()
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        response = self.client.get("/?tab=tasks")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("Secret archived task", response.text)
+
+
 if __name__ == "__main__":
     unittest.main()
