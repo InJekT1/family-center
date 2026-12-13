@@ -948,6 +948,12 @@ padding: 12px;
             eachWrap.querySelectorAll('input[type="date"]').forEach(input => input.required = action === 'move_each');
         }
 
+        document.addEventListener('DOMContentLoaded', () => {
+            if (new URLSearchParams(window.location.search).get('close_month') === '1') {
+                openSheet('sheet-close-month');
+            }
+        });
+
         function showTab(tabId, btnEl) {
             activeTabName = tabId;
             document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
