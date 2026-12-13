@@ -79,8 +79,10 @@ def run_auto_migrations():
         for stmt in alter_statements:
             try:
                 conn.execute(text(stmt))
-            except Exception:
-                pass
+            except Exception as exc:
+                # Повторный запуск миграций штатен; остальные ошибки нельзя скрывать.
+                if "duplicate column name" not in str(exc).lower():
+                    raise
         for stmt in index_statements:
             conn.execute(text(stmt))
 
