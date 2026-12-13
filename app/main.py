@@ -1224,6 +1224,7 @@ def load_base_basket(request: Request, db: Session = Depends(database.get_db)):
 @app.post("/shopping/send_to")
 async def send_shopping_list(request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    assistant_room = None
     if user:
         items = db.query(models.ShoppingItem).filter(models.ShoppingItem.family_id == user.family_id, models.ShoppingItem.is_base_basket == False, models.ShoppingItem.is_bought == False).all()
         if items:
@@ -2028,8 +2029,10 @@ def transfer_shopping_fund_rem(
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
-    if user:
+    if user and fund_type in ("food", "household"):
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
+        if not family:
+            return RedirectResponse(url="/?tab=shopping", status_code=303)
         bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == target_bank_id, models.PiggyBank.family_id == user.family_id).first()
         if bank and not can_user_see(bank, user.id):
             bank = None
