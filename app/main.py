@@ -1117,7 +1117,7 @@ def delete_store(store_id: int, request: Request, db: Session = Depends(database
 @app.post("/shopping/add")
 def add_shopping(request: Request, name: str = Form(...), store_name: str = Form("Любой"), weight: str = Form(""), max_price: float = Form(0.0), product_url: str = Form(""), is_base: str = Form(None), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user and name.strip():
+    if user and name.strip() and math.isfinite(max_price) and max_price >= 0:
         clean_name = name.strip()
         exists = db.query(models.ProductCatalog).filter(models.ProductCatalog.family_id == user.family_id, models.ProductCatalog.name.ilike(clean_name)).first()
         if not exists:
@@ -1132,7 +1132,7 @@ def update_shopping_item(item_id: int, request: Request, name: str = Form(...), 
     if not user:
         return RedirectResponse(url="/", status_code=303)
     item = db.query(models.ShoppingItem).filter(models.ShoppingItem.id == item_id, models.ShoppingItem.family_id == user.family_id).first()
-    if item and name.strip():
+    if item and name.strip() and math.isfinite(max_price) and max_price >= 0 and math.isfinite(actual_price) and actual_price >= 0:
         item.name = name.strip()
         item.store_name = store_name
         item.weight = weight.strip()
@@ -1148,7 +1148,7 @@ async def toggle_shopping(item_id: int, request: Request, actual_spent: float = 
     if not user:
         return RedirectResponse(url="/", status_code=303)
     item = db.query(models.ShoppingItem).filter(models.ShoppingItem.id == item_id, models.ShoppingItem.family_id == user.family_id).first()
-    if user and item:
+    if user and item and math.isfinite(actual_spent) and actual_spent >= 0:
         item.is_bought = not item.is_bought
         item.bought_at = realtime.now_msk() if item.is_bought else None
 
@@ -1253,8 +1253,8 @@ async def send_shopping_list(request: Request, db: Session = Depends(database.ge
 @app.post("/recipe/add")
 def add_recipe(request: Request, category: str = Form(...), title: str = Form(...), ingredients: str = Form(...), instructions: str = Form(""), is_shared: str = Form(None), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user:
-        db.add(models.Recipe(family_id=user.family_id, owner_id=user.id, category=category, title=title, ingredients=ingredients, instructions=instructions, is_shared=(is_shared == "on")))
+    if user and category.strip() and title.strip() and ingredients.strip():
+        db.add(models.Recipe(family_id=user.family_id, owner_id=user.id, category=category.strip(), title=title.strip(), ingredients=ingredients.strip(), instructions=instructions.strip(), is_shared=(is_shared == "on")))
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
@@ -1264,11 +1264,11 @@ def edit_recipe(recipe_id: int, request: Request, category: str = Form(...), tit
     if not user:
         return RedirectResponse(url="/", status_code=303)
     rec = db.query(models.Recipe).filter(models.Recipe.id == recipe_id, models.Recipe.family_id == user.family_id).first()
-    if rec:
-        rec.category = category
-        rec.title = title
-        rec.ingredients = ingredients
-        rec.instructions = instructions
+    if rec and can_user_see(rec, user.id) and category.strip() and title.strip() and ingredients.strip():
+        rec.category = category.strip()
+        rec.title = title.strip()
+        rec.ingredients = ingredients.strip()
+        rec.instructions = instructions.strip()
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
@@ -1276,9 +1276,10 @@ def edit_recipe(recipe_id: int, request: Request, category: str = Form(...), tit
 def recipe_to_cart_selected(request: Request, selected_items: list[str] = Form([]), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if user and selected_items:
-        for prod in selected_items:
-            if prod.strip():
-                db.add(models.ShoppingItem(family_id=user.family_id, name=prod.strip(), store_name="Любой", is_base_basket=False))
+        for prod in selected_items[:100]:
+            clean_product = prod.strip()[:200]
+            if clean_product:
+                db.add(models.ShoppingItem(family_id=user.family_id, name=clean_product, store_name="Любой", is_base_basket=False))
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 # --- ДЕЛА: ЗАДАЧИ С ТАЙМИНГОМ, КАЛЕНДАРЬ И РЕДАКТИРОВАНИЕ ДР ---
@@ -2160,7 +2161,20 @@ def delete_recipe(recipe_id: int, request: Request, db: Session = Depends(databa
     if not user:
         return RedirectResponse(url="/", status_code=303)
     rec = db.query(models.Recipe).filter(models.Recipe.id == recipe_id, models.Recipe.family_id == user.family_id).first()
-    if rec:
+    if rec and can_user_see(rec, user.id):
+        # Сохраняем название блюда в планах, чтобы удаление рецепта не ломало меню.
+        for plan in db.query(models.WeeklyMealPlan).filter(
+            models.WeeklyMealPlan.family_id == user.family_id,
+            models.WeeklyMealPlan.recipe_id == rec.id
+        ).all():
+            plan.custom_title = rec.title
+            plan.recipe_id = None
+        for plan in db.query(models.DatedMealPlan).filter(
+            models.DatedMealPlan.family_id == user.family_id,
+            models.DatedMealPlan.recipe_id == rec.id
+        ).all():
+            plan.custom_title = rec.title
+            plan.recipe_id = None
         db.delete(rec)
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
@@ -2178,7 +2192,7 @@ def set_mealplan_cell(request: Request, day_index: int = Form(...), meal_type: s
             models.Recipe.id == recipe_id,
             models.Recipe.family_id == user.family_id
         ).first()
-        if not recipe:
+        if not recipe or not can_user_see(recipe, user.id):
             return RedirectResponse(url="/?tab=shopping", status_code=303)
     row = db.query(models.WeeklyMealPlan).filter(
         models.WeeklyMealPlan.family_id == user.family_id,
@@ -2217,7 +2231,7 @@ def set_dated_mealplan(
             models.Recipe.id == recipe_id,
             models.Recipe.family_id == user.family_id
         ).first()
-        if not recipe:
+        if not recipe or not can_user_see(recipe, user.id):
             return RedirectResponse(url="/?tab=shopping", status_code=303)
     if not recipe and not custom_title.strip():
         return RedirectResponse(url="/?tab=shopping", status_code=303)
