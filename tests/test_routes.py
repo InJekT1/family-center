@@ -83,6 +83,31 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.client.cookies.clear()
         self.client.cookies.set("user_id", make_session_cookie(self.user_a_id))
 
+    def test_pwa_manifest_and_service_worker_are_served_from_static_files(self):
+        manifest_response = self.client.get("/static/manifest.json")
+        self.assertEqual(manifest_response.status_code, 200)
+        manifest = manifest_response.json()
+        self.assertEqual(manifest.get("display"), "standalone")
+        self.assertEqual(manifest.get("orientation"), "portrait")
+        self.assertEqual(
+            {item["src"] for item in manifest.get("icons", [])},
+            {"/static/icon-192.png", "/static/icon-512.png"},
+        )
+
+        worker_response = self.client.get("/static/sw.js")
+        self.assertEqual(worker_response.status_code, 200)
+        self.assertIn("icon: '/static/icon-192.png'", worker_response.text)
+        self.assertIn("badge: '/static/icon-192.png'", worker_response.text)
+
+        for icon_path in (
+            "/static/icon-192.png",
+            "/static/icon-512.png",
+            "/static/apple-touch-icon.png",
+        ):
+            icon_response = self.client.get(icon_path)
+            self.assertEqual(icon_response.status_code, 200)
+            self.assertTrue(icon_response.content.startswith(b"\x89PNG\r\n\x1a\n"))
+
     def test_chat_send_rejects_room_from_another_family(self):
         with self.TestSessionLocal() as db:
             room = models.ChatRoom(

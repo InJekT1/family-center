@@ -431,3 +431,5 @@ Index("ix_purchase_receipts_family_archive_created", PurchaseReceipt.family_id, 
 Index("ix_weekly_meal_plan_family_day_type", WeeklyMealPlan.family_id, WeeklyMealPlan.day_index, WeeklyMealPlan.meal_type)
 Index("ix_dated_meal_plans_family_date", DatedMealPlan.family_id, DatedMealPlan.plan_date)
 Index("ix_medicine_cabinet_family_category", MedicineCabinetItem.family_id, MedicineCabinetItem.category)
+Index("ix_checkup_history_family_code", CheckupHistory.family_id, CheckupHistory.checkup_code)
+Index("ix_storage_items_family_id_id", StorageItem.family_id, StorageItem.id.desc())

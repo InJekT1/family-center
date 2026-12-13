@@ -15,6 +15,25 @@ def run_backup(target_engine):
 
 
 class DatabaseMigrationSafetyTests(unittest.TestCase):
+    def test_family_scoped_checkup_and_storage_indexes_are_migrated(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database_path = Path(temp_dir) / "indexes.db"
+            test_engine = create_engine(f"sqlite:///{database_path}")
+            try:
+                models.Base.metadata.create_all(bind=test_engine)
+                with test_engine.begin() as conn:
+                    conn.exec_driver_sql("DROP INDEX IF EXISTS ix_checkup_history_family_code")
+                    conn.exec_driver_sql("DROP INDEX IF EXISTS ix_storage_items_family_id_id")
+
+                run_auto_migrations(target_engine=test_engine, create_backup=False)
+                inspector = inspect(test_engine)
+                checkup_indexes = {item["name"] for item in inspector.get_indexes("checkup_history")}
+                storage_indexes = {item["name"] for item in inspector.get_indexes("storage_items")}
+                self.assertIn("ix_checkup_history_family_code", checkup_indexes)
+                self.assertIn("ix_storage_items_family_id_id", storage_indexes)
+            finally:
+                test_engine.dispose()
+
     def test_daily_backup_is_verified_and_retention_keeps_newest(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             database_path = Path(temp_dir) / "family.db"

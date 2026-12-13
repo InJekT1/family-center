@@ -1,10 +1,12 @@
 import os
 import unittest
+from datetime import date
 from types import SimpleNamespace
 
 os.environ.setdefault("SESSION_SECRET", "unit-test-session-secret")
 os.environ.setdefault("VOICE_UPLOAD_DIR", "/tmp/family-center-test-voice")
 
+from app.health_ai import get_recommended_checkups  # noqa: E402
 from app.main import (  # noqa: E402
     can_access_task,
     can_user_see,
@@ -14,6 +16,20 @@ from app.main import (  # noqa: E402
     normalize_expiry_date,
     read_session_cookie,
 )
+
+
+class HealthRecommendationTests(unittest.TestCase):
+    def test_fgds_is_not_recommended_before_age_45(self):
+        member = SimpleNamespace(id=1, display_name="Test", birth_date="1981-12-15", gender="M")
+        recommendations = get_recommended_checkups([member], set(), date(2026, 12, 14))
+        self.assertFalse(any("fgds" in item["code"] for item in recommendations))
+
+    def test_fgds_is_recommended_from_age_45(self):
+        member = SimpleNamespace(id=1, display_name="Test", birth_date="1981-12-14", gender="M")
+        recommendations = get_recommended_checkups([member], set(), date(2026, 12, 14))
+        fgds = [item for item in recommendations if "fgds" in item["code"]]
+        self.assertEqual(len(fgds), 1)
+        self.assertIn("45", fgds[0]["title"])
 
 
 class SessionCookieTests(unittest.TestCase):

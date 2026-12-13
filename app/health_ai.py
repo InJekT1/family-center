@@ -46,8 +46,8 @@ def get_recommended_checkups(members: list, completed_codes: set, today: date) -
                 items.append(("404n_gyn", "Акушер-гинеколог + цитология (ежегодно)"))
                 if age_years >= 40:
                     items.append(("404n_mammo", "Маммография (раз в 2 года)"))
-            if age_years >= 40:
-                items.append(("404n_fgds", "Эзофагогастродуоденоскопия (ФГДС) в 45 лет"))
+            if age_years >= 45:
+                items.append(("404n_fgds", "Эзофагогастродуоденоскопия (ФГДС) с 45 лет"))
 
         for code, title in items:
             full_code = f"{m.id}_{today.year}_{code}"

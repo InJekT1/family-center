@@ -193,6 +193,8 @@ def run_auto_migrations(target_engine=engine, create_backup=True):
         "CREATE INDEX IF NOT EXISTS ix_weekly_meal_plan_family_day_type ON weekly_meal_plan (family_id, day_index, meal_type)",
         "CREATE INDEX IF NOT EXISTS ix_dated_meal_plans_family_date ON dated_meal_plans (family_id, plan_date)",
         "CREATE INDEX IF NOT EXISTS ix_medicine_cabinet_family_category ON medicine_cabinet (family_id, category)",
+        "CREATE INDEX IF NOT EXISTS ix_checkup_history_family_code ON checkup_history (family_id, checkup_code)",
+        "CREATE INDEX IF NOT EXISTS ix_storage_items_family_id_id ON storage_items (family_id, id DESC)",
     ]
 
     inspector = inspect(target_engine)

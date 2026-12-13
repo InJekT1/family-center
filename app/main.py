@@ -30,39 +30,6 @@ os.makedirs(VOICE_UPLOAD_DIR, exist_ok=True)
 
 app = FastAPI(title="Семейный Центр")
 
-@app.get("/static/manifest.json")
-def pwa_manifest():
-    return JSONResponse({
-        "name": "Семейный Помощник",
-        "short_name": "Семья",
-        "start_url": "/?tab=today",
-        "display": "standalone",
-        "background_color": "#f1f5f9",
-        "theme_color": "#2563eb",
-        "orientation": "portrait"
-    })
-
-@app.get("/static/sw.js")
-def pwa_sw():
-    js_code = """
-    self.addEventListener('install', e => self.skipWaiting());
-    self.addEventListener('activate', e => e.waitUntil(clients.claim()));
-    self.addEventListener('fetch', e => {
-        if (e.request.method !== 'GET') return;
-        e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
-    });
-    self.addEventListener('push', e => {
-        let d = { title: 'Семейный Помощник', body: 'Новое уведомление', url: '/' };
-        if (e.data) { try { d = e.data.json(); } catch (err) { d.body = e.data.text(); } }
-        e.waitUntil(self.registration.showNotification(d.title, { body: d.body, data: { url: d.url || '/' } }));
-    });
-    self.addEventListener('notificationclick', e => {
-        e.notification.close();
-        e.waitUntil(clients.openWindow((e.notification.data && e.notification.data.url) || '/'));
-    });
-    """
-    return Response(content=js_code, media_type="application/javascript")
-
 @app.get("/static/voice/{filename}")
 def deny_public_voice_files(filename: str):
     # Старые голосовые файлы больше не должны быть доступны напрямую через static.
@@ -537,10 +504,6 @@ def home(
         family.current_period = get_current_period_label(family.budget_close_day or 9)
         db.commit()
     else:
-        active_close = db.query(models.PeriodCloseSnapshot).filter(
-            models.PeriodCloseSnapshot.family_id == family.id,
-            models.PeriodCloseSnapshot.is_active == True
-        ).order_by(models.PeriodCloseSnapshot.id.desc()).first()
         _, active_period_end = _period_dates(family.current_period)
         if active_period_end and today_for_budget > active_period_end and not active_close:
             salary_status_before_close = get_salary_cycle_status(db, family.id, family.current_period)
@@ -914,10 +877,7 @@ def home(
             "transactions": transactions if user.show_budget else [], "member_contributions": member_contributions if user.show_budget else {},
             "last_tx": last_tx if user.show_budget else None, "budget_archive": budget_archive if user.show_budget else {},
             "active_period_label": active_period_label, "is_editing_archive": is_editing_archive,
-            "active_period_close": db.query(models.PeriodCloseSnapshot).filter(
-                models.PeriodCloseSnapshot.family_id == family.id,
-                models.PeriodCloseSnapshot.is_active == True
-            ).order_by(models.PeriodCloseSnapshot.id.desc()).first(),
+            "active_period_close": active_close,
             "salary_cycle_status": salary_cycle_status,
             "today_label": today_label, "now_msk_str": realtime.now_msk().strftime("%Y-%m-%dT%H:%M"), "total_income": total_income if user.show_budget else 0, "total_expense": total_expense if user.show_budget else 0, "free_balance": free_balance if user.show_budget else 0,
             "stores": stores if user.show_shopping else [], "catalog": catalog if user.show_shopping else [], "shopping_active": shopping_active if user.show_shopping else [],
