@@ -348,6 +348,14 @@ def home(
         return templates.TemplateResponse(request=request, name="index.html", context={"user": None, "err": err})
     
     family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
+    tab_permissions = {
+        "budget": "show_budget", "shopping": "show_shopping",
+        "auto": "show_auto", "english": "show_english",
+        "health": "show_health", "storage": "show_storage", "chat": "show_chat"
+    }
+    required_tab_flag = tab_permissions.get(tab)
+    if required_tab_flag and not getattr(user, required_tab_flag, False):
+        tab = "today"
     if not family.current_period:
         family.current_period = get_current_period_label()
         db.commit()
@@ -482,6 +490,8 @@ def home(
     visible_lists = [l for l in all_lists if can_access_task(l, user)]
     task_lists_data = []
     has_assigned_tasks = bool(single_tasks or visible_lists)
+    if tab == "tasks" and not user.show_tasks and not has_assigned_tasks:
+        tab = "today"
     all_reminders_for_push = []
 
     for tl in visible_lists:
