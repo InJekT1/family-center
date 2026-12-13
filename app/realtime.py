@@ -41,6 +41,36 @@ def _backup_sqlite_database(target_engine):
         except OSError:
             pass
         raise
+    try:
+        with sqlite3.connect(str(backup_path), timeout=30) as verification:
+            result = verification.execute("PRAGMA integrity_check").fetchone()
+            if not result or result[0] != "ok":
+                raise RuntimeError(f"SQLite backup integrity check failed: {result}")
+    except Exception:
+        backup_path.unlink(missing_ok=True)
+        raise
+    return backup_path
+
+
+def create_daily_database_backup(target_engine=engine, retention=14):
+    """Create and verify a daily backup, then retain only the newest successful copies."""
+    backup_path = _backup_sqlite_database(target_engine)
+    if backup_path is None:
+        return None
+
+    backup_dir = backup_path.parent
+    pattern = f"{Path(target_engine.url.database).stem}-*.sqlite3"
+    backups = sorted(
+        backup_dir.glob(pattern),
+        key=lambda path: path.stat().st_mtime,
+        reverse=True,
+    )
+    for old_backup in backups[max(1, int(retention)):]:
+        try:
+            old_backup.unlink()
+        except OSError:
+            # Keep the new verified backup even if an old file cannot be pruned.
+            pass
     return backup_path
 
 
