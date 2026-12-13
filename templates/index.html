@@ -1545,8 +1545,30 @@ padding: 12px;
                 const sameLvlBlocks = engWords.filter(w => w.level === currentUnlockedLevel && w.block > currentUnlockedBlock);
                 let nextLvl = currentUnlockedLevel, nextBlk = currentUnlockedBlock + 1;
                 if (!sameLvlBlocks.length) { const idx = levelOrder.indexOf(currentUnlockedLevel); if (idx >= 0 && idx + 1 < levelOrder.length) { nextLvl = levelOrder[idx + 1]; nextBlk = 1; }}
-                optBox.innerHTML = `<form action="/english/unlock_next" method="post"><input type="hidden" name="next_level" value="${nextLvl}"><input type="hidden" name="next_block" value="${nextBlk}"><button type="submit" class="success">🎉 Открыть ${nextLvl} (Блок ${nextBlk})</button></form>`;
-            } else { optBox.innerHTML = `<button type="button" onclick="location.href='/?tab=english'">Завершить</button>`; }}
+                const form = document.createElement('form');
+                form.action = '/english/unlock_next';
+                form.method = 'post';
+                const levelInput = document.createElement('input');
+                levelInput.type = 'hidden';
+                levelInput.name = 'next_level';
+                levelInput.value = nextLvl;
+                const blockInput = document.createElement('input');
+                blockInput.type = 'hidden';
+                blockInput.name = 'next_block';
+                blockInput.value = String(nextBlk);
+                const submit = document.createElement('button');
+                submit.type = 'submit';
+                submit.className = 'success';
+                submit.textContent = `🎉 Открыть ${nextLvl} (Блок ${nextBlk})`;
+                form.append(levelInput, blockInput, submit);
+                optBox.appendChild(form);
+            } else {
+                const finish = document.createElement('button');
+                finish.type = 'button';
+                finish.textContent = 'Завершить';
+                finish.addEventListener('click', () => { location.href = '/?tab=english'; });
+                optBox.appendChild(finish);
+            }}
         // --- SERVICE WORKER И МГНОВЕННАЯ СИНХРОНИЗАЦИЯ (POLLING 3.5 СЕК) ---
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('/static/sw.js').catch(() => { });
