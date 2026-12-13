@@ -2202,12 +2202,18 @@ def delete_medicine_item(med_id: int, request: Request, db: Session = Depends(da
 @app.post("/health/visit/add")
 def add_doctor_visit(request: Request, patient_name: str = Form(...), specialty: str = Form(...), clinic_place: str = Form(""), visit_at: str = Form(...), notes: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user and specialty.strip() and visit_at:
+    if user and patient_name.strip() and specialty.strip() and visit_at:
+        try:
+            datetime.strptime(visit_at, "%Y-%m-%dT%H:%M")
+        except ValueError:
+            return RedirectResponse(url="/?tab=health", status_code=303)
         dup = db.query(models.DoctorAppointment).filter(
             models.DoctorAppointment.family_id == user.family_id,
             models.DoctorAppointment.patient_name == patient_name.strip(),
             models.DoctorAppointment.specialty == specialty.strip(),
+            models.DoctorAppointment.clinic_place == clinic_place.strip(),
             models.DoctorAppointment.visit_at == visit_at,
+            models.DoctorAppointment.notes == notes.strip(),
             models.DoctorAppointment.is_completed == False
         ).first()
         if dup:
