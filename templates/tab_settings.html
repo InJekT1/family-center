@@ -62,6 +62,18 @@
                     </select>
                 </label>
             </div>
+            <div style="margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:12px;">
+                <label style="display:block;font-size:12px;font-weight:600;">📅 Мой день зарплаты / регулярного взноса</label>
+                <select name="salary_day" style="margin-top:5px;">
+                    <option value="" {% if user.salary_day is none %}selected{% endif %}>Не указывать</option>
+                    {% for day in range(1, 32) %}
+                    <option value="{{ day }}" {% if user.salary_day == day %}selected{% endif %}>{{ day }}-е число</option>
+                    {% endfor %}
+                </select>
+                <div style="font-size:11px;color:var(--muted);margin-top:5px;">
+                    У каждого члена семьи своя дата. Семейный бюджет остаётся общим. Автозакрытие дождётся отмеченного зарплатного/авансового взноса от всех участников, у которых указана дата.
+                </div>
+            </div>
             <label class="switch-row">
                 <span>⚡ Показывать быстрые статусы на экране «Сегодня»</span>
                 <input type="checkbox" name="show_statuses" {% if user.show_statuses != False %}checked{% endif %}>
