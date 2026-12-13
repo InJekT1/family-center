@@ -826,3 +826,30 @@
     </div>
 </div>
 
+
+<div id="sheet-task-complete" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-task-complete')">
+    <div class="sheet">
+        <div class="row" style="margin-bottom:12px;"><h3 id="task-batch-title" style="margin:0;">☑️ Завершение задач</h3><button class="secondary small" onclick="closeSheet('sheet-task-complete')">✕</button></div>
+        <p style="font-size:12px;color:var(--muted);">Отмеченные галочками задачи попадут в архив. Для остальных выберите действие.</p>
+        <form id="task-batch-form" action="/tasks/complete_batch" method="post">
+            <input type="hidden" name="list_id" id="task-batch-list-id" value="0">
+            <input type="hidden" name="done_ids" id="task-batch-done-ids" value="">
+            <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">Что сделать с незавершёнными задачами?</label>
+            <select name="undone_action" id="task-batch-action" onchange="updateTaskBatchAction()">
+                <option value="move_one">Перенести все на одну дату</option>
+                <option value="move_each">Выбрать дату для каждой задачи</option>
+                <option value="delete">Удалить незавершённые</option>
+            </select>
+            <div id="task-batch-common-date-wrap">
+                <label style="display:block;font-size:12px;color:var(--muted);">Новая дата</label>
+                <input type="date" name="common_date" id="task-batch-common-date">
+            </div>
+            <div id="task-batch-date-list" style="display:none;"></div>
+            <label id="task-batch-split-wrap" class="switch-row" style="display:none;">
+                <span>Разделить список: перенести оставшиеся задачи отдельно</span>
+                <input type="checkbox" name="split_list" value="1">
+            </label>
+            <button type="submit" class="success" style="margin-top:12px;">Подтвердить</button>
+        </form>
+    </div>
+</div>
