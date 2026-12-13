@@ -392,6 +392,18 @@ class PushSubscription(Base):
     auth = Column(String)
 
 
+class PeriodCloseSnapshot(Base):
+    """Undo data for the most recent manual family budget-period close."""
+    __tablename__ = "period_close_snapshots"
+    id = Column(Integer, primary_key=True, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"), index=True)
+    previous_period = Column(String, default="")
+    next_period = Column(String, default="")
+    snapshot_json = Column(String, default="{}")
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.now)
+
+
 # Composite indexes for the high-frequency family-scoped screens.
 Index("ix_transactions_family_period_created", Transaction.family_id, Transaction.period_label, Transaction.created_at)
 Index("ix_shopping_items_family_bought", ShoppingItem.family_id, ShoppingItem.is_bought)
