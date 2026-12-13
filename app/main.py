@@ -1667,7 +1667,7 @@ async def api_send_chat_voice(request: Request, room_id: int = Form(...), durati
         ).first()
         if not rm or (rm.chat_type == "assistant" and rm.owner_id != user.id):
             return {"status": "error", "message": "Нет доступа к этой комнате"}
-        if rm.chat_type in ("direct", "group"):
+        if rm.chat_type == "direct" or (rm.chat_type == "group" and rm.member_ids):
             member_ids = {int(x) for x in (rm.member_ids or "").split(",") if x.strip().isdigit()}
             if user.id not in member_ids:
                 return {"status": "error", "message": "Нет доступа к этой комнате"}
@@ -1700,7 +1700,7 @@ async def api_send_chat_voice(request: Request, room_id: int = Form(...), durati
             "waveform": waveform, "time": now_dt.strftime("%H:%M"),
             "status": "delivered", "preview": "🎤 Голосовое сообщение"
         }
-        if rm.chat_type in ("direct", "group"):
+        if rm.chat_type == "direct" or (rm.chat_type == "group" and rm.member_ids):
             member_ids = {int(x) for x in (rm.member_ids or "").split(",") if x.strip().isdigit()}
             member_ids.add(user.id)
             await realtime.manager.broadcast_to_users(user.family_id, member_ids, payload)
@@ -2268,8 +2268,13 @@ def complete_doctor_visit(visit_id: int, request: Request, doctor_recommendation
 def complete_checkup(request: Request, member_id: int = Form(...), checkup_code: str = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if user:
-        db.add(models.CheckupHistory(family_id=user.family_id, member_id=member_id, checkup_code=checkup_code, completed_at=realtime.now_msk()))
-        db.commit()
+        member = db.query(models.User).filter(
+            models.User.id == member_id,
+            models.User.family_id == user.family_id
+        ).first()
+        if member:
+            db.add(models.CheckupHistory(family_id=user.family_id, member_id=member.id, checkup_code=checkup_code, completed_at=realtime.now_msk()))
+            db.commit()
     return RedirectResponse(url="/?tab=health", status_code=303)
 
 @app.post("/storage/add")
