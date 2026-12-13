@@ -1495,5 +1495,31 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(course.last_temp, "")
 
 
+    def test_doctor_visit_edit_rejects_invalid_date(self):
+        with self.TestSessionLocal() as db:
+            visit = models.DoctorAppointment(
+                family_id=self.family_a_id, patient_name="Patient",
+                specialty="Therapist", visit_at="2026-12-20T10:00",
+                clinic_place="Clinic", notes="Original",
+            )
+            db.add(visit)
+            db.commit()
+            visit_id = visit.id
+
+        response = self.client.post(
+            f"/health/visit/edit/{visit_id}",
+            data={"patient_name": "Changed", "specialty": "Changed",
+                  "visit_at": "not-a-date", "clinic_place": "Changed",
+                  "notes": "Changed"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            visit = db.query(models.DoctorAppointment).filter_by(id=visit_id).one()
+            self.assertEqual(visit.patient_name, "Patient")
+            self.assertEqual(visit.visit_at, "2026-12-20T10:00")
+            self.assertEqual(visit.notes, "Original")
+
+
 if __name__ == "__main__":
     unittest.main()
