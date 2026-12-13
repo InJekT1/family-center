@@ -861,5 +861,62 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 303)
 
 
+    def test_private_calendar_reminder_cannot_be_edited_deleted_or_completed_by_member(self):
+        with self.TestSessionLocal() as db:
+            reminder = models.CalendarReminder(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Private reminder", remind_at="2026-12-14T09:00",
+                repeat_interval="once", is_shared=False,
+            )
+            db.add(reminder)
+            db.commit()
+            reminder_id = reminder.id
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        self.client.post(
+            f"/cal/edit/{reminder_id}",
+            data={"title": "Changed", "remind_at": "2026-12-15T09:00",
+                  "repeat_interval": "once"},
+            follow_redirects=False,
+        )
+        self.client.post(f"/cal/done/{reminder_id}", follow_redirects=False)
+        self.client.post(f"/cal/delete/{reminder_id}", follow_redirects=False)
+        with self.TestSessionLocal() as db:
+            reminder = db.query(models.CalendarReminder).filter_by(id=reminder_id).one()
+            self.assertEqual(reminder.title, "Private reminder")
+            self.assertEqual(reminder.remind_at, "2026-12-14T09:00")
+
+    def test_calendar_rejects_invalid_date_and_repeat_interval(self):
+        response = self.client.post(
+            "/cal/add",
+            data={"title": "Bad reminder", "remind_at": "not-a-date",
+                  "repeat_interval": "run-everything"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.CalendarReminder).filter_by(family_id=self.family_a_id).count(),
+                0,
+            )
+
+    def test_private_birthday_cannot_be_deleted_by_another_member(self):
+        with self.TestSessionLocal() as db:
+            birthday = models.Birthday(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                person_name="Private person", birth_date="1990-01-01",
+                is_shared=False,
+            )
+            db.add(birthday)
+            db.commit()
+            birthday_id = birthday.id
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        self.client.post(f"/bday/delete/{birthday_id}", follow_redirects=False)
+        with self.TestSessionLocal() as db:
+            birthday = db.query(models.Birthday).filter_by(id=birthday_id).one_or_none()
+            self.assertIsNotNone(birthday)
+
+
 if __name__ == "__main__":
     unittest.main()
