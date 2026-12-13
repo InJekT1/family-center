@@ -31,6 +31,7 @@
         <div class="today-date">{{ today_label or 'Ваш план на сегодня' }}</div>
         <div class="today-subtitle" style="margin-top:9px;">Самое важное — в одном месте.</div>
 
+        {% if user.show_statuses %}
         <details class="today-quick">
             <summary>⚡ Быстрые статусы семьи</summary>
             <div class="today-quick-content">
@@ -52,6 +53,7 @@
                 <button type="button" class="secondary small" style="margin-top:8px;height:30px;" onclick="showTab('settings', null)">Настроить статусы</button>
             </div>
         </details>
+        {% endif %}
     </section>
 
     {% set active_today_tasks = today_tasks | selectattr('is_done', 'equalto', False) | list %}
@@ -103,7 +105,9 @@
         {% if not has_events %}
         <div class="today-empty">Пока нет срочных событий и ближайших напоминаний.</div>
         {% endif %}
+        {% if user.show_health or user.show_bdays %}
         <button type="button" class="secondary today-link" style="margin-top:10px;" onclick="showTab('health', null)">Все события и здоровье →</button>
+        {% endif %}
     </section>
 
     <section class="card">
