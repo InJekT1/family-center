@@ -813,11 +813,15 @@ def register(
     password: str = Form(...), invite_code: str = Form(None),
     db: Session = Depends(database.get_db)
 ):
+    username_clean = username.strip().lower()
+    display_name_clean = display_name.strip()
+    if not re.fullmatch(r"[a-z0-9_.-]{3,32}", username_clean) or not display_name_clean or len(display_name_clean) > 60:
+        return RedirectResponse(url=f"/?err={quote('Логин: 3–32 символа (латиница, цифры, точка, дефис или подчёркивание); имя — до 60 символов.')}", status_code=303)
     pw_err = check_password_errors(password)
     if pw_err:
         return RedirectResponse(url=f"/?err={quote(pw_err)}", status_code=303)
 
-    if db.query(models.User).filter(models.User.username == username.lower()).first():
+    if db.query(models.User).filter(models.User.username == username_clean).first():
         return RedirectResponse(url=f"/?err={quote('Этот логин уже занят, придумайте другой.')}", status_code=303)
 
     hashed_pw = pwd_context.hash(password)
@@ -838,7 +842,7 @@ def register(
         is_admin = True
 
     new_user = models.User(
-        username=username.lower(), display_name=display_name,
+        username=username_clean, display_name=display_name_clean,
         hashed_password=hashed_pw, family_id=family.id, is_admin=is_admin
     )
     db.add(new_user)
@@ -866,7 +870,7 @@ def register(
 
 @app.post("/login")
 def login(username: str = Form(...), password: str = Form(...), db: Session = Depends(database.get_db)):
-    user = db.query(models.User).filter(models.User.username == username.lower()).first()
+    user = db.query(models.User).filter(models.User.username == username.strip().lower()).first()
     if not user or not pwd_context.verify(password, user.hashed_password):
         return RedirectResponse(url=f"/?err={quote('Неверный логин или пароль. Проверьте раскладку и повторите попытку.')}", status_code=303)
     resp = RedirectResponse(url="/", status_code=303)
@@ -892,6 +896,12 @@ def update_profile(
 ):
     user = get_current_user(request, db)
     if user:
+        allowed_themes = {"light", "tg_dark", "emerald", "royal", "sand", "lavender", "graphite", "peach"}
+        if birth_date.strip():
+            try:
+                datetime.strptime(birth_date, "%Y-%m-%d")
+            except (TypeError, ValueError):
+                return RedirectResponse(url="/?tab=settings&err=Некорректная%20дата%20рождения", status_code=303)
         if new_password.strip():
             pw_err = check_password_errors(new_password.strip())
             if pw_err:
@@ -901,7 +911,7 @@ def update_profile(
             user.display_name = display_name.strip()
         user.birth_date = birth_date.strip()
         user.gender = gender if gender in ("M", "F") else "M"
-        user.theme = theme
+        user.theme = theme if theme in allowed_themes else "light"
         user.show_statuses = (show_statuses == "on")
         db.commit()
     return RedirectResponse(url=f"/?tab=settings&ok_msg={quote('Профиль сохранён!')}", status_code=303)
