@@ -2,6 +2,8 @@ import os
 import re
 import json
 import secrets
+import hmac
+import hashlib
 from urllib.parse import quote
 from datetime import datetime, date, timedelta
 from fastapi import FastAPI, Depends, Request, Form, UploadFile, File, WebSocket, WebSocketDisconnect
@@ -158,14 +160,57 @@ def get_current_period_label():
         start = date(today.year - 1, 12, 10) if today.month == 1 else date(today.year, today.month - 1, 10)
     return f"{start.strftime('%d.%m.%Y')} – {end.strftime('%d.%m.%Y')}"
 
+def _session_secret() -> bytes:
+    configured = os.getenv("SESSION_SECRET")
+    if configured:
+        return configured.encode("utf-8")
+    secret_path = "/data/.family_session_secret" if os.path.isdir("/data") else ".family_session_secret"
+    try:
+        if os.path.exists(secret_path):
+            with open(secret_path, "rb") as handle:
+                value = handle.read().strip()
+                if value:
+                    return value
+        value = secrets.token_bytes(48)
+        fd = os.open(secret_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(value)
+        return value
+    except FileExistsError:
+        with open(secret_path, "rb") as handle:
+            return handle.read().strip()
+    except OSError as exc:
+        raise RuntimeError("Set SESSION_SECRET to a stable secret in the deployment environment") from exc
+
+
+def make_session_cookie(user_id: int) -> str:
+    raw = str(int(user_id))
+    signature = hmac.new(_session_secret(), raw.encode("ascii"), hashlib.sha256).hexdigest()
+    return raw + "." + signature
+
+
+def read_session_cookie(value: str | None) -> int | None:
+    if not value or "." not in value:
+        return None
+    raw, supplied = value.split(".", 1)
+    if not raw.isdigit() or len(supplied) != 64:
+        return None
+    expected = hmac.new(_session_secret(), raw.encode("ascii"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(supplied, expected):
+        return None
+    return int(raw)
+
+
 def get_current_user(request: Request, db: Session = Depends(database.get_db)):
-    user_id = request.cookies.get("user_id")
+    user_id = read_session_cookie(request.cookies.get("user_id"))
     if not user_id:
         return None
-    u = db.query(models.User).filter(models.User.id == int(user_id)).first()
+    u = db.query(models.User).filter(models.User.id == user_id).first()
     if u:
-        u.last_seen = realtime.now_msk()
-        db.commit()
+        now = realtime.now_msk()
+        if not u.last_seen or (now - u.last_seen).total_seconds() >= 180:
+            u.last_seen = now
+            db.commit()
     return u
 
 def ensure_default_chat_rooms(family_id: int, user_id: int, db: Session):
@@ -210,12 +255,27 @@ def ensure_default_chat_rooms(family_id: int, user_id: int, db: Session):
 
 @app.websocket("/ws/{family_id}/{user_id}")
 async def websocket_endpoint(websocket: WebSocket, family_id: int, user_id: int):
-    await realtime.manager.connect(family_id, user_id, websocket)
+    authenticated_id = read_session_cookie(websocket.cookies.get("user_id"))
+    if authenticated_id is None or authenticated_id != user_id:
+        await websocket.close(code=1008)
+        return
+    db = database.SessionLocal()
     try:
-        while True:
-            await websocket.receive_text()
-    except WebSocketDisconnect:
-        realtime.manager.disconnect(family_id, websocket)
+        member = db.query(models.User).filter(
+            models.User.id == authenticated_id,
+            models.User.family_id == family_id
+        ).first()
+        if not member:
+            await websocket.close(code=1008)
+            return
+        await realtime.manager.connect(family_id, authenticated_id, websocket)
+        try:
+            while True:
+                await websocket.receive_text()
+        except WebSocketDisconnect:
+            realtime.manager.disconnect(family_id, websocket)
+    finally:
+        db.close()
 @app.get("/", response_class=HTMLResponse)
 def home(
     request: Request,
@@ -372,9 +432,14 @@ def home(
             continue
         try:
             bdate = datetime.strptime(b.birth_date, "%Y-%m-%d").date()
-            next_bday = bdate.replace(year=today.year)
+            def birthday_in_year(year):
+                try:
+                    return bdate.replace(year=year)
+                except ValueError:
+                    return date(year, 2, 28)
+            next_bday = birthday_in_year(today.year)
             if next_bday < today:
-                next_bday = next_bday.replace(year=today.year + 1)
+                next_bday = birthday_in_year(today.year + 1)
             days_left = (next_bday - today).days
             turning_age = next_bday.year - bdate.year
         except Exception:
@@ -560,7 +625,7 @@ def register(
 
     resp = RedirectResponse(url="/", status_code=303)
     # Вечная сессия на 1 год (31536000 сек), чтобы на iPhone не вылетало
-    resp.set_cookie(key="user_id", value=str(new_user.id), max_age=31536000, httponly=True, samesite="lax")
+    resp.set_cookie(key="user_id", value=make_session_cookie(new_user.id), max_age=2592000, httponly=True, secure=True, samesite="lax", path="/")
     return resp
 
 @app.post("/login")
@@ -569,7 +634,7 @@ def login(username: str = Form(...), password: str = Form(...), db: Session = De
     if not user or not pwd_context.verify(password, user.hashed_password):
         return RedirectResponse(url=f"/?err={quote('Неверный логин или пароль. Проверьте раскладку и повторите попытку.')}", status_code=303)
     resp = RedirectResponse(url="/", status_code=303)
-    resp.set_cookie(key="user_id", value=str(user.id), max_age=31536000, httponly=True, samesite="lax")
+    resp.set_cookie(key="user_id", value=make_session_cookie(user.id), max_age=2592000, httponly=True, secure=True, samesite="lax", path="/")
     return resp
 
 @app.get("/logout")
