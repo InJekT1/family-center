@@ -884,7 +884,7 @@ def join_family(request: Request, invite_code: str = Form(...), db: Session = De
 @app.post("/category/add")
 def add_category(request: Request, t_type: str = Form(...), name: str = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user and name.strip():
+    if user and t_type in ("income", "expense") and name.strip():
         db.add(models.Category(family_id=user.family_id, t_type=t_type, name=name.strip()))
         db.commit()
     return RedirectResponse(url="/?tab=budget", status_code=303)
@@ -1029,7 +1029,7 @@ async def pay_mandatory(mp_id: int, request: Request, actual_amount: float = For
     if not user:
         return RedirectResponse(url="/", status_code=303)
     mp = db.query(models.MandatoryPayment).filter(models.MandatoryPayment.id == mp_id, models.MandatoryPayment.family_id == user.family_id).first()
-    if mp and not mp.is_paid_this_month and math.isfinite(actual_amount) and actual_amount > 0:
+    if mp and can_user_see(mp, user.id) and not mp.is_paid_this_month and math.isfinite(actual_amount) and actual_amount > 0:
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
         if not family:
             return RedirectResponse(url="/?tab=budget", status_code=303)
@@ -2453,7 +2453,7 @@ def edit_mandatory(mp_id: int, request: Request, title: str = Form(...), default
     if not user:
         return RedirectResponse(url="/", status_code=303)
     mp = db.query(models.MandatoryPayment).filter(models.MandatoryPayment.id == mp_id, models.MandatoryPayment.family_id == user.family_id).first()
-    if mp and title.strip():
+    if mp and can_user_see(mp, user.id) and title.strip() and math.isfinite(default_amount) and default_amount >= 0:
         mp.title = title.strip()
         mp.default_amount = default_amount
         db.commit()
@@ -2465,7 +2465,7 @@ def delete_mandatory(mp_id: int, request: Request, db: Session = Depends(databas
     if not user:
         return RedirectResponse(url="/", status_code=303)
     mp = db.query(models.MandatoryPayment).filter(models.MandatoryPayment.id == mp_id, models.MandatoryPayment.family_id == user.family_id).first()
-    if mp:
+    if mp and can_user_see(mp, user.id):
         db.delete(mp)
         db.commit()
     return RedirectResponse(url="/?tab=budget", status_code=303)
