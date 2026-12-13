@@ -68,7 +68,7 @@
             <div style="margin-top: 8px;">
                 {% for item in items %}
                 <div class="row shop-check-row {{ 'row-checked' if item.is_bought else '' }}" style="padding: 8px 6px; border-bottom: 1px solid var(--border);">
-                    <input type="checkbox" class="shop-item-cb" value="{{ item.id }}" {{ 'checked' if item.is_bought else '' }}
+                    <input type="checkbox" class="shop-item-cb" value="{{ item.id }}"
                            onchange="this.closest('.shop-check-row').classList.toggle('row-checked', this.checked)"
                            style="width: 22px; height: 22px; margin: 0; flex-shrink: 0;">
                     <div style="flex: 1; cursor: pointer;" onclick="openShopItemDetail({{ item.id }})">
@@ -97,6 +97,12 @@
                 <button type="submit" class="secondary" style="height: 42px; font-size: 13px;">🤖 В помощник</button>
             </form>
         </div>
+        <div class="row" style="margin-top: 6px; justify-content: flex-end;">
+            <button type="button" class="danger-soft small" onclick="submitSelectedShoppingDelete()">🗑 Удалить выбранные</button>
+        </div>
+        <form id="shopping-bulk-delete" action="/shopping/delete_batch" method="post" style="display:none;">
+            <input type="hidden" name="selected_item_ids" id="shopping-delete-ids">
+        </form>
         {% endif %}
     </div>
 
