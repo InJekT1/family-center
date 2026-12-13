@@ -855,3 +855,16 @@
         </form>
     </div>
 </div>
+
+<div id="sheet-clear-chat-period" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-clear-chat-period')">
+    <div class="sheet">
+        <div class="row" style="margin-bottom:12px;"><h3 style="margin:0;">🗑 Удалить сообщения за период</h3><button class="secondary small" onclick="closeSheet('sheet-clear-chat-period')">✕</button></div>
+        <form id="clear-chat-period-form" method="post" onsubmit="return confirm('Удалить все сообщения между выбранными датами?');">
+            <label style="display:block;font-size:12px;color:var(--muted);">С даты</label>
+            <input type="date" name="date_from" required>
+            <label style="display:block;font-size:12px;color:var(--muted);">По дату включительно</label>
+            <input type="date" name="date_to" required>
+            <button type="submit" class="danger-soft">Удалить сообщения за период</button>
+        </form>
+    </div>
+</div>
