@@ -1651,5 +1651,29 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(broadcast.user_calls[0][1], {self.user_a_id})
 
 
+    def test_english_import_respects_module_visibility_and_level_allowlist(self):
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.show_english = False
+        response = self.client.post(
+            "/english/import",
+            data={"level": "C2", "block_num": "1", "words_text": "intrude - вмешиваться"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.EnglishWord).count(), 0)
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.show_english = True
+        response = self.client.post(
+            "/english/import",
+            data={"level": "ROOT", "block_num": "1", "words_text": "intrude - вмешиваться"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.EnglishWord).count(), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
