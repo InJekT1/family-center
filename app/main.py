@@ -924,7 +924,11 @@ async def add_transaction(
 ):
     user = get_current_user(request, db)
     if user:
+        if t_type not in ("income", "expense") or not category.strip() or not math.isfinite(amount) or amount <= 0:
+            return RedirectResponse(url="/?tab=budget", status_code=303)
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
+        if not family:
+            return RedirectResponse(url="/?tab=budget", status_code=303)
         cur_p = family.current_period or get_current_period_label()
         use_p = target_period.strip() if target_period.strip() else cur_p
         is_arch = (use_p != cur_p)
@@ -1002,10 +1006,10 @@ async def adjust_piggy(bank_id: int, request: Request, action: str = Form(...), 
     if not user:
         return RedirectResponse(url="/", status_code=303)
     bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bank_id, models.PiggyBank.family_id == user.family_id).first()
-    if user and bank and amount > 0:
+    if bank and action in ("add", "sub") and math.isfinite(amount) and amount > 0:
         if action == "add":
             bank.current_amount += amount
-        elif action == "sub":
+        else:
             bank.current_amount = max(bank.current_amount - amount, 0.0)
         db.commit()
         await realtime.manager.broadcast_to_family(user.family_id, {"type": "budget_updated"})
@@ -1025,8 +1029,10 @@ async def pay_mandatory(mp_id: int, request: Request, actual_amount: float = For
     if not user:
         return RedirectResponse(url="/", status_code=303)
     mp = db.query(models.MandatoryPayment).filter(models.MandatoryPayment.id == mp_id, models.MandatoryPayment.family_id == user.family_id).first()
-    if user and mp:
+    if mp and not mp.is_paid_this_month and math.isfinite(actual_amount) and actual_amount > 0:
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
+        if not family:
+            return RedirectResponse(url="/?tab=budget", status_code=303)
         mp.is_paid_this_month = True
         if mp.remember_amount:
             mp.default_amount = actual_amount
