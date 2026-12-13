@@ -1521,5 +1521,42 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(visit.notes, "Original")
 
 
+    def test_registration_rejects_invalid_username_before_creating_user(self):
+        response = self.client.post(
+            "/register",
+            data={"username": "bad user!", "display_name": "New User",
+                  "password": "StrongPass1!"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertIsNone(db.query(models.User).filter_by(username="bad user!").one_or_none())
+
+    def test_profile_rejects_invalid_birth_date_without_changing_profile(self):
+        response = self.client.post(
+            "/profile/update",
+            data={"display_name": "Changed Name", "birth_date": "not-a-date",
+                  "gender": "M", "theme": "light"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            self.assertEqual(user.display_name, "User A")
+            self.assertEqual(user.birth_date, "")
+
+    def test_profile_falls_back_to_supported_theme(self):
+        response = self.client.post(
+            "/profile/update",
+            data={"display_name": "User A", "birth_date": "",
+                  "gender": "M", "theme": "unexpected-theme"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            self.assertEqual(user.theme, "light")
+
+
 if __name__ == "__main__":
     unittest.main()
