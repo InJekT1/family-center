@@ -64,6 +64,12 @@ jobs:
           VOICE_UPLOAD_DIR: /tmp/family-center-voice
         run: python -m unittest tests.test_routes -v
 
+      - name: Run database migration safety tests
+        env:
+          SESSION_SECRET: ci-only-session-secret
+          VOICE_UPLOAD_DIR: /tmp/family-center-voice
+        run: python -m unittest tests.test_database_migrations -v
+
       - name: Parse all Jinja templates
         run: |
           python - <<'PY'
