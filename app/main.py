@@ -1240,19 +1240,19 @@ async def toggle_shopping(item_id: int, request: Request, actual_spent: float = 
                 models.ShoppingItem.is_bought == False
             ).count()
             if remaining == 0:
-                owned_assistant_room_ids = [
-                    room_id for (room_id,) in db.query(models.ChatRoom.id).filter(
+                helper_msgs = db.query(models.ChatMessage).filter(
+                    models.ChatMessage.family_id == user.family_id,
+                    models.ChatMessage.shopping_batch_id == item.batch_id
+                ).all()
+                for hm in helper_msgs:
+                    helper_room = db.query(models.ChatRoom).filter(
+                        models.ChatRoom.id == hm.room_id,
                         models.ChatRoom.family_id == user.family_id,
                         models.ChatRoom.chat_type == "assistant",
                         models.ChatRoom.owner_id == user.id
-                    ).all()
-                ]
-                helper_msgs = db.query(models.ChatMessage).filter(
-                    models.ChatMessage.family_id == user.family_id,
-                    models.ChatMessage.room_id.in_(owned_assistant_room_ids),
-                    models.ChatMessage.shopping_batch_id == item.batch_id
-                ).all() if owned_assistant_room_ids else []
-                for hm in helper_msgs:
+                    ).first()
+                    if not helper_room:
+                        continue
                     hm.deleted_at = realtime.now_msk()
                     await realtime.manager.broadcast_to_users(user.family_id, {user.id}, {
                         "type": "delete_message", "id": hm.id, "room_id": hm.room_id, "scope": "all", "user_id": user.id
