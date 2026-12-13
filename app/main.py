@@ -1726,8 +1726,23 @@ def update_car_settings(request: Request, car_name: str = Form(...), current_mil
     if not user:
         return RedirectResponse(url="/", status_code=303)
     car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
-    if user and car:
-        car.car_name = car_name
+    numeric_values = (work_dist_roundtrip, weekend_dist_per_day, avg_consumption, planned_fuel_price, buffer_percent)
+    valid_settings = (
+        all(math.isfinite(value) for value in numeric_values)
+        and bool(car_name.strip())
+        and current_mileage >= 0
+        and last_oil_mileage >= 0
+        and 1000 <= oil_interval <= 30000
+        and 0 <= work_days <= 31
+        and 0 <= weekend_days <= 31
+        and 0 <= work_dist_roundtrip <= 5000
+        and 0 <= weekend_dist_per_day <= 5000
+        and 1 <= avg_consumption <= 100
+        and 0 < planned_fuel_price <= 10000
+        and 0 <= buffer_percent <= 100
+    )
+    if user and car and valid_settings:
+        car.car_name = car_name.strip()
         car.current_mileage = current_mileage
         car.last_oil_mileage = last_oil_mileage
         car.oil_interval = oil_interval
