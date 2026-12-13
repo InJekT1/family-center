@@ -988,11 +988,13 @@ async def distribute_custom(request: Request, db: Session = Depends(database.get
         form = await request.form()
         banks = db.query(models.PiggyBank).filter(models.PiggyBank.family_id == user.family_id).all()
         for b in banks:
+            if not can_user_see(b, user.id):
+                continue
             val_str = form.get(f"amt_{b.id}", "").strip()
             if val_str:
                 try:
                     amt = float(val_str)
-                    if amt > 0:
+                    if math.isfinite(amt) and amt > 0:
                         b.current_amount += amt
                 except ValueError:
                     pass
@@ -1006,7 +1008,7 @@ async def adjust_piggy(bank_id: int, request: Request, action: str = Form(...), 
     if not user:
         return RedirectResponse(url="/", status_code=303)
     bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bank_id, models.PiggyBank.family_id == user.family_id).first()
-    if bank and action in ("add", "sub") and math.isfinite(amount) and amount > 0:
+    if bank and can_user_see(bank, user.id) and action in ("add", "sub") and math.isfinite(amount) and amount > 0:
         if action == "add":
             bank.current_amount += amount
         else:
@@ -1062,7 +1064,7 @@ def edit_piggy(
     if not user:
         return RedirectResponse(url="/", status_code=303)
     bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bank_id, models.PiggyBank.family_id == user.family_id).first()
-    if bank and name.strip() and math.isfinite(target_amount) and target_amount >= 0 and months_to_goal > 0:
+    if bank and can_user_see(bank, user.id) and name.strip() and math.isfinite(target_amount) and target_amount >= 0 and months_to_goal > 0:
         bank.name = name.strip()
         bank.sub_tag = sub_tag.strip()
         bank.target_amount = target_amount
@@ -1076,7 +1078,7 @@ def delete_piggy(bank_id: int, request: Request, db: Session = Depends(database.
     if not user:
         return RedirectResponse(url="/", status_code=303)
     bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bank_id, models.PiggyBank.family_id == user.family_id).first()
-    if bank:
+    if bank and can_user_see(bank, user.id):
         db.delete(bank)
         db.commit()
     return RedirectResponse(url="/?tab=budget", status_code=303)
