@@ -471,7 +471,12 @@ def home(
     # Задачи (активные и архивные)
     all_single_tasks = db.query(models.TaskItem).filter(models.TaskItem.family_id == family.id, models.TaskItem.list_id == None, models.TaskItem.is_archived == False).all()
     single_tasks = [t for t in all_single_tasks if can_access_task(t, user)]
-    archived_tasks = db.query(models.TaskItem).filter(models.TaskItem.family_id == family.id, models.TaskItem.is_archived == True).order_by(models.TaskItem.completed_at.desc()).limit(50).all()
+    archived_tasks = [
+        t for t in db.query(models.TaskItem).filter(
+            models.TaskItem.family_id == family.id, models.TaskItem.is_archived == True
+        ).order_by(models.TaskItem.completed_at.desc()).limit(100).all()
+        if can_access_task(t, user)
+    ]
 
     all_lists = db.query(models.TaskList).filter(models.TaskList.family_id == family.id, models.TaskList.is_archived == False).all()
     visible_lists = [l for l in all_lists if can_access_task(l, user)]
@@ -493,7 +498,7 @@ def home(
         task_lists_data.append({"list": tl, "items": items, "reminders": rems})
 
     all_cal = db.query(models.CalendarReminder).filter(models.CalendarReminder.family_id == family.id).order_by(models.CalendarReminder.remind_at).all()
-    cal_reminders = [c for c in all_cal if can_user_see(c, user.id)]
+    cal_reminders = [c for c in all_cal if user.show_tasks and can_user_see(c, user.id)]
     for c in cal_reminders:
         all_reminders_for_push.append({"title": c.title, "dt": c.remind_at})
 
