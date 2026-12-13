@@ -325,6 +325,40 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(payment.default_amount, 125.0)
             self.assertEqual(db.query(models.Transaction).count(), 0)
 
+    def test_shopping_list_cannot_be_forwarded_to_user_from_another_family(self):
+        with self.TestSessionLocal() as db:
+            room = models.ChatRoom(
+                family_id=self.family_a_id, title="Family chat",
+                chat_type="group", member_ids="",
+            )
+            db.add(room)
+            db.flush()
+            message = models.ChatMessage(
+                room_id=room.id, family_id=self.family_a_id,
+                sender_id=self.user_a_id, sender_name="User A",
+                text="Shopping list",
+            )
+            db.add(message)
+            db.commit()
+            message_id = message.id
+
+        response = self.client.post(
+            f"/chat/forward_list/{message_id}",
+            data={"target_user_id": self.user_foreign_id},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.ChatRoom).filter(
+                    models.ChatRoom.family_id == self.family_a_id,
+                    models.ChatRoom.chat_type == "assistant",
+                    models.ChatRoom.owner_id == self.user_foreign_id,
+                ).count(),
+                0,
+            )
+            self.assertEqual(db.query(models.ChatMessage).count(), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
