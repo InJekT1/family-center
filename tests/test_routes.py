@@ -991,5 +991,45 @@ class RouteAuthorizationTests(unittest.TestCase):
             )
 
 
+    def test_private_assistant_message_cannot_be_imported_or_forwarded_by_another_member(self):
+        with self.TestSessionLocal() as db:
+            room = models.ChatRoom(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Private assistant", chat_type="assistant",
+            )
+            db.add(room)
+            db.flush()
+            message = models.ChatMessage(
+                room_id=room.id, family_id=self.family_a_id,
+                sender_id=self.user_a_id, sender_name="Assistant",
+                text="🛒 Список покупок:\\n\\n• Secret product",
+            )
+            db.add(message)
+            db.commit()
+            message_id = message.id
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        self.client.post(f"/shopping/import_from_chat/{message_id}", follow_redirects=False)
+        self.client.post(
+            f"/chat/forward_list/{message_id}",
+            data={"target_user_id": str(self.user_a_id)},
+            follow_redirects=False,
+        )
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.ShoppingItem).filter_by(family_id=self.family_a_id).count(),
+                0,
+            )
+            self.assertEqual(
+                db.query(models.ChatRoom).filter(
+                    models.ChatRoom.family_id == self.family_a_id,
+                    models.ChatRoom.chat_type == "assistant",
+                    models.ChatRoom.owner_id == self.user_a_id,
+                ).count(),
+                1,
+            )
+            self.assertEqual(db.query(models.ChatMessage).count(), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
