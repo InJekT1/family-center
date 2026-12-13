@@ -1023,6 +1023,22 @@ async def toggle_shopping(item_id: int, request: Request, actual_spent: float = 
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
+@app.post("/shopping/delete_batch")
+async def delete_shopping_batch(request: Request, db: Session = Depends(database.get_db)):
+    user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    form = await request.form()
+    ids = list({int(x) for x in (form.get("selected_item_ids", "") or "").split(",") if x.strip().isdigit()})
+    if ids:
+        db.query(models.ShoppingItem).filter(
+            models.ShoppingItem.family_id == user.family_id,
+            models.ShoppingItem.is_base_basket == False,
+            models.ShoppingItem.id.in_(ids)
+        ).delete(synchronize_session=False)
+        db.commit()
+    return RedirectResponse(url="/?tab=shopping", status_code=303)
+
 @app.post("/shopping/delete/{item_id}")
 def delete_shopping(item_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
@@ -1799,9 +1815,15 @@ def close_shopping_receipt(
     user = get_current_user(request, db)
     if user and receipt_total > 0:
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
-        ids = [int(x) for x in selected_item_ids.split(",") if x.strip().isdigit()]
-        q = db.query(models.ShoppingItem).filter(models.ShoppingItem.family_id == user.family_id, models.ShoppingItem.is_base_basket == False)
-        bought_items = q.filter(models.ShoppingItem.id.in_(ids)).all() if ids else q.filter(models.ShoppingItem.is_bought == True).all()
+        ids = list({int(x) for x in selected_item_ids.split(",") if x.strip().isdigit()})
+        if not ids:
+            return RedirectResponse(url="/?tab=shopping", status_code=303)
+        q = db.query(models.ShoppingItem).filter(
+            models.ShoppingItem.family_id == user.family_id,
+            models.ShoppingItem.is_base_basket == False,
+            models.ShoppingItem.id.in_(ids)
+        )
+        bought_items = q.all()
         items_payload = []
         now_dt = realtime.now_msk()
         for it in bought_items:
