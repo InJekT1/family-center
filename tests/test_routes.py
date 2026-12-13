@@ -1431,5 +1431,42 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertNotIn("Secret active child", response.text)
 
 
+    def test_push_subscription_rejects_local_and_insecure_endpoints(self):
+        for endpoint in ("http://push.example.com/sub", "https://127.0.0.1/push", "https://metadata.google.internal/latest"):
+            response = self.client.post(
+                "/api/push/subscribe",
+                json={
+                    "endpoint": endpoint,
+                    "keys": {"p256dh": "A" * 87, "auth": "B" * 22},
+                },
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json().get("status"), "error")
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.PushSubscription).count(), 0)
+
+    def test_push_subscription_accepts_https_public_endpoint(self):
+        response = self.client.post(
+            "/api/push/subscribe",
+            json={
+                "endpoint": "https://push.example.com/subscription/123",
+                "keys": {"p256dh": "A" * 87, "auth": "B" * 22},
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json().get("status"), "ok")
+        with self.TestSessionLocal() as db:
+            subscription = db.query(models.PushSubscription).one()
+            self.assertEqual(subscription.user_id, self.user_a_id)
+            self.assertEqual(subscription.endpoint, "https://push.example.com/subscription/123")
+
+    def test_push_subscription_rejects_non_object_json(self):
+        response = self.client.post("/api/push/subscribe", json=["not", "an", "object"])
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json().get("status"), "error")
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.PushSubscription).count(), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
