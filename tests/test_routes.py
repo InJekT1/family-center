@@ -1358,5 +1358,57 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(push_recorder.calls, [[]])
 
 
+    def test_chat_events_exclude_family_members_without_chat_module(self):
+        class BroadcastRecorder:
+            def __init__(self):
+                self.user_calls = []
+                self.family_calls = []
+
+            async def broadcast_to_users(self, family_id, user_ids, payload):
+                self.user_calls.append((family_id, set(user_ids), payload))
+
+            async def broadcast_to_family(self, family_id, payload):
+                self.family_calls.append((family_id, payload))
+
+        class PushRecorder:
+            def __init__(self):
+                self.calls = []
+
+            def send_push_to_users(self, user_ids, title, body, url, db):
+                self.calls.append(list(user_ids))
+
+        with self.TestSessionLocal() as db:
+            member = db.query(models.User).filter_by(id=self.user_b_id).one()
+            member.show_chat = False
+            room = models.ChatRoom(
+                family_id=self.family_a_id, title="Family room",
+                chat_type="group", member_ids="",
+            )
+            db.add(room)
+            db.commit()
+            room_id = room.id
+
+        original_manager = main_module.realtime.manager
+        original_push = main_module.push_service
+        broadcast = BroadcastRecorder()
+        push = PushRecorder()
+        try:
+            main_module.realtime.manager = broadcast
+            main_module.push_service = push
+            response = self.client.post(
+                "/api/chat/send",
+                data={"room_id": room_id, "text": "Visible only to chat-enabled members"},
+            )
+        finally:
+            main_module.realtime.manager = original_manager
+            main_module.push_service = original_push
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json().get("status"), "ok")
+        self.assertEqual(broadcast.family_calls, [])
+        self.assertEqual(broadcast.user_calls[0][1], {self.user_a_id})
+        self.assertEqual(push.calls, [[]])
+
+
 if __name__ == "__main__":
     unittest.main()
