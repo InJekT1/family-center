@@ -1318,15 +1318,23 @@ async def api_send_chat_message(request: Request, room_id: int = Form(...), text
     user = get_current_user(request, db)
     if not user or not text.strip():
         return {"status": "error"}
+    rm = db.query(models.ChatRoom).filter(
+        models.ChatRoom.id == room_id,
+        models.ChatRoom.family_id == user.family_id
+    ).first()
+    if not rm or (rm.chat_type == "assistant" and rm.owner_id != user.id):
+        return {"status": "error", "message": "Нет доступа к этой комнате"}
+    if rm.chat_type == "direct":
+        member_ids = {int(x) for x in (rm.member_ids or "").split(",") if x.strip().isdigit()}
+        if user.id not in member_ids:
+            return {"status": "error", "message": "Нет доступа к этой комнате"}
     now_dt = realtime.now_msk()
     msg = models.ChatMessage(
         room_id=room_id, family_id=user.family_id, sender_id=user.id,
         sender_name=user.display_name, text=text.strip(), status="delivered", created_at=now_dt
     )
     db.add(msg)
-    rm = db.query(models.ChatRoom).filter(models.ChatRoom.id == room_id).first()
-    if rm:
-        rm.updated_at = now_dt
+    rm.updated_at = now_dt
     db.commit()
     db.refresh(msg)
     payload = {
@@ -1383,10 +1391,22 @@ async def api_delete_chat_message(msg_id: int, request: Request, scope: str = Fo
 async def api_send_chat_voice(request: Request, room_id: int = Form(...), duration: int = Form(0), waveform: str = Form("[]"), audio: UploadFile = File(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if user and audio:
+        rm = db.query(models.ChatRoom).filter(
+            models.ChatRoom.id == room_id,
+            models.ChatRoom.family_id == user.family_id
+        ).first()
+        if not rm or (rm.chat_type == "assistant" and rm.owner_id != user.id):
+            return {"status": "error", "message": "Нет доступа к этой комнате"}
+        if rm.chat_type == "direct":
+            member_ids = {int(x) for x in (rm.member_ids or "").split(",") if x.strip().isdigit()}
+            if user.id not in member_ids:
+                return {"status": "error", "message": "Нет доступа к этой комнате"}
         ext = "webm" if "webm" in (audio.content_type or "") else "mp4"
         fname = f"voice_{user.family_id}_{secrets.token_hex(6)}.{ext}"
         fpath = os.path.join("static", "voice", fname)
-        content = await audio.read()
+        content = await audio.read(15 * 1024 * 1024 + 1)
+        if not content or len(content) > 15 * 1024 * 1024:
+            return {"status": "error", "message": "Голосовое сообщение должно быть не больше 15 МБ"}
         with open(fpath, "wb") as f:
             f.write(content)
         now_dt = realtime.now_msk()
@@ -1397,9 +1417,7 @@ async def api_send_chat_voice(request: Request, room_id: int = Form(...), durati
             voice_waveform=waveform, status="delivered", created_at=now_dt
         )
         db.add(msg)
-        rm = db.query(models.ChatRoom).filter(models.ChatRoom.id == room_id).first()
-        if rm:
-            rm.updated_at = now_dt
+        rm.updated_at = now_dt
         db.commit()
         db.refresh(msg)
         payload = {
