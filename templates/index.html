@@ -1099,7 +1099,7 @@ padding: 12px;
                 sender.textContent = m.sender;
                 div.appendChild(sender);
             }
-            if (m.audio_path && typeof m.audio_path === 'string' && m.audio_path.startsWith('/static/voice/')) {
+            if (m.audio_path && typeof m.audio_path === 'string' && m.audio_path.startsWith('/media/voice/')) {
                 const audio = document.createElement('audio');
                 audio.controls = true;
                 audio.src = m.audio_path;
