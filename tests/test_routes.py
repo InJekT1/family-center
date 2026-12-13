@@ -379,6 +379,53 @@ class RouteAuthorizationTests(unittest.TestCase):
         with self.TestSessionLocal() as db:
             self.assertEqual(db.query(models.ActiveTreatmentCourse).count(), 0)
 
+
+    def test_weekly_mealplan_rejects_recipe_from_another_family(self):
+        with self.TestSessionLocal() as db:
+            recipe = models.Recipe(
+                family_id=self.family_b_id, owner_id=self.user_foreign_id,
+                category="Dinner", title="Foreign recipe",
+                ingredients="Ingredient", instructions="", is_shared=True,
+            )
+            db.add(recipe)
+            db.commit()
+            recipe_id = recipe.id
+
+        response = self.client.post(
+            "/mealplan/set",
+            data={"day_index": "0", "meal_type": "dinner",
+                  "recipe_id": str(recipe_id), "custom_title": ""},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.WeeklyMealPlan).filter_by(family_id=self.family_a_id).count(),
+                0,
+            )
+
+    def test_weekly_mealplan_accepts_recipe_from_same_family(self):
+        with self.TestSessionLocal() as db:
+            recipe = models.Recipe(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                category="Dinner", title="Family recipe",
+                ingredients="Ingredient", instructions="", is_shared=True,
+            )
+            db.add(recipe)
+            db.commit()
+            recipe_id = recipe.id
+
+        response = self.client.post(
+            "/mealplan/set",
+            data={"day_index": "0", "meal_type": "dinner",
+                  "recipe_id": str(recipe_id), "custom_title": ""},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            row = db.query(models.WeeklyMealPlan).filter_by(family_id=self.family_a_id).one()
+            self.assertEqual(row.recipe_id, recipe_id)
+
     def test_shopping_list_cannot_be_forwarded_to_user_from_another_family(self):
         with self.TestSessionLocal() as db:
             room = models.ChatRoom(
