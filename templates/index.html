@@ -1617,8 +1617,17 @@ padding: 12px;
             document.getElementById('mc-day').value = dayIdx;
             document.getElementById('mc-meal').value = mealType;
             document.getElementById('mc-title').innerText = '🗓 ' + title;
-            document.getElementById('mc-custom').value = currentVal || '';
-            document.getElementById('mc-rec-select').value = '0';
+            const recipeSelect = document.getElementById('mc-rec-select');
+            recipeSelect.value = '0';
+            const matchedRecipe = Array.from(recipeSelect.options).find(opt =>
+                opt.value !== '0' && currentVal && opt.text.startsWith(currentVal + ' (')
+            );
+            if (matchedRecipe) {
+                recipeSelect.value = matchedRecipe.value;
+                document.getElementById('mc-custom').value = '';
+            } else {
+                document.getElementById('mc-custom').value = currentVal || '';
+            }
             openSheet('sheet-meal-cell');
         }
 
