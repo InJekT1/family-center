@@ -67,6 +67,33 @@ def deny_public_voice_files(filename: str):
 
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
+
+
+@app.middleware("http")
+async def enforce_module_permissions(request: Request, call_next):
+    path = request.url.path
+    module_rules = [
+        (("/transaction", "/category", "/mandatory", "/piggy", "/budget"), "show_budget"),
+        (("/shopping",), "show_shopping"),
+        (("/recipe", "/mealplan"), "show_recipes"),
+        (("/car",), "show_auto"),
+        (("/english",), "show_english"),
+        (("/health",), "show_health"),
+        (("/storage",), "show_storage"),
+        (("/bday",), "show_bdays"),
+        (("/chat", "/api/chat"), "show_chat"),
+    ]
+    required = next((flag for prefixes, flag in module_rules if path.startswith(prefixes)), None)
+    if required:
+        user_id = read_session_cookie(request.cookies.get("user_id"))
+        if user_id:
+            with database.SessionLocal() as permission_db:
+                actor = permission_db.query(models.User).filter(models.User.id == user_id).first()
+                if not actor or not getattr(actor, required, False):
+                    return RedirectResponse(url="/?tab=settings&err=Доступ%20к%20разделу%20ограничен", status_code=303)
+    return await call_next(request)
+
+
 templates = Jinja2Templates(directory="templates")
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
@@ -1207,7 +1234,7 @@ def create_smart_task(
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
-    if user and title.strip():
+    if user and user.show_tasks and title.strip():
         allowed_str = ",".join(allowed_ids)
         shared_flag = (is_shared == "on")
         if mode == "single":
