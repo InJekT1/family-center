@@ -1235,6 +1235,7 @@ async def add_transaction(
     comment: str = Form(""),
     is_personal: str = Form(None),
     target_period: str = Form(""),
+    is_salary_contribution: str = Form(None),
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
@@ -1252,7 +1253,8 @@ async def add_transaction(
         db.add(models.Transaction(
             family_id=user.family_id, user_id=user.id, author_name=user.display_name,
             type=t_type, category=category, amount=amount, comment=comment,
-            is_personal=pers_flag, period_label=use_p, is_archived=is_arch,
+            is_personal=pers_flag, is_salary_contribution=(t_type == "income" and not pers_flag and is_salary_contribution == "on"),
+            period_label=use_p, is_archived=is_arch,
             created_at=realtime.now_msk()
         ))
         db.commit()
@@ -2539,7 +2541,7 @@ async def close_month_distribute(request: Request, db: Session = Depends(databas
         ],
     }
     previous_period = family.current_period or get_current_period_label()
-    next_period = get_next_period_label(previous_period)
+    next_period = get_next_period_label(previous_period, family.budget_close_day or 9)
     close_record = models.PeriodCloseSnapshot(
         family_id=family.id,
         previous_period=previous_period,
