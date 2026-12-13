@@ -1060,7 +1060,7 @@ def logout():
 @app.post("/profile/update")
 def update_profile(
     request: Request,
-    display_name: str = Form(...),
+    display_name: str = Form(""),
     birth_date: str = Form(""),
     gender: str = Form("M"),
     new_password: str = Form(""),
