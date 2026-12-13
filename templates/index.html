@@ -1069,7 +1069,10 @@ padding: 12px;
                 const data = await res.json();
                 const tempEl = document.getElementById('msg-row-' + tempId);
                 if (tempEl) tempEl.remove();
-                if (data.status === 'ok') appendIncomingBubble(data.message);
+                if (data.status === 'ok') {
+                    appendIncomingBubble(data.message);
+                    if (data.ai_message) appendIncomingBubble(data.ai_message);
+                }
             } catch (err) {
                 const tempEl = document.getElementById('msg-row-' + tempId);
                 if (tempEl) {
