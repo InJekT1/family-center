@@ -362,6 +362,17 @@ class WeeklyMealPlan(Base):
     recipe_id = Column(Integer, ForeignKey("recipes.id"), nullable=True)
     custom_title = Column(String, default="")
 
+class DatedMealPlan(Base):
+    """Блюдо, запланированное на конкретную календарную дату."""
+    __tablename__ = "dated_meal_plans"
+    id = Column(Integer, primary_key=True, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"))
+    plan_date = Column(String, index=True)  # YYYY-MM-DD
+    meal_type = Column(String, default="dinner")
+    recipe_id = Column(Integer, ForeignKey("recipes.id"), nullable=True)
+    custom_title = Column(String, default="")
+
+
 class StorageItem(Base):
     """Система хранения вещей (сезонные, детские, коробки)"""
     __tablename__ = "storage_items"
