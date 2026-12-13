@@ -918,5 +918,78 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertIsNotNone(birthday)
 
 
+    def test_private_task_list_items_cannot_be_edited_or_completed_by_other_member(self):
+        with self.TestSessionLocal() as db:
+            task_list = models.TaskList(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Private list", is_shared=False,
+            )
+            db.add(task_list)
+            db.flush()
+            item = models.TaskItem(
+                list_id=task_list.id, family_id=self.family_a_id,
+                owner_id=self.user_a_id, title="Private task",
+                is_shared=True,
+            )
+            db.add(item)
+            db.commit()
+            item_id = item.id
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        self.client.post(
+            f"/taskitem/edit/{item_id}",
+            data={"title": "Changed", "time_slot": ""},
+            follow_redirects=False,
+        )
+        self.client.post(f"/taskitem/toggle/{item_id}", follow_redirects=False)
+        with self.TestSessionLocal() as db:
+            item = db.query(models.TaskItem).filter_by(id=item_id).one()
+            self.assertEqual(item.title, "Private task")
+            self.assertFalse(item.is_done)
+
+    def test_splitting_private_task_list_keeps_child_tasks_private(self):
+        with self.TestSessionLocal() as db:
+            task_list = models.TaskList(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Private list", is_shared=False,
+            )
+            db.add(task_list)
+            db.flush()
+            item = models.TaskItem(
+                list_id=task_list.id, family_id=self.family_a_id,
+                owner_id=self.user_a_id, title="Private task",
+                is_shared=False,
+            )
+            db.add(item)
+            db.commit()
+            list_id, item_id = task_list.id, item.id
+
+        response = self.client.post(
+            "/tasks/complete_batch",
+            data={"list_id": str(list_id), "done_ids": "",
+                  "undone_action": "move_one", "common_date": "2026-12-15",
+                  "split_list": "1"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            item = db.query(models.TaskItem).filter_by(id=item_id).one()
+            self.assertIsNone(item.list_id)
+            self.assertFalse(item.is_shared)
+
+    def test_birthday_rejects_invalid_date(self):
+        response = self.client.post(
+            "/bday/add",
+            data={"person_name": "Test person", "birth_date": "not-a-date"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.Birthday).filter_by(family_id=self.family_a_id).count(),
+                0,
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
