@@ -1854,3 +1854,30 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(car.fuel_spent_month, 0)
             self.assertTrue(transaction.is_archived)
             self.assertEqual(transaction.period_label, "10.11.2026 – 09.12.2026")
+
+
+    def test_manual_close_undo_window_ends_when_next_period_starts(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            snapshot = models.PeriodCloseSnapshot(
+                family_id=self.family_a_id,
+                previous_period="10.12.2026 – 09.01.2027",
+                next_period="10.01.2027 – 09.02.2027",
+                snapshot_json="{}",
+                is_active=True,
+            )
+            db.add(snapshot)
+            db.commit()
+            snapshot_id = snapshot.id
+
+        original_period_fn = main_module.get_current_period_label
+        main_module.get_current_period_label = lambda: "10.01.2027 – 09.02.2027"
+        try:
+            response = self.client.get("/?tab=budget")
+        finally:
+            main_module.get_current_period_label = original_period_fn
+        self.assertEqual(response.status_code, 200)
+        with self.TestSessionLocal() as db:
+            snapshot = db.query(models.PeriodCloseSnapshot).filter_by(id=snapshot_id).one()
+            self.assertFalse(snapshot.is_active)
