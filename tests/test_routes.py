@@ -1031,5 +1031,52 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(db.query(models.ChatMessage).count(), 1)
 
 
+    def test_chat_send_rejects_oversized_text(self):
+        with self.TestSessionLocal() as db:
+            room = models.ChatRoom(
+                family_id=self.family_a_id, title="Family room",
+                chat_type="group", member_ids="",
+            )
+            db.add(room)
+            db.commit()
+            room_id = room.id
+
+        response = self.client.post(
+            "/api/chat/send",
+            data={"room_id": room_id, "text": "x" * 10001},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json().get("status"), "error")
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.ChatMessage).count(), 0)
+
+    def test_voice_send_rejects_negative_duration_without_saving_file(self):
+        with tempfile.TemporaryDirectory() as upload_dir:
+            original_upload_dir = main_module.VOICE_UPLOAD_DIR
+            main_module.VOICE_UPLOAD_DIR = upload_dir
+            try:
+                with self.TestSessionLocal() as db:
+                    room = models.ChatRoom(
+                        family_id=self.family_a_id, title="Family room",
+                        chat_type="group", member_ids="",
+                    )
+                    db.add(room)
+                    db.commit()
+                    room_id = room.id
+
+                response = self.client.post(
+                    "/api/chat/voice",
+                    data={"room_id": str(room_id), "duration": "-1", "waveform": "[]"},
+                    files={"audio": ("voice.webm", b"private-audio", "audio/webm")},
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json().get("status"), "error")
+                self.assertEqual(list(Path(upload_dir).iterdir()), [])
+                with self.TestSessionLocal() as db:
+                    self.assertEqual(db.query(models.ChatMessage).count(), 0)
+            finally:
+                main_module.VOICE_UPLOAD_DIR = original_upload_dir
+
+
 if __name__ == "__main__":
     unittest.main()
