@@ -1680,6 +1680,10 @@ def update_module_visibility(
     show_storage: str = Form(None), db: Session = Depends(database.get_db)
 ):
     current_user = get_current_user(request, db)
+    if not current_user:
+        return RedirectResponse(url="/", status_code=303)
+    if not current_user.is_admin:
+        return RedirectResponse(url="/?tab=settings", status_code=303)
     target = db.query(models.User).filter(models.User.id == target_user_id, models.User.family_id == current_user.family_id).first()
     if target and current_user.is_admin:
         if current_user.is_admin and target.id != current_user.id:
