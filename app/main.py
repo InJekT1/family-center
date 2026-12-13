@@ -1018,8 +1018,8 @@ async def adjust_piggy(bank_id: int, request: Request, action: str = Form(...), 
 @app.post("/mandatory/add")
 def add_mandatory(request: Request, title: str = Form(...), amount: float = Form(0.0), remember_amount: str = Form(None), is_shared: str = Form(None), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user:
-        db.add(models.MandatoryPayment(family_id=user.family_id, owner_id=user.id, title=title, default_amount=amount, remember_amount=(remember_amount == "on"), is_shared=(is_shared == "on")))
+    if user and title.strip() and math.isfinite(amount) and amount >= 0:
+        db.add(models.MandatoryPayment(family_id=user.family_id, owner_id=user.id, title=title.strip(), default_amount=amount, remember_amount=(remember_amount == "on"), is_shared=(is_shared == "on")))
         db.commit()
     return RedirectResponse(url="/?tab=budget", status_code=303)
 
@@ -1044,8 +1044,10 @@ async def pay_mandatory(mp_id: int, request: Request, actual_amount: float = For
 @app.post("/piggy/add")
 def add_piggy(request: Request, name: str = Form(...), sub_tag: str = Form(""), target_amount: float = Form(0.0), months_to_goal: int = Form(3), is_shared: str = Form(None), allowed_ids: list[str] = Form([]), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user:
-        db.add(models.PiggyBank(family_id=user.family_id, owner_id=user.id, name=name, sub_tag=sub_tag, target_amount=target_amount, months_to_goal=max(months_to_goal, 1), is_shared=(is_shared == "on"), allowed_users=",".join(allowed_ids)))
+    if user and name.strip() and math.isfinite(target_amount) and target_amount >= 0 and months_to_goal > 0:
+        valid_ids = {str(member.id) for member in db.query(models.User).filter(models.User.family_id == user.family_id).all()}
+        allowed_ids = [member_id for member_id in allowed_ids if member_id in valid_ids]
+        db.add(models.PiggyBank(family_id=user.family_id, owner_id=user.id, name=name.strip(), sub_tag=sub_tag.strip(), target_amount=target_amount, months_to_goal=max(months_to_goal, 1), is_shared=(is_shared == "on"), allowed_users=",".join(allowed_ids)))
         db.commit()
     return RedirectResponse(url="/?tab=budget", status_code=303)
 
@@ -1060,7 +1062,7 @@ def edit_piggy(
     if not user:
         return RedirectResponse(url="/", status_code=303)
     bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bank_id, models.PiggyBank.family_id == user.family_id).first()
-    if bank and name.strip():
+    if bank and name.strip() and math.isfinite(target_amount) and target_amount >= 0 and months_to_goal > 0:
         bank.name = name.strip()
         bank.sub_tag = sub_tag.strip()
         bank.target_amount = target_amount
@@ -1994,8 +1996,10 @@ def delete_status_button(btn_id: int, request: Request, db: Session = Depends(da
 @app.post("/shopping/fund/topup")
 async def topup_shopping_fund(request: Request, fund_type: str = Form("food"), amount: float = Form(...), deduct_budget: str = Form(None), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user and amount > 0:
+    if user and math.isfinite(amount) and amount > 0 and fund_type in ("food", "household"):
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
+        if not family:
+            return RedirectResponse(url="/?tab=shopping", status_code=303)
         if fund_type == "household":
             family.household_fund_budget += amount
             f_title = "Пополнение фонда: Быт / Дети"
@@ -2051,8 +2055,10 @@ def close_shopping_receipt(
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
-    if user and receipt_total > 0:
+    if user and math.isfinite(receipt_total) and receipt_total > 0 and fund_type in ("food", "household"):
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
+        if not family:
+            return RedirectResponse(url="/?tab=shopping", status_code=303)
         ids = list({int(x) for x in selected_item_ids.split(",") if x.strip().isdigit()})
         if not ids:
             return RedirectResponse(url="/?tab=shopping", status_code=303)
