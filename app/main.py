@@ -443,13 +443,11 @@ def home(
         elif mr.custom_title:
             weekly_plan_map[(mr.day_index, mr.meal_type)] = mr.custom_title
 
-    # Блюда на произвольные даты (ближайшие 90 дней)
+    # Блюда на любые будущие даты
     meal_today = realtime.now_msk().date()
-    meal_until = (meal_today + timedelta(days=90)).strftime("%Y-%m-%d")
     dated_meal_rows = db.query(models.DatedMealPlan).filter(
         models.DatedMealPlan.family_id == family.id,
-        models.DatedMealPlan.plan_date >= meal_today.strftime("%Y-%m-%d"),
-        models.DatedMealPlan.plan_date <= meal_until
+        models.DatedMealPlan.plan_date >= meal_today.strftime("%Y-%m-%d")
     ).order_by(models.DatedMealPlan.plan_date, models.DatedMealPlan.meal_type).all()
     dated_meal_plans = []
     for plan in dated_meal_rows:
@@ -2105,6 +2103,8 @@ def set_dated_mealplan(
         ).first()
         if not recipe:
             return RedirectResponse(url="/?tab=shopping", status_code=303)
+    if not recipe and not custom_title.strip():
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
     row = db.query(models.DatedMealPlan).filter(
         models.DatedMealPlan.family_id == user.family_id,
         models.DatedMealPlan.plan_date == plan_date,
