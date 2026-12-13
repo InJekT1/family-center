@@ -945,7 +945,7 @@ padding: 12px;
                 row.append(titleNode, dateInput);
                 dateList.append(row);
             });
-            document.getElementById('task-batch-action').value = 'move_one';
+            document.getElementById('task-batch-action').value = boxes.some(box => !box.checked) ? 'move_one' : 'delete';
             document.getElementById('task-batch-common-date').value = '';
             updateTaskBatchAction();
             openSheet('sheet-task-complete');
