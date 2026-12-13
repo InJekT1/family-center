@@ -214,7 +214,7 @@
             <div style="margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px;">
                 <div class="row" style="margin-bottom: 8px;">
                     <b>📅 Блюда на выбранные даты</b>
-                    <button type="button" class="secondary small" style="height:30px;" onclick="openSheet('sheet-dated-meal')">+ Добавить</button>
+                    <button type="button" class="secondary small" style="height:30px;" onclick="openDatedMealModal()">+ Добавить</button>
                 </div>
                 {% for entry in dated_meal_plans %}
                 <div class="row" style="padding: 7px 0; border-bottom: 1px dashed var(--border);">
@@ -225,7 +225,7 @@
                 {% endfor %}
             </div>
             {% else %}
-            <button type="button" class="secondary" style="margin-top:10px;height:38px;" onclick="openSheet('sheet-dated-meal')">📅 Запланировать блюдо на любую дату</button>
+            <button type="button" class="secondary" style="margin-top:10px;height:38px;" onclick="openDatedMealModal()">📅 Запланировать блюдо на любую дату</button>
             {% endif %}
             <button type="button" class="success" style="margin-top: 8px;" onclick="openSheet('sheet-mealplan-cart')">🛒 Собрать корзину на неделю</button>
         </div>
