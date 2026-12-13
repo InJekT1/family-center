@@ -1410,5 +1410,26 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(push.calls, [[]])
 
 
+    def test_home_does_not_expose_active_child_task_from_private_list(self):
+        with self.TestSessionLocal() as db:
+            task_list = models.TaskList(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Secret active list", is_shared=False,
+            )
+            db.add(task_list)
+            db.flush()
+            db.add(models.TaskItem(
+                list_id=task_list.id, family_id=self.family_a_id,
+                owner_id=self.user_a_id, title="Secret active child",
+                is_shared=True, is_done=False, is_archived=False,
+            ))
+            db.commit()
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        response = self.client.get("/?tab=tasks")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("Secret active child", response.text)
+
+
 if __name__ == "__main__":
     unittest.main()
