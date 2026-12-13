@@ -491,6 +491,7 @@ def home(
     all_bdays = db.query(models.Birthday).filter(models.Birthday.family_id == family.id).all()
     bdays_list = []
     today = realtime.now_msk().date()
+    today_single_tasks = [t for t in single_tasks if not t.due_date or t.due_date <= today.strftime("%Y-%m-%d")]
     for b in all_bdays:
         if not can_user_see(b, user.id):
             continue
@@ -632,7 +633,7 @@ def home(
             "shopping_archive": shopping_archive, "unbought_count": unbought_count,
             "purchase_receipts": purchase_receipts,
             "recipes_by_cat": recipes_by_cat, "weekly_plan_map": weekly_plan_map, "weekly_ingredients": weekly_ing_set, "dated_meal_plans": dated_meal_plans,
-            "single_tasks": single_tasks, "archived_tasks": archived_tasks,
+            "single_tasks": single_tasks, "today_single_tasks": today_single_tasks, "archived_tasks": archived_tasks,
             "task_lists_data": task_lists_data, "cal_reminders": cal_reminders,
             "push_reminders": all_reminders_for_push, "bdays": bdays_list,
             "status_buttons": status_buttons, "family_statuses": family_statuses,
