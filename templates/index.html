@@ -668,7 +668,7 @@ padding: 12px;
         const productCatalog = [{% if catalog %}{% for p in catalog %}{{ p.name | tojson }},{% endfor %}{% endif %}];
         const allShopItems = {
             {% if shopping_active %}{% for it in shopping_active %}
-            {{ it.id }}: { id: {{ it.id }}, name: {{ it.name | tojson }}, store: {{ it.store_name | tojson }}, price: {{ it.max_price | tojson }}, actualPrice: {{ it.actual_price | tojson }}, url: {{ (it.product_url or '') | tojson }} },
+            {{ it.id }}: { id: {{ it.id }}, name: {{ it.name | tojson }}, store: {{ it.store_name | tojson }}, price: {{ it.max_price | tojson }}, actualPrice: {{ it.actual_price | tojson }}, weight: {{ (it.weight or '') | tojson }}, url: {{ (it.product_url or '') | tojson }} },
             {% endfor %}{% endif %}
         };
         const allRecipes = {
@@ -764,6 +764,8 @@ padding: 12px;
             document.getElementById('sd-name').value = it.name;
             document.getElementById('sd-store').value = it.store;
             document.getElementById('sd-price').value = it.price || '';
+            document.getElementById('sd-weight').value = it.weight || '';
+            document.getElementById('sd-actual-price').value = it.actualPrice || '';
             document.getElementById('sd-url').value = it.url || '';
             document.getElementById('sd-form').action = '/shopping/update/' + id;
             const linkBox = document.getElementById('sd-link-box');
