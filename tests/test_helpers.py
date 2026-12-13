@@ -1,0 +1,89 @@
+import os
+import unittest
+from types import SimpleNamespace
+
+os.environ.setdefault("SESSION_SECRET", "unit-test-session-secret")
+os.environ.setdefault("VOICE_UPLOAD_DIR", "/tmp/family-center-test-voice")
+
+from app.main import (  # noqa: E402
+    can_access_task,
+    can_user_see,
+    format_age_ru,
+    format_money,
+    make_session_cookie,
+    normalize_expiry_date,
+    read_session_cookie,
+)
+
+
+class SessionCookieTests(unittest.TestCase):
+    def test_signed_cookie_round_trip(self):
+        cookie = make_session_cookie(123)
+        self.assertEqual(read_session_cookie(cookie), 123)
+
+    def test_tampered_cookie_is_rejected(self):
+        cookie = make_session_cookie(123)
+        self.assertIsNone(read_session_cookie(cookie[:-1] + ("0" if cookie[-1] != "0" else "1")))
+
+    def test_legacy_and_malformed_cookies_are_rejected(self):
+        for value in (None, "", "123", "abc.signature", "123.short"):
+            with self.subTest(value=value):
+                self.assertIsNone(read_session_cookie(value))
+
+
+class PermissionHelperTests(unittest.TestCase):
+    def test_owner_can_see_private_object(self):
+        obj = SimpleNamespace(owner_id=7, allowed_users="", is_shared=False)
+        self.assertTrue(can_user_see(obj, 7))
+        self.assertFalse(can_user_see(obj, 8))
+
+    def test_allowed_users_are_respected(self):
+        obj = SimpleNamespace(owner_id=1, allowed_users="2, 3", is_shared=False)
+        self.assertTrue(can_user_see(obj, 3))
+        self.assertFalse(can_user_see(obj, 4))
+
+    def test_shared_object_is_visible_without_owner(self):
+        obj = SimpleNamespace(owner_id=1, allowed_users="", is_shared=True)
+        self.assertTrue(can_user_see(obj, 9))
+
+    def test_task_visibility_when_tasks_module_is_enabled(self):
+        user = SimpleNamespace(id=7, show_tasks=True)
+        own_task = SimpleNamespace(owner_id=7, allowed_users="", is_shared=False)
+        private_other_task = SimpleNamespace(owner_id=8, allowed_users="", is_shared=False)
+        self.assertTrue(can_access_task(own_task, user))
+        self.assertFalse(can_access_task(private_other_task, user))
+
+    def test_shared_or_assigned_task_when_tasks_module_is_disabled(self):
+        user = SimpleNamespace(id=7, show_tasks=False)
+        shared = SimpleNamespace(owner_id=8, allowed_users="", is_shared=True)
+        assigned = SimpleNamespace(owner_id=8, allowed_users="7,9", is_shared=False)
+        private = SimpleNamespace(owner_id=8, allowed_users="", is_shared=False)
+        self.assertTrue(can_access_task(shared, user))
+        self.assertTrue(can_access_task(assigned, user))
+        self.assertFalse(can_access_task(private, user))
+
+
+class FormattingAndExpiryTests(unittest.TestCase):
+    def test_expiry_date_normalization(self):
+        self.assertEqual(normalize_expiry_date("01.2027"), "2027-01")
+        self.assertEqual(normalize_expiry_date("12/2026"), "2026-12")
+        self.assertEqual(normalize_expiry_date("2027-03"), "2027-03")
+        self.assertEqual(normalize_expiry_date("13.2027"), "")
+        self.assertEqual(normalize_expiry_date("00.2027"), "")
+        self.assertEqual(normalize_expiry_date(""), "")
+
+    def test_russian_age_pluralization(self):
+        self.assertEqual(format_age_ru(1), "1 год")
+        self.assertEqual(format_age_ru(3), "3 года")
+        self.assertEqual(format_age_ru(5), "5 лет")
+        self.assertEqual(format_age_ru(12), "12 лет")
+        self.assertEqual(format_age_ru(21), "21 год")
+
+    def test_money_formatting(self):
+        self.assertEqual(format_money(12000), "12 000")
+        self.assertEqual(format_money(1250.5), "1 250.50")
+        self.assertEqual(format_money(None), "0")
+
+
+if __name__ == "__main__":
+    unittest.main()
