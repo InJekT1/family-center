@@ -411,6 +411,64 @@ class RouteAuthorizationTests(unittest.TestCase):
 
 
 
+
+    def test_transaction_rejects_non_finite_amount(self):
+        response = self.client.post(
+            "/transaction/add",
+            data={"t_type": "expense", "category": "Food",
+                  "amount": "nan", "comment": "invalid"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.Transaction).filter_by(family_id=self.family_a_id).count(),
+                0,
+            )
+
+    def test_transaction_rejects_unknown_type(self):
+        response = self.client.post(
+            "/transaction/add",
+            data={"t_type": "transfer", "category": "Food",
+                  "amount": "100", "comment": "invalid"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.Transaction).filter_by(family_id=self.family_a_id).count(),
+                0,
+            )
+
+    def test_mandatory_payment_cannot_be_charged_twice_in_one_month(self):
+        with self.TestSessionLocal() as db:
+            payment = models.MandatoryPayment(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Internet", default_amount=1000,
+                is_paid_this_month=True, remember_amount=True,
+            )
+            db.add(payment)
+            db.commit()
+            payment_id = payment.id
+
+        response = self.client.post(
+            f"/mandatory/pay/{payment_id}",
+            data={"actual_amount": "1200"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.Transaction).filter_by(
+                    family_id=self.family_a_id,
+                    category="Обязательный платеж",
+                    comment="Internet",
+                ).count(),
+                0,
+            )
+            payment = db.query(models.MandatoryPayment).filter_by(id=payment_id).one()
+            self.assertEqual(payment.default_amount, 1000)
+
     def test_direct_chat_cannot_be_created_with_user_from_another_family(self):
         response = self.client.post(
             "/chat/room/create",
