@@ -1399,8 +1399,12 @@ def toggle_task_item(item_id: int, request: Request, db: Session = Depends(datab
 @app.post("/bday/add")
 def add_bday(request: Request, person_name: str = Form(...), birth_date: str = Form(...), gift_ideas: str = Form(""), is_shared: str = Form(None), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user:
-        db.add(models.Birthday(family_id=user.family_id, owner_id=user.id, person_name=person_name, birth_date=birth_date, gift_ideas=gift_ideas, is_shared=(is_shared == "on")))
+    if user and person_name.strip():
+        try:
+            datetime.strptime(birth_date, "%Y-%m-%d")
+        except (TypeError, ValueError):
+            return RedirectResponse(url="/?tab=tasks", status_code=303)
+        db.add(models.Birthday(family_id=user.family_id, owner_id=user.id, person_name=person_name.strip(), birth_date=birth_date, gift_ideas=gift_ideas, is_shared=(is_shared == "on")))
         db.commit()
     return RedirectResponse(url="/?tab=tasks", status_code=303)
 
