@@ -669,7 +669,7 @@ padding: 12px;
         const productCatalog = [{% if catalog %}{% for p in catalog %}{{ p.name | tojson }},{% endfor %}{% endif %}];
         const allShopItems = {
             {% if shopping_active %}{% for it in shopping_active %}
-            {{ it.id }}: { id: {{ it.id }}, name: {{ it.name | tojson }}, store: {{ it.store_name | tojson }}, price: {{ it.max_price | tojson }}, url: {{ (it.product_url or '') | tojson }} },
+            {{ it.id }}: { id: {{ it.id }}, name: {{ it.name | tojson }}, store: {{ it.store_name | tojson }}, price: {{ it.max_price | tojson }}, actualPrice: {{ it.actual_price | tojson }}, url: {{ (it.product_url or '') | tojson }} },
             {% endfor %}{% endif %}
         };
         const allRecipes = {
@@ -1476,10 +1476,24 @@ padding: 12px;
             openSheet('sheet-edit-mandatory');
         }
 
+        function getSelectedShoppingIds() {
+            return Array.from(document.querySelectorAll('.shop-item-cb:checked')).map(el => el.value);
+        }
+        function submitSelectedShoppingDelete() {
+            const ids = getSelectedShoppingIds();
+            if (!ids.length) { alert('Сначала отметьте товары для удаления.'); return; }
+            if (!confirm('Удалить выбранные товары из списка?')) return;
+            document.getElementById('shopping-delete-ids').value = ids.join(',');
+            document.getElementById('shopping-bulk-delete').submit();
+        }
+
         function openCloseReceiptModal() {
+            const ids = getSelectedShoppingIds();
+            if (!ids.length) { alert('Отметьте товары, которые хотите включить в чек.'); return; }
+            document.getElementById('cr-selected-item-ids').value = ids.join(',');
             let sumKnown = 0;
-            Object.values(allShopItems).forEach(it => { if (it.actualPrice > 0) sumKnown += it.actualPrice; });
-            if (sumKnown > 0) document.getElementById('cr-total-input').value = sumKnown;
+            ids.forEach(id => { const it = allShopItems[id]; if (it && it.actualPrice > 0) sumKnown += it.actualPrice; });
+            document.getElementById('cr-total-input').value = sumKnown > 0 ? sumKnown : '';
             openSheet('sheet-close-receipt');
         }
         function switchRecipeSubTab(mode) {
