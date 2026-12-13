@@ -1403,9 +1403,15 @@ async def api_send_chat_message(request: Request, room_id: int = Form(...), text
         return {"status": "ok", "message": payload, "ai_message": {
             "id": ai_msg.id, "sender_id": 0, "sender": "Помощник", "text": ai_msg.text, "time": ai_dt.strftime("%H:%M")
         }}
-    await realtime.manager.broadcast_to_family(user.family_id, payload)
-    if push_service:
-        push_service.send_push_to_family(user.family_id, user.id, f"💬 {user.display_name}", msg.text[:90], f"/?tab=chat&room_id={room_id}", db)
+    if rm.chat_type in ("direct", "group"):
+        member_ids = {int(x) for x in (rm.member_ids or "").split(",") if x.strip().isdigit()}
+        member_ids.add(user.id)
+        await realtime.manager.broadcast_to_users(user.family_id, member_ids, payload)
+        # Family-wide push would disclose private-room activity; keep direct/group messages in-app.
+    else:
+        await realtime.manager.broadcast_to_family(user.family_id, payload)
+        if push_service:
+            push_service.send_push_to_family(user.family_id, user.id, f"💬 {user.display_name}", msg.text[:90], f"/?tab=chat&room_id={room_id}", db)
     return {"status": "ok", "message": payload}
 
 @app.post("/api/chat/edit/{msg_id}")
