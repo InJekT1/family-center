@@ -140,8 +140,14 @@ def get_available_stories(known_words: set):
 
 def parse_and_import_words(raw_text: str, level: str, block_num: int, db: Session) -> int:
     """Импортирует слова формата: 'слово | [en] | [ru] | перевод' или просто 'слово - перевод'"""
+    if level not in LEVEL_ORDER or not isinstance(block_num, int) or not 1 <= block_num <= 100:
+        return 0
+    if not isinstance(raw_text, str) or len(raw_text) > 100000:
+        return 0
     added = 0
     for line in raw_text.splitlines():
+        if added >= 500:
+            break
         line = line.strip()
         if not line:
             continue
@@ -161,12 +167,16 @@ def parse_and_import_words(raw_text: str, level: str, block_num: int, db: Sessio
         else:
             continue
 
-        if w and trans:
+        w, en_tr, ru_tr, trans = (
+            str(value).strip() for value in (w, en_tr, ru_tr, trans)
+        )
+        if w and trans and len(w) <= 100 and len(trans) <= 300:
             exists = db.query(models.EnglishWord).filter(models.EnglishWord.word.ilike(w)).first()
             if not exists:
                 db.add(models.EnglishWord(
                     level=level, block_num=block_num, word=w,
-                    transcription=en_tr, ru_transcription=ru_tr, translation=trans
+                    transcription=en_tr[:100], ru_transcription=ru_tr[:100],
+                    translation=trans
                 ))
                 added += 1
     db.commit()
