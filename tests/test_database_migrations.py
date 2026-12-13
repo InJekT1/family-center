@@ -29,8 +29,8 @@ class DatabaseMigrationSafetyTests(unittest.TestCase):
                 first = run_backup(test_engine)
                 second = run_backup(test_engine)
                 third = run_backup(test_engine)
-                self.assertTrue(first.is_file())
-                self.assertTrue(second.is_file())
+                # Retention=2 intentionally removes the oldest of three verified backups.
+                self.assertFalse(first.is_file())
                 self.assertTrue(third.is_file())
                 backups = sorted((database_path.parent / "backups").glob("family-*.sqlite3"))
                 self.assertEqual(len(backups), 2)
