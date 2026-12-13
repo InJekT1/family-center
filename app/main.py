@@ -1935,8 +1935,12 @@ def transfer_shopping_fund_rem(
     if user:
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
         bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == target_bank_id, models.PiggyBank.family_id == user.family_id).first()
+        if bank and not can_user_see(bank, user.id):
+            bank = None
         if not bank:
             bank = db.query(models.PiggyBank).filter(models.PiggyBank.family_id == user.family_id, models.PiggyBank.is_main == True).first()
+            if bank and not can_user_see(bank, user.id):
+                bank = None
         if fund_type == "household":
             rem = family.household_fund_budget - family.household_fund_spent
             if rem > 0 and bank:
@@ -2016,6 +2020,8 @@ async def close_month_distribute(request: Request, db: Session = Depends(databas
                     models.PiggyBank.id == bid,
                     models.PiggyBank.family_id == user.family_id
                 ).first() if bid > 0 else None
+                if bank and not can_user_see(bank, user.id):
+                    bank = None
                 if bank:
                     bank.current_amount += rem
                     if key == "food":
