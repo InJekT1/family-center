@@ -1318,5 +1318,42 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertIsNone(msg_b.deleted_at)
 
 
+    def test_quick_status_reaches_only_members_who_allow_statuses(self):
+        class RealtimeRecorder:
+            def __init__(self):
+                self.calls = []
+
+            async def broadcast_to_users(self, family_id, user_ids, payload):
+                self.calls.append((family_id, set(user_ids), payload))
+
+        class PushRecorder:
+            def __init__(self):
+                self.calls = []
+
+            def send_push_to_users(self, user_ids, title, body, url, db):
+                self.calls.append(list(user_ids))
+
+        with self.TestSessionLocal() as db:
+            member = db.query(models.User).filter_by(id=self.user_b_id).one()
+            member.show_statuses = False
+            db.commit()
+
+        original_manager = main_module.realtime.manager
+        original_push = main_module.push_service
+        realtime_recorder = RealtimeRecorder()
+        push_recorder = PushRecorder()
+        main_module.realtime.manager = realtime_recorder
+        main_module.push_service = push_recorder
+        try:
+            self.client.post("/status/send", data={"status_text": "At work"})
+        finally:
+            main_module.realtime.manager = original_manager
+            main_module.push_service = original_push
+
+        self.assertEqual(len(realtime_recorder.calls), 1)
+        self.assertEqual(realtime_recorder.calls[0][1], {self.user_a_id})
+        self.assertEqual(push_recorder.calls, [])
+
+
 if __name__ == "__main__":
     unittest.main()
