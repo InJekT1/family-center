@@ -1881,3 +1881,38 @@ class RouteAuthorizationTests(unittest.TestCase):
         with self.TestSessionLocal() as db:
             snapshot = db.query(models.PeriodCloseSnapshot).filter_by(id=snapshot_id).one()
             self.assertFalse(snapshot.is_active)
+
+
+    def test_registration_password_error_preserves_non_secret_fields(self):
+        response = self.client.post(
+            "/register",
+            data={
+                "display_name": "Анна",
+                "username": "anna_25",
+                "password": "weak",
+                "confirm_password": "weak",
+                "invite_code": "ABC123",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Анна", response.text)
+        self.assertIn("anna_25", response.text)
+        self.assertIn("ABC123", response.text)
+        self.assertNotIn('value="weak"', response.text)
+
+    def test_registration_rejects_mismatched_password_confirmation(self):
+        response = self.client.post(
+            "/register",
+            data={
+                "display_name": "Анна",
+                "username": "anna_26",
+                "password": "StrongPass1!",
+                "confirm_password": "DifferentPass1!",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Пароли не совпадают", response.text)
+        with self.TestSessionLocal() as db:
+            self.assertIsNone(db.query(models.User).filter_by(username="anna_26").one_or_none())
