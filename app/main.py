@@ -897,6 +897,8 @@ def update_profile(
     user = get_current_user(request, db)
     if user:
         allowed_themes = {"light", "tg_dark", "emerald", "royal", "sand", "lavender", "graphite", "peach"}
+        if len(display_name.strip()) > 60:
+            return RedirectResponse(url="/?tab=settings&err=Имя%20не%20должно%20превышать%2060%20символов", status_code=303)
         if birth_date.strip():
             try:
                 datetime.strptime(birth_date, "%Y-%m-%d")
