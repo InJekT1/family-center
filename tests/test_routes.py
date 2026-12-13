@@ -326,6 +326,36 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(db.query(models.Transaction).count(), 0)
 
 
+
+    def test_car_settings_reject_non_finite_fuel_price(self):
+        with self.TestSessionLocal() as db:
+            db.add(models.CarProfile(
+                family_id=self.family_a_id, car_name="Existing car",
+                current_mileage=50000, planned_fuel_price=70.0,
+                fuel_budget_month=12000.0,
+            ))
+            db.commit()
+
+        response = self.client.post(
+            "/car/settings",
+            data={
+                "car_name": "Changed car", "current_mileage": "51000",
+                "last_oil_mileage": "48000", "oil_interval": "7500",
+                "work_days": "15", "work_dist_roundtrip": "75",
+                "weekend_days": "15", "weekend_dist_per_day": "20",
+                "avg_consumption": "10", "planned_fuel_price": "nan",
+                "buffer_percent": "10",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            car = db.query(models.CarProfile).filter_by(family_id=self.family_a_id).one()
+            self.assertEqual(car.car_name, "Existing car")
+            self.assertEqual(car.current_mileage, 50000)
+            self.assertEqual(car.planned_fuel_price, 70.0)
+            self.assertEqual(car.fuel_budget_month, 12000.0)
+
     def test_car_maintenance_rejects_unknown_action_without_writing(self):
         with self.TestSessionLocal() as db:
             db.add(models.CarProfile(
