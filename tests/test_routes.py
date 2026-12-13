@@ -1528,7 +1528,9 @@ class RouteAuthorizationTests(unittest.TestCase):
                   "password": "StrongPass1!"},
             follow_redirects=False,
         )
-        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("bad user!", response.text)
+        self.assertIn("New User", response.text)
         with self.TestSessionLocal() as db:
             self.assertIsNone(db.query(models.User).filter_by(username="bad user!").one_or_none())
 
