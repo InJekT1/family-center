@@ -4,6 +4,7 @@ import json
 import secrets
 import hmac
 import hashlib
+import math
 from urllib.parse import quote
 from datetime import datetime, date, timedelta
 from fastapi import FastAPI, Depends, Request, Form, UploadFile, File, WebSocket, WebSocketDisconnect
@@ -1758,8 +1759,8 @@ def add_car_fuel(request: Request, price_per_liter: float = Form(...), amount: f
     if not user:
         return RedirectResponse(url="/", status_code=303)
     car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
-    if user and car and amount > 0:
-        liters = round(amount / price_per_liter, 2) if price_per_liter > 0 else 0.0
+    if user and car and math.isfinite(amount) and math.isfinite(price_per_liter) and amount > 0 and price_per_liter > 0 and new_mileage >= 0:
+        liters = round(amount / price_per_liter, 2)
         car.fuel_spent_month += amount
         car.maintenance_fund = max(car.maintenance_fund - amount, 0.0) # Списываем из общего фонда Авто
         if new_mileage > car.current_mileage:
@@ -1790,7 +1791,8 @@ async def add_car_maintenance(request: Request, action_type: str = Form(...), ti
     if not user:
         return RedirectResponse(url="/", status_code=303)
     car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
-    if user and car:
+    allowed_actions = {"deposit", "parts", "oil_change"}
+    if user and car and action_type in allowed_actions and math.isfinite(amount) and amount >= 0 and new_mileage >= 0 and title.strip():
         if new_mileage > car.current_mileage:
             car.current_mileage = new_mileage
             car.last_mileage_check = realtime.now_msk()
@@ -2159,7 +2161,7 @@ def set_dated_mealplan(
 @app.post("/health/treatment/add")
 def add_treatment_course(request: Request, patient_name: str = Form(...), medicine_name: str = Form(...), dosage: str = Form(...), interval_hours: float = Form(6.0), last_temp: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user and medicine_name.strip():
+    if user and patient_name.strip() and medicine_name.strip() and dosage.strip() and math.isfinite(interval_hours) and 0 < interval_hours <= 720:
         next_dt = realtime.now_msk() + timedelta(hours=interval_hours)
         db.add(models.ActiveTreatmentCourse(
             family_id=user.family_id, patient_name=patient_name, medicine_name=medicine_name.strip(),
