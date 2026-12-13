@@ -11,10 +11,15 @@
                 </a>
             </div>
             {% if not is_editing_archive %}
+            {% if active_period_close %}
+            <form action="/budget/reopen_period" method="post" style="display:inline;" onsubmit="return confirm('Отменить закрытие и восстановить предыдущий период, остатки фондов и архив операций?');">
+                <button type="submit" class="small" style="background: rgba(255,255,255,0.22); height: 32px; font-size: 11px;">↩ Вернуть предыдущий период</button>
+            </form>
+            {% else %}
             <button type="button" class="small" style="background: rgba(255,255,255,0.22); height: 32px; font-size: 11px;" onclick="openSheet('sheet-close-month')">Закрыть период 🗂</button>
+            {% endif %}
             {% else %}
             <a href="/?tab=budget" style="text-decoration: none;"><button type="button" class="small" style="background: #fff; color: #b45309; height: 32px; font-size: 11px;">К текущему ↩</button></a>
-            {% endif %}
         </div>
 
         <div style="font-size: 12px; opacity: 0.85;">
