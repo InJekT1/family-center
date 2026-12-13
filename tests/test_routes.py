@@ -380,6 +380,40 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(db.query(models.ActiveTreatmentCourse).count(), 0)
 
 
+
+    def test_direct_chat_cannot_be_created_with_user_from_another_family(self):
+        response = self.client.post(
+            "/chat/room/create",
+            data={"chat_type": "direct", "target_user_id": str(self.user_foreign_id)},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.ChatRoom).filter(
+                    models.ChatRoom.family_id == self.family_a_id,
+                    models.ChatRoom.chat_type == "direct",
+                ).count(),
+                0,
+            )
+
+    def test_direct_chat_can_be_created_with_user_from_same_family(self):
+        response = self.client.post(
+            "/chat/room/create",
+            data={"chat_type": "direct", "target_user_id": str(self.user_b_id)},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            room = db.query(models.ChatRoom).filter(
+                models.ChatRoom.family_id == self.family_a_id,
+                models.ChatRoom.chat_type == "direct",
+            ).one()
+            self.assertEqual(
+                set(room.member_ids.split(",")),
+                {str(self.user_a_id), str(self.user_b_id)},
+            )
+
     def test_weekly_mealplan_rejects_recipe_from_another_family(self):
         with self.TestSessionLocal() as db:
             recipe = models.Recipe(
