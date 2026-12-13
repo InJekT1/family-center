@@ -296,6 +296,35 @@ class RouteAuthorizationTests(unittest.TestCase):
         with self.TestSessionLocal() as db:
             self.assertEqual(db.query(models.CheckupHistory).count(), 0)
 
+    def test_user_cannot_pay_mandatory_payment_from_another_family(self):
+        with self.TestSessionLocal() as db:
+            payment = models.MandatoryPayment(
+                family_id=self.family_b_id,
+                owner_id=self.user_foreign_id,
+                title="Foreign family bill",
+                default_amount=125.0,
+                remember_amount=True,
+                is_paid_this_month=False,
+                is_shared=True,
+            )
+            db.add(payment)
+            db.commit()
+            payment_id = payment.id
+
+        response = self.client.post(
+            f"/mandatory/pay/{payment_id}",
+            data={"actual_amount": "125"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            payment = db.query(models.MandatoryPayment).filter(
+                models.MandatoryPayment.id == payment_id
+            ).one()
+            self.assertFalse(payment.is_paid_this_month)
+            self.assertEqual(payment.default_amount, 125.0)
+            self.assertEqual(db.query(models.Transaction).count(), 0)
+
 
 if __name__ == "__main__":
     unittest.main()
