@@ -1040,6 +1040,42 @@ padding: 12px;
         let ctxTargetMsgId = 0;
         let longPressTimer = null;
 
+        let msgSwipeStartX = 0;
+        let msgSwipeStartY = 0;
+        function startMsgSwipe(e, el) {
+            msgSwipeStartX = e.touches[0].clientX;
+            msgSwipeStartY = e.touches[0].clientY;
+            el.dataset.swipeStart = '1';
+        }
+        function moveMsgSwipe(e, el) {
+            if (!el.dataset.swipeStart) return;
+            const dx = e.touches[0].clientX - msgSwipeStartX;
+            const dy = e.touches[0].clientY - msgSwipeStartY;
+            if (Math.abs(dx) > 10 || Math.abs(dy) > 10) cancelMsgLongPress();
+            if (dx < -25 && Math.abs(dx) > Math.abs(dy)) {
+                el.style.transform = 'translateX(-70px)';
+                if (!el.querySelector('.msg-swipe-delete')) {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'msg-swipe-delete';
+                    btn.textContent = 'Удалить';
+                    btn.onclick = (ev) => {
+                        ev.stopPropagation();
+                        const rowId = el.id.replace('msg-row-', '');
+                        const voice = Boolean(el.querySelector('audio'));
+                        const mine = el.classList.contains('msg-out');
+                        openMsgContext(null, Number(rowId), mine, voice);
+                    };
+                    el.appendChild(btn);
+                }
+            }
+        }
+        function endMsgSwipe(e, el, msgId, isMe, isVoice) {
+            delete el.dataset.swipeStart;
+            const dx = e.changedTouches[0].clientX - msgSwipeStartX;
+            if (dx >= -25) el.style.transform = '';
+        }
+
         function startMsgLongPress(e, msgId, isMe, isVoice) {
             longPressTimer = setTimeout(() => openMsgContext(e, msgId, isMe, isVoice), 500);
         }
