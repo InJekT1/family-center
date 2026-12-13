@@ -437,7 +437,9 @@ def home(
     all_reminders_for_push = []
 
     for tl in visible_lists:
-        items = [i for i in db.query(models.TaskItem).filter(models.TaskItem.list_id == tl.id).all() if can_user_see(i, user.id)]
+        items = [i for i in db.query(models.TaskItem).filter(
+            models.TaskItem.list_id == tl.id, models.TaskItem.is_archived == False
+        ).all() if can_user_see(i, user.id)]
         try:
             rems = json.loads(tl.reminders_json or "[]")
         except Exception:
@@ -2335,11 +2337,13 @@ async def complete_tasks_batch(request: Request, db: Session = Depends(database.
 
         undone_left = 0
         for it in items:
-            if it.id in done_ids:
+            if it.id in done_ids or it.is_done:
                 it.is_done = True
                 it.is_archived = True
-                it.completed_at = now_dt
-                it.completed_by = user.display_name
+                if not it.completed_at:
+                    it.completed_at = now_dt
+                if not it.completed_by:
+                    it.completed_by = user.display_name
             elif not it.is_done:
                 if action == "delete":
                     db.delete(it)
