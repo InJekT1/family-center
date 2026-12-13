@@ -865,8 +865,8 @@ def update_notifications(
             duration_minutes = min(max(mute_hours, 0), 24) * 60 + min(max(mute_extra_minutes, 0), 59)
             if duration_minutes > 0:
                 user.mute_until = now_dt + timedelta(minutes=duration_minutes)
-        elif mute_time and ":" in mute_time:
-            hh, mm = [int(x) for x in mute_time.split(":")[:2]]
+        elif re.fullmatch(r"(?:[01]\\d|2[0-3]):[0-5]\\d", mute_time or ""):
+            hh, mm = [int(x) for x in mute_time.split(":")]
             target_dt = now_dt.replace(hour=hh, minute=mm, second=0, microsecond=0)
             if target_dt <= now_dt:
                 target_dt += timedelta(days=1)
