@@ -1629,8 +1629,8 @@ def delete_chat_room(room_id: int, request: Request, db: Session = Depends(datab
 @app.post("/api/chat/send")
 async def api_send_chat_message(request: Request, room_id: int = Form(...), text: str = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if not user or not text.strip():
-        return {"status": "error"}
+    if not user or not text.strip() or len(text) > 10000:
+        return {"status": "error", "message": "Сообщение пустое или слишком длинное"}
     rm = db.query(models.ChatRoom).filter(
         models.ChatRoom.id == room_id,
         models.ChatRoom.family_id == user.family_id
@@ -1687,7 +1687,7 @@ async def api_edit_chat_message(msg_id: int, request: Request, text: str = Form(
     if not user:
         return RedirectResponse(url="/", status_code=303)
     msg = db.query(models.ChatMessage).filter(models.ChatMessage.id == msg_id, models.ChatMessage.sender_id == user.id, models.ChatMessage.family_id == user.family_id).first()
-    if msg and text.strip():
+    if msg and text.strip() and len(text) <= 10000:
         room_check = db.query(models.ChatRoom).filter(models.ChatRoom.id == msg.room_id, models.ChatRoom.family_id == user.family_id).first()
         if not room_check or (room_check.chat_type == "assistant" and room_check.owner_id != user.id):
             return {"status": "error"}
@@ -1780,7 +1780,7 @@ def get_private_voice(filename: str, request: Request, db: Session = Depends(dat
 @app.post("/api/chat/voice")
 async def api_send_chat_voice(request: Request, room_id: int = Form(...), duration: int = Form(0), waveform: str = Form("[]"), audio: UploadFile = File(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user and audio:
+    if user and audio and 0 <= duration <= 600 and len(waveform) <= 5000:
         rm = db.query(models.ChatRoom).filter(
             models.ChatRoom.id == room_id,
             models.ChatRoom.family_id == user.family_id
