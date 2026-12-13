@@ -7,7 +7,7 @@ import hashlib
 from urllib.parse import quote
 from datetime import datetime, date, timedelta
 from fastapi import FastAPI, Depends, Request, Form, UploadFile, File, WebSocket, WebSocketDisconnect
-from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse, Response, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
@@ -22,9 +22,9 @@ except Exception:
 models.Base.metadata.create_all(bind=database.engine)
 realtime.run_auto_migrations()
 
-os.makedirs("static/voice", exist_ok=True)
+VOICE_UPLOAD_DIR = os.getenv("VOICE_UPLOAD_DIR", "/data/voice" if os.path.isdir("/data") else "uploads/voice")
+os.makedirs(VOICE_UPLOAD_DIR, exist_ok=True)
 
-app = FastAPI(title="Семейный Центр")
 app = FastAPI(title="Семейный Центр")
 
 @app.get("/static/manifest.json")
@@ -1565,6 +1565,36 @@ async def api_delete_chat_message(msg_id: int, request: Request, scope: str = Fo
             await realtime.manager.broadcast_to_family(user.family_id, payload)
         return {"status": "ok"}
     return {"status": "error"}
+@app.get("/media/voice/{filename}")
+def get_private_voice(filename: str, request: Request, db: Session = Depends(database.get_db)):
+    user = get_current_user(request, db)
+    if not user or not re.fullmatch(r"voice_\d+_[a-f0-9]{12}\.(webm|mp4)", filename):
+        return Response(status_code=404)
+    if not filename.startswith(f"voice_{user.family_id}_"):
+        return Response(status_code=404)
+    audio_url = f"/media/voice/{filename}"
+    msg = db.query(models.ChatMessage).filter(
+        models.ChatMessage.family_id == user.family_id,
+        models.ChatMessage.audio_path == audio_url
+    ).first()
+    if not msg:
+        return Response(status_code=404)
+    room = db.query(models.ChatRoom).filter(
+        models.ChatRoom.id == msg.room_id,
+        models.ChatRoom.family_id == user.family_id
+    ).first()
+    if not room or (room.chat_type == "assistant" and room.owner_id != user.id):
+        return Response(status_code=404)
+    if room.chat_type in ("direct", "group") and room.member_ids:
+        members = {int(x) for x in room.member_ids.split(",") if x.strip().isdigit()}
+        if user.id not in members:
+            return Response(status_code=404)
+    path = os.path.join(VOICE_UPLOAD_DIR, filename)
+    if not os.path.isfile(path):
+        return Response(status_code=404)
+    return FileResponse(path, media_type="audio/webm" if filename.endswith(".webm") else "audio/mp4")
+
+
 @app.post("/api/chat/voice")
 async def api_send_chat_voice(request: Request, room_id: int = Form(...), duration: int = Form(0), waveform: str = Form("[]"), audio: UploadFile = File(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
@@ -1579,11 +1609,12 @@ async def api_send_chat_voice(request: Request, room_id: int = Form(...), durati
             member_ids = {int(x) for x in (rm.member_ids or "").split(",") if x.strip().isdigit()}
             if user.id not in member_ids:
                 return {"status": "error", "message": "Нет доступа к этой комнате"}
-        ext = "webm" if "webm" in (audio.content_type or "") else "mp4"
+        content_type = (audio.content_type or "").lower()
+        if not (content_type.startswith("audio/webm") or content_type.startswith("audio/mp4") or content_type.startswith("audio/m4a")):
+            return {"status": "error", "message": "Поддерживаются голосовые файлы WebM или MP4"}
+        ext = "webm" if content_type.startswith("audio/webm") else "mp4"
         fname = f"voice_{user.family_id}_{secrets.token_hex(6)}.{ext}"
-        voice_dir = os.path.join("static", "voice")
-        os.makedirs(voice_dir, exist_ok=True)
-        fpath = os.path.join(voice_dir, fname)
+        fpath = os.path.join(VOICE_UPLOAD_DIR, fname)
         content = await audio.read(15 * 1024 * 1024 + 1)
         if not content or len(content) > 15 * 1024 * 1024:
             return {"status": "error", "message": "Голосовое сообщение должно быть не больше 15 МБ"}
@@ -1593,7 +1624,7 @@ async def api_send_chat_voice(request: Request, room_id: int = Form(...), durati
         msg = models.ChatMessage(
             room_id=room_id, family_id=user.family_id, sender_id=user.id,
             sender_name=user.display_name, text="🎤 Голосовое сообщение",
-            audio_path=f"/static/voice/{fname}", voice_duration=duration,
+            audio_path=f"/media/voice/{fname}", voice_duration=duration,
             voice_waveform=waveform, status="delivered", created_at=now_dt
         )
         db.add(msg)
