@@ -60,6 +60,12 @@ def pwa_sw():
     """
     return Response(content=js_code, media_type="application/javascript")
 
+@app.get("/static/voice/{filename}")
+def deny_public_voice_files(filename: str):
+    # Старые голосовые файлы больше не должны быть доступны напрямую через static.
+    return Response(status_code=404)
+
+
 app.mount("/static", StaticFiles(directory="static"), name="static")
 templates = Jinja2Templates(directory="templates")
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
@@ -1577,7 +1583,7 @@ def get_private_voice(filename: str, request: Request, db: Session = Depends(dat
     audio_url = f"/media/voice/{filename}"
     msg = db.query(models.ChatMessage).filter(
         models.ChatMessage.family_id == user.family_id,
-        models.ChatMessage.audio_path == audio_url
+        models.ChatMessage.audio_path.in_([audio_url, f"/static/voice/{filename}"])
     ).first()
     if not msg:
         return Response(status_code=404)
@@ -1592,6 +1598,9 @@ def get_private_voice(filename: str, request: Request, db: Session = Depends(dat
         if user.id not in members:
             return Response(status_code=404)
     path = os.path.join(VOICE_UPLOAD_DIR, filename)
+    if not os.path.isfile(path):
+        legacy_path = os.path.join("static", "voice", filename)
+        path = legacy_path if os.path.isfile(legacy_path) else path
     if not os.path.isfile(path):
         return Response(status_code=404)
     return FileResponse(path, media_type="audio/webm" if filename.endswith(".webm") else "audio/mp4")
