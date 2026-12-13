@@ -909,21 +909,12 @@ async def delete_transaction(tx_id: int, request: Request, edit_period: str = Fo
 
 @app.post("/budget/close_month")
 def close_month(request: Request, db: Session = Depends(database.get_db)):
+    # Совместимость со старыми открытыми страницами: закрытие теперь всегда
+    # начинается с окна распределения остатков, а не обнуляет их молча.
     user = get_current_user(request, db)
-    if user:
-        family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
-        for t in db.query(models.Transaction).filter(models.Transaction.family_id == user.family_id, models.Transaction.is_archived == False).all():
-            t.is_archived = True
-            if not t.period_label:
-                t.period_label = family.current_period
-        for mp in db.query(models.MandatoryPayment).filter(models.MandatoryPayment.family_id == user.family_id).all():
-            mp.is_paid_this_month = False
-        car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
-        if car:
-            car.fuel_spent_month = 0.0
-        family.current_period = get_current_period_label()
-        db.commit()
-    return RedirectResponse(url="/?tab=budget", status_code=303)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    return RedirectResponse(url="/?tab=budget&close_month=1", status_code=303)
 
 @app.post("/piggy/distribute_custom")
 async def distribute_custom(request: Request, db: Session = Depends(database.get_db)):
