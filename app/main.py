@@ -2105,14 +2105,29 @@ def delete_recipe(recipe_id: int, request: Request, db: Session = Depends(databa
 @app.post("/mealplan/set")
 def set_mealplan_cell(request: Request, day_index: int = Form(...), meal_type: str = Form(...), recipe_id: int = Form(0), custom_title: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user:
-        row = db.query(models.WeeklyMealPlan).filter(models.WeeklyMealPlan.family_id == user.family_id, models.WeeklyMealPlan.day_index == day_index, models.WeeklyMealPlan.meal_type == meal_type).first()
-        if not row:
-            row = models.WeeklyMealPlan(family_id=user.family_id, day_index=day_index, meal_type=meal_type)
-            db.add(row)
-        row.recipe_id = recipe_id if recipe_id > 0 else None
-        row.custom_title = custom_title.strip()
-        db.commit()
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    if day_index not in range(7) or meal_type not in ("breakfast", "lunch", "dinner") or recipe_id < 0:
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
+    recipe = None
+    if recipe_id > 0:
+        recipe = db.query(models.Recipe).filter(
+            models.Recipe.id == recipe_id,
+            models.Recipe.family_id == user.family_id
+        ).first()
+        if not recipe:
+            return RedirectResponse(url="/?tab=shopping", status_code=303)
+    row = db.query(models.WeeklyMealPlan).filter(
+        models.WeeklyMealPlan.family_id == user.family_id,
+        models.WeeklyMealPlan.day_index == day_index,
+        models.WeeklyMealPlan.meal_type == meal_type
+    ).first()
+    if not row:
+        row = models.WeeklyMealPlan(family_id=user.family_id, day_index=day_index, meal_type=meal_type)
+        db.add(row)
+    row.recipe_id = recipe.id if recipe else None
+    row.custom_title = custom_title.strip()
+    db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
 @app.post("/mealplan/date/set")
