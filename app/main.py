@@ -718,6 +718,8 @@ def update_notifications(
     push_enabled: str = Form(None),
     mute_minutes: int = Form(0),
     mute_time: str = Form(""),
+    mute_hours: int = Form(0),
+    mute_extra_minutes: int = Form(0),
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
@@ -725,7 +727,11 @@ def update_notifications(
         user.push_enabled = (push_enabled == "on")
         now_dt = realtime.now_msk()
         if mute_minutes > 0:
-            user.mute_until = now_dt + timedelta(minutes=mute_minutes)
+            user.mute_until = now_dt + timedelta(minutes=min(mute_minutes, 1440))
+        elif mute_hours > 0 or mute_extra_minutes > 0:
+            duration_minutes = min(max(mute_hours, 0), 24) * 60 + min(max(mute_extra_minutes, 0), 59)
+            if duration_minutes > 0:
+                user.mute_until = now_dt + timedelta(minutes=duration_minutes)
         elif mute_time and ":" in mute_time:
             hh, mm = [int(x) for x in mute_time.split(":")[:2]]
             target_dt = now_dt.replace(hour=hh, minute=mm, second=0, microsecond=0)
