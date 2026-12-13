@@ -1655,6 +1655,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         with self.TestSessionLocal() as db:
             user = db.query(models.User).filter_by(id=self.user_a_id).one()
             user.show_english = False
+            db.commit()
         response = self.client.post(
             "/english/import",
             data={"level": "C2", "block_num": "1", "words_text": "intrude - вмешиваться"},
@@ -1665,6 +1666,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(db.query(models.EnglishWord).count(), 0)
             user = db.query(models.User).filter_by(id=self.user_a_id).one()
             user.show_english = True
+            db.commit()
         response = self.client.post(
             "/english/import",
             data={"level": "ROOT", "block_num": "1", "words_text": "intrude - вмешиваться"},
