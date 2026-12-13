@@ -518,11 +518,22 @@ def home(
     # Задачи (активные и архивные)
     all_single_tasks = db.query(models.TaskItem).filter(models.TaskItem.family_id == family.id, models.TaskItem.list_id == None, models.TaskItem.is_archived == False).all()
     single_tasks = [t for t in all_single_tasks if can_access_task(t, user)]
+    archived_task_rows = db.query(models.TaskItem).filter(
+        models.TaskItem.family_id == family.id, models.TaskItem.is_archived == True
+    ).order_by(models.TaskItem.completed_at.desc()).limit(100).all()
+    archived_parent_ids = {t.list_id for t in archived_task_rows if t.list_id is not None}
+    archived_parent_map = {
+        tl.id: tl for tl in db.query(models.TaskList).filter(
+            models.TaskList.family_id == family.id,
+            models.TaskList.id.in_(archived_parent_ids)
+        ).all()
+    } if archived_parent_ids else {}
     archived_tasks = [
-        t for t in db.query(models.TaskItem).filter(
-            models.TaskItem.family_id == family.id, models.TaskItem.is_archived == True
-        ).order_by(models.TaskItem.completed_at.desc()).limit(100).all()
-        if can_access_task_item(t, user, db)
+        t for t in archived_task_rows
+        if (
+            can_access_task(t, user) if t.list_id is None
+            else bool(archived_parent_map.get(t.list_id) and can_access_task(archived_parent_map[t.list_id], user))
+        )
     ]
 
     all_lists = db.query(models.TaskList).filter(models.TaskList.family_id == family.id, models.TaskList.is_archived == False).all()
