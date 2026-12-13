@@ -1676,8 +1676,6 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(db.query(models.EnglishWord).count(), 0)
 
 
-if __name__ == "__main__":
-    unittest.main()
 
     def test_push_subscription_is_reassigned_when_browser_account_changes(self):
         endpoint = "https://push.example.com/subscription/account-switch"
