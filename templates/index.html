@@ -1469,6 +1469,13 @@ padding: 12px;
             document.getElementById('ft-title').innerText = type === 'food' ? '🍏 Фонд «Продукты»' : '🧸 Фонд «Быт / Дети»';
             openSheet('sheet-fund-topup');
         }
+        function openEditMandatory(id, title, amount) {
+            document.getElementById('emp-form').action = '/mandatory/edit/' + id;
+            document.getElementById('emp-title').value = title || '';
+            document.getElementById('emp-amt').value = amount ?? 0;
+            openSheet('sheet-edit-mandatory');
+        }
+
         function openCloseReceiptModal() {
             let sumKnown = 0;
             Object.values(allShopItems).forEach(it => { if (it.actualPrice > 0) sumKnown += it.actualPrice; });
