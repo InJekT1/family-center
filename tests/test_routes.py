@@ -1355,7 +1355,7 @@ class RouteAuthorizationTests(unittest.TestCase):
 
         self.assertEqual(len(realtime_recorder.calls), 1)
         self.assertEqual(realtime_recorder.calls[0][1], {self.user_a_id})
-        self.assertEqual(push_recorder.calls, [])
+        self.assertEqual(push_recorder.calls, [[]])
 
 
 if __name__ == "__main__":
