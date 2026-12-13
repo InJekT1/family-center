@@ -412,6 +412,37 @@ class RouteAuthorizationTests(unittest.TestCase):
 
 
 
+
+    def test_receipt_does_not_delete_unpurchased_selected_items(self):
+        with self.TestSessionLocal() as db:
+            bought = models.ShoppingItem(
+                family_id=self.family_a_id, name="Bought item",
+                is_base_basket=False, is_bought=True, actual_price=100,
+            )
+            not_bought = models.ShoppingItem(
+                family_id=self.family_a_id, name="Not bought item",
+                is_base_basket=False, is_bought=False,
+            )
+            db.add_all([bought, not_bought])
+            db.commit()
+            bought_id, not_bought_id = bought.id, not_bought.id
+
+        response = self.client.post(
+            "/shopping/close_receipt",
+            data={"fund_type": "food", "receipt_total": "100",
+                  "selected_item_ids": f"{bought_id},{not_bought_id}"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            remaining = db.query(models.ShoppingItem).filter_by(
+                id=not_bought_id, family_id=self.family_a_id
+            ).one_or_none()
+            self.assertIsNotNone(remaining)
+            self.assertIsNone(db.query(models.ShoppingItem).filter_by(id=bought_id).one_or_none())
+            receipt = db.query(models.PurchaseReceipt).filter_by(family_id=self.family_a_id).one()
+            self.assertEqual(receipt.total_amount, 100)
+
     def test_transaction_rejects_non_finite_amount(self):
         response = self.client.post(
             "/transaction/add",
