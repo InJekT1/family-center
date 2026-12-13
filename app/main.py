@@ -902,6 +902,7 @@ def home(
     unbought_count = sum(1 for it in shopping_active if not it.is_bought)
     ru_months = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"]
     today_label = f"{today.day} {ru_months[today.month - 1]} {today.year}"
+    salary_cycle_status = get_salary_cycle_status(db, family.id, family.current_period)
 
     return templates.TemplateResponse(
         request=request, name="index.html",
@@ -916,6 +917,7 @@ def home(
                 models.PeriodCloseSnapshot.family_id == family.id,
                 models.PeriodCloseSnapshot.is_active == True
             ).order_by(models.PeriodCloseSnapshot.id.desc()).first(),
+            "salary_cycle_status": salary_cycle_status,
             "today_label": today_label, "now_msk_str": realtime.now_msk().strftime("%Y-%m-%dT%H:%M"), "total_income": total_income if user.show_budget else 0, "total_expense": total_expense if user.show_budget else 0, "free_balance": free_balance if user.show_budget else 0,
             "stores": stores if user.show_shopping else [], "catalog": catalog if user.show_shopping else [], "shopping_active": shopping_active if user.show_shopping else [],
             "shopping_by_store": shopping_by_store if user.show_shopping else {}, "shopping_base": shopping_base if user.show_shopping else [],
