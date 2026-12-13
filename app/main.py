@@ -2778,7 +2778,11 @@ def edit_doctor_visit(
         models.DoctorAppointment.id == visit_id,
         models.DoctorAppointment.family_id == user.family_id
     ).first()
-    if v and specialty.strip() and visit_at:
+    if v and patient_name.strip() and specialty.strip() and visit_at:
+        try:
+            datetime.strptime(visit_at, "%Y-%m-%dT%H:%M")
+        except (TypeError, ValueError):
+            return RedirectResponse(url="/?tab=health", status_code=303)
         v.patient_name = patient_name.strip()
         v.specialty = specialty.strip()
         v.clinic_place = clinic_place.strip()
