@@ -24,13 +24,14 @@
                 {% set done_single = single_tasks | selectattr('is_done', 'equalto', True) | list %}
 
                 {% if active_single %}
-                <div style="margin-bottom: 12px;">
+                <div id="task-scope-0" style="margin-bottom: 12px;">
+                    <div class="row" style="justify-content:flex-end;margin-bottom:6px;">
+                        <button type="button" class="success small" onclick="openTaskCompleteModal(0, 'Отдельные задачи')">Завершить задачи</button>
+                    </div>
                     <div style="font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 6px;">📌 Отдельные задачи и тайминг:</div>
                     {% for it in active_single %}
                     <div class="row" style="padding: 6px 0; border-bottom: 1px solid var(--border);">
-                        <form action="/taskitem/toggle/{{ it.id }}" method="post" style="margin: 0;">
-                            <button type="submit" class="secondary small" style="width: 32px; height: 32px; padding: 0;">○</button>
-                        </form>
+                        <input type="checkbox" class="task-batch-cb" data-list-id="0" value="{{ it.id }}" aria-label="Выбрать задачу {{ it.title | e }}" onchange="this.closest('.row').classList.toggle('row-checked', this.checked)" style="width:22px;height:22px;flex-shrink:0;">
                         <div style="flex: 1; font-size: 14px; font-weight: 600;">
                             {% if it.time_slot %}<span style="background: rgba(37,99,235,0.14); color: var(--primary); padding: 2px 6px; border-radius: 6px; font-size: 12px; margin-right: 4px;">{{ it.time_slot }}</span>{% endif %}
                             {{ it.title }} {% if not it.is_shared %}<small title="Личная">🔒</small>{% endif %}
@@ -46,7 +47,7 @@
                 {% set active_sub = entry['items'] | selectattr('is_done', 'equalto', False) | list %}
                 {% set done_sub = entry['items'] | selectattr('is_done', 'equalto', True) | list %}
 
-                <div style="border: 1.5px solid var(--border); border-radius: 16px; padding: 12px; margin-bottom: 12px;">
+                <div id="task-scope-{{ tl.id }}" style="border: 1.5px solid var(--border); border-radius: 16px; padding: 12px; margin-bottom: 12px;">
                     <div class="row" style="margin-bottom: 8px;">
                         <div>
                             <div style="font-weight: 700; font-size: 16px;">{{ tl.title }} {% if not tl.is_shared %}<small>🔒</small>{% endif %}</div>
@@ -59,9 +60,7 @@
 
                     {% for it in active_sub %}
                     <div class="row" style="padding: 6px 0; border-bottom: 1px solid var(--border);">
-                        <form action="/taskitem/toggle/{{ it.id }}" method="post" style="margin: 0;">
-                            <button type="submit" class="secondary small" style="width: 32px; height: 32px; padding: 0;">○</button>
-                        </form>
+                        <input type="checkbox" class="task-batch-cb" data-list-id="{{ tl.id }}" value="{{ it.id }}" aria-label="Выбрать задачу {{ it.title | e }}" onchange="this.closest('.row').classList.toggle('row-checked', this.checked)" style="width:22px;height:22px;flex-shrink:0;">
                         <div style="flex: 1; font-size: 14px;">
                             {% if it.time_slot %}<span style="background: rgba(37,99,235,0.14); color: var(--primary); padding: 2px 6px; border-radius: 6px; font-size: 12px; margin-right: 4px; font-weight: 700;">{{ it.time_slot }}</span>{% endif %}
                             {{ it.title }}
@@ -70,6 +69,9 @@
                     </div>
                     {% endfor %}
 
+                    <div class="row" style="justify-content:flex-end;margin:8px 0;">
+                        <button type="button" class="success small" onclick="openTaskCompleteModal({{ tl.id }}, {{ tl.title | tojson }})">Завершить задачи</button>
+                    </div>
                     <form action="/taskitem/add/{{ tl.id }}" method="post" class="row" style="margin-top: 8px; margin-bottom: 0; gap: 4px;">
                         <input type="time" name="time_slot" style="width: 92px; height: 38px; font-size: 12px; margin: 0; padding: 0 6px;">
                         <input type="text" name="title" placeholder="+ Пункт..." style="height: 38px; font-size: 13px; margin: 0;" required>
