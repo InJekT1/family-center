@@ -1105,6 +1105,7 @@ def update_profile(
             configured_days = [
                 int(member.salary_day) for member in db.query(models.User).filter(
                     models.User.family_id == family.id,
+                    models.User.id != user.id,
                     models.User.salary_day != None
                 ).all()
             ]
