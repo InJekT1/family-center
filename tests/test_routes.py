@@ -1468,5 +1468,32 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(db.query(models.PushSubscription).count(), 0)
 
 
+    def test_stopped_treatment_course_cannot_record_another_dose(self):
+        from datetime import datetime
+
+        previous_next_dose = datetime(2026, 12, 14, 8, 0)
+        with self.TestSessionLocal() as db:
+            course = models.ActiveTreatmentCourse(
+                family_id=self.family_a_id, patient_name="Patient",
+                medicine_name="Medicine", dosage="1 tablet",
+                interval_hours=8, next_dose_at=previous_next_dose,
+                is_active=False,
+            )
+            db.add(course)
+            db.commit()
+            course_id = course.id
+
+        response = self.client.post(
+            f"/health/treatment/dose/{course_id}",
+            data={"temp": "36.6"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            course = db.query(models.ActiveTreatmentCourse).filter_by(id=course_id).one()
+            self.assertEqual(course.next_dose_at, previous_next_dose)
+            self.assertEqual(course.last_temp, "")
+
+
 if __name__ == "__main__":
     unittest.main()
