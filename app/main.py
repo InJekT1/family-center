@@ -162,6 +162,26 @@ def can_access_chat_room(room, user) -> bool:
     return room.chat_type == "group"
 
 
+def chat_room_recipient_ids(room, user, db: Session) -> set[int]:
+    if room.chat_type == "assistant":
+        candidate_ids = {room.owner_id}
+    elif room.chat_type in ("direct", "group") and room.member_ids:
+        candidate_ids = {
+            int(x) for x in room.member_ids.split(",") if x.strip().isdigit()
+        }
+    elif room.chat_type == "group":
+        candidate_ids = None
+    else:
+        candidate_ids = {user.id}
+    query = db.query(models.User.id).filter(
+        models.User.family_id == user.family_id,
+        models.User.show_chat == True
+    )
+    if candidate_ids is not None:
+        query = query.filter(models.User.id.in_(candidate_ids))
+    return {uid for (uid,) in query.all()}
+
+
 def format_money(value):
     try:
         val = float(value or 0)
@@ -1702,15 +1722,11 @@ async def api_send_chat_message(request: Request, room_id: int = Form(...), text
         return {"status": "ok", "message": payload, "ai_message": {
             "id": ai_msg.id, "sender_id": 0, "sender": "Помощник", "text": ai_msg.text, "time": ai_dt.strftime("%H:%M")
         }}
-    if rm.chat_type == "direct" or (rm.chat_type == "group" and rm.member_ids):
-        member_ids = {int(x) for x in (rm.member_ids or "").split(",") if x.strip().isdigit()}
-        member_ids.add(user.id)
-        await realtime.manager.broadcast_to_users(user.family_id, member_ids, payload)
-        # Family-wide push would disclose private-room activity; keep direct/group messages in-app.
-    else:
-        await realtime.manager.broadcast_to_family(user.family_id, payload)
-        if push_service:
-            push_service.send_push_to_family(user.family_id, user.id, f"💬 {user.display_name}", msg.text[:90], f"/?tab=chat&room_id={room_id}", db)
+    recipient_ids = chat_room_recipient_ids(rm, user, db)
+    await realtime.manager.broadcast_to_users(user.family_id, recipient_ids, payload)
+    if rm.chat_type == "group" and not rm.member_ids and push_service:
+        push_targets = [uid for uid in recipient_ids if uid != user.id]
+        push_service.send_push_to_users(push_targets, f"💬 {user.display_name}", msg.text[:90], f"/?tab=chat&room_id={room_id}", db)
     return {"status": "ok", "message": payload}
 
 @app.post("/api/chat/edit/{msg_id}")
@@ -1735,14 +1751,9 @@ async def api_edit_chat_message(msg_id: int, request: Request, text: str = Form(
             models.ChatRoom.family_id == user.family_id
         ).first()
         payload = {"type": "edit_message", "id": msg.id, "room_id": msg.room_id, "text": msg.text}
-        if room and (room.chat_type == "direct" or (room.chat_type == "group" and room.member_ids)):
-            member_ids = {int(x) for x in (room.member_ids or "").split(",") if x.strip().isdigit()}
-            member_ids.add(user.id)
-            await realtime.manager.broadcast_to_users(user.family_id, member_ids, payload)
-        elif room and room.chat_type == "assistant":
-            await realtime.manager.broadcast_to_users(user.family_id, {user.id}, payload)
-        else:
-            await realtime.manager.broadcast_to_family(user.family_id, payload)
+        if room:
+            recipient_ids = chat_room_recipient_ids(room, user, db)
+            await realtime.manager.broadcast_to_users(user.family_id, recipient_ids, payload)
         return {"status": "ok"}
     return {"status": "error"}
 
@@ -1856,17 +1867,12 @@ async def api_send_chat_voice(request: Request, room_id: int = Form(...), durati
             "waveform": waveform, "time": now_dt.strftime("%H:%M"),
             "status": "delivered", "preview": "🎤 Голосовое сообщение"
         }
-        if rm.chat_type == "direct" or (rm.chat_type == "group" and rm.member_ids):
-            member_ids = {int(x) for x in (rm.member_ids or "").split(",") if x.strip().isdigit()}
-            member_ids.add(user.id)
-            await realtime.manager.broadcast_to_users(user.family_id, member_ids, payload)
-        elif rm.chat_type == "assistant":
-            await realtime.manager.broadcast_to_users(user.family_id, {user.id}, payload)
-        else:
-            await realtime.manager.broadcast_to_family(user.family_id, payload)
-            if push_service:
-                # One notification per voice message; avoid duplicate generic + voice pushes.
-                push_service.send_push_to_family(user.family_id, user.id, f"🎤 {user.display_name}", f"Голосовое сообщение ({duration} сек.)", f"/?tab=chat&room_id={room_id}", db)
+        recipient_ids = chat_room_recipient_ids(rm, user, db)
+        await realtime.manager.broadcast_to_users(user.family_id, recipient_ids, payload)
+        if rm.chat_type == "group" and not rm.member_ids and push_service:
+            # One notification per voice message; avoid duplicate generic + voice pushes.
+            push_targets = [uid for uid in recipient_ids if uid != user.id]
+            push_service.send_push_to_users(push_targets, f"🎤 {user.display_name}", f"Голосовое сообщение ({duration} сек.)", f"/?tab=chat&room_id={room_id}", db)
         return {"status": "ok", "message": payload}
     return {"status": "error"}
 
