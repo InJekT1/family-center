@@ -1424,7 +1424,17 @@ async def api_edit_chat_message(msg_id: int, request: Request, text: str = Form(
         msg.text = text.strip()
         msg.edited_at = realtime.now_msk()
         db.commit()
-        await realtime.manager.broadcast_to_family(user.family_id, {"type": "edit_message", "id": msg.id, "room_id": msg.room_id, "text": msg.text})
+        room = db.query(models.ChatRoom).filter(
+            models.ChatRoom.id == msg.room_id,
+            models.ChatRoom.family_id == user.family_id
+        ).first()
+        payload = {"type": "edit_message", "id": msg.id, "room_id": msg.room_id, "text": msg.text}
+        if room and room.chat_type in ("direct", "group"):
+            member_ids = {int(x) for x in (room.member_ids or "").split(",") if x.strip().isdigit()}
+            member_ids.add(user.id)
+            await realtime.manager.broadcast_to_users(user.family_id, member_ids, payload)
+        else:
+            await realtime.manager.broadcast_to_family(user.family_id, payload)
         return {"status": "ok"}
     return {"status": "error"}
 
@@ -1440,7 +1450,17 @@ async def api_delete_chat_message(msg_id: int, request: Request, scope: str = Fo
         else:
             msg.deleted_for_user_id = user.id
         db.commit()
-        await realtime.manager.broadcast_to_family(user.family_id, {"type": "delete_message", "id": msg.id, "room_id": msg.room_id, "scope": scope, "user_id": user.id})
+        room = db.query(models.ChatRoom).filter(
+            models.ChatRoom.id == msg.room_id,
+            models.ChatRoom.family_id == user.family_id
+        ).first()
+        payload = {"type": "delete_message", "id": msg.id, "room_id": msg.room_id, "scope": scope, "user_id": user.id}
+        if room and room.chat_type in ("direct", "group"):
+            member_ids = {int(x) for x in (room.member_ids or "").split(",") if x.strip().isdigit()}
+            member_ids.add(user.id)
+            await realtime.manager.broadcast_to_users(user.family_id, member_ids, payload)
+        else:
+            await realtime.manager.broadcast_to_family(user.family_id, payload)
         return {"status": "ok"}
     return {"status": "error"}
 @app.post("/api/chat/voice")
