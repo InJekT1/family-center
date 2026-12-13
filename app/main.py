@@ -550,7 +550,7 @@ def home(
             "transactions": transactions, "member_contributions": member_contributions,
             "last_tx": last_tx, "budget_archive": budget_archive,
             "active_period_label": active_period_label, "is_editing_archive": is_editing_archive,
-            "today_label": today_label, "total_income": total_income, "total_expense": total_expense, "free_balance": free_balance,
+            "today_label": today_label, "now_msk_str": realtime.now_msk().strftime("%Y-%m-%dT%H:%M"), "total_income": total_income, "total_expense": total_expense, "free_balance": free_balance,
             "stores": stores, "catalog": catalog, "shopping_active": shopping_active,
             "shopping_by_store": shopping_by_store, "shopping_base": shopping_base,
             "shopping_archive": shopping_archive, "unbought_count": unbought_count,
@@ -2010,10 +2010,16 @@ def complete_doctor_visit(visit_id: int, request: Request, doctor_recommendation
     if not user:
         return RedirectResponse(url="/", status_code=303)
     v = db.query(models.DoctorAppointment).filter(models.DoctorAppointment.id == visit_id, models.DoctorAppointment.family_id == user.family_id).first()
-    if v:
-        v.is_completed = True
-        v.doctor_recommendations = doctor_recommendations.strip()
-        db.commit()
+    if v and not v.is_completed:
+        try:
+            visit_dt = datetime.strptime(v.visit_at, "%Y-%m-%dT%H:%M")
+        except (TypeError, ValueError):
+            return RedirectResponse(url="/?tab=health", status_code=303)
+        # Не разрешаем завершить приём раньше назначенного времени.
+        if realtime.now_msk() >= visit_dt:
+            v.is_completed = True
+            v.doctor_recommendations = doctor_recommendations.strip()
+            db.commit()
     return RedirectResponse(url="/?tab=health", status_code=303)
 
 @app.post("/health/checkup/done")
