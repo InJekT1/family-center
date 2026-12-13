@@ -536,26 +536,29 @@
                 <button type="submit">Войти</button>
             </form>
         </div>
-        <div class="card">
-            <h3>Регистрация</h3>
-            <div style="
-        background: #eff6ff;
-        color: #1e40af;
-        font-size: 12px;
-        padding: 10px;
-        border-radius: 12px;
-        margin-bottom: 10px;
-        ">
-                <b>Требования к паролю:</b> минимум 8 символов, заглавная буква (A-Z),
-                строчная буква (a-z), цифра (0-9) и спецсимвол (!@#$%).
-            </div>
-            <form action="/register" method="post">
-                <input type="text" name="display_name" value="{{ reg_name or '' }}" placeholder="Ваше имя" required />
-                <input type="text" name="username" value="{{ reg_username or '' }}" placeholder="Логин" required />
-                <input type="password" name="password" placeholder="Пароль (напр. Family2026!)" required />
-                <input type="text" name="invite_code" value="{{ reg_invite or '' }}"
-                    placeholder="Код семьи (если подключаетесь)" />
-                <button type="submit" class="secondary">Создать аккаунт</button>
+        <div class="card" style="border: 1.5px solid var(--accent);">
+            <h3 style="margin-bottom: 6px;">✨ Создать аккаунт</h3>
+            <p style="font-size:13px;color:var(--muted);margin:0 0 14px;">
+                Зарегистрируйтесь, чтобы вести семейные дела и бюджет вместе.
+            </p>
+            <form action="/register" method="post" autocomplete="on">
+                <label style="display:block;font-size:12px;font-weight:600;margin-bottom:5px;">Как к вам обращаться</label>
+                <input type="text" name="display_name" value="{{ reg_name or '' }}" placeholder="Например, Анна" autocomplete="name" maxlength="60" required />
+                <label style="display:block;font-size:12px;font-weight:600;margin:10px 0 5px;">Логин для входа</label>
+                <input type="text" name="username" value="{{ reg_username or '' }}" placeholder="Например, anna_25" autocomplete="username" minlength="3" maxlength="32" autocapitalize="none" required />
+                <div style="font-size:11px;color:var(--muted);margin-top:-4px;">Латинские буквы, цифры, точка, дефис или подчёркивание.</div>
+                <label style="display:block;font-size:12px;font-weight:600;margin:12px 0 5px;">Пароль</label>
+                <input type="password" name="password" placeholder="Придумайте пароль" autocomplete="new-password" minlength="8" required />
+                <input type="password" name="confirm_password" placeholder="Повторите пароль" autocomplete="new-password" minlength="8" required />
+                <div style="background:var(--surface-2, #f3f4f6);font-size:11px;color:var(--muted);padding:10px;border-radius:10px;margin:8px 0 12px;">
+                    Пароль: минимум 8 символов, заглавная и строчная латинские буквы, цифра и спецсимвол.
+                </div>
+                <details style="margin:8px 0 12px;">
+                    <summary style="font-size:13px;font-weight:600;cursor:pointer;">Уже есть код семьи?</summary>
+                    <p style="font-size:11px;color:var(--muted);margin:6px 0;">Введите код, чтобы присоединиться к существующей семье. Если оставить поле пустым, будет создана новая семья.</p>
+                    <input type="text" name="invite_code" value="{{ reg_invite or '' }}" placeholder="Код приглашения" autocomplete="off" autocapitalize="characters" />
+                </details>
+                <button type="submit" class="secondary" style="width:100%;height:48px;">Создать аккаунт</button>
             </form>
         </div>
         {% else %} {% if err %}
