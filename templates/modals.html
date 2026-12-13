@@ -9,6 +9,10 @@
             <div class="chips" id="tx-chips"></div>
             <input type="hidden" name="category" id="tx-category-input" required>
             <input type="text" name="comment" placeholder="Комментарий">
+            <label id="tx-salary-wrap" class="switch-row" style="margin-bottom: 10px;display:none;">
+                <span>💰 Это зарплата / аванс — регулярный взнос в семейный бюджет</span>
+                <input type="checkbox" name="is_salary_contribution">
+            </label>
             <label class="switch-row" style="margin-bottom: 10px;">
                 <span>👤 Записать только в мой личный бюджет?</span>
                 <input type="checkbox" name="is_personal" {% if b_mode == 'personal' %}checked{% endif %}>
@@ -806,7 +810,7 @@
 <div id="sheet-close-month" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-close-month')">
     <div class="sheet">
         <div class="row" style="margin-bottom:12px;"><h3 style="margin:0;">🗂 Закрытие периода</h3><button class="secondary small" onclick="closeSheet('sheet-close-month')">✕</button></div>
-        <p style="font-size:12px;color:var(--muted);">Расчётный период длится с 10-го по 9-е число. При закрытии остатки распределяются, операции архивируются, а следующий период начинается с 10-го. Закрытие можно отменить кнопкой «Вернуть предыдущий период».</p>
+        <p style="font-size:12px;color:var(--muted);">Семейный период заканчивается {{ family.current_period.split('–')[1] | trim }}. Даты зарплаты у участников могут отличаться. Автоматическое закрытие произойдёт после окончания периода, когда все участники с указанной датой отметят своё поступление как зарплату/аванс. Если деньги задерживаются, период подождёт; при необходимости его можно закрыть вручную. Ручное закрытие можно отменить до начала следующего периода.</p>
         {% set close_food = [family.food_fund_budget - family.food_fund_spent, 0] | max %}
         {% set close_house = [family.household_fund_budget - family.household_fund_spent, 0] | max %}
         {% set close_auto = [car.maintenance_fund if car else 0, 0] | max %}
