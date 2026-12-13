@@ -2768,7 +2768,8 @@ def _run_scheduled_push_tick():
                     key = f"med_{tr.id}_{cur_min}"
                     if key not in _SENT_PUSH_KEYS:
                         _SENT_PUSH_KEYS.add(key)
-                        push_service.send_push_to_family(fam.id, 0, f"💊 Приём лекарства: {tr.patient_name}", f"{tr.medicine_name} ({tr.dosage})", "/?tab=health", db)
+                        health_targets = [member.id for member in members if member.show_health]
+                        push_service.send_push_to_users(health_targets, f"💊 Приём лекарства: {tr.patient_name}", f"{tr.medicine_name} ({tr.dosage})", "/?tab=health", db)
 
             for v in db.query(models.DoctorAppointment).filter(models.DoctorAppointment.family_id == fam.id, models.DoctorAppointment.is_completed == False).all():
                 v_str = (v.visit_at or "")[:16]
@@ -2777,7 +2778,8 @@ def _run_scheduled_push_tick():
                     if key not in _SENT_PUSH_KEYS:
                         _SENT_PUSH_KEYS.add(key)
                         prefix = "Через 1 час врач" if v_str == in_60m else "Время приёма у врача"
-                        push_service.send_push_to_family(fam.id, 0, f"🩺 {prefix}", f"{v.patient_name} — {v.specialty}", "/?tab=health", db)
+                        health_targets = [member.id for member in members if member.show_health]
+                        push_service.send_push_to_users(health_targets, f"🩺 {prefix}", f"{v.patient_name} — {v.specialty}", "/?tab=health", db)
 
             if now_dt.strftime("%H:%M") == "09:00":
                 for b in db.query(models.Birthday).filter(models.Birthday.family_id == fam.id).all():
