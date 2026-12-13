@@ -2046,7 +2046,7 @@ async def add_car_maintenance(request: Request, action_type: str = Form(...), ti
 @app.post("/english/answer")
 def english_answer(request: Request, word_id: int = Form(...), is_correct: int = Form(...), mode: str = Form("quiz"), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user:
+    if user and user.show_english:
         prog = db.query(models.UserEnglishProgress).filter(models.UserEnglishProgress.user_id == user.id, models.UserEnglishProgress.word_id == word_id).first()
         if not prog:
             prog = models.UserEnglishProgress(user_id=user.id, word_id=word_id, correct_count=0, error_count=0)
@@ -2072,7 +2072,7 @@ def english_answer(request: Request, word_id: int = Form(...), is_correct: int =
 @app.post("/english/unlock_next")
 def unlock_next_english(request: Request, next_level: str = Form(...), next_block: int = Form(1), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user:
+    if user and user.show_english and next_level in ("A0", "A1", "A2", "B1", "B2", "C1", "C2") and 1 <= next_block <= 100:
         lvl = db.query(models.UserEnglishLevel).filter(models.UserEnglishLevel.user_id == user.id).first()
         if lvl:
             lvl.unlocked_level = next_level
@@ -2083,12 +2083,17 @@ def unlock_next_english(request: Request, next_level: str = Form(...), next_bloc
 @app.post("/english/import")
 async def import_english_words(request: Request, level: str = Form("B1"), block_num: int = Form(1), words_text: str = Form(""), words_file: UploadFile = File(None), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user:
+    if user and user.show_english:
+        if level not in english_data.LEVEL_ORDER or not 1 <= block_num <= 100 or len(words_text or "") > 100000:
+            return RedirectResponse(url="/?tab=english", status_code=303)
         combined = words_text or ""
         if words_file and words_file.filename:
-            raw = await words_file.read()
+            raw = await words_file.read(1024 * 1024 + 1)
+            if len(raw) > 1024 * 1024:
+                return RedirectResponse(url="/?tab=english", status_code=303)
             combined += "\n" + raw.decode("utf-8", errors="ignore")
-        english_data.parse_and_import_words(combined, level, block_num, db)
+        if len(combined) <= 100000:
+            english_data.parse_and_import_words(combined, level, block_num, db)
     return RedirectResponse(url="/?tab=english", status_code=303)
 
 @app.post("/settings/modules")
