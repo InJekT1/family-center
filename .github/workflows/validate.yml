@@ -57,6 +57,7 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           from app.main import templates
+          templates_dir = Path("templates")
           files = sorted(templates_dir.glob("*.html"))
           assert files, "No HTML templates found"
           for path in files:
