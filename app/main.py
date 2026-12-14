@@ -809,24 +809,26 @@ def _select_weather_place(places, city):
         matched_places = [
             item for item in places
             if all(
-                any(
-                    hint in str(item.get(field) or "").casefold()
-                    for field in ("country", "admin1", "admin2")
-                )
+                any(hint in str(item.get(field) or '').casefold() for field in ('country', 'admin1', 'admin2'))
                 for hint in location_hints
             )
         ]
         if not matched_places:
-            return None, "Не удалось сопоставить город с указанным регионом или страной. Проверьте название в настройках."
+            return None, 'Не удалось сопоставить город с указанным регионом или страной. Проверьте название в настройках.'
         places = matched_places
     else:
         regions = {
-            (str(item.get("country") or "").casefold(), str(item.get("admin1") or "").casefold())
+            (str(item.get('country') or '').casefold(), str(item.get('admin1') or '').casefold())
             for item in places
         }
         if len(regions) > 1:
-            return None, "Найдено несколько одноимённых населённых пунктов. Укажите регион или страну в настройках."
-    return max(places, key=lambda item: item.get("population") or 0), ""
+            return None, 'Найдено несколько одноимённых населённых пунктов. Укажите регион или страну в настройках.'
+
+    districts = {str(item.get('admin2') or '').strip().casefold() for item in places if str(item.get('admin2') or '').strip()}
+    district_is_selected = any(hint in str(item.get('admin2') or '').casefold() for hint in location_hints for item in places)
+    if len(districts) > 1 and not district_is_selected:
+        return None, 'В этом регионе есть несколько одноимённых населённых пунктов. Уточните район или округ в настройках.'
+    return max(places, key=lambda item: item.get('population') or 0), ''
 
 
 def _photon_places(features):
@@ -852,7 +854,7 @@ def _photon_places(features):
 
 def _weather_place_label(place):
     parts = [str(place.get("name") or "").strip()]
-    for field in ("admin1", "country"):
+    for field in ("admin1", "admin2", "country"):
         value = str(place.get(field) or "").strip()
         if value and value.casefold() not in " ".join(parts).casefold():
             parts.append(value)
@@ -880,6 +882,8 @@ async def suggest_weather_city(request: Request, q: str = "", db: Session = Depe
     query = " ".join((q or "").split())
     if not query:
         return {"suggestions": []}
+    if len(query) > 80:
+        return {"suggestions": [], "message": "Слишком длинный запрос. Введите название до 80 символов."}
     cache_key = query.casefold()
     now_ts = datetime.now(ZoneInfo("UTC")).timestamp()
     cached = _WEATHER_SUGGEST_CACHE.get(cache_key)
@@ -904,7 +908,10 @@ async def suggest_weather_city(request: Request, q: str = "", db: Session = Depe
         for feature in features:
             place = feature.get("properties") or {}
             parts = []
-            for value in (place.get("name"), place.get("state"), place.get("country")):
+            for value in (
+                place.get("name"), place.get("state"),
+                place.get("county") or place.get("district"), place.get("country")
+            ):
                 value = str(value or "").strip()
                 if value and value.casefold() not in {part.casefold() for part in parts}:
                     parts.append(value)
