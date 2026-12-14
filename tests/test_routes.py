@@ -4686,6 +4686,59 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertFalse(txs[0].is_archived)
             self.assertTrue(active_close.is_active)
 
+    def test_reopening_period_preserves_new_shared_income_and_expenses(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            db.commit()
+
+        closed = self.client.post(
+            "/budget/close_month_distribute",
+            data={"target_food": "keep_next"},
+            follow_redirects=False,
+        )
+        self.assertEqual(closed.status_code, 303)
+
+        income = self.client.post(
+            "/transaction/add",
+            data={
+                "t_type": "income", "category": "Аванс нового периода",
+                "amount": "25000", "operation_key": "new-period-advance",
+            },
+            follow_redirects=False,
+        )
+        expense = self.client.post(
+            "/transaction/add",
+            data={
+                "t_type": "expense", "category": "Покупки нового периода",
+                "amount": "4300", "operation_key": "new-period-shopping",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(income.status_code, 303)
+        self.assertEqual(expense.status_code, 303)
+
+        reopened = self.client.post(
+            "/budget/reopen_period", follow_redirects=False
+        )
+        self.assertEqual(reopened.status_code, 303)
+        self.assertIn("err=", reopened.headers.get("location", ""))
+
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            txs = db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id, is_personal=False,
+            ).order_by(models.Transaction.id).all()
+            active_close = db.query(models.PeriodCloseSnapshot).filter_by(
+                family_id=self.family_a_id, is_active=True,
+            ).one()
+            self.assertEqual(family.current_period, "10.01.2027 – 09.02.2027")
+            self.assertEqual(len(txs), 2)
+            self.assertEqual(sum(tx.amount for tx in txs if tx.type == "income"), 25000)
+            self.assertEqual(sum(tx.amount for tx in txs if tx.type == "expense"), 4300)
+            self.assertTrue(all(not tx.is_archived for tx in txs))
+            self.assertTrue(active_close.is_active)
+
     def test_manual_period_close_waits_for_income_confirmation_or_no_income(self):
         period = "10.12.2026 – 09.01.2027"
         with self.TestSessionLocal() as db:
