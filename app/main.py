@@ -1036,6 +1036,43 @@ def home(
             "title": recipe.title if recipe else (plan.custom_title or "Блюдо не указано")
         })
 
+    # Календарная сетка текущего месяца: учитываем недельное меню и отдельные даты.
+    calendar_first = meal_today.replace(day=1)
+    calendar_start = calendar_first - timedelta(days=calendar_first.weekday())
+    calendar_slots = {}
+    meal_order = ("breakfast", "lunch", "dinner")
+    for day_index, plan_date in enumerate(weekly_day_dates):
+        calendar_slots[plan_date] = {
+            meal_type for meal_type in meal_order
+            if weekly_plan_map.get((day_index, meal_type))
+        }
+    for plan in dated_meal_rows:
+        try:
+            plan_day = datetime.strptime(plan.plan_date, "%Y-%m-%d").date()
+        except (TypeError, ValueError):
+            continue
+        calendar_slots.setdefault(plan_day, set()).add(plan.meal_type)
+
+    meal_calendar_weeks = []
+    for week_index in range(6):
+        week = []
+        for day_offset in range(7):
+            calendar_day = calendar_start + timedelta(days=week_index * 7 + day_offset)
+            slots = calendar_slots.get(calendar_day, set())
+            week.append({
+                "date": calendar_day,
+                "iso": calendar_day.strftime("%Y-%m-%d"),
+                "day": calendar_day.day,
+                "in_month": calendar_day.month == meal_today.month,
+                "is_today": calendar_day == meal_today,
+                "meal_count": len(slots),
+                "meals": [meal_type for meal_type in meal_order if meal_type in slots],
+            })
+        meal_calendar_weeks.append(week)
+    meal_calendar_month_label = (
+        f"{MONTHS_RU_NOM[meal_today.strftime('%m')]} {meal_today.year}"
+    )
+
     weekly_ing_set = _aggregate_recipe_ingredients(recipe_ingredient_sources)
 
     # Ингредиенты, которые уже находятся в активной корзине.
@@ -1293,7 +1330,7 @@ def home(
             "shopping_by_store": shopping_by_store if user.show_shopping else {}, "shopping_base": shopping_base if user.show_shopping else [],
             "shopping_archive": shopping_archive if user.show_shopping else [], "unbought_count": unbought_count if user.show_shopping else 0,
             "purchase_receipts": purchase_receipts if user.show_shopping else [],
-            "recipes_by_cat": recipes_by_cat if user.show_recipes else {}, "weekly_plan_map": weekly_plan_map if user.show_recipes else {}, "weekly_day_dates": weekly_day_dates if user.show_recipes else [], "meal_today": meal_today if user.show_recipes else None, "weekly_ingredients": weekly_ing_set if user.show_recipes else [], "weekly_ingredients_in_cart": weekly_ingredients_in_cart if user.show_recipes else set(), "weekly_meals_filled": weekly_meals_filled if user.show_recipes else 0, "weekly_ingredients_already_count": weekly_ingredients_already_count if user.show_recipes else 0, "weekly_ingredients_to_buy_count": weekly_ingredients_to_buy_count if user.show_recipes else 0, "dated_meal_plans": dated_meal_plans if user.show_recipes else [],
+            "recipes_by_cat": recipes_by_cat if user.show_recipes else {}, "weekly_plan_map": weekly_plan_map if user.show_recipes else {}, "weekly_day_dates": weekly_day_dates if user.show_recipes else [], "meal_today": meal_today if user.show_recipes else None, "weekly_ingredients": weekly_ing_set if user.show_recipes else [], "weekly_ingredients_in_cart": weekly_ingredients_in_cart if user.show_recipes else set(), "weekly_meals_filled": weekly_meals_filled if user.show_recipes else 0, "weekly_ingredients_already_count": weekly_ingredients_already_count if user.show_recipes else 0, "weekly_ingredients_to_buy_count": weekly_ingredients_to_buy_count if user.show_recipes else 0, "dated_meal_plans": dated_meal_plans if user.show_recipes else [], "meal_calendar_weeks": meal_calendar_weeks if user.show_recipes else [], "meal_calendar_month_label": meal_calendar_month_label if user.show_recipes else "",
             "single_tasks": single_tasks, "today_single_tasks": today_single_tasks, "today_tasks": today_tasks, "archived_tasks": archived_tasks,
             "task_lists_data": task_lists_data, "cal_reminders": cal_reminders,
             "push_reminders": all_reminders_for_push, "bdays": bdays_list if user.show_bdays else [],
