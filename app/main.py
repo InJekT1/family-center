@@ -854,15 +854,24 @@ def home(
     meal_rows = db.query(models.WeeklyMealPlan).filter(models.WeeklyMealPlan.family_id == family.id).all()
     weekly_plan_map = {}
     weekly_ing_set = []
+    weekly_ing_keys = set()
     rec_map = {r.id: r for r in all_recipes if can_user_see(r, user.id)}
+
+    def add_recipe_ingredients(recipe):
+        # Ingredients are stored as comma- or newline-separated text.
+        # Normalize whitespace and case to keep one checkbox per product.
+        for part in (recipe.ingredients or "").replace("\n", ",").split(","):
+            clean_p = " ".join(part.split())
+            key = clean_p.casefold()
+            if clean_p and key not in weekly_ing_keys:
+                weekly_ing_keys.add(key)
+                weekly_ing_set.append(clean_p)
+
     for mr in meal_rows:
         if mr.recipe_id and mr.recipe_id in rec_map:
             r_obj = rec_map[mr.recipe_id]
             weekly_plan_map[(mr.day_index, mr.meal_type)] = r_obj.title
-            for part in r_obj.ingredients.replace("\n", ",").split(","):
-                clean_p = part.strip()
-                if clean_p and clean_p not in weekly_ing_set:
-                    weekly_ing_set.append(clean_p)
+            add_recipe_ingredients(r_obj)
         elif mr.custom_title:
             weekly_plan_map[(mr.day_index, mr.meal_type)] = mr.custom_title
 
@@ -875,6 +884,8 @@ def home(
     dated_meal_plans = []
     for plan in dated_meal_rows:
         recipe = rec_map.get(plan.recipe_id) if plan.recipe_id else None
+        if recipe:
+            add_recipe_ingredients(recipe)
         dated_meal_plans.append({
             "obj": plan,
             "title": recipe.title if recipe else (plan.custom_title or "Блюдо не указано")
