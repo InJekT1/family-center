@@ -665,7 +665,18 @@ def home(
 
     last_tx = transactions[0] if transactions else None
 
-    archived_txs = db.query(models.Transaction).filter(models.Transaction.family_id == family.id, models.Transaction.is_archived == True).order_by(models.Transaction.created_at.desc()).all()
+    archived_query = db.query(models.Transaction).filter(
+        models.Transaction.family_id == family.id,
+        models.Transaction.is_archived == True,
+    )
+    if b_mode == "personal":
+        archived_query = archived_query.filter(
+            models.Transaction.user_id == user.id,
+            models.Transaction.is_personal == True,
+        )
+    else:
+        archived_query = archived_query.filter(models.Transaction.is_personal == False)
+    archived_txs = archived_query.order_by(models.Transaction.created_at.desc()).all()
     budget_archive = {}
     for t in archived_txs:
         p = t.period_label or "Прошлый период"
