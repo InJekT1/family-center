@@ -1895,6 +1895,97 @@ class RouteAuthorizationTests(unittest.TestCase):
 
 
 
+    def test_piggy_distribution_reduces_free_balance_and_is_idempotent(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            db.add(models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                author_name="User A", type="income", category="Salary",
+                amount=1000, is_personal=False,
+                period_label=family.current_period, is_archived=False,
+            ))
+            bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Emergency", current_amount=0, is_shared=True,
+            )
+            db.add(bank)
+            db.commit()
+            bank_id = bank.id
+
+        payload = {
+            "b_mode": "shared",
+            "operation_key": "test-piggy-distribution-once",
+            f"amt_{bank_id}": "300",
+        }
+        first = self.client.post(
+            "/piggy/distribute_custom", data=payload, follow_redirects=False
+        )
+        second = self.client.post(
+            "/piggy/distribute_custom", data=payload, follow_redirects=False
+        )
+        self.assertEqual(first.status_code, 303)
+        self.assertEqual(second.status_code, 303)
+
+        with self.TestSessionLocal() as db:
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            txs = db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id, category="Накопления"
+            ).all()
+            active_txs = db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id, is_archived=False, is_personal=False
+            ).all()
+            free_balance = sum(t.amount for t in active_txs if t.type == "income") - sum(
+                t.amount for t in active_txs if t.type == "expense"
+            )
+            self.assertEqual(bank.current_amount, 300)
+            self.assertEqual(len(txs), 1)
+            self.assertEqual(txs[0].amount, 300)
+            self.assertEqual(txs[0].type, "expense")
+            self.assertEqual(free_balance, 700)
+
+    def test_piggy_distribution_rejects_amount_above_free_balance(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            db.add(models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                author_name="User A", type="income", category="Salary",
+                amount=1000, is_personal=False,
+                period_label=family.current_period, is_archived=False,
+            ))
+            bank_a = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="A", current_amount=10, is_shared=True,
+            )
+            bank_b = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="B", current_amount=20, is_shared=True,
+            )
+            db.add_all([bank_a, bank_b])
+            db.commit()
+            bank_a_id, bank_b_id = bank_a.id, bank_b.id
+
+        response = self.client.post(
+            "/piggy/distribute_custom",
+            data={
+                "b_mode": "shared",
+                "operation_key": "test-piggy-overdraw",
+                f"amt_{bank_a_id}": "700",
+                f"amt_{bank_b_id}": "400",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            bank_a = db.query(models.PiggyBank).filter_by(id=bank_a_id).one()
+            bank_b = db.query(models.PiggyBank).filter_by(id=bank_b_id).one()
+            self.assertEqual(bank_a.current_amount, 10)
+            self.assertEqual(bank_b.current_amount, 20)
+            self.assertEqual(db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id, category="Накопления"
+            ).count(), 0)
+
     def test_reopening_period_refuses_to_overwrite_financial_activity_after_close(self):
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
