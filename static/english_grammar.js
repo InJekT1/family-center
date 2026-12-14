@@ -149,6 +149,7 @@
   function finish(){
     resultShown=true;
     const passed=correct>=4;
+    window.FamilyEnglishStats?.record({type:'grammar-test',title:lessons[active].title,score:correct,total:5,passed});
     $('grammar-question').textContent='Результат: '+correct+' из 5';
     $('grammar-options').innerHTML='';
     $('grammar-feedback').textContent=passed?'Урок зачтён! Открыт следующий урок.':'Пока не хватает правильных ответов. Нужно 4 из 5 — повтори объяснение и попробуй ещё раз.';
