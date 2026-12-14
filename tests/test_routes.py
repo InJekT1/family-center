@@ -118,8 +118,10 @@ class RouteAuthorizationTests(unittest.TestCase):
                 models.Family.id == self.family_a_id
             ).one()
             family.current_period = period
-            self.user_a.salary_day = 10
-            self.user_b.salary_day = 5
+            user_a = db.query(models.User).filter(models.User.id == self.user_a_id).one()
+            user_b = db.query(models.User).filter(models.User.id == self.user_b_id).one()
+            user_a.salary_day = 10
+            user_b.salary_day = 5
             db.commit()
 
         response = self.client.post(
@@ -170,7 +172,8 @@ class RouteAuthorizationTests(unittest.TestCase):
                 models.Family.id == self.family_a_id
             ).one()
             family.current_period = period
-            self.user_a.salary_day = 10
+            user_a = db.query(models.User).filter(models.User.id == self.user_a_id).one()
+            user_a.salary_day = 10
             db.commit()
 
         response = self.client.post(
