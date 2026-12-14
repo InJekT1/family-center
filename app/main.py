@@ -1661,6 +1661,15 @@ def delete_piggy(bank_id: int, request: Request, db: Session = Depends(database.
                 url="/?tab=budget&piggy_error=nonzero_balance",
                 status_code=303,
             )
+        has_history = db.query(models.PiggyBankOperation.id).filter(
+            models.PiggyBankOperation.family_id == user.family_id,
+            models.PiggyBankOperation.bank_id == bank.id,
+        ).first()
+        if has_history:
+            return RedirectResponse(
+                url="/?tab=budget&piggy_error=has_history",
+                status_code=303,
+            )
         db.delete(bank)
         db.commit()
     return RedirectResponse(url="/?tab=budget", status_code=303)
