@@ -20,7 +20,7 @@
   const parse=value=>{try{return JSON.parse(value);}catch(e){return null;}};
   const localSnapshot=()=>{
     const result={};
-    KEYS.forEach(key=>{const raw=localStorage.getItem(key);if(raw!==null){const value=parse(raw);if(value!==null)result[key]=value;}});
+    KEYS.forEach(key=>{const raw=localStorage.getItem(key);if(raw!==null){const value=parse(raw);if(value!==null)result[key]=value;else if(key==='familyCenterEnglishCertificateName_v1')result[key]=raw;}});
     return result;
   };
   const merge=(remote,local)=>{
