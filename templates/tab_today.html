@@ -28,8 +28,9 @@
         #today .today-event:last-child { border-bottom:0; padding-bottom:0; }
         #today .today-event-icon { width:32px; height:32px; flex:0 0 32px; display:grid; place-items:center; background:var(--surface-2, var(--bg)); border-radius:10px; font-size:15px; }
         #today .today-muted { color:var(--muted); font-size:12px; }
-        #today .today-task { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--border); font-size:14px; }
+        #today .today-task { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--border); font-size:14px; min-width:0; }
         #today .today-task:last-child { border-bottom:0; }
+        #today .today-task > div { min-width:0; overflow-wrap:anywhere; }
         #today .today-check { width:30px; height:30px; min-width:30px; flex:0 0 30px; padding:0; border-radius:9px; border:1.5px solid var(--muted); background:transparent; color:var(--primary); font-size:17px; font-weight:800; line-height:1; display:grid; place-items:center; }
         #today .today-check:focus-visible { outline:3px solid var(--primary); outline-offset:2px; }
         #today .today-progress { margin:0 0 8px; padding:10px 11px; border-radius:12px; background:var(--surface-2, var(--bg)); }
