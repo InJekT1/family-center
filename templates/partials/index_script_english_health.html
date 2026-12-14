@@ -153,8 +153,9 @@
             setTimeout(() => { quizIdx++; renderNextQuestion(); }, 950);
         }
         function checkTypedAnswer() {
-            const val = document.getElementById('quiz-type-input').value.trim().toLowerCase();
-            const isOk = (val === currentQ.word.toLowerCase());
+            const val = document.getElementById('quiz-type-input').value;
+            const normalizeAnswer = value => String(value ?? '').trim().toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ');
+            const isOk = (normalizeAnswer(val) === normalizeAnswer(currentQ.word));
             if (isOk) { quizCorrect++; document.getElementById('quiz-feedback').style.color = '#16a34a'; document.getElementById('quiz-feedback').innerText = '✔ Отлично!'; }
             else { document.getElementById('quiz-feedback').style.color = '#dc2626'; document.getElementById('quiz-feedback').innerText = `✖ Правильно: ${currentQ.word}`; }
             sendProgress(currentQ.id, isOk ? 1 : 0, quizMode);
