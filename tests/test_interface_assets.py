@@ -274,7 +274,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("/static/family-center-ui.css", response.text)
         self.assertIn("/static/family-center-ui.js?v=4", response.text)
-        self.assertIn("/static/family-center-ui.css?v=5", response.text)
+        self.assertIn("/static/family-center-ui.css?v=6", response.text)
         from pathlib import Path
         index_html = (Path(__file__).resolve().parents[1] / "templates" / "index.html").read_text(encoding="utf-8")
         container_end = index_html.index('    </div>\n\n    {% if user %}\n    <!-- Навигация вынесена из .container')
@@ -571,7 +571,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("overflow-x: clip", inline_css)
         self.assertIn(".autocomplete-list", inline_css)
         self.assertIn(".autocomplete-item", inline_css)
-        self.assertIn("z-index: 140 !important", ui_css)
+        self.assertIn("z-index: 110 !important", ui_css)
         self.assertIn(".modal-backdrop { z-index: 150 !important; }", ui_css)
         self.assertNotIn("transform: translateY(4px)", ui_css)
 
