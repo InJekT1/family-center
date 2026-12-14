@@ -898,8 +898,7 @@ async def get_weather(request: Request, db: Session = Depends(database.get_db)):
         return cached[2]
     previous_last_modified = cached[3] if cached and len(cached) > 3 else None
     request_headers = {"User-Agent": _WEATHER_USER_AGENT, "Accept": "application/json"}
-    if previous_last_modified:
-        request_headers["If-Modified-Since"] = previous_last_modified
+    conditional_headers = {"If-Modified-Since": previous_last_modified} if previous_last_modified else None
 
     try:
         async with httpx.AsyncClient(
@@ -921,6 +920,7 @@ async def get_weather(request: Request, db: Session = Depends(database.get_db)):
             forecast_response = await client.get(
                 "https://api.met.no/weatherapi/locationforecast/2.0/compact",
                 params={"lat": latitude, "lon": longitude},
+                headers=conditional_headers,
             )
             expires_header = forecast_response.headers.get("Expires")
             response_last_modified = forecast_response.headers.get("Last-Modified")
