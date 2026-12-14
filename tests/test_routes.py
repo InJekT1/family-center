@@ -1323,6 +1323,68 @@ class RouteAuthorizationTests(unittest.TestCase):
                 0,
             )
 
+    def test_private_mandatory_payment_is_recorded_as_personal_expense(self):
+        with self.TestSessionLocal() as db:
+            payment = models.MandatoryPayment(
+                family_id=self.family_a_id,
+                owner_id=self.user_a_id,
+                title="Personal subscription",
+                default_amount=450.0,
+                remember_amount=True,
+                is_paid_this_month=False,
+                is_shared=False,
+            )
+            db.add(payment)
+            db.commit()
+            payment_id = payment.id
+
+        response = self.client.post(
+            f"/mandatory/pay/{payment_id}",
+            data={"actual_amount": "475"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            transaction = db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id,
+                category="Обязательный платеж",
+                comment="Personal subscription",
+            ).one()
+            self.assertTrue(transaction.is_personal)
+            self.assertEqual(transaction.user_id, self.user_a_id)
+            self.assertEqual(transaction.amount, 475.0)
+
+    def test_shared_mandatory_payment_is_recorded_as_shared_expense(self):
+        with self.TestSessionLocal() as db:
+            payment = models.MandatoryPayment(
+                family_id=self.family_a_id,
+                owner_id=self.user_a_id,
+                title="Family internet",
+                default_amount=900.0,
+                remember_amount=False,
+                is_paid_this_month=False,
+                is_shared=True,
+            )
+            db.add(payment)
+            db.commit()
+            payment_id = payment.id
+
+        response = self.client.post(
+            f"/mandatory/pay/{payment_id}",
+            data={"actual_amount": "950"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            transaction = db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id,
+                category="Обязательный платеж",
+                comment="Family internet",
+            ).one()
+            self.assertFalse(transaction.is_personal)
+            self.assertEqual(transaction.user_id, self.user_a_id)
+            self.assertEqual(transaction.amount, 950.0)
+
     def test_mandatory_payment_cannot_be_charged_twice_in_one_month(self):
         with self.TestSessionLocal() as db:
             payment = models.MandatoryPayment(
