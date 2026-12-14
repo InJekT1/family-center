@@ -25,6 +25,7 @@
         #today .today-stat-value { font-size:20px; font-weight:800; margin-top:5px; overflow-wrap:anywhere; letter-spacing:-.02em; }
         #today .today-stat-actions { display:flex; gap:7px; flex-wrap:wrap; margin-top:10px; }
         #today .today-stat-actions button { min-height:34px; height:34px; width:auto; padding:0 9px; font-size:12px; }
+        #today .today-stat[role="button"]:focus-visible { outline:3px solid var(--primary); outline-offset:2px; }
         #today details.today-quick { margin-top:12px; border-top:1px solid var(--border); padding-top:10px; }
         #today details.today-quick summary { cursor:pointer; font-size:13px; font-weight:700; color:var(--text); }
         #today details.today-quick .today-quick-content { padding-top:10px; }
@@ -85,7 +86,7 @@
                     <div class="today-muted">Следующий приём: <b>{{ tr.next_dose_at.strftime('%H:%M') if tr.next_dose_at else 'сейчас' }}</b>{% if tr.last_temp %} · Температура {{ tr.last_temp }}°{% endif %}</div>
                 </div>
                 <form action="/health/treatment/dose/{{ tr.id }}" method="post" style="margin:0;">
-                    <button type="submit" class="success small" style="height:32px;">Принял(а)</button>
+                    <button type="submit" class="success small" style="height:32px;">Дал(а)</button>
                 </form>
             </div>
             {% endfor %}
@@ -150,7 +151,7 @@
             {% for t in active_today_tasks[:5] %}
             <div class="today-task">
                 <form action="/taskitem/toggle/{{ t.id }}" method="post" style="margin:0;">
-                    <button type="submit" class="secondary today-check" aria-label="Завершить задачу">○</button>
+                    <button type="submit" class="secondary today-check" aria-label="Завершить задачу: {{ t.title }}">○</button>
                 </form>
                 <div style="flex:1;min-width:0;">
                     {% if t.time_slot %}<div style="font-size:11px;color:var(--primary);font-weight:750;">{{ t.time_slot }}</div>{% endif %}
@@ -176,7 +177,7 @@
         </section>
         {% endif %}
         {% if user.show_shopping %}
-        <section class="card today-stat" role="button" tabindex="0" onclick="showTab('shopping', document.getElementById('nav-shopping'))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showTab('shopping', document.getElementById('nav-shopping'));}">
+        <section class="card today-stat" role="button" tabindex="0" aria-label="Открыть покупки: осталось {{ unbought_count }} позиций" onclick="showTab('shopping', document.getElementById('nav-shopping'))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showTab('shopping', document.getElementById('nav-shopping'));}">
             <div class="today-muted">Осталось купить</div>
             <div class="today-stat-value">{{ unbought_count }} поз.</div>
             <div class="today-muted" style="margin-top:7px;">В {{ shopping_by_store | length }} магазинах · Открыть →</div>
