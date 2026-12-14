@@ -540,6 +540,12 @@ class RouteAuthorizationTests(unittest.TestCase):
                 amount=1000, is_personal=False, period_label=family.current_period,
                 is_archived=False,
             ))
+            db.add(models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_b_id,
+                author_name="Без поступлений", type="income", category="Личный доход",
+                amount=9000, is_personal=True, period_label=family.current_period,
+                is_archived=False,
+            ))
             db.commit()
 
         response = self.client.get("/?tab=budget&b_mode=shared")
