@@ -108,6 +108,7 @@
     <div class="sheet">
         <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">Шаблон платежа</h3><button class="secondary small" onclick="closeSheet('sheet-mandatory')">✕</button></div>
         <form action="/mandatory/add" method="post">
+            <input type="hidden" name="b_mode" value="{{ b_mode }}">
             <input type="text" name="title" placeholder="Название (Ипотека, ЖКХ)" required>
             <input type="number" step="0.01" name="amount" placeholder="Сумма">
             <label class="switch-row"><span>Запомнить сумму?</span><input type="checkbox" name="remember_amount"></label>
@@ -794,6 +795,7 @@
     <div class="sheet">
         <div class="row" style="margin-bottom: 10px;"><h3 style="margin: 0;">✏️ Обязательный платёж</h3><button type="button" class="secondary small" onclick="closeSheet('sheet-edit-mandatory')">✕</button></div>
         <form id="emp-form" method="post">
+            <input type="hidden" name="b_mode" value="{{ b_mode }}">
             <input type="text" name="title" id="emp-title" required>
             <input type="number" step="0.01" name="default_amount" id="emp-amt" required>
             <button type="submit">Сохранить</button>
