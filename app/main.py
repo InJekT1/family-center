@@ -2071,7 +2071,12 @@ async def edit_transaction(
     if not tx or (tx.is_personal and tx.user_id != user.id):
         return RedirectResponse(url="/?tab=budget", status_code=303)
 
-    if not category.strip() or not math.isfinite(amount) or amount <= 0:
+    category = category.strip()
+    comment = comment.strip()
+    if (
+        not category or len(category) > 120 or len(comment) > 500
+        or not math.isfinite(amount) or amount <= 0
+    ):
         return RedirectResponse(url="/?tab=budget&err=invalid_transaction", status_code=303)
 
     if not _claim_budget_operation(
@@ -2084,9 +2089,9 @@ async def edit_transaction(
     # Keep the original type, owner, personal/shared scope, salary marker,
     # period, archive state, author and timestamp. Only correct user-entered
     # descriptive/amount fields; historical attribution must remain intact.
-    tx.category = category.strip()
+    tx.category = category
     tx.amount = amount
-    tx.comment = comment.strip()
+    tx.comment = comment
     db.commit()
 
     if not tx.is_personal:
