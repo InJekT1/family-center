@@ -2,11 +2,16 @@
     <style>
         #today.active { display:flex; flex-direction:column; gap:12px; }
         #today .card { margin-bottom:0; }
-        #today .today-hero { padding:18px 18px 16px; border:1px solid var(--border); border-radius:18px; background:var(--card); color:var(--text); margin:0; box-shadow:none; }
-        #today .today-kicker { color:var(--muted); font-size:11px; font-weight:700; letter-spacing:.08em; }
-        #today .today-title { font-size:23px; line-height:1.2; font-weight:800; margin:7px 0 4px; letter-spacing:-.03em; }
-        #today .today-date { color:var(--muted); font-size:13px; }
-        #today .today-subtitle { color:var(--muted); font-size:13px; margin-top:10px; }
+        #today .today-hero { padding:14px 16px; border:1px solid var(--border); border-radius:18px; background:var(--card); color:var(--text); margin:0; box-shadow:none; }
+        #today .today-title { font-size:19px; line-height:1.25; font-weight:800; margin:0 0 3px; letter-spacing:-.025em; }
+        #today .today-date { color:var(--muted); font-size:12px; }
+        #today .today-subtitle { color:var(--muted); font-size:12px; margin-top:2px; }
+        #today .today-weather { display:flex; align-items:center; gap:12px; margin-top:12px; padding-top:11px; border-top:1px solid var(--border); min-width:0; }
+        #today .today-weather-temp { font-size:27px; font-weight:800; letter-spacing:-.04em; line-height:1; white-space:nowrap; }
+        #today .today-weather-info { min-width:0; flex:1; }
+        #today .today-weather-alert { display:flex; align-items:flex-start; gap:7px; margin-top:9px; padding:9px 10px; border-radius:11px; background:var(--surface-2,var(--bg)); font-size:12px; line-height:1.4; }
+        #today .today-weather-alert.warning { background:rgba(245,158,11,.12); }
+        #today .today-weather-muted { color:var(--muted); font-size:12px; }
         #today .today-section-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
         #today .today-section-head h3 { margin:0; font-size:15px; font-weight:750; }
         #today .today-link { width:auto; min-height:32px; height:32px; padding:0 10px; font-size:12px; white-space:nowrap; }
@@ -48,10 +53,16 @@
     </style>
 
     <section class="today-hero">
-        <div class="today-kicker">СЕМЕЙНЫЙ ЦЕНТР</div>
         <div class="today-title">Привет, {{ user.display_name }}!</div>
+        <div class="today-subtitle">Добро пожаловать в семейный помощник</div>
         <div class="today-date">{{ today_label or 'Ваш план на сегодня' }}</div>
-        <div class="today-subtitle">Важное для семьи — на одном экране.</div>
+        <div id="today-weather" class="today-weather" aria-live="polite">
+            <div class="today-weather-info">
+                <div class="today-weather-muted">Погода</div>
+                <div id="today-weather-message" class="today-weather-muted">Загружаем прогноз…</div>
+            </div>
+        </div>
+        <div id="today-weather-alerts"></div>
 
         {% if user.show_statuses %}
         <details class="today-quick">
@@ -196,4 +207,48 @@
         </section>
         {% endif %}
     </div>
+    <script>
+    (function () {
+        const root = document.getElementById("today-weather");
+        if (!root || root.dataset.loaded === "1") return;
+        root.dataset.loaded = "1";
+        fetch("/api/weather", { credentials: "same-origin" })
+            .then(response => response.ok ? response.json() : Promise.reject(new Error("weather")))
+            .then(data => {
+                const message = document.getElementById("today-weather-message");
+                const alerts = document.getElementById("today-weather-alerts");
+                if (!message || !alerts) return;
+                if (!data.configured) {
+                    message.textContent = data.message || "Укажите город в настройках для корректного прогноза.";
+                    return;
+                }
+                if (!data.available) {
+                    message.textContent = data.message || "Прогноз временно недоступен.";
+                    return;
+                }
+                root.innerHTML = '<div class="today-weather-temp"></div><div class="today-weather-info"><div class="today-weather-muted"></div><div style="font-size:14px;font-weight:700;"></div><div class="today-weather-muted"></div></div>';
+                root.children[0].textContent = (data.temperature > 0 ? "+" : "") + data.temperature + "°";
+                root.children[1].children[0].textContent = data.city;
+                root.children[1].children[1].textContent = data.description;
+                root.children[1].children[2].textContent = "Ощущается " + data.feels_like + "° · Ветер " + data.wind + " км/ч";
+                if (data.alerts && data.alerts.length) {
+                    data.alerts.forEach(alert => {
+                        const item = document.createElement("div");
+                        item.className = "today-weather-alert warning";
+                        item.textContent = (alert.kind === "snow" ? "❄️ " : "🌧️ ") + alert.text + (alert.time ? " Ориентировочно с " + alert.time + "." : "");
+                        alerts.appendChild(item);
+                    });
+                } else {
+                    const item = document.createElement("div");
+                    item.className = "today-weather-alert";
+                    item.textContent = data.message || "В ближайшие часы существенных осадков не ожидается.";
+                    alerts.appendChild(item);
+                }
+            })
+            .catch(() => {
+                const message = document.getElementById("today-weather-message");
+                if (message) message.textContent = "Не удалось загрузить прогноз погоды.";
+            });
+    })();
+    </script>
 </div>
