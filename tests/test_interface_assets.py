@@ -208,6 +208,16 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("defer", response.text)
 
 
+    def test_profile_is_available_from_more_menu_not_top_bar(self):
+        from pathlib import Path
+
+        template = (Path(__file__).resolve().parents[1] / "templates" / "index.html").read_text(encoding="utf-8")
+        topbar = template.split("</header>", 1)[0]
+        self.assertNotIn("profile-shortcut", topbar)
+        self.assertIn("Профиль, Семья и Архивы", template)
+        self.assertIn("showTab('settings', null)", template)
+
+
     def test_today_dashboard_shows_daily_task_progress(self):
         from pathlib import Path
 
