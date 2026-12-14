@@ -456,59 +456,61 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn("1 500", refreshed.text)
         self.assertNotIn("ARCHIVED_PERSONAL_A_MARKER", refreshed.text)
 
-    def test_shared_salary_contributions_are_tracked_per_family_member(self):
+    def test_shared_salary_contributions_require_explicit_period_completion(self):
         period = "10.11.2026 – 09.12.2026"
         with self.TestSessionLocal() as db:
-            family = db.query(models.Family).filter(
-                models.Family.id == self.family_a_id
-            ).one()
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
             family.current_period = period
-            user_a = db.query(models.User).filter(models.User.id == self.user_a_id).one()
-            user_b = db.query(models.User).filter(models.User.id == self.user_b_id).one()
+            user_a = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user_b = db.query(models.User).filter_by(id=self.user_b_id).one()
             user_a.salary_day = 10
             user_b.salary_day = 5
             db.commit()
 
+        for category, amount in (("Зарплата", "50000"), ("Премия", "12000")):
+            response = self.client.post(
+                "/transaction/add",
+                data={"t_type": "income", "category": category, "amount": amount, "is_salary_contribution": "on"},
+                follow_redirects=False,
+            )
+            self.assertEqual(response.status_code, 303)
+
+        with self.TestSessionLocal() as db:
+            transactions = db.query(models.Transaction).filter_by(family_id=self.family_a_id).all()
+            self.assertEqual(len(transactions), 2)
+            self.assertTrue(all(tx.is_salary_contribution for tx in transactions))
+            status = main_module.get_salary_cycle_status(db, self.family_a_id, period)
+            self.assertEqual({person.id for person in status["missing"]}, {self.user_a_id, self.user_b_id})
+
+        response = self.client.post("/budget/income/confirm", data={"confirmation": "complete"}, follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            status = main_module.get_salary_cycle_status(db, self.family_a_id, period)
+            self.assertEqual([person.id for person in status["missing"]], [self.user_b_id])
+            self.assertEqual(status["status_by_user"][self.user_a_id], "complete")
+
+        # A later dividend/bonus invalidates the completion mark, so it cannot be missed.
         response = self.client.post(
             "/transaction/add",
-            data={
-                "t_type": "income",
-                "category": "Зарплата",
-                "amount": "50000",
-                "comment": "Основная зарплата",
-                "is_salary_contribution": "on",
-            },
+            data={"t_type": "income", "category": "Дивиденды", "amount": "8000", "is_salary_contribution": "on"},
             follow_redirects=False,
         )
         self.assertEqual(response.status_code, 303)
-
         with self.TestSessionLocal() as db:
-            transaction = db.query(models.Transaction).one()
-            self.assertEqual(transaction.family_id, self.family_a_id)
-            self.assertEqual(transaction.user_id, self.user_a_id)
-            self.assertEqual(transaction.period_label, period)
-            self.assertFalse(transaction.is_personal)
-            self.assertTrue(transaction.is_salary_contribution)
-
             status = main_module.get_salary_cycle_status(db, self.family_a_id, period)
-            self.assertEqual([member.id for member in status["missing"]], [self.user_b_id])
-            self.assertEqual(status["close_day"], 10)
+            self.assertEqual({person.id for person in status["missing"]}, {self.user_a_id, self.user_b_id})
 
+        self.client.cookies.set("user_id", make_session_cookie(self.user_a_id))
+        self.client.post("/budget/income/confirm", data={"confirmation": "complete"}, follow_redirects=False)
         self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
-        response = self.client.post(
-            "/transaction/add",
-            data={
-                "t_type": "income",
-                "category": "Аванс",
-                "amount": "15000",
-                "is_salary_contribution": "on",
-            },
-            follow_redirects=False,
-        )
+        response = self.client.post("/budget/income/confirm", data={"confirmation": "no_income"}, follow_redirects=False)
         self.assertEqual(response.status_code, 303)
         with self.TestSessionLocal() as db:
             status = main_module.get_salary_cycle_status(db, self.family_a_id, period)
             self.assertEqual(status["missing"], [])
+            self.assertEqual(status["status_by_user"][self.user_b_id], "no_income")
+
+
 
     def test_personal_income_does_not_satisfy_shared_salary_cycle(self):
         period = "10.11.2026 – 09.12.2026"
@@ -3976,25 +3978,20 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(family.budget_close_day, 10)
             self.assertEqual(family.current_period, "10.12.2026 – 10.01.2027")
 
-    def test_shared_budget_waits_for_all_marked_salary_contributions_before_auto_close(self):
+    def test_shared_budget_waits_for_all_income_confirmations_before_auto_close(self):
+        period = "11.11.2026 – 10.12.2026"
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
-            family.current_period = "11.11.2026 – 10.12.2026"
+            family.current_period = period
             family.budget_close_day = 10
             user_a = db.query(models.User).filter_by(id=self.user_a_id).one()
             user_b = db.query(models.User).filter_by(id=self.user_b_id).one()
             user_a.salary_day = 5
             user_b.salary_day = 10
             db.add(models.Transaction(
-                family_id=self.family_a_id,
-                user_id=self.user_a_id,
-                author_name=user_a.display_name,
-                type="income",
-                category="Зарплата",
-                amount=50000,
-                period_label=family.current_period,
-                is_salary_contribution=True,
-                is_archived=False,
+                family_id=self.family_a_id, user_id=self.user_a_id, author_name=user_a.display_name,
+                type="income", category="Зарплата", amount=50000, period_label=period,
+                is_salary_contribution=True, is_archived=False,
             ))
             db.commit()
 
@@ -4005,21 +4002,25 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             with self.TestSessionLocal() as db:
                 family = db.query(models.Family).filter_by(id=self.family_a_id).one()
-                self.assertEqual(family.current_period, "11.11.2026 – 10.12.2026")
+                self.assertEqual(family.current_period, period)
 
             self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
             response = self.client.post(
                 "/transaction/add",
-                data={
-                    "t_type": "income",
-                    "category": "Зарплата",
-                    "amount": "60000",
-                    "comment": "Взнос супруги",
-                    "is_salary_contribution": "on",
-                },
+                data={"t_type": "income", "category": "Дивиденды", "amount": "60000", "is_salary_contribution": "on"},
                 follow_redirects=False,
             )
             self.assertEqual(response.status_code, 303)
+            response = self.client.get("/?tab=budget")
+            self.assertEqual(response.status_code, 200)
+            with self.TestSessionLocal() as db:
+                family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+                self.assertEqual(family.current_period, period)
+
+            self.client.cookies.set("user_id", make_session_cookie(self.user_a_id))
+            self.client.post("/budget/income/confirm", data={"confirmation": "complete"}, follow_redirects=False)
+            self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+            self.client.post("/budget/income/confirm", data={"confirmation": "complete"}, follow_redirects=False)
             response = self.client.get("/?tab=budget")
             self.assertEqual(response.status_code, 200)
         finally:
@@ -4027,21 +4028,12 @@ class RouteAuthorizationTests(unittest.TestCase):
 
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
-            salary_tx = db.query(models.Transaction).filter_by(
-                family_id=self.family_a_id,
-                user_id=self.user_a_id,
-                is_salary_contribution=True,
-            ).one()
-            spouse_tx = db.query(models.Transaction).filter_by(
-                family_id=self.family_a_id,
-                user_id=self.user_b_id,
-                category="Зарплата",
-                amount=60000,
-            ).one()
             self.assertEqual(family.current_period, "11.12.2026 – 10.01.2027")
-            self.assertTrue(salary_tx.is_archived)
-            self.assertTrue(spouse_tx.is_salary_contribution)
-            self.assertTrue(spouse_tx.is_archived)
+            transactions = db.query(models.Transaction).filter_by(family_id=self.family_a_id).all()
+            self.assertEqual(len(transactions), 2)
+            self.assertTrue(all(tx.is_archived for tx in transactions))
+
+
 
     def test_period_end_supports_day_31_and_short_months(self):
         self.assertEqual(
