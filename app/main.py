@@ -908,7 +908,7 @@ async def get_weather(request: Request, db: Session = Depends(database.get_db)):
         return {"configured": False, "message": "Укажите город в настройках, чтобы показывать погоду и предупреждения."}
 
     cache_key = city.casefold()
-    now_ts = datetime.utcnow().timestamp()
+    now_ts = datetime.now(ZoneInfo("UTC")).timestamp()
     cached = _WEATHER_CACHE.get(cache_key)
     if cached and now_ts - cached[0] < cached[1]:
         return cached[2]
