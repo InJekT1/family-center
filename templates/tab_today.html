@@ -143,27 +143,26 @@
             </div>
         </div>
         {% endif %}
-        {% if not active_today_tasks %}
-            {% if today_tasks %}
-            <div class="today-done">Все задачи на сегодня выполнены.</div>
-            {% else %}
+        {% if not today_tasks %}
             <div class="today-empty">На сегодня пока нет запланированных задач.</div>
-            {% endif %}
         {% else %}
-            {% for t in active_today_tasks[:5] %}
-            <div class="today-task">
+            {% if not active_today_tasks %}
+            <div class="today-done">Все задачи на сегодня выполнены.</div>
+            {% endif %}
+            {% for t in today_tasks[:5] %}
+            <div class="today-task{% if t.is_done %} is-complete{% endif %}">
                 <form action="/taskitem/toggle/{{ t.id }}" method="post" style="margin:0;">
                     <input type="hidden" name="return_tab" value="today">
-                    <button type="submit" class="secondary today-check" aria-label="Отметить выполненной задачу: {{ t.title }}" title="Отметить выполненной">□</button>
+                    <button type="submit" class="secondary today-check" aria-label="{% if t.is_done %}Вернуть в работу{% else %}Отметить выполненной{% endif %}: {{ t.title }}" title="{% if t.is_done %}Вернуть в работу{% else %}Отметить выполненной{% endif %}">{% if t.is_done %}✓{% else %}□{% endif %}</button>
                 </form>
                 <div style="flex:1;min-width:0;">
                     {% if t.time_slot %}<div style="font-size:11px;color:var(--primary);font-weight:750;">{{ t.time_slot }}</div>{% endif %}
-                    <div style="font-weight:600;">{{ t.title }}</div>
+                    <div style="font-weight:600;{% if t.is_done %}text-decoration:line-through;color:var(--muted);{% endif %}">{{ t.title }}</div>
                 </div>
             </div>
             {% endfor %}
-            {% if active_today_tasks | length > 5 %}
-            <div class="today-muted" style="padding-top:8px;">И ещё {{ active_today_tasks | length - 5 }} задач в разделе «Дела».</div>
+            {% if today_tasks | length > 5 %}
+            <div class="today-muted" style="padding-top:8px;">И ещё {{ today_tasks | length - 5 }} задач в разделе «Дела».</div>
             {% endif %}
         {% endif %}
     </section>
