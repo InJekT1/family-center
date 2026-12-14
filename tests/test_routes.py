@@ -626,6 +626,53 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(car.current_mileage, 10000)
             self.assertEqual(db.query(models.CarLog).count(), 0)
 
+    def test_car_maintenance_rejects_spending_above_reserve(self):
+        with self.TestSessionLocal() as db:
+            db.add(models.CarProfile(
+                family_id=self.family_a_id, current_mileage=10000,
+                maintenance_fund=500.0,
+            ))
+            db.commit()
+
+        for action_type in ("parts", "oil_change"):
+            response = self.client.post(
+                "/car/maintenance",
+                data={
+                    "action_type": action_type, "title": "Over reserve",
+                    "amount": "600", "new_mileage": "11000",
+                    "operation_key": f"car-overdraw-{action_type}",
+                },
+                follow_redirects=False,
+            )
+            self.assertEqual(response.status_code, 303)
+
+        with self.TestSessionLocal() as db:
+            car = db.query(models.CarProfile).filter_by(family_id=self.family_a_id).one()
+            self.assertEqual(car.maintenance_fund, 500.0)
+            self.assertEqual(car.current_mileage, 10000)
+            self.assertEqual(db.query(models.CarLog).count(), 0)
+
+    def test_piggy_withdrawal_rejects_amount_above_current_balance(self):
+        with self.TestSessionLocal() as db:
+            bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Emergency", current_amount=100, is_shared=True,
+            )
+            db.add(bank)
+            db.commit()
+            bank_id = bank.id
+
+        response = self.client.post(
+            f"/piggy/adjust/{bank_id}",
+            data={"action": "sub", "amount": "150",
+                  "operation_key": "piggy-overdraw-test"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            self.assertEqual(bank.current_amount, 100)
+
     def test_treatment_rejects_non_positive_interval(self):
         response = self.client.post(
             "/health/treatment/add",
