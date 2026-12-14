@@ -2065,6 +2065,14 @@ class FrontendContractTests(unittest.TestCase):
             )
             self.assertIn(handler, chat_html)
 
+    def test_chat_action_handler_is_async(self):
+        index_html = (Path("templates") / "index.html").read_text(encoding="utf-8")
+        self.assertRegex(
+            index_html,
+            r"async\\s+function\\s+onChatActionBtnClick\\s*\\(",
+            msg="onChatActionBtnClick uses await and must be async",
+        )
+
     def test_inline_event_handlers_resolve_to_declared_functions(self):
         templates_dir = Path("templates")
         index_html = (templates_dir / "index.html").read_text(encoding="utf-8")
