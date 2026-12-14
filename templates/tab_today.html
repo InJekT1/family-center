@@ -73,8 +73,8 @@
     {% set has_events = upcoming_visits_today or active_treatments or (bdays | selectattr('days_left', 'le', 7) | list) %}
     <section class="card">
         <div class="today-section-head">
-            <h3>Главное сегодня</h3>
-            <span class="today-muted">События и напоминания</span>
+            <h3>Ближайшие события</h3>
+            <span class="today-muted">Сегодня и далее</span>
         </div>
 
         {% if active_treatments %}
@@ -116,7 +116,7 @@
         {% endif %}{% endfor %}
 
         {% if not has_events %}
-        <div class="today-empty">На сегодня нет срочных событий.</div>
+        <div class="today-empty">В ближайшие дни нет срочных событий.</div>
         {% endif %}
         {% if user.show_health or user.show_bdays %}
         <button type="button" class="secondary today-link" style="margin-top:10px;" onclick="showTab('health', null)">Открыть здоровье и события →</button>
