@@ -587,13 +587,16 @@ def _budget_close_state(db: Session, family):
         models.CarProfile.family_id == family.id
     ).first()
     banks = db.query(models.PiggyBank).filter(
-        models.PiggyBank.family_id == family.id
+        models.PiggyBank.family_id == family.id,
+        models.PiggyBank.is_shared == True,
     ).order_by(models.PiggyBank.id).all()
     mandatory = db.query(models.MandatoryPayment).filter(
-        models.MandatoryPayment.family_id == family.id
+        models.MandatoryPayment.family_id == family.id,
+        models.MandatoryPayment.is_shared == True,
     ).order_by(models.MandatoryPayment.id).all()
     transactions = db.query(models.Transaction).filter(
-        models.Transaction.family_id == family.id
+        models.Transaction.family_id == family.id,
+        models.Transaction.is_personal == False,
     ).order_by(models.Transaction.id).all()
     return {
         "family": {
@@ -1131,13 +1134,15 @@ def home(
                 family.household_fund_spent = 0.0
                 for transaction in db.query(models.Transaction).filter(
                     models.Transaction.family_id == family.id,
-                    models.Transaction.is_archived == False
+                    models.Transaction.is_archived == False,
+                    models.Transaction.is_personal == False,
                 ).all():
                     transaction.is_archived = True
                     if not transaction.period_label:
                         transaction.period_label = previous_period
                 for payment in db.query(models.MandatoryPayment).filter(
-                    models.MandatoryPayment.family_id == family.id
+                    models.MandatoryPayment.family_id == family.id,
+                    models.MandatoryPayment.is_shared == True,
                 ).all():
                     payment.is_paid_this_month = False
                 car_for_rollover = db.query(models.CarProfile).filter(
@@ -3865,11 +3870,13 @@ async def close_month_distribute(request: Request, db: Session = Depends(databas
     car = db.query(models.CarProfile).filter(models.CarProfile.family_id == family.id).first()
     transactions = db.query(models.Transaction).filter(
         models.Transaction.family_id == family.id,
-        models.Transaction.is_archived == False
+        models.Transaction.is_archived == False,
+        models.Transaction.is_personal == False,
     ).all()
     banks = db.query(models.PiggyBank).filter(models.PiggyBank.family_id == family.id).all()
     mandatory_payments = db.query(models.MandatoryPayment).filter(
-        models.MandatoryPayment.family_id == family.id
+        models.MandatoryPayment.family_id == family.id,
+        models.MandatoryPayment.is_shared == True,
     ).all()
 
     # Reject unknown or inaccessible destinations before claiming the one-use key
@@ -3909,7 +3916,7 @@ async def close_month_distribute(request: Request, db: Session = Depends(databas
             "maintenance_fund": car.maintenance_fund,
             "fuel_spent_month": car.fuel_spent_month,
         } if car else None),
-        "banks": [{"id": b.id, "current_amount": b.current_amount} for b in banks],
+        "banks": [{"id": b.id, "current_amount": b.current_amount} for b in banks if b.is_shared],
         "mandatory": [{"id": mp.id, "is_paid_this_month": bool(mp.is_paid_this_month)} for mp in mandatory_payments],
         "transactions": [
             {"id": t.id, "is_archived": bool(t.is_archived), "period_label": t.period_label}
