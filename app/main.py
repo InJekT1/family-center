@@ -328,6 +328,63 @@ def get_next_period_label(period_label: str, close_day: int = 9) -> str:
         return get_current_period_label(close_day)
 
 
+def _budget_close_state(db: Session, family):
+    """Financial state fingerprint used to prevent destructive undo after new activity."""
+    car = db.query(models.CarProfile).filter(
+        models.CarProfile.family_id == family.id
+    ).first()
+    banks = db.query(models.PiggyBank).filter(
+        models.PiggyBank.family_id == family.id
+    ).order_by(models.PiggyBank.id).all()
+    mandatory = db.query(models.MandatoryPayment).filter(
+        models.MandatoryPayment.family_id == family.id
+    ).order_by(models.MandatoryPayment.id).all()
+    transactions = db.query(models.Transaction).filter(
+        models.Transaction.family_id == family.id
+    ).order_by(models.Transaction.id).all()
+    return {
+        "family": {
+            "current_period": family.current_period,
+            "food_fund_budget": family.food_fund_budget,
+            "food_fund_spent": family.food_fund_spent,
+            "household_fund_budget": family.household_fund_budget,
+            "household_fund_spent": family.household_fund_spent,
+        },
+        "car": ({
+            "id": car.id,
+            "maintenance_fund": car.maintenance_fund,
+            "fuel_spent_month": car.fuel_spent_month,
+        } if car else None),
+        "banks": [
+            {"id": bank.id, "current_amount": bank.current_amount}
+            for bank in banks
+        ],
+        "mandatory": [
+            {
+                "id": payment.id,
+                "is_paid_this_month": bool(payment.is_paid_this_month),
+                "default_amount": payment.default_amount,
+            }
+            for payment in mandatory
+        ],
+        "transactions": [
+            {
+                "id": transaction.id,
+                "user_id": transaction.user_id,
+                "type": transaction.type,
+                "category": transaction.category,
+                "comment": transaction.comment,
+                "amount": transaction.amount,
+                "is_personal": bool(transaction.is_personal),
+                "is_salary_contribution": bool(transaction.is_salary_contribution),
+                "period_label": transaction.period_label,
+                "is_archived": bool(transaction.is_archived),
+            }
+            for transaction in transactions
+        ],
+    }
+
+
 def get_salary_cycle_status(db: Session, family_id: int, period_label: str):
     """Configured contributors must explicitly mark their salary/advance in the shared budget."""
     participants = db.query(models.User).filter(
@@ -2686,6 +2743,11 @@ async def close_month_distribute(request: Request, db: Session = Depends(databas
     if car:
         car.fuel_spent_month = 0.0
     family.current_period = next_period
+    # Store the exact post-close state. Reopening is safe only while no new
+    # financial activity has changed the balances or period since this snapshot.
+    db.flush()
+    snapshot["post_close_state"] = _budget_close_state(db, family)
+    close_record.snapshot_json = json.dumps(snapshot, ensure_ascii=False)
     db.commit()
     return RedirectResponse(url="/?tab=budget&period_closed=1", status_code=303)
 
@@ -2710,6 +2772,22 @@ def reopen_budget_period(request: Request, db: Session = Depends(database.get_db
         ).first()
         if not family:
             raise ValueError("Family not found")
+
+        post_close_state = snapshot.get("post_close_state")
+        if not isinstance(post_close_state, dict):
+            return RedirectResponse(
+                url="/?tab=budget&err=" + quote(
+                    "Нельзя безопасно отменить это старое закрытие: контрольный снимок не содержит состояния после закрытия. Данные не изменены."
+                ),
+                status_code=303,
+            )
+        if _budget_close_state(db, family) != post_close_state:
+            return RedirectResponse(
+                url="/?tab=budget&err=" + quote(
+                    "После закрытия уже изменились финансовые данные. Отмена остановлена, чтобы не потерять новые операции или пополнения."
+                ),
+                status_code=303,
+            )
 
         family.current_period = family_state["current_period"]
         family.food_fund_budget = family_state["food_fund_budget"]
