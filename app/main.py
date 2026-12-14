@@ -2327,6 +2327,8 @@ async def adjust_piggy(bank_id: int, request: Request, action: str = Form(...), 
     if not user:
         return RedirectResponse(url="/", status_code=303)
     bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bank_id, models.PiggyBank.family_id == user.family_id).first()
+    _lock_family_budget(db, user.family_id)
+    bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bank_id, models.PiggyBank.family_id == user.family_id).first()
     if (
         bank and can_user_see(bank, user.id)
         and b_mode in ("shared", "personal")
@@ -3789,8 +3791,7 @@ def delete_status_button(btn_id: int, request: Request, db: Session = Depends(da
 async def topup_shopping_fund(request: Request, fund_type: str = Form("food"), amount: float = Form(...), deduct_budget: str = Form(None), operation_key: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if user and math.isfinite(amount) and amount > 0 and fund_type in ("food", "household"):
-        if deduct_budget == "on":
-            _lock_family_budget(db, user.family_id)
+        _lock_family_budget(db, user.family_id)
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
         if not family:
             return RedirectResponse(url="/?tab=shopping", status_code=303)
@@ -3842,6 +3843,7 @@ def transfer_shopping_fund_rem(
 ):
     user = get_current_user(request, db)
     if user and fund_type in ("food", "household"):
+        _lock_family_budget(db, user.family_id)
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
         if not family:
             return RedirectResponse(url="/?tab=shopping", status_code=303)
@@ -3905,6 +3907,7 @@ def close_shopping_receipt(
 ):
     user = get_current_user(request, db)
     if user and math.isfinite(receipt_total) and receipt_total > 0 and fund_type in ("food", "household"):
+        _lock_family_budget(db, user.family_id)
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
         if not family:
             return RedirectResponse(url="/?tab=shopping", status_code=303)
