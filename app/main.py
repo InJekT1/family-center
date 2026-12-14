@@ -1152,7 +1152,12 @@ def home(
 
     family_members = db.query(models.User).filter(models.User.family_id == family.id).all()
     all_banks = db.query(models.PiggyBank).filter(models.PiggyBank.family_id == family.id).all()
-    visible_banks = [b for b in all_banks if can_user_see(b, user.id)]
+    # Keep savings cards, balances, history and analytics inside the selected budget scope.
+    visible_banks = [
+        bank for bank in all_banks
+        if can_user_see(bank, user.id)
+        and bool(bank.is_shared) == (b_mode != "personal")
+    ]
     visible_bank_ids = {b.id for b in visible_banks}
     piggy_operations = db.query(models.PiggyBankOperation).filter(
         models.PiggyBankOperation.family_id == family.id,
@@ -2283,13 +2288,15 @@ async def distribute_custom(request: Request, db: Session = Depends(database.get
     return RedirectResponse(url=f"/?tab=budget&b_mode={b_mode}", status_code=303)
 
 @app.post("/piggy/adjust/{bank_id}")
-async def adjust_piggy(bank_id: int, request: Request, action: str = Form(...), amount: float = Form(...), operation_key: str = Form(""), db: Session = Depends(database.get_db)):
+async def adjust_piggy(bank_id: int, request: Request, action: str = Form(...), amount: float = Form(...), operation_key: str = Form(""), b_mode: str = Form("shared"), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bank_id, models.PiggyBank.family_id == user.family_id).first()
     if (
         bank and can_user_see(bank, user.id)
+        and b_mode in ("shared", "personal")
+        and bool(bank.is_shared) == (b_mode == "shared")
         and action in ("add", "sub")
         and math.isfinite(amount) and amount > 0
         and (action != "sub" or amount <= bank.current_amount + 0.005)
@@ -2313,7 +2320,8 @@ async def adjust_piggy(bank_id: int, request: Request, action: str = Form(...), 
         )
         db.commit()
         await realtime.manager.broadcast_to_family(user.family_id, {"type": "budget_updated"})
-    return RedirectResponse(url="/?tab=budget", status_code=303)
+    mode = b_mode if b_mode in ("shared", "personal") else "shared"
+    return RedirectResponse(url=f"/?tab=budget&b_mode={mode}", status_code=303)
 
 @app.post("/mandatory/add")
 def add_mandatory(request: Request, title: str = Form(...), amount: float = Form(0.0), remember_amount: str = Form(None), is_shared: str = Form(None), b_mode: str = Form("shared"), db: Session = Depends(database.get_db)):
