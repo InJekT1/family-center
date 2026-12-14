@@ -33,5 +33,32 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("defer", response.text)
 
 
+    def test_module_templates_and_responsive_styles_are_present(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        expected_sections = {
+            "tab_budget.html": 'id="budget"',
+            "tab_shopping.html": 'id="shopping"',
+            "tab_tasks.html": 'id="tasks"',
+            "tab_chat.html": 'id="chat"',
+            "tab_auto.html": 'id="auto"',
+            "tab_english.html": 'id="english"',
+            "tab_health.html": 'id="health"',
+            "tab_storage.html": 'id="storage"',
+            "tab_settings.html": 'id="settings"',
+        }
+        for filename, marker in expected_sections.items():
+            with self.subTest(template=filename):
+                content = (root / "templates" / filename).read_text(encoding="utf-8")
+                self.assertIn(marker, content)
+
+        css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        self.assertIn("#health .card form.row", css)
+        self.assertIn("#storage .storage-row", css)
+        self.assertIn("#english .card", css)
+        self.assertIn("#chat .tg-container", css)
+        self.assertIn("@media (max-width: 560px)", css)
+
 if __name__ == "__main__":
     unittest.main()
