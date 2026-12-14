@@ -1451,6 +1451,47 @@ class RouteAuthorizationTests(unittest.TestCase):
                 family_id=self.family_a_id, category="Накопления"
             ).count(), 0)
 
+    def test_savings_visibility_cannot_change_after_balance_or_history_exists(self):
+        with self.TestSessionLocal() as db:
+            bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Private savings", current_amount=100, is_shared=False,
+            )
+            db.add(bank)
+            db.flush()
+            db.add(models.PiggyBankOperation(
+                family_id=self.family_a_id, bank_id=bank.id, user_id=self.user_a_id,
+                operation_type="deposit", amount=100, balance_after=100,
+                comment="Private deposit",
+            ))
+            db.commit()
+            bank_id = bank.id
+
+        response = self.client.post(f"/piggy/toggle_share/{bank_id}", follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("piggy_error=scope_locked", response.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            self.assertFalse(bank.is_shared)
+            self.assertEqual(bank.current_amount, 100)
+            self.assertEqual(db.query(models.PiggyBankOperation).filter_by(bank_id=bank_id).count(), 1)
+
+    def test_empty_savings_bank_without_history_can_change_visibility(self):
+        with self.TestSessionLocal() as db:
+            bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Empty savings", current_amount=0, is_shared=False,
+            )
+            db.add(bank)
+            db.commit()
+            bank_id = bank.id
+
+        response = self.client.post(f"/piggy/toggle_share/{bank_id}", follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            self.assertTrue(bank.is_shared)
+
     def test_private_savings_bank_cannot_be_modified_by_another_family_member(self):
         with self.TestSessionLocal() as db:
             bank = models.PiggyBank(
