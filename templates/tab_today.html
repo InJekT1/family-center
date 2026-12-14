@@ -1,7 +1,8 @@
 <div id="today" class="section {% if active_tab == 'today' %}active{% endif %}">
     <style>
         #today.active { display:flex; flex-direction:column; gap:12px; }
-        #today .today-hero { padding:18px 18px 16px; border:1px solid var(--border); border-radius:18px; background:var(--surface); color:var(--text); margin:0; box-shadow:none; }
+        #today .card { margin-bottom:0; }
+        #today .today-hero { padding:18px 18px 16px; border:1px solid var(--border); border-radius:18px; background:var(--card); color:var(--text); margin:0; box-shadow:none; }
         #today .today-kicker { color:var(--muted); font-size:11px; font-weight:700; letter-spacing:.08em; }
         #today .today-title { font-size:23px; line-height:1.2; font-weight:800; margin:7px 0 4px; letter-spacing:-.03em; }
         #today .today-date { color:var(--muted); font-size:13px; }
