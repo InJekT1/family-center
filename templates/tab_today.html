@@ -6,8 +6,8 @@
         #today .today-title { font-size:19px; line-height:1.25; font-weight:800; margin:0 0 3px; letter-spacing:-.025em; }
         #today .today-date { color:var(--muted); font-size:12px; }
         #today .today-subtitle { color:var(--muted); font-size:12px; margin-top:2px; }
-        #today .today-weather { display:flex; align-items:center; gap:12px; margin-top:12px; padding-top:11px; border-top:1px solid var(--border); min-width:0; }
-        #today .today-weather-temp { font-size:27px; font-weight:800; letter-spacing:-.04em; line-height:1; white-space:nowrap; }
+        #today .today-weather { display:flex; align-items:center; gap:8px; margin-top:7px; padding:0; border:0; min-width:0; min-height:24px; }
+        #today .today-weather-temp { font-size:18px; font-weight:800; letter-spacing:-.04em; line-height:1; white-space:nowrap; }
         #today .today-weather-info { min-width:0; flex:1; }
         #today .today-weather-alert { display:flex; align-items:flex-start; gap:7px; margin-top:9px; padding:9px 10px; border-radius:11px; background:var(--surface-2,var(--bg)); font-size:12px; line-height:1.4; }
         #today .today-weather-alert.warning { background:rgba(245,158,11,.12); }
@@ -42,9 +42,6 @@
         #today .today-stat-actions { display:flex; gap:7px; flex-wrap:wrap; margin-top:10px; }
         #today .today-stat-actions button { min-height:34px; height:34px; width:auto; padding:0 9px; font-size:12px; }
         #today .today-stat[role="button"]:focus-visible { outline:3px solid var(--primary); outline-offset:2px; }
-        #today details.today-quick { margin-top:12px; border-top:1px solid var(--border); padding-top:10px; }
-        #today details.today-quick summary { cursor:pointer; font-size:13px; font-weight:700; color:var(--text); }
-        #today details.today-quick .today-quick-content { padding-top:10px; }
         #today .today-empty { color:var(--muted); font-size:13px; padding:7px 0; }
         #today .today-done { color:var(--success,var(--primary)); font-size:13px; font-weight:650; padding:8px 0 2px; }
         @media (max-width:360px) {
@@ -58,37 +55,10 @@
         <div class="today-subtitle">Добро пожаловать в семейный помощник</div>
         <div class="today-date">{{ today_label or 'Ваш план на сегодня' }}</div>
         <div id="today-weather" class="today-weather" aria-live="polite">
-            <div class="today-weather-info">
-                <div class="today-weather-muted">Погода</div>
-                <div id="today-weather-message" class="today-weather-muted">Загружаем прогноз…</div>
-            </div>
+            <div id="today-weather-message" class="today-weather-muted">Погода: загружаем…</div>
         </div>
         <div id="today-weather-alerts"></div>
-        <div style="font-size:10px;color:var(--muted);margin-top:5px;">Погодные данные: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" style="color:inherit;">Open-Meteo</a></div>
-
-        {% if user.show_statuses %}
-        <details class="today-quick">
-            <summary>Быстрые статусы семьи</summary>
-            <div class="today-quick-content">
-                {% if family_statuses %}
-                <div style="background:var(--surface-2, var(--bg));border-radius:11px;padding:9px 10px;margin-bottom:10px;font-size:12px;">
-                    {% for st in family_statuses %}
-                    <div class="row" style="margin-bottom:4px;gap:8px;"><span><b>{{ st.user_name }}</b>: {{ st.status_text }}</span><span class="today-muted">{{ st.updated_at.strftime('%H:%M') if st.updated_at else '' }}</span></div>
-                    {% endfor %}
-                </div>
-                {% endif %}
-                <div class="grid-2" style="gap:6px;">
-                    {% for btn in status_buttons %}
-                    <form action="/status/send" method="post" style="margin:0;">
-                        <input type="hidden" name="status_text" value="{{ btn.emoji }} {{ btn.label }}">
-                        <button type="submit" class="secondary" style="height:38px;font-size:12px;justify-content:flex-start;padding:0 9px;">{{ btn.emoji }} {{ btn.label }}</button>
-                    </form>
-                    {% endfor %}
-                </div>
-                <button type="button" class="secondary small" style="margin-top:8px;height:30px;" onclick="showTab('settings', null)">Настроить статусы</button>
-            </div>
-        </details>
-        {% endif %}
+        <div style="font-size:9px;color:var(--muted);margin-top:3px;">Источник: <a href="https://api.met.no/" target="_blank" rel="noopener noreferrer" style="color:inherit;">MET Norway</a></div>
     </section>
 
     {% set active_today_tasks = today_tasks | selectattr('is_done', 'equalto', False) | list %}
@@ -228,11 +198,10 @@
                     message.textContent = data.message || "Прогноз временно недоступен.";
                     return;
                 }
-                root.innerHTML = '<div class="today-weather-temp"></div><div class="today-weather-info"><div class="today-weather-muted"></div><div style="font-size:14px;font-weight:700;"></div><div class="today-weather-muted"></div></div>';
+                root.innerHTML = '<div class="today-weather-temp"></div><div class="today-weather-info"><div style="font-size:13px;font-weight:700;"></div><div class="today-weather-muted"></div></div>';
                 root.children[0].textContent = (data.temperature > 0 ? "+" : "") + data.temperature + "°";
-                root.children[1].children[0].textContent = data.city;
-                root.children[1].children[1].textContent = data.description;
-                root.children[1].children[2].textContent = "Ощущается " + data.feels_like + "° · Ветер " + data.wind + " км/ч";
+                root.children[1].children[0].textContent = data.city + " · " + data.description;
+                root.children[1].children[1].textContent = "Ощущается " + data.feels_like + "° · Ветер " + data.wind + " км/ч";
                 if (data.alerts && data.alerts.length) {
                     data.alerts.forEach(alert => {
                         const item = document.createElement("div");
