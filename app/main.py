@@ -4930,31 +4930,53 @@ def _queue_scheduled_push(db, event_key, user_ids, title, body, url):
         db.rollback()  # A second worker may have enqueued the same event concurrently.
 
 def _dispatch_scheduled_pushes(db, limit=100):
-    """Retry pending reminders with bounded exponential backoff; persist successes."""
+    """Claim due reminders atomically, then deliver with a recoverable lease."""
     now_dt = realtime.now_msk()
+    lease_until = now_dt + timedelta(minutes=5)
     pending = db.query(models.ScheduledPushDelivery).filter(
-        models.ScheduledPushDelivery.status == "pending",
+        models.ScheduledPushDelivery.status.in_(("pending", "sending")),
         models.ScheduledPushDelivery.next_attempt_at <= now_dt,
         models.ScheduledPushDelivery.attempts < 5,
     ).order_by(models.ScheduledPushDelivery.created_at).limit(limit).all()
     for delivery in pending:
+        # Conditional UPDATE is the cross-process claim: only one worker can win.
+        claimed = db.query(models.ScheduledPushDelivery).filter(
+            models.ScheduledPushDelivery.id == delivery.id,
+            models.ScheduledPushDelivery.status.in_(("pending", "sending")),
+            models.ScheduledPushDelivery.next_attempt_at <= now_dt,
+            models.ScheduledPushDelivery.attempts < 5,
+        ).update({
+            models.ScheduledPushDelivery.status: "sending",
+            models.ScheduledPushDelivery.next_attempt_at: lease_until,
+        }, synchronize_session=False)
+        db.commit()
+        if not claimed:
+            continue
         try:
             delivered = push_service.send_push_to_users(
                 [delivery.user_id], delivery.title, delivery.body, delivery.url, db
             ) if push_service else set()
+            current = db.query(models.ScheduledPushDelivery).filter_by(id=delivery.id).one()
             if delivery.user_id in (delivered or set()):
-                delivery.status = "sent"
-                delivery.sent_at = now_dt
+                current.status = "sent"
+                current.sent_at = now_dt
             else:
-                delivery.attempts += 1
-                if delivery.attempts >= 5:
-                    delivery.status = "failed"
+                current.attempts += 1
+                if current.attempts >= 5:
+                    current.status = "failed"
                 else:
-                    delivery.next_attempt_at = now_dt + timedelta(minutes=min(2 ** delivery.attempts, 30))
+                    current.status = "pending"
+                    current.next_attempt_at = now_dt + timedelta(minutes=min(2 ** current.attempts, 30))
             db.commit()
         except Exception:
             db.rollback()
             logger.exception("Scheduled push delivery failed for queue item %s", delivery.id)
+            current = db.query(models.ScheduledPushDelivery).filter_by(id=delivery.id).first()
+            if current and current.status == "sending":
+                current.attempts += 1
+                current.status = "failed" if current.attempts >= 5 else "pending"
+                current.next_attempt_at = now_dt + timedelta(minutes=min(2 ** current.attempts, 30))
+                db.commit()
 
 def _run_scheduled_push_tick():
     if not push_service:

@@ -3313,6 +3313,39 @@ class RouteAuthorizationTests(unittest.TestCase):
             main_module.push_service = original_push
             main_module.realtime.now_msk = original_now
 
+    def test_scheduled_push_queue_recovers_expired_worker_lease(self):
+        from datetime import datetime, timedelta
+
+        class SuccessfulPush:
+            def __init__(self):
+                self.calls = 0
+            def send_push_to_users(self, user_ids, title, body, url, db):
+                self.calls += 1
+                return set(user_ids)
+
+        original_push = main_module.push_service
+        original_now = main_module.realtime.now_msk
+        recorder = SuccessfulPush()
+        fixed_now = datetime(2026, 12, 15, 12, 0)
+        try:
+            main_module.push_service = recorder
+            main_module.realtime.now_msk = lambda: fixed_now
+            with self.TestSessionLocal() as db:
+                db.add(models.ScheduledPushDelivery(
+                    event_key="expired-lease-event", user_id=self.user_a_id,
+                    title="Reminder", body="Body", url="/",
+                    status="sending", attempts=0,
+                    next_attempt_at=fixed_now - timedelta(seconds=1),
+                ))
+                db.commit()
+                main_module._dispatch_scheduled_pushes(db)
+                row = db.query(models.ScheduledPushDelivery).filter_by(event_key="expired-lease-event").one()
+                self.assertEqual(row.status, "sent")
+                self.assertEqual(recorder.calls, 1)
+        finally:
+            main_module.push_service = original_push
+            main_module.realtime.now_msk = original_now
+
     def test_scheduled_push_queue_marks_successful_delivery_once(self):
         from datetime import datetime
 
