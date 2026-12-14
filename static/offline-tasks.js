@@ -59,7 +59,6 @@
         if (!snapshot || !snapshot.user_id || !snapshot.family_id || !Array.isArray(snapshot.tasks)) return;
         const nextIdentity = { user_id: snapshot.user_id, family_id: snapshot.family_id };
         const oldSnapshots = await tx(SNAPSHOTS, 'readonly', store => store.getAll());
-        const oldQueue = await tx(QUEUE, 'readonly', store => store.getAll());
         const staleKeys = (oldSnapshots || []).filter(item =>
             item.user_id !== nextIdentity.user_id || item.family_id !== nextIdentity.family_id
         ).map(item => item.key);
