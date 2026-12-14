@@ -596,7 +596,12 @@
         <form action="/recipe/to_cart_selected" method="post">
             {% if not weekly_ingredients %}<div style="font-size: 13px; color: var(--muted); margin-bottom: 10px;">Добавьте блюда из Книги рецептов в «Меню на неделю».</div>{% endif %}
             {% for ing in weekly_ingredients %}
-            <label class="switch-row"><span>{{ ing }}</span><input type="checkbox" name="selected_items" value="{{ ing }}" checked></label>
+            {% set ing_key = ' '.join(ing.split()).lower() %}
+            {% set ing_in_cart = ing_key in weekly_ingredients_in_cart %}
+            <label class="switch-row">
+                <span>{{ ing }}{% if ing_in_cart %}<small style="display:block;color:var(--success);font-size:11px;">✓ Уже есть в списке покупок</small>{% endif %}</span>
+                <input type="checkbox" name="selected_items" value="{{ ing }}" {% if not ing_in_cart %}checked{% endif %}>
+            </label>
             {% endfor %}
             {% if weekly_ingredients %}<button type="submit" class="success" style="margin-top: 10px;">Отправить выбранное в покупки</button>{% endif %}
         </form>
