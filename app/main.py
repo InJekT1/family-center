@@ -2997,6 +2997,7 @@ def offline_budget_snapshot(request: Request, db: Session = Depends(database.get
         "family_id": user.family_id,
         "generated_at": realtime.now_msk().isoformat(),
         "period_label": period_label,
+        "budget_mode": "personal" if budget_mode == "personal" else "shared",
         "transactions": [{
             "id": item.id, "user_id": item.user_id, "author_name": item.author_name or "",
             "type": item.type, "category": item.category or "", "comment": item.comment or "",
