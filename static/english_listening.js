@@ -38,8 +38,8 @@
     u.onend=()=>resolve(true);u.onerror=()=>resolve(false);speechSynthesis.speak(u);
   });}
   function stop(){if(recognition){try{recognition.abort();}catch(e){}recognition=null;}if('speechSynthesis'in window)speechSynthesis.cancel();}
-  function done(key){const p=read(key);return p.done===true;}
-  function access(){const a0=done('familyCenterEnglishA0_v1')&&done('familyCenterEnglishReading_v1');const a1=a0&&done('familyCenterEnglishUnitsA1_v1')&&done('familyCenterEnglishGrammarA1_v1')&&done('familyCenterEnglishDialogsA1_v1');return {a0,a1};}
+  function allLessons(key,total){const p=read(key);for(let i=0;i<total;i++)if(!(p[i]&&p[i].done))return false;return true;}
+  function access(){const a0=allLessons('familyCenterEnglishA0_v1',7)&&allLessons('familyCenterEnglishReading_v1',5);const a1=a0&&allLessons('familyCenterEnglishUnitsA1_v1',11)&&allLessons('familyCenterEnglishGrammarA1_v1',8)&&allLessons('familyCenterEnglishDialogsA1_v1',6);return {a0,a1};}
   function selectLevel(next){
     const p=access();if(next==='a0'&&!p.a0){$('listening-lock').textContent='Сначала заверши 7 уроков алфавита и 5 уроков чтения. Тренажёр откроется после них.';return;}
     if(next==='a1'&&!p.a1){$('listening-lock').textContent='Уровень A1 откроется после алфавита, чтения, 11 тем словаря, 8 уроков грамматики и 6 диалогов.';return;}
