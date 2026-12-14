@@ -142,7 +142,10 @@
         <section class="card today-stat" style="margin:0;">
             <div class="today-muted">💰 Остаток бюджета</div>
             <div class="today-stat-value">{{ free_balance | money }} ₽</div>
-            <button type="button" onclick="openTxModal('expense')" style="margin-top:10px;height:36px;font-size:12px;">+ Расход</button>
+            <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap;">
+                <button type="button" onclick="openTxModal('expense')" style="height:36px;font-size:12px;">+ Расход</button>
+                <button type="button" class="secondary" onclick="showTab('budget', document.getElementById('nav-more'))" style="height:36px;font-size:12px;">Открыть бюджет →</button>
+            </div>
         </section>
         {% endif %}
         {% if user.show_shopping %}
