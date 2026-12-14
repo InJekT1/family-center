@@ -184,6 +184,7 @@ def run_auto_migrations(target_engine=engine, create_backup=True):
 
     index_statements = [
         "CREATE INDEX IF NOT EXISTS ix_transactions_family_archive_created ON transactions (family_id, is_archived, created_at)",
+        "CREATE INDEX IF NOT EXISTS ix_transactions_mandatory_payment ON transactions (mandatory_payment_id)",
         "CREATE INDEX IF NOT EXISTS ix_shopping_items_family_base_bought ON shopping_items (family_id, is_base_basket, is_bought)",
         "CREATE INDEX IF NOT EXISTS ix_task_lists_family_archive ON task_lists (family_id, is_archived)",
         "CREATE INDEX IF NOT EXISTS ix_tasks_family_list_archive_due ON tasks (family_id, list_id, is_archived, due_date)",
