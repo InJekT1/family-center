@@ -7,6 +7,8 @@ import hmac
 import hashlib
 import math
 import ipaddress
+from email.utils import parsedate_to_datetime
+from zoneinfo import ZoneInfo
 from urllib.parse import quote, urlsplit
 from datetime import datetime, date, timedelta
 from fastapi import FastAPI, Depends, Request, Form, UploadFile, File, WebSocket, WebSocketDisconnect
@@ -780,15 +782,28 @@ async def websocket_endpoint(websocket: WebSocket, family_id: int, user_id: int)
             realtime.manager.disconnect(family_id, websocket)
     finally:
         db.close()
+
 _WEATHER_CACHE = {}
-_WEATHER_CACHE_TTL_SECONDS = 900
+_WEATHER_SUGGEST_CACHE = {}
+_WEATHER_USER_AGENT = "FamilyCenter/1.0 (https://github.com/InJekT1/family-center)"
+_WEATHER_SYMBOLS = {
+    "clearsky": "Ясно", "fair": "Преимущественно ясно",
+    "partlycloudy": "Переменная облачность", "cloudy": "Пасмурно",
+    "fog": "Туман", "lightrain": "Небольшой дождь", "rain": "Дождь",
+    "heavyrain": "Сильный дождь", "lightsnow": "Небольшой снег",
+    "snow": "Снег", "heavysnow": "Сильный снег",
+    "sleet": "Мокрый снег", "lightrainshowers": "Небольшой дождь",
+    "rainshowers": "Ливень", "heavyrainshowers": "Сильный ливень",
+    "lightsnowshowers": "Небольшой снегопад", "snowshowers": "Снегопад",
+    "heavysnowshowers": "Сильный снегопад", "thunderstorm": "Гроза",
+    "rainandthunder": "Дождь с грозой", "heavyrainandthunder": "Сильный дождь с грозой",
+}
 
 
 def _select_weather_place(places, city):
     """Select a geocoded place only when the user's location is unambiguous."""
     if not places:
         return None, "Город не найден. Проверьте название в настройках."
-
     location_hints = [part.strip().casefold() for part in city.split(",")[1:] if part.strip()]
     if location_hints:
         matched_places = [
@@ -804,32 +819,67 @@ def _select_weather_place(places, city):
         places = matched_places
     else:
         regions = {
-            (
-                str(item.get("country") or "").casefold(),
-                str(item.get("admin1") or "").casefold(),
-            )
+            (str(item.get("country") or "").casefold(), str(item.get("admin1") or "").casefold())
             for item in places
         }
         if len(regions) > 1:
             return None, "Найдено несколько одноимённых населённых пунктов. Укажите регион или страну в настройках."
-
     return max(places, key=lambda item: item.get("population") or 0), ""
 
 
-def _weather_description(code):
-    descriptions = {
-        0: "Ясно", 1: "Преимущественно ясно", 2: "Переменная облачность", 3: "Пасмурно",
-        45: "Туман", 48: "Изморозь", 51: "Небольшая морось", 53: "Морось", 55: "Сильная морось",
-        56: "Ледяная морось", 57: "Сильная ледяная морось", 61: "Небольшой дождь", 63: "Дождь",
-        65: "Сильный дождь", 66: "Ледяной дождь", 67: "Сильный ледяной дождь",
-        71: "Небольшой снег", 73: "Снег", 75: "Сильный снег", 77: "Снежная крупа",
-        80: "Ливень", 81: "Сильный ливень", 82: "Очень сильный ливень",
-        85: "Снегопад", 86: "Сильный снегопад", 95: "Гроза", 96: "Гроза с градом", 99: "Сильная гроза с градом",
-    }
+def _weather_place_label(place):
+    parts = [str(place.get("name") or "").strip()]
+    for field in ("admin1", "country"):
+        value = str(place.get(field) or "").strip()
+        if value and value.casefold() not in " ".join(parts).casefold():
+            parts.append(value)
+    return ", ".join(part for part in parts if part)
+
+
+def _met_symbol_description(symbol):
+    code = str(symbol or "").split("_", 1)[0].casefold()
+    return _WEATHER_SYMBOLS.get(code, "Погодные условия уточняются")
+
+
+def _met_time(value):
     try:
-        return descriptions.get(int(code), "Погодные условия уточняются")
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
     except (TypeError, ValueError):
-        return "Погодные условия уточняются"
+        return None
+
+
+@app.get("/api/weather/suggest")
+async def suggest_weather_city(request: Request, q: str = "", db: Session = Depends(database.get_db)):
+    user = get_current_user(request, db)
+    if not user:
+        return JSONResponse({"error": "Необходим вход в приложение"}, status_code=401)
+    query = " ".join((q or "").split())
+    if len(query) < 2:
+        return {"suggestions": []}
+    cache_key = query.casefold()
+    now_ts = datetime.utcnow().timestamp()
+    cached = _WEATHER_SUGGEST_CACHE.get(cache_key)
+    if cached and now_ts - cached[0] < 300:
+        return {"suggestions": cached[1]}
+    try:
+        async with httpx.AsyncClient(timeout=6.0, follow_redirects=True) as client:
+            response = await client.get(
+                "https://geocoding-api.open-meteo.com/v1/search",
+                params={"name": query, "count": 8, "language": "ru", "format": "json"},
+            )
+            response.raise_for_status()
+            places = (response.json() or {}).get("results") or []
+        suggestions, seen = [], set()
+        for place in places:
+            name = _weather_place_label(place)
+            if name and name.casefold() not in seen:
+                seen.add(name.casefold())
+                suggestions.append({"value": name, "name": place.get("name"), "country": place.get("country")})
+        _WEATHER_SUGGEST_CACHE[cache_key] = (now_ts, suggestions)
+        return {"suggestions": suggestions}
+    except (httpx.HTTPError, ValueError, TypeError) as exc:
+        logging.getLogger(__name__).warning("Weather city suggestions failed: %s", exc)
+        return {"suggestions": [], "message": "Не удалось загрузить список городов. Можно указать город вручную."}
 
 
 @app.get("/api/weather")
@@ -844,73 +894,99 @@ async def get_weather(request: Request, db: Session = Depends(database.get_db)):
     cache_key = city.casefold()
     now_ts = datetime.utcnow().timestamp()
     cached = _WEATHER_CACHE.get(cache_key)
-    if cached and now_ts - cached[0] < _WEATHER_CACHE_TTL_SECONDS:
-        return cached[1]
+    if cached and now_ts - cached[0] < cached[1]:
+        return cached[2]
 
     try:
-        async with httpx.AsyncClient(timeout=7.0, follow_redirects=True) as client:
+        async with httpx.AsyncClient(
+            timeout=8.0,
+            follow_redirects=True,
+            headers={"User-Agent": _WEATHER_USER_AGENT, "Accept": "application/json"},
+        ) as client:
             geo_response = await client.get(
                 "https://geocoding-api.open-meteo.com/v1/search",
-                params={"name": city.split(",")[0].strip(), "count": 5, "language": "ru", "format": "json"},
+                params={"name": city.split(",")[0].strip(), "count": 8, "language": "ru", "format": "json"},
             )
             geo_response.raise_for_status()
             places = (geo_response.json() or {}).get("results") or []
             place, selection_error = _select_weather_place(places, city)
             if selection_error:
                 return {"configured": True, "available": False, "message": selection_error}
+            latitude = round(float(place["latitude"]), 4)
+            longitude = round(float(place["longitude"]), 4)
             forecast_response = await client.get(
-                "https://api.open-meteo.com/v1/forecast",
-                params={
-                    "latitude": place["latitude"], "longitude": place["longitude"],
-                    "current": "temperature_2m,apparent_temperature,weather_code,wind_speed_10m",
-                    "hourly": "precipitation_probability,precipitation,rain,snowfall",
-                    "forecast_days": 2, "timezone": "auto",
-                },
+                "https://api.met.no/weatherapi/locationforecast/2.0/compact",
+                params={"lat": latitude, "lon": longitude},
             )
             forecast_response.raise_for_status()
             forecast = forecast_response.json()
-        current = forecast.get("current") or {}
-        hourly = forecast.get("hourly") or {}
-        times = hourly.get("time") or []
-        probabilities = hourly.get("precipitation_probability") or []
-        amounts = hourly.get("precipitation") or []
-        snowfalls = hourly.get("snowfall") or []
-        rains = hourly.get("rain") or []
-        current_time = current.get("time") or ""
-        upcoming = []
-        for idx, hour in enumerate(times):
-            if hour >= current_time and len(upcoming) < 12:
-                upcoming.append({
-                    "time": hour[11:16] if len(hour) >= 16 else "",
-                    "probability": probabilities[idx] if idx < len(probabilities) else 0,
-                    "precipitation": amounts[idx] if idx < len(amounts) else 0,
-                    "snowfall": snowfalls[idx] if idx < len(snowfalls) else 0,
-                    "rain": rains[idx] if idx < len(rains) else 0,
-                })
+            expires_header = forecast_response.headers.get("Expires")
+
+        properties = forecast.get("properties") or {}
+        series = properties.get("timeseries") or []
+        if not series:
+            raise ValueError("MET Norway returned an empty forecast")
+        try:
+            local_tz = ZoneInfo(place.get("timezone") or "UTC")
+        except (KeyError, ValueError):
+            local_tz = ZoneInfo("UTC")
+        now_utc = datetime.now(ZoneInfo("UTC"))
+        upcoming, current = [], None
+        for item in series:
+            item_time = _met_time(item.get("time"))
+            if not item_time or item_time < now_utc or len(upcoming) >= 12:
+                continue
+            data = item.get("data") or {}
+            instant = (data.get("instant") or {}).get("details") or {}
+            period = data.get("next_1_hours") or data.get("next_6_hours") or data.get("next_12_hours") or {}
+            summary = period.get("summary") or {}
+            details = period.get("details") or {}
+            symbol = str(summary.get("symbol_code") or "").split("_", 1)[0].casefold()
+            upcoming.append({
+                "time": item_time.astimezone(local_tz).strftime("%H:%M"),
+                "symbol": symbol,
+                "precipitation": float(details.get("precipitation_amount") or 0),
+            })
+            if current is None:
+                current = instant
+        if current is None:
+            data = series[0].get("data") or {}
+            current = (data.get("instant") or {}).get("details") or {}
+        if not current or "air_temperature" not in current:
+            raise ValueError("MET Norway forecast has no current temperature")
+
         alerts = []
-        snow_hour = next((h for h in upcoming if (h["snowfall"] or 0) > 0.1), None)
-        rain_hour = next((h for h in upcoming if (h["rain"] or 0) > 0.1 or ((h["precipitation"] or 0) > 0.2 and (h["probability"] or 0) >= 50 and (h["snowfall"] or 0) <= 0.1)), None)
+        snow_hour = next((h for h in upcoming if "snow" in h["symbol"] and h["precipitation"] > 0.1), None)
+        rain_hour = next((h for h in upcoming if ("rain" in h["symbol"] or "sleet" in h["symbol"]) and h["precipitation"] > 0.1), None)
         if snow_hour:
             alerts.append({"kind": "snow", "time": snow_hour["time"], "text": "В ближайшие часы ожидается снег."})
         if rain_hour:
             alerts.append({"kind": "rain", "time": rain_hour["time"], "text": "В ближайшие часы ожидается дождь."})
-        place_label = place.get("name") or city
-        if place.get("admin1") and place["admin1"].casefold() not in place_label.casefold():
-            place_label += ", " + place["admin1"]
-        if place.get("country"):
-            place_label += ", " + place["country"]
+
+        temperature = float(current["air_temperature"])
+        feels_like = float(current.get("apparent_air_temperature", temperature))
+        wind_ms = float(current.get("wind_speed", 0))
         result = {
-            "configured": True, "available": True, "city": place_label,
-            "temperature": round(current.get("temperature_2m", 0)),
-            "feels_like": round(current.get("apparent_temperature", current.get("temperature_2m", 0))),
-            "description": _weather_description(current.get("weather_code")),
-            "wind": round(current.get("wind_speed_10m", 0)), "alerts": alerts,
+            "configured": True, "available": True, "city": _weather_place_label(place) or city,
+            "temperature": round(temperature), "feels_like": round(feels_like),
+            "description": _met_symbol_description(upcoming[0]["symbol"] if upcoming else ""),
+            "wind": round(wind_ms * 3.6), "alerts": alerts,
             "message": "В ближайшие часы существенных осадков не ожидается." if not alerts else "",
+            "source": "MET Norway",
         }
-        _WEATHER_CACHE[cache_key] = (now_ts, result)
+        # MET Norway refreshes Nordic forecasts hourly and other regions every six hours.
+        minimum_ttl = 1800 if str(place.get("country_code") or "").upper() in {"FI", "NO", "SE", "DK", "IS"} else 10800
+        ttl = minimum_ttl
+        if expires_header:
+            try:
+                ttl = max(ttl, int(parsedate_to_datetime(expires_header).timestamp() - now_ts))
+            except (TypeError, ValueError, OverflowError):
+                pass
+        _WEATHER_CACHE[cache_key] = (now_ts, ttl, result)
         return result
-    except (httpx.HTTPError, ValueError, KeyError, TypeError):
-        return {"configured": True, "available": False, "message": "Не удалось загрузить прогноз. Попробуйте позже."}
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+        logging.getLogger(__name__).warning("Weather forecast request failed for configured city: %s", exc)
+        return {"configured": True, "available": False, "message": "Не удалось загрузить прогноз. Проверьте подключение к погодному сервису и попробуйте позже."}
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -1718,7 +1794,6 @@ def update_profile(
         user.birth_date = birth_date.strip()
         user.gender = gender if gender in ("M", "F") else "M"
         user.theme = theme if theme in allowed_themes else "light"
-        user.show_statuses = (show_statuses == "on")
         user.salary_day = salary_day_value
         user.weather_city = weather_city.strip()
 
