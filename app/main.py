@@ -3739,10 +3739,14 @@ def transfer_shopping_fund_rem(
         if not family:
             return RedirectResponse(url="/?tab=shopping", status_code=303)
         bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == target_bank_id, models.PiggyBank.family_id == user.family_id).first()
-        if bank and not can_user_see(bank, user.id):
+        if bank and (not can_user_see(bank, user.id) or not bank.is_shared):
             bank = None
         if not bank:
-            bank = db.query(models.PiggyBank).filter(models.PiggyBank.family_id == user.family_id, models.PiggyBank.is_main == True).first()
+            bank = db.query(models.PiggyBank).filter(
+                models.PiggyBank.family_id == user.family_id,
+                models.PiggyBank.is_main == True,
+                models.PiggyBank.is_shared == True,
+            ).first()
             if bank and not can_user_see(bank, user.id):
                 bank = None
         if fund_type == "household":
@@ -3882,7 +3886,7 @@ async def close_month_distribute(request: Request, db: Session = Depends(databas
             continue
         match = re.fullmatch(r"bank_(\d+)", target)
         bank = next((item for item in banks if match and item.id == int(match.group(1))), None)
-        if not bank or not can_user_see(bank, user.id):
+        if not bank or not can_user_see(bank, user.id) or not bank.is_shared:
             return RedirectResponse(
                 url="/?tab=budget&close_error=invalid_target", status_code=303
             )
@@ -3952,7 +3956,7 @@ async def close_month_distribute(request: Request, db: Session = Depends(databas
                 models.PiggyBank.id == bid,
                 models.PiggyBank.family_id == family.id
             ).first() if bid > 0 else None
-            if bank and not can_user_see(bank, user.id):
+            if bank and (not can_user_see(bank, user.id) or not bank.is_shared):
                 bank = None
             if bank:
                 bank.current_amount += rem
