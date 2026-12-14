@@ -63,15 +63,18 @@
     const voice=window.speechSynthesis.getVoices().find(v=>/^en(-|_)/i.test(v.lang));if(voice)u.voice=voice;
     window.speechSynthesis.speak(u);
   }
+  function vocabularyDone(){try{const p=JSON.parse(localStorage.getItem('familyCenterEnglishUnitsA1_v1')||'{}')||{};return Array.from({length:11},(_,i)=>p[i]&&p[i].done).every(Boolean);}catch(e){return false;}}
   function render(){
     if(!$('grammar-list'))return;
+    const vocabReady=vocabularyDone();
     const done=lessons.filter((_,i)=>progress[i]&&progress[i].done).length;
     $('grammar-progress').textContent='Прогресс: '+done+' из '+lessons.length+' уроков';
     $('grammar-percent').textContent=Math.round(done/lessons.length*100)+'%';
     $('grammar-bar').style.width=Math.round(done/lessons.length*100)+'%';
     const list=$('grammar-list');list.innerHTML='';
+    const lockNote=document.getElementById('grammar-lock-note');if(lockNote)lockNote.style.display=vocabReady?'none':'block';
     lessons.forEach((lesson,i)=>{
-      const unlocked=i===0||lessons.slice(0,i).every((_,n)=>progress[n]&&progress[n].done);
+      const unlocked=vocabReady&&(i===0||lessons.slice(0,i).every((_,n)=>progress[n]&&progress[n].done));
       const done=!!(progress[i]&&progress[i].done),b=document.createElement('button');
       b.type='button';b.className=done?'success':'secondary';b.disabled=!unlocked;
       b.style.cssText='height:auto;min-height:52px;padding:10px;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px;';
