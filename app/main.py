@@ -784,6 +784,38 @@ _WEATHER_CACHE = {}
 _WEATHER_CACHE_TTL_SECONDS = 900
 
 
+def _select_weather_place(places, city):
+    """Select a geocoded place only when the user's location is unambiguous."""
+    if not places:
+        return None, "Город не найден. Проверьте название в настройках."
+
+    location_hints = [part.strip().casefold() for part in city.split(",")[1:] if part.strip()]
+    if location_hints:
+        matched_places = [
+            item for item in places
+            if any(
+                hint in str(item.get(field) or "").casefold()
+                for hint in location_hints
+                for field in ("country", "admin1", "admin2")
+            )
+        ]
+        if not matched_places:
+            return None, "Не удалось сопоставить город с указанным регионом или страной. Проверьте название в настройках."
+        places = matched_places
+    else:
+        regions = {
+            (
+                str(item.get("country") or "").casefold(),
+                str(item.get("admin1") or "").casefold(),
+            )
+            for item in places
+        }
+        if len(regions) > 1:
+            return None, "Найдено несколько одноимённых населённых пунктов. Укажите регион или страну в настройках."
+
+    return max(places, key=lambda item: item.get("population") or 0), ""
+
+
 def _weather_description(code):
     descriptions = {
         0: "Ясно", 1: "Преимущественно ясно", 2: "Переменная облачность", 3: "Пасмурно",
@@ -823,38 +855,9 @@ async def get_weather(request: Request, db: Session = Depends(database.get_db)):
             )
             geo_response.raise_for_status()
             places = (geo_response.json() or {}).get("results") or []
-            if not places:
-                return {"configured": True, "available": False, "message": "Город не найден. Проверьте название в настройках."}
-            location_hints = [part.strip().casefold() for part in city.split(",")[1:] if part.strip()]
-            if location_hints:
-                matched_places = [
-                    item for item in places
-                    if any(
-                        hint in str(item.get(field) or "").casefold()
-                        for hint in location_hints
-                        for field in ("country", "admin1", "admin2")
-                    )
-                ]
-                if not matched_places:
-                    return {
-                        "configured": True, "available": False,
-                        "message": "Не удалось сопоставить город с указанным регионом или страной. Проверьте название в настройках.",
-                    }
-                places = matched_places
-            else:
-                regions = {
-                    (
-                        str(item.get("country") or "").casefold(),
-                        str(item.get("admin1") or "").casefold(),
-                    )
-                    for item in places
-                }
-                if len(regions) > 1:
-                    return {
-                        "configured": True, "available": False,
-                        "message": "Найдено несколько одноимённых населённых пунктов. Укажите регион или страну в настройках.",
-                    }
-            place = max(places, key=lambda item: item.get("population") or 0)
+            place, selection_error = _select_weather_place(places, city)
+            if selection_error:
+                return {"configured": True, "available": False, "message": selection_error}
             forecast_response = await client.get(
                 "https://api.open-meteo.com/v1/forecast",
                 params={
