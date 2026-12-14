@@ -143,14 +143,14 @@ class InterfaceAssetTests(unittest.TestCase):
         source = (root / "templates" / "index.html").read_text(encoding="utf-8")
 
         delete_start = source.index("async function ctxDeleteMsg(scope)")
-        delete_end = source.index("\\n        function onChatInputChange()", delete_start)
+        delete_end = source.index("\n        function onChatInputChange()", delete_start)
         delete_handler = source[delete_start:delete_end]
         self.assertIn("!response.ok || data.status !== 'ok'", delete_handler)
         self.assertIn("catch (error)", delete_handler)
         self.assertIn("if (row) row.remove()", delete_handler)
 
         send_start = source.index("async function sendOrSaveChatMsg(roomId)")
-        send_end = source.index("\\n        function appendIncomingBubble", send_start)
+        send_end = source.index("\n        function appendIncomingBubble", send_start)
         send_handler = source[send_start:send_end]
         self.assertIn("!response.ok || data.status !== 'ok'", send_handler)
         self.assertIn("retry.textContent = 'Вернуть текст'", send_handler)
