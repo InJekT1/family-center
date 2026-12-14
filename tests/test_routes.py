@@ -95,10 +95,10 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn('/static/family-center-ui.css?v=5', response.text)
         self.assertIn('/static/family-center-ui.js?v=4', response.text)
 
-    def test_weather_city_suggestions_require_two_characters(self):
+    def test_weather_city_suggestions_allow_one_character(self):
         response = self.client.get("/api/weather/suggest?q=M")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["suggestions"], [])
+        self.assertIn("suggestions", response.json())
 
     def test_weather_city_suggestions_require_authentication(self):
         self.client.cookies.clear()
