@@ -2109,14 +2109,20 @@ async def delete_transaction(tx_id: int, request: Request, edit_period: str = Fo
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
-    tx = db.query(models.Transaction).filter(models.Transaction.id == tx_id, models.Transaction.family_id == user.family_id).first()
+    tx = db.query(models.Transaction).filter(
+        models.Transaction.id == tx_id,
+        models.Transaction.family_id == user.family_id,
+    ).first()
     if tx and (not tx.is_personal or tx.user_id == user.id):
+        was_shared = not tx.is_personal
         db.delete(tx)
         db.commit()
-        await realtime.manager.broadcast_to_family(user.family_id, {"type": "budget_updated"})
-    url = f"/?tab=budget&b_mode={b_mode}"
+        if was_shared:
+            await realtime.manager.broadcast_to_family(user.family_id, {"type": "budget_updated"})
+    mode = b_mode if b_mode in ("shared", "personal") else "shared"
+    url = f"/?tab=budget&b_mode={mode}"
     if edit_period:
-        url += f"&edit_period={edit_period}"
+        url += "&edit_period=" + quote(edit_period)
     return RedirectResponse(url=url, status_code=303)
 
 @app.post("/budget/close_month")
