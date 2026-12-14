@@ -195,6 +195,13 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("function clearMealplanCartSelection()", script)
         self.assertIn("updateMealplanCartSummary();", script)
 
+    def test_car_fund_deposit_form_has_duplicate_submission_key(self):
+        modal = (Path(__file__).resolve().parents[1] / "templates" / "modals.html").read_text(encoding="utf-8")
+        deposit_form = modal.split('id="sheet-car-deposit"', 1)[1].split("</form>", 1)[0]
+        self.assertIn('name="operation_key"', deposit_form)
+        self.assertIn('{{ budget_operation_token }}-car-deposit', deposit_form)
+        self.assertIn('name="action_type" value="deposit"', deposit_form)
+
     def test_application_shell_loads_new_interface_assets(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
