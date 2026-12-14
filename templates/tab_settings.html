@@ -65,6 +65,11 @@
                 </label>
             </div>
             <div style="margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:12px;">
+                <label style="display:block;font-size:12px;font-weight:600;">🌤 Город для погоды</label>
+                <input type="text" name="weather_city" value="{{ user.weather_city or '' }}" maxlength="100" placeholder="Например, Мытищи, Россия" style="margin-top:5px;">
+                <div style="font-size:11px;color:var(--muted);margin-top:5px;">Укажите город и, желательно, страну. По нему будут показываться текущая погода и предупреждения о дожде или снеге.</div>
+            </div>
+            <div style="margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:12px;">
                 <label style="display:block;font-size:12px;font-weight:600;">📅 Мой день зарплаты / регулярного взноса</label>
                 <select name="salary_day" style="margin-top:5px;">
                     <option value="" {% if user.salary_day is none %}selected{% endif %}>Не указывать</option>
