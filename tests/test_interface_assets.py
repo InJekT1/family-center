@@ -221,6 +221,20 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertNotIn('<header class="ios-topbar">', template)
 
 
+    def test_budget_transaction_sheet_stays_clear_of_mobile_bottom_navigation(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        modals = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        self.assertIn('id="sheet-tx"', modals)
+        self.assertIn('class="sheet budget-transaction-sheet"', modals)
+        self.assertIn("#sheet-tx .budget-transaction-sheet", css)
+        self.assertIn("100dvh - 150px", css)
+        self.assertIn("margin-bottom: calc(70px + env(safe-area-inset-bottom, 0px))", css)
+        self.assertIn("overscroll-behavior: contain", css)
+
+
     def test_dashboard_weather_and_city_setting_are_present(self):
         root = Path(__file__).resolve().parents[1]
         today = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
