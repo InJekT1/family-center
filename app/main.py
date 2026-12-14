@@ -808,10 +808,12 @@ def _select_weather_place(places, city):
     if location_hints:
         matched_places = [
             item for item in places
-            if any(
-                hint in str(item.get(field) or "").casefold()
+            if all(
+                any(
+                    hint in str(item.get(field) or "").casefold()
+                    for field in ("country", "admin1", "admin2")
+                )
                 for hint in location_hints
-                for field in ("country", "admin1", "admin2")
             )
         ]
         if not matched_places:
