@@ -172,6 +172,23 @@
                             <form action="/piggy/delete/{{ b.id }}" method="post" style="margin: 0;" onsubmit="return confirm('Удалить пустую копилку? Если в ней есть деньги, система не позволит удалить её.');"><button type="submit" class="danger-soft small" style="height: 32px; padding: 0 8px;">🗑</button></form>
                         </div>
                     </div>
+                    {% set bank_history = piggy_history_by_bank.get(b.id, []) %}
+                    <details style="margin-top: 8px; border-top: 1px solid var(--border); padding-top: 7px;">
+                        <summary style="cursor: pointer; font-size: 12px; color: var(--muted);">
+                            История движений{% if bank_history %} · {{ bank_history | length }} последних{% else %} · пока пусто{% endif %}
+                        </summary>
+                        {% for op in bank_history %}
+                        <div class="row" style="gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 11px;">
+                            <div style="flex: 1; min-width: 0;">
+                                <div style="font-weight: 600;">
+                                    {% if op.operation_type == 'withdrawal' %}−{% else %}+{% endif %}{{ op.amount | money }} ₽ · {{ op.comment or ('Снятие' if op.operation_type == 'withdrawal' else 'Пополнение') }}
+                                </div>
+                                <div style="color: var(--muted);">{{ op.created_at.strftime('%d.%m.%Y %H:%M') if op.created_at else 'Дата неизвестна' }} · {{ op.author_name or 'Система' }}</div>
+                            </div>
+                            <div style="font-weight: 700; white-space: nowrap;">{{ op.balance_after | money }} ₽</div>
+                        </div>
+                        {% endfor %}
+                    </details>
                 </div>
                 {% endfor %}
             </div>
