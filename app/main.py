@@ -165,6 +165,7 @@ async def enforce_module_permissions(request: Request, call_next):
 
 
 templates = Jinja2Templates(directory="templates")
+templates.env.globals["_recipe_ingredient_identity"] = _recipe_ingredient_identity
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 with database.SessionLocal() as db_init:
