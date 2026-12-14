@@ -55,7 +55,7 @@
   let progress={};
   try{progress=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){progress={};}
   let active=0,questionIndex=0,correct=0,answered=false,resultShown=false;
-  function save(){try{localStorage.setItem(KEY,JSON.stringify(progress));}catch(e){}}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(progress));}catch(e){}window.dispatchEvent(new CustomEvent('family-english-progress'));}
   function speak(text){
     if(!('speechSynthesis' in window)){alert('На устройстве недоступно озвучивание. Используй русскую подсказку.');return;}
     window.speechSynthesis.cancel();
