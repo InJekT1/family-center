@@ -111,6 +111,88 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(icon_response.status_code, 200)
             self.assertTrue(icon_response.content.startswith(b"\x89PNG\r\n\x1a\n"))
 
+    def test_shared_salary_contributions_are_tracked_per_family_member(self):
+        period = "10.11.2026 – 09.12.2026"
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter(
+                models.Family.id == self.family_a_id
+            ).one()
+            family.current_period = period
+            self.user_a.salary_day = 10
+            self.user_b.salary_day = 5
+            db.commit()
+
+        response = self.client.post(
+            "/transaction/add",
+            data={
+                "t_type": "income",
+                "category": "Зарплата",
+                "amount": "50000",
+                "comment": "Основная зарплата",
+                "is_salary_contribution": "on",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+
+        with self.TestSessionLocal() as db:
+            transaction = db.query(models.Transaction).one()
+            self.assertEqual(transaction.family_id, self.family_a_id)
+            self.assertEqual(transaction.user_id, self.user_a_id)
+            self.assertEqual(transaction.period_label, period)
+            self.assertFalse(transaction.is_personal)
+            self.assertTrue(transaction.is_salary_contribution)
+
+            status = main_module.get_salary_cycle_status(db, self.family_a_id, period)
+            self.assertEqual([member.id for member in status["missing"]], [self.user_b_id])
+            self.assertEqual(status["close_day"], 10)
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        response = self.client.post(
+            "/transaction/add",
+            data={
+                "t_type": "income",
+                "category": "Аванс",
+                "amount": "15000",
+                "is_salary_contribution": "on",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            status = main_module.get_salary_cycle_status(db, self.family_a_id, period)
+            self.assertEqual(status["missing"], [])
+
+    def test_personal_income_does_not_satisfy_shared_salary_cycle(self):
+        period = "10.11.2026 – 09.12.2026"
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter(
+                models.Family.id == self.family_a_id
+            ).one()
+            family.current_period = period
+            self.user_a.salary_day = 10
+            db.commit()
+
+        response = self.client.post(
+            "/transaction/add",
+            data={
+                "t_type": "income",
+                "category": "Подработка",
+                "amount": "7000",
+                "is_personal": "on",
+                "is_salary_contribution": "on",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+
+        with self.TestSessionLocal() as db:
+            transaction = db.query(models.Transaction).one()
+            self.assertTrue(transaction.is_personal)
+            self.assertFalse(transaction.is_salary_contribution)
+            status = main_module.get_salary_cycle_status(db, self.family_a_id, period)
+            self.assertEqual([member.id for member in status["missing"]], [self.user_a_id])
+
     def test_chat_send_rejects_room_from_another_family(self):
         with self.TestSessionLocal() as db:
             room = models.ChatRoom(
