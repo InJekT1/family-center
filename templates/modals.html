@@ -138,7 +138,7 @@
         <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">📦 Базовая корзина</h3><button class="secondary small" onclick="closeSheet('sheet-base-basket')">✕</button></div>
         <form action="/shopping/add" method="post" style="background: #f8fafc; padding: 12px; border-radius: 14px; margin-bottom: 12px;">
             <input type="hidden" name="is_base" value="on">
-            <input type="text" name="name" id="base-prod-input" oninput="filterProducts(this.value, 'base-suggestions', 'base-prod-input')" placeholder="Добавить продукт в шаблон..." autocomplete="off" required>
+            <input type="text" name="name" id="base-prod-input" oninput="filterProducts(this.value, 'base-suggestions', 'base-prod-input')" placeholder="Добавить продукт в шаблон..." autocomplete="off" autocorrect="off" spellcheck="false" required>
             <div id="base-suggestions" class="autocomplete-list" style="display: none;"></div>
             <div class="grid-2">
                 <select name="store_name" style="margin: 0;">
