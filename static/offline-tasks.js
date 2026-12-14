@@ -308,10 +308,19 @@
                 } catch (error) { checkbox.checked = !checkbox.checked; setStatus(error.message); }
                 finally { checkbox.disabled = false; }
             });
-            const text = document.createElement('span');
+            const details = document.createElement('span');
+            const text = document.createElement('strong');
             text.textContent = task.title;
             text.className = task.is_done ? 'done' : '';
-            label.append(checkbox, text);
+            const meta = document.createElement('small');
+            const parts = [];
+            if (task.list_title) parts.push(task.list_title);
+            if (task.time_slot) parts.push(task.time_slot);
+            if (task.due_date) parts.push('Срок: ' + task.due_date);
+            meta.textContent = parts.join(' · ');
+            details.append(text);
+            if (parts.length) details.append(document.createElement('br'), meta);
+            label.append(checkbox, details);
             list.appendChild(label);
         }
         await updateQueueStatus();
