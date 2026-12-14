@@ -25,6 +25,21 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("sectionMeta", js.text)
         self.assertIn("aria-current", js.text)
 
+    def test_recipe_library_supports_name_ingredient_and_category_filters(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        script = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="recipe-search-inp"', template)
+        self.assertIn('data-ringredients="{{ r.ingredients | lower }}"', template)
+        self.assertIn('data-category="{{ cat | lower }}"', template)
+        self.assertIn('id="recipe-category-filter"', template)
+        self.assertIn('id="recipe-filter-empty"', template)
+        self.assertIn("function filterRecipes()", script)
+        self.assertIn("row.dataset.ringredients", script)
+        self.assertIn("box.dataset.category === category", script)
+
     def test_application_shell_loads_new_interface_assets(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
