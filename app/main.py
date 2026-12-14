@@ -2914,6 +2914,14 @@ def offline_tasks_snapshot(request: Request, db: Session = Depends(database.get_
         models.TaskItem.is_archived == False,
     ).order_by(models.TaskItem.id).limit(1000).all()
     visible = [item for item in items if can_access_task_item(item, user, db)]
+    visible_list_ids = {item.list_id for item in visible if item.list_id is not None}
+    visible_lists = {}
+    if visible_list_ids:
+        list_rows = db.query(models.TaskList).filter(
+            models.TaskList.id.in_(visible_list_ids),
+            models.TaskList.family_id == user.family_id,
+        ).all()
+        visible_lists = {row.id: row.title for row in list_rows if can_access_task(row, user)}
     reminders = []
     if user.show_tasks:
         reminder_rows = db.query(models.CalendarReminder).filter(
@@ -2933,6 +2941,7 @@ def offline_tasks_snapshot(request: Request, db: Session = Depends(database.get_
         "tasks": [{
             "id": item.id,
             "list_id": item.list_id,
+            "list_title": visible_lists.get(item.list_id, "Отдельные задачи") if item.list_id is not None else "Отдельные задачи",
             "title": item.title or "",
             "time_slot": item.time_slot or "",
             "due_date": item.due_date or "",
