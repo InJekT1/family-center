@@ -1985,7 +1985,7 @@ def _clean_recipe_fields(category: str, title: str, ingredients: str, instructio
     return category, title, ingredients, instructions
 
 @app.post("/recipe/add")
-def add_recipe(request: Request, category: str = Form(...), title: str = Form(...), ingredients: str = Form(...), instructions: str = Form(""), is_shared: str = Form(None), db: Session = Depends(database.get_db)):
+def add_recipe(request: Request, category: str = Form(""), title: str = Form(""), ingredients: str = Form(""), instructions: str = Form(""), is_shared: str = Form(None), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     fields = _clean_recipe_fields(category, title, ingredients, instructions)
     if user and fields:
