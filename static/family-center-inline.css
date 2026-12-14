@@ -23,6 +23,16 @@
             -webkit-tap-highlight-color: transparent;
         }
 
+        html, body {
+            width: 100%;
+            max-width: 100%;
+            overflow-x: clip;
+        }
+
+        @supports not (overflow: clip) {
+            html, body { overflow-x: hidden; }
+        }
+
         body {
             margin: 0;
             font-family:
@@ -299,6 +309,40 @@
 
         .modal-backdrop.open {
             display: flex;
+        }
+
+        /* Product suggestions: contained, scrollable and safe on narrow screens. */
+        .autocomplete-list {
+            position: relative;
+            z-index: 150;
+            width: 100%;
+            max-width: 100%;
+            max-height: 220px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            overscroll-behavior: contain;
+            margin: -4px 0 10px;
+            padding: 4px;
+            background: var(--card);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+        }
+
+        .autocomplete-item {
+            min-width: 0;
+            padding: 10px 12px;
+            border-radius: 8px;
+            color: var(--text);
+            overflow-wrap: anywhere;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .autocomplete-item:active,
+        .autocomplete-item:hover {
+            background: var(--surface-2);
         }
 
         .sheet {
