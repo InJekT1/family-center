@@ -1,0 +1,90 @@
+(() => {
+  'use strict';
+  const dialogues = [
+    {title:'Знакомство',goal:'Познакомиться и назвать своё имя.',lines:[['Hello! My name is Anna.','Привет! Меня зовут Анна.'],['Hi, Anna. I am Tom.','Привет, Анна. Я Том.'],['Nice to meet you.','Приятно познакомиться.'],['Nice to meet you too.','Мне тоже приятно познакомиться.']],questions:[['What is the woman’s name?',['Anna','Kate','Mary'],'Anna','Её зовут Anna.'],['Who is Tom?',['A man she meets','Her brother','Her teacher'],'A man she meets','Том представляется Анне.'],['What does “Nice to meet you” mean?',['Приятно познакомиться','До свидания','Как дела'],'Приятно познакомиться','Это обычная фраза при знакомстве.']]},
+    {title:'Семья',goal:'Рассказать о семье.',lines:[['Do you have a big family?','У тебя большая семья?'],['Yes. I have a wife and two children.','Да. У меня есть жена и двое детей.'],['How old are your children?','Сколько лет твоим детям?'],['My daughter is three and my son is one.','Моей дочери три года, а сыну один.']],questions:[['Does he have children?',['Yes, two','No','Yes, one'],'Yes, two','Он говорит о двух детях.'],['How old is his daughter?',['Three','One','Five'],'Three','Daughter is three.'],['What does “wife” mean?',['Жена','Сестра','Мама'],'Жена','Wife = жена.']]},
+    {title:'В кафе',goal:'Заказать напиток и еду.',lines:[['Good morning. Can I have a coffee, please?','Доброе утро. Можно мне кофе, пожалуйста?'],['Of course. Anything else?','Конечно. Что-нибудь ещё?'],['A sandwich, please.','Сэндвич, пожалуйста.'],['That is five pounds.','С вас пять фунтов.']],questions:[['What does the customer order first?',['Coffee','Tea','Juice'],'Coffee','Он просит кофе.'],['What else does the customer want?',['A sandwich','A cake','Water'],'A sandwich','Anything else? — Что-нибудь ещё?'],['How much is it?',['Five pounds','Three pounds','Ten pounds'],'Five pounds','В последней реплике названа цена.']]},
+    {title:'В магазине',goal:'Спросить цену и выбрать товар.',lines:[['Excuse me. How much is this bag?','Извините. Сколько стоит эта сумка?'],['It is twenty euros.','Она стоит двадцать евро.'],['Do you have a smaller bag?','У вас есть сумка поменьше?'],['Yes, here you are.','Да, вот, пожалуйста.']],questions:[['What does the customer ask about?',['A bag','A phone','A book'],'A bag','Bag = сумка.'],['How much is the bag?',['Twenty euros','Ten euros','Five euros'],'Twenty euros','Продавец называет двадцать евро.'],['What kind of bag does the customer want?',['A smaller one','A bigger one','A red one'],'A smaller one','Smaller = меньше.']]},
+    {title:'Дома и распорядок дня',goal:'Поговорить о ежедневных делах.',lines:[['What time do you get up?','Во сколько ты встаёшь?'],['I get up at seven.','Я встаю в семь.'],['Do you have breakfast at home?','Ты завтракаешь дома?'],['Yes, I usually have eggs and tea.','Да, обычно я ем яйца и пью чай.']],questions:[['What time does the person get up?',['At seven','At six','At eight'],'At seven','Он встаёт в семь.'],['Where does the person have breakfast?',['At home','At work','At school'],'At home','Вопрос о завтраке.'],['What does “usually” mean?',['Обычно','Редко','Никогда'],'Обычно','Usually = обычно.']]},
+    {title:'Как пройти?',goal:'Спросить дорогу и понять простые указания.',lines:[['Excuse me. Where is the bus stop?','Извините. Где автобусная остановка?'],['Go straight and turn left.','Идите прямо и поверните налево.'],['Is it far?','Это далеко?'],['No, it is near the supermarket.','Нет, она рядом с супермаркетом.']],questions:[['What is the person looking for?',['A bus stop','A station','A cafe'],'A bus stop','Bus stop = автобусная остановка.'],['Which way should the person turn?',['Left','Right','Back'],'Left','Turn left = поверните налево.'],['Is it far?',['No, it is near','Yes, very far','The dialogue does not say'],'No, it is near','Она находится рядом с супермаркетом.']]}
+  ];
+  const KEY='familyCenterEnglishDialogsA1_v1', GRAMMAR='familyCenterEnglishGrammarA1_v1';
+  const $=id=>document.getElementById(id);
+  let progress={};try{progress=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){progress={};}
+  let active=0,questionIndex=0,correct=0,answered=false,playing=false;
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(progress));}catch(e){}}
+  function grammarDone(){try{const p=JSON.parse(localStorage.getItem(GRAMMAR)||'{}')||{};return Array.from({length:8},(_,i)=>!!(p[i]&&p[i].done)).every(Boolean);}catch(e){return false;}}
+  function speak(text){return new Promise(resolve=>{if(!('speechSynthesis'in window)){resolve(false);return;}const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=.82;const v=speechSynthesis.getVoices().find(x=>/^en(-|_)/i.test(x.lang));if(v)u.voice=v;u.onend=()=>resolve(true);u.onerror=()=>resolve(false);speechSynthesis.speak(u);});}
+  function stop(){if('speechSynthesis'in window)speechSynthesis.cancel();playing=false;const b=$('dialogue-play');if(b)b.textContent='🔊 Прослушать диалог';}
+  function render(){
+    if(!$('dialogue-list'))return;
+    const unlocked=grammarDone(),done=dialogues.filter((_,i)=>progress[i]&&progress[i].done).length;
+    $('dialogue-progress').textContent='Пройдено: '+done+' из '+dialogues.length;
+    $('dialogue-percent').textContent=Math.round(done/dialogues.length*100)+'%';
+    $('dialogue-bar').style.width=Math.round(done/dialogues.length*100)+'%';
+    $('dialogue-lock-note').style.display=unlocked?'none':'block';
+    const list=$('dialogue-list');list.innerHTML='';
+    dialogues.forEach((d,i)=>{
+      const open=unlocked&&(i===0||dialogues.slice(0,i).every((_,n)=>progress[n]&&progress[n].done));
+      const complete=!!(progress[i]&&progress[i].done),b=document.createElement('button');b.type='button';b.className=complete?'success':'secondary';b.disabled=!open;
+      b.style.cssText='height:auto;min-height:50px;padding:10px;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px;';
+      const t=document.createElement('span');t.textContent=(complete?'✓ ':open?'▶ ':'🔒 ')+d.title;
+      const s=document.createElement('small');s.textContent=complete?'Пройден':open?'Начать →':'Закрыт';
+      b.append(t,s);b.addEventListener('click',()=>openLesson(i));list.appendChild(b);
+    });
+  }
+  function openLesson(i){
+    stop();active=i;questionIndex=0;correct=0;answered=false;
+    $('dialogue-stage').style.display='block';$('dialogue-title').textContent=dialogues[i].title;$('dialogue-goal').textContent=dialogues[i].goal;
+    $('dialogue-transcript').style.display='none';$('dialogue-play').textContent='🔊 Прослушать диалог';
+    $('dialogue-play').onclick=playAll;
+    $('dialogue-transcript-toggle').onclick=showTranscript;
+    const lines=$('dialogue-lines');lines.innerHTML='';
+    dialogues[i].lines.forEach((line,n)=>{
+      const row=document.createElement('div');row.style.cssText='padding:10px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:8px;align-items:center;';
+      const content=document.createElement('div');const en=document.createElement('b');en.textContent=line[0];const ru=document.createElement('small');ru.textContent=line[1];ru.style.cssText='display:block;color:var(--muted);margin-top:3px;';content.append(en,ru);
+      const audio=document.createElement('button');audio.type='button';audio.className='secondary small';audio.textContent='🔊';audio.addEventListener('click',()=>{stop();speak(line[0]);});
+      row.append(content,audio);lines.appendChild(row);
+    });
+    $('dialogue-quiz').style.display='block';showQuestion();$('dialogue-stage').scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  async function playAll(){
+    if(playing){stop();return;}
+    if(!('speechSynthesis'in window)){alert('Озвучивание не поддерживается этим браузером. Можно читать текст и пользоваться русским переводом.');return;}
+    playing=true;$('dialogue-play').textContent='■ Остановить';
+    for(const line of dialogues[active].lines){if(!playing)break;await speak(line[0]);}
+    playing=false;$('dialogue-play').textContent='🔊 Прослушать диалог';
+  }
+  function showTranscript(){$('dialogue-transcript').style.display='block';$('dialogue-transcript-toggle').textContent='Текст и перевод показаны';}
+  function showQuestion(){
+    const q=dialogues[active].questions[questionIndex];answered=false;
+    $('dialogue-qcount').textContent='Вопрос '+(questionIndex+1)+' из 3';$('dialogue-question').textContent=q[0];$('dialogue-feedback').textContent='';
+    const box=$('dialogue-options');box.innerHTML='';
+    q[1].forEach(option=>{const b=document.createElement('button');b.type='button';b.className='secondary';b.style.cssText='height:auto;min-height:42px;text-align:left;padding:10px;';b.textContent=option;b.addEventListener('click',()=>answer(option,b));box.appendChild(b);});
+    $('dialogue-next').style.display='none';$('dialogue-next').textContent='Следующий вопрос';
+  }
+  function answer(option,button){
+    if(answered)return;answered=true;const q=dialogues[active].questions[questionIndex],ok=option===q[2];if(ok)correct++;
+    Array.from($('dialogue-options').children).forEach(b=>{b.disabled=true;if(b.textContent===q[2]){b.style.background='#16a34a';b.style.color='#fff';}});
+    if(!ok){button.style.background='#dc2626';button.style.color='#fff';}
+    $('dialogue-feedback').textContent=(ok?'✓ Верно. ':'✗ Правильный ответ: '+q[2]+'. ')+q[3];$('dialogue-next').style.display='block';
+  }
+  function finish(){
+    const passed=correct>=2;$('dialogue-question').textContent='Результат: '+correct+' из 3';$('dialogue-options').innerHTML='';
+    $('dialogue-feedback').textContent=passed?'Диалог пройден! Открыта следующая ситуация.':'Нужно правильно ответить минимум на 2 вопроса из 3. Прослушай диалог ещё раз и попробуй снова.';
+    $('dialogue-next').textContent=passed?'К списку диалогов':'Повторить вопросы';$('dialogue-next').style.display='block';
+    if(passed){progress[active]={done:true,score:correct,completedAt:new Date().toISOString()};save();render();}
+  }
+  function next(){if(questionIndex===2){finish();return;}questionIndex++;showQuestion();}
+  document.addEventListener('DOMContentLoaded',render);
+  if($('dialogue-list')){
+    render();
+    $('dialogue-next').addEventListener('click',()=>{
+      if($('dialogue-next').textContent==='Повторить вопросы'){questionIndex=0;correct=0;showQuestion();return;}
+      if(questionIndex===2){$('dialogue-stage').style.display='none';return;}
+      next();
+    });
+    $('dialogue-close').addEventListener('click',()=>{stop();$('dialogue-stage').style.display='none';});
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
+})();
