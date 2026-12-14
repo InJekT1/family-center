@@ -539,6 +539,16 @@ def get_next_period_label(period_label: str, close_day: int = 9) -> str:
         return get_current_period_label(close_day)
 
 
+def _lock_family_budget(db: Session, family_id: int) -> bool:
+    """Serialize shared-ledger mutations with free-balance calculations."""
+    changed = db.query(models.Family).filter(
+        models.Family.id == family_id,
+    ).update({
+        models.Family.current_period: models.Family.current_period,
+    }, synchronize_session=False)
+    return changed == 1
+
+
 def _claim_budget_operation(db: Session, family_id: int, user_id: int, operation_key: str, operation_type: str) -> bool:
     """Atomically claim a one-use key so a repeated form submission cannot move money twice."""
     key = (operation_key or "").strip()
@@ -2036,6 +2046,9 @@ async def add_transaction(
     if user:
         if t_type not in ("income", "expense") or not category.strip() or not math.isfinite(amount) or amount <= 0:
             return RedirectResponse(url="/?tab=budget", status_code=303)
+        pers_flag = (is_personal == "on")
+        if not pers_flag:
+            _lock_family_budget(db, user.family_id)
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
         if not family:
             return RedirectResponse(url="/?tab=budget", status_code=303)
@@ -2048,8 +2061,6 @@ async def add_transaction(
         cur_p = family.current_period or get_current_period_label()
         use_p = target_period.strip() if target_period.strip() else cur_p
         is_arch = (use_p != cur_p)
-        pers_flag = (is_personal == "on")
-
         if t_type == "income" and not pers_flag and not is_arch:
             # Every shared income (salary, advance, bonus, dividends, etc.)
             # invalidates completion, regardless of the legacy checkbox.
@@ -2094,6 +2105,8 @@ async def edit_transaction(
     if not user:
         return RedirectResponse(url="/", status_code=303)
 
+    _lock_family_budget(db, user.family_id)
+    _lock_family_budget(db, user.family_id)
     tx = db.query(models.Transaction).filter(
         models.Transaction.id == tx_id,
         models.Transaction.family_id == user.family_id,
@@ -2222,14 +2235,8 @@ async def distribute_custom(request: Request, db: Session = Depends(database.get
     if b_mode not in ("shared", "personal"):
         return RedirectResponse(url="/?tab=budget", status_code=303)
 
-    # Serialize budget allocations per family before calculating the free balance.
-    # Updating the family row obtains a write lock (row lock on PostgreSQL, write
-    # reservation on SQLite); the balance is then recalculated from committed data.
-    db.query(models.Family).filter(
-        models.Family.id == user.family_id,
-    ).update({
-        models.Family.current_period: models.Family.current_period,
-    }, synchronize_session=False)
+    # Lock before reading the ledger so competing allocations serialize.
+    _lock_family_budget(db, user.family_id)
     db.refresh(family)
 
     active_transactions = db.query(models.Transaction).filter(
@@ -2386,6 +2393,7 @@ async def pay_mandatory(mp_id: int, request: Request, actual_amount: float = For
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
+    _lock_family_budget(db, user.family_id)
     mp = db.query(models.MandatoryPayment).filter(models.MandatoryPayment.id == mp_id, models.MandatoryPayment.family_id == user.family_id).first()
     expected_mode = "shared" if mp and mp.is_shared else "personal"
     if mp and b_mode != expected_mode:
@@ -2561,6 +2569,7 @@ async def toggle_shopping(item_id: int, request: Request, actual_spent: float = 
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
+    _lock_family_budget(db, user.family_id)
     item = db.query(models.ShoppingItem).filter(
         models.ShoppingItem.id == item_id,
         models.ShoppingItem.family_id == user.family_id,
@@ -3473,6 +3482,8 @@ async def add_car_maintenance(request: Request, action_type: str = Form(...), ti
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
+    if action_type == "deposit":
+        _lock_family_budget(db, user.family_id)
     car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
     allowed_actions = {"deposit", "parts", "oil_change"}
     if (
@@ -3777,6 +3788,8 @@ def delete_status_button(btn_id: int, request: Request, db: Session = Depends(da
 async def topup_shopping_fund(request: Request, fund_type: str = Form("food"), amount: float = Form(...), deduct_budget: str = Form(None), operation_key: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if user and math.isfinite(amount) and amount > 0 and fund_type in ("food", "household"):
+        if deduct_budget == "on":
+            _lock_family_budget(db, user.family_id)
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
         if not family:
             return RedirectResponse(url="/?tab=shopping", status_code=303)
