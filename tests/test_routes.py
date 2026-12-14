@@ -6351,6 +6351,13 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(payload["totals"], {"income": 50000.0, "expense": 0, "balance": 50000.0})
         self.assertEqual(len(payload["transactions"]), 1)
         self.assertEqual(payload["transactions"][0]["category"], "Зарплата")
+        self.assertEqual(payload["budget_mode"], "shared")
+        personal_response = self.client.get("/api/offline/budget?b_mode=personal")
+        self.assertEqual(personal_response.status_code, 200)
+        personal_payload = personal_response.json()
+        self.assertEqual(personal_payload["budget_mode"], "personal")
+        self.assertEqual(personal_payload["transactions"], [])
+        self.assertEqual(personal_payload["totals"], {"income": 0, "expense": 0, "balance": 0})
 
     def test_offline_budget_transaction_is_idempotent_and_supports_zero_income_households(self):
         import uuid
