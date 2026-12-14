@@ -27,6 +27,13 @@ class InterfaceAssetTests(unittest.TestCase):
             "1 кг картофеля",
         ])
 
+    def test_recipe_ingredient_identity_ignores_recognized_quantities(self):
+        from app.main import _recipe_ingredient_identity
+
+        self.assertEqual(_recipe_ingredient_identity("1 л Молоко"), "молоко")
+        self.assertEqual(_recipe_ingredient_identity("Молоко — 500 мл"), "молоко")
+        self.assertEqual(_recipe_ingredient_identity("  Яйца  "), "яйца")
+
     def test_recipe_ingredient_parser_supports_suffix_quantities_and_keeps_unknown_text_safe(self):
         ingredients = _aggregate_recipe_ingredients([
             "Молоко — 500 мл",
