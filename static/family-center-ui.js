@@ -35,6 +35,9 @@
           url.searchParams.set('tab', targetId);
           url.searchParams.delete('close_month');
           history.pushState({ ...(history.state || {}), tab: targetId }, '', url.pathname + url.search + url.hash);
+        } else if (url.searchParams.has('close_month')) {
+          url.searchParams.delete('close_month');
+          history.replaceState({ ...(history.state || {}), tab: targetId }, '', url.pathname + url.search + url.hash);
         }
       } catch (error) { console.warn('[Family Center] Не удалось обновить адрес вкладки', error); }
     }
@@ -99,4 +102,71 @@
   }
   window.addEventListener('pageshow', syncTabFromLocation);
   window.addEventListener('popstate', syncTabFromLocation);
+
+  const modalFocusReturn = new WeakMap();
+  const focusableSelector = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  function syncModalAccessibility(modal) {
+    const isOpen = modal.classList.contains('open');
+    const dialog = modal.querySelector('.sheet') || modal;
+    modal.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    if (!dialog.hasAttribute('tabindex')) dialog.setAttribute('tabindex', '-1');
+    const heading = dialog.querySelector('h1, h2, h3, [role="heading"]');
+    if (heading) {
+      if (!heading.id) heading.id = 'fc-dialog-title-' + Math.random().toString(36).slice(2, 10);
+      dialog.setAttribute('aria-labelledby', heading.id);
+    }
+    const wasOpen = modal.dataset.fcWasOpen === '1';
+    if (isOpen && !wasOpen) {
+      modalFocusReturn.set(modal, document.activeElement);
+      const first = dialog.querySelector(focusableSelector);
+      (first || dialog).focus({ preventScroll: true });
+    } else if (!isOpen && wasOpen) {
+      const previous = modalFocusReturn.get(modal);
+      if (previous && previous.isConnected && typeof previous.focus === 'function') previous.focus({ preventScroll: true });
+    }
+    modal.dataset.fcWasOpen = isOpen ? '1' : '0';
+  }
+  function setupAccessibleModals() {
+    document.querySelectorAll('.modal-backdrop').forEach(modal => {
+      modal.dataset.fcWasOpen = modal.classList.contains('open') ? '1' : '0';
+      syncModalAccessibility(modal);
+      new MutationObserver(() => syncModalAccessibility(modal)).observe(modal, {
+        attributes: true,
+        attributeFilter: ['class']
+      });
+    });
+  }
+  document.addEventListener('keydown', event => {
+    const openModals = Array.from(document.querySelectorAll('.modal-backdrop.open'));
+    const modal = openModals[openModals.length - 1];
+    if (!modal) return;
+    const dialog = modal.querySelector('.sheet') || modal;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      if (typeof window.closeSheet === 'function' && modal.id) window.closeSheet(modal.id);
+      else modal.classList.remove('open');
+      return;
+    }
+    if (event.key === 'Tab') {
+      const focusable = Array.from(dialog.querySelectorAll(focusableSelector))
+        .filter(element => element.getClientRects().length > 0);
+      if (!focusable.length) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+  });
+  document.addEventListener('DOMContentLoaded', setupAccessibleModals);
 })();
