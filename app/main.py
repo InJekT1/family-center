@@ -1441,12 +1441,18 @@ async def distribute_custom(request: Request, db: Session = Depends(database.get
     return RedirectResponse(url=f"/?tab=budget&b_mode={b_mode}", status_code=303)
 
 @app.post("/piggy/adjust/{bank_id}")
-async def adjust_piggy(bank_id: int, request: Request, action: str = Form(...), amount: float = Form(...), db: Session = Depends(database.get_db)):
+async def adjust_piggy(bank_id: int, request: Request, action: str = Form(...), amount: float = Form(...), operation_key: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bank_id, models.PiggyBank.family_id == user.family_id).first()
     if bank and can_user_see(bank, user.id) and action in ("add", "sub") and math.isfinite(amount) and amount > 0:
+        if not _claim_budget_operation(
+            db, user.family_id, user.id,
+            f"{operation_key}-{bank_id}-{action}" if operation_key else "",
+            "piggy_adjust",
+        ):
+            return RedirectResponse(url="/?tab=budget", status_code=303)
         if action == "add":
             bank.current_amount += amount
         else:
