@@ -233,7 +233,13 @@
             {% set meals_ru = [('breakfast', '🌅 Завтрак'), ('lunch', '🍲 Обед'), ('dinner', '🌙 Ужин')] %}
             {% for d_idx in range(7) %}
             <div style="border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px;">
-                <div style="font-weight: 800; font-size: 14px; color: var(--primary); margin-bottom: 6px;">{{ days_ru[d_idx] }}</div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:800;font-size:14px;color:var(--primary);margin-bottom:6px;">
+                    <span>{{ days_ru[d_idx] }}</span>
+                    <span style="display:flex;align-items:center;gap:6px;">
+                        <span style="font-size:12px;font-weight:600;color:var(--muted);">{{ weekly_day_dates[d_idx] | date_ru }}</span>
+                        {% if weekly_day_dates[d_idx] == meal_today %}<span style="font-size:10px;font-weight:700;color:var(--success);border:1px solid var(--success);border-radius:20px;padding:2px 7px;">Сегодня</span>{% endif %}
+                    </span>
+                </div>
                 {% for m_key, m_label in meals_ru %}
                 {% set cell_text = weekly_plan_map.get((d_idx, m_key), '') %}
                 <div class="row" style="padding: 4px 0; border-bottom: 1px dashed var(--border); font-size: 13px; cursor: pointer;" onclick="openMealCellModal({{ d_idx }}, '{{ m_key }}', '{{ days_ru[d_idx] }} — {{ m_label }}', {{ cell_text | tojson }})">
