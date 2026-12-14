@@ -46,7 +46,7 @@
     async function currentSnapshot() {
         if (identity) {
             const saved = await tx(SNAPSHOTS, 'readonly', store => store.get(snapshotKey(identity.user_id, identity.family_id)));
-            if (saved) return saved;
+            return saved || null;
         }
         const all = await tx(SNAPSHOTS, 'readonly', store => store.getAll());
         if (!all || !all.length) return null;
@@ -76,8 +76,7 @@
             headers: { 'Accept': 'application/json' }
         });
         if (response.status === 401) {
-            await clearLocalData();
-            throw new Error('Сеанс завершён. Войдите снова при подключении к интернету.');
+            throw new Error('Сеанс завершён. Локальные данные и несинхронизированные операции сохранены на устройстве.');
         }
         if (!response.ok) throw new Error('Не удалось обновить сохранённые задачи');
         const snapshot = await response.json();
