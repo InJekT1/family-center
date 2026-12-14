@@ -10,7 +10,51 @@
             </div>
             <form action="/logout" method="post" style="margin: 0;">
                 <button type="submit" class="danger-soft small" style="height: 36px;">Выйти</button>
-            </form>
+            
+<script>
+(function () {
+    const input = document.getElementById("weather-city-input");
+    const options = document.getElementById("weather-city-options");
+    const hint = document.getElementById("weather-city-hint");
+    if (!input || !options || input.dataset.autocompleteReady === "1") return;
+    input.dataset.autocompleteReady = "1";
+    let debounceId = null;
+    let activeController = null;
+    input.addEventListener("input", function () {
+        const query = input.value.trim();
+        options.replaceChildren();
+        if (debounceId) clearTimeout(debounceId);
+        if (activeController) activeController.abort();
+        if (query.length < 2) {
+            hint.textContent = "Введите минимум две буквы. Выберите вариант с подходящим регионом и страной.";
+            return;
+        }
+        hint.textContent = "Ищем населённые пункты…";
+        debounceId = setTimeout(async function () {
+            activeController = new AbortController();
+            try {
+                const response = await fetch("/api/weather/suggest?q=" + encodeURIComponent(query), {
+                    credentials: "same-origin", signal: activeController.signal
+                });
+                if (!response.ok) throw new Error("suggest");
+                const data = await response.json();
+                if (input.value.trim() !== query) return;
+                (data.suggestions || []).forEach(function (item) {
+                    const option = document.createElement("option");
+                    option.value = item.value;
+                    options.appendChild(option);
+                });
+                hint.textContent = data.suggestions && data.suggestions.length
+                    ? "Найдено вариантов: " + data.suggestions.length + ". Выберите нужный город, регион и страну."
+                    : (data.message || "Совпадений не найдено. Проверьте название или укажите его вручную.");
+            } catch (error) {
+                if (error.name !== "AbortError") hint.textContent = "Не удалось получить подсказки. Город можно указать вручную.";
+            }
+        }, 300);
+    });
+})();
+</script>
+</form>
         </div>
 
         <!-- Единый раздел «Архивы» -->
@@ -64,10 +108,11 @@
                     </select>
                 </label>
             </div>
-            <div style="margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:12px;">
-                <label style="display:block;font-size:12px;font-weight:600;">🌤 Город для погоды</label>
-                <input type="text" name="weather_city" value="{{ user.weather_city or '' }}" maxlength="100" placeholder="Например, Мытищи, Россия" style="margin-top:5px;">
-                <div style="font-size:11px;color:var(--muted);margin-top:5px;">Укажите город и, желательно, страну. По нему будут показываться текущая погода и предупреждения о дожде или снеге.</div>
+            <div style="margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:12px;position:relative;">
+                <label for="weather-city-input" style="display:block;font-size:12px;font-weight:600;">🌤 Город для погоды</label>
+                <input id="weather-city-input" type="text" name="weather_city" value="{{ user.weather_city or '' }}" maxlength="100" autocomplete="off" list="weather-city-options" placeholder="Начните вводить город" style="margin-top:5px;">
+                <datalist id="weather-city-options"></datalist>
+                <div id="weather-city-hint" aria-live="polite" style="font-size:11px;color:var(--muted);margin-top:5px;">Начните вводить название — появятся варианты с регионом и страной. Выберите нужный населённый пункт из списка.</div>
             </div>
             <div style="margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:12px;">
                 <label style="display:block;font-size:12px;font-weight:600;">📅 Мой день зарплаты / регулярного взноса</label>
