@@ -1,4 +1,9 @@
 <div id="budget" class="section {% if active_tab == 'budget' %}active{% endif %}">
+    {% if piggy_error == 'nonzero_balance' %}
+    <div class="card" role="alert" style="border: 1px solid var(--danger); color: var(--danger);">
+        Нельзя удалить копилку с деньгами. Сначала снимите остаток или переведите его в другую копилку — баланс не был изменён.
+    </div>
+    {% endif %}
     <div class="hero-card" style="{{ 'background: linear-gradient(135deg, #b45309 0%, #d97706 100%);' if is_editing_archive else '' }}">
         <!-- Переключатель Совместный / Личный бюджет -->
         <div class="row" style="margin-bottom: 10px; gap: 6px;">
@@ -150,6 +155,7 @@
                     <div class="progress-bg"><div class="progress-fill" style="width: {{ pct if pct <= 100 else 100 }}%;"></div></div>
                     {% endif %}
                     <div class="row" style="margin-top: 8px; flex-wrap: wrap;">
+                        <div style="font-size: 10px; color: var(--muted); width: 100%;">Корректировка остатка копилки (не отражается в расходах бюджета)</div>
                         <form action="/piggy/adjust/{{ b.id }}" method="post" class="row" style="margin: 0; gap: 4px;">
                             <input type="hidden" name="operation_key" value="{{ budget_operation_token }}-piggy-adjust-{{ b.id }}">
                             <input type="number" step="0.01" name="amount" placeholder="Сумма ₽" style="width: 95px; height: 32px; margin: 0; font-size: 13px; padding: 0 8px;" required>
@@ -163,7 +169,7 @@
                             </form>
                             {% endif %}
                             <button type="button" class="secondary small" style="height: 32px; padding: 0 8px;" onclick="openEditPiggy({{ b.id }})">✏️</button>
-                            <form action="/piggy/delete/{{ b.id }}" method="post" style="margin: 0;" onsubmit="return confirm('Удалить этот раздел накоплений?');"><button type="submit" class="danger-soft small" style="height: 32px; padding: 0 8px;">🗑</button></form>
+                            <form action="/piggy/delete/{{ b.id }}" method="post" style="margin: 0;" onsubmit="return confirm('Удалить пустую копилку? Если в ней есть деньги, система не позволит удалить её.');"><button type="submit" class="danger-soft small" style="height: 32px; padding: 0 8px;">🗑</button></form>
                         </div>
                     </div>
                 </div>
