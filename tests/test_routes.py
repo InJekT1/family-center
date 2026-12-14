@@ -488,6 +488,20 @@ class RouteAuthorizationTests(unittest.TestCase):
             status = main_module.get_salary_cycle_status(db, self.family_a_id, period)
             self.assertEqual([person.id for person in status["missing"]], [self.user_b_id])
             self.assertEqual(status["status_by_user"][self.user_a_id], "complete")
+            salary_id = db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id, user_id=self.user_a_id, category="Зарплата"
+            ).one().id
+
+        self.client.post(
+            f"/transaction/edit/{salary_id}",
+            data={"category": "Зарплата исправлена", "amount": "51000", "comment": "Уточнение суммы"},
+            follow_redirects=False,
+        )
+        with self.TestSessionLocal() as db:
+            status = main_module.get_salary_cycle_status(db, self.family_a_id, period)
+            self.assertEqual({person.id for person in status["missing"]}, {self.user_a_id, self.user_b_id})
+
+        self.client.post("/budget/income/confirm", data={"confirmation": "complete"}, follow_redirects=False)
 
         # A later dividend/bonus invalidates the completion mark, so it cannot be missed.
         response = self.client.post(
