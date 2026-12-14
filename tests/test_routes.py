@@ -95,8 +95,10 @@ class RouteAuthorizationTests(unittest.TestCase):
             {"/static/icon-192.png", "/static/icon-512.png"},
         )
 
-        worker_response = self.client.get("/static/sw.js")
+        worker_response = self.client.get("/sw.js")
         self.assertEqual(worker_response.status_code, 200)
+        self.assertEqual(worker_response.headers.get("service-worker-allowed"), "/")
+        self.assertIn("javascript", worker_response.headers.get("content-type", ""))
         self.assertIn("icon: '/static/icon-192.png'", worker_response.text)
         self.assertIn("badge: '/static/icon-192.png'", worker_response.text)
 
