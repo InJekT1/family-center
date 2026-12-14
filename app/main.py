@@ -891,6 +891,14 @@ def home(
             "title": recipe.title if recipe else (plan.custom_title or "Блюдо не указано")
         })
 
+    # Ингредиенты, которые уже находятся в активной корзине.
+    # Не отмечаем их повторно в окне сбора продуктов из меню.
+    weekly_ingredients_in_cart = {
+        " ".join((item.name or "").split()).lower()
+        for item in shopping_active
+        if item.name and " ".join(item.name.split())
+    }
+
     # Задачи (активные и архивные)
     all_single_tasks = db.query(models.TaskItem).filter(models.TaskItem.family_id == family.id, models.TaskItem.list_id == None, models.TaskItem.is_archived == False).all()
     single_tasks = [t for t in all_single_tasks if can_access_task(t, user)]
@@ -1129,7 +1137,7 @@ def home(
             "shopping_by_store": shopping_by_store if user.show_shopping else {}, "shopping_base": shopping_base if user.show_shopping else [],
             "shopping_archive": shopping_archive if user.show_shopping else [], "unbought_count": unbought_count if user.show_shopping else 0,
             "purchase_receipts": purchase_receipts if user.show_shopping else [],
-            "recipes_by_cat": recipes_by_cat if user.show_recipes else {}, "weekly_plan_map": weekly_plan_map if user.show_recipes else {}, "weekly_ingredients": weekly_ing_set if user.show_recipes else [], "dated_meal_plans": dated_meal_plans if user.show_recipes else [],
+            "recipes_by_cat": recipes_by_cat if user.show_recipes else {}, "weekly_plan_map": weekly_plan_map if user.show_recipes else {}, "weekly_ingredients": weekly_ing_set if user.show_recipes else [], "weekly_ingredients_in_cart": weekly_ingredients_in_cart if user.show_recipes else set(), "dated_meal_plans": dated_meal_plans if user.show_recipes else [],
             "single_tasks": single_tasks, "today_single_tasks": today_single_tasks, "today_tasks": today_tasks, "archived_tasks": archived_tasks,
             "task_lists_data": task_lists_data, "cal_reminders": cal_reminders,
             "push_reminders": all_reminders_for_push, "bdays": bdays_list if user.show_bdays else [],
