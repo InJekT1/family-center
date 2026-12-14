@@ -1,4 +1,8 @@
+import os
 import unittest
+
+os.environ.setdefault("SESSION_SECRET", "interface-test-session-secret")
+os.environ.setdefault("VOICE_UPLOAD_DIR", "/tmp/family-center-interface-test-voice")
 
 from starlette.testclient import TestClient
 
