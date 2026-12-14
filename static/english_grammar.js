@@ -83,11 +83,38 @@
       b.append(label,status);b.addEventListener('click',()=>open(i));list.appendChild(b);
     });
   }
+  const grammarWordGroups=[
+    ['Базовые слова','Описание и общение'],
+    ['Семья','Места и транспорт'],
+    ['Семья','Дом'],
+    ['Семья','Дом','Работа'],
+    ['Работа','Каждый день','Еда'],
+    ['Работа','Покупки','Места и транспорт'],
+    ['Дом','Еда','Покупки'],
+    ['Даты и время','Места и транспорт','Описание и общение']
+  ];
+  function renderLessonVocabulary(index){
+    const box=$('grammar-vocabulary');if(!box)return;box.innerHTML='';
+    const api=window.FamilyEnglishVocabulary,all=api&&Array.isArray(api.words)?api.words:[];
+    const groups=grammarWordGroups[index]||[];
+    const chosen=all.filter(w=>groups.includes(w.category)).slice(0,8);
+    const heading=document.createElement('b');heading.textContent='Лексика для этого правила';box.appendChild(heading);
+    const list=document.createElement('div');list.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:7px;margin-top:8px;';
+    chosen.forEach(w=>{
+      const item=document.createElement('div');item.style.cssText='border:1px solid var(--border);border-radius:9px;padding:8px;display:flex;justify-content:space-between;align-items:center;gap:5px;';
+      const label=document.createElement('span'),en=document.createElement('b'),ru=document.createElement('small');
+      en.textContent=w.word;ru.textContent=w.translation;ru.style.cssText='display:block;color:var(--muted);font-size:11px;';
+      label.append(en,ru);const audio=document.createElement('button');audio.type='button';audio.className='secondary small';audio.textContent='🔊';audio.addEventListener('click',()=>speak(w.word));
+      item.append(label,audio);list.appendChild(item);
+    });
+    box.appendChild(list);
+  }
   function open(i){
     active=i;questionIndex=0;correct=0;answered=false;resultShown=false;
     $('grammar-stage').style.display='block';
     $('grammar-stage-title').textContent=lessons[i].title;
     $('grammar-theory').textContent=lessons[i].theory;
+    renderLessonVocabulary(i);
     const examples=$('grammar-examples');examples.innerHTML='';
     lessons[i].examples.forEach(pair=>{
       const row=document.createElement('div');row.style.cssText='padding:9px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:10px;align-items:center;';
