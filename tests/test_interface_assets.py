@@ -72,9 +72,9 @@ class InterfaceAssetTests(unittest.TestCase):
             "today", "shopping", "budget", "tasks", "chat",
             "auto", "english", "health", "storage", "settings",
         }
-        match = re.search(r"knownTabs\\s*=\\s*new Set\\(\\[(.*?)\\]\\)", js, re.S)
+        match = re.search(r"knownTabs\s*=\s*new Set\(\[(.*?)\]\)", js, re.S)
         self.assertIsNotNone(match, "Navigation registry must exist")
-        registered = set(re.findall(r"['\\"]([a-z_]+)['\\"]", match.group(1)))
+        registered = set(re.findall("[\\x27\\x22]([a-z_]+)[\\x27\\x22]", match.group(1)))
         self.assertEqual(registered, expected_tabs)
         self.assertIn("window.addEventListener('popstate', syncTabFromLocation)", js)
         self.assertIn("window.addEventListener('pageshow', syncTabFromLocation)", js)
