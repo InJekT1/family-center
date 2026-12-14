@@ -3507,6 +3507,39 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(len(txs), 1)
             self.assertEqual(txs[0].amount, 100)
 
+    def test_household_fund_topup_uses_household_expense_category(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            db.add(models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                author_name="User A", type="income", category="Salary",
+                amount=1000, is_personal=False,
+                period_label=family.current_period, is_archived=False,
+            ))
+            db.commit()
+
+        response = self.client.post(
+            "/shopping/fund/topup",
+            data={
+                "fund_type": "household", "amount": "200",
+                "deduct_budget": "on",
+                "operation_key": "test-household-topup-category",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            tx = db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id,
+                comment="Пополнение фонда: Быт / Дети",
+            ).one()
+            self.assertEqual(family.household_fund_budget, 200)
+            self.assertEqual(tx.category, "Быт / Дети")
+            self.assertEqual(tx.type, "expense")
+            self.assertEqual(tx.amount, 200)
+
     def test_shopping_fund_topup_rejects_amount_above_shared_free_budget(self):
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
