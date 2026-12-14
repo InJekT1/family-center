@@ -200,6 +200,21 @@
 
         <!-- Подвкладка 2: Меню на неделю (Пн-Вс) + Автосбор корзины -->
         <div id="subtab-mealplan" style="display: none;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin-bottom:12px;">
+                <div style="border:1px solid var(--border);border-radius:12px;padding:10px;">
+                    <div style="font-size:11px;color:var(--muted);">Заполнено блюд</div>
+                    <div style="font-size:19px;font-weight:800;">{{ weekly_meals_filled }} <span style="font-size:12px;font-weight:500;color:var(--muted);">из 21</span></div>
+                </div>
+                <div style="border:1px solid var(--border);border-radius:12px;padding:10px;">
+                    <div style="font-size:11px;color:var(--muted);">Продуктов в корзине</div>
+                    <div style="font-size:19px;font-weight:800;">{{ weekly_ingredients_already_count }}</div>
+                </div>
+                <div style="border:1px solid var(--border);border-radius:12px;padding:10px;">
+                    <div style="font-size:11px;color:var(--muted);">Осталось добавить</div>
+                    <div style="font-size:19px;font-weight:800;">{{ weekly_ingredients_to_buy_count }}</div>
+                </div>
+            </div>
+            
             {% set days_ru = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'] %}
             {% set meals_ru = [('breakfast', '🌅 Завтрак'), ('lunch', '🍲 Обед'), ('dinner', '🌙 Ужин')] %}
             {% for d_idx in range(7) %}
