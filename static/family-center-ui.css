@@ -1,0 +1,147 @@
+/* Family Center — unified responsive interface layer */
+:root {
+  color-scheme: light;
+  --fc-radius: 18px;
+  --fc-shadow: 0 8px 28px rgba(15, 23, 42, .055);
+  --fc-shadow-hover: 0 14px 34px rgba(15, 23, 42, .10);
+}
+html { scroll-behavior: smooth; }
+body {
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(37,99,235,.055), transparent 34rem),
+    var(--bg);
+  min-height: 100vh;
+}
+button, input, select, textarea { font: inherit; }
+button, a, input, select, textarea, summary { outline-offset: 3px; }
+:focus-visible { outline: 3px solid rgba(37,99,235,.42) !important; }
+.card {
+  border: 1px solid var(--border);
+  border-radius: var(--fc-radius);
+  box-shadow: var(--fc-shadow);
+  transition: box-shadow .18s ease, border-color .18s ease, transform .18s ease;
+}
+.card:focus-within { border-color: rgba(37,99,235,.35); }
+button {
+  border-radius: 12px;
+  min-height: 40px;
+  transition: transform .16s ease, box-shadow .16s ease, filter .16s ease;
+}
+button:hover { filter: brightness(.985); }
+input, select, textarea {
+  border-radius: 11px !important;
+  border-color: var(--border) !important;
+  min-height: 42px;
+}
+textarea { min-height: 88px; }
+.section { min-width: 0; animation: fc-enter .18s ease both; }
+@keyframes fc-enter {
+  from { opacity: .65; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.ios-topbar {
+  box-shadow: 0 1px 12px rgba(15,23,42,.045);
+}
+.profile-shortcut {
+  min-height: 36px;
+  border: 1px solid var(--border) !important;
+  background: var(--surface-2) !important;
+  color: var(--text) !important;
+  border-radius: 11px !important;
+  padding: 0 12px !important;
+  font-weight: 650;
+}
+.bottom-nav .nav-item {
+  border-radius: 13px !important;
+  min-height: 48px;
+  font-weight: 650;
+}
+.bottom-nav .nav-item.active {
+  background: rgba(37,99,235,.12) !important;
+  color: var(--primary) !important;
+}
+.modal-backdrop { z-index: 120; }
+.sheet {
+  border-radius: 22px 22px 0 0;
+}
+@media (min-width: 900px) {
+  body {
+    padding-top: calc(64px + env(safe-area-inset-top));
+    padding-bottom: 24px;
+  }
+  .ios-topbar {
+    left: 248px;
+    height: calc(64px + env(safe-area-inset-top));
+    padding-left: 30px;
+    padding-right: 30px;
+  }
+  .container {
+    max-width: none;
+    width: auto;
+    margin: 0 28px 0 264px;
+    padding: 28px 26px 48px;
+  }
+  .bottom-nav {
+    position: fixed !important;
+    z-index: 90;
+    top: calc(78px + env(safe-area-inset-top));
+    bottom: 18px !important;
+    left: 16px !important;
+    right: auto !important;
+    width: 212px;
+    height: auto !important;
+    padding: 12px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    gap: 5px !important;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    background: var(--card) !important;
+    box-shadow: var(--fc-shadow);
+  }
+  .bottom-nav .nav-item {
+    width: 100% !important;
+    flex: 0 0 auto !important;
+    min-height: 48px;
+    padding: 0 13px !important;
+    display: flex !important;
+    flex-direction: row !important;
+    justify-content: flex-start !important;
+    gap: 12px !important;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .bottom-nav .nav-item .icon {
+    width: 23px;
+    font-size: 19px !important;
+    text-align: center;
+  }
+  .bottom-nav .nav-item::after { display: none !important; }
+  .bottom-nav .nav-badge { margin-left: auto; }
+  .card { padding: 20px; }
+}
+@media (min-width: 1280px) {
+  .container { margin-right: 42px; padding-left: 34px; padding-right: 34px; }
+  .section.active { max-width: 1500px; margin-inline: auto; }
+}
+@media (max-width: 899px) {
+  .container { width: 100%; }
+  .bottom-nav {
+    padding-bottom: max(8px, env(safe-area-inset-bottom)) !important;
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+  .ios-topbar { padding-left: 14px; padding-right: 14px; }
+  .card { margin-bottom: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
