@@ -2354,13 +2354,19 @@ def transfer_fuel_remainder(request: Request, db: Session = Depends(database.get
     return RedirectResponse(url="/?tab=auto", status_code=303)
 
 @app.post("/car/maintenance")
-async def add_car_maintenance(request: Request, action_type: str = Form(...), title: str = Form(...), amount: float = Form(0.0), new_mileage: int = Form(0), db: Session = Depends(database.get_db)):
+async def add_car_maintenance(request: Request, action_type: str = Form(...), title: str = Form(...), amount: float = Form(0.0), new_mileage: int = Form(0), operation_key: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
     allowed_actions = {"deposit", "parts", "oil_change"}
     if user and car and action_type in allowed_actions and math.isfinite(amount) and amount >= 0 and new_mileage >= 0 and title.strip():
+        if not _claim_budget_operation(
+            db, user.family_id, user.id,
+            f"{operation_key}-{action_type}" if operation_key else "",
+            "car_maintenance",
+        ):
+            return RedirectResponse(url="/?tab=auto", status_code=303)
         if new_mileage > car.current_mileage:
             car.current_mileage = new_mileage
             car.last_mileage_check = realtime.now_msk()
@@ -2632,11 +2638,17 @@ def delete_status_button(btn_id: int, request: Request, db: Session = Depends(da
 
 # --- РЕЗЕРВНЫЕ ФОНДЫ ПОКУПОК, ЗАКРЫТИЕ ЧЕКА И МЕНЮ НА НЕДЕЛЮ ---
 @app.post("/shopping/fund/topup")
-async def topup_shopping_fund(request: Request, fund_type: str = Form("food"), amount: float = Form(...), deduct_budget: str = Form(None), db: Session = Depends(database.get_db)):
+async def topup_shopping_fund(request: Request, fund_type: str = Form("food"), amount: float = Form(...), deduct_budget: str = Form(None), operation_key: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if user and math.isfinite(amount) and amount > 0 and fund_type in ("food", "household"):
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
         if not family:
+            return RedirectResponse(url="/?tab=shopping", status_code=303)
+        if not _claim_budget_operation(
+            db, user.family_id, user.id,
+            f"{operation_key}-{fund_type}" if operation_key else "",
+            "shopping_fund_topup",
+        ):
             return RedirectResponse(url="/?tab=shopping", status_code=303)
         if fund_type == "household":
             family.household_fund_budget += amount
@@ -2701,6 +2713,7 @@ def close_shopping_receipt(
     fund_type: str = Form("food"),
     receipt_total: float = Form(...),
     selected_item_ids: str = Form(""),
+    operation_key: str = Form(""),
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
@@ -2724,6 +2737,12 @@ def close_shopping_receipt(
             label = f"{it.name} ({it.weight})" if it.weight else it.name
             items_payload.append({"name": label, "store": it.store_name or "Любой", "price": it.actual_price or 0.0})
         if not items_payload:
+            return RedirectResponse(url="/?tab=shopping", status_code=303)
+        if not _claim_budget_operation(
+            db, user.family_id, user.id,
+            f"{operation_key}-{fund_type}" if operation_key else "",
+            "shopping_receipt_close",
+        ):
             return RedirectResponse(url="/?tab=shopping", status_code=303)
         if fund_type == "household":
             family.household_fund_spent += receipt_total
