@@ -115,18 +115,7 @@
         </form>
         {% endif %}
     </div>
-
-
-        {% if shopping_active %}
-        <div class="grid-2" style="margin-top: 10px; gap: 6px;">
-            <button type="button" class="success" style="height: 42px; font-size: 13px;" onclick="openCloseReceiptModal()">🧾 Завершить покупки</button>
-            <form action="/shopping/send_to" method="post" style="margin: 0;">
-                <button type="submit" class="secondary" style="height: 42px; font-size: 13px;">🤖 В помощник</button>
-            </form>
-        </div>
-        {% endif %}
-    </div>
-    <!-- Иерархия истории покупок: День -> Магазин -> Товары с ценами -->
+    <!-- Иерархия истории покупок<!-- Иерархия истории покупок: День -> Магазин -> Товары с ценами -->
     <div class="card">
         <details>
             <summary style="cursor: pointer; list-style: none;">
