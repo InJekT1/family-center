@@ -5151,14 +5151,29 @@ class RouteAuthorizationTests(unittest.TestCase):
                 family_id=self.family_a_id, owner_id=self.user_a_id,
                 title="Internet", default_amount=700, is_paid_this_month=True,
             )
+            unpaid_payment = models.MandatoryPayment(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Mobile", default_amount=300, is_paid_this_month=False,
+            )
             transaction = models.Transaction(
                 family_id=self.family_a_id, user_id=self.user_a_id,
                 type="expense", category="Food", amount=200,
                 period_label="", is_archived=False,
             )
-            db.add_all([car, bank, payment, transaction])
+            previously_archived_transaction = models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                type="income", category="Old income", amount=450,
+                period_label="10.11.2026 – 09.12.2026", is_archived=True,
+            )
+            db.add_all([
+                car, bank, payment, unpaid_payment,
+                transaction, previously_archived_transaction,
+            ])
             db.commit()
-            car_id, bank_id, payment_id, transaction_id = car.id, bank.id, payment.id, transaction.id
+            car_id, bank_id, payment_id = car.id, bank.id, payment.id
+            unpaid_payment_id = unpaid_payment.id
+            transaction_id = transaction.id
+            archived_transaction_id = previously_archived_transaction.id
 
         response = self.client.post("/budget/close_month_distribute", data={
             "target_food": f"bank_{bank_id}",
@@ -5172,15 +5187,20 @@ class RouteAuthorizationTests(unittest.TestCase):
             car = db.query(models.CarProfile).filter_by(id=car_id).one()
             bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
             payment = db.query(models.MandatoryPayment).filter_by(id=payment_id).one()
+            unpaid_payment = db.query(models.MandatoryPayment).filter_by(id=unpaid_payment_id).one()
             transaction = db.query(models.Transaction).filter_by(id=transaction_id).one()
+            archived_transaction = db.query(models.Transaction).filter_by(id=archived_transaction_id).one()
             self.assertEqual(family.current_period, "10.01.2027 – 09.02.2027")
             self.assertEqual(bank.current_amount, 850)
             self.assertEqual(family.food_fund_budget, 0)
             self.assertEqual(family.household_fund_budget, 400)
             self.assertFalse(payment.is_paid_this_month)
+            self.assertFalse(unpaid_payment.is_paid_this_month)
             self.assertEqual(car.fuel_spent_month, 0)
             self.assertTrue(transaction.is_archived)
             self.assertEqual(transaction.period_label, "10.12.2026 – 09.01.2027")
+            self.assertTrue(archived_transaction.is_archived)
+            self.assertEqual(archived_transaction.period_label, "10.11.2026 – 09.12.2026")
 
         response = self.client.post("/budget/reopen_period", follow_redirects=False)
         self.assertEqual(response.status_code, 303)
@@ -5189,7 +5209,9 @@ class RouteAuthorizationTests(unittest.TestCase):
             car = db.query(models.CarProfile).filter_by(id=car_id).one()
             bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
             payment = db.query(models.MandatoryPayment).filter_by(id=payment_id).one()
+            unpaid_payment = db.query(models.MandatoryPayment).filter_by(id=unpaid_payment_id).one()
             transaction = db.query(models.Transaction).filter_by(id=transaction_id).one()
+            archived_transaction = db.query(models.Transaction).filter_by(id=archived_transaction_id).one()
             self.assertEqual(family.current_period, "10.12.2026 – 09.01.2027")
             self.assertEqual(family.food_fund_budget, 1000)
             self.assertEqual(family.food_fund_spent, 200)
@@ -5197,10 +5219,13 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(family.household_fund_spent, 100)
             self.assertEqual(bank.current_amount, 50)
             self.assertTrue(payment.is_paid_this_month)
+            self.assertFalse(unpaid_payment.is_paid_this_month)
             self.assertEqual(car.maintenance_fund, 300)
             self.assertEqual(car.fuel_spent_month, 120)
             self.assertFalse(transaction.is_archived)
             self.assertEqual(transaction.period_label, "")
+            self.assertTrue(archived_transaction.is_archived)
+            self.assertEqual(archived_transaction.period_label, "10.11.2026 – 09.12.2026")
             self.assertFalse(db.query(models.PeriodCloseSnapshot).filter_by(
                 family_id=self.family_a_id, is_active=True
             ).first())
