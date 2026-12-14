@@ -10,10 +10,7 @@
             <div class="chips" id="tx-chips"></div>
             <input type="hidden" name="category" id="tx-category-input" required>
             <input type="text" name="comment" placeholder="Комментарий">
-            <label id="tx-salary-wrap" class="switch-row" style="margin-bottom: 10px;display:none;">
-                <span>💰 Учитывать как поступление для закрытия периода</span>
-                <input type="checkbox" name="is_salary_contribution">
-            </label>
+
             <label class="switch-row" style="margin-bottom: 10px;">
                 <span>👤 Записать только в мой личный бюджет?</span>
                 <input type="checkbox" name="is_personal" {% if b_mode == 'personal' %}checked{% endif %}>
