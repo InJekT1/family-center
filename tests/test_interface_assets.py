@@ -208,6 +208,17 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("defer", response.text)
 
 
+    def test_today_dashboard_shows_daily_task_progress(self):
+        from pathlib import Path
+
+        template = (Path(__file__).resolve().parents[1] / "templates" / "tab_today.html").read_text(encoding="utf-8")
+        self.assertIn("completed_today_tasks", template)
+        self.assertIn('role="progressbar"', template)
+        self.assertIn('aria-valuenow="{{ completed_today_tasks | length }}"', template)
+        self.assertIn("today-progress-track", template)
+        self.assertIn("Выполнено сегодня", template)
+
+
     def test_module_templates_and_responsive_styles_are_present(self):
         from pathlib import Path
 
