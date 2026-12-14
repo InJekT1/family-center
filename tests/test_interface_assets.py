@@ -653,3 +653,19 @@ if __name__ == "__main__":
         self.assertIn("family-center-shell-v8", service_worker)
         self.assertNotIn("z-index: 140 !important", css)
         self.assertIn("z-index: 110 !important", css)
+
+    def test_more_navigation_button_exposes_dialog_state_accessibly(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        js = (root / "static" / "family-center-ui.js").read_text(encoding="utf-8")
+        service_worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
+
+        self.assertIn('aria-haspopup="dialog" aria-controls="sheet-more-menu"', index)
+        self.assertIn('aria-expanded="false"', index)
+        self.assertIn('trigger.setAttribute("aria-expanded", String(isOpen))', js)
+        self.assertIn('family-center-ui.js?v=5', index)
+        self.assertIn('family-center-ui.js?v=5', service_worker)
+        for emoji in ("🏠", "🛒", "📅", "💬", "☰"):
+            self.assertIn(f'<span class="icon" aria-hidden="true">{emoji}</span>', index)
