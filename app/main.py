@@ -1995,7 +1995,7 @@ def add_recipe(request: Request, category: str = Form(""), title: str = Form("")
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
 @app.post("/recipe/edit/{recipe_id}")
-def edit_recipe(recipe_id: int, request: Request, category: str = Form(...), title: str = Form(...), ingredients: str = Form(...), instructions: str = Form(""), db: Session = Depends(database.get_db)):
+def edit_recipe(recipe_id: int, request: Request, category: str = Form(""), title: str = Form(""), ingredients: str = Form(""), instructions: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
