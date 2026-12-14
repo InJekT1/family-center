@@ -509,6 +509,20 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('name="actual_amount"', budget)
         self.assertIn('action="/mandatory/pay/{{ mp.id }}"', budget)
 
+    def test_budget_income_completion_supports_multiple_payments_and_no_income(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        budget = (root / "templates" / "tab_budget.html").read_text(encoding="utf-8")
+        settings = (root / "templates" / "tab_settings.html").read_text(encoding="utf-8")
+        self.assertIn('action="/budget/income/confirm"', budget)
+        self.assertIn('value="complete"', budget)
+        self.assertIn('value="no_income"', budget)
+        self.assertIn("Все поступления внесены", budget)
+        self.assertIn("Поступлений не будет", budget)
+        self.assertIn("Последний ожидаемый день поступлений", settings)
+        self.assertIn("Премия", settings)
+
     def test_remaining_tab_templates_have_balanced_divs(self):
         from pathlib import Path
         import re
