@@ -1978,12 +1978,31 @@ def edit_recipe(recipe_id: int, request: Request, category: str = Form(...), tit
 def recipe_to_cart_selected(request: Request, selected_items: list[str] = Form([]), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if user and selected_items:
+        # Normalize whitespace/case so adding ingredients from several recipes
+        # does not create duplicate active shopping rows.
+        def ingredient_key(value: str) -> str:
+            return " ".join((value or "").split()).casefold()
+
+        existing = db.query(models.ShoppingItem).filter(
+            models.ShoppingItem.family_id == user.family_id,
+            models.ShoppingItem.is_bought == False,
+        ).all()
+        known = {ingredient_key(item.name) for item in existing if item.name}
+        added = set()
         for prod in selected_items[:100]:
-            clean_product = prod.strip()[:200]
-            if clean_product:
-                db.add(models.ShoppingItem(family_id=user.family_id, name=clean_product, store_name="Любой", is_base_basket=False))
-        db.commit()
+            clean_product = " ".join((prod or "").split())[:200]
+            key = ingredient_key(clean_product)
+            if not clean_product or not key or key in known or key in added:
+                continue
+            db.add(models.ShoppingItem(
+                family_id=user.family_id, name=clean_product,
+                store_name="Любой", is_base_basket=False
+            ))
+            added.add(key)
+        if added:
+            db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
+
 # --- ДЕЛА: ЗАДАЧИ С ТАЙМИНГОМ, КАЛЕНДАРЬ И РЕДАКТИРОВАНИЕ ДР ---
 @app.post("/task/create_smart")
 def create_smart_task(
