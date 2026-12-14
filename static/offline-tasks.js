@@ -85,7 +85,8 @@
         return snapshot;
     }
     async function refreshBudgetSnapshot() {
-        const response = await fetch('/api/offline/budget', {
+        const budgetMode = new URLSearchParams(window.location.search).get('b_mode') === 'personal' ? 'personal' : 'shared';
+        const response = await fetch('/api/offline/budget?b_mode=' + budgetMode, {
             credentials: 'same-origin', cache: 'no-store',
             headers: { 'Accept': 'application/json' }
         });
