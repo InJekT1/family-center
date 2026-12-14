@@ -93,7 +93,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn('id="tasks"', response.text)
         self.assertIn('id="nav-today"', response.text)
         self.assertIn('/static/family-center-ui.css?v=5', response.text)
-        self.assertIn('/static/family-center-ui.js?v=3', response.text)
+        self.assertIn('/static/family-center-ui.js?v=4', response.text)
 
     def test_profile_shortcut_renders_the_settings_section(self):
         response = self.client.get("/?tab=settings")
