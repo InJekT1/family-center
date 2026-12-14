@@ -4535,14 +4535,26 @@ class RouteAuthorizationTests(unittest.TestCase):
                 title="Internet", default_amount=700, is_paid_this_month=True,
             )
             car = models.CarProfile(family_id=self.family_a_id, fuel_spent_month=320)
+            personal_payment = models.MandatoryPayment(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Personal subscription", default_amount=20,
+                is_shared=False, is_paid_this_month=True,
+            )
             transaction = models.Transaction(
                 family_id=self.family_a_id, user_id=self.user_a_id,
                 type="expense", category="Food", amount=250,
-                period_label="", is_archived=False,
+                is_personal=False, period_label="", is_archived=False,
             )
-            db.add_all([payment, car, transaction])
+            personal_transaction = models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                type="expense", category="Personal", amount=25,
+                is_personal=True, period_label="", is_archived=False,
+            )
+            db.add_all([payment, personal_payment, car, transaction, personal_transaction])
             db.commit()
-            payment_id, car_id, transaction_id = payment.id, car.id, transaction.id
+            payment_id, personal_payment_id = payment.id, personal_payment.id
+            car_id, transaction_id = car.id, transaction.id
+            personal_transaction_id = personal_transaction.id
 
         original_period_fn = main_module.get_current_period_label
         main_module.get_current_period_label = lambda: "10.12.2026 – 09.01.2027"
@@ -4555,17 +4567,22 @@ class RouteAuthorizationTests(unittest.TestCase):
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
             payment = db.query(models.MandatoryPayment).filter_by(id=payment_id).one()
+            personal_payment = db.query(models.MandatoryPayment).filter_by(id=personal_payment_id).one()
             car = db.query(models.CarProfile).filter_by(id=car_id).one()
             transaction = db.query(models.Transaction).filter_by(id=transaction_id).one()
+            personal_transaction = db.query(models.Transaction).filter_by(id=personal_transaction_id).one()
             self.assertEqual(family.current_period, "10.12.2026 – 09.01.2027")
             self.assertEqual(family.food_fund_budget, 750)
             self.assertEqual(family.food_fund_spent, 0)
             self.assertEqual(family.household_fund_budget, 500)
             self.assertEqual(family.household_fund_spent, 0)
             self.assertFalse(payment.is_paid_this_month)
+            self.assertTrue(personal_payment.is_paid_this_month)
             self.assertEqual(car.fuel_spent_month, 0)
             self.assertTrue(transaction.is_archived)
             self.assertEqual(transaction.period_label, "10.11.2026 – 09.12.2026")
+            self.assertFalse(personal_transaction.is_archived)
+            self.assertEqual(personal_transaction.period_label, "")
 
 
     def test_manual_close_undo_window_ends_when_next_period_starts(self):
