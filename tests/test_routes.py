@@ -2318,6 +2318,71 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(bank.current_amount, 850)
             self.assertEqual(active_closes, 1)
 
+    def test_close_period_keep_category_carries_only_unspent_fund_balance(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            family.food_fund_budget = 1000
+            family.food_fund_spent = 250
+            family.household_fund_budget = 600
+            family.household_fund_spent = 100
+            car = db.query(models.CarProfile).filter_by(family_id=self.family_a_id).one()
+            car.maintenance_fund = 300
+            car.fuel_spent_month = 75
+            db.commit()
+            car_id = car.id
+
+        response = self.client.post(
+            "/budget/close_month_distribute",
+            data={
+                "target_food": "keep_category",
+                "target_household": "keep_category",
+                "target_auto": "keep_category",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            car = db.query(models.CarProfile).filter_by(id=car_id).one()
+            self.assertEqual(family.food_fund_budget, 750)
+            self.assertEqual(family.food_fund_spent, 0)
+            self.assertEqual(family.household_fund_budget, 500)
+            self.assertEqual(family.household_fund_spent, 0)
+            # The car maintenance reserve is cumulative, while monthly fuel
+            # spending resets at the period boundary.
+            self.assertEqual(car.maintenance_fund, 300)
+            self.assertEqual(car.fuel_spent_month, 0)
+
+    def test_close_period_rejects_unknown_savings_destination_without_mutation(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            family.food_fund_budget = 1000
+            family.food_fund_spent = 250
+            db.commit()
+
+        response = self.client.post(
+            "/budget/close_month_distribute",
+            data={"target_food": "bank_999999"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("close_error=invalid_target", response.headers.get("location", ""))
+
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            self.assertEqual(family.current_period, "10.12.2026 – 09.01.2027")
+            self.assertEqual(family.food_fund_budget, 1000)
+            self.assertEqual(family.food_fund_spent, 250)
+            self.assertEqual(
+                db.query(models.PeriodCloseSnapshot).filter_by(
+                    family_id=self.family_a_id, is_active=True
+                ).count(),
+                0,
+            )
+
     def test_budget_period_close_can_be_reopened_and_restores_state(self):
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
