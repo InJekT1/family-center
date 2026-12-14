@@ -128,7 +128,7 @@
                 <strong style="font-size:12px;">{{ completed_today_tasks | length }} из {{ today_tasks | length }}</strong>
             </div>
             <div class="today-progress-track" role="progressbar" aria-label="Выполнение задач" aria-valuemin="0" aria-valuemax="{{ today_tasks | length }}" aria-valuenow="{{ completed_today_tasks | length }}">
-                <span style="width:{{ (completed_today_tasks | length / today_tasks | length * 100) | round(0) }}%;"></span>
+                <span style="width:{{ ((completed_today_tasks | length) / (today_tasks | length) * 100) | round(0) }}%;"></span>
             </div>
         </div>
         {% endif %}
