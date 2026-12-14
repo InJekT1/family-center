@@ -2128,6 +2128,16 @@ async def delete_transaction(tx_id: int, request: Request, edit_period: str = Fo
         was_shared = not tx.is_personal
         if tx.type == "income" and was_shared and tx.is_salary_contribution and not tx.is_archived:
             _invalidate_budget_income_confirmation(db, tx.family_id, tx.user_id, tx.period_label)
+        # Reopen only the exact current-period mandatory payment linked to this expense.
+        if tx.mandatory_payment_id and not tx.is_archived:
+            family = db.query(models.Family).filter(models.Family.id == tx.family_id).first()
+            if family and tx.period_label == (family.current_period or get_current_period_label()):
+                payment = db.query(models.MandatoryPayment).filter(
+                    models.MandatoryPayment.id == tx.mandatory_payment_id,
+                    models.MandatoryPayment.family_id == tx.family_id,
+                ).first()
+                if payment:
+                    payment.is_paid_this_month = False
         db.delete(tx)
         db.commit()
         if was_shared:
@@ -2337,6 +2347,7 @@ async def pay_mandatory(mp_id: int, request: Request, actual_amount: float = For
                 category="Обязательный платеж",
                 comment=mp.title,
                 amount=actual_amount,
+                mandatory_payment_id=mp.id,
                 is_personal=(not mp.is_shared),
                 period_label=family.current_period or get_current_period_label(),
                 created_at=realtime.now_msk(),
