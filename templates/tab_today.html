@@ -10,7 +10,16 @@
         #today .today-section-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
         #today .today-section-head h3 { margin:0; font-size:15px; font-weight:750; }
         #today .today-link { width:auto; min-height:32px; height:32px; padding:0 10px; font-size:12px; white-space:nowrap; }
-        #today .today-event { display:flex; gap:10px; align-items:flex-start; padding:10px 0; border-bottom:1px solid var(--border); font-size:13px; }
+        #today .today-event { display:flex; gap:10px; align-items:flex-start; padding:10px 0; border-bottom:1px solid var(--border); font-size:13px; min-width:0; }
+        #today .today-event > div:nth-child(2) { min-width:0; overflow-wrap:anywhere; }
+        #today .today-event form { flex:0 0 auto; }
+        #today .today-stat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+        #today .today-stat { min-width:0; overflow:hidden; }
+        #today .today-stat-actions button { flex:0 1 auto; min-width:0; white-space:normal; }
+        @media (max-width:380px) {
+            #today .today-stat-grid { grid-template-columns:minmax(0,1fr); }
+            #today .today-stat-actions button { flex:1 1 100%; }
+        }
         #today .today-event:last-child { border-bottom:0; padding-bottom:0; }
         #today .today-event-icon { width:32px; height:32px; flex:0 0 32px; display:grid; place-items:center; background:var(--surface-2, var(--bg)); border-radius:10px; font-size:15px; }
         #today .today-muted { color:var(--muted); font-size:12px; }
@@ -71,6 +80,7 @@
 
     {% set active_today_tasks = today_tasks | selectattr('is_done', 'equalto', False) | list %}
     {% set completed_today_tasks = today_tasks | selectattr('is_done', 'equalto', True) | list %}
+    {% set displayed_today_tasks = (active_today_tasks + completed_today_tasks)[:5] %}
     {% set has_events = upcoming_visits_today or active_treatments or (bdays | selectattr('days_left', 'le', 7) | list) %}
     <section class="card">
         <div class="today-section-head">
@@ -149,7 +159,7 @@
             {% if not active_today_tasks %}
             <div class="today-done">Все задачи на сегодня выполнены.</div>
             {% endif %}
-            {% for t in today_tasks[:5] %}
+            {% for t in displayed_today_tasks %}
             <div class="today-task{% if t.is_done %} is-complete{% endif %}">
                 <form action="/taskitem/toggle/{{ t.id }}" method="post" style="margin:0;">
                     <input type="hidden" name="return_tab" value="today">
@@ -161,8 +171,8 @@
                 </div>
             </div>
             {% endfor %}
-            {% if today_tasks | length > 5 %}
-            <div class="today-muted" style="padding-top:8px;">И ещё {{ today_tasks | length - 5 }} задач в разделе «Дела».</div>
+            {% if today_tasks | length > displayed_today_tasks | length %}
+            <div class="today-muted" style="padding-top:8px;">И ещё {{ today_tasks | length - displayed_today_tasks | length }} задач в разделе «Дела».</div>
             {% endif %}
         {% endif %}
     </section>
