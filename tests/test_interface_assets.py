@@ -233,7 +233,7 @@ class InterfaceAssetTests(unittest.TestCase):
         worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
         client = (root / "static" / "offline-tasks.js").read_text(encoding="utf-8")
         offline = (root / "static" / "offline.html").read_text(encoding="utf-8")
-        self.assertIn("/static/offline-tasks.js?v=4", index)
+        self.assertIn("/static/offline-tasks.js?v=5", index)
         self.assertIn("/static/offline.html", worker)
         self.assertIn("cache.match('/static/offline.html')", worker)
         self.assertIn("/api/offline/tasks", client)
@@ -256,12 +256,12 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("action_id", client)
         self.assertIn("form[action=\"/logout\"]", client)
         self.assertNotIn("staleActions", client)
-        self.assertIn("Keep other accounts", client)
+        self.assertIn("Preserve snapshots and queued work belonging to other accounts", client)
         self.assertIn("if (!navigator.onLine)", client)
         self.assertIn("window.confirm(", client)
         self.assertIn("pendingOperations()", client)
         self.assertIn("HTMLFormElement.prototype.submit.call(form)", client)
-        self.assertIn("staleKeys", client)
+        self.assertNotIn("staleKeys", client)
         self.assertIn("offline-task-list", offline)
 
     def test_application_shell_loads_new_interface_assets(self):
