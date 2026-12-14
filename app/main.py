@@ -2318,10 +2318,13 @@ async def adjust_piggy(bank_id: int, request: Request, action: str = Form(...), 
 @app.post("/mandatory/add")
 def add_mandatory(request: Request, title: str = Form(...), amount: float = Form(0.0), remember_amount: str = Form(None), is_shared: str = Form(None), b_mode: str = Form("shared"), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user and title.strip() and math.isfinite(amount) and amount >= 0:
-        db.add(models.MandatoryPayment(family_id=user.family_id, owner_id=user.id, title=title.strip(), default_amount=amount, remember_amount=(remember_amount == "on"), is_shared=(is_shared == "on")))
-        db.commit()
     mode = b_mode if b_mode in ("shared", "personal") else "shared"
+    if user and title.strip() and math.isfinite(amount) and amount >= 0:
+        created_is_shared = (is_shared == "on")
+        db.add(models.MandatoryPayment(family_id=user.family_id, owner_id=user.id, title=title.strip(), default_amount=amount, remember_amount=(remember_amount == "on"), is_shared=created_is_shared))
+        db.commit()
+        # Open the budget that will actually contain the newly created template.
+        mode = "shared" if created_is_shared else "personal"
     return RedirectResponse(url=f"/?tab=budget&b_mode={mode}", status_code=303)
 
 @app.post("/mandatory/pay/{mp_id}")
