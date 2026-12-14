@@ -3262,6 +3262,43 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(subscriptions[0].p256dh, "new_public_key_123456")
             self.assertEqual(subscriptions[0].auth, "new_auth_key_123456")
 
+    def test_deleting_mandatory_expense_reopens_only_its_linked_payment(self):
+        period = "10.12.2026 – 09.01.2027"
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = period
+            first = models.MandatoryPayment(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Internet", default_amount=500, is_paid_this_month=False,
+            )
+            second = models.MandatoryPayment(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Internet", default_amount=700, is_paid_this_month=True,
+            )
+            db.add_all([first, second])
+            db.commit()
+            first_id, second_id = first.id, second.id
+
+        response = self.client.post(
+            f"/mandatory/pay/{first_id}", data={"actual_amount": "525"}, follow_redirects=False
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            transaction = db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id, mandatory_payment_id=first_id
+            ).one()
+            transaction_id = transaction.id
+            self.assertTrue(db.query(models.MandatoryPayment).filter_by(id=first_id).one().is_paid_this_month)
+
+        response = self.client.post(
+            f"/transaction/delete/{transaction_id}", data={"b_mode": "shared"}, follow_redirects=False
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertFalse(db.query(models.MandatoryPayment).filter_by(id=first_id).one().is_paid_this_month)
+            self.assertTrue(db.query(models.MandatoryPayment).filter_by(id=second_id).one().is_paid_this_month)
+            self.assertIsNone(db.query(models.Transaction).filter_by(id=transaction_id).one_or_none())
+
     def test_mandatory_payment_duplicate_submit_creates_one_transaction(self):
         with self.TestSessionLocal() as db:
             payment = models.MandatoryPayment(
