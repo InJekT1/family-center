@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'family-center-shell-v2';
+const CACHE_VERSION = 'family-center-shell-v3';
 const SHELL_ASSETS = [
     '/static/family-center-inline.css?v=4',
     '/static/family-center-ui.css?v=5',
