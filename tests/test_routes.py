@@ -127,6 +127,23 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 401)
         self.client.cookies.set("user_id", make_session_cookie(self.user_a_id))
 
+    def test_weather_location_requires_district_when_same_city_repeats_in_region(self):
+        places = [
+            {"name": "Springfield", "country": "United States", "admin1": "Illinois", "admin2": "Sangamon County", "population": 100000},
+            {"name": "Springfield", "country": "United States", "admin1": "Illinois", "admin2": "McHenry County", "population": 90000},
+        ]
+        place, error = main_module._select_weather_place(places, "Springfield, Illinois, United States")
+        self.assertIsNone(place)
+        self.assertIn("Уточните район", error)
+        place, error = main_module._select_weather_place(places, "Springfield, McHenry County, Illinois, United States")
+        self.assertEqual(error, "")
+        self.assertEqual(place["admin2"], "McHenry County")
+
+    def test_weather_city_suggestions_reject_overlong_query(self):
+        response = self.client.get("/api/weather/suggest?q=" + ("M" * 81))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["suggestions"], [])
+        self.assertIn("80 символов", response.json()["message"])
     def test_weather_symbol_mapping_handles_met_norway_codes(self):
         self.assertEqual(main_module._met_symbol_description("partlycloudy_day"), "Переменная облачность")
         self.assertEqual(main_module._met_symbol_description("heavysnowshowers_night"), "Сильный снегопад")
