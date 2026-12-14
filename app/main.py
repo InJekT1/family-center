@@ -3448,10 +3448,24 @@ def transfer_fuel_remainder(request: Request, db: Session = Depends(database.get
     if user and car:
         rem = car.fuel_budget_month - car.fuel_spent_month
         if rem > 0:
-            car.maintenance_fund += rem
-            car.fuel_spent_month = car.fuel_budget_month
-            db.add(models.CarLog(family_id=user.family_id, log_type="transfer", title="Перевод остатка бензина в фонд ТО", amount=rem, mileage_at=car.current_mileage, created_at=realtime.now_msk()))
-            db.commit()
+            # Atomically claim this month's fuel remainder; only one request can
+            # move it into the maintenance reserve.
+            changed = db.query(models.CarProfile).filter(
+                models.CarProfile.id == car.id,
+                models.CarProfile.fuel_spent_month < models.CarProfile.fuel_budget_month,
+            ).update({
+                models.CarProfile.maintenance_fund:
+                    models.CarProfile.maintenance_fund
+                    + (models.CarProfile.fuel_budget_month - models.CarProfile.fuel_spent_month),
+                models.CarProfile.fuel_spent_month:
+                    models.CarProfile.fuel_budget_month,
+            }, synchronize_session=False)
+            if changed == 1:
+                db.refresh(car)
+                db.add(models.CarLog(family_id=user.family_id, log_type="transfer", title="Перевод остатка бензина в фонд ТО", amount=rem, mileage_at=car.current_mileage, created_at=realtime.now_msk()))
+                db.commit()
+            else:
+                db.rollback()
     return RedirectResponse(url="/?tab=auto", status_code=303)
 
 @app.post("/car/maintenance")
@@ -3473,11 +3487,13 @@ async def add_car_maintenance(request: Request, action_type: str = Form(...), ti
             "car_maintenance",
         ):
             return RedirectResponse(url="/?tab=auto", status_code=303)
-        if new_mileage > car.current_mileage:
-            car.current_mileage = new_mileage
-            car.last_mileage_check = realtime.now_msk()
         if action_type == "deposit":
-            car.maintenance_fund += amount
+            changed = db.query(models.CarProfile).filter(
+                models.CarProfile.id == car.id,
+            ).update({
+                models.CarProfile.maintenance_fund:
+                    models.CarProfile.maintenance_fund + amount,
+            }, synchronize_session=False)
             log_title = f"Пополнение общего фонда Авто: {title}"
             # Автоматически списываем с главного экрана Бюджета в Операции!
             family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
@@ -3489,13 +3505,27 @@ async def add_car_maintenance(request: Request, action_type: str = Form(...), ti
                 created_at=realtime.now_msk()
             ))
             await realtime.manager.broadcast_to_family(user.family_id, {"type": "budget_updated"})
-        elif action_type == "parts":
-            car.maintenance_fund = max(car.maintenance_fund - amount, 0.0)
-            log_title = f"Запчасти / Ремонт: {title}"
-        elif action_type == "oil_change":
+        elif action_type in ("parts", "oil_change"):
+            changed = db.query(models.CarProfile).filter(
+                models.CarProfile.id == car.id,
+                models.CarProfile.maintenance_fund >= amount - 0.005,
+            ).update({
+                models.CarProfile.maintenance_fund:
+                    models.CarProfile.maintenance_fund - amount,
+            }, synchronize_session=False)
+            log_title = (
+                f"Запчасти / Ремонт: {title}" if action_type == "parts"
+                else f"Замена масла на {car.current_mileage} км"
+            )
+        if changed != 1:
+            db.rollback()
+            return RedirectResponse(url="/?tab=auto&fund_error=insufficient_auto_fund", status_code=303)
+        db.refresh(car)
+        if new_mileage > car.current_mileage:
+            car.current_mileage = new_mileage
+            car.last_mileage_check = realtime.now_msk()
+        if action_type == "oil_change":
             car.last_oil_mileage = car.current_mileage
-            car.maintenance_fund = max(car.maintenance_fund - amount, 0.0)
-            log_title = f"Замена масла на {car.current_mileage} км"
         db.add(models.CarLog(family_id=user.family_id, log_type=action_type, title=log_title, amount=amount, mileage_at=car.current_mileage, created_at=realtime.now_msk()))
         db.commit()
     return RedirectResponse(url="/?tab=auto", status_code=303)
