@@ -573,6 +573,51 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn("Родитель (user-a)", response.text)
         self.assertIn("Родитель (user-b)", response.text)
 
+    def test_separate_shared_income_and_expense_submissions_both_update_ledger(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            db.commit()
+
+        income_one = self.client.post(
+            "/transaction/add",
+            data={
+                "t_type": "income", "category": "Аванс",
+                "amount": "30000", "operation_key": "income-advance-a",
+            },
+            follow_redirects=False,
+        )
+        income_two = self.client.post(
+            "/transaction/add",
+            data={
+                "t_type": "income", "category": "Зарплата",
+                "amount": "70000", "operation_key": "income-salary-b",
+            },
+            follow_redirects=False,
+        )
+        expense = self.client.post(
+            "/transaction/add",
+            data={
+                "t_type": "expense", "category": "Покупки",
+                "amount": "12500", "operation_key": "expense-shopping-c",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(income_one.status_code, 303)
+        self.assertEqual(income_two.status_code, 303)
+        self.assertEqual(expense.status_code, 303)
+        with self.TestSessionLocal() as db:
+            txs = db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id, is_archived=False,
+                is_personal=False,
+            ).all()
+            income_total = sum(tx.amount for tx in txs if tx.type == "income")
+            expense_total = sum(tx.amount for tx in txs if tx.type == "expense")
+            self.assertEqual(len(txs), 3)
+            self.assertEqual(income_total, 100000)
+            self.assertEqual(expense_total, 12500)
+            self.assertEqual(income_total - expense_total, 87500)
+
     def test_any_shared_income_add_edit_delete_invalidates_completion(self):
         period = "10.11.2026 – 09.12.2026"
         with self.TestSessionLocal() as db:
