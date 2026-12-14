@@ -23,6 +23,79 @@ try:
 except Exception:
     push_service = None
 
+def _aggregate_recipe_ingredients(recipe_ingredients):
+    """Deduplicate recipe ingredients and add quantities only for recognized units."""
+    unit_defs = {
+        "г": ("mass", 1.0, "г"), "гр": ("mass", 1.0, "г"), "грамм": ("mass", 1.0, "г"),
+        "кг": ("mass", 1000.0, "кг"),
+        "мл": ("volume", 1.0, "мл"), "л": ("volume", 1000.0, "л"),
+        "шт": ("count", 1.0, "шт."),
+    }
+    prefix = re.compile(r"^\s*(\d+(?:[.,]\d+)?)\s*(кг|г|гр|грамм|л|мл|шт\.?)\s+(.+?)\s*$", re.I)
+    suffix = re.compile(r"^\s*(.+?)\s*[-–—:]?\s+(\d+(?:[.,]\d+)?)\s*(кг|г|гр|грамм|л|мл|шт\.?)\s*$", re.I)
+
+    entries = []
+    positions = {}
+    totals = {}
+
+    def add(raw):
+        clean = " ".join((raw or "").split()).strip(" ,;")
+        if not clean:
+            return
+        match = prefix.match(clean)
+        if match:
+            amount_text, unit_text, product = match.groups()
+        else:
+            match = suffix.match(clean)
+            if not match:
+                key = clean.casefold()
+                if key not in positions:
+                    positions[key] = len(entries)
+                    entries.append(clean)
+                return
+            product, amount_text, unit_text = match.groups()
+
+        product = " ".join(product.strip(" -–—:").split())
+        unit_key = unit_text.casefold().rstrip(".")
+        unit_def = unit_defs.get(unit_key)
+        try:
+            amount = float(amount_text.replace(",", "."))
+        except ValueError:
+            unit_def = None
+        if not product or not unit_def or not math.isfinite(amount) or amount <= 0:
+            key = clean.casefold()
+            if key not in positions:
+                positions[key] = len(entries)
+                entries.append(clean)
+            return
+
+        dimension, factor, _ = unit_def
+        key = (dimension, product.casefold())
+        if key not in positions:
+            positions[key] = len(entries)
+            entries.append(None)
+            totals[key] = {"amount": 0.0, "product": product, "dimension": dimension}
+        totals[key]["amount"] += amount * factor
+
+    for raw_recipe in recipe_ingredients or []:
+        for part in re.split(r"[,;\n]+", raw_recipe or ""):
+            add(part)
+
+    for key, index in positions.items():
+        if isinstance(key, tuple):
+            total = totals[key]["amount"]
+            dimension = key[0]
+            if dimension == "mass":
+                amount, unit = (total / 1000.0, "кг") if total >= 1000 else (total, "г")
+            elif dimension == "volume":
+                amount, unit = (total / 1000.0, "л") if total >= 1000 else (total, "мл")
+            else:
+                amount, unit = total, "шт."
+            amount_text = f"{amount:g}".replace(".", ",")
+            entries[index] = f"{amount_text} {unit} {totals[key]['product']}"
+    return entries
+
+
 models.Base.metadata.create_all(bind=database.engine)
 realtime.run_auto_migrations()
 
@@ -854,18 +927,11 @@ def home(
     meal_rows = db.query(models.WeeklyMealPlan).filter(models.WeeklyMealPlan.family_id == family.id).all()
     weekly_plan_map = {}
     weekly_ing_set = []
-    weekly_ing_keys = set()
+    recipe_ingredient_sources = []
     rec_map = {r.id: r for r in all_recipes if can_user_see(r, user.id)}
 
     def add_recipe_ingredients(recipe):
-        # Ingredients are stored as comma- or newline-separated text.
-        # Normalize whitespace and case to keep one checkbox per product.
-        for part in re.split(r"[,;\n]+", recipe.ingredients or ""):
-            clean_p = " ".join(part.split())
-            key = clean_p.casefold()
-            if clean_p and key not in weekly_ing_keys:
-                weekly_ing_keys.add(key)
-                weekly_ing_set.append(clean_p)
+        recipe_ingredient_sources.append(recipe.ingredients or "")
 
     for mr in meal_rows:
         if mr.recipe_id and mr.recipe_id in rec_map:
@@ -890,6 +956,8 @@ def home(
             "obj": plan,
             "title": recipe.title if recipe else (plan.custom_title or "Блюдо не указано")
         })
+
+    weekly_ing_set = _aggregate_recipe_ingredients(recipe_ingredient_sources)
 
     # Ингредиенты, которые уже находятся в активной корзине.
     # Не отмечаем их повторно в окне сбора продуктов из меню.
