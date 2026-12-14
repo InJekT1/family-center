@@ -33,6 +33,7 @@
                     👤 Личный
                 </a>
             </div>
+            {% if b_mode != 'personal' %}
             {% if not is_editing_archive %}
             {% if active_period_close %}
             <form action="/budget/reopen_period" method="post" style="display:inline;" onsubmit="return confirm('Отменить закрытие и восстановить предыдущий период, остатки фондов и архив операций?');">
@@ -44,9 +45,10 @@
             {% else %}
             <a href="/?tab=budget" style="text-decoration: none;"><button type="button" class="small" style="background: #fff; color: #b45309; height: 32px; font-size: 11px;">К текущему ↩</button></a>
             {% endif %}
+            {% endif %}
         </div>
 
-        {% if not is_editing_archive %}
+        {% if not is_editing_archive and b_mode != 'personal' %}
         <div style="font-size:11px;opacity:.9;margin-top:5px;">
             {% if salary_cycle_status.configured %}
                 Закрытие периода после его окончания и подтверждения поступлений от участников:
