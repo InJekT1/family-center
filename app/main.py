@@ -1791,7 +1791,6 @@ def update_profile(
     gender: str = Form("M"),
     new_password: str = Form(""),
     theme: str = Form("light"),
-    show_statuses: str = Form(None),
     salary_day: str = Form(""),
     weather_city: str = Form(""),
     db: Session = Depends(database.get_db)
