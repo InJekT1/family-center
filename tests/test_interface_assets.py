@@ -78,7 +78,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertEqual(registered, expected_tabs)
         self.assertIn("window.addEventListener('popstate', syncTabFromLocation)", js)
         self.assertIn("window.addEventListener('pageshow', syncTabFromLocation)", js)
-        self.assertIn("history.replaceState", js)
+        self.assertIn("history.pushState", js)
 
 if __name__ == "__main__":
     unittest.main()
