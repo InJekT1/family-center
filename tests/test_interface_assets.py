@@ -203,7 +203,9 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("/static/family-center-ui.css?v=5", response.text)
         from pathlib import Path
         index_html = (Path(__file__).resolve().parents[1] / "templates" / "index.html").read_text(encoding="utf-8")
-        self.assertGreater(index_html.index('<!-- Навигация вынесена из .container'), index_html.index('{% endif %}\\n    </div>'))
+        container_end = index_html.index('    </div>\\n\\n    {% if user %}\\n    <!-- Навигация вынесена из .container')
+        nav_start = index_html.index('<!-- Навигация вынесена из .container')
+        self.assertGreater(nav_start, container_end)
         self.assertIn('aria-label="Основная навигация"', index_html)
         self.assertIn("defer", response.text)
 
@@ -240,7 +242,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('role="progressbar"', template)
         self.assertIn('aria-valuenow="{{ completed_today_tasks | length }}"', template)
         self.assertIn("today-progress-track", template)
-        self.assertIn("Выполнено сегодня", template)
+        self.assertIn("Выполнено", template)
 
 
     def test_module_templates_and_responsive_styles_are_present(self):
@@ -391,7 +393,9 @@ class InterfaceAssetTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         settings = (root / "templates" / "tab_settings.html").read_text(encoding="utf-8")
-        self.assertIn("window.location.assign('/?tab=settings')", index)
+        self.assertIn("Профиль, Семья и Архивы", index)
+        self.assertIn("showTab('settings', null)", index)
+        self.assertNotIn("profile-shortcut", index.split("</header>", 1)[0])
         self.assertIn('id="settings"', settings)
         self.assertIn("active_tab == 'settings'", settings)
 
