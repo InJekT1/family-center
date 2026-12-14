@@ -132,6 +132,20 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(main_module._met_symbol_description("heavysnowshowers_night"), "Сильный снегопад")
         self.assertEqual(main_module._met_symbol_description("unknown_symbol"), "Погодные условия уточняются")
 
+    def test_photon_places_normalize_coordinates_and_region(self):
+        places = main_module._photon_places([{
+            "geometry": {"coordinates": [37.73, 55.91]},
+            "properties": {
+                "name": "Mytishchi", "country": "Russia",
+                "state": "Moscow Oblast", "countrycode": "ru",
+            },
+        }])
+        self.assertEqual(len(places), 1)
+        self.assertEqual(places[0]["latitude"], 55.91)
+        self.assertEqual(places[0]["longitude"], 37.73)
+        self.assertEqual(places[0]["admin1"], "Moscow Oblast")
+        self.assertEqual(places[0]["country_code"], "RU")
+
     def test_weather_endpoint_requests_city_when_not_configured(self):
         response = self.client.get("/api/weather")
         self.assertEqual(response.status_code, 200)
@@ -167,11 +181,14 @@ class RouteAuthorizationTests(unittest.TestCase):
 
             async def get(self, url, **kwargs):
                 self.calls.append((url, kwargs))
-                if "geocoding-api.open-meteo.com" in url:
-                    return FakeResponse({"results": [{
-                        "name": "Mytishchi", "country": "Russia", "admin1": "Moscow Oblast",
-                        "country_code": "RU", "timezone": "Europe/Moscow",
-                        "latitude": 55.91, "longitude": 37.73, "population": 200000,
+                if "photon.komoot.io/api/" in url:
+                    return FakeResponse({"features": [{
+                        "type": "Feature",
+                        "geometry": {"type": "Point", "coordinates": [37.73, 55.91]},
+                        "properties": {
+                            "name": "Mytishchi", "country": "Russia", "state": "Moscow Oblast",
+                            "countrycode": "RU", "population": 200000,
+                        },
                     }]})
                 return FakeResponse({"properties": {"timeseries": [{
                     "time": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
