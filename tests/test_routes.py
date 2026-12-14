@@ -3262,6 +3262,33 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(subscriptions[0].p256dh, "new_public_key_123456")
             self.assertEqual(subscriptions[0].auth, "new_auth_key_123456")
 
+    def test_deleting_mandatory_template_keeps_expense_history_detached(self):
+        with self.TestSessionLocal() as db:
+            payment = models.MandatoryPayment(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Internet", default_amount=500, is_paid_this_month=True,
+            )
+            db.add(payment)
+            db.flush()
+            payment_id = payment.id
+            transaction = models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                author_name="User A", type="expense", category="Обязательный платеж",
+                comment="Internet", amount=500, mandatory_payment_id=payment_id,
+                is_personal=False, period_label="10.12.2026 – 09.01.2027",
+            )
+            db.add(transaction)
+            db.commit()
+            transaction_id = transaction.id
+
+        response = self.client.post(f"/mandatory/delete/{payment_id}", follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertIsNone(db.query(models.MandatoryPayment).filter_by(id=payment_id).one_or_none())
+            transaction = db.query(models.Transaction).filter_by(id=transaction_id).one()
+            self.assertEqual(transaction.amount, 500)
+            self.assertIsNone(transaction.mandatory_payment_id)
+
     def test_deleting_mandatory_expense_reopens_only_its_linked_payment(self):
         period = "10.12.2026 – 09.01.2027"
         with self.TestSessionLocal() as db:
