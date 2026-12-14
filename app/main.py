@@ -23,18 +23,77 @@ try:
 except Exception:
     push_service = None
 
-def _recipe_ingredient_identity(value):
-    """Return a quantity-free product key for comparing recipe and cart items."""
+_RECIPE_UNITS = {
+    "г": ("mass", 1.0, "г"), "гр": ("mass", 1.0, "г"),
+    "грамм": ("mass", 1.0, "г"), "кг": ("mass", 1000.0, "кг"),
+    "мл": ("volume", 1.0, "мл"), "л": ("volume", 1000.0, "л"),
+    "шт": ("count", 1.0, "шт."),
+}
+_RECIPE_AMOUNT_PREFIX = re.compile(
+    r"^\s*(\d+(?:[.,]\d+)?)\s*(кг|грамм|гр|г|л|мл|шт\.?)\s+(.+?)\s*$", re.I
+)
+_RECIPE_AMOUNT_SUFFIX = re.compile(
+    r"^\s*(.+?)\s*[-–—:]?\s+(\d+(?:[.,]\d+)?)\s*(кг|грамм|гр|г|л|мл|шт\.?)\s*$", re.I
+)
+
+
+def _parse_recipe_ingredient(value):
+    """Split an ingredient into product name and an optional normalized quantity."""
     clean = " ".join((value or "").split()).strip(" ,;")
-    clean = re.sub(
-        r"^\d+(?:[.,]\d+)?\s*(?:кг|грамм|гр|г|л|мл|шт\.?)\s+",
-        "", clean, flags=re.I
+    match = _RECIPE_AMOUNT_PREFIX.match(clean)
+    if match:
+        amount_text, unit_text, product = match.groups()
+    else:
+        match = _RECIPE_AMOUNT_SUFFIX.match(clean)
+        if not match:
+            return clean, "", None, None
+        product, amount_text, unit_text = match.groups()
+    unit = _RECIPE_UNITS.get(unit_text.casefold().rstrip("."))
+    try:
+        amount = float(amount_text.replace(",", "."))
+    except ValueError:
+        return clean, "", None, None
+    if not product.strip() or not unit or not math.isfinite(amount) or amount <= 0:
+        return clean, "", None, None
+    dimension, factor, display_unit = unit
+    base_amount = amount * factor
+    quantity = f"{amount:g}".replace(".", ",") + " " + display_unit
+    return " ".join(product.split()), quantity, dimension, base_amount
+
+
+def _parse_shopping_weight(value):
+    """Parse a cart weight field such as '250 г' into a comparable base quantity."""
+    match = re.match(
+        r"^\s*(\d+(?:[.,]\d+)?)\s*(кг|грамм|гр|г|л|мл|шт\.?)\s*$",
+        value or "", flags=re.I
     )
-    clean = re.sub(
-        r"\s*[-–—:]?\s+\d+(?:[.,]\d+)?\s*(?:кг|грамм|гр|г|л|мл|шт\.?)$",
-        "", clean, flags=re.I
-    )
-    return " ".join(clean.split()).casefold()
+    if not match:
+        return None, None
+    amount_text, unit_text = match.groups()
+    unit = _RECIPE_UNITS.get(unit_text.casefold().rstrip("."))
+    try:
+        amount = float(amount_text.replace(",", "."))
+    except ValueError:
+        return None, None
+    if not unit or not math.isfinite(amount) or amount < 0:
+        return None, None
+    return unit[0], amount * unit[1]
+
+
+def _format_shopping_weight(dimension, base_amount):
+    if dimension == "mass":
+        amount, unit = (base_amount / 1000.0, "кг") if base_amount >= 1000 else (base_amount, "г")
+    elif dimension == "volume":
+        amount, unit = (base_amount / 1000.0, "л") if base_amount >= 1000 else (base_amount, "мл")
+    else:
+        amount, unit = base_amount, "шт."
+    return f"{amount:g}".replace(".", ",") + " " + unit
+
+
+def _recipe_ingredient_identity(value):
+    """Return a quantity-free, case-insensitive product key."""
+    name, _, _, _ = _parse_recipe_ingredient(value)
+    return " ".join(name.split()).casefold()
 
 
 def _aggregate_recipe_ingredients(recipe_ingredients):
@@ -2107,29 +2166,66 @@ def edit_recipe(recipe_id: int, request: Request, category: str = Form(""), titl
 def recipe_to_cart_selected(request: Request, selected_items: list[str] = Form([]), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if user and selected_items:
-        # Normalize whitespace/case so adding ingredients from several recipes
-        # does not create duplicate active shopping rows.
-        def ingredient_key(value: str) -> str:
-            return " ".join((value or "").split()).casefold()
-
         existing = db.query(models.ShoppingItem).filter(
             models.ShoppingItem.family_id == user.family_id,
             models.ShoppingItem.is_bought == False,
         ).all()
-        known = {ingredient_key(item.name) for item in existing if item.name}
-        added = set()
-        for prod in selected_items[:100]:
-            clean_product = " ".join((prod or "").split())[:200]
-            key = ingredient_key(clean_product)
-            if not clean_product or not key or key in known or key in added:
+        by_product = {}
+        for item in existing:
+            key = _recipe_ingredient_identity(item.name)
+            if key:
+                by_product.setdefault(key, []).append(item)
+
+        # Aggregate repeated products from this submission before touching the cart.
+        pending = {}
+        for raw in selected_items[:100]:
+            product, weight, dimension, base_amount = _parse_recipe_ingredient(raw)
+            product = " ".join((product or "").split())[:200]
+            key = _recipe_ingredient_identity(product)
+            if not product or not key:
                 continue
-            db.add(models.ShoppingItem(
-                family_id=user.family_id, name=clean_product,
-                store_name="Любой", is_base_basket=False
-            ))
-            added.add(key)
-        if added:
-            db.commit()
+            group_key = (key, dimension or "unitless")
+            if group_key not in pending:
+                pending[group_key] = {
+                    "name": product, "dimension": dimension,
+                    "amount": base_amount, "weight": weight,
+                }
+            elif dimension and base_amount is not None:
+                pending[group_key]["amount"] += base_amount
+
+        for entry in pending.values():
+            product_key = _recipe_ingredient_identity(entry["name"])
+            dimension = entry["dimension"]
+            matching = None
+            for item in by_product.get(product_key, []):
+                if not dimension:
+                    matching = item
+                    break
+                existing_dimension, existing_amount = _parse_shopping_weight(item.weight)
+                if not item.weight or existing_dimension == dimension:
+                    matching = item
+                    if item.weight and existing_dimension == dimension:
+                        entry["amount"] += existing_amount
+                    break
+
+            if matching:
+                if dimension:
+                    matching.weight = _format_shopping_weight(dimension, entry["amount"])
+                elif not matching.weight and entry["weight"]:
+                    matching.weight = entry["weight"]
+                continue
+
+            new_item = models.ShoppingItem(
+                family_id=user.family_id,
+                name=entry["name"],
+                weight=_format_shopping_weight(dimension, entry["amount"]) if dimension else entry["weight"],
+                store_name="Любой",
+                is_base_basket=False,
+            )
+            db.add(new_item)
+            by_product.setdefault(product_key, []).append(new_item)
+
+        db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
 # --- ДЕЛА: ЗАДАЧИ С ТАЙМИНГОМ, КАЛЕНДАРЬ И РЕДАКТИРОВАНИЕ ДР ---
