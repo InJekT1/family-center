@@ -133,7 +133,7 @@
   function finish(){
     resultShown=true;
     const passed=correct>=2;
-    window.FamilyEnglishStats?.record({type:'dialogue-test',title:dialogues[active].title,score:correct,total:3,passed});    const passed=correct>=2;$('dialogue-question').textContent='Результат: '+correct+' из 3';$('dialogue-options').innerHTML='';
+    window.FamilyEnglishStats?.record({type:'dialogue-test',title:dialogues[active].title,score:correct,total:3,passed});$('dialogue-question').textContent='Результат: '+correct+' из 3';$('dialogue-options').innerHTML='';
     $('dialogue-feedback').textContent=passed?'Диалог пройден! Открыта следующая ситуация.':'Нужно правильно ответить минимум на 2 вопроса из 3. Прослушай диалог ещё раз и попробуй снова.';
     $('dialogue-next').textContent=passed?'К списку диалогов':'Повторить вопросы';$('dialogue-next').style.display='block';
     if(passed){progress[active]={done:true,score:correct,completedAt:new Date().toISOString()};save();render();}
