@@ -273,7 +273,7 @@ class InterfaceAssetTests(unittest.TestCase):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
         self.assertIn("/static/family-center-ui.css", response.text)
-        self.assertIn("/static/family-center-ui.js?v=4", response.text)
+        self.assertIn("/static/family-center-ui.js?v=5", response.text)
         self.assertIn("/static/family-center-ui.css?v=6", response.text)
         from pathlib import Path
         index_html = (Path(__file__).resolve().parents[1] / "templates" / "index.html").read_text(encoding="utf-8")
