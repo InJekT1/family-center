@@ -4969,6 +4969,11 @@ class RouteAuthorizationTests(unittest.TestCase):
                 title="Personal subscription", default_amount=20,
                 is_shared=False, is_paid_this_month=True,
             )
+            unpaid_private_payment = models.MandatoryPayment(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Personal mobile", default_amount=35,
+                is_shared=False, is_paid_this_month=False,
+            )
             shared_tx = models.Transaction(
                 family_id=self.family_a_id, user_id=self.user_a_id,
                 type="expense", category="Family", amount=75,
@@ -4979,11 +4984,15 @@ class RouteAuthorizationTests(unittest.TestCase):
                 type="expense", category="Personal", amount=25,
                 is_personal=True, period_label="", is_archived=False,
             )
-            db.add_all([shared_bank, private_bank, shared_payment, private_payment, shared_tx, private_tx])
+            db.add_all([
+                shared_bank, private_bank, shared_payment, private_payment,
+                unpaid_private_payment, shared_tx, private_tx,
+            ])
             db.commit()
             ids = {
                 "shared_bank": shared_bank.id, "private_bank": private_bank.id,
                 "shared_payment": shared_payment.id, "private_payment": private_payment.id,
+                "unpaid_private_payment": unpaid_private_payment.id,
                 "shared_tx": shared_tx.id, "private_tx": private_tx.id,
             }
 
@@ -5035,6 +5044,13 @@ class RouteAuthorizationTests(unittest.TestCase):
         )
         self.assertEqual(deleted.status_code, 303)
 
+        personal_payment_paid = self.client.post(
+            f"/mandatory/pay/{ids['unpaid_private_payment']}",
+            data={"actual_amount": "38", "b_mode": "personal"},
+            follow_redirects=False,
+        )
+        self.assertEqual(personal_payment_paid.status_code, 303)
+
         reopened = self.client.post("/budget/reopen_period", follow_redirects=False)
         self.assertEqual(reopened.status_code, 303)
         self.assertIn("period_reopened=1", reopened.headers.get("location", ""))
@@ -5043,12 +5059,23 @@ class RouteAuthorizationTests(unittest.TestCase):
             private_tx = db.query(models.Transaction).filter_by(id=ids["private_tx"]).one()
             shared_payment = db.query(models.MandatoryPayment).filter_by(id=ids["shared_payment"]).one()
             private_payment = db.query(models.MandatoryPayment).filter_by(id=ids["private_payment"]).one()
+            unpaid_private_payment = db.query(models.MandatoryPayment).filter_by(
+                id=ids["unpaid_private_payment"]
+            ).one()
             private_bank = db.query(models.PiggyBank).filter_by(id=ids["private_bank"]).one()
             self.assertFalse(shared_tx.is_archived)
             self.assertTrue(private_tx.is_archived is False)
             self.assertEqual(private_tx.amount, 30)
             self.assertTrue(shared_payment.is_paid_this_month)
             self.assertTrue(private_payment.is_paid_this_month)
+            self.assertTrue(unpaid_private_payment.is_paid_this_month)
+            personal_payment_tx = db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id,
+                category="Обязательный платеж",
+                comment="Personal mobile",
+                is_personal=True,
+            ).one()
+            self.assertEqual(personal_payment_tx.amount, 38)
             self.assertEqual(private_bank.current_amount, 140)
 
     def test_period_close_can_transfer_auto_reserve_to_shared_bank_and_restore_it(self):
