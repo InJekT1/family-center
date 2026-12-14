@@ -1261,6 +1261,26 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(tx.category, "Other")
             self.assertEqual(tx.amount, 700)
 
+    def test_transaction_delete_keeps_valid_mode_and_encodes_archive_period(self):
+        with self.TestSessionLocal() as db:
+            tx = models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                author_name="User A", type="expense", category="Food",
+                amount=300, is_personal=False, period_label="01.12.2026 – 31.12.2026",
+            )
+            db.add(tx)
+            db.commit()
+            tx_id = tx.id
+
+        response = self.client.post(
+            f"/transaction/delete/{tx_id}",
+            data={"b_mode": "//example.com", "edit_period": "01.12.2026 – 31.12.2026"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertTrue(response.headers["location"].startswith("/?tab=budget&b_mode=shared&edit_period="))
+        with self.TestSessionLocal() as db:
+            self.assertIsNone(db.query(models.Transaction).filter_by(id=tx_id).one_or_none())
     def test_personal_transaction_cannot_be_deleted_by_another_family_member(self):
         with self.TestSessionLocal() as db:
             transaction = models.Transaction(
