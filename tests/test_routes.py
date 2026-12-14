@@ -2114,6 +2114,83 @@ class FrontendContractTests(unittest.TestCase):
                 missing.append(name)
         self.assertEqual(sorted(set(missing)), [])
 
+
+    def test_english_progress_requires_authentication(self):
+        self.client.cookies.clear()
+        response = self.client.get("/api/english/progress")
+        self.assertEqual(response.status_code, 401)
+
+        response = self.client.put(
+            "/api/english/progress",
+            json={"revision": 0, "progress": {"familyCenterEnglishA0_v1": {"done": True}}},
+        )
+        self.assertEqual(response.status_code, 401)
+
+    def test_english_progress_is_saved_and_revision_conflicts_are_rejected(self):
+        payload = {"familyCenterEnglishA0_v1": {"completed": [1, 2, 3]}}
+        first = self.client.get("/api/english/progress")
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.json()["revision"], 0)
+        self.assertEqual(first.json()["progress"], {})
+
+        saved = self.client.put(
+            "/api/english/progress",
+            json={"revision": 0, "progress": payload},
+        )
+        self.assertEqual(saved.status_code, 200)
+        self.assertEqual(saved.json()["revision"], 1)
+
+        conflict = self.client.put(
+            "/api/english/progress",
+            json={"revision": 0, "progress": {"familyCenterEnglishA0_v1": {"completed": []}}},
+        )
+        self.assertEqual(conflict.status_code, 409)
+        self.assertEqual(conflict.json()["revision"], 1)
+        self.assertEqual(conflict.json()["progress"], payload)
+
+        current = self.client.get("/api/english/progress")
+        self.assertEqual(current.json()["progress"], payload)
+
+    def test_english_progress_is_private_to_each_account(self):
+        payload_a = {"familyCenterEnglishA0_v1": {"completed": [1]}}
+        self.client.put("/api/english/progress", json={"revision": 0, "progress": payload_a})
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        other = self.client.get("/api/english/progress")
+        self.assertEqual(other.status_code, 200)
+        self.assertEqual(other.json()["revision"], 0)
+        self.assertEqual(other.json()["progress"], {})
+
+        payload_b = {"familyCenterEnglishA0_v1": {"completed": [2]}}
+        saved_b = self.client.put("/api/english/progress", json={"revision": 0, "progress": payload_b})
+        self.assertEqual(saved_b.status_code, 200)
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_a_id))
+        own = self.client.get("/api/english/progress")
+        self.assertEqual(own.json()["progress"], payload_a)
+
+    def test_english_progress_rejects_unknown_keys_and_oversized_payloads(self):
+        unknown = self.client.put(
+            "/api/english/progress",
+            json={"revision": 0, "progress": {"unapproved_key": {"value": 1}}},
+        )
+        self.assertEqual(unknown.status_code, 400)
+
+        oversized = self.client.put(
+            "/api/english/progress",
+            content=b"x" * (512 * 1024 + 1),
+            headers={"content-type": "application/json"},
+        )
+        self.assertEqual(oversized.status_code, 413)
+
+    def test_english_progress_respects_account_module_permission(self):
+        with self.TestSessionLocal() as db:
+            actor = db.query(models.User).filter_by(id=self.user_a_id).one()
+            actor.show_english = False
+            db.commit()
+        response = self.client.get("/api/english/progress")
+        self.assertEqual(response.status_code, 403)
+
     def test_logout_is_post_only_and_clears_session_cookie(self):
         client = TestClient(app)
         get_response = client.get("/logout", follow_redirects=False)
