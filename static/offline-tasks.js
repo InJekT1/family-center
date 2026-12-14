@@ -44,6 +44,12 @@
         if (node) node.textContent = message;
     }
     async function currentSnapshot() {
+        if (!identity && window.localStorage) {
+            try {
+                const savedIdentity = JSON.parse(localStorage.getItem('fc_offline_identity') || 'null');
+                if (savedIdentity && savedIdentity.user_id && savedIdentity.family_id) identity = savedIdentity;
+            } catch (_) { /* Ignore malformed local identity hints. */ }
+        }
         if (identity) {
             const saved = await tx(SNAPSHOTS, 'readonly', store => store.get(snapshotKey(identity.user_id, identity.family_id)));
             return saved || null;
@@ -61,6 +67,7 @@
         // Preserve snapshots and queued work belonging to other accounts.
         const existing = await tx(SNAPSHOTS, 'readonly', store => store.get(snapshotKey(nextIdentity.user_id, nextIdentity.family_id)));
         identity = nextIdentity;
+        try { localStorage.setItem('fc_offline_identity', JSON.stringify(identity)); } catch (_) {}
         await tx(SNAPSHOTS, 'readwrite', store => store.put({
             key: snapshotKey(identity.user_id, identity.family_id),
             user_id: identity.user_id, family_id: identity.family_id,
@@ -178,6 +185,24 @@
                 amount.textContent = (item.type === 'income' ? '+' : '−') + Number(item.amount || 0).toLocaleString('ru-RU') + ' ₽';
                 row.append(details, amount);
                 list.appendChild(row);
+            }
+        }
+        const categorySelect = document.getElementById('offline-budget-category');
+        const typeSelect = document.getElementById('offline-budget-type');
+        if (categorySelect && typeSelect) {
+            const selected = categorySelect.value;
+            categorySelect.replaceChildren();
+            const categories = (budget.categories || []).filter(item => item.type === typeSelect.value);
+            for (const item of categories) {
+                const option = document.createElement('option');
+                option.value = item.name;
+                option.textContent = item.name;
+                categorySelect.appendChild(option);
+            }
+            if (categories.some(item => item.name === selected)) categorySelect.value = selected;
+            if (!typeSelect.dataset.bound) {
+                typeSelect.addEventListener('change', () => renderBudgetSnapshot(budget));
+                typeSelect.dataset.bound = '1';
             }
         }
         const totals = budget.totals || {};
@@ -363,6 +388,7 @@
             request.onsuccess = request.onerror = request.onblocked = () => resolve();
         });
         identity = null;
+        try { localStorage.removeItem('fc_offline_identity'); } catch (_) {}
     }
     async function initMainPage() {
         try {
@@ -391,6 +417,8 @@
             return;
         }
         identity = { user_id: snap.user_id, family_id: snap.family_id };
+        try { localStorage.setItem('fc_offline_identity', JSON.stringify(identity)); } catch (_) {}
+        if (snap.budget) renderBudgetSnapshot(snap.budget);
         const stamp = document.getElementById('offline-saved-at');
         if (stamp) stamp.textContent = 'Сохранено: ' + new Date(snap.generated_at).toLocaleString('ru-RU');
         list.replaceChildren();
@@ -498,7 +526,10 @@
         if (host) host.appendChild(status);
         const pageUser = document.body.dataset.userId;
         const pageFamily = document.body.dataset.familyId;
-        if (pageUser && pageFamily) identity = { user_id: Number(pageUser), family_id: Number(pageFamily) };
+        if (pageUser && pageFamily) {
+            identity = { user_id: Number(pageUser), family_id: Number(pageFamily) };
+            try { localStorage.setItem('fc_offline_identity', JSON.stringify(identity)); } catch (_) {}
+        }
         initMainPage();
     }
 })();
