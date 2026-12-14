@@ -480,3 +480,17 @@ textarea { min-height: 88px; }
     line-height: 1.2;
   }
 }
+
+/* Keep the budget transaction editor clear of the fixed mobile navigation. */
+@media (max-width: 899px) {
+  #sheet-tx .budget-transaction-sheet {
+    box-sizing: border-box;
+    width: 100%;
+    max-height: calc(100vh - 150px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    max-height: calc(100dvh - 150px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    margin-bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
