@@ -1813,7 +1813,7 @@ class RouteAuthorizationTests(unittest.TestCase):
 
         response = self.client.post(
             f"/mandatory/pay/{payment_id}",
-            data={"actual_amount": "475"},
+            data={"actual_amount": "475", "b_mode": "personal"},
             follow_redirects=False,
         )
         self.assertEqual(response.status_code, 303)
@@ -1826,6 +1826,46 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertTrue(transaction.is_personal)
             self.assertEqual(transaction.user_id, self.user_a_id)
             self.assertEqual(transaction.amount, 475.0)
+
+    def test_mandatory_payment_cannot_be_paid_from_the_wrong_budget_mode(self):
+        with self.TestSessionLocal() as db:
+            private_payment = models.MandatoryPayment(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Private utility", default_amount=300,
+                is_paid_this_month=False, is_shared=False,
+            )
+            shared_payment = models.MandatoryPayment(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Shared utility", default_amount=600,
+                is_paid_this_month=False, is_shared=True,
+            )
+            db.add_all([private_payment, shared_payment])
+            db.commit()
+            private_id, shared_id = private_payment.id, shared_payment.id
+
+        private_from_shared = self.client.post(
+            f"/mandatory/pay/{private_id}",
+            data={"actual_amount": "300", "b_mode": "shared"},
+            follow_redirects=False,
+        )
+        shared_from_personal = self.client.post(
+            f"/mandatory/pay/{shared_id}",
+            data={"actual_amount": "600", "b_mode": "personal"},
+            follow_redirects=False,
+        )
+        self.assertIn("b_mode=personal", private_from_shared.headers["location"])
+        self.assertIn("b_mode=shared", shared_from_personal.headers["location"])
+
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.Transaction).filter_by(
+                    family_id=self.family_a_id,
+                    category="Обязательный платеж",
+                ).count(),
+                0,
+            )
+            self.assertFalse(db.query(models.MandatoryPayment).filter_by(id=private_id).one().is_paid_this_month)
+            self.assertFalse(db.query(models.MandatoryPayment).filter_by(id=shared_id).one().is_paid_this_month)
 
     def test_mandatory_payment_list_matches_selected_budget_mode(self):
         with self.TestSessionLocal() as db:
