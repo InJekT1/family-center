@@ -37,6 +37,17 @@ class InterfaceAssetTests(unittest.TestCase):
             [60.0, 20.0, 30.0, None],
         )
 
+    def test_recipe_cost_estimate_uses_saved_price_basis_after_cart_quantity_grows(self):
+        history = [
+            SimpleNamespace(
+                id=1, name="Молоко", weight="300 г", price_weight="100 г",
+                last_price=20, actual_price=20, bought_at=datetime(2026, 1, 1),
+            ),
+        ]
+        estimate = _estimate_recipe_ingredient_costs(["50 г Молоко"], history)
+        self.assertEqual(estimate["total"], 10.0)
+        self.assertEqual(estimate["items"][0]["package_weight"], "100 г")
+
     def test_recipe_cost_estimate_does_not_mix_incompatible_dimensions(self):
         history = [
             SimpleNamespace(id=1, name="Молоко", weight="1 л", last_price=120, actual_price=120, bought_at=datetime(2026, 1, 1)),
