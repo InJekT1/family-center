@@ -2426,6 +2426,18 @@ def toggle_bank_share(bank_id: int, request: Request, db: Session = Depends(data
         return RedirectResponse(url="/", status_code=303)
     bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bank_id, models.PiggyBank.owner_id == user.id).first()
     if bank:
+        has_history = db.query(models.PiggyBankOperation.id).filter(
+            models.PiggyBankOperation.family_id == user.family_id,
+            models.PiggyBankOperation.bank_id == bank.id,
+        ).first()
+        # Changing visibility must never expose an existing private balance
+        # or its operation history to the rest of the family (or hide shared
+        # funds that were already included in the family budget).
+        if abs(float(bank.current_amount or 0)) > 0.005 or has_history:
+            return RedirectResponse(
+                url="/?tab=budget&piggy_error=scope_locked",
+                status_code=303,
+            )
         bank.is_shared = not bank.is_shared
         db.commit()
     return RedirectResponse(url="/?tab=budget", status_code=303)
