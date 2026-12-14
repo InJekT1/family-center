@@ -193,7 +193,7 @@
                         <button type="submit" class="small" style="height: 38px;">Оплатить</button>
                     </form>
                     <div class="row" style="justify-content: flex-end; gap: 6px; margin-top: 6px;">
-                        <button type="button" class="secondary small" style="height: 28px; padding: 0 8px; font-size: 11px;" onclick="openEditMandatory({{ mp.id }}, {{ mp.title | tojson }}, {{ mp.default_amount }})">✏️ Изменить</button>
+                        <button type="button" class="secondary small" style="height: 28px; padding: 0 8px; font-size: 11px;" onclick='openEditMandatory({{ mp.id }}, {{ mp.title | tojson }}, {{ mp.default_amount }})'>✏️ Изменить</button>
                         <form action="/mandatory/delete/{{ mp.id }}" method="post" style="margin: 0;">
                             <button type="submit" class="danger-soft small" style="height: 28px; padding: 0 8px; font-size: 11px;">🗑 Удалить</button>
                         </form>
