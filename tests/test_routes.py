@@ -1413,6 +1413,31 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(response.text.count('value="Яйца"'), 1)
         self.assertNotIn('value="яйца"', response.text)
 
+    def test_mealplan_cart_marks_existing_active_ingredients_and_does_not_preselect_them(self):
+        with self.TestSessionLocal() as db:
+            recipe = models.Recipe(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                category="Dinner", title="Cart status dinner",
+                ingredients="Молоко, Яйца", instructions="", is_shared=True,
+            )
+            db.add(recipe)
+            db.flush()
+            db.add(models.WeeklyMealPlan(
+                family_id=self.family_a_id, day_index=0,
+                meal_type="dinner", recipe_id=recipe.id,
+            ))
+            db.add(models.ShoppingItem(
+                family_id=self.family_a_id, name="  молоко  ",
+                store_name="Любой", is_bought=False,
+            ))
+            db.commit()
+
+        response = self.client.get("/?tab=shopping")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Уже есть в списке покупок", response.text)
+        self.assertNotIn('value="Молоко" checked', response.text)
+        self.assertIn('value="Яйца" checked', response.text)
+
     def test_deleting_recipe_preserves_weekly_and_dated_meal_titles(self):
         with self.TestSessionLocal() as db:
             recipe = models.Recipe(
