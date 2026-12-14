@@ -74,7 +74,7 @@
                 <details style="margin:8px 0 12px;">
                     <summary style="font-size:13px;font-weight:600;cursor:pointer;">Уже есть код семьи?</summary>
                     <p style="font-size:11px;color:var(--muted);margin:6px 0;">Введите код, чтобы присоединиться к существующей семье. Если оставить поле пустым, будет создана новая семья.</p>
-                    <input type="text" name="invite_code" value="{{ reg_invite or '' }}" placeholder="Код приглашения" autocomplete="off" autocapitalize="characters" />
+                    <input type="text" name="invite_code" value="{{ reg_invite or '' }}" placeholder="Код приглашения" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" />
                 </details>
                 <button type="submit" class="secondary" style="width:100%;height:48px;">Создать аккаунт</button>
             </form>
