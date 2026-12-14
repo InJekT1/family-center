@@ -3955,6 +3955,15 @@ async def close_month_distribute(request: Request, db: Session = Depends(databas
     ]
     for key, rem in sources:
         if rem <= 0:
+            # Close the previous period's fund counters even when the fund was
+            # fully spent or overspent. Otherwise an old negative remainder
+            # would leak into the next period and distort its available balance.
+            if key == "food":
+                family.food_fund_budget = 0.0
+                family.food_fund_spent = 0.0
+            elif key == "household":
+                family.household_fund_budget = 0.0
+                family.household_fund_spent = 0.0
             continue
         target = form.get(f"target_{key}", "keep_next")
         if target == "keep_category":
