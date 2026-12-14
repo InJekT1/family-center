@@ -2224,6 +2224,13 @@ async def distribute_custom(request: Request, db: Session = Depends(database.get
     for bank in banks:
         if not can_user_see(bank, user.id):
             continue
+        # A personal allocation may only enter a private bank, and a shared
+        # allocation may only enter a shared bank. Visibility alone is not
+        # enough: owners can see their private banks from the shared screen.
+        if bool(bank.is_shared) != (b_mode == "shared"):
+            if (form.get(f"amt_{bank.id}", "") or "").strip():
+                return RedirectResponse(url=f"/?tab=budget&b_mode={b_mode}&err=bank_scope_mismatch", status_code=303)
+            continue
         raw_amount = (form.get(f"amt_{bank.id}", "") or "").strip()
         if not raw_amount:
             continue
