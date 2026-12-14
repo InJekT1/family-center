@@ -1160,8 +1160,16 @@ def home(
         if len(history) < 10:
             history.append(operation)
     
-    all_mandatory = db.query(models.MandatoryPayment).filter(models.MandatoryPayment.family_id == family.id).all()
-    mandatory = [mp for mp in all_mandatory if can_user_see(mp, user.id)]
+    all_mandatory = db.query(models.MandatoryPayment).filter(
+        models.MandatoryPayment.family_id == family.id
+    ).all()
+    # Keep the payment checklist aligned with the selected budget mode. A private
+    # payment must not appear on the shared screen where its expense is excluded.
+    mandatory = [
+        mp for mp in all_mandatory
+        if can_user_see(mp, user.id)
+        and bool(mp.is_shared) == (b_mode != "personal")
+    ]
     categories = db.query(models.Category).filter(models.Category.family_id == family.id).all()
     
     if edit_period and edit_period != family.current_period:
