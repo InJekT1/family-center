@@ -201,8 +201,10 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("/static/family-center-ui.css", response.text)
         self.assertIn("/static/family-center-ui.js?v=4", response.text)
         self.assertIn("/static/family-center-ui.css?v=5", response.text)
-        self.assertLess(response.text.index('</div>\\n\\n    {% if user %}\\n    <!-- Навигация'), response.text.index('<nav class="bottom-nav"'))
-        self.assertIn('aria-label="Основная навигация"', response.text)
+        from pathlib import Path
+        index_html = (Path(__file__).resolve().parents[1] / "templates" / "index.html").read_text(encoding="utf-8")
+        self.assertGreater(index_html.index('<!-- Навигация вынесена из .container'), index_html.index('{% endif %}\\n    </div>'))
+        self.assertIn('aria-label="Основная навигация"', index_html)
         self.assertIn("defer", response.text)
 
 
