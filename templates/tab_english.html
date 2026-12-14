@@ -28,6 +28,24 @@
       <p id="english-daily-complete" style="display:none;font-size:13px;font-weight:700;color:#0d9488;margin:10px 0 0;">🎉 Отлично! Сегодняшние 20 минут выполнены.</p>
     </section>
 
+    <section class="card" id="english-final-exams" style="border:2px solid #7c3aed;margin-bottom:14px;">
+      <div style="font-size:11px;color:#7c3aed;font-weight:800;">ПРОВЕРКА ЗНАНИЙ</div>
+      <h2 style="margin:4px 0;">Итоговые экзамены</h2>
+      <p style="font-size:12px;color:var(--muted);">Два контрольных экзамена проверяют словарь, чтение, грамматику и понимание простых диалогов. Для зачёта нужно набрать 80%.</p>
+      <div id="english-exam-levels" style="display:grid;gap:8px;margin:12px 0;"></div>
+      <div id="english-exam-stage" style="display:none;border-top:1px solid var(--border);padding-top:12px;">
+        <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><b id="english-exam-title">Экзамен</b><button type="button" class="secondary small" id="english-exam-close">Закрыть</button></div>
+        <div id="english-exam-progress" style="font-size:12px;color:var(--muted);margin:8px 0;"></div>
+        <div style="height:6px;background:var(--border);border-radius:8px;overflow:hidden;margin-bottom:12px;"><div id="english-exam-bar" style="height:100%;width:0;background:#7c3aed;"></div></div>
+        <div id="english-exam-category" style="font-size:11px;color:#7c3aed;font-weight:800;"></div>
+        <div id="english-exam-question" style="font-size:17px;font-weight:700;margin:7px 0 12px;"></div>
+        <div id="english-exam-options" style="display:grid;gap:7px;"></div>
+        <div id="english-exam-feedback" style="font-size:13px;margin-top:10px;"></div>
+        <button type="button" class="primary" id="english-exam-next" style="display:none;width:100%;margin-top:12px;">Следующий вопрос</button>
+      </div>
+      <div id="english-exam-last-results" style="font-size:12px;color:var(--muted);margin-top:10px;"></div>
+    </section>
+
     <section class="card" id="english-learning-path" style="border:2px solid #2563eb;margin-bottom:14px;">
       <div style="font-size:11px;color:var(--primary);font-weight:800;letter-spacing:.04em;">ЕДИНАЯ ПРОГРАММА</div>
       <h2 style="margin:5px 0;">Твой маршрут английского A1</h2>
