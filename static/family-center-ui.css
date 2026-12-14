@@ -406,22 +406,10 @@ textarea { min-height: 88px; }
     height: calc(100dvh - 154px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     min-height: 420px;
   }
-}\n
+}
+
 /* Mobile navigation fallback: keep the primary controls reachable on iOS Safari. */
 @media (max-width: 899px) {
-  .bottom-nav {
-    position: fixed !important;
-    z-index: 140 !important;
-    top: auto !important;
-    left: 0 !important;
-    right: 0 !important;
-    bottom: 0 !important;
-    width: 100% !important;
-    max-width: 100vw !important;
-    transform: none !important;
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
-  }
   /* Keep the transaction editor above the fixed mobile navigation. */
   #budget .transaction-edit-form {
     position: fixed !important;
@@ -442,6 +430,9 @@ textarea { min-height: 88px; }
     bottom: 0 !important;
     top: auto !important;
     z-index: 110 !important;
+    max-width: 100vw !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
     display: flex !important;
     flex-direction: row !important;
     visibility: visible !important;
