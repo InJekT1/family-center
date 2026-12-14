@@ -8,7 +8,7 @@
     return [
       {title:'1. Алфавит',detail:'7 уроков • буквы и названия',done:count(a,7,x=>x&&x.done),total:7,target:'english-course'},
       {title:'2. Звуки и чтение',detail:'5 уроков • первые слова',done:count(r,5,x=>x&&x.done),total:5,target:'english-reading-course'},
-      {title:'3. Словарь A1',detail:'150 слов • 10 тематических групп',done:count(v,150,x=>x&&x.step>=2),total:150,target:'english-vocabulary-review'},
+      {title:'3. Словарь A1',detail:'188 слов • 10 тематических групп',done:count(v,188,x=>x&&x.step>=2),total:188,target:'english-vocabulary-review'},
       {title:'4. Грамматика A1',detail:'8 уроков • предложения и вопросы',done:count(g,8,x=>x&&x.done),total:8,target:'english-grammar-a1'},
       {title:'5. Диалоги и аудирование',detail:'6 ситуаций • понимание речи',done:count(d,6,x=>x&&x.done),total:6,target:'english-dialogues-a1'}
     ];
