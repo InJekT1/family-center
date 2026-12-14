@@ -2326,7 +2326,6 @@ async def adjust_piggy(bank_id: int, request: Request, action: str = Form(...), 
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
-    bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bank_id, models.PiggyBank.family_id == user.family_id).first()
     _lock_family_budget(db, user.family_id)
     bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bank_id, models.PiggyBank.family_id == user.family_id).first()
     if (
