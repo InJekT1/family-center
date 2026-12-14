@@ -162,7 +162,7 @@
     }
     function renderBudgetSnapshot(budget) {
         const cacheView = document.getElementById('offline-budget-cache-view');
-        if (cacheView) cacheView.hidden = navigator.onLine;
+        if (cacheView) cacheView.hidden = navigator.onLine && !document.getElementById('offline-task-list');
         const list = document.getElementById('offline-budget-transactions');
         if (list) {
             list.replaceChildren();
@@ -513,6 +513,13 @@
         if (!event.defaultPrevented) await handleTaskSubmit(event);
     }, true);
     window.addEventListener('online', () => syncQueue());
+    window.addEventListener('offline', async () => {
+        try {
+            const budget = await currentBudgetSnapshot();
+            if (budget) renderBudgetSnapshot(budget);
+            setStatus('Нет интернета. Бюджет и новые операции доступны из локальной копии.');
+        } catch (_) { setStatus('Нет интернета.'); }
+    });
     window.addEventListener('pageshow', () => { if (navigator.onLine) syncQueue(); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden && navigator.onLine) syncQueue(); });
 
