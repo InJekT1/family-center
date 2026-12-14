@@ -1,0 +1,448 @@
+        // --- АНГЛИЙСКИЙ ЯЗЫК ---
+        const engWords = [
+            {% if all_words %}{% for w in all_words %}
+        { id: {{ w.id }}, level: {{ w.level | tojson }}, block: {{ w.block_num }}, word: {{ w.word | tojson }}, tr: {{ w.transcription | tojson }}, ruTr: {{ (w.ru_transcription or '') | tojson }}, trans: {{ w.translation | tojson }}, grp: {{ (w.confusable_group or '') | tojson }}, count: {{ user_prog[w.id].correct_count if (user_prog and w.id in user_prog) else 0 }}, errors: {{ user_prog[w.id].error_count if (user_prog and w.id in user_prog) else 0 }}, mastered: {{ 'true' if (user_prog and w.id in user_prog and user_prog[w.id].is_mastered) else 'false' }} },
+        {% endfor %} {% endif %}
+            ];
+        const currentUnlockedLevel = {{ eng_lvl.unlocked_level | tojson if eng_lvl else '"A0"' }};
+        const currentUnlockedBlock = {{ eng_lvl.unlocked_block if eng_lvl else 1 }};
+        const levelOrder = {{ level_order | tojson if level_order else '["A0","A1","A2","B1","B2","C1","C2"]' }};
+
+        let currentStudyMode = 'cards', studyDeck = [], fcIdx = 0, matchPool = [], matchRound = 1, matchSelectedLeft = null, matchPairsLeft = 0;
+
+        function getStudyPoolByLevel() {
+            const selLvl = document.getElementById('study-level-select').value;
+            if (selLvl === 'ALL') return [...engWords];
+            if (selLvl === 'CURRENT') {
+                const cur = engWords.filter(w => w.level === currentUnlockedLevel && w.block === currentUnlockedBlock);
+                return cur.length ? cur : [...engWords];
+            }
+            const byLvl = engWords.filter(w => w.level === selLvl);
+            return byLvl.length ? byLvl : [...engWords];
+        }
+        function restartCurrentStudy() { openStudyMode(currentStudyMode); }
+        function openStudyMode(mode) {
+            currentStudyMode = mode;
+            const pool = getStudyPoolByLevel();
+            document.getElementById('quiz-arena').style.display = 'none';
+            document.getElementById('study-arena').style.display = 'block';
+            if (mode === 'cards') {
+                document.getElementById('study-title').innerText = '🃏 Изучение слов';
+                document.getElementById('flashcard-box').style.display = 'block';
+                document.getElementById('match-box').style.display = 'none';
+                studyDeck = pool.filter(w => !w.mastered).sort(() => Math.random() - 0.5);
+                fcIdx = 0;
+                renderFlashcard();
+            } else {
+                document.getElementById('study-title').innerText = '🧩 Игра: Найди пару';
+                document.getElementById('flashcard-box').style.display = 'none';
+                document.getElementById('match-box').style.display = 'block';
+                matchPool = [...pool];
+                matchRound = 1;
+                startMatchGame();
+            }}
+        function renderFlashcard() {
+            if (!studyDeck.length) {
+                document.getElementById('fc-front').style.display = 'block';
+                document.getElementById('fc-back').style.display = 'none';
+                document.getElementById('fc-word').innerText = '🎉 Все слова выучены!';
+                document.getElementById('fc-en-tr').innerText = '';
+                document.getElementById('fc-ru-tr').innerText = 'Выберите другой уровень выше.';
+                return;
+            }
+            if (fcIdx >= studyDeck.length) fcIdx = 0;
+            const w = studyDeck[fcIdx];
+            document.getElementById('fc-front').style.display = 'block';
+            document.getElementById('fc-back').style.display = 'none';
+            document.getElementById('fc-word').innerText = w.word;
+            document.getElementById('fc-en-tr').innerText = w.tr;
+            document.getElementById('fc-ru-tr').innerText = w.ruTr;
+            document.getElementById('fc-trans').innerText = w.trans;
+        }
+        function flipFlashcard() {
+            if (!studyDeck.length) return;
+            const f = document.getElementById('fc-front'), b = document.getElementById('fc-back');
+            const isFront = f.style.display !== 'none';
+            f.style.display = isFront ? 'none' : 'block';
+            b.style.display = isFront ? 'block' : 'none';
+        }
+        function nextFlashcard(known) {
+            if (!studyDeck.length) return;
+            const w = studyDeck[fcIdx];
+            if (known && w) { w.mastered = true; sendProgress(w.id, 1, 'card_master'); studyDeck.splice(fcIdx, 1); }
+            else fcIdx++;
+            renderFlashcard();
+        }
+        function startMatchGame() {
+            const sample = [...matchPool].sort(() => Math.random() - 0.5).slice(0, 5);
+            matchPairsLeft = sample.length; matchSelectedLeft = null;
+            document.getElementById('match-status').innerText = '';
+            document.getElementById('match-round-badge').innerText = `Раунд ${matchRound}`;
+            const modeType = (matchRound - 1) % 3;
+            const hints = ['Слово ↔ Перевод', 'Слово ↔ Рус. транскрипция', 'Рус. транскрипция ↔ Перевод'];
+            document.getElementById('match-mode-hint').innerText = hints[modeType];
+            const leftCol = document.getElementById('match-left'), rightCol = document.getElementById('match-right');
+            leftCol.innerHTML = ''; rightCol.innerHTML = '';
+            [...sample].sort(() => Math.random() - 0.5).forEach(w => {
+                const btn = document.createElement('button');
+                btn.type = 'button'; btn.className = 'secondary'; btn.style.cssText = 'height:auto;padding:10px 6px;font-size:13px;';
+                const label = document.createElement('b');
+                label.textContent = (modeType === 2) ? (w.ruTr || w.tr) : w.word;
+                btn.appendChild(label);
+                btn.onclick = () => { document.querySelectorAll('#match-left button').forEach(b => b.style.border = 'none'); btn.style.border = '2px solid #4f46e5'; matchSelectedLeft = { id: w.id, btn: btn }; };
+                leftCol.appendChild(btn);
+            });
+            [...sample].sort(() => Math.random() - 0.5).forEach(w => {
+                const btn = document.createElement('button');
+                btn.type = 'button'; btn.className = 'secondary'; btn.style.cssText = 'height:auto;padding:10px 6px;font-size:13px;';
+                btn.innerText = (modeType === 1) ? (w.ruTr || w.tr) : w.trans;
+                btn.onclick = () => {
+                    if (!matchSelectedLeft) return;
+                    if (matchSelectedLeft.id === w.id) {
+                        matchSelectedLeft.btn.style.visibility = 'hidden'; btn.style.visibility = 'hidden';
+                        sendProgress(w.id, 1, 'match'); matchSelectedLeft = null; matchPairsLeft--;
+                        if (matchPairsLeft === 0) { document.getElementById('match-status').innerText = '🎉 Загружаю новые слова...'; matchRound++; setTimeout(() => startMatchGame(), 900); }} else { btn.style.background = '#fee2e2'; setTimeout(() => { btn.style.background = '#e2e8f0'; }, 400); }};
+                rightCol.appendChild(btn);
+            });
+        }
+        let quizQueue = [], quizIdx = 0, quizCorrect = 0, quizMode = 'block', currentQ = null;
+        function startQuiz(mode) {
+            quizMode = mode; quizIdx = 0; quizCorrect = 0;
+            let pool = mode === 'mistakes' ? engWords.filter(w => w.errors > 0) : (mode === 'free' ? (document.getElementById('free-level-select').value === 'ALL' ? [...engWords] : engWords.filter(w => w.level === document.getElementById('free-level-select').value)) : engWords.filter(w => w.level === currentUnlockedLevel && w.block === currentUnlockedBlock));
+            if (!pool.length) { alert("Нет слов для тренировки."); return; }
+            quizQueue = pool.sort(() => Math.random() - 0.5).slice(0, 10);
+            document.getElementById('study-arena').style.display = 'none';
+            document.getElementById('quiz-arena').style.display = 'block';
+            document.getElementById('quiz-mode-badge').innerText = mode === 'mistakes' ? '🩺 Работа над ошибками' : (mode === 'exam' ? '🏆 Тест блока' : '🎯 Тренировка');
+            renderNextQuestion();
+        }
+        function renderNextQuestion() {
+            document.getElementById('quiz-feedback').innerText = '';
+            if (quizIdx >= quizQueue.length) { finishQuiz(); return; }
+            currentQ = quizQueue[quizIdx];
+            document.getElementById('quiz-counter').innerText = `${quizIdx + 1} / ${quizQueue.length}`;
+            const optBox = document.getElementById('quiz-options'), typeBox = document.getElementById('quiz-typing-box');
+            optBox.innerHTML = '';
+            if ((currentQ.count >= 2 || quizMode === 'mistakes') && quizMode !== 'free' && currentQ.word.length > 2) {
+                document.getElementById('quiz-hint').innerText = 'Напишите слово на английском:';
+                document.getElementById('quiz-question').innerText = currentQ.trans;
+                document.getElementById('quiz-sub').innerText = `${currentQ.tr} • ${currentQ.ruTr}`;
+                optBox.style.display = 'none'; typeBox.style.display = 'block';
+                document.getElementById('quiz-type-input').value = ''; return;
+            }
+            optBox.style.display = 'grid'; typeBox.style.display = 'none';
+            const dir = Math.floor(Math.random() * 3);
+            if (dir === 0) { document.getElementById('quiz-hint').innerText = 'Перевод слова:'; document.getElementById('quiz-question').innerText = currentQ.word; document.getElementById('quiz-sub').innerText = `${currentQ.tr} • ${currentQ.ruTr}`; }
+            else if (dir === 1) { document.getElementById('quiz-hint').innerText = 'По-английски:'; document.getElementById('quiz-question').innerText = currentQ.trans; document.getElementById('quiz-sub').innerText = ''; }
+            else { document.getElementById('quiz-hint').innerText = 'По транскрипции:'; document.getElementById('quiz-question').innerText = `${currentQ.tr} ${currentQ.ruTr}`; document.getElementById('quiz-sub').innerText = ''; }
+            let sameGrp = engWords.filter(w => w.id !== currentQ.id && w.grp && w.grp === currentQ.grp);
+            let otherWords = engWords.filter(w => w.id !== currentQ.id && (!w.grp || w.grp !== currentQ.grp)).sort(() => Math.random() - 0.5);
+            [currentQ, ...[...sameGrp, ...otherWords].slice(0, 3)].sort(() => Math.random() - 0.5).forEach(ch => {
+                const btn = document.createElement('button');
+                btn.type = 'button'; btn.className = 'secondary'; btn.style.cssText = 'height:auto;padding:12px;';
+                btn.innerText = (dir === 1) ? `${ch.word} ${ch.tr} ${ch.ruTr}` : ch.trans;
+                btn.onclick = () => submitChoice(ch.id === currentQ.id, btn);
+                optBox.appendChild(btn);
+            });
+        }
+        function submitChoice(isOk, btn) {
+            btn.style.background = isOk ? '#16a34a' : '#dc2626'; btn.style.color = '#fff';
+            if (isOk) { quizCorrect++; document.getElementById('quiz-feedback').style.color = '#16a34a'; document.getElementById('quiz-feedback').innerText = '✔ Верно!'; }
+            else { document.getElementById('quiz-feedback').style.color = '#dc2626'; document.getElementById('quiz-feedback').innerText = `✖ Правильно: ${currentQ.word} — ${currentQ.trans}`; }
+            sendProgress(currentQ.id, isOk ? 1 : 0, quizMode);
+            setTimeout(() => { quizIdx++; renderNextQuestion(); }, 950);
+        }
+        function checkTypedAnswer() {
+            const val = document.getElementById('quiz-type-input').value.trim().toLowerCase();
+            const isOk = (val === currentQ.word.toLowerCase());
+            if (isOk) { quizCorrect++; document.getElementById('quiz-feedback').style.color = '#16a34a'; document.getElementById('quiz-feedback').innerText = '✔ Отлично!'; }
+            else { document.getElementById('quiz-feedback').style.color = '#dc2626'; document.getElementById('quiz-feedback').innerText = `✖ Правильно: ${currentQ.word}`; }
+            sendProgress(currentQ.id, isOk ? 1 : 0, quizMode);
+            setTimeout(() => { quizIdx++; renderNextQuestion(); }, 1100);
+        }
+        function sendProgress(wordId, isCorrect, mode = 'quiz') {
+            const fd = new FormData(); fd.append('word_id', wordId); fd.append('is_correct', isCorrect); fd.append('mode', mode);
+            fetch('/english/answer', { method: 'POST', body: fd });
+        }
+        function finishQuiz() {
+            const pct = Math.round((quizCorrect / quizQueue.length) * 100);
+            const optBox = document.getElementById('quiz-options');
+            document.getElementById('quiz-typing-box').style.display = 'none'; optBox.style.display = 'block';
+            document.getElementById('quiz-hint').innerText = 'Результат'; document.getElementById('quiz-question').innerText = `${quizCorrect} из ${quizQueue.length} (${pct}%)`; document.getElementById('quiz-sub').innerText = '';
+            if (quizMode === 'exam' && pct >= 85) {
+                const sameLvlBlocks = engWords.filter(w => w.level === currentUnlockedLevel && w.block > currentUnlockedBlock);
+                let nextLvl = currentUnlockedLevel, nextBlk = currentUnlockedBlock + 1;
+                if (!sameLvlBlocks.length) { const idx = levelOrder.indexOf(currentUnlockedLevel); if (idx >= 0 && idx + 1 < levelOrder.length) { nextLvl = levelOrder[idx + 1]; nextBlk = 1; }}
+                const form = document.createElement('form');
+                form.action = '/english/unlock_next';
+                form.method = 'post';
+                const levelInput = document.createElement('input');
+                levelInput.type = 'hidden';
+                levelInput.name = 'next_level';
+                levelInput.value = nextLvl;
+                const blockInput = document.createElement('input');
+                blockInput.type = 'hidden';
+                blockInput.name = 'next_block';
+                blockInput.value = String(nextBlk);
+                const submit = document.createElement('button');
+                submit.type = 'submit';
+                submit.className = 'success';
+                submit.textContent = `🎉 Открыть ${nextLvl} (Блок ${nextBlk})`;
+                form.append(levelInput, blockInput, submit);
+                optBox.appendChild(form);
+            } else {
+                const finish = document.createElement('button');
+                finish.type = 'button';
+                finish.textContent = 'Завершить';
+                finish.addEventListener('click', () => { location.href = '/?tab=english'; });
+                optBox.appendChild(finish);
+            }}
+        // --- SERVICE WORKER И МГНОВЕННАЯ СИНХРОНИЗАЦИЯ (POLLING 3.5 СЕК) ---
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/sw.js').catch(() => { });
+        }
+
+        // Свайп влево для удаления товара в покупках
+        let shopTouchX = 0;
+        function handleShopTouchStart(e) { shopTouchX = e.touches[0].clientX; }
+        function handleShopTouchMove(e, el) {
+            const diff = e.touches[0].clientX - shopTouchX;
+            if (diff < 0 && diff > -90) el.style.transform = `translateX(${diff}px)`;
+        }
+        function handleShopTouchEnd(e, el, itemId) {
+            const diff = e.changedTouches[0].clientX - shopTouchX;
+            el.style.transform = 'translateX(0)';
+            if (diff < -65 && confirm('Удалить товар из списка?')) {
+                const f = document.createElement('form');
+                f.method = 'POST'; f.action = '/shopping/delete/' + itemId;
+                document.body.appendChild(f); f.submit();
+            }}
+
+        // Резервные фонды покупок, закрытие чека и Меню на неделю
+        function openFundModal(type) {
+            document.getElementById('ft-type').value = type;
+            document.getElementById('ft-rem-type').value = type;
+            document.getElementById('ft-title').innerText = type === 'food' ? '🍏 Фонд «Продукты»' : '🧸 Фонд «Быт / Дети»';
+            openSheet('sheet-fund-topup');
+        }
+        function openEditMandatory(id, title, amount) {
+            document.getElementById('emp-form').action = '/mandatory/edit/' + id;
+            document.getElementById('emp-title').value = title || '';
+            document.getElementById('emp-amt').value = amount ?? 0;
+            openSheet('sheet-edit-mandatory');
+        }
+
+        function getSelectedShoppingIds() {
+            return Array.from(document.querySelectorAll('.shop-item-cb:checked')).map(el => el.value);
+        }
+        function submitSelectedShoppingDelete() {
+            const ids = getSelectedShoppingIds();
+            if (!ids.length) { alert('Сначала отметьте товары для удаления.'); return; }
+            if (!confirm('Удалить выбранные товары из списка?')) return;
+            document.getElementById('shopping-delete-ids').value = ids.join(',');
+            document.getElementById('shopping-bulk-delete').submit();
+        }
+
+        function openCloseReceiptModal() {
+            const ids = getSelectedShoppingIds();
+            if (!ids.length) { alert('Отметьте товары, которые хотите включить в чек.'); return; }
+            document.getElementById('cr-selected-item-ids').value = ids.join(',');
+            let sumKnown = 0;
+            ids.forEach(id => { const it = allShopItems[id]; if (it && it.actualPrice > 0) sumKnown += it.actualPrice; });
+            document.getElementById('cr-total-input').value = sumKnown > 0 ? sumKnown : '';
+            openSheet('sheet-close-receipt');
+        }
+        function switchRecipeSubTab(mode) {
+            document.getElementById('subtab-recipes').style.display = mode === 'recipes' ? 'block' : 'none';
+            document.getElementById('subtab-mealplan').style.display = mode === 'mealplan' ? 'block' : 'none';
+            document.getElementById('btn-sub-recipes').className = mode === 'recipes' ? '' : 'secondary';
+            document.getElementById('btn-sub-mealplan').className = mode === 'mealplan' ? '' : 'secondary';
+        }
+        function filterRecipes() {
+            const query = (document.getElementById('recipe-search-inp')?.value || '').trim().toLocaleLowerCase('ru');
+            const category = document.getElementById('recipe-category-filter')?.value || '';
+            let totalVisible = 0;
+            document.querySelectorAll('.recipe-cat-box').forEach(box => {
+                let visibleCount = 0;
+                const categoryMatch = !category || box.dataset.category === category;
+                box.querySelectorAll('.recipe-item-row').forEach(row => {
+                    const textMatch = !query || (row.dataset.rname || '').includes(query) || (row.dataset.ringredients || '').includes(query);
+                    const match = categoryMatch && textMatch;
+                    row.style.display = match ? 'block' : 'none';
+                    if (match) visibleCount++;
+                });
+                box.style.display = visibleCount > 0 ? 'block' : 'none';
+                if ((query || category) && visibleCount > 0) box.open = true;
+                totalVisible += visibleCount;
+            });
+            const empty = document.getElementById('recipe-filter-empty');
+            if (empty) empty.style.display = totalVisible ? 'none' : 'block';
+        }
+        function filterRecipesByName(q) {
+            const input = document.getElementById('recipe-search-inp');
+            if (input) input.value = q || '';
+            filterRecipes();
+        }
+        function openMealCellModal(dayIdx, mealType, title, currentVal) {
+            document.getElementById('mc-day').value = dayIdx;
+            document.getElementById('mc-meal').value = mealType;
+            document.getElementById('mm-source-day').value = dayIdx;
+            document.getElementById('mm-source-meal').value = mealType;
+            document.getElementById('mm-target-day').value = String((Number(dayIdx) + 1) % 7);
+            document.getElementById('mm-target-meal').value = mealType;
+            document.getElementById('mc-title').innerText = '🗓 ' + title;
+            const recipeSelect = document.getElementById('mc-rec-select');
+            recipeSelect.value = '0';
+            const matchedRecipe = Array.from(recipeSelect.options).find(opt =>
+                opt.value !== '0' && currentVal && opt.text.startsWith(currentVal + ' (')
+            );
+            if (matchedRecipe) {
+                recipeSelect.value = matchedRecipe.value;
+                document.getElementById('mc-custom').value = '';
+            } else {
+                document.getElementById('mc-custom').value = currentVal || '';
+            }
+            openSheet('sheet-meal-cell');
+        }
+
+        // Аптечка, запись к врачу и система хранения вещей
+        function filterMedsByCat(cat) {
+            document.querySelectorAll('.med-row').forEach(r => {
+                r.style.display = (cat === 'ALL' || r.dataset.cat === cat) ? 'block' : 'none';
+            });
+        }
+        function openCompleteVisitModal(id, spec) {
+            document.getElementById('cv-title').innerText = '✔ Итоги: ' + spec;
+            document.getElementById('cv-form').action = '/health/visit/complete/' + id;
+            openSheet('sheet-complete-visit');
+        }
+        function prefillVisit(patient, spec) {
+            document.getElementById('vis-patient').value = patient;
+            document.getElementById('vis-spec').value = spec;
+            openSheet('sheet-add-visit');
+        }
+        function filterStorageItems(q) {
+            const query = q.trim().toLowerCase();
+            document.querySelectorAll('.storage-row').forEach(r => {
+                r.style.display = (!query || r.dataset.search.includes(query)) ? 'block' : 'none';
+            });
+        }
+        function openForwardListModal(msgId) {
+            document.getElementById('fl-form').action = '/chat/forward_list/' + msgId;
+            openSheet('sheet-forward-list');
+        }
+
+        // Голосовой ввод (Web Speech API) для покупок и задач с разбивкой по союзу «и» и запятым
+        const lastSubmitMap = {};
+        document.addEventListener('submit', function (e) {
+            const form = e.target;
+            if (!form || form.dataset.allowRepeat === '1') return;
+            const key = form.action + '|' + Array.from(new FormData(form).entries()).map(p => p[0] + '=' + p[1]).join('&');
+            const now = Date.now();
+            if (lastSubmitMap[key] && (now - lastSubmitMap[key]) < 2200) {
+                e.preventDefault();
+                return;
+            }
+            lastSubmitMap[key] = now;
+            const btn = form.querySelector('button[type="submit"]');
+            if (btn) {
+                btn.classList.add('is-busy');
+                setTimeout(() => btn.classList.remove('is-busy'), 2000);
+            }}, true);
+
+        let vdRec = null, vdStream = null, vdAudioCtx = null, vdRaf = null, vdTarget = '', vdText = '';
+        async function startVoiceDictation(target) {
+            const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRec) { alert('Голосовой ввод не поддерживается в этом браузере.'); return; }
+            vdTarget = target;
+            vdText = '';
+            document.getElementById('vd-preview').innerText = 'Говорите — текст появится здесь...';
+            openSheet('sheet-voice-dictate');
+            try {
+                vdStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                vdAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const src = vdAudioCtx.createMediaStreamSource(vdStream);
+                const analyser = vdAudioCtx.createAnalyser();
+                analyser.fftSize = 256;
+                src.connect(analyser);
+                const arr = new Uint8Array(analyser.frequencyBinCount);
+                const tick = () => {
+                    analyser.getByteFrequencyData(arr);
+                    const avg = arr.reduce((a, b) => a + b, 0) / arr.length;
+                    document.getElementById('vd-vu-bar').style.width = Math.min(100, Math.max(4, Math.round(avg * 1.9))) + '%';
+                    vdRaf = requestAnimationFrame(tick);
+                };
+                tick();
+            } catch (err) { }
+            vdRec = new SpeechRec();
+            vdRec.lang = 'ru-RU';
+            vdRec.continuous = true;
+            vdRec.interimResults = true;
+            vdRec.onresult = (e) => {
+                let full = '';
+                for (let i = 0; i < e.results.length; i++) full += e.results[i][0].transcript + ' ';
+                vdText = full.trim();
+                document.getElementById('vd-preview').innerText = vdText || 'Слушаю...';
+            };
+            vdRec.start();
+        }
+        function stopVoiceModal(applyText) {
+            if (vdRaf) cancelAnimationFrame(vdRaf);
+            if (vdRec) { try { vdRec.stop(); } catch (e) { } vdRec = null; }
+            if (vdStream) { vdStream.getTracks().forEach(t => t.stop()); vdStream = null; }
+            if (vdAudioCtx) { try { vdAudioCtx.close(); } catch (e) { } vdAudioCtx = null; }
+            closeSheet('sheet-voice-dictate');
+            if (applyText && vdText) {
+                const items = vdText.split(/,|\s+и\s+/i).map(s => s.trim()).filter(Boolean);
+                if (vdTarget === 'shopping') {
+                    document.getElementById('prod-search-input').value = items.join(', ');
+                } else if (vdTarget === 'tasks') {
+                    openSmartTaskModal();
+                    document.getElementById('task-main-title').value = items.join(', ');
+                }}
+        }
+
+        function searchMedicinesLive(q) {
+            const query = q.trim().toLowerCase();
+            document.querySelectorAll('.med-cat-group').forEach(grp => {
+                let found = 0;
+                grp.querySelectorAll('.med-row').forEach(r => {
+                    const ok = !query || r.dataset.mname.includes(query);
+                    r.style.display = ok ? 'block' : 'none';
+                    if (ok) found++;
+                });
+                grp.style.display = found > 0 ? 'block' : 'none';
+                grp.open = Boolean(query && found > 0);
+            });
+        }
+        function openAddMed() {
+            const f = document.querySelector('#sheet-add-med form');
+            f.action = '/health/med/add';
+            f.reset();
+            openSheet('sheet-add-med');
+        }
+        function openEditMed(id, name, cat, exp, note) {
+            const f = document.querySelector('#sheet-add-med form');
+            f.action = '/health/med/edit/' + id;
+            f.name.value = name;
+            f.category.value = cat;
+            f.expiry_date.value = exp.includes('-') ? exp.slice(5, 7) + '.' + exp.slice(0, 4) : exp;
+            f.quantity_note.value = note;
+            openSheet('sheet-add-med');
+        }
+        function openAddVisit() {
+            const f = document.querySelector('#sheet-add-visit form');
+            f.action = '/health/visit/add';
+            f.reset();
+            openSheet('sheet-add-visit');
+        }
+        function openEditVisit(id, patient, spec, place, dt, notes) {
+            const f = document.querySelector('#sheet-add-visit form');
+            f.action = '/health/visit/edit/' + id;
+            f.patient_name.value = patient;
+            f.specialty.value = spec;
+            f.clinic_place.value = place;
+            f.visit_at.value = dt;
+            f.notes.value = notes;
+            openSheet('sheet-add-visit');
+        }
