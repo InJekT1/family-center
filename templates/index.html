@@ -1839,18 +1839,30 @@ padding: 12px;
             document.getElementById('btn-sub-recipes').className = mode === 'recipes' ? '' : 'secondary';
             document.getElementById('btn-sub-mealplan').className = mode === 'mealplan' ? '' : 'secondary';
         }
-        function filterRecipesByName(q) {
-            const query = q.trim().toLowerCase();
+        function filterRecipes() {
+            const query = (document.getElementById('recipe-search-inp')?.value || '').trim().toLocaleLowerCase('ru');
+            const category = document.getElementById('recipe-category-filter')?.value || '';
+            let totalVisible = 0;
             document.querySelectorAll('.recipe-cat-box').forEach(box => {
                 let visibleCount = 0;
+                const categoryMatch = !category || box.querySelector('.recipe-item-row')?.closest('.recipe-cat-box')?.querySelector('summary')?.textContent.toLocaleLowerCase('ru').includes(category);
                 box.querySelectorAll('.recipe-item-row').forEach(row => {
-                    const match = !query || row.dataset.rname.includes(query);
+                    const textMatch = !query || (row.dataset.rname || '').includes(query) || (row.dataset.ringredients || '').includes(query);
+                    const match = categoryMatch && textMatch;
                     row.style.display = match ? 'block' : 'none';
                     if (match) visibleCount++;
                 });
                 box.style.display = visibleCount > 0 ? 'block' : 'none';
-                if (query && visibleCount > 0) box.open = true;
+                if ((query || category) && visibleCount > 0) box.open = true;
+                totalVisible += visibleCount;
             });
+            const empty = document.getElementById('recipe-filter-empty');
+            if (empty) empty.style.display = totalVisible ? 'none' : 'block';
+        }
+        function filterRecipesByName(q) {
+            const input = document.getElementById('recipe-search-inp');
+            if (input) input.value = q || '';
+            filterRecipes();
         }
         function openMealCellModal(dayIdx, mealType, title, currentVal) {
             document.getElementById('mc-day').value = dayIdx;
