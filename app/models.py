@@ -438,6 +438,17 @@ class BudgetOperation(Base):
     )
 
 
+class BudgetIncomeConfirmation(Base):
+    """Per-user confirmation that all shared income for a budget period is entered, or none is expected."""
+    __tablename__ = "budget_income_confirmations"
+    id = Column(Integer, primary_key=True, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    period_label = Column(String, nullable=False)
+    status = Column(String, nullable=False)  # complete or no_income
+    confirmed_at = Column(DateTime, default=datetime.now)
+    __table_args__ = (UniqueConstraint("family_id", "user_id", "period_label", name="uq_budget_income_confirmation"),)
+
 class PeriodCloseSnapshot(Base):
     """Undo data for the most recent manual family budget-period close."""
     __tablename__ = "period_close_snapshots"
