@@ -226,6 +226,10 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("Важное для семьи — на одном экране.", template)
         self.assertIn("На сегодня пока нет запланированных задач.", template)
         self.assertIn("Все задачи на сегодня выполнены.", template)
+        self.assertIn("displayed_today_tasks = (active_today_tasks + completed_today_tasks)[:5]", template)
+        self.assertIn("for t in displayed_today_tasks", template)
+        self.assertIn("@media (max-width:380px)", template)
+        self.assertIn("overflow-wrap:anywhere", template)
         self.assertNotIn("linear-gradient(135deg", template)
         self.assertIn("role=\"progressbar\"", template)
 
