@@ -156,21 +156,21 @@ padding: 12px;
     <nav class="bottom-nav" aria-label="Основная навигация">
         <button id="nav-today" class="nav-item {{ 'active' if active_tab == 'today' else '' }}"
             onclick="showTab('today', this)">
-            <span class="icon">🏠</span>Главная
+            <span class="icon" aria-hidden="true">🏠</span>Главная
         </button>
         {% if user.show_shopping %}<button id="nav-shopping"
             class="nav-item {{ 'active' if active_tab == 'shopping' else '' }}" onclick="showTab('shopping', this)">
-            <span class="icon">🛒</span>Покупки</button>{% endif %}
+            <span class="icon" aria-hidden="true">🛒</span>Покупки</button>{% endif %}
         {% if user.show_tasks or has_assigned_tasks %}<button id="nav-tasks"
             class="nav-item {{ 'active' if active_tab == 'tasks' else '' }}" onclick="showTab('tasks', this)">
-            <span class="icon">📅</span>Дела</button>{% endif %}
+            <span class="icon" aria-hidden="true">📅</span>Дела</button>{% endif %}
         {% if user.show_chat %}<button id="nav-chat"
             class="nav-item {{ 'active' if active_tab == 'chat' else '' }}" onclick="showTab('chat', this)">
-            <span class="icon">💬</span>Чат{% if total_unread_chat > 0 %}<span class="nav-badge">{{ total_unread_chat }}</span>{% endif %}</button>{% endif %}
+            <span class="icon" aria-hidden="true">💬</span>Чат{% if total_unread_chat > 0 %}<span class="nav-badge">{{ total_unread_chat }}</span>{% endif %}</button>{% endif %}
         <button id="nav-more"
             class="nav-item {{ 'active' if active_tab in ['budget', 'auto', 'english', 'health', 'storage', 'settings'] else '' }}"
-            onclick="openSheet('sheet-more-menu')">
-            <span class="icon">☰</span>Ещё
+            aria-haspopup="dialog" aria-controls="sheet-more-menu" aria-expanded="false" onclick="openSheet('sheet-more-menu')">
+            <span class="icon" aria-hidden="true">☰</span>Ещё
         </button>
     </nav>
     {% endif %}
@@ -190,7 +190,7 @@ padding: 12px;
     <script src="/static/english_listening.js" defer></script>
     <script src="/static/english_path.js" defer></script>
     <script src="/static/english_daily.js" defer></script>
-    <script src="/static/family-center-ui.js?v=4" defer></script>
+    <script src="/static/family-center-ui.js?v=5" defer></script>
     <script src="/static/offline-tasks.js?v=7" defer></script>
 </body>
 
