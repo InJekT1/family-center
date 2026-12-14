@@ -95,6 +95,22 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn('/static/family-center-ui.css?v=5', response.text)
         self.assertIn('/static/family-center-ui.js?v=4', response.text)
 
+    def test_weather_city_suggestions_require_two_characters(self):
+        response = self.client.get("/api/weather/suggest?q=M")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["suggestions"], [])
+
+    def test_weather_city_suggestions_require_authentication(self):
+        self.client.cookies.clear()
+        response = self.client.get("/api/weather/suggest?q=My")
+        self.assertEqual(response.status_code, 401)
+        self.client.cookies.set("user_id", make_session_cookie(self.user_a_id))
+
+    def test_weather_symbol_mapping_handles_met_norway_codes(self):
+        self.assertEqual(main_module._met_symbol_description("partlycloudy_day"), "Переменная облачность")
+        self.assertEqual(main_module._met_symbol_description("heavysnowshowers_night"), "Сильный снегопад")
+        self.assertEqual(main_module._met_symbol_description("unknown_symbol"), "Погодные условия уточняются")
+
     def test_weather_endpoint_requests_city_when_not_configured(self):
         response = self.client.get("/api/weather")
         self.assertEqual(response.status_code, 200)
