@@ -1,0 +1,99 @@
+(() => {
+  'use strict';
+  const lessons = [
+    {title:'Урок 1. Буквы A–D',goal:'Узнать первые четыре буквы.',items:[['A','эй'],['B','би'],['C','си'],['D','ди']],note:'Название буквы и звук в слове — не одно и то же. Сегодня запоминаем названия букв.'},
+    {title:'Урок 2. Буквы E–H',goal:'Научиться узнавать E, F, G, H.',items:[['E','и'],['F','эф'],['G','джи'],['H','эйч']],note:'E называется «и», H — «эйч». Русская запись только помогает запомнить звучание.'},
+    {title:'Урок 3. Буквы I–M',goal:'Запомнить следующие пять букв.',items:[['I','ай'],['J','джей'],['K','кей'],['L','эл'],['M','эм']],note:'Не путай I («ай») и E («и»).'},
+    {title:'Урок 4. Буквы N–R',goal:'Узнавать N, O, P, Q, R.',items:[['N','эн'],['O','оу'],['P','пи'],['Q','кью'],['R','ар']],note:'Q называется «кью». Слушай произношение несколько раз.'},
+    {title:'Урок 5. Буквы S–V',goal:'Закрепить S, T, U, V.',items:[['S','эс'],['T','ти'],['U','ю'],['V','ви']],note:'S («эс») и C («си») звучат похоже — удели им внимание.'},
+    {title:'Урок 6. Буквы W–Z',goal:'Выучить последние четыре буквы.',items:[['W','дабл-ю'],['X','экс'],['Y','уай'],['Z','зед / зи']],note:'Z произносится «зед» в британском варианте и «зи» в американском. Оба варианта верны.'},
+    {title:'Урок 7. Весь алфавит',goal:'Повторить все 26 букв.',items:[['A','эй'],['B','би'],['C','си'],['D','ди'],['E','и'],['F','эф'],['G','джи'],['H','эйч'],['I','ай'],['J','джей'],['K','кей'],['L','эл'],['M','эм'],['N','эн'],['O','оу'],['P','пи'],['Q','кью'],['R','ар'],['S','эс'],['T','ти'],['U','ю'],['V','ви'],['W','дабл-ю'],['X','экс'],['Y','уай'],['Z','зед / зи']],note:'Это контрольный урок. После него перейдём к звукам букв, чтению и первым словам.'}
+  ];
+  const key='familyCenterEnglishA0_v1';
+  let state={};
+  try { state=JSON.parse(localStorage.getItem(key)||'{}')||{}; } catch(e) { state={}; }
+  let active=0, quiz=[], qIndex=0, score=0, wrong=[];
+  const el=id=>document.getElementById(id);
+  function save(){try{localStorage.setItem(key,JSON.stringify(state));}catch(e){}}
+  function speak(value){
+    if(!('speechSynthesis' in window)){alert('На устройстве нет встроенного синтеза речи. Используй русскую подсказку.');return;}
+    window.speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(value);u.lang='en-US';u.rate=.78;
+    const voice=window.speechSynthesis.getVoices().find(v=>/^en(-|_)/i.test(v.lang));
+    if(voice)u.voice=voice;
+    window.speechSynthesis.speak(u);
+  }
+  function render(){
+    if(!el('course-lesson-list'))return;
+    const done=lessons.filter((_,i)=>state[i]&&state[i].done).length,pct=Math.round(done/lessons.length*100);
+    el('course-progress-label').textContent='Прогресс: '+done+' из '+lessons.length+' уроков';
+    el('course-progress-pct').textContent=pct+'%';el('course-progress-bar').style.width=pct+'%';
+    const list=el('course-lesson-list');list.innerHTML='';
+    lessons.forEach((lesson,i)=>{
+      const unlocked=i===0||lessons.slice(0,i).every((_,j)=>state[j]&&state[j].done);
+      const completed=!!(state[i]&&state[i].done),b=document.createElement('button');
+      b.type='button';b.className=completed?'success':'secondary';b.disabled=!unlocked;
+      b.style.cssText='display:flex;justify-content:space-between;align-items:center;text-align:left;height:auto;min-height:54px;padding:10px 12px;gap:8px;';
+      const left=document.createElement('span'),right=document.createElement('span');
+      const strong=document.createElement('b');strong.textContent=(completed?'✓ ':unlocked?'▶ ':'🔒 ')+lesson.title;
+      const small=document.createElement('small');small.style.cssText='display:block;opacity:.75;font-weight:400;margin-top:3px;';small.textContent=lesson.goal;
+      left.append(strong,small);right.textContent=completed?'Пройден':unlocked?'Начать →':'Закрыт';
+      b.append(left,right);b.addEventListener('click',()=>open(i));list.appendChild(b);
+    });
+  }
+  function open(i){
+    active=i;qIndex=0;score=0;wrong=[];
+    el('course-stage').style.display='block';el('course-stage-title').textContent=lessons[i].title;
+    const body=el('course-stage-content');body.innerHTML='';
+    const intro=document.createElement('p');intro.textContent=lessons[i].goal+' '+lessons[i].note;body.appendChild(intro);
+    lessons[i].items.forEach(([letter,hint])=>{
+      const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;justify-content:space-between;padding:9px;border-bottom:1px solid var(--border);gap:10px;';
+      const label=document.createElement('div'),big=document.createElement('b'),small=document.createElement('div');
+      big.style.fontSize='24px';big.textContent=letter+' '+letter.toLowerCase();small.style.cssText='font-size:12px;color:var(--muted);';small.textContent='Подсказка: '+hint;
+      label.append(big,small);const sound=document.createElement('button');sound.type='button';sound.className='secondary small';sound.textContent='🔊 Слушать';sound.addEventListener('click',()=>speak(letter));
+      row.append(label,sound);body.appendChild(row);
+    });
+    const actions=el('course-stage-actions');actions.innerHTML='';
+    const practice=document.createElement('button');practice.type='button';practice.className='primary';practice.textContent='Начать игру и тест →';practice.addEventListener('click',startQuiz);actions.appendChild(practice);
+    el('course-stage').scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  function startQuiz(){
+    quiz=lessons[active].items.slice().sort(()=>Math.random()-.5);qIndex=0;score=0;wrong=[];question();
+  }
+  function question(){
+    const body=el('course-stage-content'),actions=el('course-stage-actions');
+    if(qIndex>=quiz.length){
+      const passed=score/quiz.length>=.75;body.innerHTML='';
+      const result=document.createElement('div');result.style.cssText='text-align:center;padding:16px;';
+      const title=document.createElement('h3');title.textContent=(passed?'🎉 ':'💪 ')+score+' из '+quiz.length+' верно';
+      const msg=document.createElement('p');msg.textContent=passed?'Урок засчитан! Следующий урок открыт.':'Для зачёта нужно не менее 75%. Повтори буквы и попробуй снова.';
+      result.append(title,msg);body.appendChild(result);actions.innerHTML='';
+      if(passed){
+        state[active]={done:true,score,wrong:wrong.slice(),at:new Date().toISOString()};save();render();
+        const next=document.createElement('button');next.type='button';next.className='success';next.textContent=active===lessons.length-1?'Завершить блок алфавита':'Следующий урок →';
+        next.addEventListener('click',()=>active<lessons.length-1?open(active+1):closeEnglishLesson());actions.appendChild(next);
+      }else{
+        const retry=document.createElement('button');retry.type='button';retry.className='secondary';retry.textContent='Повторить тест';retry.addEventListener('click',startQuiz);actions.appendChild(retry);
+      }
+      return;
+    }
+    const [answer,hint]=quiz[qIndex];body.innerHTML='';actions.innerHTML='';
+    const count=document.createElement('div');count.style.cssText='font-size:12px;color:var(--muted);';count.textContent='Вопрос '+(qIndex+1)+' из '+quiz.length;
+    const prompt=document.createElement('h3');prompt.style.cssText='font-size:26px;text-align:center;margin:12px 0;';prompt.textContent='Как называется буква '+answer+'?';
+    const listen=document.createElement('button');listen.type='button';listen.className='secondary';listen.textContent='🔊 Прослушать букву';listen.addEventListener('click',()=>speak(answer));
+    const box=document.createElement('div');box.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;';
+    const choices=[hint];while(choices.length<Math.min(4,quiz.length)){const v=quiz[Math.floor(Math.random()*quiz.length)][1];if(!choices.includes(v))choices.push(v);}choices.sort(()=>Math.random()-.5);
+    choices.forEach(option=>{
+      const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=option;
+      b.addEventListener('click',()=>{
+        const ok=option===hint;if(ok)score++;else wrong.push(answer);
+        box.querySelectorAll('button').forEach(x=>x.disabled=true);b.style.background=ok?'#16a34a':'#dc2626';b.style.color='white';
+        const feedback=document.createElement('p');feedback.style.cssText='grid-column:1/-1;text-align:center;font-weight:700;';feedback.textContent=ok?'Верно!':'Правильный ответ: '+hint;box.appendChild(feedback);
+        const next=document.createElement('button');next.type='button';next.className='primary';next.style.gridColumn='1/-1';next.textContent='Дальше';next.addEventListener('click',()=>{qIndex++;question();});box.appendChild(next);
+      });box.appendChild(b);
+    });
+    body.append(count,prompt,listen,box);
+  }
+  window.closeEnglishLesson=()=>{el('course-stage').style.display='none';};
+  document.addEventListener('DOMContentLoaded',render);render();
+})();
