@@ -5834,6 +5834,57 @@ class RouteAuthorizationTests(unittest.TestCase):
                 family_id=self.family_a_id, is_active=True
             ).one().is_active)
 
+
+    def test_reopening_period_preserves_new_personal_records_created_after_close(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+
+        closed = self.client.post(
+            "/budget/close_month_distribute",
+            data={"target_food": "keep_next", "target_household": "keep_next", "target_auto": "keep_next"},
+            follow_redirects=False,
+        )
+        self.assertEqual(closed.status_code, 303)
+
+        with self.TestSessionLocal() as db:
+            personal_bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="New personal savings", current_amount=275, is_shared=False,
+            )
+            personal_payment = models.MandatoryPayment(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="New personal subscription", default_amount=35,
+                is_shared=False, is_paid_this_month=True,
+            )
+            personal_tx = models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                type="expense", category="Personal purchase", amount=45,
+                is_personal=True, period_label="10.01.2027 – 09.02.2027",
+                is_archived=False,
+            )
+            db.add_all([personal_bank, personal_payment, personal_tx])
+            db.commit()
+            bank_id, payment_id, tx_id = personal_bank.id, personal_payment.id, personal_tx.id
+
+        reopened = self.client.post("/budget/reopen_period", follow_redirects=False)
+        self.assertEqual(reopened.status_code, 303)
+        self.assertIn("period_reopened=1", reopened.headers.get("location", ""))
+
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            personal_bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            personal_payment = db.query(models.MandatoryPayment).filter_by(id=payment_id).one()
+            personal_tx = db.query(models.Transaction).filter_by(id=tx_id).one()
+            self.assertEqual(family.current_period, "10.12.2026 – 09.01.2027")
+            self.assertEqual(personal_bank.current_amount, 275)
+            self.assertFalse(personal_bank.is_shared)
+            self.assertTrue(personal_payment.is_paid_this_month)
+            self.assertTrue(personal_tx.is_personal)
+            self.assertEqual(personal_tx.amount, 45)
+            self.assertEqual(personal_tx.period_label, "10.01.2027 – 09.02.2027")
+            self.assertFalse(personal_tx.is_archived)
+
 class FrontendContractTests(unittest.TestCase):
     def test_chat_template_handlers_are_defined(self):
         templates_dir = Path("templates")
