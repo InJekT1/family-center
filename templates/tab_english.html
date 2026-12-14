@@ -79,6 +79,31 @@
       <p style="font-size:11px;color:var(--muted);margin-top:10px;">Для зачёта нужно правильно ответить минимум на 4 вопроса из 5. Следующий урок открывается после предыдущего. Прогресс сохраняется на этом устройстве.</p>
     </section>
 
+
+    <section class="card" id="english-dialogues-a1" style="margin-top:14px;border:2px solid #0d9488;">
+      <h3>🎧 Этап 5. Диалоги и аудирование A1</h3>
+      <p style="font-size:13px;color:var(--muted);">Слушай короткие бытовые разговоры, сначала попробуй понять смысл без текста, затем открой реплики и перевод. После каждого диалога — проверка понимания.</p>
+      <div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;"><b id="dialogue-progress">Пройдено: 0 из 6</b><b id="dialogue-percent">0%</b></div>
+      <div style="height:7px;background:var(--border);border-radius:8px;margin:7px 0 12px;overflow:hidden;"><div id="dialogue-bar" style="height:100%;width:0;background:#0d9488;"></div></div>
+      <p id="dialogue-lock-note" style="font-size:12px;color:var(--muted);">Сначала заверши 8 уроков грамматики A1 — тогда откроются диалоги.</p>
+      <div id="dialogue-list" style="display:grid;gap:8px;"></div>
+      <div id="dialogue-stage" style="display:none;margin-top:14px;border:1px solid var(--border);border-radius:14px;padding:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b id="dialogue-title">Диалог</b><button type="button" class="secondary small" id="dialogue-close">Закрыть</button></div>
+        <p id="dialogue-goal" style="font-size:13px;color:var(--muted);"></p>
+        <button type="button" class="primary" id="dialogue-play" style="width:100%;margin:8px 0;">🔊 Прослушать диалог</button>
+        <button type="button" class="secondary small" id="dialogue-transcript-toggle">Показать текст и перевод</button>
+        <div id="dialogue-transcript" style="display:none;margin-top:8px;"><div id="dialogue-lines"></div></div>
+        <div id="dialogue-quiz" style="margin-top:16px;border-top:1px solid var(--border);padding-top:12px;">
+          <div id="dialogue-qcount" style="font-size:12px;color:var(--muted);">Вопрос 1 из 3</div>
+          <b id="dialogue-question" style="display:block;margin:10px 0;">Вопрос</b>
+          <div id="dialogue-options" style="display:grid;gap:8px;"></div>
+          <div id="dialogue-feedback" style="margin-top:10px;font-size:13px;font-weight:600;"></div>
+          <button type="button" class="primary" id="dialogue-next" style="display:none;margin-top:10px;">Следующий вопрос</button>
+        </div>
+      </div>
+      <p style="font-size:11px;color:var(--muted);margin-top:10px;">Озвучивание использует английский голос устройства. Скорость замедлена. Если браузер не поддерживает речь, доступны текст и перевод. Прогресс сохраняется на устройстве.</p>
+    </section>
+
     {% set mastered_ns = namespace(count=0, errors=0) %}
     {% for w in all_words %}
         {% if w.id in user_prog %}
