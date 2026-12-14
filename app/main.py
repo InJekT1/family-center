@@ -2020,7 +2020,6 @@ async def add_transaction(
     comment: str = Form(""),
     is_personal: str = Form(None),
     target_period: str = Form(""),
-    is_salary_contribution: str = Form(None),
     operation_key: str = Form(""),
     db: Session = Depends(database.get_db)
 ):
