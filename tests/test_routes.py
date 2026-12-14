@@ -2,6 +2,7 @@ import os
 import re
 import tempfile
 import unittest
+from unittest.mock import patch
 from datetime import datetime
 from pathlib import Path
 
@@ -96,9 +97,29 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn('/static/family-center-ui.js?v=4', response.text)
 
     def test_weather_city_suggestions_allow_one_character(self):
-        response = self.client.get("/api/weather/suggest?q=M")
+        class FakeResponse:
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return {"features": [{"properties": {
+                    "name": "Moscow", "state": "Moscow", "country": "Russia"
+                }}]}
+
+        class FakeClient:
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *args):
+                return False
+
+            async def get(self, *args, **kwargs):
+                return FakeResponse()
+
+        with patch.object(main_module.httpx, "AsyncClient", return_value=FakeClient()):
+            response = self.client.get("/api/weather/suggest?q=M")
         self.assertEqual(response.status_code, 200)
-        self.assertIn("suggestions", response.json())
+        self.assertEqual(response.json()["suggestions"][0]["value"], "Moscow, Russia")
 
     def test_weather_city_suggestions_require_authentication(self):
         self.client.cookies.clear()
