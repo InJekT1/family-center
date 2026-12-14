@@ -311,3 +311,108 @@ textarea { min-height: 88px; }
   #shopping .shop-check-row form button { min-width: 34px; }
   #settings .switch-row { align-items: flex-start; }
 }
+
+
+/* Secondary modules: consistent cards, data rows and compact controls */
+#health .card,
+#auto .card,
+#storage .card,
+#english .card {
+  min-width: 0;
+}
+#health .card > .row,
+#auto .card > .row,
+#storage .card > .row {
+  align-items: center;
+}
+#health .card > .row h3,
+#auto .card > .row h3,
+#storage .card > .row h3 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#health .card form,
+#auto .card form,
+#storage .card form {
+  min-width: 0;
+}
+#health .card form.row,
+#auto .card form.row {
+  align-items: center;
+  gap: 8px;
+}
+#health .card form.row input,
+#auto .card form.row input {
+  min-width: 0;
+  flex: 1 1 120px;
+}
+#health .card form.row button,
+#auto .card form.row button {
+  flex: 0 0 auto;
+}
+#health [style*="border-bottom"],
+#storage .storage-row {
+  overflow-wrap: anywhere;
+}
+#storage .storage-row .row {
+  align-items: center;
+  gap: 12px;
+}
+#storage .storage-row form {
+  flex: 0 0 auto;
+}
+#storage .storage-row form button {
+  min-width: 38px;
+}
+#english .card {
+  overflow-wrap: anywhere;
+}
+#english button {
+  white-space: normal;
+  line-height: 1.25;
+}
+#english :where([role="progressbar"], .progress-bg) {
+  overflow: hidden;
+  border-radius: 999px;
+}
+#chat .tg-container {
+  min-width: 0;
+  border: 1px solid var(--border);
+}
+#chat .tg-header,
+#chat .tg-chat-row,
+#chat .tg-messages,
+#chat .tg-container > :where(form, .row) {
+  min-width: 0;
+}
+#chat .tg-chat-row > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 900px) {
+  #health .card,
+  #auto .card,
+  #storage .card,
+  #english .card { margin-bottom: 16px; }
+  #storage .storage-row { padding: 13px 8px !important; }
+}
+@media (max-width: 560px) {
+  #health .card > .row,
+  #auto .card > .row,
+  #storage .card > .row {
+    align-items: flex-start;
+  }
+  #health .card form.row,
+  #auto .card form.row {
+    flex-wrap: wrap;
+  }
+  #health .card form.row button,
+  #auto .card form.row button {
+    min-width: 104px;
+  }
+  #storage .storage-row .row { gap: 8px; }
+  #chat .tg-container {
+    height: calc(100dvh - 154px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    min-height: 420px;
+  }
+}
