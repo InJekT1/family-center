@@ -103,7 +103,7 @@ class RouteAuthorizationTests(unittest.TestCase):
 
             def json(self):
                 return {"features": [{"properties": {
-                    "name": "Moscow", "state": "Moscow", "country": "Russia"
+                    "name": "Moscow", "state": "Moscow", "county": "Central District", "country": "Russia"
                 }}]}
 
         class FakeClient:
@@ -119,7 +119,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         with patch.object(main_module.httpx, "AsyncClient", return_value=FakeClient()):
             response = self.client.get("/api/weather/suggest?q=M")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["suggestions"][0]["value"], "Moscow, Russia")
+        self.assertEqual(response.json()["suggestions"][0]["value"], "Moscow, Central District, Russia")
 
     def test_weather_city_suggestions_require_authentication(self):
         self.client.cookies.clear()
