@@ -30,9 +30,12 @@
     if (writeUrl) {
       try {
         const url = new URL(window.location.href);
-        url.searchParams.set('tab', targetId);
-        url.searchParams.delete('close_month');
-        history.replaceState({ ...(history.state || {}), tab: targetId }, '', url.pathname + url.search + url.hash);
+        const currentTab = url.searchParams.get('tab');
+        if (currentTab !== targetId) {
+          url.searchParams.set('tab', targetId);
+          url.searchParams.delete('close_month');
+          history.pushState({ ...(history.state || {}), tab: targetId }, '', url.pathname + url.search + url.hash);
+        }
       } catch (error) { console.warn('[Family Center] Не удалось обновить адрес вкладки', error); }
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
