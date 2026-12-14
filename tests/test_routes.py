@@ -221,6 +221,15 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIsNone(place)
         self.assertIn("не удалось сопоставить", error.casefold())
 
+    def test_weather_location_uses_region_and_country_together(self):
+        places = [
+            {"name": "Springfield", "country": "United States", "admin1": "Illinois", "population": 100000},
+            {"name": "Springfield", "country": "United States", "admin1": "Missouri", "population": 900000},
+        ]
+        place, error = main_module._select_weather_place(places, "Springfield, Illinois, United States")
+        self.assertEqual(error, "")
+        self.assertEqual(place["admin1"], "Illinois")
+
     def test_weather_location_selects_city_with_matching_country(self):
         places = [
             {"name": "Mytishchi", "country": "Russia", "admin1": "Moscow Oblast", "population": 200000},
