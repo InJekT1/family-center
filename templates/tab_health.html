@@ -50,11 +50,11 @@
                     {% if v.notes %}<div style="font-size: 12px; color: var(--muted);">📝 {{ v.notes }}</div>{% endif %}
                     <div class="row" style="margin-top: 8px; gap: 6px; flex-wrap: wrap;">
                         {% if is_due %}
-                        <button type="button" class="success small" style="height: 32px;" onclick="openCompleteVisitModal({{ v.id }}, {{ v.specialty | tojson }})">✔ Приём прошёл</button>
+                        <button type="button" class="success small" style="height: 32px;" onclick='openCompleteVisitModal({{ v.id }}, {{ v.specialty | tojson }})'>✔ Приём прошёл</button>
                         {% else %}
                         <button type="button" class="small" style="height: 32px; background: #eab308; color: #1e293b;" onclick="alert('Время приёма ещё не наступило: {{ v.visit_at | date_ru }} в {{ v.visit_at[11:16] }}')">⏳ Ожидание приёма</button>
                         {% endif %}
-                        <button type="button" class="secondary small" style="height: 32px; padding: 0 8px;" onclick="openEditVisit({{ v.id }}, {{ v.patient_name | tojson }}, {{ v.specialty | tojson }}, {{ (v.clinic_place or '') | tojson }}, {{ v.visit_at | tojson }}, {{ (v.notes or '') | tojson }})">✏️</button>
+                        <button type="button" class="secondary small" style="height: 32px; padding: 0 8px;" onclick='openEditVisit({{ v.id }}, {{ v.patient_name | tojson }}, {{ v.specialty | tojson }}, {{ (v.clinic_place or '') | tojson }}, {{ v.visit_at | tojson }}, {{ (v.notes or '') | tojson }})'>✏️</button>
                         <form action="/health/visit/delete/{{ v.id }}" method="post" style="margin: 0;">
                             <button type="submit" class="danger-soft small" style="height: 32px; padding: 0 8px;">🗑</button>
                         </form>
@@ -77,7 +77,7 @@
                     {% if v.notes %}<div style="font-size:12px;color:var(--muted);">📝 {{ v.notes }}</div>{% endif %}
                     {% if v.doctor_recommendations %}<div style="font-size:12px;margin-top:4px;">Назначения: {{ v.doctor_recommendations }}</div>{% endif %}
                     <div class="row" style="justify-content:flex-start;gap:6px;margin-top:7px;">
-                        <button type="button" class="secondary small" onclick="openEditVisit({{ v.id }}, {{ v.patient_name | tojson }}, {{ v.specialty | tojson }}, {{ (v.clinic_place or '') | tojson }}, {{ v.visit_at | tojson }}, {{ (v.notes or '') | tojson }})">✏️</button>
+                        <button type="button" class="secondary small" onclick='openEditVisit({{ v.id }}, {{ v.patient_name | tojson }}, {{ v.specialty | tojson }}, {{ (v.clinic_place or '') | tojson }}, {{ v.visit_at | tojson }}, {{ (v.notes or '') | tojson }})'>✏️</button>
                         <form action="/health/visit/delete/{{ v.id }}" method="post" style="margin:0;" onsubmit="return confirm('Удалить запись из архива?');">
                             <button type="submit" class="danger-soft small">🗑</button>
                         </form>
@@ -108,7 +108,7 @@
                                 Годен до: <b>{{ m.obj.expiry_date | expiry_ru }}</b>{% if m.expiring_soon %} • ⚠️ Истекает!{% endif %}{% if m.obj.quantity_note %} • {{ m.obj.quantity_note }}{% endif %}
                             </div>
                         </div>
-                        <button type="button" class="secondary small" style="height: 30px; padding: 0 7px;" onclick="openEditMed({{ m.obj.id }}, {{ m.obj.name | tojson }}, {{ m.obj.category | tojson }}, {{ (m.obj.expiry_date or '') | tojson }}, {{ (m.obj.quantity_note or '') | tojson }})">✏️</button>
+                        <button type="button" class="secondary small" style="height: 30px; padding: 0 7px;" onclick='openEditMed({{ m.obj.id }}, {{ m.obj.name | tojson }}, {{ m.obj.category | tojson }}, {{ (m.obj.expiry_date or '') | tojson }}, {{ (m.obj.quantity_note or '') | tojson }})'>✏️</button>
                         <form action="/health/med/to_shop/{{ m.obj.id }}" method="post" style="margin: 0;">
                             <button type="submit" class="small" style="height: 30px; padding: 0 7px;">🛒</button>
                         </form>
