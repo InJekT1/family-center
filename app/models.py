@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, Boolean, ForeignKey, DateTime, Index
+from sqlalchemy import Column, Integer, String, Float, Boolean, ForeignKey, DateTime, Index, UniqueConstraint
 from datetime import datetime
 from .database import Base
 
@@ -404,6 +404,20 @@ class PushSubscription(Base):
     endpoint = Column(String)
     p256dh = Column(String)
     auth = Column(String)
+
+
+class BudgetOperation(Base):
+    """Idempotency ledger for money-moving form submissions."""
+    __tablename__ = "budget_operations"
+    id = Column(Integer, primary_key=True, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    operation_key = Column(String(128), nullable=False)
+    operation_type = Column(String(64), nullable=False, default="")
+    created_at = Column(DateTime, default=datetime.now)
+    __table_args__ = (
+        UniqueConstraint("family_id", "operation_key", name="uq_budget_operations_family_key"),
+    )
 
 
 class PeriodCloseSnapshot(Base):
