@@ -14,7 +14,7 @@
     <link rel="stylesheet" href="/static/family-center-ui.css?v=5" />
 </head>
 
-<body data-theme="{{ user.theme if user and user.theme else 'light' }}">
+<body data-theme="{{ user.theme if user and user.theme else 'light' }}" data-user-id="{{ user.id if user else '' }}" data-family-id="{{ user.family_id if user and user.family_id else '' }}">
     <div class="container">
         {% if not user %}
         <div style="text-align: center; margin: 10px 0 18px 0">
@@ -191,7 +191,7 @@ padding: 12px;
     <script src="/static/english_path.js" defer></script>
     <script src="/static/english_daily.js" defer></script>
     <script src="/static/family-center-ui.js?v=4" defer></script>
-    <script src="/static/offline-tasks.js?v=4" defer></script>
+    <script src="/static/offline-tasks.js?v=5" defer></script>
 </body>
 
 </html>
