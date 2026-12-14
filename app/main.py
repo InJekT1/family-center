@@ -796,7 +796,16 @@ def home(
     user = get_current_user(request, db)
     if not user:
         return templates.TemplateResponse(request=request, name="index.html", context={"user": None, "err": err})
-    
+
+    # Never render an empty shell for an unknown/stale tab URL. This is especially
+    # important for old bookmarks and service-worker-restored URLs after navigation changes.
+    allowed_tabs = {
+        "today", "shopping", "budget", "tasks", "chat",
+        "auto", "english", "health", "storage", "settings",
+    }
+    if tab not in allowed_tabs:
+        tab = "today"
+
     family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
     tab_permissions = {
         "budget": "show_budget", "shopping": "show_shopping",
