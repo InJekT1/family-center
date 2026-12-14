@@ -1845,7 +1845,7 @@ padding: 12px;
             let totalVisible = 0;
             document.querySelectorAll('.recipe-cat-box').forEach(box => {
                 let visibleCount = 0;
-                const categoryMatch = !category || box.querySelector('.recipe-item-row')?.closest('.recipe-cat-box')?.querySelector('summary')?.textContent.toLocaleLowerCase('ru').includes(category);
+                const categoryMatch = !category || box.dataset.category === category;
                 box.querySelectorAll('.recipe-item-row').forEach(row => {
                     const textMatch = !query || (row.dataset.rname || '').includes(query) || (row.dataset.ringredients || '').includes(query);
                     const match = categoryMatch && textMatch;
