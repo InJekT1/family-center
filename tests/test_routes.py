@@ -1504,6 +1504,9 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertIn(f'value="{ingredient}"', response.text)
         self.assertEqual(response.text.count('value="Яйца"'), 1)
         self.assertNotIn('value="яйца"', response.text)
+        self.assertIn("Сегодня", response.text)
+        for day_name in ("Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"):
+            self.assertIn(day_name, response.text)
 
     def test_mealplan_cart_marks_existing_active_ingredients_and_does_not_preselect_them(self):
         with self.TestSessionLocal() as db:
