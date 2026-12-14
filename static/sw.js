@@ -1,7 +1,7 @@
-const CACHE_VERSION = 'family-center-shell-v7';
+const CACHE_VERSION = 'family-center-shell-v8';
 const SHELL_ASSETS = [
     '/static/family-center-inline.css?v=4',
-    '/static/family-center-ui.css?v=5',
+    '/static/family-center-ui.css?v=6',
     '/static/family-center-ui.js?v=4',
     '/static/manifest.json',
     '/static/icon-192.png',
