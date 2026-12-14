@@ -2407,11 +2407,13 @@ class RouteAuthorizationTests(unittest.TestCase):
             ))
             db.commit()
 
-        self.client.post(f"/piggy/delete/{bank_id}", follow_redirects=False)
+        response = self.client.post(
+            f"/piggy/delete/{bank_id}", follow_redirects=False
+        )
+        self.assertIn("piggy_error=has_history", response.headers.get("location", ""))
         with self.TestSessionLocal() as db:
-            self.assertIsNone(
-                db.query(models.PiggyBank).filter_by(id=bank_id).one_or_none()
-            )
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            self.assertEqual(bank.current_amount, 0)
             movement = db.query(models.PiggyBankOperation).filter_by(
                 family_id=self.family_a_id, bank_id=bank_id
             ).one()
