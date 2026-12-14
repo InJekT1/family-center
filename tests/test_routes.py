@@ -1895,6 +1895,33 @@ class RouteAuthorizationTests(unittest.TestCase):
 
 
 
+    def test_manual_piggy_adjustment_ignores_duplicate_submission_key(self):
+        with self.TestSessionLocal() as db:
+            bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Emergency", current_amount=100, is_shared=True,
+            )
+            db.add(bank)
+            db.commit()
+            bank_id = bank.id
+
+        payload = {
+            "action": "add",
+            "amount": "25",
+            "operation_key": "test-manual-piggy-adjust",
+        }
+        first = self.client.post(
+            f"/piggy/adjust/{bank_id}", data=payload, follow_redirects=False
+        )
+        second = self.client.post(
+            f"/piggy/adjust/{bank_id}", data=payload, follow_redirects=False
+        )
+        self.assertEqual(first.status_code, 303)
+        self.assertEqual(second.status_code, 303)
+        with self.TestSessionLocal() as db:
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            self.assertEqual(bank.current_amount, 125)
+
     def test_piggy_distribution_reduces_free_balance_and_is_idempotent(self):
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
