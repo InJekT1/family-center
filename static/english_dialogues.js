@@ -11,7 +11,7 @@
   const KEY='familyCenterEnglishDialogsA1_v1', GRAMMAR='familyCenterEnglishGrammarA1_v1';
   const $=id=>document.getElementById(id);
   let progress={};try{progress=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){progress={};}
-  let active=0,questionIndex=0,correct=0,answered=false,playing=false;
+  let active=0,questionIndex=0,correct=0,answered=false,playing=false,resultShown=false;
   function save(){try{localStorage.setItem(KEY,JSON.stringify(progress));}catch(e){}}
   function grammarDone(){try{const p=JSON.parse(localStorage.getItem(GRAMMAR)||'{}')||{};return Array.from({length:8},(_,i)=>!!(p[i]&&p[i].done)).every(Boolean);}catch(e){return false;}}
   function speak(text){return new Promise(resolve=>{if(!('speechSynthesis'in window)){resolve(false);return;}const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=.82;const v=speechSynthesis.getVoices().find(x=>/^en(-|_)/i.test(x.lang));if(v)u.voice=v;u.onend=()=>resolve(true);u.onerror=()=>resolve(false);speechSynthesis.speak(u);});}
@@ -34,7 +34,7 @@
     });
   }
   function openLesson(i){
-    stop();active=i;questionIndex=0;correct=0;answered=false;
+    stop();active=i;questionIndex=0;correct=0;answered=false;resultShown=false;
     $('dialogue-stage').style.display='block';$('dialogue-title').textContent=dialogues[i].title;$('dialogue-goal').textContent=dialogues[i].goal;
     $('dialogue-transcript').style.display='none';$('dialogue-play').textContent='🔊 Прослушать диалог';
     $('dialogue-play').onclick=playAll;
@@ -70,6 +70,7 @@
     $('dialogue-feedback').textContent=(ok?'✓ Верно. ':'✗ Правильный ответ: '+q[2]+'. ')+q[3];$('dialogue-next').style.display='block';
   }
   function finish(){
+    resultShown=true;
     const passed=correct>=2;$('dialogue-question').textContent='Результат: '+correct+' из 3';$('dialogue-options').innerHTML='';
     $('dialogue-feedback').textContent=passed?'Диалог пройден! Открыта следующая ситуация.':'Нужно правильно ответить минимум на 2 вопроса из 3. Прослушай диалог ещё раз и попробуй снова.';
     $('dialogue-next').textContent=passed?'К списку диалогов':'Повторить вопросы';$('dialogue-next').style.display='block';
@@ -80,8 +81,9 @@
   if($('dialogue-list')){
     render();
     $('dialogue-next').addEventListener('click',()=>{
-      if($('dialogue-next').textContent==='Повторить вопросы'){questionIndex=0;correct=0;showQuestion();return;}
-      if(questionIndex===2){$('dialogue-stage').style.display='none';return;}
+      if(resultShown){$('dialogue-stage').style.display='none';return;}
+      if($('dialogue-next').textContent==='Повторить вопросы'){questionIndex=0;correct=0;resultShown=false;showQuestion();return;}
+      if(questionIndex===2){finish();return;}
       next();
     });
     $('dialogue-close').addEventListener('click',()=>{stop();$('dialogue-stage').style.display='none';});
