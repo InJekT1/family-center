@@ -89,11 +89,11 @@
         <div style="font-size: 12px; opacity: 0.85;">
             {% if is_editing_archive %}🗂 Архив:{% else %}Период:{% endif %} <b>{{ active_period_label }}</b>
         </div>
-        <div style="font-size: 32px; font-weight: 800; margin: 4px 0 12px 0;">{{ free_balance | money }} ₽</div>
+        <div id="offline-budget-balance" style="font-size: 32px; font-weight: 800; margin: 4px 0 12px 0;">{{ free_balance | money }} ₽</div>
 
         <div class="row" style="background: rgba(255,255,255,0.14); padding: 10px 14px; border-radius: 14px; font-size: 14px;">
-            <div>📈 Доход: <b>+{{ total_income | money }} ₽</b></div>
-            <div>📉 Расход: <b>-{{ total_expense | money }} ₽</b></div>
+            <div>📈 Доход: <b id="offline-budget-income">+{{ total_income | money }} ₽</b></div>
+            <div>📉 Расход: <b id="offline-budget-expense">-{{ total_expense | money }} ₽</b></div>
         </div>
 
         <!-- Вклад каждого из супругов (в Совместном режиме) -->
@@ -336,7 +336,7 @@
                     <button type="button" class="secondary small" onclick="event.preventDefault(); openSheet('sheet-categories');">Категории ⚙️</button>
                 </div>
             </summary>
-            <div style="margin-top: 12px; border-top: 1px solid #f1f5f9; padding-top: 10px;">
+            <div id="offline-budget-transactions" style="margin-top: 12px; border-top: 1px solid #f1f5f9; padding-top: 10px;">
                 {% if not transactions %}<div style="font-size: 13px; color: var(--muted);">Операций в этом режиме пока нет.</div>{% endif %}
                 {% for t in transactions %}
                 <div class="row" style="padding: 8px 0; border-bottom: 1px solid #f1f5f9;">
