@@ -67,6 +67,22 @@ class PiggyBank(Base):
     is_shared = Column(Boolean, default=True)
     allowed_users = Column(String, default="")
 
+class PiggyBankOperation(Base):
+    """Append-only ledger for savings movements; bank_name survives bank deletion."""
+    __tablename__ = "piggy_bank_operations"
+    id = Column(Integer, primary_key=True, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"), index=True)
+    bank_id = Column(Integer, nullable=True, index=True)
+    bank_name = Column(String, default="")
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    author_name = Column(String, default="")
+    operation_type = Column(String, default="adjustment")
+    amount = Column(Float, default=0.0)
+    balance_after = Column(Float, default=0.0)
+    comment = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.now, index=True)
+
+
 class MandatoryPayment(Base):
     __tablename__ = "mandatory_payments"
     id = Column(Integer, primary_key=True, index=True)
