@@ -860,7 +860,7 @@ async def suggest_weather_city(request: Request, q: str = "", db: Session = Depe
     if not query:
         return {"suggestions": []}
     cache_key = query.casefold()
-    now_ts = datetime.utcnow().timestamp()
+    now_ts = datetime.now(ZoneInfo("UTC")).timestamp()
     cached = _WEATHER_SUGGEST_CACHE.get(cache_key)
     if cached and now_ts - cached[0] < 300:
         return {"suggestions": cached[1]}
