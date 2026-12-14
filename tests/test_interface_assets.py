@@ -218,6 +218,20 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("showTab('settings', null)", template)
 
 
+    def test_today_dashboard_uses_minimal_layout_and_clear_empty_states(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
+        self.assertIn("Важное для семьи — на одном экране.", template)
+        self.assertIn("На сегодня пока нет запланированных задач.", template)
+        self.assertIn("Все задачи на сегодня выполнены.", template)
+        self.assertNotIn("linear-gradient(135deg", template)
+        self.assertIn("role=\"progressbar\"", template)
+
+    def test_dashboard_task_count_includes_only_tasks_completed_today(self):
+        source = (Path(__file__).resolve().parents[1] / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn("task.completed_at.date() == today", source)
+        self.assertIn("item.completed_at.date() == today", source)
+
     def test_today_dashboard_shows_daily_task_progress(self):
         from pathlib import Path
 
