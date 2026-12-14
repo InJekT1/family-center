@@ -18,12 +18,14 @@
     const since=new Date(now);since.setHours(0,0,0,0);since.setDate(since.getDate()-6);
     const week=(Array.isArray(events)?events:[]).filter(e=>e&&e.at&&new Date(e.at)>=since&&new Date(e.at)<=now);
     const tests=week.filter(e=>/-(test)$/.test(e.type)&&e.total>0);
+    const cards=week.filter(e=>e.type==='vocabulary-card').length;
     const accuracy=tests.length?Math.round(tests.reduce((n,e)=>n+Math.max(0,Math.min(e.score,e.total))/e.total,0)/tests.length*100):null;
     const $=id=>document.getElementById(id);
     $('english-week-minutes').textContent=minutes;
     $('english-week-days').textContent=active+' / 7';
     $('english-week-tests').textContent=tests.length;
     $('english-week-accuracy').textContent=accuracy===null?'—':accuracy+'%';
+    $('english-week-cards').textContent=cards;
     const bars=$('english-week-bars');bars.innerHTML='';
     const max=Math.max(20,...days.map(x=>x.minutes));
     days.forEach(day=>{
