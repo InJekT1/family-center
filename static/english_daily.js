@@ -25,7 +25,7 @@
       {id:'warmup',minutes:4,title:'Повторение слов',detail:'Повтори карточки, которые уже пора закрепить.',target:'english-vocabulary-review',action:'Открыть карточки'},
       {id:'new',minutes:5,title:'Новый материал',detail:next.detail,target:next.target,action:'Перейти к уроку'},
       {id:'rule',minutes:4,title:vocabDone?'Грамматика и предложения':'Закрепление слов',detail:vocabDone?'Разбери одно правило и примеры.':'Продолжи текущую тему словаря; грамматика откроется после словаря.',target:grammarTarget,action:'Продолжить'},
-      {id:'listen',minutes:4,title:grammarDone?'Разговор и аудирование':'Слушаем и произносим',detail:grammarDone?'Послушай диалог и проговори реплики.':'Включи аудио в текущем уроке и повторяй вслух.',target:dialogueTarget,action:'Начать практику'},
+      {id:'listen',minutes:4,title:'Аудирование и произношение',detail:'Послушай короткие фразы, проверь понимание и повтори их вслух.',target:'english-listening-lab',action:'Открыть тренажёр'},
       {id:'finish',minutes:3,title:'Короткая проверка',detail:'Повтори сложные слова и проверь, что запомнил сегодня.',target:'english-vocabulary-review',action:'Закрепить'}
     ];
   }
