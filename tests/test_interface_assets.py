@@ -89,6 +89,15 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("row.dataset.ringredients", script)
         self.assertIn("box.dataset.category === category", script)
 
+    def test_meal_calendar_has_weekday_grid_and_date_prefill_handler(self):
+        shopping_html = (Path("templates") / "tab_shopping.html").read_text(encoding="utf-8")
+        index_html = (Path("templates") / "index.html").read_text(encoding="utf-8")
+        self.assertIn("Календарь меню", shopping_html)
+        self.assertIn("meal_calendar_weeks", shopping_html)
+        self.assertIn("aria-label=", shopping_html)
+        self.assertIn("function openDatedMealModal(selectedDate = '')", index_html)
+        self.assertIn("value = selectedDate || ''", index_html)
+
     def test_mealplan_dashboard_shows_complete_menu_and_shopping_summary(self):
         from pathlib import Path
 
