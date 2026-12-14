@@ -51,7 +51,7 @@
     box.appendChild(list);
   }
   function normalizeSpeech(value){
-    return String(value||'').toLowerCase().replace(/[^a-z0-9' ]/g,' ').replace(/\\s+/g,' ').trim();
+    return String(value||'').toLowerCase().replace(/[^a-z0-9' ]/g,' ').replace(/\s+/g,' ').trim();
   }
   function renderSpeaking(){
     const box=$('dialogue-speaking');if(!box)return;
