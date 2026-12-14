@@ -3171,7 +3171,19 @@ def reopen_budget_period(request: Request, db: Session = Depends(database.get_db
                 models.PiggyBank.family_id == user.family_id
             ).first()
             if bank:
-                bank.current_amount = item["current_amount"]
+                restored_amount = float(item["current_amount"])
+                current_amount = float(bank.current_amount or 0.0)
+                if abs(current_amount - restored_amount) > 0.005:
+                    delta = abs(current_amount - restored_amount)
+                    bank.current_amount = restored_amount
+                    _record_piggy_operation(
+                        db, bank, user,
+                        "withdrawal" if current_amount > restored_amount else "deposit",
+                        delta,
+                        "Отмена переноса при отмене закрытия периода",
+                    )
+                else:
+                    bank.current_amount = restored_amount
 
         for item in snapshot.get("mandatory", []):
             payment = db.query(models.MandatoryPayment).filter(
