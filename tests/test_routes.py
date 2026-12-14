@@ -961,6 +961,66 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(car.current_mileage, 10000)
             self.assertEqual(db.query(models.CarLog).count(), 0)
 
+    def test_separate_maintenance_spending_requests_cannot_use_same_reserve(self):
+        with self.TestSessionLocal() as db:
+            db.add(models.CarProfile(
+                family_id=self.family_a_id, current_mileage=10000,
+                maintenance_fund=500.0,
+            ))
+            db.commit()
+
+        first = self.client.post(
+            "/car/maintenance",
+            data={
+                "action_type": "parts", "title": "First repair",
+                "amount": "400", "new_mileage": "10000",
+                "operation_key": "maintenance-first-member",
+            },
+            follow_redirects=False,
+        )
+        second = self.client.post(
+            "/car/maintenance",
+            data={
+                "action_type": "parts", "title": "Second repair",
+                "amount": "400", "new_mileage": "10000",
+                "operation_key": "maintenance-second-member",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(first.status_code, 303)
+        self.assertEqual(second.status_code, 303)
+        with self.TestSessionLocal() as db:
+            car = db.query(models.CarProfile).filter_by(family_id=self.family_a_id).one()
+            logs = db.query(models.CarLog).filter_by(
+                family_id=self.family_a_id, log_type="parts"
+            ).all()
+            self.assertEqual(car.maintenance_fund, 100)
+            self.assertEqual(len(logs), 1)
+            self.assertEqual(logs[0].amount, 400)
+
+    def test_car_fuel_remainder_transfer_claims_month_balance_once(self):
+        with self.TestSessionLocal() as db:
+            db.add(models.CarProfile(
+                family_id=self.family_a_id, current_mileage=10000,
+                fuel_budget_month=1000, fuel_spent_month=600,
+                maintenance_fund=200,
+            ))
+            db.commit()
+
+        first = self.client.post("/car/transfer_remainder", follow_redirects=False)
+        second = self.client.post("/car/transfer_remainder", follow_redirects=False)
+        self.assertEqual(first.status_code, 303)
+        self.assertEqual(second.status_code, 303)
+        with self.TestSessionLocal() as db:
+            car = db.query(models.CarProfile).filter_by(family_id=self.family_a_id).one()
+            logs = db.query(models.CarLog).filter_by(
+                family_id=self.family_a_id, log_type="transfer"
+            ).all()
+            self.assertEqual(car.maintenance_fund, 600)
+            self.assertEqual(car.fuel_spent_month, 1000)
+            self.assertEqual(len(logs), 1)
+            self.assertEqual(logs[0].amount, 400)
+
     def test_car_maintenance_rejects_spending_above_reserve(self):
         with self.TestSessionLocal() as db:
             db.add(models.CarProfile(
