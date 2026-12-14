@@ -5665,6 +5665,60 @@ class RouteAuthorizationTests(unittest.TestCase):
                 family_id=self.family_a_id, is_active=True
             ).one().is_active)
 
+
+    def test_reopening_period_preserves_nonfinancial_template_edits(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Old savings name", sub_tag="Old tag",
+                target_amount=500, months_to_goal=3,
+                current_amount=0, is_shared=True,
+            )
+            payment = models.MandatoryPayment(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Old payment title", default_amount=700,
+                is_shared=True,
+            )
+            db.add_all([bank, payment])
+            db.commit()
+            bank_id, payment_id = bank.id, payment.id
+
+        closed = self.client.post(
+            "/budget/close_month_distribute",
+            data={"target_food": "keep_next"},
+            follow_redirects=False,
+        )
+        self.assertEqual(closed.status_code, 303)
+
+        bank_edit = self.client.post(f"/piggy/edit/{bank_id}", data={
+            "name": "Renamed savings",
+            "sub_tag": "Updated tag",
+            "target_amount": "900",
+            "months_to_goal": "6",
+        }, follow_redirects=False)
+        self.assertEqual(bank_edit.status_code, 303)
+        payment_edit = self.client.post(f"/mandatory/edit/{payment_id}", data={
+            "title": "Updated payment title",
+            "default_amount": "700",
+            "b_mode": "shared",
+        }, follow_redirects=False)
+        self.assertEqual(payment_edit.status_code, 303)
+
+        reopened = self.client.post("/budget/reopen_period", follow_redirects=False)
+        self.assertIn("period_reopened=1", reopened.headers.get("location", ""))
+
+        with self.TestSessionLocal() as db:
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            payment = db.query(models.MandatoryPayment).filter_by(id=payment_id).one()
+            self.assertEqual(bank.name, "Renamed savings")
+            self.assertEqual(bank.sub_tag, "Updated tag")
+            self.assertEqual(bank.target_amount, 900)
+            self.assertEqual(bank.months_to_goal, 6)
+            self.assertEqual(payment.title, "Updated payment title")
+            self.assertEqual(payment.default_amount, 700)
+
 class FrontendContractTests(unittest.TestCase):
     def test_chat_template_handlers_are_defined(self):
         templates_dir = Path("templates")
