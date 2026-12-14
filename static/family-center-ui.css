@@ -220,3 +220,94 @@ textarea { min-height: 88px; }
   .fc-section-description { font-size: 12px; }
   .section > .card { border-radius: 17px; }
 }
+
+/* Focused refinements for the most-used family workflows */
+#budget > .hero-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,.16);
+  box-shadow: 0 14px 32px rgba(30,64,175,.14);
+}
+#budget > .hero-card > .row { align-items: center; }
+#budget > .grid-2 > button {
+  min-height: 52px;
+  font-size: 15px;
+  font-weight: 800;
+  box-shadow: 0 5px 14px rgba(15,23,42,.08);
+}
+#budget .card details > summary,
+#tasks .card details > summary,
+#shopping .card details > summary {
+  min-height: 34px;
+}
+#shopping .shop-check-row {
+  gap: 9px;
+  border-radius: 12px;
+  transition: background .16s ease;
+}
+#shopping .shop-check-row:hover {
+  background: color-mix(in srgb, var(--primary) 5%, transparent);
+}
+#shopping .shop-check-row.row-checked {
+  background: rgba(22,163,74,.12) !important;
+}
+#shopping .shop-check-row > div[onclick] {
+  overflow-wrap: anywhere;
+}
+#shopping .shop-check-row form { flex: 0 0 auto; }
+#shopping .progress-bg {
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(148,163,184,.22);
+}
+#shopping .progress-fill { border-radius: inherit; }
+#tasks .task-batch-cb { accent-color: var(--primary); }
+#tasks .row:has(> .task-batch-cb) {
+  gap: 10px;
+  padding: 9px 7px !important;
+  border-radius: 11px;
+  transition: background .16s ease;
+}
+#tasks .row:has(> .task-batch-cb):hover {
+  background: color-mix(in srgb, var(--primary) 5%, transparent);
+}
+#tasks .row.row-checked {
+  background: rgba(22,163,74,.12) !important;
+}
+#settings .switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 12px;
+  margin: 8px 0;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--primary) 3%, var(--card));
+}
+#settings .switch-row input { flex: 0 0 auto; }
+#settings .card > h3 {
+  margin-top: 0;
+  margin-bottom: 14px;
+}
+#settings form > label {
+  line-height: 1.4;
+}
+#settings form button[type="submit"] {
+  margin-top: 8px;
+}
+@media (min-width: 900px) {
+  #budget > .hero-card { padding: 26px; }
+  #shopping .shop-check-row { padding: 11px 9px !important; }
+  #tasks .row:has(> .task-batch-cb) { padding: 11px 9px !important; }
+}
+@media (max-width: 520px) {
+  #budget > .hero-card { padding: 16px; }
+  #budget > .hero-card > .row { flex-wrap: wrap; }
+  #budget > .grid-2 > button { min-height: 48px; font-size: 13px; }
+  #shopping .shop-check-row { gap: 6px; }
+  #shopping .shop-check-row > div[onclick] { min-width: 0; }
+  #shopping .shop-check-row button,
+  #shopping .shop-check-row form button { min-width: 34px; }
+  #settings .switch-row { align-items: flex-start; }
+}
