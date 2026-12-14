@@ -65,9 +65,28 @@
     </section>
 
 
+    <section class="card" id="english-vocabulary-units" style="margin-top:14px;border:2px solid #0f766e;">
+      <h3>🧩 Этап 3.1. Тематические уроки словаря A1</h3>
+      <p style="font-size:13px;color:var(--muted);">Изучаем слова последовательно: карточки с аудио и русской подсказкой, затем короткий тест. Для перехода к грамматике нужно пройти все 11 тем.</p>
+      <div id="english-units-progress" style="font-size:13px;font-weight:700;">Темы пройдены: 0 из 11</div>
+      <div style="height:7px;background:var(--border);border-radius:8px;margin:7px 0 12px;overflow:hidden;"><div id="english-units-bar" style="height:100%;width:0;background:#0f766e;"></div></div>
+      <p id="english-units-lock" style="font-size:12px;color:var(--muted);">Сначала заверши 5 уроков этапа «Звуки и чтение».</p>
+      <div id="english-units-list" style="display:grid;gap:7px;"></div>
+      <div id="english-units-stage" style="display:none;margin-top:12px;border:1px solid var(--border);border-radius:12px;padding:13px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b id="english-units-title">Тема</b><button type="button" class="secondary small" id="english-units-close">Закрыть</button></div>
+        <div id="english-units-status" style="font-size:12px;color:var(--muted);margin-top:10px;"></div>
+        <div id="english-units-word" style="font-size:28px;font-weight:800;text-align:center;margin:14px 0 4px;"></div>
+        <div id="english-units-hint" style="font-size:13px;color:var(--muted);text-align:center;"></div>
+        <div style="display:flex;justify-content:center;margin:10px 0;"><button type="button" class="secondary small" id="english-units-audio">🔊 Слушать</button></div>
+        <div id="english-units-translation" style="display:none;text-align:center;font-size:19px;font-weight:700;margin:10px 0;"></div>
+        <div id="english-units-actions" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"></div>
+      </div>
+    </section>
+
     <section class="card" id="english-grammar-a1" style="margin-top:14px;border:2px solid #7c3aed;">
       <h3>✍️ Этап 4. Грамматика A1</h3>
       <p style="font-size:13px;color:var(--muted);">От простых местоимений до первых вопросов. В каждом уроке — понятное правило, примеры с переводом, озвучивание и короткий тест.</p>
+      <p id="grammar-lock-note" style="font-size:12px;color:var(--muted);">Сначала пройди все 11 тематических уроков словаря A1.</p>
       <div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;"><b id="grammar-progress">Прогресс: 0 из 8 уроков</b><b id="grammar-percent">0%</b></div>
       <div style="height:7px;background:var(--border);border-radius:8px;margin:7px 0 12px;overflow:hidden;"><div id="grammar-bar" style="height:100%;width:0;background:#7c3aed;"></div></div>
       <div id="grammar-list" style="display:grid;gap:8px;"></div>
