@@ -22,6 +22,9 @@
         #today details.today-quick summary { cursor:pointer; font-size:13px; font-weight:700; }
         #today details.today-quick .today-quick-content { padding-top:10px; }
         #today .today-empty { color:var(--muted); font-size:13px; padding:7px 0; }
+        #today .today-progress { margin: 0 0 10px; padding: 11px 12px; border-radius: 13px; background: rgba(148,163,184,.10); }
+        #today .today-progress-track { height: 8px; overflow: hidden; border-radius: 99px; background: rgba(148,163,184,.22); }
+        #today .today-progress-track span { display:block; height:100%; border-radius:inherit; background:var(--primary); transition:width .2s ease; }
         @media (max-width:360px) { #today .today-title {font-size:22px;} #today .today-stat-value {font-size:17px;} }
     </style>
 
@@ -57,6 +60,7 @@
     </section>
 
     {% set active_today_tasks = today_tasks | selectattr('is_done', 'equalto', False) | list %}
+    {% set completed_today_tasks = today_tasks | selectattr('is_done', 'equalto', True) | list %}
     {% set has_events = upcoming_visits_today or active_treatments or (bdays | selectattr('days_left', 'le', 7) | list) %}
     <section class="card">
         <div class="today-section-head">
@@ -117,6 +121,17 @@
             <button type="button" class="secondary today-link" onclick="showTab('tasks', document.getElementById('nav-tasks'))">Все дела →</button>
             {% endif %}
         </div>
+        {% if today_tasks %}
+        <div class="today-progress" aria-label="Прогресс задач за сегодня">
+            <div class="row" style="justify-content:space-between;gap:8px;margin-bottom:7px;">
+                <span class="today-muted">Выполнено сегодня</span>
+                <strong style="font-size:12px;">{{ completed_today_tasks | length }} из {{ today_tasks | length }}</strong>
+            </div>
+            <div class="today-progress-track" role="progressbar" aria-label="Выполнение задач" aria-valuemin="0" aria-valuemax="{{ today_tasks | length }}" aria-valuenow="{{ completed_today_tasks | length }}">
+                <span style="width:{{ (completed_today_tasks | length / today_tasks | length * 100) | round(0) }}%;"></span>
+            </div>
+        </div>
+        {% endif %}
         {% if not active_today_tasks %}
         <div class="today-empty">На сегодня невыполненных задач нет. Можно выдохнуть! 🌿</div>
         {% else %}
