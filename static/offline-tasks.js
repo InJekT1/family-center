@@ -58,22 +58,16 @@
     async function saveSnapshot(snapshot) {
         if (!snapshot || !snapshot.user_id || !snapshot.family_id || !Array.isArray(snapshot.tasks)) return;
         const nextIdentity = { user_id: snapshot.user_id, family_id: snapshot.family_id };
-        const oldSnapshots = await tx(SNAPSHOTS, 'readonly', store => store.getAll());
-        const staleKeys = (oldSnapshots || []).filter(item =>
-            item.user_id !== nextIdentity.user_id || item.family_id !== nextIdentity.family_id
-        ).map(item => item.key);
-        if (staleKeys.length) {
-            await tx(SNAPSHOTS, 'readwrite', store => staleKeys.forEach(key => store.delete(key)));
-        }
-        // Keep other accounts' pending operations isolated in IndexedDB.
-        // They are never synced unless their matching account is active again.
+        // Preserve snapshots and queued work belonging to other accounts.
+        const existing = await tx(SNAPSHOTS, 'readonly', store => store.get(snapshotKey(nextIdentity.user_id, nextIdentity.family_id)));
         identity = nextIdentity;
         await tx(SNAPSHOTS, 'readwrite', store => store.put({
             key: snapshotKey(identity.user_id, identity.family_id),
             user_id: identity.user_id, family_id: identity.family_id,
-            generated_at: snapshot.generated_at || new Date().toISOString(),
+            generated_at: snapshot.generated_at || existing?.generated_at || new Date().toISOString(),
             tasks: snapshot.tasks,
-            calendar_reminders: Array.isArray(snapshot.calendar_reminders) ? snapshot.calendar_reminders : []
+            calendar_reminders: Array.isArray(snapshot.calendar_reminders) ? snapshot.calendar_reminders : [],
+            budget: existing?.budget || null
         }));
     }
     async function refreshSnapshot() {
@@ -89,6 +83,27 @@
         const snapshot = await response.json();
         await saveSnapshot(snapshot);
         return snapshot;
+    }
+    async function refreshBudgetSnapshot() {
+        const response = await fetch('/api/offline/budget', {
+            credentials: 'same-origin', cache: 'no-store',
+            headers: { 'Accept': 'application/json' }
+        });
+        if (!response.ok) throw new Error(response.status === 403 ? 'Нет доступа к семейному бюджету.' : 'Не удалось обновить сохранённый бюджет.');
+        const budget = await response.json();
+        if (!identity || budget.user_id !== identity.user_id || budget.family_id !== identity.family_id) {
+            throw new Error('Снимок бюджета относится к другому аккаунту.');
+        }
+        const saved = await tx(SNAPSHOTS, 'readonly', store => store.get(snapshotKey(identity.user_id, identity.family_id)));
+        if (!saved) throw new Error('Сначала сохраните офлайн-данные приложения.');
+        saved.budget = budget;
+        saved.budget_saved_at = new Date().toISOString();
+        await tx(SNAPSHOTS, 'readwrite', store => store.put(saved));
+        return budget;
+    }
+    async function currentBudgetSnapshot() {
+        const saved = await currentSnapshot();
+        return saved && saved.budget ? saved.budget : null;
     }
     function makeId() {
         if (window.crypto && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
@@ -111,6 +126,102 @@
         task.completed_at = desired ? operation.created_at : null;
         await saveSnapshot(snap);
         return operation;
+    }
+    async function enqueueBudgetTransaction(payload) {
+        const snap = await currentSnapshot();
+        if (!snap || !snap.budget) throw new Error('Нет сохранённого бюджета. Откройте раздел с интернетом и повторите попытку.');
+        const validCategory = snap.budget.categories.some(item => item.type === payload.type && item.name === payload.category);
+        if (!validCategory) throw new Error('Категория отсутствует в сохранённом бюджете. Подключитесь к интернету и обновите категории.');
+        const operation = {
+            action_id: makeId(), kind: 'budget_transaction',
+            user_id: snap.user_id, family_id: snap.family_id,
+            operation_key: makeId(), payload: payload,
+            created_at: new Date().toISOString(), status: 'pending'
+        };
+        await tx(QUEUE, 'readwrite', store => store.put(operation));
+        const budget = snap.budget;
+        budget.transactions.unshift({
+            id: 'local-' + operation.action_id, user_id: snap.user_id,
+            author_name: 'Вы (на устройстве)', type: payload.type,
+            category: payload.category, comment: payload.comment || '',
+            amount: Number(payload.amount), is_personal: !!payload.is_personal,
+            created_at: operation.created_at, pending: true
+        });
+        budget.totals[payload.type] = Number(budget.totals[payload.type] || 0) + Number(payload.amount);
+        budget.totals.balance = Number(budget.totals.income || 0) - Number(budget.totals.expense || 0);
+        await tx(SNAPSHOTS, 'readwrite', store => store.put(snap));
+        renderBudgetSnapshot(budget);
+        return operation;
+    }
+    function renderBudgetSnapshot(budget) {
+        const list = document.getElementById('offline-budget-transactions');
+        if (list) {
+            list.replaceChildren();
+            const heading = document.createElement('p');
+            heading.className = 'offline-budget-note';
+            heading.textContent = 'Сохранённый бюджет · ' + (budget.period_label || 'текущий период');
+            list.appendChild(heading);
+            for (const item of budget.transactions || []) {
+                const row = document.createElement('div');
+                row.className = 'row';
+                row.style.cssText = 'padding:8px 0;border-bottom:1px solid var(--border);gap:8px;';
+                const details = document.createElement('div');
+                details.style.flex = '1';
+                const title = document.createElement('strong');
+                title.textContent = item.category || 'Операция';
+                const meta = document.createElement('small');
+                meta.textContent = (item.author_name || 'Участник') + (item.comment ? ' · ' + item.comment : '') + (item.pending ? ' · ожидает отправки' : '');
+                details.append(title, document.createElement('br'), meta);
+                const amount = document.createElement('b');
+                amount.textContent = (item.type === 'income' ? '+' : '−') + Number(item.amount || 0).toLocaleString('ru-RU') + ' ₽';
+                row.append(details, amount);
+                list.appendChild(row);
+            }
+        }
+        const totals = budget.totals || {};
+        const income = document.getElementById('offline-budget-income');
+        const expense = document.getElementById('offline-budget-expense');
+        const balance = document.getElementById('offline-budget-balance');
+        if (income) income.textContent = '+' + Number(totals.income || 0).toLocaleString('ru-RU') + ' ₽';
+        if (expense) expense.textContent = '−' + Number(totals.expense || 0).toLocaleString('ru-RU') + ' ₽';
+        if (balance) balance.textContent = Number(totals.balance || 0).toLocaleString('ru-RU') + ' ₽';
+    }
+    async function handleBudgetSubmit(event) {
+        const form = event.target.closest('form[action="/transaction/add"]');
+        if (!form) return;
+        const data = new FormData(form);
+        if (String(data.get('target_period') || '').trim()) {
+            if (!navigator.onLine) {
+                event.preventDefault();
+                setStatus('Архивные периоды пока нельзя изменять без интернета.');
+            }
+            return;
+        }
+        const payload = {
+            type: String(data.get('t_type') || ''),
+            category: String(data.get('category') || '').trim(),
+            amount: Number(data.get('amount')),
+            comment: String(data.get('comment') || '').trim(),
+            is_personal: data.get('is_personal') === 'on'
+        };
+        if (!['income', 'expense'].includes(payload.type) || !payload.category ||
+            !Number.isFinite(payload.amount) || payload.amount <= 0 || payload.comment.length > 500) return;
+        event.preventDefault();
+        const button = form.querySelector('button[type="submit"]');
+        if (button) button.disabled = true;
+        try {
+            await enqueueBudgetTransaction(payload);
+            form.reset();
+            const categoryInput = form.querySelector('[name="category"]');
+            if (categoryInput) categoryInput.value = '';
+            const sheet = form.closest('.modal-backdrop');
+            if (sheet && typeof window.closeSheet === 'function') window.closeSheet(sheet.id);
+            setStatus(navigator.onLine ? 'Финансовая операция сохранена. Отправляю на сервер…' : 'Нет интернета. Финансовая операция сохранена на устройстве.');
+            if (navigator.onLine) syncQueue();
+        } catch (error) {
+            setStatus(error.message || 'Не удалось сохранить операцию локально.');
+            if (navigator.onLine && !await currentBudgetSnapshot()) form.submit();
+        } finally { if (button) button.disabled = false; }
     }
     async function pendingOperations() {
         return tx(QUEUE, 'readonly', store => store.getAll());
@@ -153,6 +264,23 @@
             for (const operation of operations) {
                 if (!identity || operation.user_id !== identity.user_id || operation.family_id !== identity.family_id) continue;
                 if (operation.status === 'blocked') continue;
+                if (operation.kind === 'budget_transaction') {
+                    const response = await fetch('/api/offline/budget/transaction', {
+                        method: 'POST', credentials: 'same-origin', cache: 'no-store',
+                        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                        body: JSON.stringify({ ...operation.payload, operation_key: operation.operation_key })
+                    });
+                    if (response.status === 401) throw new Error('Сеанс завершён. Финансовая операция сохранена на устройстве.');
+                    if (response.status === 409 || response.status === 403 || response.status === 422) {
+                        operation.status = 'blocked';
+                        operation.error_status = response.status;
+                        await tx(QUEUE, 'readwrite', store => store.put(operation));
+                        continue;
+                    }
+                    if (!response.ok) throw new Error('Не удалось синхронизировать финансовую операцию.');
+                    await tx(QUEUE, 'readwrite', store => store.delete(operation.action_id));
+                    continue;
+                }
                 const response = await fetch('/api/offline/task-state', {
                     method: 'POST', credentials: 'same-origin', cache: 'no-store',
                     headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
@@ -174,6 +302,7 @@
             }
             if (navigator.onLine) {
                 await refreshSnapshot();
+                try { renderBudgetSnapshot(await refreshBudgetSnapshot()); } catch (_) { /* Keep last saved budget. */ }
                 await updateQueueStatus();
             }
         } catch (error) {
@@ -237,8 +366,10 @@
     }
     async function initMainPage() {
         try {
-            if (navigator.onLine) await refreshSnapshot();
-            else {
+            if (navigator.onLine) {
+                await refreshSnapshot();
+                try { renderBudgetSnapshot(await refreshBudgetSnapshot()); } catch (_) { /* Budget may not be enabled. */ }
+            } else {
                 const saved = await currentSnapshot();
                 if (saved) identity = { user_id: saved.user_id, family_id: saved.family_id };
             }
@@ -347,7 +478,8 @@
             }
             return;
         }
-        handleTaskSubmit(event);
+        await handleBudgetSubmit(event);
+        if (!event.defaultPrevented) await handleTaskSubmit(event);
     }, true);
     window.addEventListener('online', () => syncQueue());
     window.addEventListener('pageshow', () => { if (navigator.onLine) syncQueue(); });
@@ -361,6 +493,9 @@
         status.className = 'offline-sync-status';
         const host = document.querySelector('#today .card');
         if (host) host.appendChild(status);
+        const pageUser = document.body.dataset.userId;
+        const pageFamily = document.body.dataset.familyId;
+        if (pageUser && pageFamily) identity = { user_id: Number(pageUser), family_id: Number(pageFamily) };
         initMainPage();
     }
 })();
