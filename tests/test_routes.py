@@ -673,6 +673,32 @@ class RouteAuthorizationTests(unittest.TestCase):
             bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
             self.assertEqual(bank.current_amount, 100)
 
+    def test_car_fuel_duplicate_submission_is_recorded_once(self):
+        with self.TestSessionLocal() as db:
+            db.add(models.CarProfile(
+                family_id=self.family_a_id, current_mileage=10000,
+                fuel_spent_month=0, maintenance_fund=1000,
+            ))
+            db.commit()
+
+        payload = {
+            "price_per_liter": "60", "amount": "600", "new_mileage": "10100",
+            "operation_key": "fuel-fill-up-once",
+        }
+        first = self.client.post("/car/fuel", data=payload, follow_redirects=False)
+        second = self.client.post("/car/fuel", data=payload, follow_redirects=False)
+        self.assertEqual(first.status_code, 303)
+        self.assertEqual(second.status_code, 303)
+        with self.TestSessionLocal() as db:
+            car = db.query(models.CarProfile).filter_by(family_id=self.family_a_id).one()
+            logs = db.query(models.CarLog).filter_by(
+                family_id=self.family_a_id, log_type="fuel"
+            ).all()
+            self.assertEqual(car.fuel_spent_month, 600)
+            self.assertEqual(car.maintenance_fund, 400)
+            self.assertEqual(len(logs), 1)
+            self.assertEqual(logs[0].amount, 600)
+
     def test_treatment_rejects_non_positive_interval(self):
         response = self.client.post(
             "/health/treatment/add",
