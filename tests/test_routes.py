@@ -992,6 +992,63 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(db.query(models.PiggyBank).filter_by(id=private_id).one().current_amount, 75)
             self.assertEqual(db.query(models.Transaction).filter_by(family_id=self.family_a_id).count(), 2)
 
+    def test_shared_fund_remainder_cannot_be_transferred_into_private_bank(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.food_fund_budget = 500
+            family.food_fund_spent = 100
+            private_bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Private goal", current_amount=20, is_shared=False, is_main=True,
+            )
+            db.add(private_bank)
+            db.commit()
+            bank_id = private_bank.id
+
+        response = self.client.post(
+            "/shopping/fund/transfer_rem",
+            data={"fund_type": "food", "target_bank_id": str(bank_id), "operation_key": "private-fund-target"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            self.assertEqual(family.food_fund_budget, 500)
+            self.assertEqual(family.food_fund_spent, 100)
+            self.assertEqual(bank.current_amount, 20)
+            self.assertEqual(db.query(models.PiggyBankOperation).count(), 0)
+
+    def test_period_close_rejects_private_bank_as_shared_fund_destination(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            family.food_fund_budget = 500
+            family.food_fund_spent = 100
+            private_bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Private goal", current_amount=20, is_shared=False,
+            )
+            db.add(private_bank)
+            db.commit()
+            bank_id = private_bank.id
+
+        response = self.client.post(
+            "/budget/close_month_distribute",
+            data={"target_food": f"bank_{bank_id}"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("close_error=invalid_target", response.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            self.assertEqual(family.current_period, "10.12.2026 – 09.01.2027")
+            self.assertEqual(family.food_fund_budget, 500)
+            self.assertEqual(family.food_fund_spent, 100)
+            self.assertEqual(bank.current_amount, 20)
+            self.assertEqual(db.query(models.PeriodCloseSnapshot).filter_by(is_active=True).count(), 0)
+
     def test_piggy_withdrawal_rejects_amount_above_current_balance(self):
         with self.TestSessionLocal() as db:
             bank = models.PiggyBank(
