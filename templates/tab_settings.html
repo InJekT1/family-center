@@ -69,7 +69,7 @@
             <div style="margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:12px;position:relative;">
                 <label for="weather-city-input" style="display:block;font-size:12px;font-weight:600;">🌤 Город для погоды</label>
                 <input id="weather-city-input" type="text" name="weather_city" value="{{ user.weather_city or '' }}" maxlength="100" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="weather-city-options" placeholder="Начните вводить город" style="margin-top:5px;">
-                <div id="weather-city-options" role="listbox" aria-label="Варианты населённых пунктов" style="display:none;position:absolute;z-index:30;top:calc(100% - 35px);left:10px;right:10px;max-height:220px;overflow-y:auto;background:var(--card);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.14);"></div>
+                <div id="weather-city-options" role="listbox" aria-label="Варианты населённых пунктов" style="display:none;position:absolute;z-index:30;top:68px;left:10px;right:10px;max-height:220px;overflow-y:auto;background:var(--card);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.14);"></div>
                 <div id="weather-city-hint" aria-live="polite" style="font-size:11px;color:var(--muted);margin-top:5px;">Начните вводить название — появятся варианты с регионом и страной. Выберите нужный населённый пункт из списка.</div>
                 <div style="font-size:10px;color:var(--muted);margin-top:3px;">Поиск населённых пунктов: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</div>
             </div>
