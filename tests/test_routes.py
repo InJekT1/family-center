@@ -1360,10 +1360,11 @@ class RouteAuthorizationTests(unittest.TestCase):
 
     def test_recipe_ingredient_parser_supports_semicolons_and_deduplicates(self):
         with self.TestSessionLocal() as db:
+            self.user_a.show_recipes = True
             recipe = models.Recipe(
                 family_id=self.family_a_id, owner_id=self.user_a_id,
                 category="Вторые блюда", title="Semicolon recipe",
-                ingredients="Рис; Вода\\n Соль, рис ", instructions="", is_shared=True,
+                ingredients="Рис; Вода\n Соль, рис ", instructions="", is_shared=True,
             )
             db.add(recipe)
             db.flush()
