@@ -2349,6 +2349,46 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(txs[0].amount, 100)
             self.assertEqual(len(logs), 1)
 
+    def test_piggy_bank_with_balance_cannot_be_deleted(self):
+        with self.TestSessionLocal() as db:
+            bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Emergency reserve", current_amount=1250,
+                is_shared=True,
+            )
+            db.add(bank)
+            db.commit()
+            bank_id = bank.id
+
+        response = self.client.post(
+            f"/piggy/delete/{bank_id}", follow_redirects=False
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("piggy_error=nonzero_balance", response.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            self.assertEqual(bank.current_amount, 1250)
+
+    def test_empty_piggy_bank_can_be_deleted(self):
+        with self.TestSessionLocal() as db:
+            bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Empty goal", current_amount=0,
+                is_shared=True,
+            )
+            db.add(bank)
+            db.commit()
+            bank_id = bank.id
+
+        response = self.client.post(
+            f"/piggy/delete/{bank_id}", follow_redirects=False
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertIsNone(
+                db.query(models.PiggyBank).filter_by(id=bank_id).one_or_none()
+            )
+
     def test_manual_piggy_adjustment_ignores_duplicate_submission_key(self):
         with self.TestSessionLocal() as db:
             bank = models.PiggyBank(
