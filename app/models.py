@@ -107,6 +107,7 @@ class Transaction(Base):
     amount = Column(Float)
     is_personal = Column(Boolean, default=False)
     is_salary_contribution = Column(Boolean, default=False)
+    mandatory_payment_id = Column(Integer, nullable=True, index=True)
     period_label = Column(String, default="")
     is_archived = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.now)
