@@ -203,7 +203,7 @@ class RouteAuthorizationTests(unittest.TestCase):
                     },
                 }]}}, {"Expires": "Wed, 31 Dec 2099 23:59:59 GMT", "Last-Modified": "Tue, 01 Dec 2026 10:00:00 GMT"})
 
-        main_module._WEATHER_CACHE.pop("mytishchi, russia", None)
+        main_module._WEATHER_CACHE.pop("mytishchi, russia|UTC", None)
         with self.TestSessionLocal() as db:
             user = db.query(models.User).filter_by(id=self.user_a_id).one()
             user.weather_city = "Mytishchi, Russia"
@@ -222,7 +222,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         fake_client = FakeClient.instances[-1]
         self.assertIn("api.met.no/weatherapi/locationforecast/2.0/compact", fake_client.calls[1][0])
         self.assertIn("FamilyCenter/1.0", client_factory.call_args.kwargs["headers"]["User-Agent"])
-        main_module._WEATHER_CACHE.pop("mytishchi, russia", None)
+        main_module._WEATHER_CACHE.pop("mytishchi, russia|UTC", None)
 
     def test_weather_location_requires_region_for_ambiguous_city(self):
         places = [
