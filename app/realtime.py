@@ -175,6 +175,7 @@ def run_auto_migrations(target_engine=engine, create_backup=True):
         "ALTER TABLE transactions ADD COLUMN is_salary_contribution BOOLEAN DEFAULT 0",
         "ALTER TABLE quick_status_buttons ADD COLUMN is_active BOOLEAN DEFAULT 1",
         "ALTER TABLE shopping_items ADD COLUMN weight VARCHAR DEFAULT ''",
+        "ALTER TABLE shopping_items ADD COLUMN price_weight VARCHAR DEFAULT ''",
         "ALTER TABLE tasks ADD COLUMN due_date VARCHAR DEFAULT ''",
 
     ]
