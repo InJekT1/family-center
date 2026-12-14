@@ -117,6 +117,12 @@ padding: 12px;
                     </button>
                 </div>
                 <div class="grid-2" style="gap: 10px">
+                    {% if user.show_budget %}<button type="button" class="secondary"
+                        style="height: 54px; flex-direction: column; gap: 2px" onclick="
+                        closeSheet('sheet-more-menu');
+                        showTab('budget', null);
+                        ">
+                        <span>💰</span><span style="font-size: 12px">Семейный бюджет</span></button>{% endif %}
                     {% if user.show_health %}<button type="button" class="secondary"
                         style="height: 54px; flex-direction: column; gap: 2px" onclick="
                     closeSheet('sheet-more-menu');
