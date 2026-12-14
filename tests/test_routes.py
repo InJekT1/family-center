@@ -3120,6 +3120,26 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn("Shared task", titles)
         self.assertNotIn("Private task", titles)
 
+    def test_offline_snapshot_includes_only_visible_calendar_reminders(self):
+        with self.TestSessionLocal() as db:
+            shared = models.CalendarReminder(
+                family_id=self.family_a_id, owner_id=self.user_b_id,
+                title="Общее напоминание", remind_at="2026-12-20T09:00",
+                repeat_interval="weekly", is_shared=True,
+            )
+            private = models.CalendarReminder(
+                family_id=self.family_a_id, owner_id=self.user_b_id,
+                title="Чужое личное напоминание", remind_at="2026-12-21T09:00",
+                repeat_interval="once", is_shared=False,
+            )
+            db.add_all([shared, private])
+            db.commit()
+        response = self.client.get("/api/offline/tasks")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers.get("cache-control"), "no-store, private")
+        titles = [item["title"] for item in response.json()["calendar_reminders"]]
+        self.assertEqual(titles, ["Общее напоминание"])
+
     def test_offline_task_state_is_idempotent_and_authorized(self):
         import uuid
         with self.TestSessionLocal() as db:
