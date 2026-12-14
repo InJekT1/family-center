@@ -3651,6 +3651,38 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertFalse(txs[0].is_archived)
             self.assertTrue(active_close.is_active)
 
+    def test_manual_period_close_waits_for_income_confirmation_or_no_income(self):
+        period = "10.12.2026 – 09.01.2027"
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = period
+            family.food_fund_budget = 500
+            family.food_fund_spent = 100
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.salary_day = 10
+            db.commit()
+
+        payload = {"target_food": "keep_next"}
+        blocked = self.client.post("/budget/close_month_distribute", data=payload, follow_redirects=False)
+        self.assertEqual(blocked.status_code, 303)
+        self.assertIn("close_error=income_pending", blocked.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            self.assertEqual(family.current_period, period)
+            self.assertEqual(family.food_fund_budget, 500)
+            self.assertEqual(db.query(models.PeriodCloseSnapshot).filter_by(family_id=self.family_a_id).count(), 0)
+
+        confirmed = self.client.post(
+            "/budget/income/confirm", data={"confirmation": "no_income"}, follow_redirects=False
+        )
+        self.assertEqual(confirmed.status_code, 303)
+        closed = self.client.post("/budget/close_month_distribute", data=payload, follow_redirects=False)
+        self.assertEqual(closed.status_code, 303)
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            self.assertEqual(family.current_period, "10.01.2027 – 09.02.2027")
+            self.assertEqual(family.food_fund_budget, 400)
+
     def test_repeated_period_close_does_not_distribute_funds_twice(self):
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
