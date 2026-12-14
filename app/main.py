@@ -1515,7 +1515,12 @@ async def adjust_piggy(bank_id: int, request: Request, action: str = Form(...), 
     if not user:
         return RedirectResponse(url="/", status_code=303)
     bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bank_id, models.PiggyBank.family_id == user.family_id).first()
-    if bank and can_user_see(bank, user.id) and action in ("add", "sub") and math.isfinite(amount) and amount > 0:
+    if (
+        bank and can_user_see(bank, user.id)
+        and action in ("add", "sub")
+        and math.isfinite(amount) and amount > 0
+        and (action != "sub" or amount <= bank.current_amount + 0.005)
+    ):
         if not _claim_budget_operation(
             db, user.family_id, user.id,
             f"{operation_key}-{bank_id}-{action}" if operation_key else "",
@@ -2429,7 +2434,12 @@ async def add_car_maintenance(request: Request, action_type: str = Form(...), ti
         return RedirectResponse(url="/", status_code=303)
     car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
     allowed_actions = {"deposit", "parts", "oil_change"}
-    if user and car and action_type in allowed_actions and math.isfinite(amount) and amount >= 0 and new_mileage >= 0 and title.strip():
+    if (
+        user and car and action_type in allowed_actions
+        and math.isfinite(amount) and amount > 0
+        and (action_type == "deposit" or amount <= car.maintenance_fund + 0.005)
+        and new_mileage >= 0 and title.strip()
+    ):
         if not _claim_budget_operation(
             db, user.family_id, user.id,
             f"{operation_key}-{action_type}" if operation_key else "",
