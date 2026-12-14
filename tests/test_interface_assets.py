@@ -243,7 +243,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("renderBudgetSnapshot", client)
         self.assertIn("operation.kind === 'budget_transaction'", client)
         self.assertIn("data-family-id", (root / "templates" / "index.html").read_text(encoding="utf-8"))
-        self.assertIn("offline-budget-transactions", (root / "templates" / "tab_budget.html").read_text(encoding="utf-8"))
+        self.assertIn("offline-budget-cache-view", (root / "templates" / "tab_budget.html").read_text(encoding="utf-8"))
         self.assertIn("calendar_reminders", client)
         self.assertIn("status === 'blocked'", client)
         self.assertIn("offline-clear-conflicts", client)
