@@ -3375,9 +3375,25 @@ def add_car_fuel(
             db, user.family_id, user.id, operation_key, "car_fuel"
         ):
             return RedirectResponse(url="/?tab=auto", status_code=303)
+
+        # Apply the reserve deduction and monthly spend in one conditional UPDATE.
+        # If another family member has already used the balance, this update
+        # affects zero rows instead of allowing two requests to spend the same reserve.
+        changed = db.query(models.CarProfile).filter(
+            models.CarProfile.id == car.id,
+            models.CarProfile.maintenance_fund >= amount,
+        ).update({
+            models.CarProfile.maintenance_fund: models.CarProfile.maintenance_fund - amount,
+            models.CarProfile.fuel_spent_month: models.CarProfile.fuel_spent_month + amount,
+        }, synchronize_session=False)
+        if changed != 1:
+            db.rollback()
+            return RedirectResponse(
+                url="/?tab=auto&fuel_error=insufficient_auto_fund",
+                status_code=303,
+            )
+        db.refresh(car)
         liters = round(amount / price_per_liter, 2)
-        car.fuel_spent_month += amount
-        car.maintenance_fund = max(car.maintenance_fund - amount, 0.0)
         if new_mileage > car.current_mileage:
             car.current_mileage = new_mileage
             car.last_mileage_check = realtime.now_msk()
