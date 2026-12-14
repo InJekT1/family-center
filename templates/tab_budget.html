@@ -307,7 +307,7 @@
                     </div>
                     <details style="margin: 0; position: relative;">
                         <summary class="secondary small" style="cursor: pointer; list-style: none; padding: 0 8px; height: 28px; display: flex; align-items: center;">✎</summary>
-                        <form action="/transaction/edit/{{ t.id }}" method="post" style="position: absolute; z-index: 5; right: 0; top: 32px; width: min(280px, 78vw); padding: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.14);">
+                        <form action="/transaction/edit/{{ t.id }}" method="post" class="transaction-edit-form" style="position: absolute; z-index: 5; right: 0; top: 32px; width: min(280px, 78vw); padding: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.14);">
                             <input type="hidden" name="operation_key" value="{{ budget_operation_token }}-transaction-edit-{{ t.id }}">
                             <input type="hidden" name="b_mode" value="{{ b_mode }}">
                             <input type="hidden" name="edit_period" value="{{ active_period_label if is_editing_archive else '' }}">
