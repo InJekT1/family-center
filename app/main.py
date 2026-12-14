@@ -3422,6 +3422,39 @@ def set_mealplan_cell(request: Request, day_index: int = Form(...), meal_type: s
     db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
+@app.post("/mealplan/clear")
+def clear_mealplan_cell(request: Request, day_index: int = Form(...), meal_type: str = Form(...), db: Session = Depends(database.get_db)):
+    user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    if day_index not in range(7) or meal_type not in ("breakfast", "lunch", "dinner"):
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
+    row = db.query(models.WeeklyMealPlan).filter(
+        models.WeeklyMealPlan.family_id == user.family_id,
+        models.WeeklyMealPlan.day_index == day_index,
+        models.WeeklyMealPlan.meal_type == meal_type,
+    ).first()
+    if row:
+        db.delete(row)
+        db.commit()
+    return RedirectResponse(url="/?tab=shopping", status_code=303)
+
+
+@app.post("/mealplan/date/delete/{plan_id}")
+def delete_dated_mealplan(plan_id: int, request: Request, db: Session = Depends(database.get_db)):
+    user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    row = db.query(models.DatedMealPlan).filter(
+        models.DatedMealPlan.id == plan_id,
+        models.DatedMealPlan.family_id == user.family_id,
+    ).first()
+    if row:
+        db.delete(row)
+        db.commit()
+    return RedirectResponse(url="/?tab=shopping", status_code=303)
+
+
 @app.post("/mealplan/date/set")
 def set_dated_mealplan(
     request: Request,
