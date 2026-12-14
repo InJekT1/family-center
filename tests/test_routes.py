@@ -4035,6 +4035,46 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(len(txs), 1)
             self.assertEqual(txs[0].amount, 100)
 
+    def test_shopping_fund_remainder_transfer_claims_remainder_once_for_different_keys(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.food_fund_budget = 500
+            family.food_fund_spent = 100
+            bank = models.PiggyBank(
+                family_id=self.family_a_id, name="Shared savings",
+                current_amount=50, is_shared=True, is_main=True,
+            )
+            db.add(bank)
+            db.commit()
+            bank_id = bank.id
+
+        first = self.client.post(
+            "/shopping/fund/transfer_rem",
+            data={
+                "fund_type": "food", "target_bank_id": str(bank_id),
+                "operation_key": "remainder-transfer-first-request",
+            },
+            follow_redirects=False,
+        )
+        second = self.client.post(
+            "/shopping/fund/transfer_rem",
+            data={
+                "fund_type": "food", "target_bank_id": str(bank_id),
+                "operation_key": "remainder-transfer-second-request",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(first.status_code, 303)
+        self.assertEqual(second.status_code, 303)
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            self.assertEqual(family.food_fund_spent, 500)
+            self.assertEqual(bank.current_amount, 450)
+            self.assertEqual(db.query(models.PiggyBankOperation).filter_by(
+                bank_id=bank_id, operation_type="deposit"
+            ).count(), 1)
+
     def test_shopping_fund_remainder_transfer_ignores_duplicate_submission(self):
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
