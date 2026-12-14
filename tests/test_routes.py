@@ -2050,6 +2050,29 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(item.title, "Private task")
             self.assertFalse(item.is_done)
 
+    def test_task_toggle_can_return_to_home_dashboard(self):
+        with self.TestSessionLocal() as db:
+            item = models.TaskItem(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Home checklist task", is_shared=True, is_done=False,
+                due_date="",
+            )
+            db.add(item)
+            db.commit()
+            item_id = item.id
+
+        response = self.client.post(
+            f"/taskitem/toggle/{item_id}",
+            data={"return_tab": "today"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.headers.get("location"), "/?tab=today")
+        with self.TestSessionLocal() as db:
+            item = db.query(models.TaskItem).filter_by(id=item_id).one()
+            self.assertTrue(item.is_done)
+
+
     def test_splitting_private_task_list_keeps_child_tasks_private(self):
         with self.TestSessionLocal() as db:
             task_list = models.TaskList(
@@ -2615,6 +2638,30 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(response.json().get("status"), "error")
         with self.TestSessionLocal() as db:
             self.assertEqual(db.query(models.PushSubscription).count(), 0)
+
+
+    def test_treatment_dose_can_return_to_home_dashboard(self):
+        with self.TestSessionLocal() as db:
+            course = models.ActiveTreatmentCourse(
+                family_id=self.family_a_id, patient_name="Patient",
+                medicine_name="Medicine", dosage="1 tablet",
+                interval_hours=8, next_dose_at=main_module.realtime.now_msk(),
+                is_active=True,
+            )
+            db.add(course)
+            db.commit()
+            course_id = course.id
+
+        response = self.client.post(
+            f"/health/treatment/dose/{course_id}",
+            data={"return_tab": "today"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.headers.get("location"), "/?tab=today")
+        with self.TestSessionLocal() as db:
+            course = db.query(models.ActiveTreatmentCourse).filter_by(id=course_id).one()
+            self.assertGreater(course.next_dose_at, main_module.realtime.now_msk())
 
 
     def test_stopped_treatment_course_cannot_record_another_dose(self):
