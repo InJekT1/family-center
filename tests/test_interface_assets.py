@@ -218,6 +218,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertNotIn("profile-shortcut", topbar)
         self.assertIn("Профиль, Семья и Архивы", template)
         self.assertIn("showTab('settings', null)", template)
+        self.assertNotIn('<header class="ios-topbar">', template)
 
 
     def test_dashboard_weather_and_city_setting_are_present(self):
@@ -230,6 +231,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("Укажите город в настройках", today)
         self.assertIn('name="weather_city"', settings)
         self.assertIn("Мытищи, Россия", settings)
+        self.assertIn("MET Norway", today)
+        self.assertNotIn("Быстрые статусы семьи", today)
 
     def test_today_dashboard_uses_minimal_layout_and_clear_empty_states(self):
         root = Path(__file__).resolve().parents[1]
@@ -237,6 +240,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("Добро пожаловать в семейный помощник", template)
         self.assertIn("Привет, {{ user.display_name }}!", template)
         self.assertIn("today-weather", template)
+        self.assertNotIn("Быстрые статусы семьи", template)
         self.assertIn("На сегодня пока нет запланированных задач.", template)
         self.assertIn("Все задачи на сегодня выполнены.", template)
         self.assertIn("displayed_today_tasks = (active_today_tasks + completed_today_tasks)[:5]", template)
