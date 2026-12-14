@@ -3682,7 +3682,9 @@ async def topup_shopping_fund(request: Request, fund_type: str = Form("food"), a
         if deduct_budget == "on":
             db.add(models.Transaction(
                 family_id=user.family_id, user_id=user.id, author_name=user.display_name,
-                type="expense", category="Продукты", comment=f_title, amount=amount,
+                type="expense",
+                category=("Быт / Дети" if fund_type == "household" else "Продукты"),
+                comment=f_title, amount=amount,
                 period_label=family.current_period or get_current_period_label(), created_at=realtime.now_msk()
             ))
             await realtime.manager.broadcast_to_family(user.family_id, {"type": "budget_updated"})
