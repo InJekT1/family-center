@@ -120,6 +120,36 @@
     async function pendingOperations() {
         return tx(QUEUE, 'readonly', store => store.getAll());
     }
+    async function updateQueueStatus() {
+        const operations = await pendingOperations();
+        const blocked = operations.filter(item => item.status === 'blocked');
+        const waiting = operations.length - blocked.length;
+        if (blocked.length) {
+            setStatus('Требуют проверки: ' + blocked.length + '. Не отправляются повторно автоматически.' + (waiting ? ' Ожидают отправки: ' + waiting + '.' : ''));
+        } else if (waiting) {
+            setStatus('Ожидают синхронизации: ' + waiting + '.');
+        } else {
+            setStatus(navigator.onLine ? 'Задачи и изменения синхронизированы.' : 'Офлайн: изменения сохраняются на устройстве.');
+        }
+        const statusNode = document.getElementById(STATUS_ID);
+        if (!statusNode) return;
+        const oldButton = document.getElementById('offline-clear-conflicts');
+        if (oldButton) oldButton.remove();
+        if (blocked.length) {
+            const button = document.createElement('button');
+            button.id = 'offline-clear-conflicts';
+            button.type = 'button';
+            button.textContent = 'Удалить конфликтующие изменения';
+            button.addEventListener('click', async () => {
+                if (!window.confirm('Удалить локальные изменения, которые сервер отклонил? Они не будут применены.')) return;
+                for (const operation of blocked) {
+                    await tx(QUEUE, 'readwrite', store => store.delete(operation.action_id));
+                }
+                await updateQueueStatus();
+            });
+            statusNode.after(button);
+        }
+    }
     async function syncQueue() {
         if (syncRunning || !navigator.onLine) return;
         syncRunning = true;
@@ -127,6 +157,7 @@
             const operations = await pendingOperations();
             for (const operation of operations) {
                 if (!identity || operation.user_id !== identity.user_id || operation.family_id !== identity.family_id) continue;
+                if (operation.status === 'blocked') continue;
                 const response = await fetch('/api/offline/task-state', {
                     method: 'POST', credentials: 'same-origin', cache: 'no-store',
                     headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
@@ -138,7 +169,9 @@
                 });
                 if (response.status === 401) throw new Error('Сеанс завершён. Очередь сохранена на устройстве.');
                 if (response.status === 409 || response.status === 404 || response.status === 403) {
-                    setStatus('Некоторые действия требуют проверки. Они оставлены на устройстве.');
+                    operation.status = 'blocked';
+                    operation.error_status = response.status;
+                    await tx(QUEUE, 'readwrite', store => store.put(operation));
                     continue;
                 }
                 if (!response.ok) throw new Error('Синхронизация временно недоступна');
@@ -146,8 +179,7 @@
             }
             if (navigator.onLine) {
                 await refreshSnapshot();
-                const remaining = await pendingOperations();
-                setStatus(remaining.length ? 'Есть действия, ожидающие синхронизации.' : 'Задачи синхронизированы.');
+                await updateQueueStatus();
             }
         } catch (error) {
             setStatus(error.message || 'Нет связи. Изменения сохранены на устройстве.');
@@ -216,8 +248,7 @@
                 if (saved) identity = { user_id: saved.user_id, family_id: saved.family_id };
             }
             if (identity) {
-                const pending = await pendingOperations();
-                setStatus(pending.length ? 'Есть действия, ожидающие синхронизации.' : (navigator.onLine ? 'Задачи сохранены для работы без интернета.' : 'Офлайн: используются сохранённые задачи.'));
+                await updateQueueStatus();
                 if (navigator.onLine) syncQueue();
             }
         } catch (error) { setStatus(error.message); }
@@ -283,8 +314,7 @@
             label.append(checkbox, text);
             list.appendChild(label);
         }
-        const pending = await pendingOperations();
-        setStatus(pending.length ? 'Ожидает синхронизации: ' + pending.length : 'Все сохранённые задачи синхронизированы.');
+        await updateQueueStatus();
         if (navigator.onLine) syncQueue();
     }
 
