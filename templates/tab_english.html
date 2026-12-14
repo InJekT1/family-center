@@ -1,4 +1,28 @@
 <div id="english" class="section {% if active_tab == 'english' %}active{% endif %}">
+
+    <section class="card" id="english-course" style="border:2px solid #6366f1;overflow:hidden;">
+      <div style="background:linear-gradient(130deg,#312e81,#6d28d9);color:white;padding:18px;border-radius:14px;">
+        <div style="font-size:12px;opacity:.85;">ПЕРСОНАЛЬНЫЙ КУРС • 20 МИНУТ В ДЕНЬ</div>
+        <h2 style="margin:5px 0;color:white;">Английский с нуля</h2>
+        <div style="font-size:13px;opacity:.9;">Объяснение → произношение → практика → тест</div>
+        <div style="display:flex;justify-content:space-between;margin-top:15px;font-size:13px;"><b id="course-progress-label">Прогресс: 0 из 7 уроков</b><b id="course-progress-pct">0%</b></div>
+        <div style="height:8px;background:#ffffff45;border-radius:9px;margin-top:6px;overflow:hidden;"><div id="course-progress-bar" style="height:100%;width:0;background:#a7f3d0;"></div></div>
+      </div>
+      <div style="padding:14px 2px 2px;">
+        <b>Структура занятия — 20 минут</b>
+        <div class="grid-2" style="gap:7px;margin:10px 0 14px;">
+          <div class="card" style="padding:10px;">5 мин<br><small>Объяснение</small></div><div class="card" style="padding:10px;">5 мин<br><small>Слушаем и повторяем</small></div>
+          <div class="card" style="padding:10px;">5 мин<br><small>Игровая практика</small></div><div class="card" style="padding:10px;">5 мин<br><small>Тест и повторение</small></div>
+        </div>
+        <div id="course-lesson-list" style="display:grid;gap:8px;"></div>
+        <div id="course-stage" style="display:none;margin-top:14px;border:1px solid var(--border);border-radius:14px;padding:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b id="course-stage-title">Урок</b><button type="button" class="secondary small" onclick="closeEnglishLesson()">Закрыть</button></div>
+          <div id="course-stage-content" style="margin-top:12px;"></div><div id="course-stage-actions" style="margin-top:12px;"></div>
+        </div>
+        <p style="font-size:11px;color:var(--muted);margin-top:12px;">Аудио использует голос английского языка на устройстве. Русская подсказка приблизительная и не заменяет английские звуки.</p>
+      </div>
+    </section>
+
     {% set mastered_ns = namespace(count=0, errors=0) %}
     {% for w in all_words %}
         {% if w.id in user_prog %}
