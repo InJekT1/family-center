@@ -30,7 +30,7 @@
         <form action="/piggy/distribute_custom" method="post">
             <input type="hidden" name="operation_key" value="{{ budget_operation_token }}-piggy-distribution">
             <input type="hidden" name="b_mode" value="{{ b_mode }}">
-            {% for b in banks %}
+            {% for b in budget_banks %}
             <div class="row" style="padding: 8px 0; border-bottom: 1px solid #f1f5f9;">
                 <div style="flex: 1;">
                     <div style="font-weight: 600; font-size: 14px;">{{ b.name }}</div>
@@ -547,7 +547,7 @@
             <input type="hidden" name="fund_type" id="ft-rem-type" value="food">
             <div style="font-size:12px;color:var(--muted);margin:4px 0;">Куда перенести остаток:</div>
             <select name="target_bank_id" required>
-                {% for bank in banks %}<option value="{{ bank.id }}">{{ bank.name }}</option>{% endfor %}
+                {% for bank in shared_banks %}<option value="{{ bank.id }}">{{ bank.name }}</option>{% endfor %}
             </select>
             <button type="submit" class="secondary" style="height: 40px; font-size: 13px;">🐷 Перенести остаток в выбранную кубышку</button>
         </form>
