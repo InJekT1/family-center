@@ -894,7 +894,7 @@ def home(
     # Ингредиенты, которые уже находятся в активной корзине.
     # Не отмечаем их повторно в окне сбора продуктов из меню.
     weekly_ingredients_in_cart = {
-        " ".join((item.name or "").split()).lower()
+        " ".join((item.name or "").split()).casefold()
         for item in shopping_active
         if item.name and " ".join(item.name.split())
     }
