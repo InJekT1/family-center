@@ -1221,13 +1221,19 @@ def home(
     all_bdays = db.query(models.Birthday).filter(models.Birthday.family_id == family.id).all()
     bdays_list = []
     today = realtime.now_msk().date()
-    today_single_tasks = [t for t in single_tasks if not t.due_date or t.due_date <= today.strftime("%Y-%m-%d")]
+    today_iso = today.strftime("%Y-%m-%d")
+    today_single_tasks = [
+        task for task in single_tasks
+        if (not task.due_date or task.due_date <= today_iso)
+        and (not task.is_done or (task.completed_at and task.completed_at.date() == today))
+    ]
     today_tasks = list(today_single_tasks)
     for task_entry in task_lists_data:
         today_tasks.extend([
             item for item in task_entry["items"]
-            if not item.is_done and not item.is_archived
-            and (not item.due_date or item.due_date <= today.strftime("%Y-%m-%d"))
+            if not item.is_archived
+            and (not item.due_date or item.due_date <= today_iso)
+            and (not item.is_done or (item.completed_at and item.completed_at.date() == today))
         ])
     for b in all_bdays:
         if not can_user_see(b, user.id):
