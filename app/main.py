@@ -3859,10 +3859,32 @@ def close_shopping_receipt(
             "shopping_receipt_close",
         ):
             return RedirectResponse(url="/?tab=shopping", status_code=303)
+        # Recheck the remaining fund inside the UPDATE itself. Separate requests
+        # with different idempotency keys cannot both spend the same stale balance.
         if fund_type == "household":
-            family.household_fund_spent += receipt_total
+            changed = db.query(models.Family).filter(
+                models.Family.id == user.family_id,
+                models.Family.household_fund_budget - models.Family.household_fund_spent
+                >= receipt_total - 0.005,
+            ).update({
+                models.Family.household_fund_spent:
+                    models.Family.household_fund_spent + receipt_total,
+            }, synchronize_session=False)
         else:
-            family.food_fund_spent += receipt_total
+            changed = db.query(models.Family).filter(
+                models.Family.id == user.family_id,
+                models.Family.food_fund_budget - models.Family.food_fund_spent
+                >= receipt_total - 0.005,
+            ).update({
+                models.Family.food_fund_spent:
+                    models.Family.food_fund_spent + receipt_total,
+            }, synchronize_session=False)
+        if changed != 1:
+            db.rollback()
+            return RedirectResponse(
+                url="/?tab=shopping&fund_error=insufficient_receipt_fund",
+                status_code=303,
+            )
         db.add(models.PurchaseReceipt(
             family_id=user.family_id, user_name=user.display_name, fund_type=fund_type,
             total_amount=receipt_total, items_json=json.dumps(items_payload, ensure_ascii=False), created_at=now_dt
