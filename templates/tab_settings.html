@@ -96,14 +96,35 @@
     const input = document.getElementById("weather-city-input");
     const options = document.getElementById("weather-city-options");
     const hint = document.getElementById("weather-city-hint");
-    if (!input || !options || input.dataset.autocompleteReady === "1") return;
+    if (!input || !options || !hint || input.dataset.autocompleteReady === "1") return;
     input.dataset.autocompleteReady = "1";
     let debounceId = null;
     let activeController = null;
+    let activeIndex = -1;
+    function optionButtons() { return Array.from(options.querySelectorAll('[role="option"]')); }
+    function setActive(index) {
+        const buttons = optionButtons();
+        activeIndex = buttons.length ? (index + buttons.length) % buttons.length : -1;
+        buttons.forEach(function (button, i) {
+            button.setAttribute("aria-selected", i === activeIndex ? "true" : "false");
+            button.style.background = i === activeIndex ? "var(--surface-2, rgba(127,127,127,.12))" : "transparent";
+        });
+        if (activeIndex >= 0) input.setAttribute("aria-activedescendant", buttons[activeIndex].id);
+        else input.removeAttribute("aria-activedescendant");
+    }
     function closeOptions() {
         options.replaceChildren();
         options.style.display = "none";
         input.setAttribute("aria-expanded", "false");
+        input.removeAttribute("aria-activedescendant");
+        activeIndex = -1;
+    }
+    function chooseOption(button) {
+        if (!button) return;
+        input.value = button.dataset.value || button.textContent;
+        closeOptions();
+        hint.textContent = "Выбран населённый пункт: " + input.value + ". Сохраните настройки.";
+        input.focus();
     }
     input.addEventListener("input", function () {
         const query = input.value.trim();
@@ -116,27 +137,26 @@
         }
         hint.textContent = "Ищем населённые пункты…";
         debounceId = setTimeout(async function () {
-            activeController = new AbortController();
+            const controller = new AbortController();
+            activeController = controller;
             try {
                 const response = await fetch("/api/weather/suggest?q=" + encodeURIComponent(query), {
-                    credentials: "same-origin", signal: activeController.signal
+                    credentials: "same-origin", signal: controller.signal
                 });
                 if (!response.ok) throw new Error("suggest");
                 const data = await response.json();
-                if (input.value.trim() !== query) return;
+                if (input.value.trim() !== query || controller.signal.aborted) return;
                 const suggestions = data.suggestions || [];
-                suggestions.forEach(function (item) {
+                suggestions.forEach(function (item, index) {
                     const option = document.createElement("button");
                     option.type = "button";
+                    option.id = "weather-city-option-" + index;
+                    option.dataset.value = item.value;
                     option.setAttribute("role", "option");
+                    option.setAttribute("aria-selected", "false");
                     option.textContent = item.value;
                     option.style.cssText = "display:block;width:100%;padding:11px 12px;text-align:left;border:0;border-bottom:1px solid var(--border);border-radius:0;background:transparent;color:var(--text);font:inherit;font-size:14px;cursor:pointer;";
-                    option.addEventListener("click", function () {
-                        input.value = item.value;
-                        closeOptions();
-                        hint.textContent = "Выбран населённый пункт: " + item.value + ". Сохраните настройки.";
-                        input.focus();
-                    });
+                    option.addEventListener("click", function () { chooseOption(option); });
                     options.appendChild(option);
                 });
                 if (suggestions.length) {
@@ -152,7 +172,16 @@
         }, 250);
     });
     input.addEventListener("keydown", function (event) {
-        if (event.key === "Escape") closeOptions();
+        const buttons = optionButtons();
+        if (event.key === "ArrowDown" && buttons.length) {
+            event.preventDefault(); setActive(activeIndex + 1);
+        } else if (event.key === "ArrowUp" && buttons.length) {
+            event.preventDefault(); setActive(activeIndex < 0 ? buttons.length - 1 : activeIndex - 1);
+        } else if (event.key === "Enter" && activeIndex >= 0 && buttons[activeIndex]) {
+            event.preventDefault(); chooseOption(buttons[activeIndex]);
+        } else if (event.key === "Escape") {
+            closeOptions();
+        }
     });
     document.addEventListener("click", function (event) {
         if (!options.contains(event.target) && event.target !== input) closeOptions();
