@@ -234,6 +234,11 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("#english .card", css)
         self.assertIn("#chat .tg-container", css)
         self.assertIn("@media (max-width: 560px)", css)
+        storage = (root / "templates" / "tab_storage.html").read_text(encoding="utf-8")
+        self.assertIn("(st.category or '')", storage)
+        self.assertIn("(st.location or '')", storage)
+        self.assertIn("st.category or 'Прочее'", storage)
+        self.assertIn("st.location or 'Место не указано'", storage)
 
 
     def test_navigation_registry_and_history_sync(self):
