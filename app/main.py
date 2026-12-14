@@ -3981,6 +3981,7 @@ async def close_month_distribute(request: Request, db: Session = Depends(databas
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
+    _lock_family_budget(db, user.family_id)
     family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
     if not family:
         return RedirectResponse(url="/?tab=budget", status_code=303)
@@ -4153,6 +4154,7 @@ def reopen_budget_period(request: Request, db: Session = Depends(database.get_db
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
+    _lock_family_budget(db, user.family_id)
     close_record = db.query(models.PeriodCloseSnapshot).filter(
         models.PeriodCloseSnapshot.family_id == user.family_id,
         models.PeriodCloseSnapshot.is_active == True
