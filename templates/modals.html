@@ -835,13 +835,13 @@
             <label style="font-size:12px;color:var(--muted);">Дата</label>
             <input type="date" name="plan_date" id="dm-plan-date" required>
             <label style="font-size:12px;color:var(--muted);">Приём пищи</label>
-            <select name="meal_type">
+            <select name="meal_type" id="dm-meal-type">
                 <option value="breakfast">🌅 Завтрак</option>
                 <option value="lunch">🍲 Обед</option>
                 <option value="dinner" selected>🌙 Ужин</option>
             </select>
             <label style="font-size:12px;color:var(--muted);">Рецепт или своё название</label>
-            <select name="recipe_id">
+            <select name="recipe_id" id="dm-recipe-id">
                 <option value="0">— Вписать своё блюдо —</option>
                 {% for cat, r_list in recipes_by_cat.items() %}{% for r in r_list %}
                 <option value="{{ r.id }}">{{ r.title }} ({{ cat }})</option>
