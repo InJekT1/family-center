@@ -89,7 +89,7 @@
         <div style="font-size: 12px; opacity: 0.85;">
             {% if is_editing_archive %}🗂 Архив:{% else %}Период:{% endif %} <b>{{ active_period_label }}</b>
         </div>
-        <div id="offline-budget-balance" style="font-size: 32px; font-weight: 800; margin: 4px 0 12px 0;">{{ free_balance | money }} ₽</div>
+        <div style="font-size: 32px; font-weight: 800; margin: 4px 0 12px 0;">{{ free_balance | money }} ₽</div>
 
         <div class="row" style="background: rgba(255,255,255,0.14); padding: 10px 14px; border-radius: 14px; font-size: 14px;">
             <div>📈 Доход: <b id="offline-budget-income">+{{ total_income | money }} ₽</b></div>
@@ -325,6 +325,12 @@
                 {% endfor %}
             </div>
         </details>
+    </div>
+
+    <div id="offline-budget-cache-view" class="card" hidden>
+        <h3 style="margin-top:0;">💾 Сохранённый бюджет</h3>
+        <p style="font-size:12px;color:var(--muted);">Это локальная копия последнего загруженного бюджета. Новые операции будут отправлены при восстановлении интернета.</p>
+        <div id="offline-budget-transactions"></div>
     </div>
 
     <!-- ОПЕРАЦИИ (сворачиваемый блок, с автором каждой операции) -->
