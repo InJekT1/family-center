@@ -163,7 +163,14 @@
 
         <!-- Подвкладка 1: Книга рецептов (поиск + алфавитная сортировка + категории) -->
         <div id="subtab-recipes">
-            <input type="text" id="recipe-search-inp" oninput="filterRecipesByName(this.value)" placeholder="🔍 Поиск рецепта по названию..." style="height: 40px; font-size: 13px; margin-bottom: 10px;">
+            <div class="grid-2" style="gap: 8px; margin-bottom: 10px;">
+                <input type="search" id="recipe-search-inp" oninput="filterRecipes()" placeholder="🔍 Название или ингредиент..." aria-label="Поиск рецептов по названию или ингредиентам" style="height: 40px; font-size: 13px; margin: 0;">
+                <select id="recipe-category-filter" onchange="filterRecipes()" aria-label="Фильтр рецептов по категории" style="height: 40px; font-size: 13px; margin: 0;">
+                    <option value="">Все категории</option>
+                    {% for cat in recipes_by_cat.keys() | sort %}<option value="{{ cat | lower }}">{{ cat }}</option>{% endfor %}
+                </select>
+            </div>
+            <div id="recipe-filter-empty" role="status" style="display: none; font-size: 13px; color: var(--muted); padding: 8px 0;">Ничего не найдено. Измените запрос или категорию.</div>
 
             {% if not recipes_by_cat %}<div style="font-size: 13px; color: var(--muted);">Пока нет рецептов.</div>{% endif %}
             {% for cat, r_list in recipes_by_cat.items() %}
@@ -173,7 +180,7 @@
                 </summary>
                 <div style="margin-top: 8px; border-top: 1px solid var(--border); padding-top: 6px;">
                     {% for r in r_list %}
-                    <div class="recipe-item-row" data-rname="{{ r.title | lower }}" style="padding: 8px 0; border-bottom: 1px solid var(--border);">
+                    <div class="recipe-item-row" data-rname="{{ r.title | lower }}" data-ringredients="{{ r.ingredients | lower }}" style="padding: 8px 0; border-bottom: 1px solid var(--border);">
                         <div style="font-weight: 700; font-size: 15px; color: var(--primary); margin-bottom: 6px; cursor: pointer;" onclick="openRecipeReadModal({{ r.id }})">
                             📖 {{ r.title }}
                         </div>
