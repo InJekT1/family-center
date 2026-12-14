@@ -78,7 +78,7 @@ def _aggregate_recipe_ingredients(recipe_ingredients):
         totals[key]["amount"] += amount * factor
 
     for raw_recipe in recipe_ingredients or []:
-        for part in re.split(r",(?!\\d)|[;\\n]+", raw_recipe or ""):
+        for part in re.split(r",(?!\d)|[;\n]+", raw_recipe or ""):
             add(part)
 
     for key, index in positions.items():
