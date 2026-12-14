@@ -862,7 +862,7 @@ padding: 12px;
             document.getElementById('rb-title').innerText = '🛒 ' + r.title;
             const container = document.getElementById('rb-ingredients-list');
             container.innerHTML = '';
-            const items = r.ingredients.replace(/\n/g, ',').split(',').map(s => s.trim()).filter(Boolean);
+            const items = r.ingredients.split(/[,;\\n]+/).map(s => s.trim()).filter(Boolean);
             items.forEach(prod => {
                 const lbl = document.createElement('label');
                 lbl.className = 'switch-row';
