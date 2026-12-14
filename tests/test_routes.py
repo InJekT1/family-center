@@ -1366,9 +1366,10 @@ class RouteAuthorizationTests(unittest.TestCase):
                 ingredients="Рис; Вода\\n Соль, рис ", instructions="", is_shared=True,
             )
             db.add(recipe)
+            db.flush()
             db.add(models.WeeklyMealPlan(
                 family_id=self.family_a_id, day_index=1,
-                meal_type="dinner", recipe=recipe,
+                meal_type="dinner", recipe_id=recipe.id,
             ))
             db.commit()
         response = self.client.get("/?tab=shopping")
