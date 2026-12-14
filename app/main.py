@@ -2448,7 +2448,7 @@ def edit_task_item(item_id: int, request: Request, title: str = Form(...), time_
     return RedirectResponse(url="/?tab=tasks", status_code=303)
 
 @app.post("/taskitem/toggle/{item_id}")
-def toggle_task_item(item_id: int, request: Request, db: Session = Depends(database.get_db)):
+def toggle_task_item(item_id: int, request: Request, return_tab: str = Form("tasks"), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
@@ -2463,7 +2463,8 @@ def toggle_task_item(item_id: int, request: Request, db: Session = Depends(datab
             item.completed_at = None
             item.completed_by = None
         db.commit()
-    return RedirectResponse(url="/?tab=tasks", status_code=303)
+    target_tab = return_tab if return_tab in {"today", "tasks"} else "tasks"
+    return RedirectResponse(url=f"/?tab={target_tab}", status_code=303)
 
 @app.post("/bday/add")
 def add_bday(request: Request, person_name: str = Form(...), birth_date: str = Form(...), gift_ideas: str = Form(""), is_shared: str = Form(None), db: Session = Depends(database.get_db)):
@@ -3905,7 +3906,7 @@ def add_treatment_course(request: Request, patient_name: str = Form(...), medici
     return RedirectResponse(url="/?tab=health", status_code=303)
 
 @app.post("/health/treatment/dose/{tr_id}")
-def give_treatment_dose(tr_id: int, request: Request, temp: str = Form(""), db: Session = Depends(database.get_db)):
+def give_treatment_dose(tr_id: int, request: Request, temp: str = Form(""), return_tab: str = Form("health"), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
@@ -3915,7 +3916,8 @@ def give_treatment_dose(tr_id: int, request: Request, temp: str = Form(""), db: 
         if temp.strip():
             tr.last_temp = temp.strip()
         db.commit()
-    return RedirectResponse(url="/?tab=health", status_code=303)
+    target_tab = return_tab if return_tab in {"today", "health"} else "health"
+    return RedirectResponse(url=f"/?tab={target_tab}", status_code=303)
 
 @app.post("/health/treatment/stop/{tr_id}")
 def stop_treatment_course(tr_id: int, request: Request, db: Session = Depends(database.get_db)):
