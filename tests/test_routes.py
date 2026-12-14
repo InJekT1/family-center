@@ -1031,6 +1031,52 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertIsNotNone(db.query(models.ShoppingItem).filter_by(id=bought_id).one_or_none())
             self.assertEqual(db.query(models.PurchaseReceipt).filter_by(family_id=self.family_a_id).count(), 0)
 
+    def test_receipt_close_ignores_duplicate_key_even_with_different_items(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.food_fund_budget = 500
+            family.food_fund_spent = 0
+            first_item = models.ShoppingItem(
+                family_id=self.family_a_id, name="First item",
+                is_base_basket=False, is_bought=True, actual_price=100,
+            )
+            second_item = models.ShoppingItem(
+                family_id=self.family_a_id, name="Second item",
+                is_base_basket=False, is_bought=True, actual_price=100,
+            )
+            db.add_all([first_item, second_item])
+            db.commit()
+            first_id, second_id = first_item.id, second_item.id
+
+        first = self.client.post(
+            "/shopping/close_receipt",
+            data={
+                "fund_type": "food", "receipt_total": "100",
+                "selected_item_ids": str(first_id),
+                "operation_key": "test-receipt-close-once",
+            },
+            follow_redirects=False,
+        )
+        repeated = self.client.post(
+            "/shopping/close_receipt",
+            data={
+                "fund_type": "food", "receipt_total": "100",
+                "selected_item_ids": str(second_id),
+                "operation_key": "test-receipt-close-once",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(first.status_code, 303)
+        self.assertEqual(repeated.status_code, 303)
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            self.assertEqual(family.food_fund_spent, 100)
+            self.assertEqual(db.query(models.PurchaseReceipt).filter_by(
+                family_id=self.family_a_id
+            ).count(), 1)
+            self.assertIsNone(db.query(models.ShoppingItem).filter_by(id=first_id).one_or_none())
+            self.assertIsNotNone(db.query(models.ShoppingItem).filter_by(id=second_id).one_or_none())
+
     def test_treatment_rejects_non_positive_interval(self):
         response = self.client.post(
             "/health/treatment/add",
