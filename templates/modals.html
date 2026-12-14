@@ -589,6 +589,28 @@
                 <button type="submit" class="danger-soft" formaction="/mealplan/clear" formmethod="post" formnovalidate onclick="return confirm('Убрать блюдо из этого дня?');" style="flex: 1;">Убрать из меню</button>
             </div>
         </form>
+
+        <div style="border-top:1px solid var(--border);margin-top:14px;padding-top:12px;">
+            <div style="font-size:13px;font-weight:700;margin-bottom:8px;">↪ Перенести это блюдо</div>
+            <form action="/mealplan/move" method="post" id="mealplan-move-form">
+                <input type="hidden" name="source_day" id="mm-source-day">
+                <input type="hidden" name="source_meal" id="mm-source-meal">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                    <select name="target_day" id="mm-target-day" aria-label="День, куда перенести блюдо">
+                        {% for day in ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'] %}
+                        <option value="{{ loop.index0 }}">{{ day }}</option>
+                        {% endfor %}
+                    </select>
+                    <select name="target_meal" id="mm-target-meal" aria-label="Приём пищи, куда перенести блюдо">
+                        <option value="breakfast">🌅 Завтрак</option>
+                        <option value="lunch">🍲 Обед</option>
+                        <option value="dinner">🌙 Ужин</option>
+                    </select>
+                </div>
+                <p style="font-size:11px;color:var(--muted);margin:6px 0;">Если целевой слот уже занят, перенос не выполнится — существующее блюдо останется на месте.</p>
+                <button type="submit" class="secondary" style="width:100%;">Перенести блюдо</button>
+            </form>
+        </div>
     </div>
 </div>
 
