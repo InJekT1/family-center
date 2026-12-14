@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2563eb">
+<title>Family Center — офлайн</title>
+<style>
+:root{color-scheme:light dark;font-family:system-ui,-apple-system,sans-serif}
+body{max-width:620px;margin:0 auto;padding:24px 18px 48px;line-height:1.5}
+h1{font-size:25px;margin:8px 0}
+p{color:CanvasText;opacity:.78}
+#offline-task-list{display:grid;gap:10px;margin:24px 0}
+.offline-task{display:flex;align-items:center;gap:14px;padding:14px;border:1px solid #8886;border-radius:14px;font-size:16px}
+.offline-task input{width:22px;height:22px;flex:0 0 22px}
+.done{text-decoration:line-through;opacity:.6}
+#offline-sync-status{padding:12px;border-radius:10px;background:Canvas;color:CanvasText;border:1px solid #8886}
+a{display:inline-block;margin-top:18px}
+button{font:inherit;padding:10px 16px;border-radius:10px}
+</style>
+<script src="/static/offline-tasks.js?v=1" defer></script>
+</head>
+<body>
+<p>FAMILY CENTER · ОФЛАЙН-РЕЖИМ</p>
+<h1>Сохранённые задачи</h1>
+<p id="offline-saved-at">Показываются данные, сохранённые на этом устройстве при последнем подключении.</p>
+<div id="offline-task-list"><p>Загружаю сохранённые задачи…</p></div>
+<p id="offline-sync-status" role="status" aria-live="polite">Проверяю локальные данные…</p>
+<button type="button" onclick="location.reload()">Обновить</button>
+<a href="/">Вернуться в приложение</a>
+</body>
+</html>

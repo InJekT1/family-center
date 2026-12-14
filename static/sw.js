@@ -6,7 +6,9 @@ const SHELL_ASSETS = [
     '/static/manifest.json',
     '/static/icon-192.png',
     '/static/icon-512.png',
-    '/static/apple-touch-icon.png'
+    '/static/apple-touch-icon.png',
+    '/static/offline.html',
+    '/static/offline-tasks.js?v=1'
 ];
 
 self.addEventListener('install', (event) => {
@@ -44,10 +46,16 @@ self.addEventListener('fetch', (event) => {
         return;
     }
     if (request.mode === 'navigate') {
-        event.respondWith(fetch(request).catch(() => new Response(
-            '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Нет подключения</title><body style="font:16px system-ui;max-width:520px;margin:12vh auto;padding:24px;color:#1f2937"><h1>Нет подключения к интернету</h1><p>Family Center пока не может загрузить актуальные семейные данные.</p><p>Проверьте соединение и попробуйте ещё раз.</p><button onclick="location.reload()" style="padding:12px 18px">Повторить</button></body></html>',
-            { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
-        )));
+        event.respondWith((async () => {
+            try { return await fetch(request); }
+            catch (error) {
+                const cache = await caches.open(CACHE_VERSION);
+                return await cache.match('/static/offline.html') || new Response(
+                    '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Нет подключения</title><body><h1>Нет подключения</h1><p>Откройте приложение ещё раз после восстановления интернета.</p></body></html>',
+                    { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+                );
+            }
+        })());
     }
 });
 

@@ -227,6 +227,22 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("Private pages and API responses", worker)
         self.assertIn("self.addEventListener('push'", worker)
         self.assertIn("self.registration.showNotification", worker)
+    def test_offline_task_client_and_fallback_are_included_in_safe_shell(self):
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
+        client = (root / "static" / "offline-tasks.js").read_text(encoding="utf-8")
+        offline = (root / "static" / "offline.html").read_text(encoding="utf-8")
+        self.assertIn("/static/offline-tasks.js?v=1", index)
+        self.assertIn("/static/offline.html", worker)
+        self.assertIn("cache.match('/static/offline.html')", worker)
+        self.assertIn("/api/offline/tasks", client)
+        self.assertIn("/api/offline/task-state", client)
+        self.assertIn("indexedDB.open", client)
+        self.assertIn("action_id", client)
+        self.assertIn("form[action=\"/logout\"]", client)
+        self.assertIn("offline-task-list", offline)
+
     def test_application_shell_loads_new_interface_assets(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
