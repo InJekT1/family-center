@@ -171,8 +171,8 @@
                 </div>
             </div>
             {% endfor %}
-            {% if today_tasks | length > displayed_today_tasks_count %}
-            <div class="today-muted" style="padding-top:8px;">И ещё {{ today_tasks | length - displayed_today_tasks_count }} задач в разделе «Дела».</div>
+            {% if today_tasks | length > (displayed_today_tasks | length) %}
+            <div class="today-muted" style="padding-top:8px;">И ещё {{ today_tasks | length - (displayed_today_tasks | length) }} задач в разделе «Дела».</div>
             {% endif %}
         {% endif %}
     </section>
