@@ -191,7 +191,7 @@ def _estimate_recipe_ingredient_costs(ingredients, shopping_history):
         latest_prices[product_key] = {
             "dimension": dimension,
             "package_amount": package_amount,
-            "package_weight": item.weight,
+            "package_weight": price_basis_weight,
             "package_price": float(price),
         }
 
