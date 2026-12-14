@@ -1191,6 +1191,73 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(db.query(models.DatedMealPlan).filter_by(id=own_id).count(), 0)
             self.assertEqual(db.query(models.DatedMealPlan).filter_by(id=foreign_id).count(), 1)
 
+    def test_dated_mealplan_edit_updates_owned_plan(self):
+        with self.TestSessionLocal() as db:
+            plan = models.DatedMealPlan(
+                family_id=self.family_a_id, plan_date="2099-01-02",
+                meal_type="dinner", custom_title="Old dinner",
+            )
+            db.add(plan)
+            db.commit()
+            plan_id = plan.id
+
+        response = self.client.post(
+            "/mealplan/date/set",
+            data={
+                "plan_id": str(plan_id), "plan_date": "2099-01-04",
+                "meal_type": "lunch", "recipe_id": "0",
+                "custom_title": "Updated lunch",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            updated = db.query(models.DatedMealPlan).filter_by(id=plan_id).one()
+            self.assertEqual(updated.plan_date, "2099-01-04")
+            self.assertEqual(updated.meal_type, "lunch")
+            self.assertEqual(updated.custom_title, "Updated lunch")
+
+    def test_dated_mealplan_edit_rejects_foreign_plan_and_occupied_slot(self):
+        with self.TestSessionLocal() as db:
+            own = models.DatedMealPlan(
+                family_id=self.family_a_id, plan_date="2099-01-02",
+                meal_type="dinner", custom_title="Own",
+            )
+            occupied = models.DatedMealPlan(
+                family_id=self.family_a_id, plan_date="2099-01-03",
+                meal_type="lunch", custom_title="Occupied",
+            )
+            foreign = models.DatedMealPlan(
+                family_id=self.family_b_id, plan_date="2099-01-04",
+                meal_type="dinner", custom_title="Foreign",
+            )
+            db.add_all([own, occupied, foreign])
+            db.commit()
+            own_id, foreign_id = own.id, foreign.id
+
+        self.client.post(
+            "/mealplan/date/set",
+            data={
+                "plan_id": str(own_id), "plan_date": "2099-01-03",
+                "meal_type": "lunch", "recipe_id": "0", "custom_title": "Overwrite",
+            },
+            follow_redirects=False,
+        )
+        self.client.post(
+            "/mealplan/date/set",
+            data={
+                "plan_id": str(foreign_id), "plan_date": "2099-01-05",
+                "meal_type": "dinner", "recipe_id": "0", "custom_title": "Hijack",
+            },
+            follow_redirects=False,
+        )
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.DatedMealPlan).filter_by(id=own_id).one().custom_title, "Own")
+            self.assertEqual(db.query(models.DatedMealPlan).filter_by(id=foreign_id).one().custom_title, "Foreign")
+            self.assertEqual(db.query(models.DatedMealPlan).filter_by(
+                family_id=self.family_a_id, plan_date="2099-01-03", meal_type="lunch"
+            ).one().custom_title, "Occupied")
+
     def test_weekly_mealplan_move_preserves_source_when_target_is_occupied(self):
         with self.TestSessionLocal() as db:
             source = models.WeeklyMealPlan(
