@@ -46,6 +46,46 @@
       <div id="english-exam-last-results" style="font-size:12px;color:var(--muted);margin-top:10px;"></div>
     </section>
 
+
+    <section class="card" id="english-listening-lab" style="margin-top:14px;border:2px solid #0891b2;">
+      <div style="font-size:11px;color:#0891b2;font-weight:800;">ПРАКТИКА НА СЛУХ И РЕЧЬ</div>
+      <h3 style="margin:5px 0;">🎧 Тренажёр аудирования и произношения</h3>
+      <p style="font-size:13px;color:var(--muted);">Сначала слушай английскую фразу без текста, затем выбери её смысл. После ответа попробуй произнести фразу. Занятие рассчитано примерно на 4–5 минут.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;">
+        <button type="button" class="secondary small" id="listening-level-a0">A0 · Основы</button>
+        <button type="button" class="secondary small" id="listening-level-a1">A1 · Начальный</button>
+      </div>
+      <div id="listening-lock" style="font-size:12px;color:var(--muted);margin:7px 0;"></div>
+      <div id="listening-stage" style="border:1px solid var(--border);border-radius:12px;padding:13px;">
+        <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
+          <b id="listening-counter">Задание 1</b><span id="listening-score" style="font-size:12px;color:var(--muted);">Верно: 0</span>
+        </div>
+        <div style="height:6px;background:var(--border);border-radius:8px;margin:8px 0 12px;overflow:hidden;"><div id="listening-bar" style="height:100%;width:0;background:#0891b2;"></div></div>
+        <div id="listening-prompt" style="font-size:15px;font-weight:700;margin:8px 0;">Послушай фразу и выбери, что она означает.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="primary" id="listening-play">🔊 Слушать</button>
+          <button type="button" class="secondary small" id="listening-slow">🐢 Медленно</button>
+          <button type="button" class="secondary small" id="listening-repeat">Повторить</button>
+        </div>
+        <div id="listening-options" style="display:grid;gap:7px;margin-top:12px;"></div>
+        <div id="listening-feedback" style="font-size:13px;margin-top:10px;"></div>
+        <div id="listening-speaking" style="display:none;margin-top:13px;padding-top:12px;border-top:1px solid var(--border);">
+          <b>Теперь произнеси фразу</b>
+          <div id="listening-model" style="font-size:18px;font-weight:700;text-align:center;margin:10px 0;"></div>
+          <div id="listening-translation" style="font-size:13px;color:var(--muted);text-align:center;margin-bottom:9px;"></div>
+          <div style="display:flex;gap:7px;flex-wrap:wrap;justify-content:center;">
+            <button type="button" class="secondary small" id="listening-say-audio">🔊 Послушать образец</button>
+            <button type="button" class="primary" id="listening-mic">🎙 Произнести</button>
+            <button type="button" class="secondary small" id="listening-self">Я повторил</button>
+          </div>
+          <div id="listening-speech-result" style="font-size:12px;color:var(--muted);text-align:center;margin-top:8px;"></div>
+        </div>
+        <button type="button" class="primary" id="listening-next" style="display:none;width:100%;margin-top:12px;">Следующее задание</button>
+      </div>
+      <div id="listening-summary" style="display:none;margin-top:12px;padding:12px;background:var(--bg-secondary,var(--border));border-radius:10px;"></div>
+      <p style="font-size:11px;color:var(--muted);margin:10px 0 0;">Оценка микрофона сравнивает распознанные слова с образцом, а не измеряет качество звуков или акцент. Если распознавание недоступно, повторяй фразу за образцом и отмечай это самостоятельно. Запись голоса не сохраняется и не отправляется на сервер.</p>
+    </section>
+
     <section class="card" id="english-learning-path" style="border:2px solid #2563eb;margin-bottom:14px;">
       <div style="font-size:11px;color:var(--primary);font-weight:800;letter-spacing:.04em;">ЕДИНАЯ ПРОГРАММА</div>
       <h2 style="margin:5px 0;">Твой маршрут английского A1</h2>
