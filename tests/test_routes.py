@@ -3713,7 +3713,7 @@ class RouteAuthorizationTests(unittest.TestCase):
 class FrontendContractTests(unittest.TestCase):
     def test_chat_template_handlers_are_defined(self):
         templates_dir = Path("templates")
-        index_html = (templates_dir / "index.html").read_text(encoding="utf-8")
+        index_html = (templates_dir / "index.html").read_text(encoding="utf-8") + "\n" + (templates_dir / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (templates_dir / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
         chat_html = (templates_dir / "tab_chat.html").read_text(encoding="utf-8")
         for handler in ("onChatActionBtnClick", "cancelOneTapVoice", "finishOneTapVoice"):
             self.assertRegex(
@@ -3724,7 +3724,7 @@ class FrontendContractTests(unittest.TestCase):
             self.assertIn(handler, chat_html)
 
     def test_chat_action_handler_is_async(self):
-        index_html = (Path("templates") / "index.html").read_text(encoding="utf-8")
+        index_html = (Path("templates") / "index.html").read_text(encoding="utf-8") + "\n" + (Path("templates") / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (Path("templates") / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
         self.assertIn(
             "async function onChatActionBtnClick",
             index_html,
@@ -3733,7 +3733,7 @@ class FrontendContractTests(unittest.TestCase):
 
     def test_inline_event_handlers_resolve_to_declared_functions(self):
         templates_dir = Path("templates")
-        index_html = (templates_dir / "index.html").read_text(encoding="utf-8")
+        index_html = (templates_dir / "index.html").read_text(encoding="utf-8") + "\n" + (templates_dir / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (templates_dir / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
         declared = set(re.findall(r"(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(", index_html))
         declared.update(re.findall(
             r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>",
@@ -3761,8 +3761,9 @@ class FrontendContractTests(unittest.TestCase):
         all_html = "\n".join(
             path.read_text(encoding="utf-8") for path in templates_dir.glob("*.html")
         )
-        index_html = (templates_dir / "index.html").read_text(encoding="utf-8")
-        defined = set(re.findall(r"--([\w-]+)\s*:", index_html))
+        index_html = (templates_dir / "index.html").read_text(encoding="utf-8") + "\n" + (templates_dir / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (templates_dir / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+        css_source = (Path("static") / "family-center-inline.css").read_text(encoding="utf-8")
+        defined = set(re.findall(r"--([\w-]+)\s*:", css_source))
         missing = []
         for match in re.finditer(r"var\(--([\w-]+)(\s*,[^)]*)?\)", all_html):
             name, fallback = match.groups()
