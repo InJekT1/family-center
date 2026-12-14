@@ -3092,6 +3092,64 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 403)
 
 
+    def test_budget_analytics_uses_only_visible_family_savings_and_transactions(self):
+        with self.TestSessionLocal() as db:
+            shared = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Family goal", current_amount=120, target_amount=300,
+                is_shared=True,
+            )
+            hidden_personal = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_b_id,
+                name="Private goal B", current_amount=98765, target_amount=100000,
+                is_shared=False,
+            )
+            foreign = models.PiggyBank(
+                family_id=self.family_b_id, owner_id=self.user_foreign_id,
+                name="Foreign goal", current_amount=54321, target_amount=60000,
+                is_shared=True,
+            )
+            db.add_all([shared, hidden_personal, foreign])
+            db.flush()
+            db.add_all([
+                models.PiggyBankOperation(
+                    family_id=self.family_a_id, bank_id=shared.id,
+                    bank_name=shared.name, operation_type="deposit",
+                    amount=50, balance_after=120, author_name="User A",
+                    created_at=main_module.realtime.now_msk(),
+                ),
+                models.PiggyBankOperation(
+                    family_id=self.family_a_id, bank_id=hidden_personal.id,
+                    bank_name=hidden_personal.name, operation_type="deposit",
+                    amount=98765, balance_after=98765, author_name="User B",
+                    created_at=main_module.realtime.now_msk(),
+                ),
+                models.PiggyBankOperation(
+                    family_id=self.family_b_id, bank_id=foreign.id,
+                    bank_name=foreign.name, operation_type="deposit",
+                    amount=54321, balance_after=54321, author_name="Foreign",
+                    created_at=main_module.realtime.now_msk(),
+                ),
+                models.Transaction(
+                    family_id=self.family_a_id, user_id=self.user_a_id,
+                    type="income", category="Salary", amount=1000,
+                    is_personal=False, is_archived=False,
+                    period_label="",
+                ),
+            ])
+            db.commit()
+
+        response = self.client.get("/?tab=budget")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Финансовая аналитика", response.text)
+        self.assertIn("Всего в доступных копилках", response.text)
+        self.assertIn("Family goal", response.text)
+        self.assertNotIn("Private goal B", response.text)
+        self.assertNotIn("Foreign goal", response.text)
+        self.assertNotIn("98765", response.text)
+        self.assertNotIn("54321", response.text)
+
+
 class FrontendContractTests(unittest.TestCase):
     def test_chat_template_handlers_are_defined(self):
         templates_dir = Path("templates")
