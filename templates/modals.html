@@ -3,6 +3,7 @@
     <div class="sheet">
         <div class="row" style="margin-bottom: 12px;"><h3 id="tx-modal-title" style="margin: 0;">Запись</h3><button class="secondary small" onclick="closeSheet('sheet-tx')">✕</button></div>
         <form action="/transaction/add" method="post">
+            <input type="hidden" name="operation_key" value="{{ budget_operation_token }}-transaction-add">
             <input type="hidden" name="t_type" id="tx-type-input" value="expense">
             <input type="hidden" name="target_period" value="{{ active_period_label if is_editing_archive else '' }}">
             <input type="number" step="0.01" name="amount" placeholder="Сумма ₽" style="font-size: 22px; font-weight: 700; height: 56px;" required>
