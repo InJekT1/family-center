@@ -2317,6 +2317,71 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(family.food_fund_budget, 500)
             self.assertEqual(bank.current_amount, 100)
 
+    def test_shopping_fund_remainder_transfer_moves_only_unspent_amount_once(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.food_fund_budget = 500
+            family.food_fund_spent = 125
+            family.current_period = "10.12.2026 – 09.01.2027"
+            db.add(models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                author_name="User A", type="income", category="Salary",
+                amount=1000, is_personal=False, period_label=family.current_period,
+                is_archived=False,
+            ))
+            db.add(models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                author_name="User A", type="expense", category="Продукты",
+                comment="Пополнение фонда: Продукты", amount=500,
+                is_personal=False, period_label=family.current_period,
+                is_archived=False,
+            ))
+            bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Savings", current_amount=20, is_shared=True,
+            )
+            db.add(bank)
+            db.commit()
+            bank_id = bank.id
+
+        payload = {
+            "fund_type": "food",
+            "target_bank_id": str(bank_id),
+            "operation_key": "test-food-fund-remainder-once",
+        }
+        first = self.client.post(
+            "/shopping/fund/transfer_rem", data=payload, follow_redirects=False
+        )
+        second = self.client.post(
+            "/shopping/fund/transfer_rem", data=payload, follow_redirects=False
+        )
+        self.assertEqual(first.status_code, 303)
+        self.assertEqual(second.status_code, 303)
+
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            self.assertEqual(family.food_fund_budget, 500)
+            self.assertEqual(family.food_fund_spent, 500)
+            self.assertEqual(bank.current_amount, 395)
+            movements = db.query(models.PiggyBankOperation).filter_by(
+                family_id=self.family_a_id, bank_id=bank_id
+            ).all()
+            self.assertEqual(len(movements), 1)
+            self.assertEqual(movements[0].operation_type, "deposit")
+            self.assertEqual(movements[0].amount, 375)
+            self.assertEqual(movements[0].balance_after, 395)
+            # The original fund top-up already reduced free budget; moving its
+            # unspent remainder to savings must not create another expense.
+            txs = db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id, is_archived=False, is_personal=False
+            ).all()
+            free_balance = sum(tx.amount for tx in txs if tx.type == "income") - sum(
+                tx.amount for tx in txs if tx.type == "expense"
+            )
+            self.assertEqual(free_balance, 500)
+            self.assertEqual(len(txs), 2)
+
     def test_send_shopping_list_without_session_redirects_instead_of_crashing(self):
         self.client.cookies.clear()
         response = self.client.post("/shopping/send_to", follow_redirects=False)
