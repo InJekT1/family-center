@@ -3610,6 +3610,7 @@ def set_dated_mealplan(
     meal_type: str = Form("dinner"),
     recipe_id: int = Form(0),
     custom_title: str = Form(""),
+    plan_id: int = Form(0),
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
@@ -3631,14 +3632,28 @@ def set_dated_mealplan(
             return RedirectResponse(url="/?tab=shopping", status_code=303)
     if not recipe and not custom_title.strip():
         return RedirectResponse(url="/?tab=shopping", status_code=303)
-    row = db.query(models.DatedMealPlan).filter(
+    row = None
+    if plan_id > 0:
+        row = db.query(models.DatedMealPlan).filter(
+            models.DatedMealPlan.id == plan_id,
+            models.DatedMealPlan.family_id == user.family_id,
+        ).first()
+        if not row:
+            return RedirectResponse(url="/?tab=shopping", status_code=303)
+    conflict = db.query(models.DatedMealPlan).filter(
         models.DatedMealPlan.family_id == user.family_id,
         models.DatedMealPlan.plan_date == plan_date,
-        models.DatedMealPlan.meal_type == meal_type
-    ).first()
+        models.DatedMealPlan.meal_type == meal_type,
+    )
+    if plan_id > 0:
+        conflict = conflict.filter(models.DatedMealPlan.id != plan_id)
+    if conflict.first():
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
     if not row:
         row = models.DatedMealPlan(family_id=user.family_id, plan_date=plan_date, meal_type=meal_type)
         db.add(row)
+    row.plan_date = plan_date
+    row.meal_type = meal_type
     row.recipe_id = recipe.id if recipe else None
     row.custom_title = custom_title.strip()
     db.commit()
