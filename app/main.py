@@ -1204,11 +1204,21 @@ def home(
         transactions = [t for t in base_txs if not t.is_personal]
 
     member_contributions = {}
+    member_name_counts = {}
+    for member in family_members:
+        base_name = (member.display_name or member.username or "Участник").strip()
+        member_name_counts[base_name] = member_name_counts.get(base_name, 0) + 1
+    used_member_labels = set()
     for m in family_members:
         m_inc = sum(t.amount for t in transactions if t.user_id == m.id and t.type == "income")
         m_exp = sum(t.amount for t in transactions if t.user_id == m.id and t.type == "expense")
         if m_inc > 0 or m_exp > 0:
-            member_contributions[m.display_name] = {"income": m_inc, "expense": m_exp}
+            base_name = (m.display_name or m.username or "Участник").strip()
+            label = f"{base_name} ({m.username})" if member_name_counts.get(base_name, 0) > 1 else base_name
+            if label in used_member_labels:
+                label = f"{label} · ID {m.id}"
+            used_member_labels.add(label)
+            member_contributions[label] = {"income": m_inc, "expense": m_exp}
 
     last_tx = transactions[0] if transactions else None
 
