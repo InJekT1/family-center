@@ -1184,6 +1184,46 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(len(logs), 1)
             self.assertEqual(logs[0].amount, 600)
 
+    def test_car_fuel_rechecks_shared_reserve_for_separate_requests(self):
+        with self.TestSessionLocal() as db:
+            car = db.query(models.CarProfile).filter_by(family_id=self.family_a_id).one()
+            car.maintenance_fund = 500
+            car.fuel_spent_month = 0
+            db.commit()
+
+        first = self.client.post(
+            "/car/fuel",
+            data={
+                "price_per_liter": "60",
+                "amount": "350",
+                "new_mileage": "10000",
+                "operation_key": "fuel-reserve-first-driver",
+            },
+            follow_redirects=False,
+        )
+        second = self.client.post(
+            "/car/fuel",
+            data={
+                "price_per_liter": "60",
+                "amount": "350",
+                "new_mileage": "10000",
+                "operation_key": "fuel-reserve-second-driver",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(first.status_code, 303)
+        self.assertEqual(second.status_code, 303)
+        self.assertIn("insufficient_auto_fund", second.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            car = db.query(models.CarProfile).filter_by(family_id=self.family_a_id).one()
+            logs = db.query(models.CarLog).filter_by(
+                family_id=self.family_a_id, log_type="fuel"
+            ).all()
+            self.assertEqual(car.maintenance_fund, 150)
+            self.assertEqual(car.fuel_spent_month, 350)
+            self.assertEqual(len(logs), 1)
+            self.assertEqual(logs[0].amount, 350)
+
     def test_car_fuel_rejects_amount_above_auto_reserve(self):
         with self.TestSessionLocal() as db:
             db.add(models.CarProfile(
