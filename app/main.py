@@ -1152,13 +1152,15 @@ def home(
 
     family_members = db.query(models.User).filter(models.User.family_id == family.id).all()
     all_banks = db.query(models.PiggyBank).filter(models.PiggyBank.family_id == family.id).all()
-    # Keep savings cards, balances, history and analytics inside the selected budget scope.
-    visible_banks = [
-        bank for bank in all_banks
-        if can_user_see(bank, user.id)
-        and bool(bank.is_shared) == (b_mode != "personal")
+    # Keep all accessible banks available to shared fund/period-close forms.
+    visible_banks = [bank for bank in all_banks if can_user_see(bank, user.id)]
+    # Budget cards and savings analytics must follow the selected personal/shared mode.
+    budget_banks = [
+        bank for bank in visible_banks
+        if bool(bank.is_shared) == (b_mode != "personal")
     ]
-    visible_bank_ids = {b.id for b in visible_banks}
+    shared_banks = [bank for bank in visible_banks if bool(bank.is_shared)]
+    visible_bank_ids = {b.id for b in budget_banks}
     piggy_operations = db.query(models.PiggyBankOperation).filter(
         models.PiggyBankOperation.family_id == family.id,
         models.PiggyBankOperation.bank_id.in_(visible_bank_ids or {-1}),
@@ -1232,8 +1234,8 @@ def home(
     free_balance = total_income - total_expense
 
     # Финансовая аналитика: только доступные пользователю копилки и операции.
-    analytics_savings_total = round(sum(float(bank.current_amount or 0) for bank in visible_banks), 2)
-    analytics_savings_target = round(sum(float(bank.target_amount or 0) for bank in visible_banks), 2)
+    analytics_savings_total = round(sum(float(bank.current_amount or 0) for bank in budget_banks), 2)
+    analytics_savings_target = round(sum(float(bank.target_amount or 0) for bank in budget_banks), 2)
     analytics_goals = [
         {
             "name": bank.name or "Цель",
@@ -1243,7 +1245,7 @@ def home(
                 if float(bank.target_amount or 0) > 0 else 0,
             "remaining": max(0, round(float(bank.target_amount or 0) - float(bank.current_amount or 0), 2)),
         }
-        for bank in visible_banks if float(bank.target_amount or 0) > 0
+        for bank in budget_banks if float(bank.target_amount or 0) > 0
     ]
 
     # Доходы и расходы по последним шести периодам — независимо от открытого архива.
@@ -1687,7 +1689,7 @@ def home(
             "analytics_savings_by_month": analytics_savings_by_month if user.show_budget else [],
             "analytics_max_savings_change": analytics_max_savings_change if user.show_budget else 0,
             "budget_operation_token": secrets.token_urlsafe(24),
-            "banks": visible_banks if user.show_budget else [], "mandatory": mandatory if user.show_budget else [], "categories": categories if user.show_budget else [],
+            "banks": visible_banks if user.show_budget else [], "budget_banks": budget_banks if user.show_budget else [], "shared_banks": shared_banks if user.show_budget else [], "mandatory": mandatory if user.show_budget else [], "categories": categories if user.show_budget else [],
             "transactions": transactions if user.show_budget else [], "member_contributions": member_contributions if user.show_budget else {},
             "last_tx": last_tx if user.show_budget else None, "budget_archive": budget_archive if user.show_budget else {},
             "active_period_label": active_period_label, "is_editing_archive": is_editing_archive,
