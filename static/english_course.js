@@ -437,7 +437,7 @@
     b.addEventListener('click',()=>{
       if(current===null)return;
       const p=entry(current);p.seen=(p.seen||0)+1;
-      window.FamilyEnglishStats?.record({type:'vocabulary-card',title:words[current][0],score:known?1:0,total:1,passed:known});      const p=entry(current);p.seen=(p.seen||0)+1;
+      window.FamilyEnglishStats?.record({type:'vocabulary-card',title:words[current][0],score:known?1:0,total:1,passed:known});
       if(known){p.mistakes=Math.max(0,(p.mistakes||0)-1);p.step=Math.min((p.step||0)+1,5);const intervals=[0,1,3,7,14,30];p.due=addDays(intervals[p.step]);}
       else{p.mistakes=(p.mistakes||0)+1;p.step=0;p.due=addDays(0);deferred.add(current);}
       progress[current]=p;save();next();
