@@ -234,6 +234,14 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("task.completed_at.date() == today", source)
         self.assertIn("item.completed_at.date() == today", source)
 
+    def test_today_dashboard_uses_checklist_and_stays_on_home_for_actions(self):
+        template = (Path(__file__).resolve().parents[1] / "templates" / "tab_today.html").read_text(encoding="utf-8")
+        self.assertIn('name="return_tab" value="today"', template)
+        self.assertIn('class="secondary today-check"', template)
+        self.assertIn('>□</button>', template)
+        self.assertIn('class="success small" style="height:32px;">Дал(а)</button>', template)
+
+
     def test_today_dashboard_shows_daily_task_progress(self):
         from pathlib import Path
 
