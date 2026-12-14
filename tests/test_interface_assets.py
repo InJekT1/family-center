@@ -101,6 +101,20 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("{{ weekly_ingredients_to_buy_count }}", template)
         self.assertIn("openSheet('sheet-mealplan-cart')", template)
 
+    def test_dated_mealplan_edit_controls_are_wired(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        modal = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        script = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("editDatedMeal(", template)
+        self.assertIn('id="dm-plan-id"', modal)
+        self.assertIn('id="dm-plan-date"', modal)
+        self.assertIn('id="dm-meal-type"', modal)
+        self.assertIn("function editDatedMeal(", script)
+        self.assertIn("dm-plan-id').value = String(id)", script)
+
     def test_weekly_mealplan_move_controls_are_wired_to_source_and_target(self):
         from pathlib import Path
 
