@@ -2835,10 +2835,6 @@ async def close_month_distribute(request: Request, db: Session = Depends(databas
 
     form = await request.form()
     operation_key = (form.get("operation_key", "") or "").strip()
-    if not _claim_budget_operation(
-        db, user.family_id, user.id, operation_key, "period_close"
-    ):
-        return RedirectResponse(url="/?tab=budget&close_error=already_closed", status_code=303)
     car = db.query(models.CarProfile).filter(models.CarProfile.family_id == family.id).first()
     transactions = db.query(models.Transaction).filter(
         models.Transaction.family_id == family.id,
@@ -2848,6 +2844,30 @@ async def close_month_distribute(request: Request, db: Session = Depends(databas
     mandatory_payments = db.query(models.MandatoryPayment).filter(
         models.MandatoryPayment.family_id == family.id
     ).all()
+
+    # Reject unknown or inaccessible destinations before claiming the one-use key
+    # or changing any balance. This prevents a malformed form from silently
+    # leaving a stale fund balance in the next period.
+    fund_targets = {
+        "food": max(family.food_fund_budget - family.food_fund_spent, 0.0),
+        "household": max(family.household_fund_budget - family.household_fund_spent, 0.0),
+        "auto": max(car.maintenance_fund, 0.0) if car else 0.0,
+    }
+    for fund_key, remaining in fund_targets.items():
+        target = str(form.get(f"target_{fund_key}", "keep_next") or "keep_next").strip()
+        if target in {"keep_next", "keep_category"}:
+            continue
+        match = re.fullmatch(r"bank_(\\d+)", target)
+        bank = next((item for item in banks if match and item.id == int(match.group(1))), None)
+        if not bank or not can_user_see(bank, user.id):
+            return RedirectResponse(
+                url="/?tab=budget&close_error=invalid_target", status_code=303
+            )
+
+    if not _claim_budget_operation(
+        db, user.family_id, user.id, operation_key, "period_close"
+    ):
+        return RedirectResponse(url="/?tab=budget&close_error=already_closed", status_code=303)
 
     snapshot = {
         "family": {
@@ -2891,6 +2911,14 @@ async def close_month_distribute(request: Request, db: Session = Depends(databas
             continue
         target = form.get(f"target_{key}", "keep_next")
         if target == "keep_category":
+            # Carry only the unspent remainder forward; reset the previous
+            # period's spent counter so new expenses are not counted twice.
+            if key == "food":
+                family.food_fund_budget = rem
+                family.food_fund_spent = 0.0
+            elif key == "household":
+                family.household_fund_budget = rem
+                family.household_fund_spent = 0.0
             continue
         if target.startswith("bank_"):
             try:
