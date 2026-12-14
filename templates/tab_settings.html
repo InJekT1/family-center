@@ -68,8 +68,8 @@
             </div>
             <div style="margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:12px;position:relative;">
                 <label for="weather-city-input" style="display:block;font-size:12px;font-weight:600;">🌤 Город для погоды</label>
-                <input id="weather-city-input" type="text" name="weather_city" value="{{ user.weather_city or '' }}" maxlength="100" autocomplete="off" list="weather-city-options" placeholder="Начните вводить город" style="margin-top:5px;">
-                <datalist id="weather-city-options"></datalist>
+                <input id="weather-city-input" type="text" name="weather_city" value="{{ user.weather_city or '' }}" maxlength="100" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="weather-city-options" placeholder="Начните вводить город" style="margin-top:5px;">
+                <div id="weather-city-options" role="listbox" aria-label="Варианты населённых пунктов" style="display:none;position:absolute;z-index:30;top:calc(100% - 35px);left:10px;right:10px;max-height:220px;overflow-y:auto;background:var(--card);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.14);"></div>
                 <div id="weather-city-hint" aria-live="polite" style="font-size:11px;color:var(--muted);margin-top:5px;">Начните вводить название — появятся варианты с регионом и страной. Выберите нужный населённый пункт из списка.</div>
                 <div style="font-size:10px;color:var(--muted);margin-top:3px;">Поиск населённых пунктов: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</div>
             </div>
@@ -85,10 +85,7 @@
                     У каждого члена семьи своя дата. Семейный бюджет остаётся общим. Автозакрытие дождётся отмеченного зарплатного/авансового взноса от всех участников, у которых указана дата.
                 </div>
             </div>
-            <label class="switch-row">
-                <span>⚡ Показывать быстрые статусы на экране «Сегодня»</span>
-                <input type="checkbox" name="show_statuses" {% if user.show_statuses != False %}checked{% endif %}>
-            </label>
+
 
 
             <div style="font-size: 12px; color: var(--muted); margin-top: 8px; margin-bottom: 4px;">Новый пароль (если хотите сменить):</div>
@@ -103,13 +100,18 @@
     input.dataset.autocompleteReady = "1";
     let debounceId = null;
     let activeController = null;
+    function closeOptions() {
+        options.replaceChildren();
+        options.style.display = "none";
+        input.setAttribute("aria-expanded", "false");
+    }
     input.addEventListener("input", function () {
         const query = input.value.trim();
-        options.replaceChildren();
+        closeOptions();
         if (debounceId) clearTimeout(debounceId);
         if (activeController) activeController.abort();
-        if (query.length < 2) {
-            hint.textContent = "Введите первую букву. Выберите вариант с подходящим регионом и страной.";
+        if (query.length < 1) {
+            hint.textContent = "Введите название населённого пункта — покажем варианты с регионом и страной.";
             return;
         }
         hint.textContent = "Ищем населённые пункты…";
@@ -122,18 +124,38 @@
                 if (!response.ok) throw new Error("suggest");
                 const data = await response.json();
                 if (input.value.trim() !== query) return;
-                (data.suggestions || []).forEach(function (item) {
-                    const option = document.createElement("option");
-                    option.value = item.value;
+                const suggestions = data.suggestions || [];
+                suggestions.forEach(function (item) {
+                    const option = document.createElement("button");
+                    option.type = "button";
+                    option.setAttribute("role", "option");
+                    option.textContent = item.value;
+                    option.style.cssText = "display:block;width:100%;padding:11px 12px;text-align:left;border:0;border-bottom:1px solid var(--border);border-radius:0;background:transparent;color:var(--text);font:inherit;font-size:14px;cursor:pointer;";
+                    option.addEventListener("click", function () {
+                        input.value = item.value;
+                        closeOptions();
+                        hint.textContent = "Выбран населённый пункт: " + item.value + ". Сохраните настройки.";
+                        input.focus();
+                    });
                     options.appendChild(option);
                 });
-                hint.textContent = data.suggestions && data.suggestions.length
-                    ? "Найдено вариантов: " + data.suggestions.length + ". Выберите нужный город, регион и страну."
-                    : (data.message || "Совпадений не найдено. Проверьте название или укажите его вручную.");
+                if (suggestions.length) {
+                    options.style.display = "block";
+                    input.setAttribute("aria-expanded", "true");
+                    hint.textContent = "Найдено вариантов: " + suggestions.length + ". Выберите нужный город, регион и страну.";
+                } else {
+                    hint.textContent = data.message || "Совпадений не найдено. Проверьте название или укажите его вручную.";
+                }
             } catch (error) {
                 if (error.name !== "AbortError") hint.textContent = "Не удалось получить подсказки. Город можно указать вручную.";
             }
-        }, 300);
+        }, 250);
+    });
+    input.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") closeOptions();
+    });
+    document.addEventListener("click", function (event) {
+        if (!options.contains(event.target) && event.target !== input) closeOptions();
     });
 })();
 </script>
