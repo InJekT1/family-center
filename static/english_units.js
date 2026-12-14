@@ -5,9 +5,11 @@
   const KEY='familyCenterEnglishUnitsA1_v1';
   const categories=['Базовые слова','Семья','Дом','Работа','Покупки','Еда','Числа','Даты и время','Каждый день','Места и транспорт','Описание и общение'];
   let state={};try{state=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){state={};}
-  let active=0,cardIndex=0,quiz=[],quizIndex=0,score=0,phase='cards',revealed=false;
+  let active=0,cardIndex=0,chunkStart=0,quiz=[],quizIndex=0,score=0,phase='cards',revealed=false;
+  const CHUNK_SIZE=8;
   const words=()=>API?API.words:[];
   const groupWords=i=>words().filter(w=>w.category===categories[i]);
+  const sessionWords=()=>groupWords(active).slice(chunkStart,chunkStart+CHUNK_SIZE);
   const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}')||{};}catch(e){return {}; }};
   const readingDone=()=>{const p=read('familyCenterEnglishReading_v1');return Array.from({length:5},(_,i)=>p[i]&&p[i].done).every(Boolean);};
   const allDone=()=>categories.every((_,i)=>state[i]&&state[i].done);
@@ -27,18 +29,19 @@
       b.style.cssText='height:auto;min-height:48px;padding:10px;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px;';
       const left=document.createElement('span'),right=document.createElement('small');
       left.textContent=(complete?'✓ ':unlocked?'▶ ':'🔒 ')+(i+1)+'. '+name;
-      right.textContent=complete?'Пройдено':unlocked?groupWords(i).length+' слов':'Закрыто';
+      const offset=state[i]&&state[i].offset||0;
+      right.textContent=complete?'Пройдено':unlocked?(offset?Math.min(offset,groupWords(i).length)+'/'+groupWords(i).length+' слов':'Начать • '+groupWords(i).length+' слов'):'Закрыто';
       b.append(left,right);b.addEventListener('click',()=>open(i));list.appendChild(b);
     });
   }
   function open(i){
-    active=i;cardIndex=0;phase='cards';revealed=false;
+    active=i;cardIndex=0;chunkStart=state[i]&&state[i].offset||0;phase='cards';revealed=false;
     $('english-units-stage').style.display='block';
     $('english-units-title').textContent=categories[i];
     showCard();$('english-units-stage').scrollIntoView({behavior:'smooth',block:'start'});
   }
   function showCard(){
-    const group=groupWords(active),w=group[cardIndex];
+    const group=sessionWords(),w=group[cardIndex];
     $('english-units-status').textContent='Слова '+(cardIndex+1)+' из '+group.length;
     $('english-units-word').textContent=w.word;$('english-units-hint').textContent='['+w.hint+']';
     $('english-units-translation').textContent=w.translation;$('english-units-translation').style.display='none';
@@ -50,12 +53,12 @@
   }
   function rating(label,known){
     const b=document.createElement('button');b.type='button';b.className=known?'success':'secondary';b.textContent=label;
-    b.onclick=()=>{const w=groupWords(active)[cardIndex];API.markKnown(w.index,known);cardIndex++;revealed=false;if(cardIndex>=groupWords(active).length)startQuiz();else showCard();};
+    b.onclick=()=>{const w=sessionWords()[cardIndex];API.markKnown(w.index,known);cardIndex++;revealed=false;if(cardIndex>=sessionWords().length)startQuiz();else showCard();};
     $('english-units-actions').appendChild(b);
   }
   function startQuiz(){
     phase='quiz';const group=groupWords(active);
-    quiz=group.slice().sort(()=>Math.random()-.5).slice(0,Math.min(5,group.length));
+    quiz=sessionWords().slice().sort(()=>Math.random()-.5).slice(0,Math.min(5,sessionWords().length));
     quizIndex=0;score=0;question();
   }
   function question(){
@@ -76,7 +79,7 @@
     $('english-units-hint').textContent=passed?'Тема зачтена! Следующая тема открыта.':'Нужно не менее 80%. Повтори слова и попробуй ещё раз.';
     $('english-units-translation').style.display='none';$('english-units-actions').innerHTML='';
     const b=document.createElement('button');b.type='button';b.className=passed?'success':'secondary';b.textContent=passed?(active===categories.length-1?'Завершить словарь A1':'Следующая тема →'):'Повторить тест';
-    b.onclick=()=>{if(passed){state[active]={done:true,score,completedAt:new Date().toISOString()};save();render();if(active<categories.length-1)open(active+1);else{$('english-units-stage').style.display='none';}}else{startQuiz();}};
+    b.onclick=()=>{if(passed){const nextOffset=chunkStart+sessionWords().length;const complete=nextOffset>=groupWords(active).length;state[active]=complete?{done:true,score,completedAt:new Date().toISOString()}:{done:false,offset:nextOffset};save();render();if(complete){if(active<categories.length-1)open(active+1);else{$('english-units-stage').style.display='none';}}else{open(active);}}else{startQuiz();}};
     $('english-units-actions').appendChild(b);
   }
   $('english-units-close')?.addEventListener('click',()=>{$('english-units-stage').style.display='none';});
