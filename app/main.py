@@ -2106,7 +2106,6 @@ async def edit_transaction(
         return RedirectResponse(url="/", status_code=303)
 
     _lock_family_budget(db, user.family_id)
-    _lock_family_budget(db, user.family_id)
     tx = db.query(models.Transaction).filter(
         models.Transaction.id == tx_id,
         models.Transaction.family_id == user.family_id,
@@ -2155,6 +2154,7 @@ async def delete_transaction(tx_id: int, request: Request, edit_period: str = Fo
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
+    _lock_family_budget(db, user.family_id)
     tx = db.query(models.Transaction).filter(
         models.Transaction.id == tx_id,
         models.Transaction.family_id == user.family_id,
