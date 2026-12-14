@@ -66,12 +66,8 @@
         if (staleKeys.length) {
             await tx(SNAPSHOTS, 'readwrite', store => staleKeys.forEach(key => store.delete(key)));
         }
-        const staleActions = (oldQueue || []).filter(item =>
-            item.user_id !== nextIdentity.user_id || item.family_id !== nextIdentity.family_id
-        ).map(item => item.action_id);
-        if (staleActions.length) {
-            await tx(QUEUE, 'readwrite', store => staleActions.forEach(id => store.delete(id)));
-        }
+        // Keep other accounts' pending operations isolated in IndexedDB.
+        // They are never synced unless their matching account is active again.
         identity = nextIdentity;
         await tx(SNAPSHOTS, 'readwrite', store => store.put({
             key: snapshotKey(identity.user_id, identity.family_id),
@@ -327,10 +323,29 @@
         if (navigator.onLine) syncQueue();
     }
 
-    document.addEventListener('submit', event => {
-        if (event.target.matches('form[action="/logout"]')) {
+    let logoutRunning = false;
+    document.addEventListener('submit', async event => {
+        const form = event.target;
+        if (form.matches('form[action="/logout"]')) {
             event.preventDefault();
-            clearLocalData().finally(() => event.target.submit());
+            if (logoutRunning) return;
+            logoutRunning = true;
+            try {
+                if (!navigator.onLine) {
+                    window.alert('Для безопасного выхода подключитесь к интернету. Локальные данные и несинхронизированные изменения сохранены.');
+                    return;
+                }
+                const pending = await pendingOperations();
+                if (pending.length && !window.confirm(
+                    'Остались несинхронизированные или отклонённые изменения (' + pending.length + '). Если выйти сейчас, они будут удалены с этого устройства. Продолжить выход?'
+                )) return;
+                await clearLocalData();
+                HTMLFormElement.prototype.submit.call(form);
+            } catch (error) {
+                window.alert('Не удалось безопасно завершить выход: ' + (error.message || 'ошибка локального хранилища'));
+            } finally {
+                logoutRunning = false;
+            }
             return;
         }
         handleTaskSubmit(event);
