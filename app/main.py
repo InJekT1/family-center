@@ -2951,6 +2951,140 @@ def offline_tasks_snapshot(request: Request, db: Session = Depends(database.get_
     }, headers=headers)
 
 
+@app.get("/api/offline/budget")
+def offline_budget_snapshot(request: Request, db: Session = Depends(database.get_db)):
+    """Return the active-period budget visible to this member for offline viewing."""
+    user = get_current_user(request, db)
+    headers = {"Cache-Control": "no-store, private", "Pragma": "no-cache"}
+    if not user:
+        return JSONResponse({"error": "authentication_required"}, status_code=401, headers=headers)
+    if not user.family_id:
+        return JSONResponse({"error": "family_required"}, status_code=403, headers=headers)
+    if not user.show_budget:
+        return JSONResponse({"error": "budget_forbidden"}, status_code=403, headers=headers)
+
+    family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
+    if not family:
+        return JSONResponse({"error": "family_required"}, status_code=403, headers=headers)
+    period_label = family.current_period or get_current_period_label(family.budget_close_day or 9)
+    transactions = db.query(models.Transaction).filter(
+        models.Transaction.family_id == user.family_id,
+        models.Transaction.period_label == period_label,
+        models.Transaction.is_archived == False,
+        (models.Transaction.is_personal == False) | (models.Transaction.user_id == user.id),
+    ).order_by(models.Transaction.created_at.desc(), models.Transaction.id.desc()).limit(2000).all()
+    categories = db.query(models.Category).filter(
+        models.Category.family_id == user.family_id,
+    ).order_by(models.Category.t_type, models.Category.name).all()
+    mandatory = db.query(models.MandatoryPayment).filter(
+        models.MandatoryPayment.family_id == user.family_id,
+        (models.MandatoryPayment.is_shared == True) | (models.MandatoryPayment.owner_id == user.id),
+    ).order_by(models.MandatoryPayment.id).all()
+    total_income = sum(float(item.amount or 0) for item in transactions if item.type == "income")
+    total_expense = sum(float(item.amount or 0) for item in transactions if item.type == "expense")
+    return JSONResponse({
+        "user_id": user.id,
+        "family_id": user.family_id,
+        "generated_at": realtime.now_msk().isoformat(),
+        "period_label": period_label,
+        "transactions": [{
+            "id": item.id, "user_id": item.user_id, "author_name": item.author_name or "",
+            "type": item.type, "category": item.category or "", "comment": item.comment or "",
+            "amount": float(item.amount or 0), "is_personal": bool(item.is_personal),
+            "created_at": item.created_at.isoformat() if item.created_at else None,
+        } for item in transactions],
+        "categories": [{"id": item.id, "type": item.t_type, "name": item.name} for item in categories],
+        "mandatory_payments": [{
+            "id": item.id, "title": item.title or "", "amount": float(item.default_amount or 0),
+            "is_paid": bool(item.is_paid_this_month), "is_shared": bool(item.is_shared),
+        } for item in mandatory],
+        "totals": {"income": round(total_income, 2), "expense": round(total_expense, 2),
+                   "balance": round(total_income - total_expense, 2)},
+    }, headers=headers)
+
+
+@app.post("/api/offline/budget/transaction")
+async def apply_offline_budget_transaction(request: Request, db: Session = Depends(database.get_db)):
+    """Create one income/expense from the offline queue; operation_key makes retries safe."""
+    user = get_current_user(request, db)
+    headers = {"Cache-Control": "no-store, private", "Pragma": "no-cache"}
+    if not user:
+        return JSONResponse({"error": "authentication_required"}, status_code=401, headers=headers)
+    if not user.family_id:
+        return JSONResponse({"error": "family_required"}, status_code=403, headers=headers)
+    if not user.show_budget:
+        return JSONResponse({"error": "budget_forbidden"}, status_code=403, headers=headers)
+    try:
+        payload = await request.json()
+    except Exception:
+        return JSONResponse({"error": "invalid_json"}, status_code=400, headers=headers)
+    if not isinstance(payload, dict):
+        return JSONResponse({"error": "invalid_payload"}, status_code=400, headers=headers)
+
+    operation_key = str(payload.get("operation_key", "")).strip()
+    if not re.fullmatch(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}", operation_key):
+        return JSONResponse({"error": "invalid_operation_key"}, status_code=400, headers=headers)
+    t_type = payload.get("type")
+    category = str(payload.get("category", "")).strip()
+    comment = str(payload.get("comment", "")).strip()
+    amount = payload.get("amount")
+    is_personal = payload.get("is_personal", False)
+    if (t_type not in ("income", "expense") or not category or len(category) > 120
+            or len(comment) > 500 or isinstance(amount, bool)
+            or not isinstance(amount, (int, float)) or not math.isfinite(amount) or amount <= 0
+            or not isinstance(is_personal, bool)):
+        return JSONResponse({"error": "invalid_payload"}, status_code=400, headers=headers)
+
+    family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
+    if not family:
+        return JSONResponse({"error": "family_required"}, status_code=403, headers=headers)
+    period_label = family.current_period or get_current_period_label(family.budget_close_day or 9)
+    existing = db.query(models.BudgetOperation).filter_by(
+        family_id=user.family_id, operation_key=operation_key,
+    ).first()
+    if existing:
+        if existing.user_id == user.id and existing.operation_type == "offline_transaction_add":
+            return JSONResponse({"status": "already_applied", "operation_key": operation_key}, headers=headers)
+        return JSONResponse({"error": "operation_key_conflict"}, status_code=409, headers=headers)
+
+    category_exists = db.query(models.Category).filter(
+        models.Category.family_id == user.family_id,
+        models.Category.t_type == t_type,
+        models.Category.name == category,
+    ).first()
+    if not category_exists:
+        return JSONResponse({"error": "category_not_found"}, status_code=422, headers=headers)
+
+    if not is_personal:
+        _lock_family_budget(db, user.family_id)
+    if not _claim_budget_operation(db, user.family_id, user.id, operation_key, "offline_transaction_add"):
+        existing = db.query(models.BudgetOperation).filter_by(
+            family_id=user.family_id, operation_key=operation_key,
+        ).first()
+        if existing and existing.user_id == user.id and existing.operation_type == "offline_transaction_add":
+            return JSONResponse({"status": "already_applied", "operation_key": operation_key}, headers=headers)
+        return JSONResponse({"error": "operation_key_conflict"}, status_code=409, headers=headers)
+
+    if t_type == "income" and not is_personal:
+        _invalidate_budget_income_confirmation(db, user.family_id, user.id, period_label)
+    transaction = models.Transaction(
+        family_id=user.family_id, user_id=user.id, author_name=user.display_name,
+        type=t_type, category=category, amount=round(float(amount), 2), comment=comment,
+        is_personal=is_personal, is_salary_contribution=(t_type == "income" and not is_personal),
+        period_label=period_label, is_archived=False, created_at=realtime.now_msk(),
+    )
+    db.add(transaction)
+    db.commit()
+    return JSONResponse({
+        "status": "applied", "operation_key": operation_key,
+        "transaction": {
+            "id": transaction.id, "type": transaction.type, "category": transaction.category,
+            "amount": float(transaction.amount), "comment": transaction.comment or "",
+            "is_personal": bool(transaction.is_personal),
+        },
+    }, headers=headers)
+
+
 @app.post("/api/offline/task-state")
 async def apply_offline_task_state(request: Request, db: Session = Depends(database.get_db)):
     """Apply a desired task state once, using a client-generated UUID receipt."""
