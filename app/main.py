@@ -3085,6 +3085,11 @@ async def apply_offline_budget_transaction(request: Request, db: Session = Depen
     )
     db.add(transaction)
     db.commit()
+    if not is_personal:
+        await realtime.manager.broadcast_to_family(user.family_id, {
+            "type": "budget_updated", "author": user.display_name,
+            "amount": float(transaction.amount), "t_type": transaction.type,
+        })
     return JSONResponse({
         "status": "applied", "operation_key": operation_key,
         "transaction": {
