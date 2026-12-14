@@ -2389,6 +2389,35 @@ class RouteAuthorizationTests(unittest.TestCase):
                 db.query(models.PiggyBank).filter_by(id=bank_id).one_or_none()
             )
 
+    def test_savings_ledger_survives_deletion_of_empty_bank(self):
+        with self.TestSessionLocal() as db:
+            bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Archived goal", current_amount=0, is_shared=True,
+            )
+            db.add(bank)
+            db.flush()
+            bank_id = bank.id
+            db.add(models.PiggyBankOperation(
+                family_id=self.family_a_id, bank_id=bank_id,
+                bank_name="Archived goal", user_id=self.user_a_id,
+                author_name="User A", operation_type="withdrawal",
+                amount=50, balance_after=0,
+                comment="Ручное снятие",
+            ))
+            db.commit()
+
+        self.client.post(f"/piggy/delete/{bank_id}", follow_redirects=False)
+        with self.TestSessionLocal() as db:
+            self.assertIsNone(
+                db.query(models.PiggyBank).filter_by(id=bank_id).one_or_none()
+            )
+            movement = db.query(models.PiggyBankOperation).filter_by(
+                family_id=self.family_a_id, bank_id=bank_id
+            ).one()
+            self.assertEqual(movement.bank_name, "Archived goal")
+            self.assertEqual(movement.balance_after, 0)
+
     def test_manual_piggy_adjustment_ignores_duplicate_submission_key(self):
         with self.TestSessionLocal() as db:
             bank = models.PiggyBank(
@@ -2415,6 +2444,14 @@ class RouteAuthorizationTests(unittest.TestCase):
         with self.TestSessionLocal() as db:
             bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
             self.assertEqual(bank.current_amount, 125)
+            movements = db.query(models.PiggyBankOperation).filter_by(
+                family_id=self.family_a_id, bank_id=bank_id
+            ).all()
+            self.assertEqual(len(movements), 1)
+            self.assertEqual(movements[0].operation_type, "deposit")
+            self.assertEqual(movements[0].amount, 25)
+            self.assertEqual(movements[0].balance_after, 125)
+            self.assertEqual(movements[0].comment, "Ручное пополнение")
 
     def test_piggy_distribution_reduces_free_balance_and_is_idempotent(self):
         with self.TestSessionLocal() as db:
@@ -2464,6 +2501,14 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(txs[0].amount, 300)
             self.assertEqual(txs[0].type, "expense")
             self.assertEqual(free_balance, 700)
+            movements = db.query(models.PiggyBankOperation).filter_by(
+                family_id=self.family_a_id, bank_id=bank_id
+            ).all()
+            self.assertEqual(len(movements), 1)
+            self.assertEqual(movements[0].operation_type, "deposit")
+            self.assertEqual(movements[0].amount, 300)
+            self.assertEqual(movements[0].balance_after, 300)
+            self.assertIn("свободного остатка", movements[0].comment)
 
     def test_piggy_distribution_rejects_amount_above_free_balance(self):
         with self.TestSessionLocal() as db:
@@ -2597,6 +2642,13 @@ class RouteAuthorizationTests(unittest.TestCase):
             ).count()
             self.assertEqual(bank.current_amount, 850)
             self.assertEqual(active_closes, 1)
+            movements = db.query(models.PiggyBankOperation).filter_by(
+                family_id=self.family_a_id, bank_id=bank_id
+            ).all()
+            self.assertEqual(len(movements), 1)
+            self.assertEqual(movements[0].amount, 800)
+            self.assertEqual(movements[0].balance_after, 850)
+            self.assertIn("закрытии периода", movements[0].comment)
 
     def test_close_period_keep_category_carries_only_unspent_fund_balance(self):
         with self.TestSessionLocal() as db:
