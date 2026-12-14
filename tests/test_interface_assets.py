@@ -93,5 +93,54 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("modalFocusReturn", js)
         self.assertIn("close_month", js)
 
+
+    def test_template_forms_match_registered_route_methods(self):
+        from pathlib import Path
+        import re
+
+        root = Path(__file__).resolve().parents[1]
+        main_source = (root / "app" / "main.py").read_text(encoding="utf-8")
+        route_pattern = re.compile(
+            r"""@app\.(get|post|put|patch|delete)\(\s*["']([^"']+)["']""",
+            re.IGNORECASE,
+        )
+        routes = {
+            (method.upper(), self._normalize_route(path))
+            for method, path in route_pattern.findall(main_source)
+        }
+
+        form_pattern = re.compile(r"<form\\b([^>]*)>", re.IGNORECASE)
+        action_pattern = re.compile(r"""\\baction=["']([^"']+)["']""", re.IGNORECASE)
+        method_pattern = re.compile(r"""\\bmethod=["']([^"']+)["']""", re.IGNORECASE)
+        templates = sorted((root / "templates").glob("*.html"))
+        checked_forms = 0
+
+        for template in templates:
+            source = template.read_text(encoding="utf-8")
+            for match in form_pattern.finditer(source):
+                attributes = match.group(1)
+                action_match = action_pattern.search(attributes)
+                if not action_match:
+                    continue
+                method_match = method_pattern.search(attributes)
+                method = method_match.group(1).upper() if method_match else "GET"
+                action = self._normalize_route(action_match.group(1))
+                checked_forms += 1
+                with self.subTest(template=template.name, method=method, action=action):
+                    self.assertIn(
+                        (method, action),
+                        routes,
+                        f"Form endpoint {method} {action} has no matching FastAPI route",
+                    )
+
+        self.assertGreater(checked_forms, 0, "No template form endpoints were checked")
+
+    @staticmethod
+    def _normalize_route(path):
+        import re
+
+        path = re.sub(r"\\{\\{.*?\\}\\}", "{param}", path)
+        return re.sub(r"\\{[^}]+\\}", "{param}", path)
+
 if __name__ == "__main__":
     unittest.main()
