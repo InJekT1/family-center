@@ -1382,6 +1382,37 @@ class RouteAuthorizationTests(unittest.TestCase):
                 0,
             )
 
+    def test_mealplan_cart_includes_future_dated_recipes_and_deduplicates_ingredients(self):
+        with self.TestSessionLocal() as db:
+            weekly_recipe = models.Recipe(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                category="Dinner", title="Weekly dinner",
+                ingredients="Молоко, Яйца", instructions="", is_shared=True,
+            )
+            dated_recipe = models.Recipe(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                category="Dinner", title="Future dinner",
+                ingredients=" яйца \n Масло, Сыр ", instructions="", is_shared=True,
+            )
+            db.add_all([weekly_recipe, dated_recipe])
+            db.flush()
+            db.add(models.WeeklyMealPlan(
+                family_id=self.family_a_id, day_index=0,
+                meal_type="dinner", recipe_id=weekly_recipe.id,
+            ))
+            db.add(models.DatedMealPlan(
+                family_id=self.family_a_id, plan_date="2099-01-01",
+                meal_type="dinner", recipe_id=dated_recipe.id,
+            ))
+            db.commit()
+
+        response = self.client.get("/?tab=shopping")
+        self.assertEqual(response.status_code, 200)
+        for ingredient in ("Молоко", "Яйца", "Масло", "Сыр"):
+            self.assertIn(f'value="{ingredient}"', response.text)
+        self.assertEqual(response.text.count('value="Яйца"'), 1)
+        self.assertNotIn('value="яйца"', response.text)
+
     def test_deleting_recipe_preserves_weekly_and_dated_meal_titles(self):
         with self.TestSessionLocal() as db:
             recipe = models.Recipe(
