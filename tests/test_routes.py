@@ -1248,6 +1248,26 @@ class RouteAuthorizationTests(unittest.TestCase):
                 0,
             )
 
+    def test_repeated_shopping_purchase_confirmation_creates_one_expense(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            item = models.ShoppingItem(family_id=self.family_a_id, name="Milk", is_bought=False)
+            db.add(item); db.commit(); item_id = item.id
+        payload = {"actual_spent": "123.45"}
+        first = self.client.post(f"/shopping/toggle/{item_id}", data=payload, follow_redirects=False)
+        second = self.client.post(f"/shopping/toggle/{item_id}", data=payload, follow_redirects=False)
+        self.assertEqual(first.status_code, 303)
+        self.assertEqual(second.status_code, 303)
+        with self.TestSessionLocal() as db:
+            item = db.query(models.ShoppingItem).filter_by(id=item_id).one()
+            expenses = db.query(models.Transaction).filter_by(family_id=self.family_a_id, comment="Покупка: Milk").all()
+            self.assertTrue(item.is_bought)
+            self.assertEqual(item.actual_price, 123.45)
+            self.assertEqual(item.last_price, 123.45)
+            self.assertEqual(len(expenses), 1)
+            self.assertEqual(expenses[0].amount, 123.45)
+
     def test_shopping_toggle_rejects_non_finite_actual_spend(self):
         with self.TestSessionLocal() as db:
             item = models.ShoppingItem(
