@@ -829,6 +829,27 @@ def _select_weather_place(places, city):
     return max(places, key=lambda item: item.get("population") or 0), ""
 
 
+def _photon_places(features):
+    """Normalize Photon/OpenStreetMap search results for weather location selection."""
+    places = []
+    for feature in features or []:
+        properties = feature.get("properties") or {}
+        coordinates = (feature.get("geometry") or {}).get("coordinates") or []
+        if len(coordinates) < 2 or not properties.get("name"):
+            continue
+        places.append({
+            "name": properties.get("name"),
+            "country": properties.get("country"),
+            "admin1": properties.get("state") or properties.get("city"),
+            "admin2": properties.get("county") or properties.get("district"),
+            "country_code": str(properties.get("countrycode") or "").upper(),
+            "latitude": coordinates[1],
+            "longitude": coordinates[0],
+            "population": properties.get("population") or 0,
+        })
+    return places
+
+
 def _weather_place_label(place):
     parts = [str(place.get("name") or "").strip()]
     for field in ("admin1", "country"):
@@ -899,7 +920,7 @@ async def suggest_weather_city(request: Request, q: str = "", db: Session = Depe
 
 
 @app.get("/api/weather")
-async def get_weather(request: Request, db: Session = Depends(database.get_db)):
+async def get_weather(request: Request, timezone: str = "", db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if not user:
         return JSONResponse({"error": "Необходим вход в приложение"}, status_code=401)
@@ -923,11 +944,14 @@ async def get_weather(request: Request, db: Session = Depends(database.get_db)):
             headers=request_headers,
         ) as client:
             geo_response = await client.get(
-                "https://geocoding-api.open-meteo.com/v1/search",
-                params={"name": city.split(",")[0].strip(), "count": 8, "language": "ru", "format": "json"},
+                "https://photon.komoot.io/api/",
+                params=[
+                    ("q", city.split(",")[0].strip()), ("limit", 20), ("lang", "ru"),
+                    ("layer", "city"), ("layer", "locality"),
+                ],
             )
             geo_response.raise_for_status()
-            places = (geo_response.json() or {}).get("results") or []
+            places = _photon_places((geo_response.json() or {}).get("features") or [])
             place, selection_error = _select_weather_place(places, city)
             if selection_error:
                 return {"configured": True, "available": False, "message": selection_error}
@@ -959,7 +983,7 @@ async def get_weather(request: Request, db: Session = Depends(database.get_db)):
         if not series:
             raise ValueError("MET Norway returned an empty forecast")
         try:
-            local_tz = ZoneInfo(place.get("timezone") or "UTC")
+            local_tz = ZoneInfo(timezone) if timezone else ZoneInfo("UTC")
         except (KeyError, ValueError):
             local_tz = ZoneInfo("UTC")
         now_utc = datetime.now(ZoneInfo("UTC"))
