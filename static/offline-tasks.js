@@ -54,12 +54,8 @@
             const saved = await tx(SNAPSHOTS, 'readonly', store => store.get(snapshotKey(identity.user_id, identity.family_id)));
             return saved || null;
         }
-        const all = await tx(SNAPSHOTS, 'readonly', store => store.getAll());
-        if (!all || !all.length) return null;
-        all.sort((a, b) => String(b.generated_at || '').localeCompare(String(a.generated_at || '')));
-        const latest = all[0];
-        identity = { user_id: latest.user_id, family_id: latest.family_id };
-        return latest;
+        // Never guess which account owns local data on a shared device.
+        return null;
     }
     async function saveSnapshot(snapshot) {
         if (!snapshot || !snapshot.user_id || !snapshot.family_id || !Array.isArray(snapshot.tasks)) return;
@@ -91,7 +87,7 @@
         return snapshot;
     }
     async function refreshBudgetSnapshot() {
-        const budgetMode = new URLSearchParams(window.location.search).get('b_mode') === 'personal' ? 'personal' : 'shared';
+        const budgetMode = document.body.dataset.budgetMode === 'personal' ? 'personal' : 'shared';
         const response = await fetch('/api/offline/budget?b_mode=' + budgetMode, {
             credentials: 'same-origin', cache: 'no-store',
             headers: { 'Accept': 'application/json' }
@@ -147,17 +143,21 @@
         };
         await tx(QUEUE, 'readwrite', store => store.put(operation));
         const budget = snap.budget;
-        budget.transactions.unshift({
-            id: 'local-' + operation.action_id, user_id: snap.user_id,
-            author_name: 'Вы (на устройстве)', type: payload.type,
-            category: payload.category, comment: payload.comment || '',
-            amount: Number(payload.amount), is_personal: !!payload.is_personal,
-            created_at: operation.created_at, pending: true
-        });
-        budget.totals[payload.type] = Number(budget.totals[payload.type] || 0) + Number(payload.amount);
-        budget.totals.balance = Number(budget.totals.income || 0) - Number(budget.totals.expense || 0);
-        await tx(SNAPSHOTS, 'readwrite', store => store.put(snap));
-        renderBudgetSnapshot(budget);
+        const isVisibleInSnapshot = budget.budget_mode === 'personal'
+            ? !!payload.is_personal : !payload.is_personal;
+        if (isVisibleInSnapshot) {
+            budget.transactions.unshift({
+                id: 'local-' + operation.action_id, user_id: snap.user_id,
+                author_name: 'Вы (на устройстве)', type: payload.type,
+                category: payload.category, comment: payload.comment || '',
+                amount: Number(payload.amount), is_personal: !!payload.is_personal,
+                created_at: operation.created_at, pending: true
+            });
+            budget.totals[payload.type] = Number(budget.totals[payload.type] || 0) + Number(payload.amount);
+            budget.totals.balance = Number(budget.totals.income || 0) - Number(budget.totals.expense || 0);
+            await tx(SNAPSHOTS, 'readwrite', store => store.put(snap));
+            renderBudgetSnapshot(budget);
+        }
         return operation;
     }
     function renderBudgetSnapshot(budget) {
@@ -189,6 +189,11 @@
         }
         const categorySelect = document.getElementById('offline-budget-category');
         const typeSelect = document.getElementById('offline-budget-type');
+        const personalToggle = document.getElementById('offline-budget-personal');
+        if (personalToggle && !personalToggle.dataset.initialized) {
+            personalToggle.checked = budget.budget_mode === 'personal';
+            personalToggle.dataset.initialized = '1';
+        }
         if (categorySelect && typeSelect) {
             const selected = categorySelect.value;
             categorySelect.replaceChildren();
@@ -296,7 +301,7 @@
                         body: JSON.stringify({ ...operation.payload, operation_key: operation.operation_key })
                     });
                     if (response.status === 401) throw new Error('Сеанс завершён. Финансовая операция сохранена на устройстве.');
-                    if (response.status === 409 || response.status === 403 || response.status === 422) {
+                    if (response.status === 400 || response.status === 409 || response.status === 403 || response.status === 422) {
                         operation.status = 'blocked';
                         operation.error_status = response.status;
                         await tx(QUEUE, 'readwrite', store => store.put(operation));
