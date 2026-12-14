@@ -54,7 +54,7 @@
   const $=id=>document.getElementById(id);
   let progress={};
   try{progress=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){progress={};}
-  let active=0,questionIndex=0,correct=0,answered=false;
+  let active=0,questionIndex=0,correct=0,answered=false,resultShown=false;
   function save(){try{localStorage.setItem(KEY,JSON.stringify(progress));}catch(e){}}
   function speak(text){
     if(!('speechSynthesis' in window)){alert('На устройстве недоступно озвучивание. Используй русскую подсказку.');return;}
@@ -81,7 +81,7 @@
     });
   }
   function open(i){
-    active=i;questionIndex=0;correct=0;answered=false;
+    active=i;questionIndex=0;correct=0;answered=false;resultShown=false;
     $('grammar-stage').style.display='block';
     $('grammar-stage-title').textContent=lessons[i].title;
     $('grammar-theory').textContent=lessons[i].theory;
@@ -117,6 +117,7 @@
     $('grammar-next').style.display='block';
   }
   function finish(){
+    resultShown=true;
     const passed=correct>=4;
     $('grammar-question').textContent='Результат: '+correct+' из 5';
     $('grammar-options').innerHTML='';
@@ -133,8 +134,9 @@
   if($('grammar-list')){
     render();
     $('grammar-next').addEventListener('click',()=>{
-      if($('grammar-next').textContent==='Повторить тест'){questionIndex=0;correct=0;showQuestion();return;}
-      if(questionIndex===4){$('grammar-quiz').style.display='none';$('grammar-stage').style.display='none';return;}
+      if(resultShown){$('grammar-quiz').style.display='none';$('grammar-stage').style.display='none';return;}
+      if($('grammar-next').textContent==='Повторить тест'){questionIndex=0;correct=0;resultShown=false;showQuestion();return;}
+      if(questionIndex===4){finish();return;}
       next();
     });
     $('grammar-close').addEventListener('click',()=>{$('grammar-stage').style.display='none';});
