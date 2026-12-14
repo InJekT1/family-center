@@ -45,7 +45,7 @@
             </div>
         </div>
         <form action="/shopping/add" method="post">
-            <input type="text" name="name" id="prod-search-input" oninput="filterProducts(this.value, 'prod-suggestions', 'prod-search-input')" placeholder="Товар или список через запятую..." autocomplete="off" required>
+            <input type="text" name="name" id="prod-search-input" oninput="filterProducts(this.value, 'prod-suggestions', 'prod-search-input')" placeholder="Товар или список через запятую..." autocomplete="off" autocorrect="off" spellcheck="false" required>
             <div id="prod-suggestions" class="autocomplete-list" style="display: none;"></div>
 
             <select name="store_name">
