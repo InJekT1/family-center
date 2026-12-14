@@ -1,19 +1,50 @@
 import os
 import unittest
 from pathlib import Path
+from datetime import datetime
+from types import SimpleNamespace
 
 os.environ.setdefault("SESSION_SECRET", "interface-test-session-secret")
 os.environ.setdefault("VOICE_UPLOAD_DIR", "/tmp/family-center-interface-test-voice")
 
 from starlette.testclient import TestClient
 
-from app.main import app, _aggregate_recipe_ingredients
+from app.main import app, _aggregate_recipe_ingredients, _estimate_recipe_ingredient_costs
 
 
 class InterfaceAssetTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.client = TestClient(app)
+
+    def test_recipe_cost_estimate_uses_last_purchase_price_and_package_quantity(self):
+        history = [
+            SimpleNamespace(id=1, name="Молоко", weight="1 л", last_price=120, actual_price=120, bought_at=datetime(2026, 1, 1)),
+            SimpleNamespace(id=2, name="Мука", weight="1 кг", last_price=80, actual_price=80, bought_at=datetime(2026, 1, 2)),
+            SimpleNamespace(id=3, name="Яйца", weight="10 шт.", last_price=100, actual_price=100, bought_at=datetime(2026, 1, 3)),
+            # A limit price alone must never be treated as a purchase price.
+            SimpleNamespace(id=4, name="Говядина", weight="1 кг", last_price=0, actual_price=0, max_price=500, bought_at=datetime(2026, 1, 4)),
+        ]
+        estimate = _estimate_recipe_ingredient_costs(
+            ["500 мл Молоко", "250 г Мука", "3 шт. Яйца", "200 г Говядина"],
+            history,
+        )
+        self.assertEqual(estimate["total"], 110.0)
+        self.assertEqual(estimate["priced_count"], 3)
+        self.assertEqual(estimate["unpriced_count"], 1)
+        self.assertEqual(
+            [item["estimated_cost"] for item in estimate["items"]],
+            [60.0, 20.0, 30.0, None],
+        )
+
+    def test_recipe_cost_estimate_does_not_mix_incompatible_dimensions(self):
+        history = [
+            SimpleNamespace(id=1, name="Молоко", weight="1 л", last_price=120, actual_price=120, bought_at=datetime(2026, 1, 1)),
+        ]
+        estimate = _estimate_recipe_ingredient_costs(["200 г Молоко"], history)
+        self.assertEqual(estimate["total"], 0)
+        self.assertEqual(estimate["priced_count"], 0)
+        self.assertFalse(estimate["items"][0]["priced"])
 
     def test_recipe_ingredient_quantities_are_added_for_compatible_units(self):
         ingredients = _aggregate_recipe_ingredients([
