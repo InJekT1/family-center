@@ -1154,6 +1154,43 @@ class RouteAuthorizationTests(unittest.TestCase):
                 {str(self.user_a_id), str(self.user_b_id)},
             )
 
+    def test_mealplan_clear_and_dated_delete_are_scoped_to_current_family(self):
+        with self.TestSessionLocal() as db:
+            weekly = models.WeeklyMealPlan(
+                family_id=self.family_a_id, day_index=2,
+                meal_type="dinner", custom_title="Pasta",
+            )
+            own_dated = models.DatedMealPlan(
+                family_id=self.family_a_id, plan_date="2099-01-02",
+                meal_type="dinner", custom_title="Own plan",
+            )
+            foreign_dated = models.DatedMealPlan(
+                family_id=self.family_b_id, plan_date="2099-01-03",
+                meal_type="dinner", custom_title="Foreign plan",
+            )
+            db.add_all([weekly, own_dated, foreign_dated])
+            db.commit()
+            own_id, foreign_id = own_dated.id, foreign_dated.id
+
+        cleared = self.client.post(
+            "/mealplan/clear",
+            data={"day_index": "2", "meal_type": "dinner"},
+            follow_redirects=False,
+        )
+        self.assertEqual(cleared.status_code, 303)
+        removed = self.client.post(f"/mealplan/date/delete/{own_id}", follow_redirects=False)
+        self.assertEqual(removed.status_code, 303)
+        self.client.post(f"/mealplan/date/delete/{foreign_id}", follow_redirects=False)
+
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.WeeklyMealPlan).filter_by(
+                    family_id=self.family_a_id, day_index=2, meal_type="dinner"
+                ).count(), 0,
+            )
+            self.assertEqual(db.query(models.DatedMealPlan).filter_by(id=own_id).count(), 0)
+            self.assertEqual(db.query(models.DatedMealPlan).filter_by(id=foreign_id).count(), 1)
+
     def test_weekly_mealplan_rejects_recipe_from_another_family(self):
         with self.TestSessionLocal() as db:
             recipe = models.Recipe(
