@@ -1897,6 +1897,10 @@ padding: 12px;
         function openMealCellModal(dayIdx, mealType, title, currentVal) {
             document.getElementById('mc-day').value = dayIdx;
             document.getElementById('mc-meal').value = mealType;
+            document.getElementById('mm-source-day').value = dayIdx;
+            document.getElementById('mm-source-meal').value = mealType;
+            document.getElementById('mm-target-day').value = String((Number(dayIdx) + 1) % 7);
+            document.getElementById('mm-target-meal').value = mealType;
             document.getElementById('mc-title').innerText = '🗓 ' + title;
             const recipeSelect = document.getElementById('mc-rec-select');
             recipeSelect.value = '0';
