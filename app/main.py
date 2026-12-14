@@ -829,11 +829,31 @@ async def get_weather(request: Request, db: Session = Depends(database.get_db)):
             if location_hints:
                 matched_places = [
                     item for item in places
-                    if any(hint in str(item.get(field) or "").casefold()
-                           for hint in location_hints for field in ("country", "admin1", "admin2"))
+                    if any(
+                        hint in str(item.get(field) or "").casefold()
+                        for hint in location_hints
+                        for field in ("country", "admin1", "admin2")
+                    )
                 ]
-                if matched_places:
-                    places = matched_places
+                if not matched_places:
+                    return {
+                        "configured": True, "available": False,
+                        "message": "Не удалось сопоставить город с указанным регионом или страной. Проверьте название в настройках.",
+                    }
+                places = matched_places
+            else:
+                regions = {
+                    (
+                        str(item.get("country") or "").casefold(),
+                        str(item.get("admin1") or "").casefold(),
+                    )
+                    for item in places
+                }
+                if len(regions) > 1:
+                    return {
+                        "configured": True, "available": False,
+                        "message": "Найдено несколько одноимённых населённых пунктов. Укажите регион или страну в настройках.",
+                    }
             place = max(places, key=lambda item: item.get("population") or 0)
             forecast_response = await client.get(
                 "https://api.open-meteo.com/v1/forecast",
