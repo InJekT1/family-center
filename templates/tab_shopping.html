@@ -241,11 +241,11 @@
                     <div style="font-size:10px;color:var(--muted);margin-top:5px;">
                         Расчёт по последней сохранённой цене покупки и размеру упаковки. Лимиты цен не учитываются. Это ориентир, не сумма будущего чека.
                     </div>
-                    {% if weekly_cost_estimate.items %}
+                    {% if weekly_cost_estimate['items'] %}
                     <details style="margin-top:8px;">
                         <summary style="cursor:pointer;font-size:12px;font-weight:700;">Показать расчёт по продуктам</summary>
                         <div style="margin-top:6px;">
-                            {% for cost_item in weekly_cost_estimate.items %}
+                            {% for cost_item in weekly_cost_estimate['items'] %}
                             <div class="row" style="padding:5px 0;border-bottom:1px solid var(--border);font-size:12px;">
                                 <span style="min-width:0;flex:1;">
                                     <b>{{ cost_item.name }}</b>
