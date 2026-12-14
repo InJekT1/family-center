@@ -3542,6 +3542,58 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertTrue(db.query(models.MandatoryPayment).filter_by(id=second_id).one().is_paid_this_month)
             self.assertIsNone(db.query(models.Transaction).filter_by(id=transaction_id).one_or_none())
 
+    def test_mandatory_actions_preserve_budget_mode_and_creation_opens_matching_scope(self):
+        response = self.client.post(
+            "/mandatory/add",
+            data={"title": "Personal phone", "amount": "500", "b_mode": "personal"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("b_mode=personal", response.headers["location"])
+        with self.TestSessionLocal() as db:
+            private_payment = db.query(models.MandatoryPayment).filter_by(
+                family_id=self.family_a_id, title="Personal phone"
+            ).one()
+            self.assertFalse(private_payment.is_shared)
+            private_id = private_payment.id
+
+        response = self.client.post(
+            f"/mandatory/pay/{private_id}",
+            data={"actual_amount": "525", "b_mode": "personal"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("b_mode=personal", response.headers["location"])
+
+        response = self.client.post(
+            f"/mandatory/edit/{private_id}",
+            data={"title": "Personal phone updated", "default_amount": "550", "b_mode": "personal"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("b_mode=personal", response.headers["location"])
+
+        response = self.client.post(
+            f"/mandatory/delete/{private_id}",
+            data={"b_mode": "personal"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("b_mode=personal", response.headers["location"])
+
+        response = self.client.post(
+            "/mandatory/add",
+            data={"title": "Family internet", "amount": "900", "is_shared": "on", "b_mode": "personal"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("b_mode=shared", response.headers["location"])
+        with self.TestSessionLocal() as db:
+            shared_payment = db.query(models.MandatoryPayment).filter_by(
+                family_id=self.family_a_id, title="Family internet"
+            ).one()
+            self.assertTrue(shared_payment.is_shared)
+
     def test_mandatory_payment_duplicate_submit_creates_one_transaction(self):
         with self.TestSessionLocal() as db:
             payment = models.MandatoryPayment(
