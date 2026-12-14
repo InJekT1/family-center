@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
+import httpx
 from passlib.context import CryptContext
 
 from . import models, database, english_data, realtime, health_ai
