@@ -3,7 +3,7 @@ import re
 import tempfile
 import unittest
 from unittest.mock import patch
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 os.environ.setdefault("SESSION_SECRET", "route-test-session-secret")
@@ -137,6 +137,72 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.json()["configured"])
         self.assertIn("Укажите город", response.json()["message"])
+
+    def test_weather_endpoint_uses_met_norway_forecast(self):
+        class FakeResponse:
+            def __init__(self, payload, headers=None):
+                self.payload = payload
+                self.headers = headers or {}
+                self.status_code = 200
+
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return self.payload
+
+        class FakeClient:
+            def __init__(self, *args, **kwargs):
+                self.default_headers = kwargs.get("headers") or {}
+                self.calls = []
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *args):
+                return False
+
+            async def get(self, url, **kwargs):
+                self.calls.append((url, kwargs))
+                if "geocoding-api.open-meteo.com" in url:
+                    return FakeResponse({"results": [{
+                        "name": "Mytishchi", "country": "Russia", "admin1": "Moscow Oblast",
+                        "country_code": "RU", "timezone": "Europe/Moscow",
+                        "latitude": 55.91, "longitude": 37.73, "population": 200000,
+                    }]})
+                return FakeResponse({"properties": {"timeseries": [{
+                    "time": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
+                    "data": {
+                        "instant": {"details": {
+                            "air_temperature": -2.4, "apparent_air_temperature": -6.1, "wind_speed": 2.0
+                        }},
+                        "next_1_hours": {
+                            "summary": {"symbol_code": "snow"},
+                            "details": {"precipitation_amount": 0.6},
+                        },
+                    },
+                }]}}, {"Expires": "Wed, 31 Dec 2099 23:59:59 GMT", "Last-Modified": "Tue, 01 Dec 2026 10:00:00 GMT"})
+
+        fake_client = FakeClient()
+        main_module._WEATHER_CACHE.pop("mytishchi, russia", None)
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.weather_city = "Mytishchi, Russia"
+            db.commit()
+
+        with patch.object(main_module.httpx, "AsyncClient", return_value=fake_client):
+            response = self.client.get("/api/weather")
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data["available"])
+        self.assertEqual(data["temperature"], -2)
+        self.assertEqual(data["feels_like"], -6)
+        self.assertEqual(data["wind"], 7)
+        self.assertEqual(data["alerts"][0]["kind"], "snow")
+        self.assertIn("api.met.no/weatherapi/locationforecast/2.0/compact", fake_client.calls[1][0])
+        self.assertIn("FamilyCenter/1.0", fake_client.default_headers["User-Agent"])
+        main_module._WEATHER_CACHE.pop("mytishchi, russia", None)
 
     def test_weather_location_requires_region_for_ambiguous_city(self):
         places = [
