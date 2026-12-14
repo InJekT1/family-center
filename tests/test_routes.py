@@ -4082,7 +4082,7 @@ class RouteAuthorizationTests(unittest.TestCase):
 
 
     def test_auto_close_allows_one_income_recipient_and_one_member_with_no_income_setting(self):
-        period = "10.11.2026 – 09.12.2026"
+        period = "11.11.2026 – 10.12.2026"
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
             family.current_period = period
@@ -4101,7 +4101,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 303)
 
         original_now_fn = main_module.realtime.now_msk
-        main_module.realtime.now_msk = lambda: datetime(2026, 12, 10, 12, 0)
+        main_module.realtime.now_msk = lambda: datetime(2026, 12, 11, 12, 0)
         try:
             response = self.client.get("/?tab=budget")
             self.assertEqual(response.status_code, 200)
@@ -4110,7 +4110,7 @@ class RouteAuthorizationTests(unittest.TestCase):
 
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
-            self.assertEqual(family.current_period, "10.12.2026 – 09.01.2027")
+            self.assertEqual(family.current_period, "11.12.2026 – 10.01.2027")
             status = main_module.get_salary_cycle_status(db, self.family_a_id, family.current_period)
             self.assertEqual([member.id for member in status["configured"]], [self.user_a_id])
             self.assertEqual([member.id for member in status["missing"]], [self.user_a_id])
