@@ -1323,6 +1323,59 @@ class RouteAuthorizationTests(unittest.TestCase):
                 0,
             )
 
+    def test_recipe_add_rejects_invalid_category_blank_fields_and_oversized_content(self):
+        invalid_payloads = [
+            {"category": "Unknown", "title": "Dish", "ingredients": "Rice"},
+            {"category": "Супы", "title": "   ", "ingredients": "Rice"},
+            {"category": "Супы", "title": "Dish", "ingredients": " "},
+            {"category": "Супы", "title": "D" * 121, "ingredients": "Rice"},
+            {"category": "Супы", "title": "Dish", "ingredients": "R" * 5001},
+        ]
+        for payload in invalid_payloads:
+            response = self.client.post("/recipe/add", data=payload, follow_redirects=False)
+            self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.Recipe).filter_by(family_id=self.family_a_id).count(), 0)
+
+    def test_recipe_edit_rejects_invalid_fields_without_overwriting_saved_recipe(self):
+        with self.TestSessionLocal() as db:
+            recipe = models.Recipe(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                category="Супы", title="Original soup",
+                ingredients="Water, Salt", instructions="Boil", is_shared=True,
+            )
+            db.add(recipe); db.commit(); recipe_id = recipe.id
+        response = self.client.post(
+            f"/recipe/edit/{recipe_id}",
+            data={"category": "Unknown", "title": "", "ingredients": "Changed",
+                  "instructions": "Changed"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            recipe = db.query(models.Recipe).filter_by(id=recipe_id).one()
+            self.assertEqual(recipe.title, "Original soup")
+            self.assertEqual(recipe.ingredients, "Water, Salt")
+            self.assertEqual(recipe.instructions, "Boil")
+
+    def test_recipe_ingredient_parser_supports_semicolons_and_deduplicates(self):
+        with self.TestSessionLocal() as db:
+            recipe = models.Recipe(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                category="Вторые блюда", title="Semicolon recipe",
+                ingredients="Рис; Вода\\n Соль, рис ", instructions="", is_shared=True,
+            )
+            db.add(recipe)
+            db.add(models.WeeklyMealPlan(
+                family_id=self.family_a_id, day_index=1,
+                meal_type="dinner", recipe=recipe,
+            ))
+            db.commit()
+        response = self.client.get("/?tab=shopping")
+        self.assertEqual(response.status_code, 200)
+        for ingredient in ("Рис", "Вода", "Соль"):
+            self.assertEqual(response.text.count(f'value="{ingredient}"'), 1)
+
     def test_private_recipe_cannot_be_edited_or_deleted_by_another_member(self):
         with self.TestSessionLocal() as db:
             recipe = models.Recipe(
