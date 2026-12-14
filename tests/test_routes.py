@@ -5112,6 +5112,27 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(movements[1].operation_type, "withdrawal")
             self.assertEqual(movements[1].amount, 725)
             self.assertEqual(movements[1].balance_after, 125)
+            self.assertEqual(
+                movements[1].comment,
+                "Отмена переноса при отмене закрытия периода",
+            )
+
+        # A second undo request has no active snapshot to restore and must not
+        # append another compensating movement to the savings history.
+        repeated_reopen = self.client.post(
+            "/budget/reopen_period", follow_redirects=False
+        )
+        self.assertEqual(repeated_reopen.status_code, 303)
+        self.assertNotIn(
+            "period_reopened=1", repeated_reopen.headers.get("location", "")
+        )
+        with self.TestSessionLocal() as db:
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            movements = db.query(models.PiggyBankOperation).filter_by(
+                family_id=self.family_a_id, bank_id=bank_id
+            ).all()
+            self.assertEqual(bank.current_amount, 125)
+            self.assertEqual(len(movements), 2)
 
     def test_budget_period_close_can_be_reopened_and_restores_state(self):
         with self.TestSessionLocal() as db:
