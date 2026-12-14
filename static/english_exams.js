@@ -46,7 +46,40 @@
       ['Практика','Как сказать «Я устал»?',['I am tired.','I tired am.','I are tired.','I have tired.'],'I am tired.','I am + прилагательное: I am tired.']
     ]
   };
-  let level=null,questions=[],index=0,score=0,answered=false;
+  const listeningBank={
+    a0:[
+      ['Аудирование','Прослушай фразу и выбери её значение.',['Я дома.','Меня зовут Анна.','Это моя книга.'],'Меня зовут Анна.','My name is Anna. — Меня зовут Анна.','My name is Anna.'],
+      ['Аудирование','Прослушай фразу и выбери её значение.',['У меня есть собака.','У меня есть книга.','Я люблю кофе.'],'У меня есть книга.','I have a book. — У меня есть книга.','I have a book.'],
+      ['Аудирование','Прослушай фразу и выбери её значение.',['До завтра.','Доброе утро.','Спокойной ночи.'],'До завтра.','See you tomorrow. — Увидимся завтра.','See you tomorrow.']
+    ],
+    a1:[
+      ['Аудирование','Прослушай фразу и выбери её значение.',['Она работает в офисе.','Она живёт в отеле.','Она ищет работу.'],'Она работает в офисе.','She works in an office. — Она работает в офисе.','She works in an office.'],
+      ['Аудирование','Прослушай фразу и выбери её значение.',['Поверните направо на следующей улице.','Идите прямо до станции.','Поверните налево у банка.'],'Поверните налево у банка.','Turn left at the bank. — Поверните налево у банка.','Turn left at the bank.'],
+      ['Аудирование','Прослушай фразу и выбери её значение.',['Я ищу вариант подешевле.','Я хочу купить два билета.','Мне нравится этот магазин.'],'Я ищу вариант подешевле.','I am looking for a cheaper one. — Я ищу вариант подешевле.','I am looking for a cheaper one.']
+    ]
+  };
+  let level=null,questions=[],index=0,score=0,answered=false,speechRecognition=null;
+  function stopExamSpeech(){if(speechRecognition){try{speechRecognition.abort();}catch(e){}speechRecognition=null;}if('speechSynthesis'in window)speechSynthesis.cancel();}
+  function examSpeak(text,rate){
+    if(!('speechSynthesis'in window)){$('english-exam-speaking-result').textContent='Озвучка недоступна в этом браузере. Прочитай фразу и повтори самостоятельно.';return;}
+    speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=rate||0.82;
+    const voice=speechSynthesis.getVoices().find(v=>/^en(-|_)/i.test(v.lang));if(voice)u.voice=voice;speechSynthesis.speak(u);
+  }
+  function startExamMic(){
+    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SR){$('english-exam-speaking-result').textContent='Распознавание речи не поддерживается. Повтори фразу самостоятельно и нажми «Я повторил».';return;}
+    stopExamSpeech();speechRecognition=new SR();speechRecognition.lang='en-US';speechRecognition.interimResults=false;speechRecognition.maxAlternatives=1;
+    $('english-exam-speaking-result').textContent='Слушаю… Произнеси фразу на английском.';
+    speechRecognition.onresult=e=>{
+      const said=e.results?.[0]?.[0]?.transcript||'',expected=questions[index]?.[5]||'';
+      const norm=s=>s.toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\\s+/).filter(Boolean);
+      const a=norm(expected),b=norm(said),matched=a.filter(w=>b.includes(w)).length,pct=a.length?Math.round(matched/a.length*100):0;
+      $('english-exam-speaking-result').textContent='Распознано: “'+said+'”. Совпадение слов: '+pct+'%. Это ориентир, а не фонетическая оценка.';
+      window.FamilyEnglishStats?.record({type:'exam-speaking',title:'Устный ответ '+level.toUpperCase(),score:matched,total:a.length,passed:pct>=80});speechRecognition=null;
+    };
+    speechRecognition.onerror=e=>{$('english-exam-speaking-result').textContent=e.error==='not-allowed'?'Нет доступа к микрофону. Разреши его в браузере или повтори самостоятельно.':'Не удалось распознать речь. Попробуй ещё раз или повтори самостоятельно.';speechRecognition=null;};
+    speechRecognition.onend=()=>{speechRecognition=null;};try{speechRecognition.start();}catch(e){$('english-exam-speaking-result').textContent='Не удалось запустить микрофон. Повтори фразу самостоятельно.';speechRecognition=null;}
+  }
   function progress(){
     const a0=countDone('familyCenterEnglishA0_v1',7)&&countDone('familyCenterEnglishReading_v1',5);
     const a1=countDone('familyCenterEnglishUnitsA1_v1',11)&&countDone('familyCenterEnglishGrammarA1_v1',8)&&countDone('familyCenterEnglishDialogsA1_v1',6);
@@ -76,15 +109,19 @@
     historyText();
   }
   function start(id){
-    level=id;questions=bank[id].slice().sort(()=>Math.random()-.5);index=0;score=0;answered=false;
+    stopExamSpeech();level=id;questions=bank[id].concat(listeningBank[id]).sort(()=>Math.random()-.5);index=0;score=0;answered=false;
     $('english-exam-stage').style.display='block';$('english-exam-title').textContent=id==='a0'?'Экзамен A0 · Основы':'Экзамен A1 · Начальный уровень';
     $('english-exam-next').style.display='none';showQuestion();$('english-exam-stage').scrollIntoView({behavior:'smooth',block:'start'});
   }
   function showQuestion(){
-    answered=false;const q=questions[index];
+    answered=false;stopExamSpeech();const q=questions[index];
+    $('english-exam-audio').style.display=q[5]?'block':'none';
+    $('english-exam-speaking').style.display='none';
+    $('english-exam-speaking-result').textContent='';
     $('english-exam-progress').textContent='Вопрос '+(index+1)+' из '+questions.length;
     $('english-exam-bar').style.width=Math.round(index/questions.length*100)+'%';
     $('english-exam-category').textContent=q[0];$('english-exam-question').textContent=q[1];$('english-exam-feedback').textContent='';
+    $('english-exam-play').disabled=!('speechSynthesis'in window);$('english-exam-play-slow').disabled=!('speechSynthesis'in window);
     $('english-exam-next').style.display='none';$('english-exam-next').textContent=index===questions.length-1?'Завершить экзамен':'Следующий вопрос';
     const box=$('english-exam-options');box.innerHTML='';
     q[2].slice().sort(()=>Math.random()-.5).forEach(option=>{
@@ -97,23 +134,32 @@
     Array.from($('english-exam-options').children).forEach(b=>{b.disabled=true;if(b.textContent===q[3]){b.style.background='#16a34a';b.style.color='#fff';}});
     if(!correct){button.style.background='#dc2626';button.style.color='#fff';}
     $('english-exam-feedback').textContent=(correct?'✓ Верно. ':'✗ Правильный ответ: '+q[3]+'. ')+q[4];
+    if(q[5]){
+      $('english-exam-speaking-model').textContent=q[5];$('english-exam-speaking-translation').textContent=q[4].split(' — ')[1]||'';
+      $('english-exam-speaking').style.display='block';$('english-exam-speaking-result').textContent='Повтори фразу вслух. Микрофонная оценка учитывается отдельно и не влияет на проходной балл.';
+    }
     $('english-exam-next').style.display='block';
   }
   function finish(){
-    const total=questions.length,percent=Math.round(score/total*100),passed=percent>=80,at=new Date().toISOString();
+    stopExamSpeech();const total=questions.length,percent=Math.round(score/total*100),passed=percent>=80,at=new Date().toISOString();
     const state=read(KEY);state[level]=state[level]||[];state[level].push({score,total,percent,passed,at});state[level]=state[level].slice(-20);save(state);
     window.FamilyEnglishStats?.record({type:level+'-test',title:level==='a0'?'Итоговый экзамен A0':'Итоговый экзамен A1',score,total,passed});
     $('english-exam-progress').textContent='Экзамен завершён';
     $('english-exam-bar').style.width='100%';
     $('english-exam-category').textContent=passed?'ЭКЗАМЕН ЗАЧТЁН':'НУЖНА ЕЩЁ ОДНА ПОПЫТКА';
     $('english-exam-question').textContent=score+' из '+total+' правильных ответов · '+percent+'%';
-    $('english-exam-options').innerHTML='';
+    $('english-exam-options').innerHTML='';$('english-exam-audio').style.display='none';$('english-exam-speaking').style.display='none';
     $('english-exam-feedback').textContent=passed?(level==='a0'?'Отлично! Основы английского подтверждены. Теперь после завершения курса A1 будет доступен следующий экзамен.':'Поздравляю! Ты успешно прошёл итоговый экзамен A1.'):'Для зачёта нужно не менее 80%. Посмотри темы, в которых были ошибки, и попробуй снова.';
     $('english-exam-next').style.display='none';renderLevels();
     window.dispatchEvent(new Event('family-english-progress'));
   }
   $('english-exam-next')?.addEventListener('click',()=>{if(index===questions.length-1){finish();return;}index++;showQuestion();});
-  $('english-exam-close')?.addEventListener('click',()=>{$('english-exam-stage').style.display='none';renderLevels();});
+  $('english-exam-close')?.addEventListener('click',()=>{stopExamSpeech();$('english-exam-stage').style.display='none';renderLevels();});
+  $('english-exam-play')?.addEventListener('click',()=>examSpeak(questions[index]?.[5],0.82));
+  $('english-exam-play-slow')?.addEventListener('click',()=>examSpeak(questions[index]?.[5],0.62));
+  $('english-exam-speaking-audio')?.addEventListener('click',()=>examSpeak(questions[index]?.[5],0.78));
+  $('english-exam-speaking-mic')?.addEventListener('click',startExamMic);
+  $('english-exam-speaking-self')?.addEventListener('click',()=>{$('english-exam-speaking-result').textContent='Отмечено: ты самостоятельно повторил фразу. Автоматическая оценка не проводилась.';});
   document.addEventListener('DOMContentLoaded',renderLevels);
   window.addEventListener('storage',renderLevels);
   window.addEventListener('family-english-progress',renderLevels);
