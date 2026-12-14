@@ -1,12 +1,12 @@
 (() => {
   'use strict';
   const dialogues = [
-    {title:'Знакомство',goal:'Познакомиться и назвать своё имя.',lines:[['Hello! My name is Anna.','Привет! Меня зовут Анна.'],['Hi, Anna. I am Tom.','Привет, Анна. Я Том.'],['Nice to meet you.','Приятно познакомиться.'],['Nice to meet you too.','Мне тоже приятно познакомиться.']],questions:[['What is the woman’s name?',['Anna','Kate','Mary'],'Anna','Её зовут Anna.'],['Who is Tom?',['A man she meets','Her brother','Her teacher'],'A man she meets','Том представляется Анне.'],['What does “Nice to meet you” mean?',['Приятно познакомиться','До свидания','Как дела'],'Приятно познакомиться','Это обычная фраза при знакомстве.']]},
-    {title:'Семья',goal:'Рассказать о семье.',lines:[['Do you have a big family?','У тебя большая семья?'],['Yes. I have a wife and two children.','Да. У меня есть жена и двое детей.'],['How old are your children?','Сколько лет твоим детям?'],['My daughter is three and my son is one.','Моей дочери три года, а сыну один.']],questions:[['Does he have children?',['Yes, two','No','Yes, one'],'Yes, two','Он говорит о двух детях.'],['How old is his daughter?',['Three','One','Five'],'Three','Daughter is three.'],['What does “wife” mean?',['Жена','Сестра','Мама'],'Жена','Wife = жена.']]},
-    {title:'В кафе',goal:'Заказать напиток и еду.',lines:[['Good morning. Can I have a coffee, please?','Доброе утро. Можно мне кофе, пожалуйста?'],['Of course. Anything else?','Конечно. Что-нибудь ещё?'],['A sandwich, please.','Сэндвич, пожалуйста.'],['That is five pounds.','С вас пять фунтов.']],questions:[['What does the customer order first?',['Coffee','Tea','Juice'],'Coffee','Он просит кофе.'],['What else does the customer want?',['A sandwich','A cake','Water'],'A sandwich','Anything else? — Что-нибудь ещё?'],['How much is it?',['Five pounds','Three pounds','Ten pounds'],'Five pounds','В последней реплике названа цена.']]},
-    {title:'В магазине',goal:'Спросить цену и выбрать товар.',lines:[['Excuse me. How much is this bag?','Извините. Сколько стоит эта сумка?'],['It is twenty euros.','Она стоит двадцать евро.'],['Do you have a smaller bag?','У вас есть сумка поменьше?'],['Yes, here you are.','Да, вот, пожалуйста.']],questions:[['What does the customer ask about?',['A bag','A phone','A book'],'A bag','Bag = сумка.'],['How much is the bag?',['Twenty euros','Ten euros','Five euros'],'Twenty euros','Продавец называет двадцать евро.'],['What kind of bag does the customer want?',['A smaller one','A bigger one','A red one'],'A smaller one','Smaller = меньше.']]},
-    {title:'Дома и распорядок дня',goal:'Поговорить о ежедневных делах.',lines:[['What time do you get up?','Во сколько ты встаёшь?'],['I get up at seven.','Я встаю в семь.'],['Do you have breakfast at home?','Ты завтракаешь дома?'],['Yes, I usually have eggs and tea.','Да, обычно я ем яйца и пью чай.']],questions:[['What time does the person get up?',['At seven','At six','At eight'],'At seven','Он встаёт в семь.'],['Where does the person have breakfast?',['At home','At work','At school'],'At home','Вопрос о завтраке.'],['What does “usually” mean?',['Обычно','Редко','Никогда'],'Обычно','Usually = обычно.']]},
-    {title:'Как пройти?',goal:'Спросить дорогу и понять простые указания.',lines:[['Excuse me. Where is the bus stop?','Извините. Где автобусная остановка?'],['Go straight and turn left.','Идите прямо и поверните налево.'],['Is it far?','Это далеко?'],['No, it is near the supermarket.','Нет, она рядом с супермаркетом.']],questions:[['What is the person looking for?',['A bus stop','A station','A cafe'],'A bus stop','Bus stop = автобусная остановка.'],['Which way should the person turn?',['Left','Right','Back'],'Left','Turn left = поверните налево.'],['Is it far?',['No, it is near','Yes, very far','The dialogue does not say'],'No, it is near','Она находится рядом с супермаркетом.']]}
+    {title:'Знакомство',vocab:['Базовые слова','Семья'],goal:'Познакомиться и назвать своё имя.',lines:[['Hello! My name is Anna.','Привет! Меня зовут Анна.'],['Hi, Anna. I am Tom.','Привет, Анна. Я Том.'],['Nice to meet you.','Приятно познакомиться.'],['Nice to meet you too.','Мне тоже приятно познакомиться.']],questions:[['What is the woman’s name?',['Anna','Kate','Mary'],'Anna','Её зовут Anna.'],['Who is Tom?',['A man she meets','Her brother','Her teacher'],'A man she meets','Том представляется Анне.'],['What does “Nice to meet you” mean?',['Приятно познакомиться','До свидания','Как дела'],'Приятно познакомиться','Это обычная фраза при знакомстве.']]},
+    {title:'Семья',vocab:['Семья'],goal:'Рассказать о семье.',lines:[['Do you have a big family?','У тебя большая семья?'],['Yes. I have a wife and two children.','Да. У меня есть жена и двое детей.'],['How old are your children?','Сколько лет твоим детям?'],['My daughter is three and my son is one.','Моей дочери три года, а сыну один.']],questions:[['Does he have children?',['Yes, two','No','Yes, one'],'Yes, two','Он говорит о двух детях.'],['How old is his daughter?',['Three','One','Five'],'Three','Daughter is three.'],['What does “wife” mean?',['Жена','Сестра','Мама'],'Жена','Wife = жена.']]},
+    {title:'В кафе',vocab:['Еда','Базовые слова'],goal:'Заказать напиток и еду.',lines:[['Good morning. Can I have a coffee, please?','Доброе утро. Можно мне кофе, пожалуйста?'],['Of course. Anything else?','Конечно. Что-нибудь ещё?'],['A sandwich, please.','Сэндвич, пожалуйста.'],['That is five pounds.','С вас пять фунтов.']],questions:[['What does the customer order first?',['Coffee','Tea','Juice'],'Coffee','Он просит кофе.'],['What else does the customer want?',['A sandwich','A cake','Water'],'A sandwich','Anything else? — Что-нибудь ещё?'],['How much is it?',['Five pounds','Three pounds','Ten pounds'],'Five pounds','В последней реплике названа цена.']]},
+    {title:'В магазине',vocab:['Покупки','Еда'],goal:'Спросить цену и выбрать товар.',lines:[['Excuse me. How much is this bag?','Извините. Сколько стоит эта сумка?'],['It is twenty euros.','Она стоит двадцать евро.'],['Do you have a smaller bag?','У вас есть сумка поменьше?'],['Yes, here you are.','Да, вот, пожалуйста.']],questions:[['What does the customer ask about?',['A bag','A phone','A book'],'A bag','Bag = сумка.'],['How much is the bag?',['Twenty euros','Ten euros','Five euros'],'Twenty euros','Продавец называет двадцать евро.'],['What kind of bag does the customer want?',['A smaller one','A bigger one','A red one'],'A smaller one','Smaller = меньше.']]},
+    {title:'Дома и распорядок дня',vocab:['Дом','Каждый день','Еда','Даты и время'],goal:'Поговорить о ежедневных делах.',lines:[['What time do you get up?','Во сколько ты встаёшь?'],['I get up at seven.','Я встаю в семь.'],['Do you have breakfast at home?','Ты завтракаешь дома?'],['Yes, I usually have eggs and tea.','Да, обычно я ем яйца и пью чай.']],questions:[['What time does the person get up?',['At seven','At six','At eight'],'At seven','Он встаёт в семь.'],['Where does the person have breakfast?',['At home','At work','At school'],'At home','Вопрос о завтраке.'],['What does “usually” mean?',['Обычно','Редко','Никогда'],'Обычно','Usually = обычно.']]},
+    {title:'Как пройти?',vocab:['Места и транспорт','Описание и общение'],goal:'Спросить дорогу и понять простые указания.',lines:[['Excuse me. Where is the bus stop?','Извините. Где автобусная остановка?'],['Go straight and turn left.','Идите прямо и поверните налево.'],['Is it far?','Это далеко?'],['No, it is near the supermarket.','Нет, она рядом с супермаркетом.']],questions:[['What is the person looking for?',['A bus stop','A station','A cafe'],'A bus stop','Bus stop = автобусная остановка.'],['Which way should the person turn?',['Left','Right','Back'],'Left','Turn left = поверните налево.'],['Is it far?',['No, it is near','Yes, very far','The dialogue does not say'],'No, it is near','Она находится рядом с супермаркетом.']]}
   ];
   const KEY='familyCenterEnglishDialogsA1_v1', GRAMMAR='familyCenterEnglishGrammarA1_v1';
   const $=id=>document.getElementById(id);
@@ -33,9 +33,27 @@
       b.append(t,s);b.addEventListener('click',()=>openLesson(i));list.appendChild(b);
     });
   }
+  function renderVocabulary(categories){
+    const box=$('dialogue-vocabulary');if(!box)return;box.innerHTML='';
+    const api=window.FamilyEnglishVocabulary;
+    const all=api&&Array.isArray(api.words)?api.words:[];
+    const chosen=all.filter(w=>categories.includes(w.category)).slice(0,10);
+    const heading=document.createElement('b');heading.textContent='Слова из пройденных тем';box.appendChild(heading);
+    const note=document.createElement('p');note.textContent='Перед диалогом повтори эти слова. Нажми на динамик, чтобы услышать произношение.';note.style.cssText='font-size:12px;color:var(--muted);margin:4px 0 8px;';box.appendChild(note);
+    const list=document.createElement('div');list.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:7px;';
+    chosen.forEach(w=>{
+      const item=document.createElement('div');item.style.cssText='border:1px solid var(--border);border-radius:9px;padding:8px;display:flex;justify-content:space-between;align-items:center;gap:5px;';
+      const label=document.createElement('span'),en=document.createElement('b'),ru=document.createElement('small');
+      en.textContent=w.word;ru.textContent=w.translation;ru.style.cssText='display:block;color:var(--muted);font-size:11px;';
+      label.append(en,ru);const audio=document.createElement('button');audio.type='button';audio.className='secondary small';audio.textContent='🔊';audio.setAttribute('aria-label','Прослушать '+w.word);
+      audio.addEventListener('click',()=>{stop();speak(w.word);});item.append(label,audio);list.appendChild(item);
+    });
+    box.appendChild(list);
+  }
   function openLesson(i){
     stop();active=i;questionIndex=0;correct=0;answered=false;resultShown=false;
     $('dialogue-stage').style.display='block';$('dialogue-title').textContent=dialogues[i].title;$('dialogue-goal').textContent=dialogues[i].goal;
+    renderVocabulary(dialogues[i].vocab||[]);
     $('dialogue-transcript').style.display='none';$('dialogue-play').textContent='🔊 Прослушать диалог';
     $('dialogue-play').onclick=playAll;
     $('dialogue-transcript-toggle').onclick=showTranscript;
@@ -78,6 +96,8 @@
   }
   function next(){if(questionIndex===2){finish();return;}questionIndex++;showQuestion();}
   document.addEventListener('DOMContentLoaded',render);
+  window.addEventListener('family-english-progress',render);
+  window.addEventListener('storage',render);
   if($('dialogue-list')){
     render();
     $('dialogue-next').addEventListener('click',()=>{
