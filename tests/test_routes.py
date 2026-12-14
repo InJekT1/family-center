@@ -929,6 +929,69 @@ class RouteAuthorizationTests(unittest.TestCase):
             item = db.query(models.StorageItem).filter_by(id=item_id).one()
             self.assertEqual((item.title, item.category, item.location), ("Box", "Прочее", "Closet"))
 
+    def test_piggy_adjustment_cannot_cross_personal_and_shared_budget_modes(self):
+        with self.TestSessionLocal() as db:
+            private_bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Private reserve", current_amount=100, is_shared=False,
+            )
+            shared_bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Family reserve", current_amount=200, is_shared=True,
+            )
+            db.add_all([private_bank, shared_bank])
+            db.commit()
+            private_id, shared_id = private_bank.id, shared_bank.id
+            db.add(models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                author_name="User A", type="income", category="Salary",
+                amount=1000, is_personal=False,
+                period_label="10.12.2026 – 09.01.2027",
+            ))
+            db.add(models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                author_name="User A", type="income", category="Personal income",
+                amount=500, is_personal=True,
+                period_label="10.12.2026 – 09.01.2027",
+            ))
+            db.commit()
+
+        wrong_private = self.client.post(
+            f"/piggy/adjust/{private_id}",
+            data={"action": "sub", "amount": "25", "b_mode": "shared", "operation_key": "wrong-private-scope"},
+            follow_redirects=False,
+        )
+        wrong_shared = self.client.post(
+            f"/piggy/adjust/{shared_id}",
+            data={"action": "sub", "amount": "25", "b_mode": "personal", "operation_key": "wrong-shared-scope"},
+            follow_redirects=False,
+        )
+        self.assertIn("b_mode=shared", wrong_private.headers["location"])
+        self.assertIn("b_mode=personal", wrong_shared.headers["location"])
+
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.PiggyBank).filter_by(id=private_id).one().current_amount, 100)
+            self.assertEqual(db.query(models.PiggyBank).filter_by(id=shared_id).one().current_amount, 200)
+            self.assertEqual(db.query(models.PiggyBankOperation).count(), 0)
+            self.assertEqual(db.query(models.Transaction).filter_by(family_id=self.family_a_id).count(), 2)
+
+        personal_page = self.client.get("/?tab=budget&b_mode=personal")
+        shared_page = self.client.get("/?tab=budget&b_mode=shared")
+        self.assertIn("Private reserve", personal_page.text)
+        self.assertNotIn("Family reserve", personal_page.text)
+        self.assertIn("Family reserve", shared_page.text)
+        self.assertNotIn("Private reserve", shared_page.text)
+
+        valid_private = self.client.post(
+            f"/piggy/adjust/{private_id}",
+            data={"action": "sub", "amount": "25", "b_mode": "personal", "operation_key": "valid-private-scope"},
+            follow_redirects=False,
+        )
+        self.assertIn("b_mode=personal", valid_private.headers["location"])
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.PiggyBank).filter_by(id=private_id).one().current_amount, 75)
+            self.assertEqual(db.query(models.Transaction).filter_by(family_id=self.family_a_id).count(), 2)
+
     def test_piggy_withdrawal_rejects_amount_above_current_balance(self):
         with self.TestSessionLocal() as db:
             bank = models.PiggyBank(
