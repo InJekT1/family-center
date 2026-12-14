@@ -1737,7 +1737,7 @@ padding: 12px;
             }}
         // --- SERVICE WORKER И МГНОВЕННАЯ СИНХРОНИЗАЦИЯ (POLLING 3.5 СЕК) ---
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('/static/sw.js').catch(() => { });
+            navigator.serviceWorker.register('/sw.js').catch(() => { });
         }
 
         // Свайп влево для удаления товара в покупках
