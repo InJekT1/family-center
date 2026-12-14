@@ -138,7 +138,8 @@ class ShoppingItem(Base):
     actual_price = Column(Float, default=0.0)
     last_price = Column(Float, default=0.0)
     weight = Column(String, default="")
-
+    # Quantity basis for the last saved purchase price; may differ from current cart quantity.
+    price_weight = Column(String, default="")
 
 
 class Recipe(Base):
