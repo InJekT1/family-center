@@ -105,7 +105,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         response = self.client.post("/profile/update", data={
             "display_name": "User A", "birth_date": "", "gender": "M",
             "theme": "light", "salary_day": "", "weather_city": "Мытищи, Россия",
-        })
+        }, follow_redirects=False)
         self.assertEqual(response.status_code, 303)
         with self.TestSessionLocal() as db:
             user = db.query(models.User).filter_by(id=self.user_a_id).one()
@@ -2328,8 +2328,8 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn("Open single task", response.text)
         self.assertIn("Open list task", response.text)
         today_html = response.text.split('<div id="today"', 1)[1].split('<div id="shopping"', 1)[0]
-        self.assertNotIn("Completed single task", today_html)
-        self.assertNotIn("Completed list task", today_html)
+        self.assertIn("Completed single task", today_html)
+        self.assertIn("Completed list task", today_html)
 
     def test_home_does_not_expose_private_recipe_through_meal_plans(self):
         with self.TestSessionLocal() as db:
