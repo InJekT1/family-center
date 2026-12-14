@@ -526,6 +526,47 @@ class RouteAuthorizationTests(unittest.TestCase):
 
 
 
+    def test_any_shared_income_add_edit_delete_invalidates_completion(self):
+        period = "10.11.2026 – 09.12.2026"
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = period
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.salary_day = 10
+            db.commit()
+
+        self.client.post("/budget/income/confirm", data={"confirmation": "complete"}, follow_redirects=False)
+        added = self.client.post(
+            "/transaction/add",
+            data={"t_type": "income", "category": "Возврат долга", "amount": "3500"},
+            follow_redirects=False,
+        )
+        self.assertEqual(added.status_code, 303)
+        with self.TestSessionLocal() as db:
+            transaction = db.query(models.Transaction).filter_by(family_id=self.family_a_id).one()
+            transaction_id = transaction.id
+            self.assertTrue(transaction.is_salary_contribution)
+            status = main_module.get_salary_cycle_status(db, self.family_a_id, period)
+            self.assertEqual([person.id for person in status["missing"]], [self.user_a_id])
+
+        self.client.post("/budget/income/confirm", data={"confirmation": "complete"}, follow_redirects=False)
+        edited = self.client.post(
+            f"/transaction/edit/{transaction_id}",
+            data={"category": "Возврат долга", "amount": "3600", "comment": "Исправленная сумма"},
+            follow_redirects=False,
+        )
+        self.assertEqual(edited.status_code, 303)
+        with self.TestSessionLocal() as db:
+            status = main_module.get_salary_cycle_status(db, self.family_a_id, period)
+            self.assertEqual([person.id for person in status["missing"]], [self.user_a_id])
+
+        self.client.post("/budget/income/confirm", data={"confirmation": "complete"}, follow_redirects=False)
+        deleted = self.client.post(f"/transaction/delete/{transaction_id}", follow_redirects=False)
+        self.assertEqual(deleted.status_code, 303)
+        with self.TestSessionLocal() as db:
+            status = main_module.get_salary_cycle_status(db, self.family_a_id, period)
+            self.assertEqual([person.id for person in status["missing"]], [self.user_a_id])
+
     def test_personal_income_does_not_satisfy_shared_salary_cycle(self):
         period = "10.11.2026 – 09.12.2026"
         with self.TestSessionLocal() as db:
