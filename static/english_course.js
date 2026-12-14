@@ -95,5 +95,6 @@
     body.append(count,prompt,listen,box);
   }
   window.closeEnglishLesson=()=>{el('course-stage').style.display='none';};
+  if(el('course-close'))el('course-close').addEventListener('click',window.closeEnglishLesson);
   document.addEventListener('DOMContentLoaded',render);render();
 })();
