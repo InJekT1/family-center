@@ -1176,12 +1176,22 @@ padding: 12px;
         }
 
         async function ctxDeleteMsg(scope) {
+            const messageId = ctxTargetMsgId;
+            if (!messageId) return;
             closeSheet('sheet-msg-context');
             const fd = new FormData();
             fd.append('scope', scope);
-            await fetch('/api/chat/delete/' + ctxTargetMsgId, { method: 'POST', body: fd });
-            const row = document.getElementById('msg-row-' + ctxTargetMsgId);
-            if (row) row.remove();
+            try {
+                const response = await fetch('/api/chat/delete/' + messageId, { method: 'POST', body: fd });
+                const data = await response.json();
+                if (!response.ok || data.status !== 'ok') {
+                    throw new Error(data.message || 'Не удалось удалить сообщение.');
+                }
+                const row = document.getElementById('msg-row-' + messageId);
+                if (row) row.remove();
+            } catch (error) {
+                alert(error.message || 'Ошибка удаления сообщения. Попробуйте ещё раз.');
+            }
         }
 
         function onChatInputChange() {
@@ -1193,19 +1203,31 @@ padding: 12px;
 
         async function sendOrSaveChatMsg(roomId) {
             const inp = document.getElementById('chat-msg-input');
+            if (!inp) return;
             const text = inp.value.trim();
             if (!text) return;
-            inp.value = '';
-            onChatInputChange();
 
             if (editingMsgId > 0) {
+                const messageId = editingMsgId;
                 const fd = new FormData();
                 fd.append('text', text);
-                await fetch('/api/chat/edit/' + editingMsgId, { method: 'POST', body: fd });
-                cancelEditMsg();
+                try {
+                    const response = await fetch('/api/chat/edit/' + messageId, { method: 'POST', body: fd });
+                    const data = await response.json();
+                    if (!response.ok || data.status !== 'ok') {
+                        throw new Error(data.message || 'Не удалось изменить сообщение.');
+                    }
+                    const messageText = document.getElementById('msg-text-' + messageId);
+                    if (messageText) messageText.textContent = text;
+                    cancelEditMsg();
+                } catch (error) {
+                    alert(error.message || 'Ошибка изменения сообщения. Текст сохранён в поле ввода.');
+                }
                 return;
             }
 
+            inp.value = '';
+            onChatInputChange();
             const tempId = 'temp-' + Date.now();
             appendIncomingBubble({ id: tempId, sender_id: currentUserId, text: text, time: '...', status: 'sending' });
 
@@ -1213,20 +1235,40 @@ padding: 12px;
                 const fd = new FormData();
                 fd.append('room_id', roomId);
                 fd.append('text', text);
-                const res = await fetch('/api/chat/send', { method: 'POST', body: fd });
-                const data = await res.json();
+                const response = await fetch('/api/chat/send', { method: 'POST', body: fd });
+                const data = await response.json();
+                if (!response.ok || data.status !== 'ok' || !data.message) {
+                    throw new Error(data.message || 'Сервер не подтвердил отправку сообщения.');
+                }
                 const tempEl = document.getElementById('msg-row-' + tempId);
                 if (tempEl) tempEl.remove();
-                if (data.status === 'ok') {
-                    appendIncomingBubble(data.message);
-                    if (data.ai_message) appendIncomingBubble(data.ai_message);
-                }
-            } catch (err) {
+                appendIncomingBubble(data.message);
+                if (data.ai_message) appendIncomingBubble(data.ai_message);
+            } catch (error) {
                 const tempEl = document.getElementById('msg-row-' + tempId);
                 if (tempEl) {
                     tempEl.style.border = '1.5px solid #ef4444';
-                    tempEl.innerHTML += `<div style="color:#dc2626;font-size:11px;margin-top:4px;" onclick="location.reload()">⚠️ Не отправлено. Нажмите для повтора</div>`;
-                }}
+                    const status = document.createElement('div');
+                    status.style.cssText = 'color:#dc2626;font-size:11px;margin-top:4px;';
+                    status.setAttribute('role', 'status');
+                    status.textContent = error.message || 'Не удалось отправить сообщение.';
+                    const retry = document.createElement('button');
+                    retry.type = 'button';
+                    retry.className = 'btn btn-sm';
+                    retry.style.marginTop = '6px';
+                    retry.textContent = 'Вернуть текст';
+                    retry.addEventListener('click', () => {
+                        inp.value = text;
+                        onChatInputChange();
+                        tempEl.remove();
+                        inp.focus();
+                    });
+                    tempEl.append(status, retry);
+                } else {
+                    inp.value = text;
+                    onChatInputChange();
+                }
+            }
         }
 
         function appendIncomingBubble(m) {
