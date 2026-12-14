@@ -1426,6 +1426,26 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(cream.weight, "400 мл")
             self.assertEqual(eggs.weight, "5 шт.")
 
+    def test_recipe_cart_normalizes_legacy_quantity_in_product_name(self):
+        with self.TestSessionLocal() as db:
+            db.add(models.ShoppingItem(
+                family_id=self.family_a_id, name="100 г Молоко",
+                weight="", store_name="Любой", is_bought=False,
+            ))
+            db.commit()
+
+        self.client.post(
+            "/recipe/to_cart_selected",
+            data={"selected_items": ["250 г молоко"]},
+            follow_redirects=False,
+        )
+        with self.TestSessionLocal() as db:
+            item = db.query(models.ShoppingItem).filter_by(
+                family_id=self.family_a_id, is_bought=False,
+            ).one()
+            self.assertEqual(item.name, "Молоко")
+            self.assertEqual(item.weight, "350 г")
+
     def test_recipe_cart_keeps_incompatible_units_separate(self):
         response = self.client.post(
             "/recipe/to_cart_selected",
