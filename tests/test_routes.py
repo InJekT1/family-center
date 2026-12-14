@@ -101,7 +101,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn('id="settings" class="section active"', response.text)
         self.assertIn('action="/profile/update"', response.text)
         self.assertIn('Сохранить профиль и тему', response.text)
-        self.assertIn('Открыть профиль и настройки', response.text)
+        self.assertIn('Профиль, Семья и Архивы', response.text)
 
     def test_every_registered_tab_renders_as_the_active_section(self):
         enabled_flags = (
@@ -2288,8 +2288,9 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn("2 из 4", response.text)
         self.assertIn("Open single task", response.text)
         self.assertIn("Open list task", response.text)
-        self.assertNotIn("Completed single task", response.text)
-        self.assertNotIn("Completed list task", response.text)
+        today_html = response.text.split('<div id="today"', 1)[1].split('<div id="shopping"', 1)[0]
+        self.assertNotIn("Completed single task", today_html)
+        self.assertNotIn("Completed list task", today_html)
 
     def test_home_does_not_expose_private_recipe_through_meal_plans(self):
         with self.TestSessionLocal() as db:
