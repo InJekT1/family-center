@@ -2381,6 +2381,8 @@ async def adjust_piggy(bank_id: int, request: Request, action: str = Form(...), 
 def add_mandatory(request: Request, title: str = Form(...), amount: float = Form(0.0), remember_amount: str = Form(None), is_shared: str = Form(None), b_mode: str = Form("shared"), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     mode = b_mode if b_mode in ("shared", "personal") else "shared"
+    if user:
+        _lock_family_budget(db, user.family_id)
     if user and title.strip() and math.isfinite(amount) and amount >= 0:
         created_is_shared = (is_shared == "on")
         db.add(models.MandatoryPayment(family_id=user.family_id, owner_id=user.id, title=title.strip(), default_amount=amount, remember_amount=(remember_amount == "on"), is_shared=created_is_shared))
@@ -2439,6 +2441,8 @@ async def pay_mandatory(mp_id: int, request: Request, actual_amount: float = For
 @app.post("/piggy/add")
 def add_piggy(request: Request, name: str = Form(...), sub_tag: str = Form(""), target_amount: float = Form(0.0), months_to_goal: int = Form(3), is_shared: str = Form(None), allowed_ids: list[str] = Form([]), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if user:
+        _lock_family_budget(db, user.family_id)
     if user and name.strip() and math.isfinite(target_amount) and target_amount >= 0 and months_to_goal > 0:
         valid_ids = {str(member.id) for member in db.query(models.User).filter(models.User.family_id == user.family_id).all()}
         allowed_ids = [member_id for member_id in allowed_ids if member_id in valid_ids]
@@ -2456,6 +2460,7 @@ def edit_piggy(
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
+    _lock_family_budget(db, user.family_id)
     bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bank_id, models.PiggyBank.family_id == user.family_id).first()
     if bank and can_user_see(bank, user.id) and name.strip() and math.isfinite(target_amount) and target_amount >= 0 and months_to_goal > 0:
         bank.name = name.strip()
@@ -2470,6 +2475,7 @@ def delete_piggy(bank_id: int, request: Request, db: Session = Depends(database.
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
+    _lock_family_budget(db, user.family_id)
     bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bank_id, models.PiggyBank.family_id == user.family_id).first()
     if bank and can_user_see(bank, user.id):
         if not math.isfinite(bank.current_amount) or bank.current_amount > 0.005:
@@ -2495,6 +2501,7 @@ def toggle_bank_share(bank_id: int, request: Request, db: Session = Depends(data
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
+    _lock_family_budget(db, user.family_id)
     bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bank_id, models.PiggyBank.owner_id == user.id).first()
     if bank:
         has_history = db.query(models.PiggyBankOperation.id).filter(
@@ -4728,6 +4735,7 @@ def edit_mandatory(mp_id: int, request: Request, title: str = Form(...), default
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
+    _lock_family_budget(db, user.family_id)
     mp = db.query(models.MandatoryPayment).filter(models.MandatoryPayment.id == mp_id, models.MandatoryPayment.family_id == user.family_id).first()
     if mp and can_user_see(mp, user.id) and title.strip() and math.isfinite(default_amount) and default_amount >= 0:
         mp.title = title.strip()
@@ -4741,6 +4749,7 @@ def delete_mandatory(mp_id: int, request: Request, b_mode: str = Form("shared"),
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
+    _lock_family_budget(db, user.family_id)
     mp = db.query(models.MandatoryPayment).filter(models.MandatoryPayment.id == mp_id, models.MandatoryPayment.family_id == user.family_id).first()
     if mp and can_user_see(mp, user.id):
         # Preserve the historical expense, but detach it from the deleted template.
