@@ -17,6 +17,11 @@
         У копилки есть история движений. Удаление запрещено, чтобы сохранить доступ к операциям. Можно оставить её с нулевым остатком.
     </div>
     {% endif %}
+    {% if piggy_error == 'scope_locked' %}
+    <div class="card" role="alert" style="border: 1px solid var(--warning);">
+        Нельзя менять личный или общий режим копилки, пока в ней есть деньги или история операций. Это защищает личные данные и не смешивает семейные и личные накопления.
+    </div>
+    {% endif %}
     <div class="hero-card" style="{{ 'background: linear-gradient(135deg, #b45309 0%, #d97706 100%);' if is_editing_archive else '' }}">
         <!-- Переключатель Совместный / Личный бюджет -->
         <div class="row" style="margin-bottom: 10px; gap: 6px;">
