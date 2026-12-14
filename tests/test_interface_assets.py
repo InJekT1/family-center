@@ -248,7 +248,12 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("all.sort((a, b)", client)
         self.assertIn("action_id", client)
         self.assertIn("form[action=\"/logout\"]", client)
-        self.assertIn("staleActions", client)
+        self.assertNotIn("staleActions", client)
+        self.assertIn("Keep other accounts", client)
+        self.assertIn("if (!navigator.onLine)", client)
+        self.assertIn("window.confirm(", client)
+        self.assertIn("pendingOperations()", client)
+        self.assertIn("HTMLFormElement.prototype.submit.call(form)", client)
         self.assertIn("staleKeys", client)
         self.assertIn("offline-task-list", offline)
 
