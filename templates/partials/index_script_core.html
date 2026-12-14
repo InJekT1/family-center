@@ -132,7 +132,7 @@
             document.getElementById('rr-ing').innerText = r.ingredients;
             const stepsBox = document.getElementById('rr-steps');
             stepsBox.innerHTML = '';
-            const lines = (r.instructions || 'Нет описания шагов').split(/\n|\.\s+/).map(s => s.trim()).filter(Boolean);
+            const lines = (r.instructions || 'Нет описания шагов').split(/\n+/).map(s => s.trim()).filter(Boolean);
             lines.forEach((step, idx) => {
                 const div = document.createElement('div');
                 div.style.cssText = 'padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 12px; cursor: pointer; font-size: 14px; line-height: 1.4;';
