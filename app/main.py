@@ -2967,12 +2967,22 @@ def offline_budget_snapshot(request: Request, db: Session = Depends(database.get
     if not family:
         return JSONResponse({"error": "family_required"}, status_code=403, headers=headers)
     period_label = family.current_period or get_current_period_label(family.budget_close_day or 9)
-    transactions = db.query(models.Transaction).filter(
+    budget_mode = request.query_params.get("b_mode", "shared")
+    transaction_query = db.query(models.Transaction).filter(
         models.Transaction.family_id == user.family_id,
         models.Transaction.period_label == period_label,
         models.Transaction.is_archived == False,
-        (models.Transaction.is_personal == False) | (models.Transaction.user_id == user.id),
-    ).order_by(models.Transaction.created_at.desc(), models.Transaction.id.desc()).limit(2000).all()
+    )
+    if budget_mode == "personal":
+        transaction_query = transaction_query.filter(
+            models.Transaction.is_personal == True,
+            models.Transaction.user_id == user.id,
+        )
+    else:
+        transaction_query = transaction_query.filter(models.Transaction.is_personal == False)
+    transactions = transaction_query.order_by(
+        models.Transaction.created_at.desc(), models.Transaction.id.desc()
+    ).limit(2000).all()
     categories = db.query(models.Category).filter(
         models.Category.family_id == user.family_id,
     ).order_by(models.Category.t_type, models.Category.name).all()
