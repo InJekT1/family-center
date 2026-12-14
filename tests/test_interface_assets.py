@@ -6,13 +6,55 @@ os.environ.setdefault("VOICE_UPLOAD_DIR", "/tmp/family-center-interface-test-voi
 
 from starlette.testclient import TestClient
 
-from app.main import app
+from app.main import app, _aggregate_recipe_ingredients
 
 
 class InterfaceAssetTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.client = TestClient(app)
+
+    def test_recipe_ingredient_quantities_are_added_for_compatible_units(self):
+        ingredients = _aggregate_recipe_ingredients([
+            "500 мл молока, 200 г муки",
+            "0,5 л молока; 300 гр муки",
+            "1 кг картофеля",
+            "250 мл молока",
+        ])
+        self.assertEqual(ingredients, [
+            "1,25 л молока",
+            "500 г муки",
+            "1 кг картофеля",
+        ])
+
+    def test_recipe_ingredient_parser_supports_suffix_quantities_and_keeps_unknown_text_safe(self):
+        ingredients = _aggregate_recipe_ingredients([
+            "Молоко — 500 мл",
+            "МОЛОКО 0,5 л",
+            "2 яйца",
+            "соль по вкусу",
+            "Соль   по вкусу",
+        ])
+        self.assertEqual(ingredients, [
+            "1 л Молоко",
+            "2 яйца",
+            "соль по вкусу",
+        ])
+
+    def test_recipe_ingredient_quantities_do_not_mix_incompatible_units_or_products(self):
+        ingredients = _aggregate_recipe_ingredients([
+            "500 г сахара",
+            "500 мл сахара",
+            "2 шт. лимон",
+            "2 шт. лимон",
+            "1 л молока",
+        ])
+        self.assertEqual(ingredients, [
+            "500 г сахара",
+            "500 мл сахара",
+            "4 шт. лимон",
+            "1 л молока",
+        ])
 
     def test_new_interface_assets_are_served(self):
         css = self.client.get("/static/family-center-ui.css")
