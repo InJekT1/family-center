@@ -4549,6 +4549,11 @@ def delete_mandatory(mp_id: int, request: Request, db: Session = Depends(databas
         return RedirectResponse(url="/", status_code=303)
     mp = db.query(models.MandatoryPayment).filter(models.MandatoryPayment.id == mp_id, models.MandatoryPayment.family_id == user.family_id).first()
     if mp and can_user_see(mp, user.id):
+        # Preserve the historical expense, but detach it from the deleted template.
+        db.query(models.Transaction).filter(
+            models.Transaction.family_id == user.family_id,
+            models.Transaction.mandatory_payment_id == mp.id,
+        ).update({models.Transaction.mandatory_payment_id: None}, synchronize_session=False)
         db.delete(mp)
         db.commit()
     return RedirectResponse(url="/?tab=budget", status_code=303)
