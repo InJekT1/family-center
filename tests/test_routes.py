@@ -5839,6 +5839,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
             family.current_period = "10.12.2026 – 09.01.2027"
+            db.commit()
 
         closed = self.client.post(
             "/budget/close_month_distribute",
