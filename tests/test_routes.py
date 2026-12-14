@@ -200,6 +200,33 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertNotIn("ARCHIVED_PERSONAL_A_MARKER", archive.text)
         self.assertNotIn("ARCHIVED_PERSONAL_B_MARKER", archive.text)
 
+        with self.TestSessionLocal() as db:
+            shared_tx = db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id,
+                comment="ARCHIVED_SHARED_MARKER",
+            ).one()
+            shared_tx_id = shared_tx.id
+        edited = self.client.post(
+            f"/transaction/edit/{shared_tx_id}",
+            data={
+                "category": "Исправленный общий доход",
+                "amount": "1500",
+                "comment": "ARCHIVED_SHARED_EDITED",
+                "operation_key": "archive-shared-edit-regression",
+                "b_mode": "shared",
+                "edit_period": period,
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(edited.status_code, 303)
+        refreshed = self.client.get(
+            "/",
+            params={"tab": "budget", "b_mode": "shared", "edit_period": period},
+        )
+        self.assertIn("ARCHIVED_SHARED_EDITED", refreshed.text)
+        self.assertIn("1 500", refreshed.text)
+        self.assertNotIn("ARCHIVED_PERSONAL_A_MARKER", refreshed.text)
+
     def test_shared_salary_contributions_are_tracked_per_family_member(self):
         period = "10.11.2026 – 09.12.2026"
         with self.TestSessionLocal() as db:
