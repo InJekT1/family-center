@@ -34,7 +34,7 @@
                             {{ it.title }} {% if not it.is_shared %}<small title="Личная">🔒</small>{% endif %}
                             {% if it.due_date %}<div style="font-size:11px;color:var(--primary);margin-top:3px;">📅 Перенесено на {{ it.due_date | date_ru }}</div>{% endif %}
                         </div>
-                        <button type="button" class="secondary small" style="height: 28px; padding: 0 8px; font-size: 11px;" onclick="openEditItem({{ it.id }}, {{ it.title | tojson }}, {{ (it.time_slot or '') | tojson }})">✏️</button>
+                        <button type="button" class="secondary small" style="height: 28px; padding: 0 8px; font-size: 11px;" onclick='openEditItem({{ it.id }}, {{ it.title | tojson }}, {{ (it.time_slot or '') | tojson }})'>✏️</button>
                     </div>
                     {% endfor %}
                     <div class="row" style="justify-content:flex-end;margin-top:8px;">
@@ -67,12 +67,12 @@
                             {{ it.title }}
                             {% if it.due_date %}<div style="font-size:11px;color:var(--primary);margin-top:3px;">📅 На {{ it.due_date | date_ru }}</div>{% endif %}
                         </div>
-                        <button type="button" class="secondary small" style="height: 28px; padding: 0 8px; font-size: 11px;" onclick="openEditItem({{ it.id }}, {{ it.title | tojson }}, {{ (it.time_slot or '') | tojson }})">✏️</button>
+                        <button type="button" class="secondary small" style="height: 28px; padding: 0 8px; font-size: 11px;" onclick='openEditItem({{ it.id }}, {{ it.title | tojson }}, {{ (it.time_slot or '') | tojson }})'>✏️</button>
                     </div>
                     {% endfor %}
 
                     <div class="row" style="justify-content:flex-end;margin:8px 0;">
-                        <button type="button" class="success small" onclick="openTaskCompleteModal({{ tl.id }}, {{ tl.title | tojson }})">Завершить задачи</button>
+                        <button type="button" class="success small" onclick='openTaskCompleteModal({{ tl.id }}, {{ tl.title | tojson }})'>Завершить задачи</button>
                     </div>
                     <form action="/taskitem/add/{{ tl.id }}" method="post" class="row" style="margin-top: 8px; margin-bottom: 0; gap: 4px;">
                         <input type="time" name="time_slot" style="width: 92px; height: 38px; font-size: 12px; margin: 0; padding: 0 6px;">
