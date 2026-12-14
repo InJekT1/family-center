@@ -55,7 +55,7 @@
     a1:[
       ['Аудирование','Прослушай фразу и выбери её значение.',['Она работает в офисе.','Она живёт в отеле.','Она ищет работу.'],'Она работает в офисе.','She works in an office. — Она работает в офисе.','She works in an office.'],
       ['Аудирование','Прослушай фразу и выбери её значение.',['Поверните направо на следующей улице.','Идите прямо до станции.','Поверните налево у банка.'],'Поверните налево у банка.','Turn left at the bank. — Поверните налево у банка.','Turn left at the bank.'],
-      ['Аудирование','Прослушай фразу и выбери её значение.',['Я ищу вариант подешевле.','Я хочу купить два билета.','Мне нравится этот магазин.'],'Я ищу вариант подешевле.','I am looking for a cheaper one. — Я ищу вариант подешевле.','I am looking for a cheaper one.']
+      ['Аудирование','Прослушай фразу и выбери её значение.',['Сколько стоят эти яблоки?','Я хочу купить два билета.','Мне нравится этот магазин.'],'Я ищу вариант подешевле.','How much are these apples? — Я ищу вариант подешевле.','I am looking for a cheaper one.']
     ]
   };
   let level=null,questions=[],index=0,score=0,answered=false,speechRecognition=null;
@@ -72,7 +72,7 @@
     $('english-exam-speaking-result').textContent='Слушаю… Произнеси фразу на английском.';
     speechRecognition.onresult=e=>{
       const said=e.results?.[0]?.[0]?.transcript||'',expected=questions[index]?.[5]||'';
-      const norm=s=>s.toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\\s+/).filter(Boolean);
+      const norm=s=>s.toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);
       const a=norm(expected),b=norm(said),matched=a.filter(w=>b.includes(w)).length,pct=a.length?Math.round(matched/a.length*100):0;
       $('english-exam-speaking-result').textContent='Распознано: “'+said+'”. Совпадение слов: '+pct+'%. Это ориентир, а не фонетическая оценка.';
       window.FamilyEnglishStats?.record({type:'exam-speaking',title:'Устный ответ '+level.toUpperCase(),score:matched,total:a.length,passed:pct>=80});speechRecognition=null;
