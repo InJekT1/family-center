@@ -206,7 +206,10 @@
             }
             if (categories.some(item => item.name === selected)) categorySelect.value = selected;
             if (!typeSelect.dataset.bound) {
-                typeSelect.addEventListener('change', () => renderBudgetSnapshot(budget));
+                typeSelect.addEventListener('change', async () => {
+                    const latest = await currentBudgetSnapshot();
+                    if (latest) renderBudgetSnapshot(latest);
+                });
                 typeSelect.dataset.bound = '1';
             }
         }
