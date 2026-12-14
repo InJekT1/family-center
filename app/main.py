@@ -2232,6 +2232,117 @@ async def add_car_maintenance(request: Request, action_type: str = Form(...), ti
         db.add(models.CarLog(family_id=user.family_id, log_type=action_type, title=log_title, amount=amount, mileage_at=car.current_mileage, created_at=realtime.now_msk()))
         db.commit()
     return RedirectResponse(url="/?tab=auto", status_code=303)
+
+# Полный прогресс нового интерактивного курса хранится отдельно для каждого аккаунта.
+ENGLISH_COURSE_PROGRESS_KEYS = {
+    "familyCenterEnglishA0_v1",
+    "familyCenterEnglishReading_v1",
+    "familyCenterEnglishVocab_v1",
+    "familyCenterEnglishGrammarA1_v1",
+    "familyCenterEnglishDialogsA1_v1",
+    "familyCenterEnglishUnitsA1_v1",
+    "familyCenterEnglishDailyPlan_v1",
+    "familyCenterEnglishDailyHistory_v1",
+    "familyCenterEnglishStats_v1",
+    "familyCenterEnglishExams_v1",
+    "familyCenterEnglishCertificateName_v1",
+    "familyCenterEnglishListeningA0_v1",
+    "familyCenterEnglishListeningA1_v1",
+}
+
+
+@app.get("/api/english/progress")
+def get_english_course_progress(request: Request, db: Session = Depends(database.get_db)):
+    user = get_current_user(request, db)
+    if not user:
+        return JSONResponse({"error": "authentication_required"}, status_code=401)
+    if not user.show_english:
+        return JSONResponse({"error": "english_access_disabled"}, status_code=403)
+    row = db.query(models.EnglishCourseSnapshot).filter(
+        models.EnglishCourseSnapshot.user_id == user.id
+    ).first()
+    if not row:
+        return {"revision": 0, "updated_at": None, "progress": {}}
+    try:
+        payload = json.loads(row.payload_json or "{}")
+        if not isinstance(payload, dict):
+            payload = {}
+    except (TypeError, ValueError):
+        payload = {}
+    return {
+        "revision": int(row.revision or 1),
+        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        "progress": payload,
+    }
+
+
+@app.put("/api/english/progress")
+async def put_english_course_progress(request: Request, db: Session = Depends(database.get_db)):
+    user = get_current_user(request, db)
+    if not user:
+        return JSONResponse({"error": "authentication_required"}, status_code=401)
+    if not user.show_english:
+        return JSONResponse({"error": "english_access_disabled"}, status_code=403)
+    raw = await request.body()
+    if len(raw) > 512 * 1024:
+        return JSONResponse({"error": "payload_too_large"}, status_code=413)
+    try:
+        body = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        return JSONResponse({"error": "invalid_json"}, status_code=400)
+    if not isinstance(body, dict) or not isinstance(body.get("progress"), dict):
+        return JSONResponse({"error": "invalid_payload"}, status_code=400)
+    try:
+        expected_revision = int(body.get("revision", 0))
+    except (TypeError, ValueError):
+        return JSONResponse({"error": "invalid_revision"}, status_code=400)
+    progress = body["progress"]
+    if set(progress) - ENGLISH_COURSE_PROGRESS_KEYS:
+        return JSONResponse({"error": "unknown_progress_key"}, status_code=400)
+    try:
+        encoded = json.dumps(progress, ensure_ascii=False, separators=(",", ":"))
+    except (TypeError, ValueError):
+        return JSONResponse({"error": "invalid_progress_data"}, status_code=400)
+    if len(encoded.encode("utf-8")) > 500 * 1024:
+        return JSONResponse({"error": "payload_too_large"}, status_code=413)
+
+    row = db.query(models.EnglishCourseSnapshot).filter(
+        models.EnglishCourseSnapshot.user_id == user.id
+    ).first()
+    if row:
+        if int(row.revision or 1) != expected_revision:
+            try:
+                current = json.loads(row.payload_json or "{}")
+            except (TypeError, ValueError):
+                current = {}
+            return JSONResponse({
+                "error": "revision_conflict",
+                "revision": int(row.revision or 1),
+                "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+                "progress": current if isinstance(current, dict) else {},
+            }, status_code=409)
+        row.payload_json = encoded
+        row.revision = int(row.revision or 1) + 1
+        row.updated_at = realtime.now_msk()
+    else:
+        if expected_revision != 0:
+            return JSONResponse({"error": "revision_conflict", "revision": 0, "progress": {}}, status_code=409)
+        row = models.EnglishCourseSnapshot(
+            user_id=user.id,
+            payload_json=encoded,
+            revision=1,
+            updated_at=realtime.now_msk(),
+        )
+        db.add(row)
+    db.commit()
+    db.refresh(row)
+    return {
+        "status": "ok",
+        "revision": int(row.revision),
+        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+    }
+
+
 # --- МОДУЛЬ 4: АНГЛИЙСКИЙ ЯЗЫК И ПРОФИЛЬ ---
 @app.post("/english/answer")
 def english_answer(request: Request, word_id: int = Form(...), is_correct: int = Form(...), mode: str = Form("quiz"), db: Session = Depends(database.get_db)):
