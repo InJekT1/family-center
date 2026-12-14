@@ -463,6 +463,7 @@
     <div class="sheet">
         <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">💰 Пополнить фонд ТО</h3><button class="secondary small" onclick="closeSheet('sheet-car-deposit')">✕</button></div>
         <form action="/car/maintenance" method="post">
+            <input type="hidden" name="operation_key" value="{{ budget_operation_token }}-car-deposit">
             <input type="hidden" name="action_type" value="deposit">
             <input type="number" step="0.01" name="amount" placeholder="Сумма взноса ₽" style="font-size: 20px; font-weight: 700;" required>
             <input type="text" name="title" value="Ежемесячный взнос на амортизацию" placeholder="Комментарий" required>
