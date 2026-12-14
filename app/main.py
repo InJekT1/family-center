@@ -2900,6 +2900,87 @@ def edit_task_item(item_id: int, request: Request, title: str = Form(...), time_
         db.commit()
     return RedirectResponse(url="/?tab=tasks", status_code=303)
 
+@app.get("/api/offline/tasks")
+def offline_tasks_snapshot(request: Request, db: Session = Depends(database.get_db)):
+    """Return only task records this authenticated member may see; never shared-cache this response."""
+    user = get_current_user(request, db)
+    headers = {"Cache-Control": "no-store, private", "Pragma": "no-cache"}
+    if not user:
+        return JSONResponse({"error": "authentication_required"}, status_code=401, headers=headers)
+    if not user.family_id:
+        return JSONResponse({"error": "family_required"}, status_code=403, headers=headers)
+    items = db.query(models.TaskItem).filter(
+        models.TaskItem.family_id == user.family_id,
+        models.TaskItem.is_archived == False,
+    ).order_by(models.TaskItem.id).limit(1000).all()
+    visible = [item for item in items if can_access_task_item(item, user, db)]
+    return JSONResponse({
+        "user_id": user.id,
+        "family_id": user.family_id,
+        "generated_at": realtime.now_msk().isoformat(),
+        "tasks": [{
+            "id": item.id,
+            "list_id": item.list_id,
+            "title": item.title or "",
+            "time_slot": item.time_slot or "",
+            "due_date": item.due_date or "",
+            "is_done": bool(item.is_done),
+            "completed_at": item.completed_at.isoformat() if item.completed_at else None,
+        } for item in visible],
+    }, headers=headers)
+
+
+@app.post("/api/offline/task-state")
+async def apply_offline_task_state(request: Request, db: Session = Depends(database.get_db)):
+    """Apply a desired task state once, using a client-generated UUID receipt."""
+    user = get_current_user(request, db)
+    headers = {"Cache-Control": "no-store, private", "Pragma": "no-cache"}
+    if not user:
+        return JSONResponse({"error": "authentication_required"}, status_code=401, headers=headers)
+    if not user.family_id:
+        return JSONResponse({"error": "family_required"}, status_code=403, headers=headers)
+    try:
+        payload = await request.json()
+    except Exception:
+        return JSONResponse({"error": "invalid_json"}, status_code=400, headers=headers)
+    action_id = str(payload.get("action_id", "")).strip() if isinstance(payload, dict) else ""
+    task_id = payload.get("task_item_id") if isinstance(payload, dict) else None
+    desired = payload.get("is_done") if isinstance(payload, dict) else None
+    if not re.fullmatch(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}", action_id):
+        return JSONResponse({"error": "invalid_action_id"}, status_code=400, headers=headers)
+    if isinstance(task_id, bool) or not isinstance(task_id, int) or task_id <= 0 or not isinstance(desired, bool):
+        return JSONResponse({"error": "invalid_payload"}, status_code=400, headers=headers)
+    existing = db.query(models.OfflineTaskOperation).filter_by(action_id=action_id).first()
+    if existing:
+        if existing.user_id != user.id or existing.family_id != user.family_id or existing.task_item_id != task_id or existing.desired_is_done != desired:
+            return JSONResponse({"error": "action_id_conflict"}, status_code=409, headers=headers)
+        return JSONResponse({"status": "already_applied", "action_id": action_id}, headers=headers)
+    item = db.query(models.TaskItem).filter(
+        models.TaskItem.id == task_id,
+        models.TaskItem.family_id == user.family_id,
+        models.TaskItem.is_archived == False,
+    ).first()
+    if not item or not can_access_task_item(item, user, db):
+        return JSONResponse({"error": "task_not_found_or_forbidden"}, status_code=404, headers=headers)
+    now_dt = realtime.now_msk()
+    item.is_done = desired
+    item.completed_at = now_dt if desired else None
+    item.completed_by = user.display_name if desired else None
+    db.add(models.OfflineTaskOperation(
+        action_id=action_id, user_id=user.id, family_id=user.family_id,
+        task_item_id=item.id, desired_is_done=desired, applied_at=now_dt,
+    ))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        existing = db.query(models.OfflineTaskOperation).filter_by(action_id=action_id).first()
+        if existing and existing.user_id == user.id and existing.family_id == user.family_id and existing.task_item_id == task_id and existing.desired_is_done == desired:
+            return JSONResponse({"status": "already_applied", "action_id": action_id}, headers=headers)
+        return JSONResponse({"error": "action_id_conflict"}, status_code=409, headers=headers)
+    return JSONResponse({"status": "applied", "action_id": action_id, "task_item_id": item.id, "is_done": bool(item.is_done)}, headers=headers)
+
+
 @app.post("/taskitem/toggle/{item_id}")
 def toggle_task_item(item_id: int, request: Request, return_tab: str = Form("tasks"), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)

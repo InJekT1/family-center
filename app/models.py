@@ -444,6 +444,18 @@ class ScheduledPushDelivery(Base):
     )
 
 
+class OfflineTaskOperation(Base):
+    """Idempotency receipts for task state changes queued while offline."""
+    __tablename__ = "offline_task_operations"
+    id = Column(Integer, primary_key=True, index=True)
+    action_id = Column(String(36), nullable=False, unique=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"), nullable=False, index=True)
+    task_item_id = Column(Integer, ForeignKey("tasks.id"), nullable=False)
+    desired_is_done = Column(Boolean, nullable=False)
+    applied_at = Column(DateTime, nullable=False, default=datetime.now)
+
+
 class BudgetOperation(Base):
     """Idempotency ledger for money-moving form submissions."""
     __tablename__ = "budget_operations"

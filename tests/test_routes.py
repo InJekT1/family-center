@@ -3101,6 +3101,66 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(item.title, "Private task")
             self.assertFalse(item.is_done)
 
+    def test_offline_task_snapshot_is_private_and_not_cacheable(self):
+        with self.TestSessionLocal() as db:
+            public = models.TaskItem(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Shared task", is_shared=True, is_archived=False,
+            )
+            private = models.TaskItem(
+                family_id=self.family_a_id, owner_id=self.user_b_id,
+                title="Private task", is_shared=False, is_archived=False,
+            )
+            db.add_all([public, private])
+            db.commit()
+        response = self.client.get("/api/offline/tasks")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers.get("cache-control"), "no-store, private")
+        titles = [item["title"] for item in response.json()["tasks"]]
+        self.assertIn("Shared task", titles)
+        self.assertNotIn("Private task", titles)
+
+    def test_offline_task_state_is_idempotent_and_authorized(self):
+        import uuid
+        with self.TestSessionLocal() as db:
+            item = models.TaskItem(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Offline task", is_shared=True, is_done=False,
+            )
+            private = models.TaskItem(
+                family_id=self.family_a_id, owner_id=self.user_b_id,
+                title="Private offline task", is_shared=False, is_done=False,
+            )
+            db.add_all([item, private])
+            db.commit()
+            item_id, private_id = item.id, private.id
+        action_id = str(uuid.uuid4())
+        payload = {"action_id": action_id, "task_item_id": item_id, "is_done": True}
+        first = self.client.post("/api/offline/task-state", json=payload)
+        second = self.client.post("/api/offline/task-state", json=payload)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.json()["status"], "applied")
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(second.json()["status"], "already_applied")
+        with self.TestSessionLocal() as db:
+            self.assertTrue(db.query(models.TaskItem).filter_by(id=item_id).one().is_done)
+            self.assertEqual(db.query(models.OfflineTaskOperation).filter_by(action_id=action_id).count(), 1)
+        denied = self.client.post("/api/offline/task-state", json={
+            "action_id": str(uuid.uuid4()), "task_item_id": private_id, "is_done": True,
+        })
+        self.assertEqual(denied.status_code, 404)
+
+    def test_offline_task_state_requires_authentication_and_valid_payload(self):
+        self.client.cookies.clear()
+        denied = self.client.get("/api/offline/tasks")
+        self.assertEqual(denied.status_code, 401)
+        self.assertEqual(denied.headers.get("cache-control"), "no-store, private")
+        self.client.cookies.set("user_id", make_session_cookie(self.user_a_id))
+        invalid = self.client.post("/api/offline/task-state", json={
+            "action_id": "not-a-uuid", "task_item_id": 1, "is_done": True,
+        })
+        self.assertEqual(invalid.status_code, 400)
+
     def test_task_toggle_can_return_to_home_dashboard(self):
         with self.TestSessionLocal() as db:
             item = models.TaskItem(
