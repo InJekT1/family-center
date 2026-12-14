@@ -779,6 +779,107 @@ async def websocket_endpoint(websocket: WebSocket, family_id: int, user_id: int)
             realtime.manager.disconnect(family_id, websocket)
     finally:
         db.close()
+_WEATHER_CACHE = {}
+_WEATHER_CACHE_TTL_SECONDS = 900
+
+
+def _weather_description(code):
+    descriptions = {
+        0: "Ясно", 1: "Преимущественно ясно", 2: "Переменная облачность", 3: "Пасмурно",
+        45: "Туман", 48: "Изморозь", 51: "Небольшая морось", 53: "Морось", 55: "Сильная морось",
+        56: "Ледяная морось", 57: "Сильная ледяная морось", 61: "Небольшой дождь", 63: "Дождь",
+        65: "Сильный дождь", 66: "Ледяной дождь", 67: "Сильный ледяной дождь",
+        71: "Небольшой снег", 73: "Снег", 75: "Сильный снег", 77: "Снежная крупа",
+        80: "Ливень", 81: "Сильный ливень", 82: "Очень сильный ливень",
+        85: "Снегопад", 86: "Сильный снегопад", 95: "Гроза", 96: "Гроза с градом", 99: "Сильная гроза с градом",
+    }
+    try:
+        return descriptions.get(int(code), "Погодные условия уточняются")
+    except (TypeError, ValueError):
+        return "Погодные условия уточняются"
+
+
+@app.get("/api/weather")
+async def get_weather(request: Request, db: Session = Depends(database.get_db)):
+    user = get_current_user(request, db)
+    if not user:
+        return JSONResponse({"error": "Необходим вход в приложение"}, status_code=401)
+    city = (getattr(user, "weather_city", "") or "").strip()
+    if not city:
+        return {"configured": False, "message": "Укажите город в настройках, чтобы показывать погоду и предупреждения."}
+
+    cache_key = city.casefold()
+    now_ts = datetime.utcnow().timestamp()
+    cached = _WEATHER_CACHE.get(cache_key)
+    if cached and now_ts - cached[0] < _WEATHER_CACHE_TTL_SECONDS:
+        return cached[1]
+
+    try:
+        async with httpx.AsyncClient(timeout=7.0, follow_redirects=True) as client:
+            geo_response = await client.get(
+                "https://geocoding-api.open-meteo.com/v1/search",
+                params={"name": city, "count": 5, "language": "ru", "format": "json"},
+            )
+            geo_response.raise_for_status()
+            places = (geo_response.json() or {}).get("results") or []
+            if not places:
+                return {"configured": True, "available": False, "message": "Город не найден. Проверьте название в настройках."}
+            place = max(places, key=lambda item: item.get("population") or 0)
+            forecast_response = await client.get(
+                "https://api.open-meteo.com/v1/forecast",
+                params={
+                    "latitude": place["latitude"], "longitude": place["longitude"],
+                    "current": "temperature_2m,apparent_temperature,weather_code,wind_speed_10m",
+                    "hourly": "precipitation_probability,precipitation,rain,snowfall",
+                    "forecast_days": 2, "timezone": "auto",
+                },
+            )
+            forecast_response.raise_for_status()
+            forecast = forecast_response.json()
+        current = forecast.get("current") or {}
+        hourly = forecast.get("hourly") or {}
+        times = hourly.get("time") or []
+        probabilities = hourly.get("precipitation_probability") or []
+        amounts = hourly.get("precipitation") or []
+        snowfalls = hourly.get("snowfall") or []
+        rains = hourly.get("rain") or []
+        current_time = current.get("time") or ""
+        upcoming = []
+        for idx, hour in enumerate(times):
+            if hour >= current_time and len(upcoming) < 12:
+                upcoming.append({
+                    "time": hour[11:16] if len(hour) >= 16 else "",
+                    "probability": probabilities[idx] if idx < len(probabilities) else 0,
+                    "precipitation": amounts[idx] if idx < len(amounts) else 0,
+                    "snowfall": snowfalls[idx] if idx < len(snowfalls) else 0,
+                    "rain": rains[idx] if idx < len(rains) else 0,
+                })
+        alerts = []
+        snow_hour = next((h for h in upcoming if (h["snowfall"] or 0) > 0.1), None)
+        rain_hour = next((h for h in upcoming if (h["rain"] or 0) > 0.1 or ((h["precipitation"] or 0) > 0.2 and (h["probability"] or 0) >= 50)), None)
+        if snow_hour:
+            alerts.append({"kind": "snow", "time": snow_hour["time"], "text": "В ближайшие часы ожидается снег."})
+        if rain_hour:
+            alerts.append({"kind": "rain", "time": rain_hour["time"], "text": "В ближайшие часы ожидается дождь."})
+        place_label = place.get("name") or city
+        if place.get("admin1") and place["admin1"].casefold() not in place_label.casefold():
+            place_label += ", " + place["admin1"]
+        if place.get("country"):
+            place_label += ", " + place["country"]
+        result = {
+            "configured": True, "available": True, "city": place_label,
+            "temperature": round(current.get("temperature_2m", 0)),
+            "feels_like": round(current.get("apparent_temperature", current.get("temperature_2m", 0))),
+            "description": _weather_description(current.get("weather_code")),
+            "wind": round(current.get("wind_speed_10m", 0)), "alerts": alerts,
+            "message": "В ближайшие часы существенных осадков не ожидается." if not alerts else "",
+        }
+        _WEATHER_CACHE[cache_key] = (now_ts, result)
+        return result
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        return {"configured": True, "available": False, "message": "Не удалось загрузить прогноз. Попробуйте позже."}
+
+
 @app.get("/", response_class=HTMLResponse)
 def home(
     request: Request,
@@ -1550,6 +1651,7 @@ def update_profile(
     theme: str = Form("light"),
     show_statuses: str = Form(None),
     salary_day: str = Form(""),
+    weather_city: str = Form(""),
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
@@ -1557,6 +1659,8 @@ def update_profile(
         allowed_themes = {"light", "tg_dark", "emerald", "royal", "sand", "lavender", "graphite", "peach"}
         if len(display_name.strip()) > 60:
             return RedirectResponse(url="/?tab=settings&err=Имя%20не%20должно%20превышать%2060%20символов", status_code=303)
+        if len(weather_city.strip()) > 100:
+            return RedirectResponse(url="/?tab=settings&err=Название%20города%20не%20должно%20превышать%20100%20символов", status_code=303)
         if birth_date.strip():
             try:
                 datetime.strptime(birth_date, "%Y-%m-%d")
@@ -1582,6 +1686,7 @@ def update_profile(
         user.theme = theme if theme in allowed_themes else "light"
         user.show_statuses = (show_statuses == "on")
         user.salary_day = salary_day_value
+        user.weather_city = weather_city.strip()
 
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
         if family:
