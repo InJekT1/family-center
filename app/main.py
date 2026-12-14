@@ -860,7 +860,7 @@ def home(
     def add_recipe_ingredients(recipe):
         # Ingredients are stored as comma- or newline-separated text.
         # Normalize whitespace and case to keep one checkbox per product.
-        for part in re.split(r"[,;\\n]+", recipe.ingredients or ""):
+        for part in re.split(r"[,;\n]+", recipe.ingredients or ""):
             clean_p = " ".join(part.split())
             key = clean_p.casefold()
             if clean_p and key not in weekly_ing_keys:
