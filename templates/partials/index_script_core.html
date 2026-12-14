@@ -373,17 +373,7 @@
             document.getElementById('tx-type-input').value = type;
             document.getElementById('tx-modal-title').innerText = type === 'income' ? '📈 Добавить доход' : '📉 Добавить расход';
             document.getElementById('tx-submit-btn').style.background = type === 'income' ? '#16a34a' : '#ef4444';
-            const salaryWrap = document.getElementById('tx-salary-wrap');
-            const salaryCheckbox = salaryWrap ? salaryWrap.querySelector('input[name="is_salary_contribution"]') : null;
-            const personalCheckbox = document.querySelector('#sheet-tx input[name="is_personal"]');
-            const syncSalaryVisibility = () => {
-                const showSalaryMarker = type === 'income' && !(personalCheckbox && personalCheckbox.checked);
-                if (salaryWrap) salaryWrap.style.display = showSalaryMarker ? 'flex' : 'none';
-                if (!showSalaryMarker && salaryCheckbox) salaryCheckbox.checked = false;
-            };
-            if (personalCheckbox) personalCheckbox.onchange = syncSalaryVisibility;
-            if (salaryCheckbox) salaryCheckbox.checked = false;
-            syncSalaryVisibility();
+
             const chipsContainer = document.getElementById('tx-chips');
             chipsContainer.innerHTML = '';
             const filtered = allCategories.filter(c => c.type === type);
