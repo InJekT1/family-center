@@ -1354,6 +1354,32 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(transaction.user_id, self.user_a_id)
             self.assertEqual(transaction.amount, 475.0)
 
+    def test_mandatory_payment_list_matches_selected_budget_mode(self):
+        with self.TestSessionLocal() as db:
+            db.add_all([
+                models.MandatoryPayment(
+                    family_id=self.family_a_id, owner_id=self.user_a_id,
+                    title="Private loan payment", default_amount=500,
+                    is_shared=False,
+                ),
+                models.MandatoryPayment(
+                    family_id=self.family_a_id, owner_id=self.user_a_id,
+                    title="Shared internet payment", default_amount=900,
+                    is_shared=True,
+                ),
+            ])
+            db.commit()
+
+        shared_response = self.client.get("/?tab=budget&b_mode=shared")
+        self.assertEqual(shared_response.status_code, 200)
+        self.assertIn("Shared internet payment", shared_response.text)
+        self.assertNotIn("Private loan payment", shared_response.text)
+
+        personal_response = self.client.get("/?tab=budget&b_mode=personal")
+        self.assertEqual(personal_response.status_code, 200)
+        self.assertIn("Private loan payment", personal_response.text)
+        self.assertNotIn("Shared internet payment", personal_response.text)
+
     def test_shared_mandatory_payment_is_recorded_as_shared_expense(self):
         with self.TestSessionLocal() as db:
             payment = models.MandatoryPayment(
