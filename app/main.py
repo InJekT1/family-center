@@ -4907,7 +4907,54 @@ def edit_status_button(
 import asyncio as _asyncio
 
 logger = logging.getLogger(__name__)
-_SENT_PUSH_KEYS = set()
+
+def _queue_scheduled_push(db, event_key, user_ids, title, body, url):
+    """Persist one scheduled reminder per recipient; unique keys make enqueue idempotent."""
+    if not user_ids:
+        return
+    existing = {row.user_id for row in db.query(models.ScheduledPushDelivery).filter(
+        models.ScheduledPushDelivery.event_key == event_key,
+        models.ScheduledPushDelivery.user_id.in_(user_ids),
+    ).all()}
+    now_dt = realtime.now_msk()
+    for user_id in user_ids:
+        if user_id not in existing:
+            db.add(models.ScheduledPushDelivery(
+                event_key=event_key, user_id=user_id, title=title[:180],
+                body=body[:500], url=url[:500], status="pending",
+                next_attempt_at=now_dt,
+            ))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()  # A second worker may have enqueued the same event concurrently.
+
+def _dispatch_scheduled_pushes(db, limit=100):
+    """Retry pending reminders with bounded exponential backoff; persist successes."""
+    now_dt = realtime.now_msk()
+    pending = db.query(models.ScheduledPushDelivery).filter(
+        models.ScheduledPushDelivery.status == "pending",
+        models.ScheduledPushDelivery.next_attempt_at <= now_dt,
+        models.ScheduledPushDelivery.attempts < 5,
+    ).order_by(models.ScheduledPushDelivery.created_at).limit(limit).all()
+    for delivery in pending:
+        try:
+            delivered = push_service.send_push_to_users(
+                [delivery.user_id], delivery.title, delivery.body, delivery.url, db
+            ) if push_service else set()
+            if delivery.user_id in (delivered or set()):
+                delivery.status = "sent"
+                delivery.sent_at = now_dt
+            else:
+                delivery.attempts += 1
+                if delivery.attempts >= 5:
+                    delivery.status = "failed"
+                else:
+                    delivery.next_attempt_at = now_dt + timedelta(minutes=min(2 ** delivery.attempts, 30))
+            db.commit()
+        except Exception:
+            db.rollback()
+            logger.exception("Scheduled push delivery failed for queue item %s", delivery.id)
 
 def _run_scheduled_push_tick():
     if not push_service:
@@ -4922,54 +4969,32 @@ def _run_scheduled_push_tick():
             members = db.query(models.User).filter(models.User.family_id == fam.id).all()
             if not members:
                 continue
-
             for c in db.query(models.CalendarReminder).filter(models.CalendarReminder.family_id == fam.id).all():
                 if (c.remind_at or "")[:16] == cur_min:
-                    key = f"cal_{c.id}_{cur_min}"
-                    if key not in _SENT_PUSH_KEYS:
-                        _SENT_PUSH_KEYS.add(key)
-                        targets = [u.id for u in members if u.show_tasks and can_user_see(c, u.id)]
-                        push_service.send_push_to_users(targets, "⏰ Напоминание", c.title, "/?tab=tasks", db)
-
+                    targets = [u.id for u in members if u.show_tasks and can_user_see(c, u.id)]
+                    _queue_scheduled_push(db, f"cal_{c.id}_{cur_min}", targets, "⏰ Напоминание", c.title, "/?tab=tasks")
             for tl in db.query(models.TaskList).filter(models.TaskList.family_id == fam.id, models.TaskList.is_archived == False).all():
-                try:
-                    rems = json.loads(tl.reminders_json or "[]")
-                except Exception:
-                    rems = []
+                try: rems = json.loads(tl.reminders_json or "[]")
+                except Exception: rems = []
                 if any(str(r)[:16] == cur_min for r in rems):
-                    key = f"tl_{tl.id}_{cur_min}"
-                    if key not in _SENT_PUSH_KEYS:
-                        _SENT_PUSH_KEYS.add(key)
-                        targets = [u.id for u in members if u.show_tasks and can_user_see(tl, u.id)]
-                        push_service.send_push_to_users(targets, "📋 Список задач", tl.title, "/?tab=tasks", db)
-
+                    targets = [u.id for u in members if u.show_tasks and can_user_see(tl, u.id)]
+                    _queue_scheduled_push(db, f"tl_{tl.id}_{cur_min}", targets, "📋 Список задач", tl.title, "/?tab=tasks")
             for tr in db.query(models.ActiveTreatmentCourse).filter(models.ActiveTreatmentCourse.family_id == fam.id, models.ActiveTreatmentCourse.is_active == True).all():
                 if tr.next_dose_at and tr.next_dose_at.strftime("%Y-%m-%dT%H:%M") == cur_min:
-                    key = f"med_{tr.id}_{cur_min}"
-                    if key not in _SENT_PUSH_KEYS:
-                        _SENT_PUSH_KEYS.add(key)
-                        health_targets = [member.id for member in members if member.show_health]
-                        push_service.send_push_to_users(health_targets, f"💊 Приём лекарства: {tr.patient_name}", f"{tr.medicine_name} ({tr.dosage})", "/?tab=health", db)
-
+                    targets = [member.id for member in members if member.show_health]
+                    _queue_scheduled_push(db, f"med_{tr.id}_{cur_min}", targets, f"💊 Приём лекарства: {tr.patient_name}", f"{tr.medicine_name} ({tr.dosage})", "/?tab=health")
             for v in db.query(models.DoctorAppointment).filter(models.DoctorAppointment.family_id == fam.id, models.DoctorAppointment.is_completed == False).all():
                 v_str = (v.visit_at or "")[:16]
                 if v_str in (cur_min, in_60m):
-                    key = f"vis_{v.id}_{v_str}_{cur_min}"
-                    if key not in _SENT_PUSH_KEYS:
-                        _SENT_PUSH_KEYS.add(key)
-                        prefix = "Через 1 час врач" if v_str == in_60m else "Время приёма у врача"
-                        health_targets = [member.id for member in members if member.show_health]
-                        push_service.send_push_to_users(health_targets, f"🩺 {prefix}", f"{v.patient_name} — {v.specialty}", "/?tab=health", db)
-
+                    prefix = "Через 1 час врач" if v_str == in_60m else "Время приёма у врача"
+                    targets = [member.id for member in members if member.show_health]
+                    _queue_scheduled_push(db, f"vis_{v.id}_{v_str}", targets, f"🩺 {prefix}", f"{v.patient_name} — {v.specialty}", "/?tab=health")
             if now_dt.strftime("%H:%M") == "09:00":
                 for b in db.query(models.Birthday).filter(models.Birthday.family_id == fam.id).all():
                     if (b.birth_date or "")[5:10] == today_mmdd:
-                        key = f"bday_{b.id}_{now_dt.strftime('%Y-%m-%d')}"
-                        if key not in _SENT_PUSH_KEYS:
-                            _SENT_PUSH_KEYS.add(key)
-                            targets = [u.id for u in members if u.show_bdays and can_user_see(b, u.id)]
-                            push_service.send_push_to_users(targets, "🎂 День рождения сегодня!", b.person_name, "/?tab=tasks", db)
-
+                        targets = [u.id for u in members if u.show_bdays and can_user_see(b, u.id)]
+                        _queue_scheduled_push(db, f"bday_{b.id}_{now_dt.strftime('%Y-%m-%d')}", targets, "🎂 День рождения сегодня!", b.person_name, "/?tab=tasks")
+        _dispatch_scheduled_pushes(db)
 async def _push_scheduler_loop():
     while True:
         try:

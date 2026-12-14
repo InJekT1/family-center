@@ -3284,6 +3284,57 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(item.product_url, "https://example.com/item")
 
 
+    def test_scheduled_push_queue_is_persistent_idempotent_and_retries_failed_delivery(self):
+        from datetime import datetime
+
+        with self.TestSessionLocal() as db:
+            main_module._queue_scheduled_push(db, "test-event-unique", [self.user_a_id], "Reminder", "Body", "/?tab=today")
+            main_module._queue_scheduled_push(db, "test-event-unique", [self.user_a_id], "Reminder", "Body", "/?tab=today")
+            rows = db.query(models.ScheduledPushDelivery).filter_by(event_key="test-event-unique").all()
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0].status, "pending")
+
+        class FailedPush:
+            def send_push_to_users(self, user_ids, title, body, url, db):
+                return set()
+
+        original_push = main_module.push_service
+        original_now = main_module.realtime.now_msk
+        try:
+            main_module.push_service = FailedPush()
+            main_module.realtime.now_msk = lambda: datetime(2026, 12, 15, 12, 0)
+            with self.TestSessionLocal() as db:
+                main_module._dispatch_scheduled_pushes(db)
+                row = db.query(models.ScheduledPushDelivery).filter_by(event_key="test-event-unique").one()
+                self.assertEqual(row.status, "pending")
+                self.assertEqual(row.attempts, 1)
+                self.assertGreater(row.next_attempt_at, datetime(2026, 12, 15, 12, 0))
+        finally:
+            main_module.push_service = original_push
+            main_module.realtime.now_msk = original_now
+
+    def test_scheduled_push_queue_marks_successful_delivery_once(self):
+        from datetime import datetime
+
+        class SuccessfulPush:
+            def send_push_to_users(self, user_ids, title, body, url, db):
+                return set(user_ids)
+
+        original_push = main_module.push_service
+        original_now = main_module.realtime.now_msk
+        try:
+            main_module.push_service = SuccessfulPush()
+            main_module.realtime.now_msk = lambda: datetime(2026, 12, 15, 12, 0)
+            with self.TestSessionLocal() as db:
+                main_module._queue_scheduled_push(db, "test-success-event", [self.user_a_id], "Reminder", "Body", "/")
+                main_module._dispatch_scheduled_pushes(db)
+                row = db.query(models.ScheduledPushDelivery).filter_by(event_key="test-success-event").one()
+                self.assertEqual(row.status, "sent")
+                self.assertIsNotNone(row.sent_at)
+                self.assertEqual(row.attempts, 0)
+        finally:
+            main_module.push_service = original_push
+            main_module.realtime.now_msk = original_now
     def test_health_push_targets_only_members_with_health_module_enabled(self):
         from datetime import datetime
 

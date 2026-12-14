@@ -425,6 +425,25 @@ class PushSubscription(Base):
     auth = Column(String)
 
 
+class ScheduledPushDelivery(Base):
+    """Persistent queue for scheduled push reminders, one row per recipient."""
+    __tablename__ = "scheduled_push_deliveries"
+    id = Column(Integer, primary_key=True, index=True)
+    event_key = Column(String(180), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    title = Column(String(180), nullable=False)
+    body = Column(String(500), nullable=False)
+    url = Column(String(500), nullable=False, default="/")
+    status = Column(String(16), nullable=False, default="pending", index=True)
+    attempts = Column(Integer, nullable=False, default=0)
+    next_attempt_at = Column(DateTime, nullable=False, default=datetime.now, index=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.now)
+    sent_at = Column(DateTime, nullable=True)
+    __table_args__ = (
+        UniqueConstraint("event_key", "user_id", name="uq_scheduled_push_event_user"),
+    )
+
+
 class BudgetOperation(Base):
     """Idempotency ledger for money-moving form submissions."""
     __tablename__ = "budget_operations"

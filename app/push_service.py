@@ -32,8 +32,10 @@ def get_vapid_keys() -> dict:
     return keys
 
 def _deliver_to_subscriptions(subs: list, title: str, body: str, url: str, db: Session):
+    """Deliver to subscriptions and return user IDs with at least one successful endpoint."""
+    delivered_user_ids = set()
     if not subs:
-        return
+        return delivered_user_ids
     keys = get_vapid_keys()
     now_dt = realtime.now_msk()
     payload = json.dumps({"title": title, "body": body, "url": url}, ensure_ascii=False)
@@ -53,21 +55,24 @@ def _deliver_to_subscriptions(subs: list, title: str, body: str, url: str, db: S
                 vapid_private_key=keys["private_key"],
                 vapid_claims={"sub": "mailto:admin@familycenter.local"}
             )
+            delivered_user_ids.add(usr.id)
         except WebPushException as ex:
             if ex.response is not None and ex.response.status_code in (404, 410):
                 db.delete(sub)
-                db.commit()
         except Exception:
-            pass
+            # Keep transient failures retryable in the persistent scheduled queue.
+            continue
+    db.commit()
+    return delivered_user_ids
 
 def send_push_to_family(family_id: int, exclude_user_id: int, title: str, body: str, url: str, db: Session):
     q = db.query(models.PushSubscription).join(models.User).filter(models.User.family_id == family_id)
     if exclude_user_id:
         q = q.filter(models.PushSubscription.user_id != exclude_user_id)
-    _deliver_to_subscriptions(q.all(), title, body, url, db)
+    return _deliver_to_subscriptions(q.all(), title, body, url, db)
 
 def send_push_to_users(user_ids: list, title: str, body: str, url: str, db: Session):
     if not user_ids:
         return
     subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id.in_(user_ids)).all()
-    _deliver_to_subscriptions(subs, title, body, url, db)
+    return _deliver_to_subscriptions(subs, title, body, url, db)
