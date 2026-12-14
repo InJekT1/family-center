@@ -74,6 +74,7 @@
   }
   function finish(){
     const passed=score>=Math.ceil(quiz.length*.8);
+    window.FamilyEnglishStats?.record({type:'vocabulary-test',title:categories[active],score,total:quiz.length,passed});
     $('english-units-status').textContent='Результат теста';
     $('english-units-word').textContent=score+' из '+quiz.length;
     $('english-units-hint').textContent=passed?'Тема зачтена! Следующая тема открыта.':'Нужно не менее 80%. Повтори слова и попробуй ещё раз.';
