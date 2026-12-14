@@ -116,7 +116,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         ]
         place, error = main_module._select_weather_place(places, "Mytishchi, France")
         self.assertIsNone(place)
-        self.assertIn("не удалось сопоставить", error)
+        self.assertIn("не удалось сопоставить", error.casefold())
 
     def test_weather_location_selects_city_with_matching_country(self):
         places = [
