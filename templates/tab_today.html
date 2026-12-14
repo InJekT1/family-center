@@ -184,7 +184,8 @@
         const root = document.getElementById("today-weather");
         if (!root || root.dataset.loaded === "1") return;
         root.dataset.loaded = "1";
-        fetch("/api/weather", { credentials: "same-origin" })
+        const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+        fetch("/api/weather?timezone=" + encodeURIComponent(timezone), { credentials: "same-origin" })
             .then(response => response.ok ? response.json() : Promise.reject(new Error("weather")))
             .then(data => {
                 const message = document.getElementById("today-weather-message");
