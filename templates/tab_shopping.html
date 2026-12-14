@@ -222,10 +222,13 @@
                     <button type="button" class="secondary small" style="height:30px;" onclick="openDatedMealModal()">+ Добавить</button>
                 </div>
                 {% for entry in dated_meal_plans %}
-                <div class="row" style="padding: 7px 0; border-bottom: 1px dashed var(--border);">
+                <div class="row" style="padding: 7px 0; border-bottom: 1px dashed var(--border); gap: 6px;">
                     <span style="font-size:12px;color:var(--muted);min-width:88px;">{{ entry.obj.plan_date | date_ru }}</span>
                     <span style="flex:1;font-size:13px;font-weight:600;">{{ entry.title }}</span>
                     <span style="font-size:11px;color:var(--muted);">{{ {'breakfast':'Завтрак','lunch':'Обед','dinner':'Ужин'}.get(entry.obj.meal_type, 'Ужин') }}</span>
+                    <form action="/mealplan/date/delete/{{ entry.obj.id }}" method="post" style="margin:0;" onsubmit="return confirm('Удалить блюдо из плана?');">
+                        <button type="submit" class="danger-soft small" aria-label="Удалить блюдо из плана" title="Удалить" style="height:28px;padding:0 8px;">✕</button>
+                    </form>
                 </div>
                 {% endfor %}
             </div>
