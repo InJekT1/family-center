@@ -848,13 +848,14 @@ def _met_time(value):
         return None
 
 
+
 @app.get("/api/weather/suggest")
 async def suggest_weather_city(request: Request, q: str = "", db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if not user:
         return JSONResponse({"error": "Необходим вход в приложение"}, status_code=401)
     query = " ".join((q or "").split())
-    if len(query) < 1:
+    if not query:
         return {"suggestions": []}
     cache_key = query.casefold()
     now_ts = datetime.utcnow().timestamp()
@@ -862,19 +863,32 @@ async def suggest_weather_city(request: Request, q: str = "", db: Session = Depe
     if cached and now_ts - cached[0] < 300:
         return {"suggestions": cached[1]}
     try:
-        async with httpx.AsyncClient(timeout=6.0, follow_redirects=True) as client:
+        async with httpx.AsyncClient(
+            timeout=6.0,
+            follow_redirects=True,
+            headers={"User-Agent": _WEATHER_USER_AGENT, "Accept": "application/geo+json"},
+        ) as client:
             response = await client.get(
-                "https://geocoding-api.open-meteo.com/v1/search",
-                params={"name": query, "count": 8, "language": "ru", "format": "json"},
+                "https://photon.komoot.io/api/",
+                params=[
+                    ("q", query), ("limit", 8), ("lang", "ru"),
+                    ("layer", "city"), ("layer", "locality"),
+                ],
             )
             response.raise_for_status()
-            places = (response.json() or {}).get("results") or []
+            features = (response.json() or {}).get("features") or []
         suggestions, seen = [], set()
-        for place in places:
-            name = _weather_place_label(place)
-            if name and name.casefold() not in seen:
-                seen.add(name.casefold())
-                suggestions.append({"value": name, "name": place.get("name"), "country": place.get("country")})
+        for feature in features:
+            place = feature.get("properties") or {}
+            parts = []
+            for value in (place.get("name"), place.get("state"), place.get("country")):
+                value = str(value or "").strip()
+                if value and value.casefold() not in {part.casefold() for part in parts}:
+                    parts.append(value)
+            label = ", ".join(parts)
+            if label and label.casefold() not in seen:
+                seen.add(label.casefold())
+                suggestions.append({"value": label, "name": place.get("name"), "country": place.get("country")})
         _WEATHER_SUGGEST_CACHE[cache_key] = (now_ts, suggestions)
         return {"suggestions": suggestions}
     except (httpx.HTTPError, ValueError, TypeError) as exc:
