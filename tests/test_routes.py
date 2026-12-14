@@ -1146,6 +1146,29 @@ class RouteAuthorizationTests(unittest.TestCase):
 
 
 
+    def test_transaction_edit_rejects_overlong_category_and_comment(self):
+        with self.TestSessionLocal() as db:
+            tx = models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                author_name="User A", type="expense", category="Продукты",
+                amount=1200, comment="Покупки", is_personal=False,
+            )
+            db.add(tx)
+            db.commit()
+            tx_id = tx.id
+
+        response = self.client.post(
+            f"/transaction/edit/{tx_id}",
+            data={"category": "X" * 121, "amount": "1500",
+                  "comment": "Слишком длинная категория",
+                  "operation_key": "reject-long-transaction-edit"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            tx = db.query(models.Transaction).filter_by(id=tx_id).one()
+            self.assertEqual(tx.category, "Продукты")
+            self.assertEqual(tx.amount, 1200)
     def test_transaction_edit_corrects_amount_without_changing_history_metadata(self):
         original_created = datetime(2026, 12, 1, 10, 30)
         with self.TestSessionLocal() as db:
