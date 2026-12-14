@@ -95,6 +95,35 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn('/static/family-center-ui.css?v=3', response.text)
         self.assertIn('/static/family-center-ui.js?v=3', response.text)
 
+    def test_profile_shortcut_renders_the_settings_section(self):
+        response = self.client.get("/?tab=settings")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('id="settings" class="section active"', response.text)
+        self.assertIn('action="/profile/update"', response.text)
+        self.assertIn('Сохранить профиль и тему', response.text)
+        self.assertIn('Открыть профиль и настройки', response.text)
+
+    def test_every_registered_tab_renders_as_the_active_section(self):
+        enabled_flags = (
+            "show_budget", "show_shopping", "show_auto", "show_english",
+            "show_health", "show_storage", "show_chat", "show_tasks",
+        )
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            for flag in enabled_flags:
+                if hasattr(user, flag):
+                    setattr(user, flag, True)
+            db.commit()
+
+        for tab in (
+            "today", "shopping", "budget", "tasks", "chat",
+            "auto", "english", "health", "storage", "settings",
+        ):
+            with self.subTest(tab=tab):
+                response = self.client.get(f"/?tab={tab}")
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(f'id="{tab}" class="section active"', response.text)
+
     def test_pwa_manifest_and_service_worker_are_served_from_static_files(self):
         manifest_response = self.client.get("/static/manifest.json")
         self.assertEqual(manifest_response.status_code, 200)
@@ -3725,6 +3754,8 @@ class FrontendContractTests(unittest.TestCase):
     def test_chat_template_handlers_are_defined(self):
         templates_dir = Path("templates")
         index_html = (templates_dir / "index.html").read_text(encoding="utf-8") + "\n" + (templates_dir / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (templates_dir / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+        ui_js = (Path("static") / "family-center-ui.js").read_text(encoding="utf-8")
+        index_html += "\n" + ui_js
         chat_html = (templates_dir / "tab_chat.html").read_text(encoding="utf-8")
         for handler in ("onChatActionBtnClick", "cancelOneTapVoice", "finishOneTapVoice"):
             self.assertRegex(
@@ -3746,6 +3777,8 @@ class FrontendContractTests(unittest.TestCase):
         templates_dir = Path("templates")
         index_html = (templates_dir / "index.html").read_text(encoding="utf-8") + "\n" + (templates_dir / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (templates_dir / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
         declared = set(re.findall(r"(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(", index_html))
+        if "window.showTab = activateTab" in ui_js:
+            declared.add("showTab")
         declared.update(re.findall(
             r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>",
             index_html,
@@ -3753,7 +3786,7 @@ class FrontendContractTests(unittest.TestCase):
         ignored = {
             "if", "return", "confirm", "alert", "preventDefault", "stopPropagation",
             "closest", "querySelector", "getElementById", "setTimeout", "clearTimeout",
-            "trim", "reload", "focus", "blur", "play", "pause", "append", "remove",
+            "trim", "reload", "focus", "blur", "play", "pause", "append", "remove", "assign",
         }
         missing = set()
         for template_path in templates_dir.glob("*.html"):
