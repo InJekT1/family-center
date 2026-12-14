@@ -606,7 +606,7 @@
             </div>
             {% endif %}
             {% for ing in weekly_ingredients %}
-            {% set ing_key = ' '.join(ing.split()).casefold() %}
+            {% set ing_key = _recipe_ingredient_identity(ing) %}
             {% set ing_in_cart = ing_key in weekly_ingredients_in_cart %}
             <label class="switch-row">
                 <span>{{ ing }}{% if ing_in_cart %}<small style="display:block;color:var(--success);font-size:11px;">✓ Уже есть в списке покупок</small>{% endif %}</span>
