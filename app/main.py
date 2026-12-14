@@ -36,6 +36,16 @@ def deny_public_voice_files(filename: str):
     return Response(status_code=404)
 
 
+@app.get("/sw.js", include_in_schema=False)
+def serve_service_worker():
+    # Allow the worker to control the whole app, not only the /static/ directory.
+    return FileResponse(
+        "static/sw.js",
+        media_type="application/javascript",
+        headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-cache"},
+    )
+
+
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 
