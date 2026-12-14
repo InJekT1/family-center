@@ -2097,7 +2097,7 @@ def update_shopping_item(item_id: int, request: Request, name: str = Form(...), 
         if actual_price > 0:
             item.price_weight = weight.strip()
         elif not getattr(item, "price_weight", "") and (item.last_price or 0) > 0:
-            item.price_weight = item.weight or ""
+            item.price_weight = item.weight or "?"
         item.weight = weight.strip()
         item.max_price = max_price
         item.actual_price = actual_price
@@ -2318,7 +2318,7 @@ def recipe_to_cart_selected(request: Request, selected_items: list[str] = Form([
                             not getattr(item, "price_weight", "")
                             and ((item.last_price or 0) > 0 or (item.actual_price or 0) > 0)
                         ):
-                            item.price_weight = item.weight
+                            item.price_weight = item.weight or "?"
                         entry["amount"] += existing_amount
                     break
 
