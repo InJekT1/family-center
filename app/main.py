@@ -825,6 +825,15 @@ async def get_weather(request: Request, db: Session = Depends(database.get_db)):
             places = (geo_response.json() or {}).get("results") or []
             if not places:
                 return {"configured": True, "available": False, "message": "Город не найден. Проверьте название в настройках."}
+            location_hints = [part.strip().casefold() for part in city.split(",")[1:] if part.strip()]
+            if location_hints:
+                matched_places = [
+                    item for item in places
+                    if any(hint in str(item.get(field) or "").casefold()
+                           for hint in location_hints for field in ("country", "admin1", "admin2"))
+                ]
+                if matched_places:
+                    places = matched_places
             place = max(places, key=lambda item: item.get("population") or 0)
             forecast_response = await client.get(
                 "https://api.open-meteo.com/v1/forecast",
@@ -857,7 +866,7 @@ async def get_weather(request: Request, db: Session = Depends(database.get_db)):
                 })
         alerts = []
         snow_hour = next((h for h in upcoming if (h["snowfall"] or 0) > 0.1), None)
-        rain_hour = next((h for h in upcoming if (h["rain"] or 0) > 0.1 or ((h["precipitation"] or 0) > 0.2 and (h["probability"] or 0) >= 50)), None)
+        rain_hour = next((h for h in upcoming if (h["rain"] or 0) > 0.1 or ((h["precipitation"] or 0) > 0.2 and (h["probability"] or 0) >= 50 and (h["snowfall"] or 0) <= 0.1)), None)
         if snow_hour:
             alerts.append({"kind": "snow", "time": snow_hour["time"], "text": "В ближайшие часы ожидается снег."})
         if rain_hour:
