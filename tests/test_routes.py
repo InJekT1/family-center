@@ -6338,6 +6338,11 @@ class RouteAuthorizationTests(unittest.TestCase):
                     period_label=family.current_period,
                 ),
                 models.Transaction(
+                    family_id=self.family_a_id, user_id=self.user_a_id, author_name="User A",
+                    type="expense", category="Личные покупки", amount=300, is_personal=True,
+                    period_label=family.current_period,
+                ),
+                models.Transaction(
                     family_id=self.family_b_id, user_id=self.user_foreign_id, author_name="Foreign",
                     type="income", category="Зарплата", amount=999999, is_personal=False,
                     period_label=family.current_period,
@@ -6356,8 +6361,9 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(personal_response.status_code, 200)
         personal_payload = personal_response.json()
         self.assertEqual(personal_payload["budget_mode"], "personal")
-        self.assertEqual(personal_payload["transactions"], [])
-        self.assertEqual(personal_payload["totals"], {"income": 0, "expense": 0, "balance": 0})
+        self.assertEqual(len(personal_payload["transactions"]), 1)
+        self.assertEqual(personal_payload["transactions"][0]["category"], "Личные покупки")
+        self.assertEqual(personal_payload["totals"], {"income": 0, "expense": 300.0, "balance": -300.0})
 
     def test_offline_budget_transaction_is_idempotent_and_supports_zero_income_households(self):
         import uuid
