@@ -287,6 +287,7 @@
                         <div style="font-size: 10px; color: var(--muted); width: 100%;">Корректировка остатка копилки (не отражается в расходах бюджета)</div>
                         <form action="/piggy/adjust/{{ b.id }}" method="post" class="row" style="margin: 0; gap: 4px;">
                             <input type="hidden" name="operation_key" value="{{ budget_operation_token }}-piggy-adjust-{{ b.id }}">
+                            <input type="hidden" name="b_mode" value="{{ b_mode }}">
                             <input type="number" step="0.01" name="amount" placeholder="Сумма ₽" style="width: 95px; height: 32px; margin: 0; font-size: 13px; padding: 0 8px;" required>
                             <button type="submit" name="action" value="add" class="success small" style="height: 32px; padding: 0 10px;">+</button>
                             <button type="submit" name="action" value="sub" class="danger-soft small" style="height: 32px; padding: 0 10px;">−</button>
