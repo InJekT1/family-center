@@ -4081,6 +4081,40 @@ class RouteAuthorizationTests(unittest.TestCase):
 
 
 
+    def test_auto_close_allows_one_income_recipient_and_one_member_with_no_income_setting(self):
+        period = "10.11.2026 – 09.12.2026"
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = period
+            family.budget_close_day = 10
+            user_a = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user_b = db.query(models.User).filter_by(id=self.user_b_id).one()
+            user_a.salary_day = 10
+            user_b.salary_day = None
+            db.commit()
+
+        # Only the member who may contribute needs to confirm; the other member
+        # is deliberately excluded from income tracking.
+        response = self.client.post(
+            "/budget/income/confirm", data={"confirmation": "no_income"}, follow_redirects=False
+        )
+        self.assertEqual(response.status_code, 303)
+
+        original_now_fn = main_module.realtime.now_msk
+        main_module.realtime.now_msk = lambda: datetime(2026, 12, 10, 12, 0)
+        try:
+            response = self.client.get("/?tab=budget")
+            self.assertEqual(response.status_code, 200)
+        finally:
+            main_module.realtime.now_msk = original_now_fn
+
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            self.assertEqual(family.current_period, "10.12.2026 – 09.01.2027")
+            status = main_module.get_salary_cycle_status(db, self.family_a_id, family.current_period)
+            self.assertEqual(status["configured"], [])
+            self.assertEqual(status["missing"], [])
+
     def test_period_end_supports_day_31_and_short_months(self):
         self.assertEqual(
             main_module.get_next_period_label("01.01.2027 – 31.01.2027", 31),
