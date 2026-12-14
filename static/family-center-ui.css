@@ -418,6 +418,19 @@ textarea { min-height: 88px; }
 }\n
 /* Mobile navigation fallback: keep the primary controls reachable on iOS Safari. */
 @media (max-width: 899px) {
+  /* Keep the transaction editor above the fixed mobile navigation. */
+  #budget .transaction-edit-form {
+    position: fixed !important;
+    top: auto !important;
+    right: 12px !important;
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
+    width: min(280px, calc(100vw - 24px)) !important;
+    max-height: calc(100dvh - 130px - env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    box-sizing: border-box;
+    margin-bottom: 0 !important;
+    z-index: 130 !important;
+  }
   .bottom-nav {
     position: fixed !important;
     left: 0 !important;
