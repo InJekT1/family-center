@@ -871,7 +871,7 @@
                 <select name="target_{{ key }}">
                     <option value="keep_next">Перенести остаток в бюджет следующего периода</option>
                     <option value="keep_category">Оставить остаток в этой категории без перерасчёта</option>
-                    {% for bank in banks %}<option value="bank_{{ bank.id }}">Перевести в «{{ bank.name }}»</option>{% endfor %}
+                    {% for bank in shared_banks %}<option value="bank_{{ bank.id }}">Перевести в «{{ bank.name }}»</option>{% endfor %}
                 </select>
                 {% else %}<div style="font-size:12px;color:var(--muted);">Нет остатка для распределения</div>{% endif %}
             </div>
