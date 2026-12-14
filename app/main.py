@@ -964,6 +964,7 @@ def home(
         context={
             "user": user, "family": family, "members": family_members, "active_tab": tab,
             "b_mode": b_mode, "err": err, "ok_msg": ok_msg,
+            "budget_operation_token": secrets.token_urlsafe(24),
             "banks": visible_banks if user.show_budget else [], "mandatory": mandatory if user.show_budget else [], "categories": categories if user.show_budget else [],
             "transactions": transactions if user.show_budget else [], "member_contributions": member_contributions if user.show_budget else {},
             "last_tx": last_tx if user.show_budget else None, "budget_archive": budget_archive if user.show_budget else {},
@@ -1352,25 +1353,92 @@ def close_month(request: Request, db: Session = Depends(database.get_db)):
 
 @app.post("/piggy/distribute_custom")
 async def distribute_custom(request: Request, db: Session = Depends(database.get_db)):
-    """Ручное распределение: пользователь сам указывает, куда и какую сумму зачислить"""
+    """Move available budget into visible savings banks and record the transfer as an expense."""
     user = get_current_user(request, db)
-    if user:
-        form = await request.form()
-        banks = db.query(models.PiggyBank).filter(models.PiggyBank.family_id == user.family_id).all()
-        for b in banks:
-            if not can_user_see(b, user.id):
-                continue
-            val_str = form.get(f"amt_{b.id}", "").strip()
-            if val_str:
-                try:
-                    amt = float(val_str)
-                    if math.isfinite(amt) and amt > 0:
-                        b.current_amount += amt
-                except ValueError:
-                    pass
-        db.commit()
-        await realtime.manager.broadcast_to_family(user.family_id, {"type": "budget_updated"})
-    return RedirectResponse(url="/?tab=budget", status_code=303)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+
+    form = await request.form()
+    family = db.query(models.Family).filter(
+        models.Family.id == user.family_id
+    ).first()
+    if not family:
+        return RedirectResponse(url="/?tab=budget", status_code=303)
+
+    b_mode = form.get("b_mode", "shared")
+    if b_mode not in ("shared", "personal"):
+        return RedirectResponse(url="/?tab=budget", status_code=303)
+
+    active_transactions = db.query(models.Transaction).filter(
+        models.Transaction.family_id == user.family_id,
+        models.Transaction.is_archived == False,
+    ).all()
+    if b_mode == "personal":
+        active_transactions = [
+            tx for tx in active_transactions
+            if tx.user_id == user.id and tx.is_personal
+        ]
+    else:
+        active_transactions = [tx for tx in active_transactions if not tx.is_personal]
+    available_balance = (
+        sum(tx.amount for tx in active_transactions if tx.type == "income")
+        - sum(tx.amount for tx in active_transactions if tx.type == "expense")
+    )
+
+    banks = db.query(models.PiggyBank).filter(
+        models.PiggyBank.family_id == user.family_id
+    ).all()
+    entries = []
+    total_amount = 0.0
+    for bank in banks:
+        if not can_user_see(bank, user.id):
+            continue
+        raw_amount = (form.get(f"amt_{bank.id}", "") or "").strip()
+        if not raw_amount:
+            continue
+        try:
+            amount_value = float(raw_amount)
+        except (TypeError, ValueError):
+            return RedirectResponse(url="/?tab=budget", status_code=303)
+        if not math.isfinite(amount_value) or amount_value < 0:
+            return RedirectResponse(url="/?tab=budget", status_code=303)
+        if amount_value > 0:
+            entries.append((bank, amount_value))
+            total_amount += amount_value
+
+    # Never allocate more than the actual free balance, including when several
+    # banks are selected in the same form.
+    if not entries or total_amount <= 0 or total_amount > available_balance + 0.005:
+        return RedirectResponse(url="/?tab=budget", status_code=303)
+
+    operation_key = (form.get("operation_key", "") or "").strip()
+    if not _claim_budget_operation(
+        db, user.family_id, user.id,
+        f"{operation_key}-{b_mode}" if operation_key else "",
+        "piggy_distribution",
+    ):
+        return RedirectResponse(url="/?tab=budget", status_code=303)
+
+    now_dt = realtime.now_msk()
+    period_label = family.current_period or get_current_period_label()
+    for bank, amount_value in entries:
+        bank.current_amount += amount_value
+        db.add(models.Transaction(
+            family_id=user.family_id,
+            user_id=user.id,
+            author_name=user.display_name,
+            type="expense",
+            category="Накопления",
+            comment=f"Пополнение копилки «{bank.name}»",
+            amount=amount_value,
+            is_personal=(b_mode == "personal"),
+            period_label=period_label,
+            is_archived=False,
+            created_at=now_dt,
+        ))
+    db.commit()
+    await realtime.manager.broadcast_to_family(user.family_id, {"type": "budget_updated"})
+    return RedirectResponse(url=f"/?tab=budget&b_mode={b_mode}", status_code=303)
 
 @app.post("/piggy/adjust/{bank_id}")
 async def adjust_piggy(bank_id: int, request: Request, action: str = Form(...), amount: float = Form(...), db: Session = Depends(database.get_db)):
@@ -2585,6 +2653,7 @@ def transfer_shopping_fund_rem(
     request: Request,
     fund_type: str = Form("food"),
     target_bank_id: int = Form(0),
+    operation_key: str = Form(""),
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
@@ -2601,12 +2670,20 @@ def transfer_shopping_fund_rem(
                 bank = None
         if fund_type == "household":
             rem = family.household_fund_budget - family.household_fund_spent
-            if rem > 0 and bank:
+            if rem > 0 and bank and _claim_budget_operation(
+                db, user.family_id, user.id,
+                f"{operation_key}-{fund_type}" if operation_key else "",
+                "fund_remainder_transfer",
+            ):
                 bank.current_amount += rem
                 family.household_fund_spent = family.household_fund_budget
         else:
             rem = family.food_fund_budget - family.food_fund_spent
-            if rem > 0 and bank:
+            if rem > 0 and bank and _claim_budget_operation(
+                db, user.family_id, user.id,
+                f"{operation_key}-{fund_type}" if operation_key else "",
+                "fund_remainder_transfer",
+            ):
                 bank.current_amount += rem
                 family.food_fund_spent = family.food_fund_budget
         db.commit()
@@ -2674,6 +2751,11 @@ async def close_month_distribute(request: Request, db: Session = Depends(databas
         return RedirectResponse(url="/?tab=budget&close_error=already_closed", status_code=303)
 
     form = await request.form()
+    operation_key = (form.get("operation_key", "") or "").strip()
+    if not _claim_budget_operation(
+        db, user.family_id, user.id, operation_key, "period_close"
+    ):
+        return RedirectResponse(url="/?tab=budget&close_error=already_closed", status_code=303)
     car = db.query(models.CarProfile).filter(models.CarProfile.family_id == family.id).first()
     transactions = db.query(models.Transaction).filter(
         models.Transaction.family_id == family.id,
