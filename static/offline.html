@@ -17,13 +17,37 @@ p{color:CanvasText;opacity:.78}
 #offline-sync-status{padding:12px;border-radius:10px;background:Canvas;color:CanvasText;border:1px solid #8886}
 a{display:inline-block;margin-top:18px}
 button{font:inherit;padding:10px 16px;border-radius:10px}
+#offline-budget-cache-view{margin:28px 0;padding:16px;border:1px solid #8886;border-radius:16px}
+.offline-budget-totals{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0}
+.offline-budget-form{display:grid;gap:10px;margin:14px 0}
+.offline-budget-form label{display:grid;gap:4px;font-size:13px}
+.offline-budget-form input,.offline-budget-form select{font:inherit;padding:10px;border:1px solid #8888;border-radius:8px;background:Canvas;color:CanvasText}
+.offline-budget-personal{display:flex!important;align-items:center}
+.offline-budget-personal input{width:20px;height:20px}
 </style>
-<script src="/static/offline-tasks.js?v=4" defer></script>
+<script src="/static/offline-tasks.js?v=5" defer></script>
 </head>
 <body>
 <p>FAMILY CENTER · ОФЛАЙН-РЕЖИМ</p>
 <h1>Сохранённые задачи</h1>
 <p id="offline-saved-at">Показываются данные, сохранённые на этом устройстве при последнем подключении.</p>
+<section id="offline-budget-cache-view" hidden>
+<h2>Семейный бюджет</h2>
+<p>Последняя сохранённая копия. Новые записи будут синхронизированы после восстановления интернета.</p>
+<div class="offline-budget-totals">
+<div>Доход: <strong id="offline-budget-income">0 ₽</strong></div>
+<div>Расход: <strong id="offline-budget-expense">0 ₽</strong></div>
+</div>
+<form action="/transaction/add" method="post" class="offline-budget-form">
+<label>Тип операции<select id="offline-budget-type" name="t_type"><option value="expense">Расход</option><option value="income">Доход</option></select></label>
+<label>Категория<select id="offline-budget-category" name="category" required></select></label>
+<label>Сумма, ₽<input type="number" name="amount" min="0.01" step="0.01" required></label>
+<label>Комментарий<input type="text" name="comment" maxlength="500"></label>
+<label class="offline-budget-personal"><input type="checkbox" name="is_personal"> Только мой личный бюджет</label>
+<button type="submit">Сохранить операцию</button>
+</form>
+<div id="offline-budget-transactions"></div>
+</section>
 <div id="offline-task-list"><p>Загружаю сохранённые задачи…</p></div>
 <p id="offline-sync-status" role="status" aria-live="polite">Проверяю локальные данные…</p>
 <button type="button" onclick="location.reload()">Обновить</button>
