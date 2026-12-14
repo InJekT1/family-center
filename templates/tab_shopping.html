@@ -174,7 +174,7 @@
 
             {% if not recipes_by_cat %}<div style="font-size: 13px; color: var(--muted);">Пока нет рецептов.</div>{% endif %}
             {% for cat, r_list in recipes_by_cat.items() %}
-            <details class="recipe-cat-box" style="border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px;">
+            <details class="recipe-cat-box" data-category="{{ cat | lower }}" style="border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px;">
                 <summary style="cursor: pointer; font-weight: 700; font-size: 15px;">
                     {{ cat }} <span style="color: var(--muted); font-weight: 400; font-size: 13px;">({{ r_list | length }})</span>
                 </summary>
