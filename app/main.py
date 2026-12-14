@@ -958,6 +958,11 @@ def home(
 
     # Блюда на любые будущие даты
     meal_today = realtime.now_msk().date()
+    # Даты календарной недели (Пн–Вс), к которой относится недельное меню.
+    weekly_day_dates = [
+        meal_today + timedelta(days=day_index - meal_today.weekday())
+        for day_index in range(7)
+    ]
     dated_meal_rows = db.query(models.DatedMealPlan).filter(
         models.DatedMealPlan.family_id == family.id,
         models.DatedMealPlan.plan_date >= meal_today.strftime("%Y-%m-%d")
@@ -1229,7 +1234,7 @@ def home(
             "shopping_by_store": shopping_by_store if user.show_shopping else {}, "shopping_base": shopping_base if user.show_shopping else [],
             "shopping_archive": shopping_archive if user.show_shopping else [], "unbought_count": unbought_count if user.show_shopping else 0,
             "purchase_receipts": purchase_receipts if user.show_shopping else [],
-            "recipes_by_cat": recipes_by_cat if user.show_recipes else {}, "weekly_plan_map": weekly_plan_map if user.show_recipes else {}, "weekly_ingredients": weekly_ing_set if user.show_recipes else [], "weekly_ingredients_in_cart": weekly_ingredients_in_cart if user.show_recipes else set(), "weekly_meals_filled": weekly_meals_filled if user.show_recipes else 0, "weekly_ingredients_already_count": weekly_ingredients_already_count if user.show_recipes else 0, "weekly_ingredients_to_buy_count": weekly_ingredients_to_buy_count if user.show_recipes else 0, "dated_meal_plans": dated_meal_plans if user.show_recipes else [],
+            "recipes_by_cat": recipes_by_cat if user.show_recipes else {}, "weekly_plan_map": weekly_plan_map if user.show_recipes else {}, "weekly_day_dates": weekly_day_dates if user.show_recipes else [], "meal_today": meal_today if user.show_recipes else None, "weekly_ingredients": weekly_ing_set if user.show_recipes else [], "weekly_ingredients_in_cart": weekly_ingredients_in_cart if user.show_recipes else set(), "weekly_meals_filled": weekly_meals_filled if user.show_recipes else 0, "weekly_ingredients_already_count": weekly_ingredients_already_count if user.show_recipes else 0, "weekly_ingredients_to_buy_count": weekly_ingredients_to_buy_count if user.show_recipes else 0, "dated_meal_plans": dated_meal_plans if user.show_recipes else [],
             "single_tasks": single_tasks, "today_single_tasks": today_single_tasks, "today_tasks": today_tasks, "archived_tasks": archived_tasks,
             "task_lists_data": task_lists_data, "cal_reminders": cal_reminders,
             "push_reminders": all_reminders_for_push, "bdays": bdays_list if user.show_bdays else [],
