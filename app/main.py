@@ -2857,7 +2857,7 @@ async def close_month_distribute(request: Request, db: Session = Depends(databas
         target = str(form.get(f"target_{fund_key}", "keep_next") or "keep_next").strip()
         if target in {"keep_next", "keep_category"}:
             continue
-        match = re.fullmatch(r"bank_(\\d+)", target)
+        match = re.fullmatch(r"bank_(\d+)", target)
         bank = next((item for item in banks if match and item.id == int(match.group(1))), None)
         if not bank or not can_user_see(bank, user.id):
             return RedirectResponse(
