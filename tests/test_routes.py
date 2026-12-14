@@ -1186,9 +1186,11 @@ class RouteAuthorizationTests(unittest.TestCase):
 
     def test_car_fuel_rechecks_shared_reserve_for_separate_requests(self):
         with self.TestSessionLocal() as db:
-            car = db.query(models.CarProfile).filter_by(family_id=self.family_a_id).one()
-            car.maintenance_fund = 500
-            car.fuel_spent_month = 0
+            car = models.CarProfile(
+                family_id=self.family_a_id, maintenance_fund=500,
+                fuel_spent_month=0, current_mileage=9900,
+            )
+            db.add(car)
             db.commit()
 
         first = self.client.post(
@@ -1278,6 +1280,53 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(family.food_fund_spent, 100)
             self.assertIsNotNone(db.query(models.ShoppingItem).filter_by(id=bought_id).one_or_none())
             self.assertEqual(db.query(models.PurchaseReceipt).filter_by(family_id=self.family_a_id).count(), 0)
+
+    def test_separate_receipts_cannot_spend_the_same_fund_remainder(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.food_fund_budget = 500
+            family.food_fund_spent = 0
+            first_item = models.ShoppingItem(
+                family_id=self.family_a_id, name="First receipt item",
+                is_base_basket=False, is_bought=True, actual_price=350,
+            )
+            second_item = models.ShoppingItem(
+                family_id=self.family_a_id, name="Second receipt item",
+                is_base_basket=False, is_bought=True, actual_price=350,
+            )
+            db.add_all([first_item, second_item])
+            db.commit()
+            first_id, second_id = first_item.id, second_item.id
+
+        first = self.client.post(
+            "/shopping/close_receipt",
+            data={
+                "fund_type": "food", "receipt_total": "350",
+                "selected_item_ids": str(first_id),
+                "operation_key": "receipt-fund-first-request",
+            },
+            follow_redirects=False,
+        )
+        second = self.client.post(
+            "/shopping/close_receipt",
+            data={
+                "fund_type": "food", "receipt_total": "350",
+                "selected_item_ids": str(second_id),
+                "operation_key": "receipt-fund-second-request",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(first.status_code, 303)
+        self.assertEqual(second.status_code, 303)
+        self.assertIn("fund_error=insufficient_receipt_fund", second.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            self.assertEqual(family.food_fund_spent, 350)
+            self.assertEqual(db.query(models.PurchaseReceipt).filter_by(
+                family_id=self.family_a_id
+            ).count(), 1)
+            self.assertIsNone(db.query(models.ShoppingItem).filter_by(id=first_id).one_or_none())
+            self.assertIsNotNone(db.query(models.ShoppingItem).filter_by(id=second_id).one_or_none())
 
     def test_receipt_close_ignores_duplicate_key_even_with_different_items(self):
         with self.TestSessionLocal() as db:
