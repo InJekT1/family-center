@@ -819,7 +819,7 @@ async def get_weather(request: Request, db: Session = Depends(database.get_db)):
         async with httpx.AsyncClient(timeout=7.0, follow_redirects=True) as client:
             geo_response = await client.get(
                 "https://geocoding-api.open-meteo.com/v1/search",
-                params={"name": city, "count": 5, "language": "ru", "format": "json"},
+                params={"name": city.split(",")[0].strip(), "count": 5, "language": "ru", "format": "json"},
             )
             geo_response.raise_for_status()
             places = (geo_response.json() or {}).get("results") or []
@@ -1478,7 +1478,8 @@ def home(
 
     unbought_count = sum(1 for it in shopping_active if not it.is_bought)
     ru_months = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"]
-    today_label = f"{today.day} {ru_months[today.month - 1]} {today.year}"
+    ru_weekdays = ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"]
+    today_label = f"Сегодня, {ru_weekdays[today.weekday()]}, {today.day} {ru_months[today.month - 1]} {today.year}"
     salary_cycle_status = get_salary_cycle_status(db, family.id, family.current_period)
 
     return templates.TemplateResponse(
