@@ -598,6 +598,58 @@ class RouteAuthorizationTests(unittest.TestCase):
             receipt = db.query(models.PurchaseReceipt).filter_by(family_id=self.family_a_id).one()
             self.assertEqual(receipt.total_amount, 100)
 
+    def test_duplicate_income_and_expense_forms_create_only_one_transaction(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            db.commit()
+
+        income_payload = {
+            "t_type": "income",
+            "category": "Зарплата",
+            "amount": "50000",
+            "comment": "Основная зарплата",
+            "is_salary_contribution": "on",
+            "operation_key": "test-income-submit-once",
+        }
+        first_income = self.client.post(
+            "/transaction/add", data=income_payload, follow_redirects=False
+        )
+        repeated_income = self.client.post(
+            "/transaction/add", data=income_payload, follow_redirects=False
+        )
+        self.assertEqual(first_income.status_code, 303)
+        self.assertEqual(repeated_income.status_code, 303)
+
+        expense_payload = {
+            "t_type": "expense",
+            "category": "Продукты",
+            "amount": "2500",
+            "comment": "Покупки",
+            "operation_key": "test-expense-submit-once",
+        }
+        first_expense = self.client.post(
+            "/transaction/add", data=expense_payload, follow_redirects=False
+        )
+        repeated_expense = self.client.post(
+            "/transaction/add", data=expense_payload, follow_redirects=False
+        )
+        self.assertEqual(first_expense.status_code, 303)
+        self.assertEqual(repeated_expense.status_code, 303)
+
+        with self.TestSessionLocal() as db:
+            transactions = db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id
+            ).all()
+            self.assertEqual(len(transactions), 2)
+            income = [tx for tx in transactions if tx.type == "income"]
+            expense = [tx for tx in transactions if tx.type == "expense"]
+            self.assertEqual(len(income), 1)
+            self.assertEqual(len(expense), 1)
+            self.assertEqual(income[0].amount, 50000)
+            self.assertTrue(income[0].is_salary_contribution)
+            self.assertEqual(expense[0].amount, 2500)
+
     def test_transaction_rejects_non_finite_amount(self):
         response = self.client.post(
             "/transaction/add",
