@@ -39,8 +39,26 @@
         <div style="height:6px;background:var(--border);border-radius:8px;overflow:hidden;margin-bottom:12px;"><div id="english-exam-bar" style="height:100%;width:0;background:#7c3aed;"></div></div>
         <div id="english-exam-category" style="font-size:11px;color:#7c3aed;font-weight:800;"></div>
         <div id="english-exam-question" style="font-size:17px;font-weight:700;margin:7px 0 12px;"></div>
+        <div id="english-exam-audio" style="display:none;margin:8px 0 12px;padding:10px;border:1px solid var(--border);border-radius:10px;">
+          <div style="font-size:12px;color:var(--muted);margin-bottom:7px;">Аудирование · сначала слушай, не подглядывая в текст</div>
+          <div style="display:flex;gap:7px;flex-wrap:wrap;">
+            <button type="button" class="primary" id="english-exam-play">🔊 Прослушать</button>
+            <button type="button" class="secondary small" id="english-exam-play-slow">🐢 Медленно</button>
+          </div>
+        </div>
         <div id="english-exam-options" style="display:grid;gap:7px;"></div>
         <div id="english-exam-feedback" style="font-size:13px;margin-top:10px;"></div>
+        <div id="english-exam-speaking" style="display:none;margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:10px;">
+          <b>Устная часть · повтори фразу</b>
+          <div id="english-exam-speaking-model" style="font-size:18px;font-weight:700;text-align:center;margin:10px 0;"></div>
+          <div id="english-exam-speaking-translation" style="font-size:13px;color:var(--muted);text-align:center;margin-bottom:9px;"></div>
+          <div style="display:flex;gap:7px;flex-wrap:wrap;">
+            <button type="button" class="secondary small" id="english-exam-speaking-audio">🔊 Образец</button>
+            <button type="button" class="primary" id="english-exam-speaking-mic">🎙 Произнести</button>
+            <button type="button" class="secondary small" id="english-exam-speaking-self">Я повторил</button>
+          </div>
+          <div id="english-exam-speaking-result" style="font-size:12px;color:var(--muted);margin-top:8px;text-align:center;"></div>
+        </div>
         <button type="button" class="primary" id="english-exam-next" style="display:none;width:100%;margin-top:12px;">Следующий вопрос</button>
       </div>
       <div id="english-exam-last-results" style="font-size:12px;color:var(--muted);margin-top:10px;"></div>
