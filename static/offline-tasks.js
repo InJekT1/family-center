@@ -57,7 +57,22 @@
     }
     async function saveSnapshot(snapshot) {
         if (!snapshot || !snapshot.user_id || !snapshot.family_id || !Array.isArray(snapshot.tasks)) return;
-        identity = { user_id: snapshot.user_id, family_id: snapshot.family_id };
+        const nextIdentity = { user_id: snapshot.user_id, family_id: snapshot.family_id };
+        const oldSnapshots = await tx(SNAPSHOTS, 'readonly', store => store.getAll());
+        const oldQueue = await tx(QUEUE, 'readonly', store => store.getAll());
+        const staleKeys = (oldSnapshots || []).filter(item =>
+            item.user_id !== nextIdentity.user_id || item.family_id !== nextIdentity.family_id
+        ).map(item => item.key);
+        if (staleKeys.length) {
+            await tx(SNAPSHOTS, 'readwrite', store => staleKeys.forEach(key => store.delete(key)));
+        }
+        const staleActions = (oldQueue || []).filter(item =>
+            item.user_id !== nextIdentity.user_id || item.family_id !== nextIdentity.family_id
+        ).map(item => item.action_id);
+        if (staleActions.length) {
+            await tx(QUEUE, 'readwrite', store => staleActions.forEach(id => store.delete(id)));
+        }
+        identity = nextIdentity;
         await tx(SNAPSHOTS, 'readwrite', store => store.put({
             key: snapshotKey(identity.user_id, identity.family_id),
             user_id: identity.user_id, family_id: identity.family_id,

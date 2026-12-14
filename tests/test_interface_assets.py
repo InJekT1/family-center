@@ -243,6 +243,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("all.sort((a, b)", client)
         self.assertIn("action_id", client)
         self.assertIn("form[action=\"/logout\"]", client)
+        self.assertIn("staleActions", client)
+        self.assertIn("staleKeys", client)
         self.assertIn("offline-task-list", offline)
 
     def test_application_shell_loads_new_interface_assets(self):
