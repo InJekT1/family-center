@@ -2358,6 +2358,9 @@ async def pay_mandatory(mp_id: int, request: Request, actual_amount: float = For
     if not user:
         return RedirectResponse(url="/", status_code=303)
     mp = db.query(models.MandatoryPayment).filter(models.MandatoryPayment.id == mp_id, models.MandatoryPayment.family_id == user.family_id).first()
+    expected_mode = "shared" if mp and mp.is_shared else "personal"
+    if mp and b_mode != expected_mode:
+        return RedirectResponse(url=f"/?tab=budget&b_mode={expected_mode}", status_code=303)
     if mp and can_user_see(mp, user.id) and not mp.is_paid_this_month and math.isfinite(actual_amount) and actual_amount > 0:
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
         if not family:
