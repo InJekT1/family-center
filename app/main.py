@@ -2209,6 +2209,12 @@ def recipe_to_cart_selected(request: Request, selected_items: list[str] = Form([
         ).all()
         by_product = {}
         for item in existing:
+            legacy_name, legacy_weight, legacy_dimension, _ = _parse_recipe_ingredient(item.name)
+            if legacy_dimension:
+                # Earlier versions stored the whole ingredient string in the name.
+                item.name = legacy_name
+                if not item.weight:
+                    item.weight = legacy_weight
             key = _recipe_ingredient_identity(item.name)
             if key:
                 by_product.setdefault(key, []).append(item)
