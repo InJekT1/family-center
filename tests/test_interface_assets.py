@@ -375,6 +375,14 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('autocorrect="off" spellcheck="false"', modals)
         self.assertIn('autocorrect="off" spellcheck="false"', shopping)
         self.assertIn("#budget .transaction-edit-form", mobile_css)
+        inline_css = (root / "static" / "family-center-inline.css").read_text(encoding="utf-8")
+        ui_css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        self.assertIn("overflow-x: clip", inline_css)
+        self.assertIn(".autocomplete-list", inline_css)
+        self.assertIn(".autocomplete-item", inline_css)
+        self.assertIn("z-index: 140 !important", ui_css)
+        self.assertIn(".modal-backdrop { z-index: 150 !important; }", ui_css)
+        self.assertNotIn("transform: translateY(4px)", ui_css)
 
     @staticmethod
     def _normalize_route(path):
