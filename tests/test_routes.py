@@ -114,7 +114,7 @@ class RouteAuthorizationTests(unittest.TestCase):
     def test_budget_modes_keep_personal_transactions_out_of_shared_views(self):
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
-            family.current_period = "10.11.2026 – 09.12.2026"
+            family.current_period = "10.12.2026 – 09.01.2027"
             db.add_all([
                 models.Transaction(
                     family_id=self.family_a_id, user_id=self.user_a_id,
