@@ -169,6 +169,65 @@ def _aggregate_recipe_ingredients(recipe_ingredients):
     return entries
 
 
+def _estimate_recipe_ingredient_costs(ingredients, shopping_history):
+    """Estimate recipe costs from the latest known price per package and package size.
+
+    max_price is deliberately ignored: it is a spending limit, not a purchase price.
+    """
+    latest_prices = {}
+    history = sorted(
+        shopping_history or [],
+        key=lambda item: (str(item.bought_at or ""), int(item.id or 0)),
+    )
+    for item in history:
+        product_key = _recipe_ingredient_identity(item.name or "")
+        dimension, package_amount = _parse_shopping_weight(item.weight or "")
+        price = item.last_price if (item.last_price or 0) > 0 else (item.actual_price or 0)
+        if not product_key or not dimension or not package_amount or package_amount <= 0:
+            continue
+        if not math.isfinite(price) or price <= 0:
+            continue
+        latest_prices[product_key] = {
+            "dimension": dimension,
+            "package_amount": package_amount,
+            "package_weight": item.weight,
+            "package_price": float(price),
+        }
+
+    details = []
+    total = 0.0
+    priced_count = 0
+    for ingredient in ingredients or []:
+        product, quantity, dimension, amount = _parse_recipe_ingredient(ingredient)
+        product_key = _recipe_ingredient_identity(product)
+        price_data = latest_prices.get(product_key)
+        estimated = None
+        if (
+            price_data and dimension and amount is not None
+            and price_data["dimension"] == dimension
+        ):
+            estimated = round(
+                price_data["package_price"] * amount / price_data["package_amount"], 2
+            )
+            total += estimated
+            priced_count += 1
+        details.append({
+            "name": product or ingredient,
+            "quantity": quantity,
+            "priced": estimated is not None,
+            "estimated_cost": estimated,
+            "package_weight": price_data["package_weight"] if price_data else "",
+            "package_price": price_data["package_price"] if price_data else None,
+        })
+    return {
+        "items": details,
+        "total": round(total, 2),
+        "priced_count": priced_count,
+        "unpriced_count": max(0, len(details) - priced_count),
+        "item_count": len(details),
+    }
+
+
 models.Base.metadata.create_all(bind=database.engine)
 realtime.run_auto_migrations()
 
@@ -1074,6 +1133,7 @@ def home(
     )
 
     weekly_ing_set = _aggregate_recipe_ingredients(recipe_ingredient_sources)
+    weekly_cost_estimate = _estimate_recipe_ingredient_costs(weekly_ing_set, raw_shop)
 
     # Ингредиенты, которые уже находятся в активной корзине.
     # Не отмечаем их повторно в окне сбора продуктов из меню.
@@ -1330,7 +1390,7 @@ def home(
             "shopping_by_store": shopping_by_store if user.show_shopping else {}, "shopping_base": shopping_base if user.show_shopping else [],
             "shopping_archive": shopping_archive if user.show_shopping else [], "unbought_count": unbought_count if user.show_shopping else 0,
             "purchase_receipts": purchase_receipts if user.show_shopping else [],
-            "recipes_by_cat": recipes_by_cat if user.show_recipes else {}, "weekly_plan_map": weekly_plan_map if user.show_recipes else {}, "weekly_day_dates": weekly_day_dates if user.show_recipes else [], "meal_today": meal_today if user.show_recipes else None, "weekly_ingredients": weekly_ing_set if user.show_recipes else [], "weekly_ingredients_in_cart": weekly_ingredients_in_cart if user.show_recipes else set(), "weekly_meals_filled": weekly_meals_filled if user.show_recipes else 0, "weekly_ingredients_already_count": weekly_ingredients_already_count if user.show_recipes else 0, "weekly_ingredients_to_buy_count": weekly_ingredients_to_buy_count if user.show_recipes else 0, "dated_meal_plans": dated_meal_plans if user.show_recipes else [], "meal_calendar_weeks": meal_calendar_weeks if user.show_recipes else [], "meal_calendar_month_label": meal_calendar_month_label if user.show_recipes else "",
+            "recipes_by_cat": recipes_by_cat if user.show_recipes else {}, "weekly_plan_map": weekly_plan_map if user.show_recipes else {}, "weekly_day_dates": weekly_day_dates if user.show_recipes else [], "meal_today": meal_today if user.show_recipes else None, "weekly_ingredients": weekly_ing_set if user.show_recipes else [], "weekly_ingredients_in_cart": weekly_ingredients_in_cart if user.show_recipes else set(), "weekly_meals_filled": weekly_meals_filled if user.show_recipes else 0, "weekly_ingredients_already_count": weekly_ingredients_already_count if user.show_recipes else 0, "weekly_ingredients_to_buy_count": weekly_ingredients_to_buy_count if user.show_recipes else 0, "dated_meal_plans": dated_meal_plans if user.show_recipes else [], "meal_calendar_weeks": meal_calendar_weeks if user.show_recipes else [], "meal_calendar_month_label": meal_calendar_month_label if user.show_recipes else "", "weekly_cost_estimate": weekly_cost_estimate if user.show_recipes else {"items": [], "total": 0, "priced_count": 0, "unpriced_count": 0, "item_count": 0},
             "single_tasks": single_tasks, "today_single_tasks": today_single_tasks, "today_tasks": today_tasks, "archived_tasks": archived_tasks,
             "task_lists_data": task_lists_data, "cal_reminders": cal_reminders,
             "push_reminders": all_reminders_for_push, "bdays": bdays_list if user.show_bdays else [],
