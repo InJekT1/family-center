@@ -517,6 +517,7 @@ class InterfaceAssetTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         budget = (root / "templates" / "tab_budget.html").read_text(encoding="utf-8")
         settings = (root / "templates" / "tab_settings.html").read_text(encoding="utf-8")
+        modals = (root / "templates" / "modals.html").read_text(encoding="utf-8")
         self.assertIn('action="/budget/income/confirm"', budget)
         self.assertIn('value="complete"', budget)
         self.assertIn('value="no_income"', budget)
