@@ -5757,6 +5757,46 @@ class RouteAuthorizationTests(unittest.TestCase):
                 family_id=self.family_a_id, is_active=True
             ).one().is_active)
 
+
+    def test_reopening_period_refuses_after_shared_mandatory_payment_was_deleted(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            payment = models.MandatoryPayment(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Internet", default_amount=700, is_shared=True,
+            )
+            db.add(payment)
+            db.commit()
+            payment_id = payment.id
+
+        closed = self.client.post(
+            "/budget/close_month_distribute",
+            data={"target_food": "keep_next"},
+            follow_redirects=False,
+        )
+        self.assertEqual(closed.status_code, 303)
+
+        deleted = self.client.post(
+            f"/mandatory/delete/{payment_id}",
+            data={"b_mode": "shared"},
+            follow_redirects=False,
+        )
+        self.assertEqual(deleted.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertIsNone(db.query(models.MandatoryPayment).filter_by(
+                id=payment_id
+            ).one_or_none())
+
+        reopened = self.client.post("/budget/reopen_period", follow_redirects=False)
+        self.assertIn("err=", reopened.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            self.assertEqual(family.current_period, "10.01.2027 – 09.02.2027")
+            self.assertTrue(db.query(models.PeriodCloseSnapshot).filter_by(
+                family_id=self.family_a_id, is_active=True
+            ).one().is_active)
+
 class FrontendContractTests(unittest.TestCase):
     def test_chat_template_handlers_are_defined(self):
         templates_dir = Path("templates")
