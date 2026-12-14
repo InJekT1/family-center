@@ -524,7 +524,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("Все поступления внесены", budget)
         self.assertIn("Поступлений не будет", budget)
         self.assertIn("Последний ожидаемый день поступлений", settings)
-        self.assertIn("Премия", modals)
+        self.assertIn("премию", modals)
         self.assertIn("дивиденды", modals)
 
     def test_remaining_tab_templates_have_balanced_divs(self):
