@@ -1527,8 +1527,9 @@ class RouteAuthorizationTests(unittest.TestCase):
         response = self.client.get("/?tab=shopping")
         self.assertEqual(response.status_code, 200)
         self.assertIn("Уже есть в списке покупок", response.text)
-        self.assertNotIn('value="Молоко" checked', response.text)
-        self.assertIn('value="Яйца" checked', response.text)
+        self.assertRegex(response.text, r'<input[^>]*value="Молоко"[^>]*disabled')
+        self.assertNotRegex(response.text, r'<input[^>]*value="Молоко"[^>]*checked')
+        self.assertRegex(response.text, r'<input[^>]*value="Яйца"[^>]*checked')
 
     def test_deleting_recipe_preserves_weekly_and_dated_meal_titles(self):
         with self.TestSessionLocal() as db:
