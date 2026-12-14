@@ -830,9 +830,10 @@
 <div id="sheet-dated-meal" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-dated-meal')">
     <div class="sheet">
         <div class="row" style="margin-bottom:12px;"><h3 style="margin:0;">📅 Блюдо на конкретную дату</h3><button class="secondary small" onclick="closeSheet('sheet-dated-meal')">✕</button></div>
-        <form action="/mealplan/date/set" method="post">
+        <form action="/mealplan/date/set" method="post" id="dated-meal-form">
+            <input type="hidden" name="plan_id" id="dm-plan-id" value="0">
             <label style="font-size:12px;color:var(--muted);">Дата</label>
-            <input type="date" name="plan_date" required>
+            <input type="date" name="plan_date" id="dm-plan-date" required>
             <label style="font-size:12px;color:var(--muted);">Приём пищи</label>
             <select name="meal_type">
                 <option value="breakfast">🌅 Завтрак</option>
