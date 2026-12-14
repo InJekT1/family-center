@@ -172,6 +172,7 @@ def run_auto_migrations(target_engine=engine, create_backup=True):
         "ALTER TABLE users ADD COLUMN mute_until DATETIME",
         "ALTER TABLE users ADD COLUMN show_statuses BOOLEAN DEFAULT 1",
         "ALTER TABLE users ADD COLUMN salary_day INTEGER",
+        "ALTER TABLE users ADD COLUMN weather_city VARCHAR DEFAULT ''",
         "ALTER TABLE transactions ADD COLUMN is_salary_contribution BOOLEAN DEFAULT 0",
         "ALTER TABLE quick_status_buttons ADD COLUMN is_active BOOLEAN DEFAULT 1",
         "ALTER TABLE shopping_items ADD COLUMN weight VARCHAR DEFAULT ''",
