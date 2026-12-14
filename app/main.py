@@ -860,7 +860,7 @@ def home(
     def add_recipe_ingredients(recipe):
         # Ingredients are stored as comma- or newline-separated text.
         # Normalize whitespace and case to keep one checkbox per product.
-        for part in (recipe.ingredients or "").replace("\n", ",").split(","):
+        for part in re.split(r"[,;\\n]+", recipe.ingredients or ""):
             clean_p = " ".join(part.split())
             key = clean_p.casefold()
             if clean_p and key not in weekly_ing_keys:
@@ -1971,11 +1971,26 @@ async def send_shopping_list(request: Request, db: Session = Depends(database.ge
             db.commit()
     return RedirectResponse(url=f"/?tab=chat&room_id={assistant_room.id if assistant_room else 0}", status_code=303)
 
+RECIPE_CATEGORIES = {"Супы", "Салаты", "Вторые блюда", "Выпечка", "Торты"}
+
+def _clean_recipe_fields(category: str, title: str, ingredients: str, instructions: str):
+    category = (category or "").strip()
+    title = (title or "").strip()
+    ingredients = (ingredients or "").strip()
+    instructions = (instructions or "").strip()
+    if category not in RECIPE_CATEGORIES or not title or not ingredients:
+        return None
+    if len(title) > 120 or len(ingredients) > 5000 or len(instructions) > 12000:
+        return None
+    return category, title, ingredients, instructions
+
 @app.post("/recipe/add")
 def add_recipe(request: Request, category: str = Form(...), title: str = Form(...), ingredients: str = Form(...), instructions: str = Form(""), is_shared: str = Form(None), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user and category.strip() and title.strip() and ingredients.strip():
-        db.add(models.Recipe(family_id=user.family_id, owner_id=user.id, category=category.strip(), title=title.strip(), ingredients=ingredients.strip(), instructions=instructions.strip(), is_shared=(is_shared == "on")))
+    fields = _clean_recipe_fields(category, title, ingredients, instructions)
+    if user and fields:
+        category, title, ingredients, instructions = fields
+        db.add(models.Recipe(family_id=user.family_id, owner_id=user.id, category=category, title=title, ingredients=ingredients, instructions=instructions, is_shared=(is_shared == "on")))
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
@@ -1985,11 +2000,9 @@ def edit_recipe(recipe_id: int, request: Request, category: str = Form(...), tit
     if not user:
         return RedirectResponse(url="/", status_code=303)
     rec = db.query(models.Recipe).filter(models.Recipe.id == recipe_id, models.Recipe.family_id == user.family_id).first()
-    if rec and can_user_see(rec, user.id) and category.strip() and title.strip() and ingredients.strip():
-        rec.category = category.strip()
-        rec.title = title.strip()
-        rec.ingredients = ingredients.strip()
-        rec.instructions = instructions.strip()
+    fields = _clean_recipe_fields(category, title, ingredients, instructions)
+    if rec and can_user_see(rec, user.id) and fields:
+        rec.category, rec.title, rec.ingredients, rec.instructions = fields
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
