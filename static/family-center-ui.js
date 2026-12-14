@@ -87,8 +87,13 @@
       if (!section.classList.contains('active')) section.setAttribute('aria-hidden','true');
     });
   });
-  window.addEventListener('pageshow', () => {
-    const tab = new URLSearchParams(location.search).get('tab');
-    if (tab && knownTabs.has(tab) && document.getElementById(tab)) activateTab(tab, null, false);
-  });
+  function syncTabFromLocation() {
+    const requested = new URLSearchParams(window.location.search).get('tab');
+    const tab = requested && knownTabs.has(requested) && document.getElementById(requested)
+      ? requested
+      : (document.getElementById('today') ? 'today' : null);
+    if (tab) activateTab(tab, null, false);
+  }
+  window.addEventListener('pageshow', syncTabFromLocation);
+  window.addEventListener('popstate', syncTabFromLocation);
 })();
