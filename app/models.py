@@ -42,6 +42,7 @@ class User(Base):
     mute_until = Column(DateTime, nullable=True)
     show_statuses = Column(Boolean, default=True)
     salary_day = Column(Integer, nullable=True)  # день ежемесячного поступления, 1–31; None — не участвует в авто-закрытии
+    weather_city = Column(String, default="")  # город для прогноза погоды
 
 
 class Category(Base):
