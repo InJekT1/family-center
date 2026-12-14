@@ -977,10 +977,10 @@ class RouteAuthorizationTests(unittest.TestCase):
 
         personal_page = self.client.get("/?tab=budget&b_mode=personal")
         shared_page = self.client.get("/?tab=budget&b_mode=shared")
-        self.assertIn("Private reserve", personal_page.text)
-        self.assertNotIn("Family reserve", personal_page.text)
-        self.assertIn("Family reserve", shared_page.text)
-        self.assertNotIn("Private reserve", shared_page.text)
+        self.assertIn(f"openEditPiggy({private_id})", personal_page.text)
+        self.assertNotIn(f"openEditPiggy({shared_id})", personal_page.text)
+        self.assertIn(f"openEditPiggy({shared_id})", shared_page.text)
+        self.assertNotIn(f"openEditPiggy({private_id})", shared_page.text)
 
         valid_private = self.client.post(
             f"/piggy/adjust/{private_id}",
