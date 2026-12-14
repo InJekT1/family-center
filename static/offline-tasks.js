@@ -77,7 +77,8 @@
             key: snapshotKey(identity.user_id, identity.family_id),
             user_id: identity.user_id, family_id: identity.family_id,
             generated_at: snapshot.generated_at || new Date().toISOString(),
-            tasks: snapshot.tasks
+            tasks: snapshot.tasks,
+            calendar_reminders: Array.isArray(snapshot.calendar_reminders) ? snapshot.calendar_reminders : []
         }));
     }
     async function refreshSnapshot() {
@@ -233,6 +234,34 @@
         const stamp = document.getElementById('offline-saved-at');
         if (stamp) stamp.textContent = 'Сохранено: ' + new Date(snap.generated_at).toLocaleString('ru-RU');
         list.replaceChildren();
+        const reminders = document.createElement('section');
+        const remindersTitle = document.createElement('h2');
+        remindersTitle.textContent = 'Напоминания';
+        reminders.appendChild(remindersTitle);
+        const repeatNames = { once: 'Разово', daily: 'Каждый день', weekly: 'Раз в неделю', monthly: 'Раз в месяц', '3months': 'Раз в 3 месяца', '6months': 'Раз в 6 месяцев', yearly: 'Раз в год', custom: 'Своя дата' };
+        const savedReminders = Array.isArray(snap.calendar_reminders) ? snap.calendar_reminders : [];
+        if (!savedReminders.length) {
+            const empty = document.createElement('p');
+            empty.textContent = 'Сохранённых напоминаний нет.';
+            reminders.appendChild(empty);
+        }
+        for (const reminder of savedReminders) {
+            const item = document.createElement('article');
+            item.className = 'offline-task';
+            const details = document.createElement('span');
+            const title = document.createElement('strong');
+            title.textContent = reminder.title;
+            const when = document.createElement('small');
+            const parsed = new Date(reminder.remind_at);
+            when.textContent = (Number.isNaN(parsed.getTime()) ? reminder.remind_at : parsed.toLocaleString('ru-RU')) + ' · ' + (repeatNames[reminder.repeat_interval] || 'Разово');
+            details.append(title, document.createElement('br'), when);
+            item.appendChild(details);
+            reminders.appendChild(item);
+        }
+        list.appendChild(reminders);
+        const tasksTitle = document.createElement('h2');
+        tasksTitle.textContent = 'Задачи';
+        list.appendChild(tasksTitle);
         for (const task of snap.tasks) {
             const label = document.createElement('label');
             label.className = 'offline-task';
