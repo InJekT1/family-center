@@ -526,6 +526,9 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("Последний ожидаемый день поступлений", settings)
         self.assertIn("премию", modals)
         self.assertIn("дивиденды", modals)
+        self.assertIn("Любое новое общее поступление автоматически сбрасывает подтверждение", modals)
+        self.assertNotIn("tx-salary-wrap", modals)
+        self.assertNotIn("is_salary_contribution", modals)
 
     def test_remaining_tab_templates_have_balanced_divs(self):
         from pathlib import Path
