@@ -5016,7 +5016,6 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(private_bank.current_amount, 125)
 
             # Personal activity after the shared close must not block a safe undo.
-            private_bank.current_amount = 140
             deleted_personal_tx = models.Transaction(
                 family_id=self.family_a_id, user_id=self.user_a_id,
                 type="expense", category="Personal test", amount=15,
@@ -5025,6 +5024,17 @@ class RouteAuthorizationTests(unittest.TestCase):
             db.add(deleted_personal_tx)
             db.commit()
             deleted_personal_tx_id = deleted_personal_tx.id
+
+        personal_bank_deposit = self.client.post(
+            f"/piggy/adjust/{ids['private_bank']}",
+            data={
+                "action": "add", "amount": "15",
+                "operation_key": "personal-deposit-after-close",
+                "b_mode": "personal",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(personal_bank_deposit.status_code, 303)
 
         edited = self.client.post(
             f"/transaction/edit/{ids['private_tx']}",
@@ -5077,6 +5087,13 @@ class RouteAuthorizationTests(unittest.TestCase):
             ).one()
             self.assertEqual(personal_payment_tx.amount, 38)
             self.assertEqual(private_bank.current_amount, 140)
+            personal_bank_operations = db.query(models.PiggyBankOperation).filter_by(
+                family_id=self.family_a_id, bank_id=ids["private_bank"]
+            ).all()
+            self.assertEqual(len(personal_bank_operations), 1)
+            self.assertEqual(personal_bank_operations[0].operation_type, "deposit")
+            self.assertEqual(personal_bank_operations[0].amount, 15)
+            self.assertEqual(personal_bank_operations[0].balance_after, 140)
 
     def test_period_close_can_transfer_auto_reserve_to_shared_bank_and_restore_it(self):
         with self.TestSessionLocal() as db:
