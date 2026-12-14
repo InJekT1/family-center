@@ -195,3 +195,74 @@
   if(el('reading-close'))el('reading-close').addEventListener('click',()=>el('reading-stage').style.display='none');
   document.addEventListener('DOMContentLoaded',render);render();
 })();
+
+// Этап 3: ежедневный словарь с интервальным повторением.
+(() => {
+  'use strict';
+  const words = [
+    ['hello','привет','хэлоу'],['goodbye','до свидания','гудбай'],['please','пожалуйста','плиз'],
+    ['thank you','спасибо','сэнк ю'],['yes','да','йес'],['no','нет','ноу'],
+    ['sorry','извини(те)','сори'],['help','помощь / помогите','хэлп'],['water','вода','уотэр'],
+    ['food','еда','фуд'],['home','дом','хоум'],['family','семья','фэмили'],
+    ['mother','мама','мазэр'],['father','папа','фазэр'],['child','ребёнок','чайлд'],
+    ['friend','друг','фрэнд'],['good','хороший','гуд'],['bad','плохой','бэд'],
+    ['big','большой','биг'],['small','маленький','смол'],['I','я','ай'],
+    ['you','ты / вы','ю'],['we','мы','уи'],['they','они','зэй'],
+    ['want','хотеть','уонт'],['need','нуждаться / нужно','нид'],['have','иметь','хэв'],
+    ['go','идти / ехать','гоу'],['come','приходить','кам'],['love','любить','лав']
+  ];
+  const key='familyCenterEnglishVocab_v1';
+  let progress={};
+  try {progress=JSON.parse(localStorage.getItem(key)||'{}')||{};} catch(e) {progress={};}
+  let current=null;
+  const el=id=>document.getElementById(id);
+  const today=()=>new Date().toISOString().slice(0,10);
+  const addDays=(n)=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+n);return d.toISOString().slice(0,10);};
+  function save(){try{localStorage.setItem(key,JSON.stringify(progress));}catch(e){}}
+  function speak(word){
+    if(!('speechSynthesis' in window)){alert('На устройстве недоступно аудио. Используй подсказку и повторяй вслух.');return;}
+    window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(word);u.lang='en-US';u.rate=.8;
+    const voice=window.speechSynthesis.getVoices().find(v=>/^en(-|_)/i.test(v.lang));if(voice)u.voice=voice;
+    window.speechSynthesis.speak(u);
+  }
+  function entry(i){return progress[i]||{step:0,due:today(),seen:0};}
+  function dueIndices(){return words.map((_,i)=>i).filter(i=>entry(i).due<=today());}
+  function updateStats(){
+    const due=dueIndices().length,learned=words.filter((_,i)=>entry(i).step>=2).length;
+    el('vocab-due-count').textContent='К повторению: '+due;
+    el('vocab-learned-count').textContent='Выучено: '+learned+' / '+words.length;
+  }
+  function showEmpty(){
+    current=null;el('vocab-session-status').textContent='На сегодня всё! Отличная работа.';
+    el('vocab-word').textContent='🎉';el('vocab-hint').textContent='Возвращайся завтра — появятся новые карточки.';
+    el('vocab-translation').style.display='none';el('vocab-actions').innerHTML='';
+    const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent='Начать сначала';b.addEventListener('click',()=>{words.forEach((_,i)=>{if(!progress[i])progress[i]={step:0,due:today(),seen:0};});save();next();});el('vocab-actions').appendChild(b);
+  }
+  function next(){
+    updateStats();const due=dueIndices();
+    if(!due.length){showEmpty();return;}
+    current=due[0];const [word,,hint]=words[current],p=entry(current);
+    el('vocab-session-status').textContent='Карточка '+(words.length-due.length+1)+' • повторений: '+p.seen;
+    el('vocab-word').textContent=word;el('vocab-hint').textContent='['+hint+']';
+    el('vocab-translation').textContent=words[current][1];el('vocab-translation').style.display='none';
+    el('vocab-actions').innerHTML='';
+    const reveal=document.createElement('button');reveal.type='button';reveal.className='primary';reveal.textContent='Показать перевод';
+    reveal.addEventListener('click',()=>{el('vocab-translation').style.display='block';el('vocab-actions').innerHTML='';addRating('🔁 Повторить',false);addRating('✓ Знаю',true);});
+    el('vocab-actions').appendChild(reveal);
+  }
+  function addRating(label,known){
+    const b=document.createElement('button');b.type='button';b.className=known?'success':'secondary';b.textContent=label;
+    b.addEventListener('click',()=>{
+      if(current===null)return;
+      const p=entry(current);p.seen=(p.seen||0)+1;
+      if(known){p.step=Math.min((p.step||0)+1,5);const intervals=[0,1,3,7,14,30];p.due=addDays(intervals[p.step]);}
+      else{p.step=0;p.due=addDays(0);}
+      progress[current]=p;save();next();
+    });
+    el('vocab-actions').appendChild(b);
+  }
+  if(el('vocab-audio'))el('vocab-audio').addEventListener('click',()=>{if(current!==null)speak(words[current][0]);});
+  if(el('vocab-reveal'))el('vocab-reveal').addEventListener('click',()=>{if(current!==null){el('vocab-translation').style.display='block';el('vocab-actions').innerHTML='';addRating('🔁 Повторить',false);addRating('✓ Знаю',true);}});
+  document.addEventListener('DOMContentLoaded',()=>{words.forEach((_,i)=>{if(!progress[i])progress[i]={step:0,due:today(),seen:0};});save();next();});
+  if(el('vocab-session')){words.forEach((_,i)=>{if(!progress[i])progress[i]={step:0,due:today(),seen:0};});save();next();}
+})();
