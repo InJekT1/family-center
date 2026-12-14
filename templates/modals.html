@@ -855,7 +855,7 @@
 <div id="sheet-close-month" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-close-month')">
     <div class="sheet">
         <div class="row" style="margin-bottom:12px;"><h3 style="margin:0;">🗂 Закрытие периода</h3><button class="secondary small" onclick="closeSheet('sheet-close-month')">✕</button></div>
-        <p style="font-size:12px;color:var(--muted);">Период заканчивается {{ family.current_period.split('–')[1] | trim }}. Отмечайте все общие поступления участника: аванс, зарплату, премию, дивиденды и другие доходы. Когда все поступления за период внесены, участник подтверждает это в разделе бюджета. Если доходов не было, можно отметить отсутствие поступлений. Автоматическое и ручное закрытие ждут подтверждений всех участников, включённых в контроль. Закрытие можно отменить до начала следующего периода.</p>
+        <p style="font-size:12px;color:var(--muted);">Период заканчивается {{ family.current_period.split('–')[1] | trim }}. Вносите каждое общее поступление отдельной записью: аванс, зарплату, премию, дивиденды и другие доходы. Любое новое общее поступление автоматически сбрасывает подтверждение этого участника. Личные доходы в контроль семейного периода не входят. Когда все поступления внесены, подтвердите это в разделе бюджета. Если доходов не было, выберите «Поступлений не будет». Автоматическое и ручное закрытие ждут подтверждений всех участников, включённых в контроль. Закрытие можно отменить до начала следующего периода.</p>
         {% set close_food = [family.food_fund_budget - family.food_fund_spent, 0] | max %}
         {% set close_house = [family.household_fund_budget - family.household_fund_spent, 0] | max %}
         {% set close_auto = [car.maintenance_fund if car else 0, 0] | max %}
