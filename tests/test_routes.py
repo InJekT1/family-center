@@ -1191,6 +1191,86 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(db.query(models.DatedMealPlan).filter_by(id=own_id).count(), 0)
             self.assertEqual(db.query(models.DatedMealPlan).filter_by(id=foreign_id).count(), 1)
 
+    def test_weekly_mealplan_move_preserves_source_when_target_is_occupied(self):
+        with self.TestSessionLocal() as db:
+            source = models.WeeklyMealPlan(
+                family_id=self.family_a_id, day_index=0,
+                meal_type="dinner", custom_title="Pasta",
+            )
+            target = models.WeeklyMealPlan(
+                family_id=self.family_a_id, day_index=1,
+                meal_type="dinner", custom_title="Soup",
+            )
+            db.add_all([source, target])
+            db.commit()
+            source_id, target_id = source.id, target.id
+
+        response = self.client.post(
+            "/mealplan/move",
+            data={
+                "source_day": "0", "source_meal": "dinner",
+                "target_day": "1", "target_meal": "dinner",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.WeeklyMealPlan).filter_by(id=source_id).one().custom_title, "Pasta")
+            self.assertEqual(db.query(models.WeeklyMealPlan).filter_by(id=target_id).one().custom_title, "Soup")
+
+    def test_weekly_mealplan_move_transfers_recipe_to_empty_slot(self):
+        with self.TestSessionLocal() as db:
+            source = models.WeeklyMealPlan(
+                family_id=self.family_a_id, day_index=0,
+                meal_type="lunch", custom_title="Овощной суп",
+            )
+            db.add(source)
+            db.commit()
+
+        response = self.client.post(
+            "/mealplan/move",
+            data={
+                "source_day": "0", "source_meal": "lunch",
+                "target_day": "3", "target_meal": "dinner",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.WeeklyMealPlan).filter_by(
+                    family_id=self.family_a_id, day_index=0, meal_type="lunch"
+                ).count(), 0,
+            )
+            moved = db.query(models.WeeklyMealPlan).filter_by(
+                family_id=self.family_a_id, day_index=3, meal_type="dinner"
+            ).one()
+            self.assertEqual(moved.custom_title, "Овощной суп")
+
+    def test_weekly_mealplan_move_does_not_access_another_family(self):
+        with self.TestSessionLocal() as db:
+            foreign = models.WeeklyMealPlan(
+                family_id=self.family_b_id, day_index=0,
+                meal_type="dinner", custom_title="Чужое блюдо",
+            )
+            db.add(foreign)
+            db.commit()
+            foreign_id = foreign.id
+
+        self.client.post(
+            "/mealplan/move",
+            data={
+                "source_day": "0", "source_meal": "dinner",
+                "target_day": "2", "target_meal": "lunch",
+            },
+            follow_redirects=False,
+        )
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.WeeklyMealPlan).filter_by(id=foreign_id).one().custom_title, "Чужое блюдо")
+            self.assertEqual(db.query(models.WeeklyMealPlan).filter_by(
+                family_id=self.family_a_id, day_index=2, meal_type="lunch"
+            ).count(), 0)
+
     def test_weekly_mealplan_rejects_recipe_from_another_family(self):
         with self.TestSessionLocal() as db:
             recipe = models.Recipe(
