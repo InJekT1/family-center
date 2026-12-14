@@ -220,6 +220,17 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("showTab('settings', null)", template)
 
 
+    def test_dashboard_weather_and_city_setting_are_present(self):
+        root = Path(__file__).resolve().parents[1]
+        today = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
+        settings = (root / "templates" / "tab_settings.html").read_text(encoding="utf-8")
+        self.assertIn("Добро пожаловать в семейный помощник", today)
+        self.assertIn('id="today-weather"', today)
+        self.assertIn('fetch("/api/weather"', today)
+        self.assertIn("Укажите город в настройках", today)
+        self.assertIn('name="weather_city"', settings)
+        self.assertIn("Мытищи, Россия", settings)
+
     def test_today_dashboard_uses_minimal_layout_and_clear_empty_states(self):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
