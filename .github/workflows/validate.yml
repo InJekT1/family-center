@@ -84,14 +84,14 @@ jobs:
           from pathlib import Path
 
           source = Path("templates/index.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script\\b[^>]*>([\\s\\S]*?)</script\\s*>", source, re.IGNORECASE)
+          scripts = re.findall(r"<script\b[^>]*>([\s\S]*?)</script\s*>", source, re.IGNORECASE)
           assert scripts, "No inline JavaScript found in index.html"
 
           for number, script in enumerate(scripts, start=1):
               # Replace Jinja control tags and expressions with neutral placeholders
               # so Node can validate the resulting JavaScript syntax.
-              script = re.sub(r"\\{%[\\s\\S]*?%\\}", "", script)
-              script = re.sub(r"\\{\\{[\\s\\S]*?\\}\\}", "null", script)
+              script = re.sub(r"\{%[\s\S]*?%\}", "", script)
+              script = re.sub(r"\{\{[\s\S]*?\}\}", "null", script)
               with tempfile.NamedTemporaryFile(
                   mode="w", suffix=".js", encoding="utf-8", delete=False
               ) as handle:
