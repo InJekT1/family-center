@@ -4423,6 +4423,34 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(car.maintenance_fund, 300)
             self.assertEqual(car.fuel_spent_month, 0)
 
+    def test_period_close_resets_fully_spent_and_overspent_funds(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            family.food_fund_budget = 500
+            family.food_fund_spent = 650
+            family.household_fund_budget = 200
+            family.household_fund_spent = 200
+            db.commit()
+
+        response = self.client.post(
+            "/budget/close_month_distribute",
+            data={
+                "target_food": "keep_next",
+                "target_household": "keep_category",
+                "target_auto": "keep_next",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            self.assertEqual(family.current_period, "10.01.2027 – 09.02.2027")
+            self.assertEqual(family.food_fund_budget, 0)
+            self.assertEqual(family.food_fund_spent, 0)
+            self.assertEqual(family.household_fund_budget, 0)
+            self.assertEqual(family.household_fund_spent, 0)
+
     def test_close_period_rejects_unknown_savings_destination_without_mutation(self):
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
