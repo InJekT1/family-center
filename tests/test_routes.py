@@ -152,9 +152,12 @@ class RouteAuthorizationTests(unittest.TestCase):
                 return self.payload
 
         class FakeClient:
+            instances = []
+
             def __init__(self, *args, **kwargs):
                 self.default_headers = kwargs.get("headers") or {}
                 self.calls = []
+                self.instances.append(self)
 
             async def __aenter__(self):
                 return self
@@ -199,7 +202,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(data["feels_like"], -6)
         self.assertEqual(data["wind"], 7)
         self.assertEqual(data["alerts"][0]["kind"], "snow")
-        fake_client = client_factory.return_value
+        fake_client = FakeClient.instances[-1]
         self.assertIn("api.met.no/weatherapi/locationforecast/2.0/compact", fake_client.calls[1][0])
         self.assertIn("FamilyCenter/1.0", client_factory.call_args.kwargs["headers"]["User-Agent"])
         main_module._WEATHER_CACHE.pop("mytishchi, russia", None)
