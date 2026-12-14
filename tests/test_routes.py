@@ -699,6 +699,61 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(len(logs), 1)
             self.assertEqual(logs[0].amount, 600)
 
+    def test_car_fuel_rejects_amount_above_auto_reserve(self):
+        with self.TestSessionLocal() as db:
+            db.add(models.CarProfile(
+                family_id=self.family_a_id, current_mileage=10000,
+                fuel_spent_month=0, maintenance_fund=500,
+            ))
+            db.commit()
+
+        response = self.client.post(
+            "/car/fuel",
+            data={
+                "price_per_liter": "60", "amount": "600",
+                "new_mileage": "10100", "operation_key": "fuel-overdraft",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            car = db.query(models.CarProfile).filter_by(family_id=self.family_a_id).one()
+            self.assertEqual(car.maintenance_fund, 500)
+            self.assertEqual(car.fuel_spent_month, 0)
+            self.assertEqual(car.current_mileage, 10000)
+            self.assertEqual(db.query(models.CarLog).filter_by(log_type="fuel").count(), 0)
+
+    def test_receipt_rejects_total_above_available_food_fund(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.food_fund_budget = 500
+            family.food_fund_spent = 100
+            bought = models.ShoppingItem(
+                family_id=self.family_a_id, name="Milk",
+                is_base_basket=False, is_bought=True, actual_price=600,
+            )
+            db.add(bought)
+            db.commit()
+            bought_id = bought.id
+
+        response = self.client.post(
+            "/shopping/close_receipt",
+            data={
+                "fund_type": "food", "receipt_total": "600",
+                "selected_item_ids": str(bought_id),
+                "operation_key": "receipt-overdraft",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("fund_error=insufficient_receipt_fund", response.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            self.assertEqual(family.food_fund_budget, 500)
+            self.assertEqual(family.food_fund_spent, 100)
+            self.assertIsNotNone(db.query(models.ShoppingItem).filter_by(id=bought_id).one_or_none())
+            self.assertEqual(db.query(models.PurchaseReceipt).filter_by(family_id=self.family_a_id).count(), 0)
+
     def test_treatment_rejects_non_positive_interval(self):
         response = self.client.post(
             "/health/treatment/add",
