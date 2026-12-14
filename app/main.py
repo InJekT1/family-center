@@ -3519,6 +3519,57 @@ def set_mealplan_cell(request: Request, day_index: int = Form(...), meal_type: s
     db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
+@app.post("/mealplan/move")
+def move_mealplan_cell(
+    request: Request,
+    source_day: int = Form(...),
+    source_meal: str = Form(...),
+    target_day: int = Form(...),
+    target_meal: str = Form(...),
+    db: Session = Depends(database.get_db),
+):
+    user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    valid_meals = ("breakfast", "lunch", "dinner")
+    if (
+        source_day not in range(7) or target_day not in range(7)
+        or source_meal not in valid_meals or target_meal not in valid_meals
+        or (source_day == target_day and source_meal == target_meal)
+    ):
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
+
+    source = db.query(models.WeeklyMealPlan).filter(
+        models.WeeklyMealPlan.family_id == user.family_id,
+        models.WeeklyMealPlan.day_index == source_day,
+        models.WeeklyMealPlan.meal_type == source_meal,
+    ).first()
+    if not source or not (source.recipe_id or (source.custom_title or "").strip()):
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
+
+    target = db.query(models.WeeklyMealPlan).filter(
+        models.WeeklyMealPlan.family_id == user.family_id,
+        models.WeeklyMealPlan.day_index == target_day,
+        models.WeeklyMealPlan.meal_type == target_meal,
+    ).first()
+    # Не перезаписываем блюдо в целевой ячейке: пользователь может сохранить его отдельно.
+    if target and (target.recipe_id or (target.custom_title or "").strip()):
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
+
+    if not target:
+        target = models.WeeklyMealPlan(
+            family_id=user.family_id,
+            day_index=target_day,
+            meal_type=target_meal,
+        )
+        db.add(target)
+    target.recipe_id = source.recipe_id
+    target.custom_title = source.custom_title
+    db.delete(source)
+    db.commit()
+    return RedirectResponse(url="/?tab=shopping", status_code=303)
+
+
 @app.post("/mealplan/clear")
 def clear_mealplan_cell(request: Request, day_index: int = Form(...), meal_type: str = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
