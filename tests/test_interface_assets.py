@@ -199,7 +199,7 @@ class InterfaceAssetTests(unittest.TestCase):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
         self.assertIn("/static/family-center-ui.css", response.text)
-        self.assertIn("/static/family-center-ui.js?v=3", response.text)
+        self.assertIn("/static/family-center-ui.js?v=4", response.text)
         self.assertIn("/static/family-center-ui.css?v=4", response.text)
         self.assertIn("defer", response.text)
 
