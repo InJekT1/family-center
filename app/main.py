@@ -352,6 +352,25 @@ def _claim_budget_operation(db: Session, family_id: int, user_id: int, operation
         return False
 
 
+def _record_piggy_operation(
+    db: Session, bank, user, operation_type: str, amount: float,
+    comment: str = "",
+):
+    """Persist a savings movement with a balance snapshot for later auditing."""
+    db.add(models.PiggyBankOperation(
+        family_id=bank.family_id,
+        bank_id=bank.id,
+        bank_name=bank.name or "Копилка",
+        user_id=user.id if user else None,
+        author_name=user.display_name if user else "Система",
+        operation_type=operation_type,
+        amount=round(float(amount), 2),
+        balance_after=round(float(bank.current_amount or 0.0), 2),
+        comment=(comment or "")[:500],
+        created_at=realtime.now_msk(),
+    ))
+
+
 def _budget_close_state(db: Session, family):
     """Financial state fingerprint used to prevent destructive undo after new activity."""
     car = db.query(models.CarProfile).filter(
@@ -640,6 +659,17 @@ def home(
     family_members = db.query(models.User).filter(models.User.family_id == family.id).all()
     all_banks = db.query(models.PiggyBank).filter(models.PiggyBank.family_id == family.id).all()
     visible_banks = [b for b in all_banks if can_user_see(b, user.id)]
+    visible_bank_ids = {b.id for b in visible_banks}
+    piggy_operations = db.query(models.PiggyBankOperation).filter(
+        models.PiggyBankOperation.family_id == family.id,
+        models.PiggyBankOperation.bank_id.in_(visible_bank_ids or {-1}),
+    ).order_by(models.PiggyBankOperation.created_at.desc(),
+               models.PiggyBankOperation.id.desc()).limit(300).all()
+    piggy_history_by_bank = {}
+    for operation in piggy_operations:
+        history = piggy_history_by_bank.setdefault(operation.bank_id, [])
+        if len(history) < 10:
+            history.append(operation)
     
     all_mandatory = db.query(models.MandatoryPayment).filter(models.MandatoryPayment.family_id == family.id).all()
     mandatory = [mp for mp in all_mandatory if can_user_see(mp, user.id)]
@@ -980,6 +1010,7 @@ def home(
             "b_mode": b_mode, "err": err, "ok_msg": ok_msg,
             "fund_error": fund_error, "fuel_error": fuel_error,
             "piggy_error": piggy_error,
+            "piggy_history_by_bank": piggy_history_by_bank if user.show_budget else {},
             "budget_operation_token": secrets.token_urlsafe(24),
             "banks": visible_banks if user.show_budget else [], "mandatory": mandatory if user.show_budget else [], "categories": categories if user.show_budget else [],
             "transactions": transactions if user.show_budget else [], "member_contributions": member_contributions if user.show_budget else {},
@@ -1497,6 +1528,10 @@ async def distribute_custom(request: Request, db: Session = Depends(database.get
     period_label = family.current_period or get_current_period_label()
     for bank, amount_value in entries:
         bank.current_amount += amount_value
+        _record_piggy_operation(
+            db, bank, user, "deposit", amount_value,
+            "Пополнение из свободного остатка бюджета",
+        )
         db.add(models.Transaction(
             family_id=user.family_id,
             user_id=user.id,
@@ -1534,8 +1569,15 @@ async def adjust_piggy(bank_id: int, request: Request, action: str = Form(...), 
             return RedirectResponse(url="/?tab=budget", status_code=303)
         if action == "add":
             bank.current_amount += amount
+            operation_type = "deposit"
+            operation_comment = "Ручное пополнение"
         else:
             bank.current_amount = max(bank.current_amount - amount, 0.0)
+            operation_type = "withdrawal"
+            operation_comment = "Ручное снятие"
+        _record_piggy_operation(
+            db, bank, user, operation_type, amount, operation_comment
+        )
         db.commit()
         await realtime.manager.broadcast_to_family(user.family_id, {"type": "budget_updated"})
     return RedirectResponse(url="/?tab=budget", status_code=303)
@@ -2831,6 +2873,10 @@ def transfer_shopping_fund_rem(
                 "fund_remainder_transfer",
             ):
                 bank.current_amount += rem
+                _record_piggy_operation(
+                    db, bank, user, "deposit", rem,
+                    "Перенос остатка фонда «Быт / Дети»",
+                )
                 family.household_fund_spent = family.household_fund_budget
         else:
             rem = family.food_fund_budget - family.food_fund_spent
@@ -2840,6 +2886,10 @@ def transfer_shopping_fund_rem(
                 "fund_remainder_transfer",
             ):
                 bank.current_amount += rem
+                _record_piggy_operation(
+                    db, bank, user, "deposit", rem,
+                    "Перенос остатка фонда «Продукты»",
+                )
                 family.food_fund_spent = family.food_fund_budget
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
@@ -3022,6 +3072,10 @@ async def close_month_distribute(request: Request, db: Session = Depends(databas
                 bank = None
             if bank:
                 bank.current_amount += rem
+                _record_piggy_operation(
+                    db, bank, user, "deposit", rem,
+                    f"Перенос остатка фонда при закрытии периода ({key})",
+                )
                 if key == "food":
                     family.food_fund_budget = 0.0
                     family.food_fund_spent = 0.0
