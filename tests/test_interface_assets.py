@@ -328,6 +328,40 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertNotIn("location.reload()", send_handler)
 
 
+    def test_mobile_navigation_and_more_menu_expose_budget(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        self.assertIn("showTab('budget', null)", index)
+        self.assertIn("Семейный бюджет", index)
+        self.assertIn("id=\"nav-more\"", index)
+        self.assertIn("position: fixed !important", css)
+        self.assertIn("bottom: 0 !important", css)
+        self.assertIn("z-index: 110 !important", css)
+
+    def test_profile_section_is_present_and_linked_to_settings_tab(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        settings = (root / "templates" / "tab_settings.html").read_text(encoding="utf-8")
+        self.assertIn("window.location.assign('/?tab=settings')", index)
+        self.assertIn('id="settings"', settings)
+        self.assertIn("active_tab == 'settings'", settings)
+
+    def test_template_inline_handlers_and_recipe_steps_are_safe(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        budget = (root / "templates" / "tab_budget.html").read_text(encoding="utf-8")
+        core = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        self.assertIn("onclick='openEditMandatory(", budget)
+        self.assertNotIn('onclick="openEditMandatory(', budget)
+        self.assertIn(r".split(/\\n+/)", core)
+        self.assertNotIn(r".split(/\\n|\\.\\s+/)", core)
+
     @staticmethod
     def _normalize_route(path):
         import re
