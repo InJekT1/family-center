@@ -121,6 +121,21 @@
         <div id="dialogue-vocabulary" style="margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:10px;"></div>
         <button type="button" class="primary" id="dialogue-play" style="width:100%;margin:8px 0;">🔊 Прослушать диалог</button>
         <button type="button" class="secondary small" id="dialogue-transcript-toggle">Показать текст и перевод</button>
+        <div id="dialogue-speaking" style="margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:12px;">
+          <b>🎙 Разговорная практика</b>
+          <div id="dialogue-speaking-count" style="font-size:12px;color:var(--muted);margin:7px 0;"></div>
+          <div id="dialogue-speaking-prompt" style="font-size:19px;font-weight:700;margin:10px 0;text-align:center;"></div>
+          <div id="dialogue-speaking-translation" style="display:none;text-align:center;color:var(--muted);margin-bottom:8px;"></div>
+          <div style="display:flex;flex-wrap:wrap;gap:7px;justify-content:center;">
+            <button type="button" class="secondary small" id="dialogue-speaking-audio">🔊 Послушать</button>
+            <button type="button" class="secondary small" id="dialogue-speaking-reveal">Показать перевод</button>
+            <button type="button" class="primary small" id="dialogue-speaking-record">🎙 Произнести фразу</button>
+          </div>
+          <p id="dialogue-speaking-help" style="font-size:12px;color:var(--muted);margin:8px 0;"></p>
+          <p id="dialogue-speaking-result" aria-live="polite" style="font-size:13px;font-weight:600;"></p>
+          <button type="button" class="secondary small" id="dialogue-speaking-next" style="width:100%;">Следующая фраза →</button>
+        </div>
+
         <div id="dialogue-transcript" style="display:none;margin-top:8px;"><div id="dialogue-lines"></div></div>
         <div id="dialogue-quiz" style="margin-top:16px;border-top:1px solid var(--border);padding-top:12px;">
           <div id="dialogue-qcount" style="font-size:12px;color:var(--muted);">Вопрос 1 из 3</div>
