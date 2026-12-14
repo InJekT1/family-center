@@ -2396,12 +2396,16 @@ def update_car_mileage(request: Request, new_mileage: int = Form(...), db: Sessi
     return RedirectResponse(url="/?tab=auto", status_code=303)
 
 @app.post("/car/fuel")
-def add_car_fuel(request: Request, price_per_liter: float = Form(...), amount: float = Form(...), new_mileage: int = Form(0), db: Session = Depends(database.get_db)):
+def add_car_fuel(request: Request, price_per_liter: float = Form(...), amount: float = Form(...), new_mileage: int = Form(0), operation_key: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
     if user and car and math.isfinite(amount) and math.isfinite(price_per_liter) and amount > 0 and price_per_liter > 0 and new_mileage >= 0:
+        if not _claim_budget_operation(
+            db, user.family_id, user.id, operation_key, "car_fuel"
+        ):
+            return RedirectResponse(url="/?tab=auto", status_code=303)
         liters = round(amount / price_per_liter, 2)
         car.fuel_spent_month += amount
         car.maintenance_fund = max(car.maintenance_fund - amount, 0.0) # Списываем из общего фонда Авто
