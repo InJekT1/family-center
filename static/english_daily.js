@@ -1,0 +1,62 @@
+(() => {
+  'use strict';
+  const KEY='familyCenterEnglishDailyPlan_v1';
+  const $=id=>document.getElementById(id);
+  const localDate=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+  const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}')||{};}catch(e){return {};}};
+  const count=(obj,n)=>Array.from({length:n},(_,i)=>i).filter(i=>obj[i]&&obj[i].done).length;
+  const stages=()=>{
+    const a=read('familyCenterEnglishA0_v1'),r=read('familyCenterEnglishReading_v1'),u=read('familyCenterEnglishUnitsA1_v1'),g=read('familyCenterEnglishGrammarA1_v1'),d=read('familyCenterEnglishDialogsA1_v1');
+    return [
+      {done:count(a,7),total:7,title:'Алфавит и названия букв',target:'english-course',detail:'Выучи и проговори буквы с аудио.'},
+      {done:count(r,5),total:5,title:'Звуки и чтение',target:'english-reading-course',detail:'Разбери звуки и прочитай короткие слова.'},
+      {done:count(u,11),total:11,title:'Тематический словарь A1',target:'english-vocabulary-units',detail:'Изучи слова текущей темы и пройди мини-тест.'},
+      {done:count(g,8),total:8,title:'Грамматика A1',target:'english-grammar-a1',detail:'Разбери правило и выполни упражнения.'},
+      {done:count(d,6),total:6,title:'Диалоги и аудирование',target:'english-dialogues-a1',detail:'Послушай диалог, ответь на вопросы и повтори фразы.'}
+    ];
+  };
+  function tasksForToday(){
+    const s=stages(),next=s.find(x=>x.done<x.total)||s[s.length-1];
+    const vocabDone=s[2].done===s[2].total,grammarDone=s[3].done===s[3].total;
+    const vocabTarget=vocabDone?'english-vocabulary-review':'english-vocabulary-units';
+    const grammarTarget=vocabDone?'english-grammar-a1':next.target;
+    const dialogueTarget=grammarDone?'english-dialogues-a1':(vocabDone?'english-grammar-a1':next.target);
+    return [
+      {id:'warmup',minutes:4,title:'Повторение слов',detail:'Повтори карточки, которые уже пора закрепить.',target:'english-vocabulary-review',action:'Открыть карточки'},
+      {id:'new',minutes:5,title:'Новый материал',detail:next.detail,target:next.target,action:'Перейти к уроку'},
+      {id:'rule',minutes:4,title:vocabDone?'Грамматика и предложения':'Закрепление слов',detail:vocabDone?'Разбери одно правило и примеры.':'Продолжи текущую тему словаря; грамматика откроется после словаря.',target:grammarTarget,action:'Продолжить'},
+      {id:'listen',minutes:4,title:grammarDone?'Разговор и аудирование':'Слушаем и произносим',detail:grammarDone?'Послушай диалог и проговори реплики.':'Включи аудио в текущем уроке и повторяй вслух.',target:dialogueTarget,action:'Начать практику'},
+      {id:'finish',minutes:3,title:'Короткая проверка',detail:'Повтори сложные слова и проверь, что запомнил сегодня.',target:'english-vocabulary-review',action:'Закрепить'}
+    ];
+  }
+  let state={date:localDate(),done:{}};
+  function load(){const saved=read(KEY);state=saved.date===localDate()?saved:{date:localDate(),done:{}};if(!state.done||typeof state.done!=='object')state.done={};}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
+  function render(){
+    const host=$('english-daily-tasks');if(!host)return;
+    const tasks=tasksForToday();const total=tasks.reduce((n,x)=>n+x.minutes,0);
+    const done=tasks.filter(x=>state.done[x.id]).reduce((n,x)=>n+x.minutes,0);
+    $('english-daily-date').textContent=new Date().toLocaleDateString('ru-RU',{day:'numeric',month:'long'});
+    $('english-daily-progress').textContent='Выполнено: '+done+' из '+total+' минут';
+    $('english-daily-percent').textContent=Math.round(done/total*100)+'%';
+    $('english-daily-bar').style.width=Math.round(done/total*100)+'%';
+    $('english-daily-complete').style.display=done===total?'block':'none';
+    host.innerHTML='';
+    tasks.forEach((task,index)=>{
+      const row=document.createElement('div');row.style.cssText='display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--border);border-radius:12px;';
+      const check=document.createElement('input');check.type='checkbox';check.checked=!!state.done[task.id];check.setAttribute('aria-label','Отметить: '+task.title);check.style.cssText='width:20px;height:20px;flex-shrink:0;margin-top:3px;';
+      check.addEventListener('change',()=>{state.done[task.id]=check.checked;save();render();window.dispatchEvent(new CustomEvent('family-english-progress'));});
+      const body=document.createElement('div');body.style.cssText='flex:1;min-width:0;';
+      const title=document.createElement('b');title.textContent=(index+1)+'. '+task.title;
+      const duration=document.createElement('span');duration.textContent=' • '+task.minutes+' мин';duration.style.cssText='font-size:12px;color:var(--muted);';
+      const detail=document.createElement('div');detail.textContent=task.detail;detail.style.cssText='font-size:12px;color:var(--muted);margin:3px 0 7px;';
+      const go=document.createElement('button');go.type='button';go.className='secondary small';go.textContent=task.action;
+      go.addEventListener('click',()=>{const target=$(task.target);if(target){target.scrollIntoView({behavior:'smooth',block:'start'});}else{const path=$('english-learning-path');if(path)path.scrollIntoView({behavior:'smooth',block:'start'});}});
+      body.append(title,duration,detail,go);row.append(check,body);host.appendChild(row);
+    });
+  }
+  load();
+  document.addEventListener('DOMContentLoaded',render);render();
+  window.addEventListener('family-english-progress',render);
+  window.addEventListener('storage',()=>{load();render();});
+})();
