@@ -248,8 +248,20 @@
             if (!ids.length) { alert('Отметьте товары, которые хотите включить в чек.'); return; }
             document.getElementById('cr-selected-item-ids').value = ids.join(',');
             let sumKnown = 0;
-            ids.forEach(id => { const it = allShopItems[id]; if (it && it.actualPrice > 0) sumKnown += it.actualPrice; });
-            document.getElementById('cr-total-input').value = sumKnown > 0 ? sumKnown : '';
+            let sumEstimate = 0;
+            ids.forEach(id => {
+                const it = allShopItems[id];
+                if (!it) return;
+                if (Number(it.actualPrice) > 0) sumKnown += Number(it.actualPrice);
+                else if (Number(it.price) > 0) sumEstimate += Number(it.price);
+            });
+            document.getElementById('cr-total-input').value = sumKnown > 0 ? sumKnown.toFixed(2) : '';
+            const estimateHint = document.getElementById('cr-estimate-hint');
+            if (estimateHint) {
+                estimateHint.textContent = sumEstimate > 0
+                    ? 'Ориентир по товарам без точной цены: до ' + sumEstimate.toFixed(2) + ' ₽. Введите фактическую сумму из чека.'
+                    : 'Введите фактическую итоговую сумму из чека.';
+            }
             openSheet('sheet-close-receipt');
         }
         function switchRecipeSubTab(mode) {
