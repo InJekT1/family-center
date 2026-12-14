@@ -227,7 +227,7 @@ class InterfaceAssetTests(unittest.TestCase):
         settings = (root / "templates" / "tab_settings.html").read_text(encoding="utf-8")
         self.assertIn("Добро пожаловать в семейный помощник", today)
         self.assertIn('id="today-weather"', today)
-        self.assertIn('fetch("/api/weather"', today)
+        self.assertIn('fetch("/api/weather?timezone="', today)
         self.assertIn("Укажите город в настройках", today)
         self.assertIn('name="weather_city"', settings)
         self.assertIn("weather-city-options", settings)
@@ -237,6 +237,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("/api/weather/suggest?q=", settings)
         self.assertNotIn('name="show_statuses"', settings)
         self.assertIn("MET Norway", today)
+        self.assertIn("OpenStreetMap contributors", settings)
         self.assertIn("creativecommons.org/licenses/by/4.0/", today)
         self.assertNotIn("Быстрые статусы семьи", today)
 
