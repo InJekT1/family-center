@@ -2042,13 +2042,15 @@ async def add_transaction(
         is_arch = (use_p != cur_p)
         pers_flag = (is_personal == "on")
 
-        if t_type == "income" and not pers_flag and is_salary_contribution == "on" and not is_arch:
+        if t_type == "income" and not pers_flag and not is_arch:
+            # Every shared income (salary, advance, bonus, dividends, etc.)
+            # invalidates completion, regardless of the legacy checkbox.
             _invalidate_budget_income_confirmation(db, user.family_id, user.id, use_p)
 
         db.add(models.Transaction(
             family_id=user.family_id, user_id=user.id, author_name=user.display_name,
             type=t_type, category=category, amount=amount, comment=comment,
-            is_personal=pers_flag, is_salary_contribution=(t_type == "income" and not pers_flag and is_salary_contribution == "on"),
+            is_personal=pers_flag, is_salary_contribution=(t_type == "income" and not pers_flag),
             period_label=use_p, is_archived=is_arch,
             created_at=realtime.now_msk()
         ))
@@ -2106,7 +2108,7 @@ async def edit_transaction(
     ):
         return RedirectResponse(url="/?tab=budget&err=duplicate_transaction_edit", status_code=303)
 
-    if tx.type == "income" and not tx.is_personal and tx.is_salary_contribution and not tx.is_archived:
+    if tx.type == "income" and not tx.is_personal and not tx.is_archived:
         _invalidate_budget_income_confirmation(db, tx.family_id, tx.user_id, tx.period_label)
 
     # Keep the original type, owner, personal/shared scope, salary marker,
@@ -2138,7 +2140,7 @@ async def delete_transaction(tx_id: int, request: Request, edit_period: str = Fo
     ).first()
     if tx and (not tx.is_personal or tx.user_id == user.id):
         was_shared = not tx.is_personal
-        if tx.type == "income" and was_shared and tx.is_salary_contribution and not tx.is_archived:
+        if tx.type == "income" and was_shared and not tx.is_archived:
             _invalidate_budget_income_confirmation(db, tx.family_id, tx.user_id, tx.period_label)
         # Reopen only the exact current-period mandatory payment linked to this expense.
         if tx.mandatory_payment_id and not tx.is_archived:
