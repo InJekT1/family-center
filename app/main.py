@@ -1833,25 +1833,30 @@ async def toggle_shopping(item_id: int, request: Request, actual_spent: float = 
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
-    item = db.query(models.ShoppingItem).filter(models.ShoppingItem.id == item_id, models.ShoppingItem.family_id == user.family_id).first()
-    if user and item and math.isfinite(actual_spent) and actual_spent >= 0:
-        item.is_bought = not item.is_bought
-        item.bought_at = realtime.now_msk() if item.is_bought else None
-
-        if item.is_bought and actual_spent > 0:
+    item = db.query(models.ShoppingItem).filter(
+        models.ShoppingItem.id == item_id,
+        models.ShoppingItem.family_id == user.family_id,
+        models.ShoppingItem.is_base_basket == False,
+    ).first()
+    # Confirm a purchase exactly once; repeated POSTs must not uncheck it or
+    # create another budget expense.
+    if item and math.isfinite(actual_spent) and 0 <= actual_spent <= 10000000 and not item.is_bought:
+        item.is_bought = True
+        item.bought_at = realtime.now_msk()
+        if actual_spent > 0:
+            item.actual_price = actual_spent
+            item.last_price = actual_spent
             family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
-            db.add(models.Transaction(
-                family_id=user.family_id, user_id=user.id, author_name=user.display_name,
-                type="expense", category="Продукты", comment=f"Покупка: {item.name}",
-                amount=actual_spent, is_personal=False,
-                period_label=family.current_period or get_current_period_label(),
-                created_at=realtime.now_msk()
-            ))
-            await realtime.manager.broadcast_to_family(user.family_id, {"type": "budget_updated"})
-
-        # Если все товары партии куплены — автоматически удаляем сообщение в Чате с помощником
-        if item.is_bought and item.batch_id:
-            # Autoflush выключен: сбрасываем флаг покупки перед подсчётом оставшихся товаров.
+            if family:
+                db.add(models.Transaction(
+                    family_id=user.family_id, user_id=user.id, author_name=user.display_name,
+                    type="expense", category="Продукты", comment=f"Покупка: {item.name}",
+                    amount=actual_spent, is_personal=False,
+                    period_label=family.current_period or get_current_period_label(),
+                    created_at=realtime.now_msk()
+                ))
+                await realtime.manager.broadcast_to_family(user.family_id, {"type": "budget_updated"})
+        if item.batch_id:
             db.flush()
             remaining = db.query(models.ShoppingItem).filter(
                 models.ShoppingItem.family_id == user.family_id,
