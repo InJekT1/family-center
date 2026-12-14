@@ -24,26 +24,26 @@
       ['Диалог','A: Hello! B: ... Выбери подходящий ответ.',['Hello!','Good night!','I am water.','Thank you, goodbye yesterday.'],'Hello!','В ответ на приветствие можно сказать Hello!']
     ],
     a1:[
-      ['Словарь','Как переводится usually?',['обычно','никогда','вчера','сейчас'],'обычно','Usually означает «обычно».'],
+      ['Словарь','Как переводится busy?',['занятой','свободный','голодный','счастливый'],'занятой','Busy — занятой.'],
       ['Словарь','Выбери перевод expensive.',['дорогой','дешёвый','быстрый','вкусный'],'дорогой','Expensive — дорогой.'],
-      ['Словарь','Что означает between?',['между','за','перед','внутри'],'между','Between — между двумя объектами.'],
+      ['Словарь','Как переводится left?',['налево / левый','направо / правый','внутри','снаружи'],'налево / левый','Left — налево или левый.'],
       ['Словарь','Как сказать «завтрак»?',['breakfast','dinner','lunch','snack'],'breakfast','Breakfast — завтрак.'],
-      ['Словарь','Выбери правильный перевод appointment.',['встреча по записи','покупка','остановка','праздник'],'встреча по записи','Appointment — назначенная встреча или приём.'],
+      ['Словарь','Что означает meeting?',['встреча','перерыв','должность','письмо'],'встреча','Meeting — встреча.'],
       ['Грамматика','She ___ a teacher.',['is','are','am','be'],'is','С she используется is.'],
       ['Грамматика','They ___ to work every day.',['go','goes','going','is go'],'go','С they в Present Simple используем начальную форму глагола.'],
       ['Грамматика','___ he like coffee?',['Does','Do','Is','Are'],'Does','С he в вопросе Present Simple используется Does.'],
-      ['Грамматика','I ___ watching TV now.',['am','is','are','be'],'am','С I используется am: I am watching.'],
+      ['Грамматика','I ___ tired now.',['am','is','are','be'],'am','С I используется am: I am tired.'],
       ['Грамматика','There ___ two apples on the table.',['are','is','am','be'],'are','С множественным числом используется are.'],
       ['Грамматика','Выбери правильный артикль: ___ apple.',['an','a','thee','no'],'an','Перед гласным звуком в исчисляемом единственном числе — an.'],
       ['Грамматика','Как правильно сказать «У неё нет машины»?',['She doesn’t have a car.','She don’t has a car.','She isn’t have a car.','She not have car.'],'She doesn’t have a car.','После doesn’t глагол ставится в начальную форму have.'],
-      ['Чтение','Прочитай: Anna gets up at seven and has breakfast at half past seven. Во сколько Анна завтракает?',['В половине восьмого','В семь','В восемь','В половине шестого'],'В половине восьмого','Half past seven — 7:30.'],
-      ['Чтение','Прочитай: Mark works in a hospital. He helps sick people. Где работает Марк?',['В больнице','В школе','В магазине','В банке'],'В больнице','Hospital — больница.'],
-      ['Чтение','Прочитай: We wanted to walk, but it was raining, so we stayed at home. Почему они остались дома?',['Шёл дождь','Они устали','Было поздно','Они работали'],'Шёл дождь','It was raining — шёл дождь.'],
-      ['Диалог','At a café: “Would you like tea or coffee?” — Какой ответ подходит, если ты хочешь чай?',['Tea, please.','I am tea.','Yes, I like yesterday.','At home, thanks.'],'Tea, please.','Tea, please — Чай, пожалуйста.'],
+      ['Чтение','Прочитай: Anna gets up in the morning. She eats an apple. Что ест Анна?',['Яблоко','Хлеб','Рыбу','Рис'],'Яблоко','Apple — яблоко, eats — ест.'],
+      ['Чтение','Прочитай: Mark works in a hospital. He is busy. Где работает Марк?',['В больнице','В школе','В магазине','В банке'],'В больнице','Hospital — больница, works — работает.'],
+      ['Чтение','Прочитай: The room is big. The table is in the room. Какая комната?',['Большая','Маленькая','Холодная','Новая'],'Большая','Big — большой.'],
+      ['Диалог','В кафе ты хочешь воду. Как вежливо попросить?',['Can I have water, please?','I am water, please.','Water you are?','I have please water yesterday.'],'Can I have water, please?','Can I have…? — Можно мне…?'],
       ['Диалог','В магазине продавец спрашивает “Can I help you?” Как ответить «Да, я ищу молоко»?',['Yes, I’m looking for milk.','Yes, I am milk.','No, I look yesterday.','I have  milk?'],'Yes, I’m looking for milk.','I’m looking for… — Я ищу…'],
-      ['Диалог','Как вежливо спросить дорогу?',['Excuse me, how can I get to the station?','Give me station now.','Where you station are?','I station go.'],'Excuse me, how can I get to the station?','Excuse me — вежливое начало вопроса.'],
-      ['Диалог','A: “What time does the shop close?” B: “...” Выбери ответ о времени закрытия.',['It closes at six.','It is next to the bank.','I like this shop.','Yes, I am.'],'It closes at six.','Вопрос What time…? спрашивает о времени.'],
-      ['Практика','Выбери естественный ответ: “I’m sorry I’m late.”',['That’s OK.','I am late too yesterday.','You are welcome for food.','Good morning tomorrow.'],'That’s OK.','That’s OK — ничего страшного.']
+      ['Диалог','Ты спрашиваешь, где вокзал. Какой вопрос правильный?',['Where is the station?','Where the station is?','What station are?','Where is station the?'],'Where is the station?','Where is…? — Где находится…?'],
+      ['Диалог','Как сказать «Иди налево»?',['Go left.','Go right.','Come home.','Go to sleep.'],'Go left.','Go left — иди налево.'],
+      ['Практика','Как сказать «Я устал»?',['I am tired.','I tired am.','I are tired.','I have tired.'],'I am tired.','I am + прилагательное: I am tired.']
     ]
   };
   let level=null,questions=[],index=0,score=0,answered=false;
