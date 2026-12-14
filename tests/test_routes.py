@@ -84,6 +84,17 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.client.cookies.clear()
         self.client.cookies.set("user_id", make_session_cookie(self.user_a_id))
 
+    def test_unknown_tab_url_falls_back_to_a_visible_home_section(self):
+        response = self.client.get("/?tab=main")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('id="today" class="section active"', response.text)
+        self.assertIn('id="shopping"', response.text)
+        self.assertIn('id="budget"', response.text)
+        self.assertIn('id="tasks"', response.text)
+        self.assertIn('id="nav-today"', response.text)
+        self.assertIn('/static/family-center-ui.css?v=2', response.text)
+        self.assertIn('/static/family-center-ui.js?v=2', response.text)
+
     def test_pwa_manifest_and_service_worker_are_served_from_static_files(self):
         manifest_response = self.client.get("/static/manifest.json")
         self.assertEqual(manifest_response.status_code, 200)
