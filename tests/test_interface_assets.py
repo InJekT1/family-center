@@ -238,7 +238,9 @@ class InterfaceAssetTests(unittest.TestCase):
         template = (Path(__file__).resolve().parents[1] / "templates" / "tab_today.html").read_text(encoding="utf-8")
         self.assertIn('name="return_tab" value="today"', template)
         self.assertIn('class="secondary today-check"', template)
-        self.assertIn('>□</button>', template)
+        self.assertIn('{% if t.is_done %}✓{% else %}□{% endif %}', template)
+        self.assertIn('text-decoration:line-through', template)
+        self.assertIn('Вернуть в работу', template)
         self.assertIn('class="success small" style="height:32px;">Дал(а)</button>', template)
 
 
