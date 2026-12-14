@@ -2069,7 +2069,7 @@ class FrontendContractTests(unittest.TestCase):
         index_html = (Path("templates") / "index.html").read_text(encoding="utf-8")
         self.assertRegex(
             index_html,
-            r"async\\s+function\\s+onChatActionBtnClick\\s*\\(",
+            r"async\s+function\s+onChatActionBtnClick\s*\(",
             msg="onChatActionBtnClick uses await and must be async",
         )
 
