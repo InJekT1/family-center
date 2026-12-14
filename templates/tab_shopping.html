@@ -1,4 +1,13 @@
 <div id="shopping" class="section {% if active_tab == 'shopping' %}active{% endif %}">
+    {% if fund_error == 'insufficient_receipt_fund' %}
+    <div class="card" role="alert" style="border: 1px solid var(--danger); color: var(--danger);">
+        Недостаточно средств в выбранном фонде. Чек не закрыт, покупки и остаток не изменены.
+    </div>
+    {% elif fund_error == 'insufficient_budget' %}
+    <div class="card" role="alert" style="border: 1px solid var(--danger); color: var(--danger);">
+        Недостаточно свободных средств в общем бюджете для такого пополнения.
+    </div>
+    {% endif %}
     <!-- Два резервных мини-счёта: «Продукты» и «Быт / Дети» -->
     <div class="grid-2" style="margin-bottom: 12px;">
         {% set food_rem = family.food_fund_budget - family.food_fund_spent %}
