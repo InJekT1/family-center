@@ -11,11 +11,11 @@
   const KEY='familyCenterEnglishDialogsA1_v1', GRAMMAR='familyCenterEnglishGrammarA1_v1';
   const $=id=>document.getElementById(id);
   let progress={};try{progress=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){progress={};}
-  let active=0,questionIndex=0,correct=0,answered=false,playing=false,resultShown=false;
-  function save(){try{localStorage.setItem(KEY,JSON.stringify(progress));}catch(e){}}
+  let active=0,questionIndex=0,correct=0,answered=false,playing=false,resultShown=false,speechRecognition=null,speakingLine=0;
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(progress));}catch(e){}window.dispatchEvent(new CustomEvent('family-english-progress'));}
   function grammarDone(){try{const p=JSON.parse(localStorage.getItem(GRAMMAR)||'{}')||{};return Array.from({length:8},(_,i)=>!!(p[i]&&p[i].done)).every(Boolean);}catch(e){return false;}}
   function speak(text){return new Promise(resolve=>{if(!('speechSynthesis'in window)){resolve(false);return;}const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=.82;const v=speechSynthesis.getVoices().find(x=>/^en(-|_)/i.test(x.lang));if(v)u.voice=v;u.onend=()=>resolve(true);u.onerror=()=>resolve(false);speechSynthesis.speak(u);});}
-  function stop(){if('speechSynthesis'in window)speechSynthesis.cancel();playing=false;const b=$('dialogue-play');if(b)b.textContent='🔊 Прослушать диалог';}
+  function stop(){if(speechRecognition){try{speechRecognition.abort();}catch(e){}speechRecognition=null;}if('speechSynthesis'in window)speechSynthesis.cancel();playing=false;const b=$('dialogue-play');if(b)b.textContent='🔊 Прослушать диалог';}
   function render(){
     if(!$('dialogue-list'))return;
     const unlocked=grammarDone(),done=dialogues.filter((_,i)=>progress[i]&&progress[i].done).length;
@@ -50,10 +50,53 @@
     });
     box.appendChild(list);
   }
+  function normalizeSpeech(value){
+    return String(value||'').toLowerCase().replace(/[^a-z0-9' ]/g,' ').replace(/\\s+/g,' ').trim();
+  }
+  function renderSpeaking(){
+    const box=$('dialogue-speaking');if(!box)return;
+    const line=dialogues[active].lines[speakingLine];
+    $('dialogue-speaking-count').textContent='Фраза '+(speakingLine+1)+' из '+dialogues[active].lines.length;
+    $('dialogue-speaking-prompt').textContent=line[0];
+    $('dialogue-speaking-translation').textContent=line[1];
+    $('dialogue-speaking-translation').style.display='none';
+    $('dialogue-speaking-result').textContent='';
+    $('dialogue-speaking-next').textContent=speakingLine===dialogues[active].lines.length-1?'Начать сначала':'Следующая фраза →';
+    const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+    const record=$('dialogue-speaking-record');
+    record.disabled=!Recognition;
+    record.textContent=Recognition?'🎙 Произнести фразу':'Распознавание речи недоступно';
+    $('dialogue-speaking-help').textContent=Recognition
+      ?'Нажми на микрофон, разреши доступ и произнеси фразу. Браузер покажет, какие слова он распознал.'
+      :'В этом браузере нет распознавания речи. Прослушай фразу, произнеси вслух самостоятельно и переходи дальше.';
+    $('dialogue-speaking-reveal').onclick=()=>{$('dialogue-speaking-translation').style.display='block';};
+    $('dialogue-speaking-audio').onclick=()=>{stop();speak(line[0]);};
+    record.onclick=()=>{
+      if(speechRecognition){try{speechRecognition.stop();}catch(e){}speechRecognition=null;}
+      const recognition=new Recognition();speechRecognition=recognition;
+      recognition.lang='en-US';recognition.interimResults=false;recognition.maxAlternatives=3;
+      record.disabled=true;record.textContent='Слушаю…';$('dialogue-speaking-result').textContent='Говори сейчас…';
+      recognition.onresult=event=>{
+        const heard=event.results[0][0].transcript;
+        const expected=normalizeSpeech(line[0]).split(' ').filter(Boolean);
+        const actual=normalizeSpeech(heard).split(' ').filter(Boolean);
+        const matches=expected.filter(word=>actual.includes(word)).length;
+        const ratio=expected.length?Math.round(matches/expected.length*100):0;
+        $('dialogue-speaking-result').textContent='Распознано: “'+heard+'”. Совпадение слов: '+ratio+'%. Это ориентировочная проверка распознавания, не оценка акцента.';
+      };
+      recognition.onerror=event=>{
+        const messages={not-allowed:'Нет доступа к микрофону. Проверь разрешение браузера.','service-not-allowed':'Распознавание речи запрещено браузером.','no-speech':'Речь не услышана. Попробуй ещё раз.','audio-capture':'Микрофон не найден.'};
+        $('dialogue-speaking-result').textContent=messages[event.error]||'Не удалось распознать речь: '+event.error+'.';
+      };
+      recognition.onend=()=>{if(speechRecognition===recognition)speechRecognition=null;record.disabled=false;record.textContent='🎙 Повторить фразу';};
+      try{recognition.start();}catch(e){record.disabled=false;record.textContent='🎙 Повторить фразу';$('dialogue-speaking-result').textContent='Не удалось запустить микрофон. Попробуй ещё раз.';}
+    };
+    $('dialogue-speaking-next').onclick=()=>{speakingLine=(speakingLine+1)%dialogues[active].lines.length;renderSpeaking();};
+  }
   function openLesson(i){
     stop();active=i;questionIndex=0;correct=0;answered=false;resultShown=false;
     $('dialogue-stage').style.display='block';$('dialogue-title').textContent=dialogues[i].title;$('dialogue-goal').textContent=dialogues[i].goal;
-    renderVocabulary(dialogues[i].vocab||[]);
+    renderVocabulary(dialogues[i].vocab||[]);speakingLine=0;renderSpeaking();
     $('dialogue-transcript').style.display='none';$('dialogue-play').textContent='🔊 Прослушать диалог';
     $('dialogue-play').onclick=playAll;
     $('dialogue-transcript-toggle').onclick=showTranscript;
