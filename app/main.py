@@ -928,7 +928,11 @@ async def get_weather(request: Request, timezone: str = "", db: Session = Depend
     if not city:
         return {"configured": False, "message": "Укажите город в настройках, чтобы показывать погоду и предупреждения."}
 
-    cache_key = city.casefold()
+    try:
+        local_tz = ZoneInfo(timezone) if timezone else ZoneInfo("UTC")
+    except (KeyError, ValueError):
+        local_tz = ZoneInfo("UTC")
+    cache_key = city.casefold() + "|" + local_tz.key
     now_ts = datetime.now(ZoneInfo("UTC")).timestamp()
     cached = _WEATHER_CACHE.get(cache_key)
     if cached and now_ts - cached[0] < cached[1]:
@@ -982,10 +986,6 @@ async def get_weather(request: Request, timezone: str = "", db: Session = Depend
         series = properties.get("timeseries") or []
         if not series:
             raise ValueError("MET Norway returned an empty forecast")
-        try:
-            local_tz = ZoneInfo(timezone) if timezone else ZoneInfo("UTC")
-        except (KeyError, ValueError):
-            local_tz = ZoneInfo("UTC")
         now_utc = datetime.now(ZoneInfo("UTC"))
         upcoming, current = [], None
         for item in series:
