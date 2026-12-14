@@ -1667,6 +1667,41 @@ class RouteAuthorizationTests(unittest.TestCase):
                 0,
             )
 
+    def test_meal_calendar_marks_weekly_and_dated_meals_and_prefills_date(self):
+        today = main_module.realtime.now_msk().date()
+        with self.TestSessionLocal() as db:
+            db.query(models.User).filter_by(id=self.user_a_id).update({"show_recipes": True})
+            recipe = models.Recipe(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                category="Вторые блюда", title="Calendar dinner",
+                ingredients="200 г Рис", instructions="", is_shared=True,
+            )
+            db.add(recipe)
+            db.flush()
+            db.add_all([
+                models.WeeklyMealPlan(
+                    family_id=self.family_a_id, day_index=today.weekday(),
+                    meal_type="dinner", recipe_id=recipe.id,
+                ),
+                models.DatedMealPlan(
+                    family_id=self.family_a_id, plan_date=today.strftime("%Y-%m-%d"),
+                    meal_type="lunch", recipe_id=recipe.id,
+                ),
+            ])
+            db.commit()
+
+        response = self.client.get("/?tab=shopping")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Календарь меню", response.text)
+        self.assertIn(
+            f'aria-label="{today.strftime("%d.%m.%Y")}: 2 приёмов пищи"',
+            response.text,
+        )
+        self.assertIn(
+            f"openDatedMealModal('{today.strftime('%Y-%m-%d')}')",
+            response.text,
+        )
+
     def test_mealplan_cart_includes_future_dated_recipes_and_deduplicates_ingredients(self):
         with self.TestSessionLocal() as db:
             weekly_recipe = models.Recipe(
