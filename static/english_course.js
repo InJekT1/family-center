@@ -392,7 +392,7 @@
   const key='familyCenterEnglishVocab_v1';
   let progress={};
   try {progress=JSON.parse(localStorage.getItem(key)||'{}')||{};} catch(e) {progress={};}
-  let current=null, selectedCategory='Все темы';
+  let current=null, selectedCategory='Все темы',reviewMode='due';
   const deferred=new Set();
   const el=id=>document.getElementById(id);
   const today=()=>new Date().toISOString().slice(0,10);
@@ -406,24 +406,25 @@
   }
   function entry(i){return progress[i]||{step:0,due:today(),seen:0};}
   function categoryOf(i){return words[i][3]||'Базовые слова';}
-  function dueIndices(){return words.map((_,i)=>i).filter(i=>(selectedCategory==='Все темы'||categoryOf(i)===selectedCategory)&&entry(i).due<=today()&&!deferred.has(i));}
+  function dueIndices(){return words.map((_,i)=>i).filter(i=>(selectedCategory==='Все темы'||categoryOf(i)===selectedCategory)&&(reviewMode==='difficult'?((entry(i).mistakes||0)>0):entry(i).due<=today())&&!deferred.has(i)).sort((a,b)=>reviewMode==='difficult'?((entry(b).mistakes||0)-(entry(a).mistakes||0)):0);}
   function updateStats(){
-    const due=dueIndices().length,scope=words.map((_,i)=>i).filter(i=>selectedCategory==='Все темы'||categoryOf(i)===selectedCategory),learned=scope.filter(i=>entry(i).step>=2).length;
-    el('vocab-due-count').textContent='К повторению: '+due;
+    const due=dueIndices().length,scope=words.map((_,i)=>i).filter(i=>selectedCategory==='Все темы'||categoryOf(i)===selectedCategory),learned=scope.filter(i=>entry(i).step>=2).length,difficult=scope.filter(i=>(entry(i).mistakes||0)>0).length;
+    el('vocab-due-count').textContent=(reviewMode==='difficult'?'Трудных слов: ':'К повторению: ')+due;
+    const mode=el('vocab-review-mode');if(mode)mode.textContent=reviewMode==='difficult'?'Показать обычное повторение':'Повторить трудные слова ('+difficult+')';
     el('vocab-learned-count').textContent='Выучено: '+learned+' / '+scope.length;
     const label=el('vocab-category-label');if(label)label.textContent=selectedCategory==='Все темы'?'Все тематические группы':selectedCategory;
   }
   function showEmpty(){
-    current=null;el('vocab-session-status').textContent='На сегодня всё! Отличная работа.';
+    current=null;el('vocab-session-status').textContent=reviewMode==='difficult'?'Трудных слов пока нет. Отличная работа!':'На сегодня всё! Отличная работа.';
     el('vocab-word').textContent='🎉';el('vocab-hint').textContent='Возвращайся завтра — появятся новые карточки.';
     el('vocab-translation').style.display='none';el('vocab-actions').innerHTML='';
-    const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent='Начать сначала';b.addEventListener('click',()=>{words.forEach((_,i)=>{if(!progress[i])progress[i]={step:0,due:today(),seen:0};});save();next();});el('vocab-actions').appendChild(b);
+    const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=reviewMode==='difficult'?'Вернуться к обычному повторению':'Обновить карточки';b.addEventListener('click',()=>{if(reviewMode==='difficult'){reviewMode='due';deferred.clear();}else{deferred.clear();}next();});el('vocab-actions').appendChild(b);
   }
   function next(){
     updateStats();const due=dueIndices();
     if(!due.length){showEmpty();return;}
     current=due[0];const [word,,hint]=words[current],p=entry(current);
-    el('vocab-session-status').textContent='Карточка '+(words.length-due.length+1)+' • повторений: '+p.seen;
+    el('vocab-session-status').textContent=(reviewMode==='difficult'?'Трудное слово • ошибок: '+(p.mistakes||0):'Карточка '+(words.length-due.length+1))+' • повторений: '+(p.seen||0);
     el('vocab-word').textContent=word;el('vocab-hint').textContent='['+hint+']';
     el('vocab-translation').textContent=words[current][1];el('vocab-translation').style.display='none';
     el('vocab-actions').innerHTML='';
@@ -436,16 +437,17 @@
     b.addEventListener('click',()=>{
       if(current===null)return;
       const p=entry(current);p.seen=(p.seen||0)+1;
-      if(known){p.step=Math.min((p.step||0)+1,5);const intervals=[0,1,3,7,14,30];p.due=addDays(intervals[p.step]);}
-      else{p.step=0;p.due=addDays(0);deferred.add(current);}
+      if(known){p.mistakes=Math.max(0,(p.mistakes||0)-1);p.step=Math.min((p.step||0)+1,5);const intervals=[0,1,3,7,14,30];p.due=addDays(intervals[p.step]);}
+      else{p.mistakes=(p.mistakes||0)+1;p.step=0;p.due=addDays(0);deferred.add(current);}
       progress[current]=p;save();next();
     });
     el('vocab-actions').appendChild(b);
   }
   if(el('vocab-category'))el('vocab-category').addEventListener('change',e=>{selectedCategory=e.target.value;deferred.clear();next();});
+  if(el('vocab-review-mode'))el('vocab-review-mode').addEventListener('click',()=>{reviewMode=reviewMode==='difficult'?'due':'difficult';deferred.clear();next();});
   if(el('vocab-audio'))el('vocab-audio').addEventListener('click',()=>{if(current!==null)speak(words[current][0]);});
   if(el('vocab-reveal'))el('vocab-reveal').addEventListener('click',()=>{if(current!==null){el('vocab-translation').style.display='block';el('vocab-actions').innerHTML='';addRating('🔁 Повторить',false);addRating('✓ Знаю',true);}});
   document.addEventListener('DOMContentLoaded',()=>{words.forEach((_,i)=>{if(!progress[i])progress[i]={step:0,due:today(),seen:0};});save();next();});
   if(el('vocab-session')){words.forEach((_,i)=>{if(!progress[i])progress[i]={step:0,due:today(),seen:0};});save();next();}
-  window.FamilyEnglishVocabulary={words:words.map((w,index)=>({word:w[0],translation:w[1],hint:w[2],category:w[3],index})),getProgress:()=>({...progress}),markKnown:(index,known)=>{const p=entry(index);p.seen=(p.seen||0)+1;if(known){p.step=Math.min((p.step||0)+1,5);const intervals=[0,1,3,7,14,30];p.due=addDays(intervals[p.step]);}else{p.step=0;p.due=addDays(0);}progress[index]=p;save();window.dispatchEvent(new CustomEvent('family-english-progress'));}};
+  window.FamilyEnglishVocabulary={words:words.map((w,index)=>({word:w[0],translation:w[1],hint:w[2],category:w[3],index})),getProgress:()=>({...progress}),markKnown:(index,known)=>{const p=entry(index);p.seen=(p.seen||0)+1;if(known){p.mistakes=Math.max(0,(p.mistakes||0)-1);p.step=Math.min((p.step||0)+1,5);const intervals=[0,1,3,7,14,30];p.due=addDays(intervals[p.step]);}else{p.mistakes=(p.mistakes||0)+1;p.step=0;p.due=addDays(0);}progress[index]=p;save();window.dispatchEvent(new CustomEvent('family-english-progress'));},getDifficultWords:()=>words.map((w,index)=>({...{word:w[0],translation:w[1],hint:w[2],category:w[3],index},mistakes:entry(index).mistakes||0})).filter(w=>w.mistakes>0).sort((a,b)=>b.mistakes-a.mistakes)};
 })();
