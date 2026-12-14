@@ -31,8 +31,8 @@ def _aggregate_recipe_ingredients(recipe_ingredients):
         "мл": ("volume", 1.0, "мл"), "л": ("volume", 1000.0, "л"),
         "шт": ("count", 1.0, "шт."),
     }
-    prefix = re.compile(r"^\s*(\d+(?:[.,]\d+)?)\s*(кг|г|гр|грамм|л|мл|шт\.?)\s+(.+?)\s*$", re.I)
-    suffix = re.compile(r"^\s*(.+?)\s*[-–—:]?\s+(\d+(?:[.,]\d+)?)\s*(кг|г|гр|грамм|л|мл|шт\.?)\s*$", re.I)
+    prefix = re.compile(r"^\s*(\d+(?:[.,]\d+)?)\s*(кг|грамм|гр|г|л|мл|шт\.?)\s+(.+?)\s*$", re.I)
+    suffix = re.compile(r"^\s*(.+?)\s*[-–—:]?\s+(\d+(?:[.,]\d+)?)\s*(кг|грамм|гр|г|л|мл|шт\.?)\s*$", re.I)
 
     entries = []
     positions = {}
