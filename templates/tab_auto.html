@@ -1,4 +1,9 @@
 <div id="auto" class="section {% if active_tab == 'auto' %}active{% endif %}">
+    {% if fuel_error == 'insufficient_auto_fund' %}
+    <div class="card" role="alert" style="border: 1px solid var(--danger); color: var(--danger);">
+        В автомобильном фонде недостаточно средств для этой заправки. Баланс, пробег и журнал не изменены.
+    </div>
+    {% endif %}
     {% set km_since_oil = car.current_mileage - car.last_oil_mileage %}
     {% set km_until_oil = car.oil_interval - km_since_oil %}
 
