@@ -352,24 +352,7 @@
             }
         });
 
-        function showTab(tabId, btnEl) {
-            activeTabName = tabId;
-            document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
-            const target = document.getElementById(tabId);
-            if (target) target.classList.add('active');
-            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
-            if (btnEl) {
-                btnEl.classList.add('active');
-            } else {
-                const navBtn = document.getElementById('nav-' + tabId);
-                if (navBtn) navBtn.classList.add('active');
-                else {
-                    const moreTabs = ['budget', 'auto', 'english', 'health', 'storage', 'settings'];
-                    if (moreTabs.includes(tabId)) document.getElementById('nav-more')?.classList.add('active');
-                }
-            }
-            window.scrollTo({ top: 0, behavior: 'instant' });
-            try { history.replaceState(null, '', '/?tab=' + tabId); } catch (e) { }}
+        // Tab navigation is centralized in static/family-center-ui.js.
 
         function openSheet(id) {
             const el = document.getElementById(id);
