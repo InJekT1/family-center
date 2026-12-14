@@ -2914,10 +2914,22 @@ def offline_tasks_snapshot(request: Request, db: Session = Depends(database.get_
         models.TaskItem.is_archived == False,
     ).order_by(models.TaskItem.id).limit(1000).all()
     visible = [item for item in items if can_access_task_item(item, user, db)]
+    reminders = []
+    if user.show_tasks:
+        reminder_rows = db.query(models.CalendarReminder).filter(
+            models.CalendarReminder.family_id == user.family_id,
+        ).order_by(models.CalendarReminder.remind_at).limit(500).all()
+        reminders = [item for item in reminder_rows if can_user_see(item, user.id)]
     return JSONResponse({
         "user_id": user.id,
         "family_id": user.family_id,
         "generated_at": realtime.now_msk().isoformat(),
+        "calendar_reminders": [{
+            "id": item.id,
+            "title": item.title or "",
+            "remind_at": item.remind_at or "",
+            "repeat_interval": item.repeat_interval or "once",
+        } for item in reminders],
         "tasks": [{
             "id": item.id,
             "list_id": item.list_id,
