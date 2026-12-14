@@ -652,6 +652,36 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(car.current_mileage, 10000)
             self.assertEqual(db.query(models.CarLog).count(), 0)
 
+    def test_storage_item_can_be_edited_and_stays_in_family(self):
+        with self.TestSessionLocal() as db:
+            item = models.StorageItem(family_id=self.family_a_id, title="Winter clothes", category="Сезонное", location="Top shelf")
+            db.add(item); db.commit(); item_id = item.id
+        response = self.client.post(f"/storage/edit/{item_id}", data={"title": " Children's winter clothes ", "category": "Детское на вырост", "location": " Blue box, closet "}, follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            item = db.query(models.StorageItem).filter_by(id=item_id).one()
+            self.assertEqual((item.title, item.category, item.location), ("Children's winter clothes", "Детское на вырост", "Blue box, closet"))
+
+    def test_storage_edit_cannot_change_another_family_item(self):
+        with self.TestSessionLocal() as db:
+            item = models.StorageItem(family_id=self.family_b_id, title="Foreign item", category="Прочее", location="Foreign place")
+            db.add(item); db.commit(); item_id = item.id
+        response = self.client.post(f"/storage/edit/{item_id}", data={"title": "Hijacked", "category": "Прочее", "location": "Changed"}, follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            item = db.query(models.StorageItem).filter_by(id=item_id).one()
+            self.assertEqual((item.title, item.location), ("Foreign item", "Foreign place"))
+
+    def test_storage_edit_rejects_unknown_category_and_blank_fields(self):
+        with self.TestSessionLocal() as db:
+            item = models.StorageItem(family_id=self.family_a_id, title="Box", category="Прочее", location="Closet")
+            db.add(item); db.commit(); item_id = item.id
+        response = self.client.post(f"/storage/edit/{item_id}", data={"title": "Changed", "category": "Injected", "location": "New place"}, follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            item = db.query(models.StorageItem).filter_by(id=item_id).one()
+            self.assertEqual((item.title, item.category, item.location), ("Box", "Прочее", "Closet"))
+
     def test_piggy_withdrawal_rejects_amount_above_current_balance(self):
         with self.TestSessionLocal() as db:
             bank = models.PiggyBank(
