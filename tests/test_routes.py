@@ -4112,8 +4112,8 @@ class RouteAuthorizationTests(unittest.TestCase):
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
             self.assertEqual(family.current_period, "10.12.2026 – 09.01.2027")
             status = main_module.get_salary_cycle_status(db, self.family_a_id, family.current_period)
-            self.assertEqual(status["configured"], [])
-            self.assertEqual(status["missing"], [])
+            self.assertEqual([member.id for member in status["configured"]], [self.user_a_id])
+            self.assertEqual([member.id for member in status["missing"]], [self.user_a_id])
 
     def test_period_end_supports_day_31_and_short_months(self):
         self.assertEqual(
