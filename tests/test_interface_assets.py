@@ -122,7 +122,7 @@ class InterfaceAssetTests(unittest.TestCase):
 
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
-        script = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        script = (root / "templates" / "index.html").read_text(encoding="utf-8") + "\n" + (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
         self.assertIn('id="recipe-search-inp"', template)
         self.assertIn('data-ringredients="{{ r.ingredients | lower }}"', template)
         self.assertIn('data-category="{{ cat | lower }}"', template)
@@ -134,7 +134,7 @@ class InterfaceAssetTests(unittest.TestCase):
 
     def test_meal_calendar_has_weekday_grid_and_date_prefill_handler(self):
         shopping_html = (Path("templates") / "tab_shopping.html").read_text(encoding="utf-8")
-        index_html = (Path("templates") / "index.html").read_text(encoding="utf-8")
+        index_html = (Path("templates") / "index.html").read_text(encoding="utf-8") + "\n" + (Path("templates") / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (Path("templates") / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
         self.assertIn("Календарь меню", shopping_html)
         self.assertIn("meal_calendar_weeks", shopping_html)
         self.assertIn("aria-label=", shopping_html)
@@ -159,7 +159,7 @@ class InterfaceAssetTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
         modal = (root / "templates" / "modals.html").read_text(encoding="utf-8")
-        script = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        script = (root / "templates" / "index.html").read_text(encoding="utf-8") + "\n" + (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
         self.assertIn("editDatedMeal(", template)
         self.assertIn('id="dm-plan-id"', modal)
         self.assertIn('id="dm-plan-date"', modal)
@@ -172,7 +172,7 @@ class InterfaceAssetTests(unittest.TestCase):
 
         root = Path(__file__).resolve().parents[1]
         modal = (root / "templates" / "modals.html").read_text(encoding="utf-8")
-        script = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        script = (root / "templates" / "index.html").read_text(encoding="utf-8") + "\n" + (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
         self.assertIn('action="/mealplan/move"', modal)
         self.assertIn('id="mm-source-day"', modal)
         self.assertIn('name="target_day"', modal)
@@ -185,7 +185,7 @@ class InterfaceAssetTests(unittest.TestCase):
 
         root = Path(__file__).resolve().parents[1]
         modal = (root / "templates" / "modals.html").read_text(encoding="utf-8")
-        script = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        script = (root / "templates" / "index.html").read_text(encoding="utf-8") + "\n" + (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
         self.assertIn('id="mealplan-cart-form"', modal)
         self.assertIn('id="mealplan-cart-summary"', modal)
         self.assertIn('data-mealplan-ingredient', modal)
@@ -310,7 +310,7 @@ class InterfaceAssetTests(unittest.TestCase):
         from pathlib import Path
 
         root = Path(__file__).resolve().parents[1]
-        source = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        source = (root / "templates" / "index.html").read_text(encoding="utf-8") + "\n" + (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
 
         delete_start = source.index("async function ctxDeleteMsg(scope)")
         delete_end = source.index("\n        function onChatInputChange()", delete_start)
