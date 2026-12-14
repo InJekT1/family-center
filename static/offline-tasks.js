@@ -155,6 +155,8 @@
         return operation;
     }
     function renderBudgetSnapshot(budget) {
+        const cacheView = document.getElementById('offline-budget-cache-view');
+        if (cacheView) cacheView.hidden = navigator.onLine;
         const list = document.getElementById('offline-budget-transactions');
         if (list) {
             list.replaceChildren();
@@ -182,10 +184,8 @@
         const totals = budget.totals || {};
         const income = document.getElementById('offline-budget-income');
         const expense = document.getElementById('offline-budget-expense');
-        const balance = document.getElementById('offline-budget-balance');
         if (income) income.textContent = '+' + Number(totals.income || 0).toLocaleString('ru-RU') + ' ₽';
         if (expense) expense.textContent = '−' + Number(totals.expense || 0).toLocaleString('ru-RU') + ' ₽';
-        if (balance) balance.textContent = Number(totals.balance || 0).toLocaleString('ru-RU') + ' ₽';
     }
     async function handleBudgetSubmit(event) {
         const form = event.target.closest('form[action="/transaction/add"]');
@@ -372,7 +372,10 @@
                 try { renderBudgetSnapshot(await refreshBudgetSnapshot()); } catch (_) { /* Budget may not be enabled. */ }
             } else {
                 const saved = await currentSnapshot();
-                if (saved) identity = { user_id: saved.user_id, family_id: saved.family_id };
+                if (saved) {
+                    identity = { user_id: saved.user_id, family_id: saved.family_id };
+                    if (saved.budget) renderBudgetSnapshot(saved.budget);
+                }
             }
             if (identity) {
                 await updateQueueStatus();
