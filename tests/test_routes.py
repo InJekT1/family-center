@@ -1178,6 +1178,45 @@ class RouteAuthorizationTests(unittest.TestCase):
                 0,
             )
 
+    def test_recipe_ingredients_add_to_cart_without_duplicates(self):
+        with self.TestSessionLocal() as db:
+            db.add(models.ShoppingItem(
+                family_id=self.family_a_id, name="Молоко",
+                store_name="Пятёрочка", is_bought=False,
+            ))
+            db.add(models.ShoppingItem(
+                family_id=self.family_a_id, name="Хлеб",
+                store_name="Любой", is_bought=True,
+            ))
+            db.commit()
+
+        response = self.client.post(
+            "/recipe/to_cart_selected",
+            data=[
+                ("selected_items", "  молоко  "),
+                ("selected_items", "Сыр"),
+                ("selected_items", " сыр "),
+                ("selected_items", "Яйца"),
+                ("selected_items", "Яйца"),
+                ("selected_items", ""),
+            ],
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            active = db.query(models.ShoppingItem).filter_by(
+                family_id=self.family_a_id, is_bought=False,
+            ).all()
+            active_names = [item.name for item in active]
+            self.assertEqual(active_names.count("Молоко"), 1)
+            self.assertEqual(active_names.count("Сыр"), 1)
+            self.assertEqual(active_names.count("Яйца"), 1)
+            self.assertEqual(len(active_names), 3)
+            bought_bread = db.query(models.ShoppingItem).filter_by(
+                family_id=self.family_a_id, name="Хлеб", is_bought=True,
+            ).count()
+            self.assertEqual(bought_bread, 1)
+
     def test_weekly_mealplan_accepts_recipe_from_same_family(self):
         with self.TestSessionLocal() as db:
             recipe = models.Recipe(
