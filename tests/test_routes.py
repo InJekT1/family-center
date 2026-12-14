@@ -2326,9 +2326,12 @@ class RouteAuthorizationTests(unittest.TestCase):
             family.food_fund_spent = 250
             family.household_fund_budget = 600
             family.household_fund_spent = 100
-            car = db.query(models.CarProfile).filter_by(family_id=self.family_a_id).one()
-            car.maintenance_fund = 300
-            car.fuel_spent_month = 75
+            car = models.CarProfile(
+                family_id=self.family_a_id,
+                maintenance_fund=300,
+                fuel_spent_month=75,
+            )
+            db.add(car)
             db.commit()
             car_id = car.id
 
