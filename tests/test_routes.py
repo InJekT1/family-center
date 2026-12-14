@@ -3756,6 +3756,43 @@ class RouteAuthorizationTests(unittest.TestCase):
                 0,
             )
 
+    def test_period_close_cannot_transfer_the_same_fund_twice(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            family.food_fund_budget = 1000
+            family.food_fund_spent = 200
+            bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Savings", current_amount=50, is_shared=True,
+            )
+            db.add(bank)
+            db.commit()
+            bank_id = bank.id
+
+        first = self.client.post(
+            "/budget/close_month_distribute",
+            data={"target_food": f"bank_{bank_id}"},
+            follow_redirects=False,
+        )
+        self.assertEqual(first.status_code, 303)
+        second = self.client.post(
+            "/budget/close_month_distribute",
+            data={"target_food": f"bank_{bank_id}"},
+            follow_redirects=False,
+        )
+        self.assertEqual(second.status_code, 303)
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            self.assertEqual(family.current_period, "10.01.2027 – 09.02.2027")
+            self.assertEqual(bank.current_amount, 850)
+            self.assertEqual(
+                db.query(models.PeriodCloseSnapshot).filter_by(
+                    family_id=self.family_a_id, is_active=True
+                ).count(),
+                1,
+            )
     def test_budget_period_close_can_be_reopened_and_restores_state(self):
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
