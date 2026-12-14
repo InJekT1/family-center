@@ -639,28 +639,24 @@ def _budget_close_state(db: Session, family):
 
 
 def get_salary_cycle_status(db: Session, family_id: int, period_label: str):
-    """Configured contributors must explicitly mark their salary/advance in the shared budget."""
+    """Every configured member confirms all shared income is entered, or none is expected."""
     participants = db.query(models.User).filter(
         models.User.family_id == family_id,
         models.User.salary_day != None
     ).order_by(models.User.display_name).all()
     if not participants:
-        return {"configured": [], "missing": [], "close_day": 9, "end_date": _period_dates(period_label)[1]}
+        return {"configured": [], "missing": [], "status_by_user": {}, "close_day": 9, "end_date": _period_dates(period_label)[1]}
 
-    marked_user_ids = {
-        row[0] for row in db.query(models.Transaction.user_id).filter(
-            models.Transaction.family_id == family_id,
-            models.Transaction.period_label == period_label,
-            models.Transaction.is_archived == False,
-            models.Transaction.is_personal == False,
-            models.Transaction.type == "income",
-            models.Transaction.is_salary_contribution == True,
-        ).distinct().all()
-    }
-    missing = [person for person in participants if person.id not in marked_user_ids]
+    confirmations = db.query(models.BudgetIncomeConfirmation).filter(
+        models.BudgetIncomeConfirmation.family_id == family_id,
+        models.BudgetIncomeConfirmation.period_label == period_label,
+    ).all()
+    status_by_user = {row.user_id: row.status for row in confirmations}
+    missing = [person for person in participants if person.id not in status_by_user]
     return {
         "configured": participants,
         "missing": missing,
+        "status_by_user": status_by_user,
         "close_day": max(int(person.salary_day) for person in participants),
         "end_date": _period_dates(period_label)[1],
     }
@@ -2025,6 +2021,13 @@ async def add_transaction(
         is_arch = (use_p != cur_p)
         pers_flag = (is_personal == "on")
 
+        if t_type == "income" and not pers_flag and is_salary_contribution == "on" and not is_arch:
+            db.query(models.BudgetIncomeConfirmation).filter(
+                models.BudgetIncomeConfirmation.family_id == user.family_id,
+                models.BudgetIncomeConfirmation.user_id == user.id,
+                models.BudgetIncomeConfirmation.period_label == use_p,
+            ).delete(synchronize_session=False)
+
         db.add(models.Transaction(
             family_id=user.family_id, user_id=user.id, author_name=user.display_name,
             type=t_type, category=category, amount=amount, comment=comment,
@@ -2124,6 +2127,31 @@ async def delete_transaction(tx_id: int, request: Request, edit_period: str = Fo
     if edit_period:
         url += "&edit_period=" + quote(edit_period)
     return RedirectResponse(url=url, status_code=303)
+
+@app.post("/budget/income/confirm")
+def confirm_budget_income(request: Request, confirmation: str = Form(...), db: Session = Depends(database.get_db)):
+    user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
+    if not family or confirmation not in ("complete", "no_income") or user.salary_day is None:
+        return RedirectResponse(url="/?tab=budget&income_error=invalid", status_code=303)
+    period_label = family.current_period or get_current_period_label()
+    record = db.query(models.BudgetIncomeConfirmation).filter(
+        models.BudgetIncomeConfirmation.family_id == family.id,
+        models.BudgetIncomeConfirmation.user_id == user.id,
+        models.BudgetIncomeConfirmation.period_label == period_label,
+    ).first()
+    if record:
+        record.status = confirmation
+        record.confirmed_at = realtime.now_msk()
+    else:
+        db.add(models.BudgetIncomeConfirmation(
+            family_id=family.id, user_id=user.id, period_label=period_label,
+            status=confirmation, confirmed_at=realtime.now_msk(),
+        ))
+    db.commit()
+    return RedirectResponse(url="/?tab=budget", status_code=303)
 
 @app.post("/budget/close_month")
 def close_month(request: Request, db: Session = Depends(database.get_db)):
@@ -3766,6 +3794,10 @@ async def close_month_distribute(request: Request, db: Session = Depends(databas
     ).order_by(models.PeriodCloseSnapshot.id.desc()).first()
     if active_close:
         return RedirectResponse(url="/?tab=budget&close_error=already_closed", status_code=303)
+
+    income_status = get_salary_cycle_status(db, family.id, family.current_period or get_current_period_label())
+    if income_status["missing"]:
+        return RedirectResponse(url="/?tab=budget&close_error=income_pending", status_code=303)
 
     form = await request.form()
     operation_key = (form.get("operation_key", "") or "").strip()
