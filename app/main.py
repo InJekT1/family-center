@@ -564,6 +564,7 @@ def home(
     ok_msg: str = "",
     fund_error: str = "",
     fuel_error: str = "",
+    piggy_error: str = "",
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
@@ -978,6 +979,7 @@ def home(
             "user": user, "family": family, "members": family_members, "active_tab": tab,
             "b_mode": b_mode, "err": err, "ok_msg": ok_msg,
             "fund_error": fund_error, "fuel_error": fuel_error,
+            "piggy_error": piggy_error,
             "budget_operation_token": secrets.token_urlsafe(24),
             "banks": visible_banks if user.show_budget else [], "mandatory": mandatory if user.show_budget else [], "categories": categories if user.show_budget else [],
             "transactions": transactions if user.show_budget else [], "member_contributions": member_contributions if user.show_budget else {},
@@ -1612,6 +1614,11 @@ def delete_piggy(bank_id: int, request: Request, db: Session = Depends(database.
         return RedirectResponse(url="/", status_code=303)
     bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bank_id, models.PiggyBank.family_id == user.family_id).first()
     if bank and can_user_see(bank, user.id):
+        if not math.isfinite(bank.current_amount) or bank.current_amount > 0.005:
+            return RedirectResponse(
+                url="/?tab=budget&piggy_error=nonzero_balance",
+                status_code=303,
+            )
         db.delete(bank)
         db.commit()
     return RedirectResponse(url="/?tab=budget", status_code=303)
