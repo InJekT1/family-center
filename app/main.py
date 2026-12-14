@@ -1290,6 +1290,7 @@ async def add_transaction(
     is_personal: str = Form(None),
     target_period: str = Form(""),
     is_salary_contribution: str = Form(None),
+    operation_key: str = Form(""),
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
@@ -1299,6 +1300,12 @@ async def add_transaction(
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
         if not family:
             return RedirectResponse(url="/?tab=budget", status_code=303)
+        if not _claim_budget_operation(
+            db, user.family_id, user.id,
+            f"{operation_key}-transaction-add" if operation_key else "",
+            "transaction_add",
+        ):
+            return RedirectResponse(url="/?tab=budget&err=duplicate_transaction", status_code=303)
         cur_p = family.current_period or get_current_period_label()
         use_p = target_period.strip() if target_period.strip() else cur_p
         is_arch = (use_p != cur_p)
