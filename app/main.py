@@ -14,6 +14,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 from passlib.context import CryptContext
 
 from . import models, database, english_data, realtime, health_ai
@@ -326,6 +327,29 @@ def get_next_period_label(period_label: str, close_day: int = 9) -> str:
         return f"{start.strftime('%d.%m.%Y')} – {end.strftime('%d.%m.%Y')}"
     except (ValueError, TypeError):
         return get_current_period_label(close_day)
+
+
+def _claim_budget_operation(db: Session, family_id: int, user_id: int, operation_key: str, operation_type: str) -> bool:
+    """Atomically claim a one-use key so a repeated form submission cannot move money twice."""
+    key = (operation_key or "").strip()
+    if not key:
+        # Keep compatibility with older clients; current app forms always send a key.
+        return True
+    if len(key) > 128:
+        return False
+    db.add(models.BudgetOperation(
+        family_id=family_id,
+        user_id=user_id,
+        operation_key=key,
+        operation_type=operation_type,
+        created_at=realtime.now_msk(),
+    ))
+    try:
+        db.flush()
+        return True
+    except IntegrityError:
+        db.rollback()
+        return False
 
 
 def _budget_close_state(db: Session, family):
