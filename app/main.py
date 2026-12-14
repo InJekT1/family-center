@@ -2222,6 +2222,16 @@ async def distribute_custom(request: Request, db: Session = Depends(database.get
     if b_mode not in ("shared", "personal"):
         return RedirectResponse(url="/?tab=budget", status_code=303)
 
+    # Serialize budget allocations per family before calculating the free balance.
+    # Updating the family row obtains a write lock (row lock on PostgreSQL, write
+    # reservation on SQLite); the balance is then recalculated from committed data.
+    db.query(models.Family).filter(
+        models.Family.id == user.family_id,
+    ).update({
+        models.Family.current_period: models.Family.current_period,
+    }, synchronize_session=False)
+    db.refresh(family)
+
     active_transactions = db.query(models.Transaction).filter(
         models.Transaction.family_id == user.family_id,
         models.Transaction.is_archived == False,
