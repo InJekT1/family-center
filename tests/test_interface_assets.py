@@ -109,9 +109,9 @@ class InterfaceAssetTests(unittest.TestCase):
             for method, path in route_pattern.findall(main_source)
         }
 
-        form_pattern = re.compile(r"<form\\b([^>]*)>", re.IGNORECASE)
-        action_pattern = re.compile(r"""\\baction=["']([^"']+)["']""", re.IGNORECASE)
-        method_pattern = re.compile(r"""\\bmethod=["']([^"']+)["']""", re.IGNORECASE)
+        form_pattern = re.compile(r"<form\b([^>]*)>", re.IGNORECASE)
+        action_pattern = re.compile(r"""\baction=["']([^"']+)["']""", re.IGNORECASE)
+        method_pattern = re.compile(r"""\bmethod=["']([^"']+)["']""", re.IGNORECASE)
         templates = sorted((root / "templates").glob("*.html"))
         checked_forms = 0
 
@@ -139,8 +139,8 @@ class InterfaceAssetTests(unittest.TestCase):
     def _normalize_route(path):
         import re
 
-        path = re.sub(r"\\{\\{.*?\\}\\}", "{param}", path)
-        return re.sub(r"\\{[^}]+\\}", "{param}", path)
+        path = re.sub(r"\{\{.*?\}\}", "{param}", path)
+        return re.sub(r"\{[^}]+\}", "{param}", path)
 
 if __name__ == "__main__":
     unittest.main()
