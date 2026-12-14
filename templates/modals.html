@@ -595,18 +595,25 @@
 <div id="sheet-mealplan-cart" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-mealplan-cart')">
     <div class="sheet">
         <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">🛒 Ингредиенты на неделю</h3><button class="secondary small" onclick="closeSheet('sheet-mealplan-cart')">✕</button></div>
-        <p style="font-size: 12px; color: var(--muted); margin-top: 0;">Снимите галочки с продуктов, которые уже есть дома:</p>
-        <form action="/recipe/to_cart_selected" method="post">
+        <p style="font-size: 12px; color: var(--muted); margin-top: 0;">Уже добавленные продукты отмечены и недоступны для повторного выбора.</p>
+        <form action="/recipe/to_cart_selected" method="post" id="mealplan-cart-form">
             {% if not weekly_ingredients %}<div style="font-size: 13px; color: var(--muted); margin-bottom: 10px;">Добавьте блюда из Книги рецептов в «Меню на неделю».</div>{% endif %}
+            {% if weekly_ingredients %}
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;">
+                <span id="mealplan-cart-summary" role="status" aria-live="polite" style="font-size:12px;color:var(--muted);flex:1;"></span>
+                <button type="button" class="secondary small" onclick="selectMealplanCartMissing()">Выбрать отсутствующие</button>
+                <button type="button" class="secondary small" onclick="clearMealplanCartSelection()">Снять выбор</button>
+            </div>
+            {% endif %}
             {% for ing in weekly_ingredients %}
-            {% set ing_key = ' '.join(ing.split()).lower() %}
+            {% set ing_key = ' '.join(ing.split()).casefold() %}
             {% set ing_in_cart = ing_key in weekly_ingredients_in_cart %}
             <label class="switch-row">
                 <span>{{ ing }}{% if ing_in_cart %}<small style="display:block;color:var(--success);font-size:11px;">✓ Уже есть в списке покупок</small>{% endif %}</span>
-                <input type="checkbox" name="selected_items" value="{{ ing }}" {% if not ing_in_cart %}checked{% endif %}>
+                <input type="checkbox" name="selected_items" value="{{ ing }}" data-mealplan-ingredient {% if ing_in_cart %}disabled{% else %}checked{% endif %}>
             </label>
             {% endfor %}
-            {% if weekly_ingredients %}<button type="submit" class="success" style="margin-top: 10px;">Отправить выбранное в покупки</button>{% endif %}
+            {% if weekly_ingredients %}<button type="submit" class="success" style="margin-top: 10px;">Добавить выбранное в покупки</button>{% endif %}
         </form>
     </div>
 </div>
