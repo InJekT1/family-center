@@ -1687,6 +1687,36 @@ class RouteAuthorizationTests(unittest.TestCase):
                 0,
             )
 
+    def test_shopping_page_shows_cost_estimate_from_saved_purchase_price(self):
+        today = main_module.realtime.now_msk().date()
+        with self.TestSessionLocal() as db:
+            db.query(models.User).filter_by(id=self.user_a_id).update({"show_recipes": True})
+            recipe = models.Recipe(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                category="Вторые блюда", title="Milk recipe",
+                ingredients="500 мл Молоко", instructions="", is_shared=True,
+            )
+            db.add(recipe)
+            db.flush()
+            db.add_all([
+                models.WeeklyMealPlan(
+                    family_id=self.family_a_id, day_index=today.weekday(),
+                    meal_type="breakfast", recipe_id=recipe.id,
+                ),
+                models.ShoppingItem(
+                    family_id=self.family_a_id, name="Молоко", weight="1 л",
+                    last_price=120, actual_price=120, is_bought=True,
+                    bought_at=datetime(2026, 1, 1),
+                ),
+            ])
+            db.commit()
+
+        response = self.client.get("/?tab=shopping")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Предварительная стоимость ингредиентов", response.text)
+        self.assertIn("С ценой: 1 из 1", response.text)
+        self.assertIn("60", response.text)
+
     def test_meal_calendar_marks_weekly_and_dated_meals_and_prefills_date(self):
         today = main_module.realtime.now_msk().date()
         with self.TestSessionLocal() as db:
