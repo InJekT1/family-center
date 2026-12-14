@@ -152,6 +152,54 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertNotIn("SHARED_VIEW_MARKER", personal_response.text)
         self.assertNotIn("PERSONAL_B_MARKER", personal_response.text)
 
+    def test_archived_budget_totals_are_scoped_to_shared_or_own_personal_mode(self):
+        period = "10.11.2026 – 09.12.2026"
+        with self.TestSessionLocal() as db:
+            db.add_all([
+                models.Transaction(
+                    family_id=self.family_a_id, user_id=self.user_a_id,
+                    author_name="User A", type="income", category="Общий доход",
+                    comment="ARCHIVED_SHARED_MARKER", amount=1000,
+                    is_personal=False, period_label=period, is_archived=True,
+                ),
+                models.Transaction(
+                    family_id=self.family_a_id, user_id=self.user_a_id,
+                    author_name="User A", type="income", category="Личный доход",
+                    comment="ARCHIVED_PERSONAL_A_MARKER", amount=200,
+                    is_personal=True, period_label=period, is_archived=True,
+                ),
+                models.Transaction(
+                    family_id=self.family_a_id, user_id=self.user_b_id,
+                    author_name="User B", type="income", category="Личный доход",
+                    comment="ARCHIVED_PERSONAL_B_MARKER", amount=300,
+                    is_personal=True, period_label=period, is_archived=True,
+                ),
+            ])
+            db.commit()
+
+        shared = self.client.get("/?tab=budget&b_mode=shared")
+        self.assertEqual(shared.status_code, 200)
+        self.assertIn("ARCHIVED_SHARED_MARKER", shared.text)
+        self.assertNotIn("ARCHIVED_PERSONAL_A_MARKER", shared.text)
+        self.assertNotIn("ARCHIVED_PERSONAL_B_MARKER", shared.text)
+        self.assertIn("1 000", shared.text)
+
+        personal = self.client.get("/?tab=budget&b_mode=personal")
+        self.assertEqual(personal.status_code, 200)
+        self.assertIn("ARCHIVED_PERSONAL_A_MARKER", personal.text)
+        self.assertNotIn("ARCHIVED_SHARED_MARKER", personal.text)
+        self.assertNotIn("ARCHIVED_PERSONAL_B_MARKER", personal.text)
+        self.assertIn("200", personal.text)
+
+        archive = self.client.get(
+            "/",
+            params={"tab": "budget", "b_mode": "shared", "edit_period": period},
+        )
+        self.assertEqual(archive.status_code, 200)
+        self.assertIn("ARCHIVED_SHARED_MARKER", archive.text)
+        self.assertNotIn("ARCHIVED_PERSONAL_A_MARKER", archive.text)
+        self.assertNotIn("ARCHIVED_PERSONAL_B_MARKER", archive.text)
+
     def test_shared_salary_contributions_are_tracked_per_family_member(self):
         period = "10.11.2026 – 09.12.2026"
         with self.TestSessionLocal() as db:
