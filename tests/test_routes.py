@@ -681,6 +681,98 @@ class RouteAuthorizationTests(unittest.TestCase):
 
 
 
+    def test_transaction_edit_corrects_amount_without_changing_history_metadata(self):
+        original_created = datetime(2026, 12, 1, 10, 30)
+        with self.TestSessionLocal() as db:
+            tx = models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                author_name="User A", type="income", category="Salary",
+                amount=50000, comment="December salary",
+                is_personal=False, is_salary_contribution=True,
+                period_label="10.11.2026 – 09.12.2026",
+                is_archived=True, created_at=original_created,
+            )
+            db.add(tx)
+            db.commit()
+            tx_id = tx.id
+
+        response = self.client.post(
+            f"/transaction/edit/{tx_id}",
+            data={
+                "category": "Зарплата",
+                "amount": "52000",
+                "comment": "Исправленная сумма",
+                "operation_key": "test-edit-archived-transaction",
+                "b_mode": "shared",
+                "edit_period": "10.11.2026 – 09.12.2026",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("edit_period=", response.headers["location"])
+        with self.TestSessionLocal() as db:
+            tx = db.query(models.Transaction).filter_by(id=tx_id).one()
+            self.assertEqual(tx.amount, 52000)
+            self.assertEqual(tx.category, "Зарплата")
+            self.assertEqual(tx.comment, "Исправленная сумма")
+            self.assertEqual(tx.type, "income")
+            self.assertTrue(tx.is_salary_contribution)
+            self.assertTrue(tx.is_archived)
+            self.assertEqual(tx.period_label, "10.11.2026 – 09.12.2026")
+            self.assertEqual(tx.author_name, "User A")
+            self.assertEqual(tx.created_at, original_created)
+
+    def test_another_member_cannot_edit_private_transaction(self):
+        with self.TestSessionLocal() as db:
+            tx = models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                author_name="User A", type="expense", category="Private",
+                amount=250, is_personal=True, period_label="current",
+            )
+            db.add(tx)
+            db.commit()
+            tx_id = tx.id
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        response = self.client.post(
+            f"/transaction/edit/{tx_id}",
+            data={
+                "category": "Changed", "amount": "999",
+                "comment": "Not allowed", "operation_key": "private-edit-attempt",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            tx = db.query(models.Transaction).filter_by(id=tx_id).one()
+            self.assertEqual(tx.category, "Private")
+            self.assertEqual(tx.amount, 250)
+
+    def test_transaction_edit_rejects_another_family_transaction(self):
+        with self.TestSessionLocal() as db:
+            tx = models.Transaction(
+                family_id=self.family_b_id, user_id=self.user_foreign_id,
+                author_name="Foreign User", type="expense", category="Other",
+                amount=700, is_personal=False, period_label="current",
+            )
+            db.add(tx)
+            db.commit()
+            tx_id = tx.id
+
+        response = self.client.post(
+            f"/transaction/edit/{tx_id}",
+            data={
+                "category": "Hijack", "amount": "1",
+                "operation_key": "foreign-edit-attempt",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            tx = db.query(models.Transaction).filter_by(id=tx_id).one()
+            self.assertEqual(tx.category, "Other")
+            self.assertEqual(tx.amount, 700)
+
     def test_personal_transaction_cannot_be_deleted_by_another_family_member(self):
         with self.TestSessionLocal() as db:
             transaction = models.Transaction(
