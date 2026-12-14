@@ -896,12 +896,16 @@ async def get_weather(request: Request, db: Session = Depends(database.get_db)):
     cached = _WEATHER_CACHE.get(cache_key)
     if cached and now_ts - cached[0] < cached[1]:
         return cached[2]
+    previous_last_modified = cached[3] if cached and len(cached) > 3 else None
+    request_headers = {"User-Agent": _WEATHER_USER_AGENT, "Accept": "application/json"}
+    if previous_last_modified:
+        request_headers["If-Modified-Since"] = previous_last_modified
 
     try:
         async with httpx.AsyncClient(
             timeout=8.0,
             follow_redirects=True,
-            headers={"User-Agent": _WEATHER_USER_AGENT, "Accept": "application/json"},
+            headers=request_headers,
         ) as client:
             geo_response = await client.get(
                 "https://geocoding-api.open-meteo.com/v1/search",
@@ -918,9 +922,21 @@ async def get_weather(request: Request, db: Session = Depends(database.get_db)):
                 "https://api.met.no/weatherapi/locationforecast/2.0/compact",
                 params={"lat": latitude, "lon": longitude},
             )
+            expires_header = forecast_response.headers.get("Expires")
+            response_last_modified = forecast_response.headers.get("Last-Modified")
+            if forecast_response.status_code == 304 and cached:
+                result = cached[2]
+                minimum_ttl = 1800 if str(place.get("country_code") or "").upper() in {"FI", "NO", "SE", "DK", "IS"} else 10800
+                ttl = minimum_ttl
+                if expires_header:
+                    try:
+                        ttl = max(ttl, int(parsedate_to_datetime(expires_header).timestamp() - now_ts))
+                    except (TypeError, ValueError, OverflowError):
+                        pass
+                _WEATHER_CACHE[cache_key] = (now_ts, ttl, result, response_last_modified or previous_last_modified)
+                return result
             forecast_response.raise_for_status()
             forecast = forecast_response.json()
-            expires_header = forecast_response.headers.get("Expires")
 
         properties = forecast.get("properties") or {}
         series = properties.get("timeseries") or []
@@ -982,7 +998,7 @@ async def get_weather(request: Request, db: Session = Depends(database.get_db)):
                 ttl = max(ttl, int(parsedate_to_datetime(expires_header).timestamp() - now_ts))
             except (TypeError, ValueError, OverflowError):
                 pass
-        _WEATHER_CACHE[cache_key] = (now_ts, ttl, result)
+        _WEATHER_CACHE[cache_key] = (now_ts, ttl, result, response_last_modified)
         return result
     except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
         logging.getLogger(__name__).warning("Weather forecast request failed for configured city: %s", exc)
