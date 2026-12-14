@@ -384,6 +384,29 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn(".modal-backdrop { z-index: 150 !important; }", ui_css)
         self.assertNotIn("transform: translateY(4px)", ui_css)
 
+    def test_remaining_tab_templates_have_balanced_divs(self):
+        from pathlib import Path
+        import re
+
+        root = Path(__file__).resolve().parents[1]
+        for name in ("tab_tasks.html", "tab_english.html", "tab_health.html", "tab_settings.html"):
+            source = (root / "templates" / name).read_text(encoding="utf-8")
+            opened = len(re.findall(r"<div\\b", source, re.IGNORECASE))
+            closed = len(re.findall(r"</div\\s*>", source, re.IGNORECASE))
+            self.assertEqual(opened, closed, f"Unbalanced div tags in {name}")
+
+    def test_budget_is_reachable_and_chat_mobile_controls_stay_visible(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        today = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
+        chat = (root / "templates" / "tab_chat.html").read_text(encoding="utf-8")
+        self.assertIn("showTab('budget', null)", index)
+        self.assertIn("showTab('budget', document.getElementById('nav-more'))", today)
+        self.assertIn(".tg-header-main { flex: 1 1 auto; min-width: 0;", chat)
+        self.assertIn(".msg-swipe-delete { position:absolute; right:0;", chat)
+
     @staticmethod
     def _normalize_route(path):
         import re
