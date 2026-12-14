@@ -1,17 +1,20 @@
 <style>
 .tg-container { display: flex; flex-direction: column; height: calc(100dvh - 142px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); background: var(--card); border-radius: 20px; overflow: hidden; box-shadow: 0 4px 16px rgba(0,0,0,0.06); position: relative; }
-.tg-header { background: var(--primary); color: var(--primary-text); padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }
+.tg-header { background: var(--primary); color: var(--primary-text); padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; min-width: 0; }
+.tg-header-main { flex: 1 1 auto; min-width: 0; overflow: hidden; }
+.tg-header > button, .tg-header > form { flex: 0 0 auto; }
+.tg-header > form button { white-space: nowrap; }
 .tg-list { flex: 1; overflow-y: auto; }
 .tg-chat-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--border); cursor: pointer; position: relative; transition: transform 0.2s; background: var(--card); }
 .tg-avatar { width: 46px; height: 46px; border-radius: 50%; background: linear-gradient(135deg, #3b82f6, #6366f1); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px; flex-shrink: 0; }
 .tg-fab { position: absolute; right: 16px; bottom: 16px; height: 46px; padding: 0 16px; border-radius: 24px; background: var(--primary); color: var(--primary-text); border: none; font-size: 13px; font-weight: 700; box-shadow: 0 6px 16px rgba(37,99,235,0.35); display: flex; align-items: center; gap: 6px; cursor: pointer; width: auto; }
 .tg-messages { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: var(--chat-bg); }
 .date-divider { align-self: center; background: rgba(15,23,42,0.22); color: #fff; font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 12px; margin: 4px 0; }
-.msg-bubble { max-width: 84%; padding: 9px 12px; border-radius: 16px; position: relative; font-size: 15px; line-height: 1.38; word-break: break-word; box-shadow: 0 1px 3px rgba(0,0,0,0.08); user-select: none; }
+.msg-bubble { max-width: 84%; padding: 9px 12px; border-radius: 16px; position: relative; font-size: 15px; line-height: 1.38; word-break: break-word; box-shadow: 0 1px 3px rgba(0,0,0,0.08); user-select: none; transition: transform .18s ease; }
 .msg-in { align-self: flex-start; background: var(--msg-in-bg); color: var(--msg-in-text); border-bottom-left-radius: 4px; }
 .msg-out { align-self: flex-end; background: var(--msg-out-bg); color: var(--msg-out-text); border-bottom-right-radius: 4px; }
 .msg-meta { font-size: 10px; opacity: 0.72; text-align: right; margin-top: 3px; display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
-.msg-swipe-delete { position:absolute; right:-74px; top:0; width:68px; height:100%; border:0; border-radius:12px; background:#ef4444; color:#fff; font-size:11px; font-weight:800; padding:0 4px; }
+.msg-swipe-delete { position:absolute; right:0; top:0; width:68px; height:100%; border:0; border-radius:12px; background:#ef4444; color:#fff; font-size:11px; font-weight:800; padding:0 4px; }
 .tg-input-bar { background: var(--card); padding: 8px 10px; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .wave-bars { display: flex; align-items: center; gap: 2px; height: 22px; cursor: pointer; }
 .wave-bar { width: 3px; background: currentColor; border-radius: 2px; }
