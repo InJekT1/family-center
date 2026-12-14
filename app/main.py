@@ -2324,6 +2324,12 @@ def recipe_to_cart_selected(request: Request, selected_items: list[str] = Form([
 
             if matching:
                 if dimension:
+                    if (
+                        not matching.weight
+                        and not getattr(matching, "price_weight", "")
+                        and ((matching.last_price or 0) > 0 or (matching.actual_price or 0) > 0)
+                    ):
+                        matching.price_weight = "?"
                     matching.weight = _format_shopping_weight(dimension, entry["amount"])
                 elif not matching.weight and entry["weight"]:
                     matching.weight = entry["weight"]
