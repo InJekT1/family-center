@@ -16,7 +16,8 @@
         #today .today-muted { color:var(--muted); font-size:12px; }
         #today .today-task { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--border); font-size:14px; }
         #today .today-task:last-child { border-bottom:0; }
-        #today .today-check { width:32px; height:32px; min-width:32px; flex:0 0 32px; padding:0; border-radius:10px; }
+        #today .today-check { width:30px; height:30px; min-width:30px; flex:0 0 30px; padding:0; border-radius:9px; border:1.5px solid var(--muted); background:transparent; color:var(--primary); font-size:17px; font-weight:800; line-height:1; display:grid; place-items:center; }
+        #today .today-check:focus-visible { outline:3px solid var(--primary); outline-offset:2px; }
         #today .today-progress { margin:0 0 8px; padding:10px 11px; border-radius:12px; background:var(--surface-2, var(--bg)); }
         #today .today-progress-track { height:7px; overflow:hidden; border-radius:99px; background:var(--border); }
         #today .today-progress-track span { display:block; height:100%; border-radius:inherit; background:var(--primary); transition:width .2s ease; }
@@ -86,6 +87,7 @@
                     <div class="today-muted">Следующий приём: <b>{{ tr.next_dose_at.strftime('%H:%M') if tr.next_dose_at else 'сейчас' }}</b>{% if tr.last_temp %} · Температура {{ tr.last_temp }}°{% endif %}</div>
                 </div>
                 <form action="/health/treatment/dose/{{ tr.id }}" method="post" style="margin:0;">
+                    <input type="hidden" name="return_tab" value="today">
                     <button type="submit" class="success small" style="height:32px;">Дал(а)</button>
                 </form>
             </div>
@@ -151,7 +153,8 @@
             {% for t in active_today_tasks[:5] %}
             <div class="today-task">
                 <form action="/taskitem/toggle/{{ t.id }}" method="post" style="margin:0;">
-                    <button type="submit" class="secondary today-check" aria-label="Завершить задачу: {{ t.title }}">○</button>
+                    <input type="hidden" name="return_tab" value="today">
+                    <button type="submit" class="secondary today-check" aria-label="Отметить выполненной задачу: {{ t.title }}" title="Отметить выполненной">□</button>
                 </form>
                 <div style="flex:1;min-width:0;">
                     {% if t.time_slot %}<div style="font-size:11px;color:var(--primary);font-weight:750;">{{ t.time_slot }}</div>{% endif %}
