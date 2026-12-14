@@ -27,6 +27,8 @@
         <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">✨ Распределить ({{ free_balance | money }} ₽)</h3><button class="secondary small" onclick="closeSheet('sheet-distribute')">✕</button></div>
         <p style="font-size: 12px; color: var(--muted); margin-top: 0;">Укажите, куда и какую сумму зачислить:</p>
         <form action="/piggy/distribute_custom" method="post">
+            <input type="hidden" name="operation_key" value="{{ budget_operation_token }}-piggy-distribution">
+            <input type="hidden" name="b_mode" value="{{ b_mode }}">
             {% for b in banks %}
             <div class="row" style="padding: 8px 0; border-bottom: 1px solid #f1f5f9;">
                 <div style="flex: 1;">
@@ -536,6 +538,7 @@
             <button type="submit" class="success" style="margin-top: 8px;">Пополнить фонд</button>
         </form>
         <form action="/shopping/fund/transfer_rem" method="post" style="margin-top: 8px;">
+            <input type="hidden" name="operation_key" value="{{ budget_operation_token }}-fund-remainder">
             <input type="hidden" name="fund_type" id="ft-rem-type" value="food">
             <div style="font-size:12px;color:var(--muted);margin:4px 0;">Куда перенести остаток:</div>
             <select name="target_bank_id" required>
@@ -815,6 +818,7 @@
         {% set close_house = [family.household_fund_budget - family.household_fund_spent, 0] | max %}
         {% set close_auto = [car.maintenance_fund if car else 0, 0] | max %}
         <form action="/budget/close_month_distribute" method="post" onsubmit="return confirm('Закрыть период и сохранить выбранное распределение остатков?');">
+            <input type="hidden" name="operation_key" value="{{ budget_operation_token }}-period-close">
             {% for key, label, amount in [('food','🍏 Продукты',close_food),('household','🧸 Быт / Дети',close_house),('auto','🚗 Автомобиль',close_auto)] %}
             <div style="border:1px solid var(--border);border-radius:12px;padding:10px;margin-bottom:8px;">
                 <div class="row"><b>{{ label }}</b><b>{{ amount | money }} ₽</b></div>
