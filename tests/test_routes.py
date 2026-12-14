@@ -1895,6 +1895,97 @@ class RouteAuthorizationTests(unittest.TestCase):
 
 
 
+    def test_reopening_period_refuses_to_overwrite_financial_activity_after_close(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            family.food_fund_budget = 1000
+            family.food_fund_spent = 200
+            bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Savings", current_amount=50, is_shared=True,
+            )
+            payment = models.MandatoryPayment(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Internet", default_amount=40, is_paid_this_month=False,
+            )
+            db.add_all([bank, payment])
+            db.commit()
+            bank_id, payment_id = bank.id, payment.id
+
+        response = self.client.post(
+            "/budget/close_month_distribute",
+            data={"target_food": f"bank_{bank_id}"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+
+        # These are legitimate operations in the newly opened period.
+        self.client.post(
+            f"/piggy/adjust/{bank_id}",
+            data={"action": "add", "amount": "25"},
+            follow_redirects=False,
+        )
+        self.client.post(
+            f"/mandatory/pay/{payment_id}",
+            data={"actual_amount": "40"},
+            follow_redirects=False,
+        )
+
+        response = self.client.post("/budget/reopen_period", follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("err=", response.headers.get("location", ""))
+
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            payment = db.query(models.MandatoryPayment).filter_by(id=payment_id).one()
+            txs = db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id
+            ).all()
+            active_close = db.query(models.PeriodCloseSnapshot).filter_by(
+                family_id=self.family_a_id, is_active=True
+            ).one()
+            self.assertEqual(family.current_period, "10.01.2027 – 09.02.2027")
+            self.assertEqual(bank.current_amount, 875)
+            self.assertTrue(payment.is_paid_this_month)
+            self.assertEqual(len(txs), 1)
+            self.assertEqual(txs[0].amount, 40)
+            self.assertFalse(txs[0].is_archived)
+            self.assertTrue(active_close.is_active)
+
+    def test_repeated_period_close_does_not_distribute_funds_twice(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            family.food_fund_budget = 1000
+            family.food_fund_spent = 200
+            bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Savings", current_amount=50, is_shared=True,
+            )
+            db.add(bank)
+            db.commit()
+            bank_id = bank.id
+
+        payload = {"target_food": f"bank_{bank_id}"}
+        first = self.client.post(
+            "/budget/close_month_distribute", data=payload, follow_redirects=False
+        )
+        second = self.client.post(
+            "/budget/close_month_distribute", data=payload, follow_redirects=False
+        )
+        self.assertEqual(first.status_code, 303)
+        self.assertEqual(second.status_code, 303)
+
+        with self.TestSessionLocal() as db:
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            active_closes = db.query(models.PeriodCloseSnapshot).filter_by(
+                family_id=self.family_a_id, is_active=True
+            ).count()
+            self.assertEqual(bank.current_amount, 850)
+            self.assertEqual(active_closes, 1)
+
     def test_budget_period_close_can_be_reopened_and_restores_state(self):
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
