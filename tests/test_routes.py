@@ -3946,6 +3946,49 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(len(txs), 1)
             self.assertEqual(txs[0].amount, 100)
 
+    def test_shopping_fund_remainder_transfer_ignores_duplicate_submission(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.food_fund_budget = 300
+            family.food_fund_spent = 100
+            bank = models.PiggyBank(
+                family_id=self.family_a_id,
+                owner_id=self.user_a_id,
+                name="Family reserve",
+                current_amount=50,
+                is_shared=True,
+            )
+            db.add(bank)
+            db.commit()
+            bank_id = bank.id
+
+        payload = {
+            "fund_type": "food",
+            "target_bank_id": str(bank_id),
+            "operation_key": "test-food-remainder-once",
+        }
+        first = self.client.post(
+            "/shopping/fund/transfer_rem", data=payload, follow_redirects=False
+        )
+        repeated = self.client.post(
+            "/shopping/fund/transfer_rem", data=payload, follow_redirects=False
+        )
+        self.assertEqual(first.status_code, 303)
+        self.assertEqual(repeated.status_code, 303)
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            movements = db.query(models.PiggyBankOperation).filter_by(
+                family_id=self.family_a_id, bank_id=bank_id
+            ).all()
+            self.assertEqual(bank.current_amount, 250)
+            self.assertEqual(family.food_fund_budget, 300)
+            self.assertEqual(family.food_fund_spent, 300)
+            self.assertEqual(len(movements), 1)
+            self.assertEqual(movements[0].operation_type, "deposit")
+            self.assertEqual(movements[0].amount, 200)
+            self.assertEqual(movements[0].balance_after, 250)
+
     def test_household_fund_topup_uses_household_expense_category(self):
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
