@@ -562,6 +562,8 @@ def home(
     room_id: int = 0,
     err: str = "",
     ok_msg: str = "",
+    fund_error: str = "",
+    fuel_error: str = "",
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
@@ -975,6 +977,7 @@ def home(
         context={
             "user": user, "family": family, "members": family_members, "active_tab": tab,
             "b_mode": b_mode, "err": err, "ok_msg": ok_msg,
+            "fund_error": fund_error, "fuel_error": fuel_error,
             "budget_operation_token": secrets.token_urlsafe(24),
             "banks": visible_banks if user.show_budget else [], "mandatory": mandatory if user.show_budget else [], "categories": categories if user.show_budget else [],
             "transactions": transactions if user.show_budget else [], "member_contributions": member_contributions if user.show_budget else {},
@@ -2409,7 +2412,9 @@ def add_car_fuel(request: Request, price_per_liter: float = Form(...), amount: f
         if not _claim_budget_operation(
             db, user.family_id, user.id, operation_key, "car_fuel"
         ):
-            return RedirectResponse(url="/?tab=auto", status_code=303)
+            if user and car and amount > car.maintenance_fund + 0.005:
+        return RedirectResponse(url="/?tab=auto&fuel_error=insufficient_auto_fund", status_code=303)
+    return RedirectResponse(url="/?tab=auto", status_code=303)
         liters = round(amount / price_per_liter, 2)
         car.fuel_spent_month += amount
         car.maintenance_fund = max(car.maintenance_fund - amount, 0.0) # Списываем из общего фонда Авто
