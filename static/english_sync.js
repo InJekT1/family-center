@@ -11,7 +11,7 @@
     'familyCenterEnglishListeningA0_v1','familyCenterEnglishListeningA1_v1'
   ];
   const status=document.getElementById('english-sync-status');
-  let revision=0,ready=false,busy=false,timer=null,lastServerUpdated='';
+  let revision=0,ready=false,busy=false,timer=null,lastServerUpdated='',applyingRemote=false;
   const say=(message,good=false)=>{
     if(!status)return;
     status.textContent=message;
@@ -40,11 +40,14 @@
     return local===undefined?remote:local;
   };
   const applySnapshot=data=>{
-    KEYS.forEach(key=>{
-      if(Object.prototype.hasOwnProperty.call(data,key)){
-        try{localStorage.setItem(key,JSON.stringify(data[key]));}catch(e){}
-      }
-    });
+    applyingRemote=true;
+    try{
+      KEYS.forEach(key=>{
+        if(Object.prototype.hasOwnProperty.call(data,key)){
+          try{localStorage.setItem(key,JSON.stringify(data[key]));}catch(e){}
+        }
+      });
+    }finally{applyingRemote=false;}
   };
   const getServer=async()=>{
     const response=await fetch(API,{credentials:'same-origin',headers:{'Accept':'application/json'}});
@@ -85,7 +88,7 @@
     }catch(error){say('Синхронизация: '+(error.message||'ошибка сети')+' Изменения пока остаются на этом устройстве.');}
     finally{busy=false;}
   }
-  function schedule(){if(!ready)return;clearTimeout(timer);timer=setTimeout(syncNow,1200);}
+  function schedule(){if(!ready||applyingRemote)return;clearTimeout(timer);timer=setTimeout(()=>{timer=null;syncNow();},1200);}
   const originalSetItem=Storage.prototype.setItem;
   Storage.prototype.setItem=function(key,value){
     const result=originalSetItem.call(this,key,value);
@@ -93,18 +96,14 @@
     return result;
   };
   async function poll(){
-    if(!ready||busy)return;
+    if(!ready||busy||timer!==null)return;
     try{
       const server=await getServer();
       const remoteRevision=Number(server.revision)||0;
       if(remoteRevision>revision){
-        const combined=merge(server.progress||{},localSnapshot());
-        applySnapshot(combined);
+        applySnapshot(server.progress||{});
         revision=remoteRevision;
         lastServerUpdated=server.updated_at||'';
-        await putServer(combined,revision).then(result=>{
-          if(!result.conflict)revision=Number(result.data.revision)||revision+1;
-        });
         say('✓ Получены обновления с другого устройства.',true);
       }
     }catch(e){/* Offline polling is intentionally silent. */}
