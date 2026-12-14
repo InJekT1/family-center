@@ -227,6 +227,44 @@
                         <div style="font-size:19px;font-weight:800;color:var(--success);">{{ weekly_ingredients_to_buy_count }}</div>
                     </div>
                 </div>
+                <div style="margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:12px;background:var(--bg);">
+                    <div class="row" style="align-items:center;">
+                        <div>
+                            <div style="font-size:11px;color:var(--muted);">Предварительная стоимость ингредиентов</div>
+                            <div style="font-size:21px;font-weight:900;color:var(--primary);">{{ weekly_cost_estimate.total | money }} ₽</div>
+                        </div>
+                        <div style="text-align:right;font-size:11px;color:var(--muted);">
+                            С ценой: {{ weekly_cost_estimate.priced_count }} из {{ weekly_cost_estimate.item_count }}<br>
+                            Без цены: {{ weekly_cost_estimate.unpriced_count }}
+                        </div>
+                    </div>
+                    <div style="font-size:10px;color:var(--muted);margin-top:5px;">
+                        Расчёт по последней сохранённой цене покупки и размеру упаковки. Лимиты цен не учитываются. Это ориентир, не сумма будущего чека.
+                    </div>
+                    {% if weekly_cost_estimate.items %}
+                    <details style="margin-top:8px;">
+                        <summary style="cursor:pointer;font-size:12px;font-weight:700;">Показать расчёт по продуктам</summary>
+                        <div style="margin-top:6px;">
+                            {% for cost_item in weekly_cost_estimate.items %}
+                            <div class="row" style="padding:5px 0;border-bottom:1px solid var(--border);font-size:12px;">
+                                <span style="min-width:0;flex:1;">
+                                    <b>{{ cost_item.name }}</b>
+                                    {% if cost_item.quantity %}<span style="color:var(--muted);"> · {{ cost_item.quantity }}</span>{% endif %}
+                                    {% if not cost_item.priced %}
+                                    <span style="display:block;color:var(--muted);font-size:10px;">Нет подходящей сохранённой цены или единицы измерения</span>
+                                    {% endif %}
+                                </span>
+                                {% if cost_item.priced %}
+                                <b style="white-space:nowrap;">{{ cost_item.estimated_cost | money }} ₽</b>
+                                {% else %}
+                                <span style="white-space:nowrap;color:var(--muted);">—</span>
+                                {% endif %}
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </details>
+                    {% endif %}
+                </div>
             </div>
             
             <div style="margin:12px 0 14px;padding:12px;border:1px solid var(--border);border-radius:16px;background:var(--card);">
