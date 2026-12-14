@@ -771,6 +771,9 @@ class RouteAuthorizationTests(unittest.TestCase):
 
     def test_receipt_does_not_delete_unpurchased_selected_items(self):
         with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.food_fund_budget = 200
+            family.food_fund_spent = 0
             bought = models.ShoppingItem(
                 family_id=self.family_a_id, name="Bought item",
                 is_base_basket=False, is_bought=True, actual_price=100,
