@@ -31,7 +31,15 @@
   }
   let state={date:localDate(),done:{}};
   function load(){const saved=read(KEY);state=saved.date===localDate()?saved:{date:localDate(),done:{}};if(!state.done||typeof state.done!=='object')state.done={};}
-  function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
+  function save(){
+    try{
+      localStorage.setItem(KEY,JSON.stringify(state));
+      const tasks=tasksForToday(),minutes=tasks.filter(x=>state.done[x.id]).reduce((n,x)=>n+x.minutes,0);
+      const history=read('familyCenterEnglishDailyHistory_v1');
+      history[state.date]={minutes,completedTasks:tasks.filter(x=>state.done[x.id]).length,totalTasks:tasks.length,updatedAt:new Date().toISOString()};
+      localStorage.setItem('familyCenterEnglishDailyHistory_v1',JSON.stringify(history));
+    }catch(e){}
+  }
   function render(){
     const host=$('english-daily-tasks');if(!host)return;
     const tasks=tasksForToday();const total=tasks.reduce((n,x)=>n+x.minutes,0);
