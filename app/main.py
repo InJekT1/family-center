@@ -3393,6 +3393,7 @@ def add_car_fuel(
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
+    _lock_family_budget(db, user.family_id)
     car = db.query(models.CarProfile).filter(
         models.CarProfile.family_id == user.family_id
     ).first()
@@ -3453,6 +3454,7 @@ def transfer_fuel_remainder(request: Request, db: Session = Depends(database.get
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
+    _lock_family_budget(db, user.family_id)
     car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
     if user and car:
         rem = car.fuel_budget_month - car.fuel_spent_month
@@ -3482,8 +3484,7 @@ async def add_car_maintenance(request: Request, action_type: str = Form(...), ti
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
-    if action_type == "deposit":
-        _lock_family_budget(db, user.family_id)
+    _lock_family_budget(db, user.family_id)
     car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
     allowed_actions = {"deposit", "parts", "oil_change"}
     if (
