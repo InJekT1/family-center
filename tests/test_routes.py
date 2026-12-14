@@ -1394,6 +1394,52 @@ class RouteAuthorizationTests(unittest.TestCase):
             ).count()
             self.assertEqual(bought_bread, 1)
 
+    def test_recipe_cart_sums_mass_volume_and_piece_quantities(self):
+        with self.TestSessionLocal() as db:
+            db.add(models.ShoppingItem(
+                family_id=self.family_a_id, name="Молоко",
+                weight="100 г", store_name="Пятёрочка", is_bought=False,
+            ))
+            db.commit()
+
+        response = self.client.post(
+            "/recipe/to_cart_selected",
+            data={"selected_items": [
+                "200 г Молоко", "0,3 кг молоко",
+                "150 мл Сливки", "0,25 л сливки",
+                "2 шт. Яйца", "3 шт яйца",
+            ]},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            milk = db.query(models.ShoppingItem).filter_by(
+                family_id=self.family_a_id, name="Молоко", is_bought=False,
+            ).one()
+            cream = db.query(models.ShoppingItem).filter_by(
+                family_id=self.family_a_id, name="Сливки", is_bought=False,
+            ).one()
+            eggs = db.query(models.ShoppingItem).filter_by(
+                family_id=self.family_a_id, name="Яйца", is_bought=False,
+            ).one()
+            self.assertEqual(milk.weight, "600 г")
+            self.assertEqual(cream.weight, "400 мл")
+            self.assertEqual(eggs.weight, "5 шт.")
+
+    def test_recipe_cart_keeps_incompatible_units_separate(self):
+        response = self.client.post(
+            "/recipe/to_cart_selected",
+            data={"selected_items": ["500 г Молоко", "1 л молоко"]},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            items = db.query(models.ShoppingItem).filter_by(
+                family_id=self.family_a_id, is_bought=False,
+            ).order_by(models.ShoppingItem.id).all()
+            self.assertEqual(len(items), 2)
+            self.assertEqual({item.weight for item in items}, {"500 г", "1 л"})
+
     def test_weekly_mealplan_accepts_recipe_from_same_family(self):
         with self.TestSessionLocal() as db:
             recipe = models.Recipe(
