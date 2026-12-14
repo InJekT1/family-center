@@ -75,6 +75,9 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Check standalone JavaScript syntax
+        run: node --check static/english_course.js
+
       - name: Check inline JavaScript syntax
         run: |
           python - <<'PY'
