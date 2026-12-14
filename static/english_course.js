@@ -215,6 +215,7 @@
   let progress={};
   try {progress=JSON.parse(localStorage.getItem(key)||'{}')||{};} catch(e) {progress={};}
   let current=null;
+  const deferred=new Set();
   const el=id=>document.getElementById(id);
   const today=()=>new Date().toISOString().slice(0,10);
   const addDays=(n)=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+n);return d.toISOString().slice(0,10);};
@@ -226,7 +227,7 @@
     window.speechSynthesis.speak(u);
   }
   function entry(i){return progress[i]||{step:0,due:today(),seen:0};}
-  function dueIndices(){return words.map((_,i)=>i).filter(i=>entry(i).due<=today());}
+  function dueIndices(){return words.map((_,i)=>i).filter(i=>entry(i).due<=today()&&!deferred.has(i));}
   function updateStats(){
     const due=dueIndices().length,learned=words.filter((_,i)=>entry(i).step>=2).length;
     el('vocab-due-count').textContent='К повторению: '+due;
@@ -256,7 +257,7 @@
       if(current===null)return;
       const p=entry(current);p.seen=(p.seen||0)+1;
       if(known){p.step=Math.min((p.step||0)+1,5);const intervals=[0,1,3,7,14,30];p.due=addDays(intervals[p.step]);}
-      else{p.step=0;p.due=addDays(0);}
+      else{p.step=0;p.due=addDays(0);deferred.add(current);}
       progress[current]=p;save();next();
     });
     el('vocab-actions').appendChild(b);
