@@ -1,6 +1,6 @@
 <!-- ШТОРКИ МОДУЛЯ 1 (БЮДЖЕТ И РАСПРЕДЕЛЕНИЕ) -->
 <div id="sheet-tx" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-tx')">
-    <div class="sheet">
+    <div class="sheet budget-transaction-sheet">
         <div class="row" style="margin-bottom: 12px;"><h3 id="tx-modal-title" style="margin: 0;">Запись</h3><button class="secondary small" onclick="closeSheet('sheet-tx')">✕</button></div>
         <form action="/transaction/add" method="post">
             <input type="hidden" name="operation_key" value="{{ budget_operation_token }}-transaction-add">
