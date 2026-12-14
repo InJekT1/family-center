@@ -5556,6 +5556,47 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertNotIn("54321", response.text)
 
 
+    def test_budget_template_mutations_share_period_close_lock(self):
+        with self.TestSessionLocal() as db:
+            piggy_edit = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Edit goal", current_amount=0, is_shared=True,
+            )
+            piggy_delete = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Delete goal", current_amount=0, is_shared=True,
+            )
+            piggy_toggle = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Toggle goal", current_amount=0, is_shared=True,
+            )
+            mandatory_edit = models.MandatoryPayment(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Edit bill", default_amount=10, is_shared=True,
+            )
+            mandatory_delete = models.MandatoryPayment(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Delete bill", default_amount=10, is_shared=True,
+            )
+            db.add_all([piggy_edit, piggy_delete, piggy_toggle, mandatory_edit, mandatory_delete])
+            db.commit()
+            piggy_edit_id = piggy_edit.id
+            piggy_delete_id = piggy_delete.id
+            piggy_toggle_id = piggy_toggle.id
+            mandatory_edit_id = mandatory_edit.id
+            mandatory_delete_id = mandatory_delete.id
+
+        with patch.object(main_module, "_lock_family_budget", wraps=main_module._lock_family_budget) as lock_spy:
+            self.client.post("/piggy/add", data={"name": "New goal", "target_amount": "100"})
+            self.client.post(f"/piggy/edit/{piggy_edit_id}", data={"name": "Edited goal", "target_amount": "100", "months_to_goal": "3"})
+            self.client.post(f"/piggy/delete/{piggy_delete_id}")
+            self.client.post(f"/piggy/toggle_share/{piggy_toggle_id}")
+            self.client.post("/mandatory/add", data={"title": "New bill", "amount": "10", "is_shared": "on"})
+            self.client.post(f"/mandatory/edit/{mandatory_edit_id}", data={"title": "Edited bill", "default_amount": "12", "b_mode": "shared"})
+            self.client.post(f"/mandatory/delete/{mandatory_delete_id}", data={"b_mode": "shared"})
+
+        self.assertEqual(lock_spy.call_count, 7)
+
 class FrontendContractTests(unittest.TestCase):
     def test_chat_template_handlers_are_defined(self):
         templates_dir = Path("templates")
