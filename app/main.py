@@ -2272,7 +2272,18 @@ async def pay_mandatory(mp_id: int, request: Request, actual_amount: float = For
         if claimed == 1:
             if mp.remember_amount:
                 mp.default_amount = actual_amount
-            db.add(models.Transaction(family_id=user.family_id, user_id=user.id, author_name=user.display_name, type="expense", category="Обязательный платеж", comment=mp.title, amount=actual_amount, period_label=family.current_period or get_current_period_label(), created_at=realtime.now_msk()))
+            db.add(models.Transaction(
+                family_id=user.family_id,
+                user_id=user.id,
+                author_name=user.display_name,
+                type="expense",
+                category="Обязательный платеж",
+                comment=mp.title,
+                amount=actual_amount,
+                is_personal=(not mp.is_shared),
+                period_label=family.current_period or get_current_period_label(),
+                created_at=realtime.now_msk(),
+            ))
             db.commit()
             await realtime.manager.broadcast_to_family(user.family_id, {"type": "budget_updated"})
         else:
