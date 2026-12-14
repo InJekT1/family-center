@@ -638,6 +638,15 @@ def _budget_close_state(db: Session, family):
     }
 
 
+def _invalidate_budget_income_confirmation(db: Session, family_id: int, user_id: int, period_label: str):
+    if not period_label:
+        return
+    db.query(models.BudgetIncomeConfirmation).filter(
+        models.BudgetIncomeConfirmation.family_id == family_id,
+        models.BudgetIncomeConfirmation.user_id == user_id,
+        models.BudgetIncomeConfirmation.period_label == period_label,
+    ).delete(synchronize_session=False)
+
 def get_salary_cycle_status(db: Session, family_id: int, period_label: str):
     """Every configured member confirms all shared income is entered, or none is expected."""
     participants = db.query(models.User).filter(
@@ -2022,11 +2031,7 @@ async def add_transaction(
         pers_flag = (is_personal == "on")
 
         if t_type == "income" and not pers_flag and is_salary_contribution == "on" and not is_arch:
-            db.query(models.BudgetIncomeConfirmation).filter(
-                models.BudgetIncomeConfirmation.family_id == user.family_id,
-                models.BudgetIncomeConfirmation.user_id == user.id,
-                models.BudgetIncomeConfirmation.period_label == use_p,
-            ).delete(synchronize_session=False)
+            _invalidate_budget_income_confirmation(db, user.family_id, user.id, use_p)
 
         db.add(models.Transaction(
             family_id=user.family_id, user_id=user.id, author_name=user.display_name,
@@ -2089,6 +2094,9 @@ async def edit_transaction(
     ):
         return RedirectResponse(url="/?tab=budget&err=duplicate_transaction_edit", status_code=303)
 
+    if tx.type == "income" and not tx.is_personal and tx.is_salary_contribution and not tx.is_archived:
+        _invalidate_budget_income_confirmation(db, tx.family_id, tx.user_id, tx.period_label)
+
     # Keep the original type, owner, personal/shared scope, salary marker,
     # period, archive state, author and timestamp. Only correct user-entered
     # descriptive/amount fields; historical attribution must remain intact.
@@ -2118,6 +2126,8 @@ async def delete_transaction(tx_id: int, request: Request, edit_period: str = Fo
     ).first()
     if tx and (not tx.is_personal or tx.user_id == user.id):
         was_shared = not tx.is_personal
+        if tx.type == "income" and was_shared and tx.is_salary_contribution and not tx.is_archived:
+            _invalidate_budget_income_confirmation(db, tx.family_id, tx.user_id, tx.period_label)
         db.delete(tx)
         db.commit()
         if was_shared:
