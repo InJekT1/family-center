@@ -526,6 +526,25 @@ class RouteAuthorizationTests(unittest.TestCase):
 
 
 
+    def test_budget_contributions_keep_members_with_same_display_name_separate(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            user_a = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user_b = db.query(models.User).filter_by(id=self.user_b_id).one()
+            user_a.display_name = "Родитель"
+            user_b.display_name = "Родитель"
+            db.add_all([
+                models.Transaction(family_id=self.family_a_id, user_id=self.user_a_id, author_name="Родитель", type="income", category="Аванс", amount=1000, is_personal=False, period_label=family.current_period, is_archived=False),
+                models.Transaction(family_id=self.family_a_id, user_id=self.user_b_id, author_name="Родитель", type="income", category="Зарплата", amount=2000, is_personal=False, period_label=family.current_period, is_archived=False),
+            ])
+            db.commit()
+
+        response = self.client.get("/?tab=budget&b_mode=shared")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Родитель (user-a)", response.text)
+        self.assertIn("Родитель (user-b)", response.text)
+
     def test_any_shared_income_add_edit_delete_invalidates_completion(self):
         period = "10.11.2026 – 09.12.2026"
         with self.TestSessionLocal() as db:
