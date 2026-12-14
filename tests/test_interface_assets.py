@@ -239,6 +239,7 @@ class InterfaceAssetTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         today = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
         settings = (root / "templates" / "tab_settings.html").read_text(encoding="utf-8")
+        modals = (root / "templates" / "modals.html").read_text(encoding="utf-8")
         self.assertIn("Добро пожаловать в семейный помощник", today)
         self.assertIn('id="today-weather"', today)
         self.assertIn('fetch("/api/weather?timezone="', today)
@@ -521,7 +522,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("Все поступления внесены", budget)
         self.assertIn("Поступлений не будет", budget)
         self.assertIn("Последний ожидаемый день поступлений", settings)
-        self.assertIn("Премия", settings)
+        self.assertIn("Премия", modals)
+        self.assertIn("дивиденды", modals)
 
     def test_remaining_tab_templates_have_balanced_divs(self):
         from pathlib import Path
