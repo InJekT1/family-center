@@ -183,14 +183,13 @@ class RouteAuthorizationTests(unittest.TestCase):
                     },
                 }]}}, {"Expires": "Wed, 31 Dec 2099 23:59:59 GMT", "Last-Modified": "Tue, 01 Dec 2026 10:00:00 GMT"})
 
-        fake_client = FakeClient()
         main_module._WEATHER_CACHE.pop("mytishchi, russia", None)
         with self.TestSessionLocal() as db:
             user = db.query(models.User).filter_by(id=self.user_a_id).one()
             user.weather_city = "Mytishchi, Russia"
             db.commit()
 
-        with patch.object(main_module.httpx, "AsyncClient", return_value=fake_client):
+        with patch.object(main_module.httpx, "AsyncClient", side_effect=FakeClient) as client_factory:
             response = self.client.get("/api/weather")
 
         self.assertEqual(response.status_code, 200)
@@ -200,8 +199,9 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(data["feels_like"], -6)
         self.assertEqual(data["wind"], 7)
         self.assertEqual(data["alerts"][0]["kind"], "snow")
+        fake_client = client_factory.return_value
         self.assertIn("api.met.no/weatherapi/locationforecast/2.0/compact", fake_client.calls[1][0])
-        self.assertIn("FamilyCenter/1.0", fake_client.default_headers["User-Agent"])
+        self.assertIn("FamilyCenter/1.0", client_factory.call_args.kwargs["headers"]["User-Agent"])
         main_module._WEATHER_CACHE.pop("mytishchi, russia", None)
 
     def test_weather_location_requires_region_for_ambiguous_city(self):
