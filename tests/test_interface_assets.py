@@ -40,6 +40,21 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("row.dataset.ringredients", script)
         self.assertIn("box.dataset.category === category", script)
 
+    def test_mealplan_cart_has_live_selection_summary_and_missing_only_controls(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        modal = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        script = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="mealplan-cart-form"', modal)
+        self.assertIn('id="mealplan-cart-summary"', modal)
+        self.assertIn('data-mealplan-ingredient', modal)
+        self.assertIn('disabled{% else %}checked', modal)
+        self.assertIn("function updateMealplanCartSummary()", script)
+        self.assertIn("function selectMealplanCartMissing()", script)
+        self.assertIn("function clearMealplanCartSelection()", script)
+        self.assertIn("updateMealplanCartSummary();", script)
+
     def test_application_shell_loads_new_interface_assets(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
