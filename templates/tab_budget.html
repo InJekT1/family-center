@@ -1,4 +1,12 @@
 <div id="budget" class="section {% if active_tab == 'budget' %}active{% endif %}">
+    {% if request.query_params.get("close_error") == "income_pending" %}
+    <div class="card" role="alert" style="border:1px solid var(--warning);">
+        Нельзя закрыть период: не все участники подтвердили доходы. Каждый может отметить, что все поступления внесены, либо что в этом периоде доходов не будет.
+    </div>
+    {% endif %}
+    {% if request.query_params.get("close_error") == "already_closed" %}
+    <div class="card" role="alert">Этот период уже закрыт.</div>
+    {% endif %}
     {% if piggy_error == 'nonzero_balance' %}
     <div class="card" role="alert" style="border: 1px solid var(--danger); color: var(--danger);">
         Нельзя удалить копилку с деньгами. Сначала снимите остаток или переведите его в другую копилку — баланс не был изменён.
@@ -36,15 +44,38 @@
         {% if not is_editing_archive %}
         <div style="font-size:11px;opacity:.9;margin-top:5px;">
             {% if salary_cycle_status.configured %}
-                Автозакрытие после конца периода и поступления зарплаты/аванса от:
-                {% for member in salary_cycle_status.configured %}{{ member.display_name }} ({{ member.salary_day }}-е){% if not loop.last %}, {% endif %}{% endfor %}.
+                Закрытие периода после его окончания и подтверждения поступлений от участников:
+                {% for member in salary_cycle_status.configured %}
+                    <div style="margin-top:3px;">
+                        {{ member.display_name }} (до {{ member.salary_day }}-го):
+                        {% if salary_cycle_status.status_by_user.get(member.id) == "complete" %}✓ Все поступления внесены
+                        {% elif salary_cycle_status.status_by_user.get(member.id) == "no_income" %}✓ В этом периоде поступлений не будет
+                        {% else %}Ожидаем подтверждение{% endif %}
+                    </div>
+                {% endfor %}
+                {% if user.salary_day is not none %}
+                    {% if salary_cycle_status.status_by_user.get(user.id) %}
+                        <div style="margin-top:7px;">Вы подтвердили статус доходов за этот период. Если добавите ещё одно поступление, подтверждение сбросится.</div>
+                    {% else %}
+                        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
+                            <form action="/budget/income/confirm" method="post" style="margin:0;">
+                                <input type="hidden" name="confirmation" value="complete">
+                                <button type="submit" class="small" style="height:32px;">Все поступления внесены</button>
+                            </form>
+                            <form action="/budget/income/confirm" method="post" style="margin:0;">
+                                <input type="hidden" name="confirmation" value="no_income">
+                                <button type="submit" class="secondary small" style="height:32px;">Поступлений не будет</button>
+                            </form>
+                        </div>
+                    {% endif %}
+                {% endif %}
                 {% if salary_cycle_status.missing %}
-                    <div style="margin-top:3px;">Ожидаем отметку: {% for member in salary_cycle_status.missing %}{{ member.display_name }}{% if not loop.last %}, {% endif %}{% endfor %}.</div>
+                    <div style="margin-top:6px;">Период пока нельзя закрыть: ждём подтверждение от всех участников.</div>
                 {% else %}
-                    <div style="margin-top:3px;">✓ Все запланированные взносы отмечены.</div>
+                    <div style="margin-top:6px;">✓ Все участники подтвердили поступления за период.</div>
                 {% endif %}
             {% else %}
-                Автоматическое закрытие — после окончания периода.
+                Автоматическое закрытие — после окончания периода. Контроль поступлений не настроен.
             {% endif %}
         </div>
         {% endif %}
