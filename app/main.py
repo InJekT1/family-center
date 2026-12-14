@@ -2401,7 +2401,11 @@ def add_car_fuel(request: Request, price_per_liter: float = Form(...), amount: f
     if not user:
         return RedirectResponse(url="/", status_code=303)
     car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
-    if user and car and math.isfinite(amount) and math.isfinite(price_per_liter) and amount > 0 and price_per_liter > 0 and new_mileage >= 0:
+    if (
+        user and car and math.isfinite(amount) and math.isfinite(price_per_liter)
+        and amount > 0 and price_per_liter > 0 and new_mileage >= 0
+        and amount <= car.maintenance_fund + 0.005
+    ):
         if not _claim_budget_operation(
             db, user.family_id, user.id, operation_key, "car_fuel"
         ):
@@ -2835,6 +2839,16 @@ def close_shopping_receipt(
             items_payload.append({"name": label, "store": it.store_name or "Любой", "price": it.actual_price or 0.0})
         if not items_payload:
             return RedirectResponse(url="/?tab=shopping", status_code=303)
+        available_fund = (
+            family.household_fund_budget - family.household_fund_spent
+            if fund_type == "household"
+            else family.food_fund_budget - family.food_fund_spent
+        )
+        if receipt_total > max(available_fund, 0.0) + 0.005:
+            return RedirectResponse(
+                url="/?tab=shopping&fund_error=insufficient_receipt_fund",
+                status_code=303,
+            )
         if not _claim_budget_operation(
             db, user.family_id, user.id,
             f"{operation_key}-{fund_type}" if operation_key else "",
