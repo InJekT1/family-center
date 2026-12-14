@@ -5009,7 +5009,20 @@ class RouteAuthorizationTests(unittest.TestCase):
             # Personal activity after the shared close must not block a safe undo.
             private_bank.current_amount = 140
             private_tx.amount = 30
+            deleted_personal_tx = models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                type="expense", category="Personal test", amount=15,
+                is_personal=True, period_label="", is_archived=False,
+            )
+            db.add(deleted_personal_tx)
             db.commit()
+            deleted_personal_tx_id = deleted_personal_tx.id
+
+        deleted = self.client.post(
+            f"/transaction/delete/{deleted_personal_tx_id}",
+            data={"b_mode": "personal"}, follow_redirects=False,
+        )
+        self.assertEqual(deleted.status_code, 303)
 
         reopened = self.client.post("/budget/reopen_period", follow_redirects=False)
         self.assertEqual(reopened.status_code, 303)
