@@ -89,6 +89,18 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("row.dataset.ringredients", script)
         self.assertIn("box.dataset.category === category", script)
 
+    def test_mealplan_dashboard_shows_complete_menu_and_shopping_summary(self):
+        from pathlib import Path
+
+        template = (Path(__file__).resolve().parents[1] / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        self.assertIn("Сводка меню и покупок", template)
+        self.assertIn("{{ weekly_meals_filled }}", template)
+        self.assertIn("{{ dated_meal_plans | length }}", template)
+        self.assertIn("{{ weekly_ingredients | length }}", template)
+        self.assertIn("{{ weekly_ingredients_already_count }}", template)
+        self.assertIn("{{ weekly_ingredients_to_buy_count }}", template)
+        self.assertIn("openSheet('sheet-mealplan-cart')", template)
+
     def test_mealplan_cart_has_live_selection_summary_and_missing_only_controls(self):
         from pathlib import Path
 
