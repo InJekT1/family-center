@@ -4789,8 +4789,12 @@ class RouteAuthorizationTests(unittest.TestCase):
         first = self.client.post(
             "/budget/close_month_distribute", data=payload, follow_redirects=False
         )
+        # A stale/repeated form may submit a different destination choice; the
+        # already-closed period must remain unchanged.
         second = self.client.post(
-            "/budget/close_month_distribute", data=payload, follow_redirects=False
+            "/budget/close_month_distribute",
+            data={"target_food": "keep_next", "target_household": "keep_next", "target_auto": "keep_next"},
+            follow_redirects=False,
         )
         self.assertEqual(first.status_code, 303)
         self.assertEqual(second.status_code, 303)
