@@ -43,9 +43,17 @@
         const node = document.getElementById(STATUS_ID);
         if (node) node.textContent = message;
     }
-    function currentSnapshot() {
-        if (!identity) return Promise.resolve(null);
-        return tx(SNAPSHOTS, 'readonly', store => store.get(snapshotKey(identity.user_id, identity.family_id)));
+    async function currentSnapshot() {
+        if (identity) {
+            const saved = await tx(SNAPSHOTS, 'readonly', store => store.get(snapshotKey(identity.user_id, identity.family_id)));
+            if (saved) return saved;
+        }
+        const all = await tx(SNAPSHOTS, 'readonly', store => store.getAll());
+        if (!all || !all.length) return null;
+        all.sort((a, b) => String(b.generated_at || '').localeCompare(String(a.generated_at || '')));
+        const latest = all[0];
+        identity = { user_id: latest.user_id, family_id: latest.family_id };
+        return latest;
     }
     async function saveSnapshot(snapshot) {
         if (!snapshot || !snapshot.user_id || !snapshot.family_id || !Array.isArray(snapshot.tasks)) return;

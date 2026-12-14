@@ -239,6 +239,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("/api/offline/tasks", client)
         self.assertIn("/api/offline/task-state", client)
         self.assertIn("indexedDB.open", client)
+        self.assertIn("store.getAll()", client)
+        self.assertIn("all.sort((a, b)", client)
         self.assertIn("action_id", client)
         self.assertIn("form[action=\"/logout\"]", client)
         self.assertIn("offline-task-list", offline)
