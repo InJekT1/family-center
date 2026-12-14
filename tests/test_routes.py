@@ -5966,6 +5966,53 @@ class RouteAuthorizationTests(unittest.TestCase):
                 family_id=self.family_a_id, is_active=True
             ).one().is_active)
 
+
+    def test_reopening_period_refuses_after_archived_shared_transaction_was_edited(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            transaction = models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                type="expense", category="Original expense", amount=120,
+                comment="Before close", is_personal=False,
+                period_label="10.12.2026 – 09.01.2027", is_archived=False,
+            )
+            db.add(transaction)
+            db.commit()
+            tx_id = transaction.id
+
+        closed = self.client.post(
+            "/budget/close_month_distribute",
+            data={"target_food": "keep_next", "target_household": "keep_next", "target_auto": "keep_next"},
+            follow_redirects=False,
+        )
+        self.assertEqual(closed.status_code, 303)
+        with self.TestSessionLocal() as db:
+            transaction = db.query(models.Transaction).filter_by(id=tx_id).one()
+            self.assertTrue(transaction.is_archived)
+
+        edited = self.client.post(
+            f"/transaction/edit/{tx_id}",
+            data={"category": "Corrected expense", "amount": "175", "comment": "Corrected after close"},
+            follow_redirects=False,
+        )
+        self.assertEqual(edited.status_code, 303)
+
+        reopened = self.client.post("/budget/reopen_period", follow_redirects=False)
+        self.assertEqual(reopened.status_code, 303)
+        self.assertIn("err=", reopened.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            transaction = db.query(models.Transaction).filter_by(id=tx_id).one()
+            self.assertEqual(family.current_period, "10.01.2027 – 09.02.2027")
+            self.assertEqual(transaction.category, "Corrected expense")
+            self.assertEqual(transaction.amount, 175)
+            self.assertEqual(transaction.comment, "Corrected after close")
+            self.assertTrue(transaction.is_archived)
+            self.assertTrue(db.query(models.PeriodCloseSnapshot).filter_by(
+                family_id=self.family_a_id, is_active=True
+            ).one().is_active)
+
 class FrontendContractTests(unittest.TestCase):
     def test_chat_template_handlers_are_defined(self):
         templates_dir = Path("templates")
