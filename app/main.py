@@ -3785,30 +3785,39 @@ def transfer_shopping_fund_rem(
                 bank = None
         if fund_type == "household":
             rem = family.household_fund_budget - family.household_fund_spent
-            if rem > 0 and bank and _claim_budget_operation(
-                db, user.family_id, user.id,
-                f"{operation_key}-{fund_type}" if operation_key else "",
-                "fund_remainder_transfer",
-            ):
-                bank.current_amount += rem
-                _record_piggy_operation(
-                    db, bank, user, "deposit", rem,
-                    "Перенос остатка фонда «Быт / Дети»",
-                )
-                family.household_fund_spent = family.household_fund_budget
+            spent_column = models.Family.household_fund_spent
+            budget_column = models.Family.household_fund_budget
+            log_comment = "Перенос остатка фонда «Быт / Дети»"
         else:
             rem = family.food_fund_budget - family.food_fund_spent
-            if rem > 0 and bank and _claim_budget_operation(
-                db, user.family_id, user.id,
-                f"{operation_key}-{fund_type}" if operation_key else "",
-                "fund_remainder_transfer",
-            ):
-                bank.current_amount += rem
+            spent_column = models.Family.food_fund_spent
+            budget_column = models.Family.food_fund_budget
+            log_comment = "Перенос остатка фонда «Продукты»"
+
+        if rem > 0 and bank and _claim_budget_operation(
+            db, user.family_id, user.id,
+            f"{operation_key}-{fund_type}" if operation_key else "",
+            "fund_remainder_transfer",
+        ):
+            # Claim the remainder by conditionally closing this fund's balance.
+            # Only one request can change spent to budget; later requests see
+            # zero available remainder even if they read the old value earlier.
+            claimed = db.query(models.Family).filter(
+                models.Family.id == user.family_id,
+                spent_column < budget_column,
+            ).update({spent_column: budget_column}, synchronize_session=False)
+            if claimed == 1:
+                db.query(models.PiggyBank).filter(
+                    models.PiggyBank.id == bank.id,
+                    models.PiggyBank.family_id == user.family_id,
+                ).update({
+                    models.PiggyBank.current_amount:
+                        models.PiggyBank.current_amount + rem,
+                }, synchronize_session=False)
+                db.refresh(bank)
                 _record_piggy_operation(
-                    db, bank, user, "deposit", rem,
-                    "Перенос остатка фонда «Продукты»",
+                    db, bank, user, "deposit", rem, log_comment,
                 )
-                family.food_fund_spent = family.food_fund_budget
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
