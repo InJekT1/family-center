@@ -636,3 +636,20 @@ class InterfaceAssetTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_mobile_viewport_allows_zoom_and_navigation_has_single_layer_priority(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        service_worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
+
+        viewport = index.split('name="viewport"', 1)[1].split(">", 1)[0]
+        self.assertNotIn("user-scalable=no", viewport)
+        self.assertNotIn("maximum-scale=1.0", viewport)
+        self.assertIn("family-center-ui.css?v=6", index)
+        self.assertIn("family-center-ui.css?v=6", service_worker)
+        self.assertIn("family-center-shell-v8", service_worker)
+        self.assertNotIn("z-index: 140 !important", css)
+        self.assertIn("z-index: 110 !important", css)
