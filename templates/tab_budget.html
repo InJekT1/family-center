@@ -4,6 +4,11 @@
         Нельзя удалить копилку с деньгами. Сначала снимите остаток или переведите его в другую копилку — баланс не был изменён.
     </div>
     {% endif %}
+    {% if piggy_error == 'has_history' %}
+    <div class="card" role="alert" style="border: 1px solid var(--warning);">
+        У копилки есть история движений. Удаление запрещено, чтобы сохранить доступ к операциям. Можно оставить её с нулевым остатком.
+    </div>
+    {% endif %}
     <div class="hero-card" style="{{ 'background: linear-gradient(135deg, #b45309 0%, #d97706 100%);' if is_editing_archive else '' }}">
         <!-- Переключатель Совместный / Личный бюджет -->
         <div class="row" style="margin-bottom: 10px; gap: 6px;">
