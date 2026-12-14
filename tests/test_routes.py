@@ -4596,6 +4596,68 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertTrue(private_payment.is_paid_this_month)
             self.assertEqual(private_bank.current_amount, 140)
 
+    def test_period_close_can_transfer_auto_reserve_to_shared_bank_and_restore_it(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            car = models.CarProfile(
+                family_id=self.family_a_id,
+                maintenance_fund=725,
+                fuel_spent_month=180,
+            )
+            bank = models.PiggyBank(
+                family_id=self.family_a_id,
+                owner_id=self.user_a_id,
+                name="Family reserve",
+                current_amount=125,
+                is_shared=True,
+            )
+            db.add_all([car, bank])
+            db.commit()
+            car_id, bank_id = car.id, bank.id
+
+        closed = self.client.post(
+            "/budget/close_month_distribute",
+            data={
+                "target_food": "keep_next",
+                "target_household": "keep_next",
+                "target_auto": f"bank_{bank_id}",
+                "operation_key": "close-auto-reserve-transfer",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(closed.status_code, 303)
+        with self.TestSessionLocal() as db:
+            car = db.query(models.CarProfile).filter_by(id=car_id).one()
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            movements = db.query(models.PiggyBankOperation).filter_by(
+                family_id=self.family_a_id, bank_id=bank_id
+            ).all()
+            self.assertEqual(car.maintenance_fund, 0)
+            self.assertEqual(car.fuel_spent_month, 0)
+            self.assertEqual(bank.current_amount, 850)
+            self.assertEqual(len(movements), 1)
+            self.assertEqual(movements[0].operation_type, "deposit")
+            self.assertEqual(movements[0].amount, 725)
+            self.assertEqual(movements[0].balance_after, 850)
+
+        reopened = self.client.post("/budget/reopen_period", follow_redirects=False)
+        self.assertEqual(reopened.status_code, 303)
+        self.assertIn("period_reopened=1", reopened.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            car = db.query(models.CarProfile).filter_by(id=car_id).one()
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            movements = db.query(models.PiggyBankOperation).filter_by(
+                family_id=self.family_a_id, bank_id=bank_id
+            ).order_by(models.PiggyBankOperation.id).all()
+            self.assertEqual(car.maintenance_fund, 725)
+            self.assertEqual(car.fuel_spent_month, 180)
+            self.assertEqual(bank.current_amount, 125)
+            self.assertEqual(len(movements), 2)
+            self.assertEqual(movements[1].operation_type, "withdrawal")
+            self.assertEqual(movements[1].amount, 725)
+            self.assertEqual(movements[1].balance_after, 125)
+
     def test_budget_period_close_can_be_reopened_and_restores_state(self):
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
