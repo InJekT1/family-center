@@ -3530,11 +3530,34 @@ def complete_checkup(request: Request, member_id: int = Form(...), checkup_code:
             db.commit()
     return RedirectResponse(url="/?tab=health", status_code=303)
 
+STORAGE_CATEGORIES = {
+    "Сезонное", "Детское на вырост", "Документы / Техника",
+    "Праздники / Декор", "Прочее",
+}
+
 @app.post("/storage/add")
 def add_storage_item(request: Request, title: str = Form(...), category: str = Form("Сезонное"), location: str = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user and title.strip() and location.strip():
-        db.add(models.StorageItem(family_id=user.family_id, title=title.strip(), category=category, location=location.strip()))
+    clean_title, clean_location = (title or "").strip(), (location or "").strip()
+    clean_category = (category or "Сезонное").strip()
+    if user and clean_title and clean_location and len(clean_title) <= 200 and len(clean_location) <= 300 and clean_category in STORAGE_CATEGORIES:
+        db.add(models.StorageItem(family_id=user.family_id, title=clean_title, category=clean_category, location=clean_location))
+        db.commit()
+    return RedirectResponse(url="/?tab=storage", status_code=303)
+
+@app.post("/storage/edit/{item_id}")
+def edit_storage_item(item_id: int, request: Request, title: str = Form(...), category: str = Form("Сезонное"), location: str = Form(...), db: Session = Depends(database.get_db)):
+    user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    item = db.query(models.StorageItem).filter(
+        models.StorageItem.id == item_id,
+        models.StorageItem.family_id == user.family_id,
+    ).first()
+    clean_title, clean_location = (title or "").strip(), (location or "").strip()
+    clean_category = (category or "").strip()
+    if item and clean_title and clean_location and len(clean_title) <= 200 and len(clean_location) <= 300 and clean_category in STORAGE_CATEGORIES:
+        item.title, item.category, item.location = clean_title, clean_category, clean_location
         db.commit()
     return RedirectResponse(url="/?tab=storage", status_code=303)
 
