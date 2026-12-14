@@ -2723,6 +2723,20 @@ async def topup_shopping_fund(request: Request, fund_type: str = Form("food"), a
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
         if not family:
             return RedirectResponse(url="/?tab=shopping", status_code=303)
+        if deduct_budget == "on":
+            active_shared = db.query(models.Transaction).filter(
+                models.Transaction.family_id == user.family_id,
+                models.Transaction.is_archived == False,
+                models.Transaction.is_personal == False,
+            ).all()
+            available_budget = (
+                sum(tx.amount for tx in active_shared if tx.type == "income")
+                - sum(tx.amount for tx in active_shared if tx.type == "expense")
+            )
+            if amount > available_budget + 0.005:
+                return RedirectResponse(
+                    url="/?tab=shopping&fund_error=insufficient_budget", status_code=303
+                )
         if not _claim_budget_operation(
             db, user.family_id, user.id,
             f"{operation_key}-{fund_type}" if operation_key else "",
