@@ -854,7 +854,7 @@ async def suggest_weather_city(request: Request, q: str = "", db: Session = Depe
     if not user:
         return JSONResponse({"error": "Необходим вход в приложение"}, status_code=401)
     query = " ".join((q or "").split())
-    if len(query) < 2:
+    if len(query) < 1:
         return {"suggestions": []}
     cache_key = query.casefold()
     now_ts = datetime.utcnow().timestamp()
