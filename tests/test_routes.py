@@ -1426,6 +1426,26 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(cream.weight, "400 мл")
             self.assertEqual(eggs.weight, "5 шт.")
 
+    def test_recipe_cart_does_not_guess_package_size_for_price_without_weight(self):
+        with self.TestSessionLocal() as db:
+            db.add(models.ShoppingItem(
+                family_id=self.family_a_id, name="Молоко", weight="",
+                last_price=50, actual_price=50, store_name="Любой", is_bought=False,
+            ))
+            db.commit()
+
+        self.client.post(
+            "/recipe/to_cart_selected",
+            data={"selected_items": ["200 г молоко"]},
+            follow_redirects=False,
+        )
+        with self.TestSessionLocal() as db:
+            item = db.query(models.ShoppingItem).filter_by(
+                family_id=self.family_a_id, name="Молоко", is_bought=False,
+            ).one()
+            self.assertEqual(item.weight, "200 г")
+            self.assertEqual(item.price_weight, "?")
+
     def test_recipe_cart_preserves_saved_price_package_size_when_quantity_is_merged(self):
         with self.TestSessionLocal() as db:
             db.add(models.ShoppingItem(
