@@ -2246,6 +2246,51 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(recorder.targets[0][0], [self.user_a_id])
 
 
+    def test_home_dashboard_counts_single_and_list_tasks_completed_today(self):
+        now = main_module.realtime.now_msk()
+        with self.TestSessionLocal() as db:
+            db.add_all([
+                models.TaskItem(
+                    family_id=self.family_a_id, owner_id=self.user_a_id,
+                    title="Completed single task", is_shared=True,
+                    is_done=True, completed_at=now, due_date="",
+                ),
+                models.TaskItem(
+                    family_id=self.family_a_id, owner_id=self.user_a_id,
+                    title="Open single task", is_shared=True,
+                    is_done=False, due_date="",
+                ),
+            ])
+            task_list = models.TaskList(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Family list", is_shared=True, is_archived=False,
+            )
+            db.add(task_list)
+            db.flush()
+            db.add_all([
+                models.TaskItem(
+                    list_id=task_list.id, family_id=self.family_a_id,
+                    owner_id=self.user_a_id, title="Completed list task",
+                    is_shared=True, is_done=True, completed_at=now,
+                    is_archived=False, due_date="",
+                ),
+                models.TaskItem(
+                    list_id=task_list.id, family_id=self.family_a_id,
+                    owner_id=self.user_a_id, title="Open list task",
+                    is_shared=True, is_done=False, is_archived=False,
+                    due_date="",
+                ),
+            ])
+            db.commit()
+
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("2 из 4", response.text)
+        self.assertIn("Open single task", response.text)
+        self.assertIn("Open list task", response.text)
+        self.assertNotIn("Completed single task", response.text)
+        self.assertNotIn("Completed list task", response.text)
+
     def test_home_does_not_expose_private_recipe_through_meal_plans(self):
         with self.TestSessionLocal() as db:
             recipe = models.Recipe(
