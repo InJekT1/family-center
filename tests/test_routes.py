@@ -2788,6 +2788,16 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertFalse(db.query(models.PeriodCloseSnapshot).filter_by(
                 family_id=self.family_a_id, is_active=True
             ).first())
+            movements = db.query(models.PiggyBankOperation).filter_by(
+                family_id=self.family_a_id, bank_id=bank_id
+            ).order_by(models.PiggyBankOperation.id).all()
+            self.assertEqual(len(movements), 2)
+            self.assertEqual(movements[0].operation_type, "deposit")
+            self.assertEqual(movements[0].amount, 800)
+            self.assertEqual(movements[1].operation_type, "withdrawal")
+            self.assertEqual(movements[1].amount, 800)
+            self.assertEqual(movements[1].balance_after, 50)
+            self.assertIn("Отмена переноса", movements[1].comment)
 
 
     def test_budget_period_automatically_rolls_over_on_the_10th(self):
