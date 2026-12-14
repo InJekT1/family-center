@@ -1,4 +1,16 @@
 <div id="english" class="section {% if active_tab == 'english' %}active{% endif %}">
+    <section class="card" id="english-daily-plan" style="border:2px solid #0d9488;margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div><div style="font-size:11px;color:#0d9488;font-weight:800;">ЕЖЕДНЕВНАЯ ПРАКТИКА</div><h2 style="margin:4px 0;">План на 20 минут</h2></div>
+        <span id="english-daily-date" style="font-size:12px;color:var(--muted);"></span>
+      </div>
+      <p style="font-size:13px;color:var(--muted);margin:4px 0 10px;">План подстраивается под твой прогресс. Выполняй задания по порядку и отмечай завершённые.</p>
+      <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;"><span id="english-daily-progress">Выполнено: 0 из 20 минут</span><span id="english-daily-percent">0%</span></div>
+      <div style="height:8px;background:var(--border);border-radius:8px;margin:7px 0 12px;overflow:hidden;"><div id="english-daily-bar" style="height:100%;width:0;background:#0d9488;"></div></div>
+      <div id="english-daily-tasks" style="display:grid;gap:8px;"></div>
+      <p id="english-daily-complete" style="display:none;font-size:13px;font-weight:700;color:#0d9488;margin:10px 0 0;">🎉 Отлично! Сегодняшние 20 минут выполнены.</p>
+    </section>
+
     <section class="card" id="english-learning-path" style="border:2px solid #2563eb;margin-bottom:14px;">
       <div style="font-size:11px;color:var(--primary);font-weight:800;letter-spacing:.04em;">ЕДИНАЯ ПРОГРАММА</div>
       <h2 style="margin:5px 0;">Твой маршрут английского A1</h2>
