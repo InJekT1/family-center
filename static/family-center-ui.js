@@ -109,6 +109,11 @@
     const isOpen = modal.classList.contains('open');
     const dialog = modal.querySelector('.sheet') || modal;
     modal.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
+    document.querySelectorAll('[aria-controls]').forEach(trigger => {
+      if (trigger.getAttribute('aria-controls') === modal.id) {
+        trigger.setAttribute('aria-expanded', String(isOpen));
+      }
+    });
     dialog.setAttribute('role', 'dialog');
     dialog.setAttribute('aria-modal', 'true');
     if (!dialog.hasAttribute('tabindex')) dialog.setAttribute('tabindex', '-1');
