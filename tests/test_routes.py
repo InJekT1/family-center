@@ -111,6 +111,47 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(icon_response.status_code, 200)
             self.assertTrue(icon_response.content.startswith(b"\x89PNG\r\n\x1a\n"))
 
+    def test_budget_modes_keep_personal_transactions_out_of_shared_views(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.11.2026 – 09.12.2026"
+            db.add_all([
+                models.Transaction(
+                    family_id=self.family_a_id, user_id=self.user_a_id,
+                    author_name="User A", type="income", category="Доход",
+                    comment="SHARED_VIEW_MARKER", amount=1000,
+                    is_personal=False, period_label=family.current_period,
+                    is_archived=False,
+                ),
+                models.Transaction(
+                    family_id=self.family_a_id, user_id=self.user_a_id,
+                    author_name="User A", type="income", category="Доход",
+                    comment="PERSONAL_A_MARKER", amount=200,
+                    is_personal=True, period_label=family.current_period,
+                    is_archived=False,
+                ),
+                models.Transaction(
+                    family_id=self.family_a_id, user_id=self.user_b_id,
+                    author_name="User B", type="income", category="Доход",
+                    comment="PERSONAL_B_MARKER", amount=300,
+                    is_personal=True, period_label=family.current_period,
+                    is_archived=False,
+                ),
+            ])
+            db.commit()
+
+        shared_response = self.client.get("/?tab=budget&b_mode=shared")
+        self.assertEqual(shared_response.status_code, 200)
+        self.assertIn("SHARED_VIEW_MARKER", shared_response.text)
+        self.assertNotIn("PERSONAL_A_MARKER", shared_response.text)
+        self.assertNotIn("PERSONAL_B_MARKER", shared_response.text)
+
+        personal_response = self.client.get("/?tab=budget&b_mode=personal")
+        self.assertEqual(personal_response.status_code, 200)
+        self.assertIn("PERSONAL_A_MARKER", personal_response.text)
+        self.assertNotIn("SHARED_VIEW_MARKER", personal_response.text)
+        self.assertNotIn("PERSONAL_B_MARKER", personal_response.text)
+
     def test_shared_salary_contributions_are_tracked_per_family_member(self):
         period = "10.11.2026 – 09.12.2026"
         with self.TestSessionLocal() as db:
