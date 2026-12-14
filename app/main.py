@@ -1334,6 +1334,57 @@ async def add_transaction(
         return RedirectResponse(url=f"/?tab=budget&b_mode={mode_q}", status_code=303)
     return RedirectResponse(url="/?tab=budget", status_code=303)
 
+@app.post("/transaction/edit/{tx_id}")
+async def edit_transaction(
+    tx_id: int,
+    request: Request,
+    category: str = Form(...),
+    amount: float = Form(...),
+    comment: str = Form(""),
+    operation_key: str = Form(""),
+    b_mode: str = Form("shared"),
+    edit_period: str = Form(""),
+    db: Session = Depends(database.get_db),
+):
+    user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+
+    tx = db.query(models.Transaction).filter(
+        models.Transaction.id == tx_id,
+        models.Transaction.family_id == user.family_id,
+    ).first()
+    if not tx or (tx.is_personal and tx.user_id != user.id):
+        return RedirectResponse(url="/?tab=budget", status_code=303)
+
+    if not category.strip() or not math.isfinite(amount) or amount <= 0:
+        return RedirectResponse(url="/?tab=budget&err=invalid_transaction", status_code=303)
+
+    if not _claim_budget_operation(
+        db, user.family_id, user.id,
+        f"{operation_key}-transaction-edit-{tx_id}" if operation_key else "",
+        "transaction_edit",
+    ):
+        return RedirectResponse(url="/?tab=budget&err=duplicate_transaction_edit", status_code=303)
+
+    # Keep the original type, owner, personal/shared scope, salary marker,
+    # period, archive state, author and timestamp. Only correct user-entered
+    # descriptive/amount fields; historical attribution must remain intact.
+    tx.category = category.strip()
+    tx.amount = amount
+    tx.comment = comment.strip()
+    db.commit()
+
+    if not tx.is_personal:
+        await realtime.manager.broadcast_to_family(user.family_id, {"type": "budget_updated"})
+
+    mode = b_mode if b_mode in ("shared", "personal") else ("personal" if tx.is_personal else "shared")
+    url = f"/?tab=budget&b_mode={mode}"
+    if edit_period:
+        url += "&edit_period=" + quote(edit_period)
+    return RedirectResponse(url=url, status_code=303)
+
+
 @app.post("/transaction/delete/{tx_id}")
 async def delete_transaction(tx_id: int, request: Request, edit_period: str = Form(""), b_mode: str = Form("shared"), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
