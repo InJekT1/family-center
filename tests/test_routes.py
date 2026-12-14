@@ -1895,6 +1895,76 @@ class RouteAuthorizationTests(unittest.TestCase):
 
 
 
+    def test_shopping_fund_topup_ignores_duplicate_submission_key(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.food_fund_budget = 0
+            family.food_fund_spent = 0
+            family.current_period = "10.12.2026 – 09.01.2027"
+            db.commit()
+
+        payload = {
+            "fund_type": "food",
+            "amount": "100",
+            "deduct_budget": "on",
+            "operation_key": "test-food-topup-once",
+        }
+        first = self.client.post(
+            "/shopping/fund/topup", data=payload, follow_redirects=False
+        )
+        second = self.client.post(
+            "/shopping/fund/topup", data=payload, follow_redirects=False
+        )
+        self.assertEqual(first.status_code, 303)
+        self.assertEqual(second.status_code, 303)
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            txs = db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id, comment="Пополнение фонда: Продукты"
+            ).all()
+            self.assertEqual(family.food_fund_budget, 100)
+            self.assertEqual(len(txs), 1)
+            self.assertEqual(txs[0].amount, 100)
+
+    def test_car_maintenance_deposit_ignores_duplicate_submission_key(self):
+        with self.TestSessionLocal() as db:
+            car = models.CarProfile(
+                family_id=self.family_a_id,
+                maintenance_fund=0,
+                current_mileage=500,
+            )
+            db.add(car)
+            db.commit()
+            car_id = car.id
+
+        payload = {
+            "action_type": "deposit",
+            "title": "ТО",
+            "amount": "100",
+            "new_mileage": "500",
+            "operation_key": "test-car-deposit-once",
+        }
+        first = self.client.post(
+            "/car/maintenance", data=payload, follow_redirects=False
+        )
+        second = self.client.post(
+            "/car/maintenance", data=payload, follow_redirects=False
+        )
+        self.assertEqual(first.status_code, 303)
+        self.assertEqual(second.status_code, 303)
+        with self.TestSessionLocal() as db:
+            car = db.query(models.CarProfile).filter_by(id=car_id).one()
+            txs = db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id, category="Авто", comment="Пополнение общего фонда Авто: ТО"
+            ).all()
+            logs = db.query(models.CarLog).filter_by(
+                family_id=self.family_a_id, log_type="deposit"
+            ).all()
+            self.assertEqual(car.maintenance_fund, 100)
+            self.assertEqual(len(txs), 1)
+            self.assertEqual(txs[0].amount, 100)
+            self.assertEqual(len(logs), 1)
+
     def test_manual_piggy_adjustment_ignores_duplicate_submission_key(self):
         with self.TestSessionLocal() as db:
             bank = models.PiggyBank(
