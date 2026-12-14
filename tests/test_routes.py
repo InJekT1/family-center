@@ -1387,6 +1387,70 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertIsNotNone(transaction)
             self.assertEqual(transaction.amount, 250)
 
+    def test_shared_budget_cannot_be_distributed_into_private_savings_bank(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            db.add(models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                author_name="User A", type="income", category="Salary",
+                amount=1000, is_personal=False, period_label=family.current_period,
+                is_archived=False,
+            ))
+            bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Private reserve", current_amount=100, is_shared=False,
+            )
+            db.add(bank)
+            db.commit()
+            bank_id = bank.id
+
+        response = self.client.post("/piggy/distribute_custom", data={
+            "b_mode": "shared", f"amt_{bank_id}": "200",
+            "operation_key": "shared-to-private-scope",
+        }, follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("err=bank_scope_mismatch", response.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            self.assertEqual(bank.current_amount, 100)
+            self.assertEqual(db.query(models.PiggyBankOperation).filter_by(bank_id=bank_id).count(), 0)
+            self.assertEqual(db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id, category="Накопления"
+            ).count(), 0)
+
+    def test_personal_budget_cannot_be_distributed_into_shared_savings_bank(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            db.add(models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                author_name="User A", type="income", category="Personal income",
+                amount=1000, is_personal=True, period_label=family.current_period,
+                is_archived=False,
+            ))
+            bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Shared reserve", current_amount=100, is_shared=True,
+            )
+            db.add(bank)
+            db.commit()
+            bank_id = bank.id
+
+        response = self.client.post("/piggy/distribute_custom", data={
+            "b_mode": "personal", f"amt_{bank_id}": "200",
+            "operation_key": "personal-to-shared-scope",
+        }, follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("err=bank_scope_mismatch", response.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            self.assertEqual(bank.current_amount, 100)
+            self.assertEqual(db.query(models.PiggyBankOperation).filter_by(bank_id=bank_id).count(), 0)
+            self.assertEqual(db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id, category="Накопления"
+            ).count(), 0)
+
     def test_private_savings_bank_cannot_be_modified_by_another_family_member(self):
         with self.TestSessionLocal() as db:
             bank = models.PiggyBank(
