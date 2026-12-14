@@ -2335,13 +2335,32 @@ async def adjust_piggy(bank_id: int, request: Request, action: str = Form(...), 
         ):
             return RedirectResponse(url="/?tab=budget", status_code=303)
         if action == "add":
-            bank.current_amount += amount
+            changed = db.query(models.PiggyBank).filter(
+                models.PiggyBank.id == bank_id,
+                models.PiggyBank.family_id == user.family_id,
+            ).update({
+                models.PiggyBank.current_amount:
+                    models.PiggyBank.current_amount + amount,
+            }, synchronize_session=False)
             operation_type = "deposit"
             operation_comment = "Ручное пополнение"
         else:
-            bank.current_amount = max(bank.current_amount - amount, 0.0)
+            # The balance condition belongs in the UPDATE, not only in the
+            # earlier Python check, so two withdrawals cannot spend one balance.
+            changed = db.query(models.PiggyBank).filter(
+                models.PiggyBank.id == bank_id,
+                models.PiggyBank.family_id == user.family_id,
+                models.PiggyBank.current_amount >= amount - 0.005,
+            ).update({
+                models.PiggyBank.current_amount:
+                    models.PiggyBank.current_amount - amount,
+            }, synchronize_session=False)
             operation_type = "withdrawal"
             operation_comment = "Ручное снятие"
+        if changed != 1:
+            db.rollback()
+            return RedirectResponse(url=f"/?tab=budget&b_mode={b_mode}", status_code=303)
+        db.refresh(bank)
         _record_piggy_operation(
             db, bank, user, operation_type, amount, operation_comment
         )
