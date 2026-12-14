@@ -3120,6 +3120,29 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn("Shared task", titles)
         self.assertNotIn("Private task", titles)
 
+    def test_offline_snapshot_includes_safe_task_schedule_metadata(self):
+        with self.TestSessionLocal() as db:
+            task_list = models.TaskList(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Общие дела", is_shared=True,
+            )
+            db.add(task_list)
+            db.flush()
+            item = models.TaskItem(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                list_id=task_list.id, title="Проверить список", time_slot="09:30",
+                due_date="2026-12-20", is_shared=True, is_done=False,
+            )
+            db.add(item)
+            db.commit()
+            item_id = item.id
+        response = self.client.get("/api/offline/tasks")
+        self.assertEqual(response.status_code, 200)
+        saved = next(item for item in response.json()["tasks"] if item["id"] == item_id)
+        self.assertEqual(saved["list_title"], "Общие дела")
+        self.assertEqual(saved["time_slot"], "09:30")
+        self.assertEqual(saved["due_date"], "2026-12-20")
+
     def test_offline_snapshot_includes_only_visible_calendar_reminders(self):
         with self.TestSessionLocal() as db:
             shared = models.CalendarReminder(
