@@ -277,6 +277,17 @@ class UserEnglishLevel(Base):
     unlocked_level = Column(String, default="A0")
     unlocked_block = Column(Integer, default=1)
 
+
+class EnglishCourseSnapshot(Base):
+    """Полный локальный прогресс интерактивного курса английского для одного аккаунта."""
+    __tablename__ = "english_course_snapshots"
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), unique=True, index=True, nullable=False)
+    payload_json = Column(String, default="{}")
+    revision = Column(Integer, default=1, nullable=False)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+
 class QuickStatusButton(Base):
     """Настраиваемые кнопки быстрых статусов на экране Сегодня"""
     __tablename__ = "quick_status_buttons"
