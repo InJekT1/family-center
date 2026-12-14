@@ -8,9 +8,9 @@
                     Код семьи: <b style="color: var(--primary); font-size: 15px;">{{ family.invite_code }}</b>
                 </div>
             </div>
-            <a href="/logout" style="text-decoration: none;">
-                <button type="button" class="danger-soft small" style="height: 36px;">Выйти</button>
-            </a>
+            <form action="/logout" method="post" style="margin: 0;">
+                <button type="submit" class="danger-soft small" style="height: 36px;">Выйти</button>
+            </form>
         </div>
 
         <!-- Единый раздел «Архивы» -->

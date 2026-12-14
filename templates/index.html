@@ -22,6 +22,7 @@
             --danger: #dc2626;
             --warning: #d97706;
             --border: #e2e8f0;
+            --surface-2: #f3f4f6;
             --header-bg: rgba(255, 255, 255, 0.92);
             --chat-bg: linear-gradient(180deg, #dbeafe 0%, #eff6ff 100%);
             --msg-in-bg: #ffffff;
@@ -1325,6 +1326,129 @@ padding: 12px;
                 mediaRecorder.stop();
                 document.getElementById('voice-rec-overlay').innerText = "🔴 Запись голоса... Свайп вверх — отмена, отпустите — отправить";
             }}
+
+        // One-tap voice recording used by the current chat composer.
+        let oneTapVoiceStream = null;
+        let oneTapVoiceBusy = false;
+        let voiceSwipeStartX = 0;
+
+        async function onChatActionBtnClick(roomId) {
+            const input = document.getElementById('chat-msg-input');
+            if (!input) return;
+            if (input.value.trim()) {
+                await sendOrSaveChatMsg(roomId);
+                return;
+            }
+            if (editingMsgId > 0) return;
+            await startOneTapVoice(roomId);
+        }
+
+        async function startOneTapVoice(roomId) {
+            if (oneTapVoiceBusy || (mediaRecorder && mediaRecorder.state === 'recording')) return;
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+                alert("Запись голоса недоступна в этом браузере. Проверьте HTTPS и поддержку записи аудио.");
+                return;
+            }
+
+            oneTapVoiceBusy = true;
+            voiceRoomId = roomId;
+            voiceCancelled = false;
+            audioChunks = [];
+
+            try {
+                oneTapVoiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                let recorderOptions = {};
+                if (typeof MediaRecorder.isTypeSupported === 'function') {
+                    if (MediaRecorder.isTypeSupported('audio/mp4')) {
+                        recorderOptions = { mimeType: 'audio/mp4' };
+                    } else if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
+                        recorderOptions = { mimeType: 'audio/webm;codecs=opus' };
+                    } else if (MediaRecorder.isTypeSupported('audio/webm')) {
+                        recorderOptions = { mimeType: 'audio/webm' };
+                    }
+                }
+
+                const recorder = new MediaRecorder(oneTapVoiceStream, recorderOptions);
+                mediaRecorder = recorder;
+                voiceRecStartTime = Date.now();
+                recorder.ondataavailable = event => {
+                    if (event.data && event.data.size > 0) audioChunks.push(event.data);
+                };
+                recorder.onstop = async () => {
+                    const chunks = audioChunks.slice();
+                    audioChunks = [];
+                    if (oneTapVoiceStream) {
+                        oneTapVoiceStream.getTracks().forEach(track => track.stop());
+                        oneTapVoiceStream = null;
+                    }
+                    const wasCancelled = voiceCancelled;
+                    voiceCancelled = false;
+                    mediaRecorder = null;
+                    oneTapVoiceBusy = false;
+                    const overlay = document.getElementById('voice-rec-overlay');
+                    if (overlay) overlay.style.display = 'none';
+                    if (wasCancelled || !chunks.length) return;
+
+                    const mimeType = recorder.mimeType || chunks[0].type || 'audio/webm';
+                    const extension = mimeType.toLowerCase().includes('mp4') ? 'mp4' : 'webm';
+                    const duration = Math.max(1, Math.round((Date.now() - voiceRecStartTime) / 1000));
+                    const formData = new FormData();
+                    formData.append('room_id', String(voiceRoomId));
+                    formData.append('duration', String(duration));
+                    formData.append('audio', new Blob(chunks, { type: mimeType }), 'voice.' + extension);
+
+                    try {
+                        const response = await fetch('/api/chat/voice', { method: 'POST', body: formData });
+                        const data = await response.json();
+                        if (!response.ok || data.status !== 'ok') {
+                            throw new Error(data.message || 'Не удалось отправить голосовое сообщение.');
+                        }
+                        appendIncomingBubble(data.message);
+                    } catch (error) {
+                        alert(error.message || 'Ошибка отправки голосового сообщения.');
+                    }
+                };
+
+                recorder.start();
+                const overlay = document.getElementById('voice-rec-overlay');
+                if (overlay) overlay.style.display = 'flex';
+            } catch (error) {
+                if (oneTapVoiceStream) {
+                    oneTapVoiceStream.getTracks().forEach(track => track.stop());
+                    oneTapVoiceStream = null;
+                }
+                mediaRecorder = null;
+                oneTapVoiceBusy = false;
+                const message = error && error.name === 'NotAllowedError'
+                    ? 'Разрешите доступ к микрофону в настройках браузера.'
+                    : 'Не удалось начать запись голоса.';
+                alert(message);
+            }
+        }
+
+        function finishOneTapVoice() {
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                mediaRecorder.stop();
+            }
+        }
+
+        function cancelOneTapVoice() {
+            voiceCancelled = true;
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                mediaRecorder.stop();
+                return;
+            }
+            if (oneTapVoiceStream) {
+                oneTapVoiceStream.getTracks().forEach(track => track.stop());
+                oneTapVoiceStream = null;
+            }
+            audioChunks = [];
+            mediaRecorder = null;
+            oneTapVoiceBusy = false;
+            const overlay = document.getElementById('voice-rec-overlay');
+            if (overlay) overlay.style.display = 'none';
+            voiceCancelled = false;
+        }
 
         function toggleVoicePlay(audioId, btn) {
             const aud = document.getElementById(audioId);

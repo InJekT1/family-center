@@ -1012,7 +1012,7 @@ def login(username: str = Form(...), password: str = Form(...), db: Session = De
     resp.set_cookie(key="user_id", value=make_session_cookie(user.id), max_age=2592000, httponly=True, secure=True, samesite="lax", path="/")
     return resp
 
-@app.get("/logout")
+@app.post("/logout")
 def logout():
     resp = RedirectResponse(url="/", status_code=303)
     resp.delete_cookie("user_id")
