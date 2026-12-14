@@ -92,8 +92,8 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn('id="budget"', response.text)
         self.assertIn('id="tasks"', response.text)
         self.assertIn('id="nav-today"', response.text)
-        self.assertIn('/static/family-center-ui.css?v=2', response.text)
-        self.assertIn('/static/family-center-ui.js?v=2', response.text)
+        self.assertIn('/static/family-center-ui.css?v=3', response.text)
+        self.assertIn('/static/family-center-ui.js?v=3', response.text)
 
     def test_pwa_manifest_and_service_worker_are_served_from_static_files(self):
         manifest_response = self.client.get("/static/manifest.json")
