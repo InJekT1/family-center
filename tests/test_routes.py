@@ -4326,6 +4326,47 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(movements[0].balance_after, 125)
             self.assertEqual(movements[0].comment, "Ручное пополнение")
 
+    def test_separate_manual_withdrawals_cannot_spend_same_piggy_balance(self):
+        with self.TestSessionLocal() as db:
+            bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Emergency", current_amount=100, is_shared=True,
+            )
+            db.add(bank)
+            db.commit()
+            bank_id = bank.id
+
+        first = self.client.post(
+            f"/piggy/adjust/{bank_id}",
+            data={
+                "action": "sub", "amount": "80",
+                "operation_key": "withdrawal-first-member",
+                "b_mode": "shared",
+            },
+            follow_redirects=False,
+        )
+        second = self.client.post(
+            f"/piggy/adjust/{bank_id}",
+            data={
+                "action": "sub", "amount": "80",
+                "operation_key": "withdrawal-second-member",
+                "b_mode": "shared",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(first.status_code, 303)
+        self.assertEqual(second.status_code, 303)
+        with self.TestSessionLocal() as db:
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            self.assertEqual(bank.current_amount, 20)
+            movements = db.query(models.PiggyBankOperation).filter_by(
+                family_id=self.family_a_id, bank_id=bank_id,
+                operation_type="withdrawal",
+            ).all()
+            self.assertEqual(len(movements), 1)
+            self.assertEqual(movements[0].amount, 80)
+            self.assertEqual(movements[0].balance_after, 20)
+
     def test_piggy_distribution_reduces_free_balance_and_is_idempotent(self):
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
