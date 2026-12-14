@@ -1554,6 +1554,40 @@ class RouteAuthorizationTests(unittest.TestCase):
                 0,
             )
 
+    def test_private_mandatory_payment_cannot_be_edited_or_deleted_by_another_member(self):
+        with self.TestSessionLocal() as db:
+            payment = models.MandatoryPayment(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Private rent", default_amount=700,
+                is_shared=False, is_paid_this_month=False,
+            )
+            db.add(payment)
+            db.commit()
+            payment_id = payment.id
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        edit_response = self.client.post(
+            f"/mandatory/edit/{payment_id}",
+            data={"title": "Changed by another member", "default_amount": "1", "b_mode": "personal"},
+            follow_redirects=False,
+        )
+        self.assertEqual(edit_response.status_code, 303)
+        self.assertIn("b_mode=personal", edit_response.headers["location"])
+
+        delete_response = self.client.post(
+            f"/mandatory/delete/{payment_id}",
+            data={"b_mode": "personal"},
+            follow_redirects=False,
+        )
+        self.assertEqual(delete_response.status_code, 303)
+        self.assertIn("b_mode=personal", delete_response.headers["location"])
+
+        with self.TestSessionLocal() as db:
+            payment = db.query(models.MandatoryPayment).filter_by(id=payment_id).one()
+            self.assertEqual(payment.title, "Private rent")
+            self.assertEqual(payment.default_amount, 700)
+            self.assertFalse(payment.is_paid_this_month)
+
     def test_private_mandatory_payment_is_recorded_as_personal_expense(self):
         with self.TestSessionLocal() as db:
             payment = models.MandatoryPayment(
