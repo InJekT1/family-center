@@ -200,18 +200,32 @@
 
         <!-- Подвкладка 2: Меню на неделю (Пн-Вс) + Автосбор корзины -->
         <div id="subtab-mealplan" style="display: none;">
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin-bottom:12px;">
-                <div style="border:1px solid var(--border);border-radius:12px;padding:10px;">
-                    <div style="font-size:11px;color:var(--muted);">Заполнено блюд</div>
-                    <div style="font-size:19px;font-weight:800;">{{ weekly_meals_filled }} <span style="font-size:12px;font-weight:500;color:var(--muted);">из 21</span></div>
+            <div style="border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:12px;">
+                <div class="row" style="margin-bottom:10px;">
+                    <b style="font-size:14px;">📊 Сводка меню и покупок</b>
+                    <button type="button" class="success small" style="height:32px;" onclick="openSheet('sheet-mealplan-cart')">🛒 Собрать корзину</button>
                 </div>
-                <div style="border:1px solid var(--border);border-radius:12px;padding:10px;">
-                    <div style="font-size:11px;color:var(--muted);">Продуктов в корзине</div>
-                    <div style="font-size:19px;font-weight:800;">{{ weekly_ingredients_already_count }}</div>
-                </div>
-                <div style="border:1px solid var(--border);border-radius:12px;padding:10px;">
-                    <div style="font-size:11px;color:var(--muted);">Осталось добавить</div>
-                    <div style="font-size:19px;font-weight:800;">{{ weekly_ingredients_to_buy_count }}</div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;">
+                    <div style="border:1px solid var(--border);border-radius:12px;padding:10px;">
+                        <div style="font-size:11px;color:var(--muted);">Блюд в меню недели</div>
+                        <div style="font-size:19px;font-weight:800;">{{ weekly_meals_filled }} <span style="font-size:12px;font-weight:500;color:var(--muted);">из 21</span></div>
+                    </div>
+                    <div style="border:1px solid var(--border);border-radius:12px;padding:10px;">
+                        <div style="font-size:11px;color:var(--muted);">На отдельные даты</div>
+                        <div style="font-size:19px;font-weight:800;">{{ dated_meal_plans | length }}</div>
+                    </div>
+                    <div style="border:1px solid var(--border);border-radius:12px;padding:10px;">
+                        <div style="font-size:11px;color:var(--muted);">Ингредиентов в меню</div>
+                        <div style="font-size:19px;font-weight:800;">{{ weekly_ingredients | length }}</div>
+                    </div>
+                    <div style="border:1px solid var(--border);border-radius:12px;padding:10px;">
+                        <div style="font-size:11px;color:var(--muted);">Уже в корзине</div>
+                        <div style="font-size:19px;font-weight:800;">{{ weekly_ingredients_already_count }}</div>
+                    </div>
+                    <div style="border:1px solid var(--border);border-radius:12px;padding:10px;">
+                        <div style="font-size:11px;color:var(--muted);">Осталось добавить</div>
+                        <div style="font-size:19px;font-weight:800;color:var(--success);">{{ weekly_ingredients_to_buy_count }}</div>
+                    </div>
                 </div>
             </div>
             
