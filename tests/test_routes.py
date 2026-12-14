@@ -6318,6 +6318,79 @@ class RouteAuthorizationTests(unittest.TestCase):
                 family_id=self.family_a_id, is_active=True
             ).one().is_active)
 
+    def test_offline_budget_snapshot_is_private_and_scoped(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            db.add_all([
+                models.Category(family_id=self.family_a_id, t_type="income", name="Зарплата"),
+                models.Category(family_id=self.family_a_id, t_type="expense", name="Продукты"),
+            ])
+            db.add_all([
+                models.Transaction(
+                    family_id=self.family_a_id, user_id=self.user_b_id, author_name="User B",
+                    type="income", category="Зарплата", amount=50000, is_personal=False,
+                    period_label=family.current_period,
+                ),
+                models.Transaction(
+                    family_id=self.family_a_id, user_id=self.user_b_id, author_name="User B",
+                    type="expense", category="Продукты", amount=1000, is_personal=True,
+                    period_label=family.current_period,
+                ),
+                models.Transaction(
+                    family_id=self.family_b_id, user_id=self.user_foreign_id, author_name="Foreign",
+                    type="income", category="Зарплата", amount=999999, is_personal=False,
+                    period_label=family.current_period,
+                ),
+            ])
+            db.commit()
+        response = self.client.get("/api/offline/budget")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers.get("cache-control"), "no-store, private")
+        payload = response.json()
+        self.assertEqual(payload["totals"], {"income": 50000.0, "expense": 0, "balance": 50000.0})
+        self.assertEqual(len(payload["transactions"]), 1)
+        self.assertEqual(payload["transactions"][0]["category"], "Зарплата")
+
+    def test_offline_budget_transaction_is_idempotent_and_supports_zero_income_households(self):
+        import uuid
+        with self.TestSessionLocal() as db:
+            db.add(models.Category(family_id=self.family_a_id, t_type="income", name="Премия"))
+            db.commit()
+        operation_key = str(uuid.uuid4())
+        payload = {
+            "operation_key": operation_key, "type": "income", "category": "Премия",
+            "amount": 12500.50, "comment": "Разовая выплата", "is_personal": False,
+        }
+        first = self.client.post("/api/offline/budget/transaction", json=payload)
+        second = self.client.post("/api/offline/budget/transaction", json=payload)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.json()["status"], "applied")
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(second.json()["status"], "already_applied")
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id, category="Премия",
+            ).count(), 1)
+            self.assertEqual(db.query(models.BudgetOperation).filter_by(
+                family_id=self.family_a_id, operation_key=operation_key,
+            ).count(), 1)
+
+    def test_offline_budget_requires_permission_and_valid_category(self):
+        import uuid
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.show_budget = False
+            db.commit()
+        denied = self.client.get("/api/offline/budget")
+        self.assertEqual(denied.status_code, 403)
+        denied_write = self.client.post("/api/offline/budget/transaction", json={
+            "operation_key": str(uuid.uuid4()), "type": "expense", "category": "Nope",
+            "amount": 10, "is_personal": False,
+        })
+        self.assertEqual(denied_write.status_code, 403)
+
+
 class FrontendContractTests(unittest.TestCase):
     def test_chat_template_handlers_are_defined(self):
         templates_dir = Path("templates")
