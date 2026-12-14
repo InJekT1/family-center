@@ -230,8 +230,10 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('fetch("/api/weather"', today)
         self.assertIn("Укажите город в настройках", today)
         self.assertIn('name="weather_city"', settings)
-        self.assertIn("Мытищи, Россия", settings)
-        self.assertIn("Погодный сервис будет указан после подключения нового источника.", today)
+        self.assertIn("weather-city-options", settings)
+        self.assertIn("/api/weather/suggest?q=", settings)
+        self.assertIn("MET Norway", today)
+        self.assertIn("creativecommons.org/licenses/by/4.0/", today)
         self.assertNotIn("Быстрые статусы семьи", today)
 
     def test_today_dashboard_uses_minimal_layout_and_clear_empty_states(self):
