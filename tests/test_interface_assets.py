@@ -200,7 +200,9 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("/static/family-center-ui.css", response.text)
         self.assertIn("/static/family-center-ui.js?v=4", response.text)
-        self.assertIn("/static/family-center-ui.css?v=4", response.text)
+        self.assertIn("/static/family-center-ui.css?v=5", response.text)
+        self.assertLess(response.text.index('</div>\\n\\n    {% if user %}\\n    <!-- Навигация'), response.text.index('<nav class="bottom-nav"'))
+        self.assertIn('aria-label="Основная навигация"', response.text)
         self.assertIn("defer", response.text)
 
 
