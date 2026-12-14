@@ -23,6 +23,20 @@ try:
 except Exception:
     push_service = None
 
+def _recipe_ingredient_identity(value):
+    """Return a quantity-free product key for comparing recipe and cart items."""
+    clean = " ".join((value or "").split()).strip(" ,;")
+    clean = re.sub(
+        r"^\d+(?:[.,]\d+)?\s*(?:кг|грамм|гр|г|л|мл|шт\.?)\s+",
+        "", clean, flags=re.I
+    )
+    clean = re.sub(
+        r"\s*[-–—:]?\s+\d+(?:[.,]\d+)?\s*(?:кг|грамм|гр|г|л|мл|шт\.?)$",
+        "", clean, flags=re.I
+    )
+    return " ".join(clean.split()).casefold()
+
+
 def _aggregate_recipe_ingredients(recipe_ingredients):
     """Deduplicate recipe ingredients and add quantities only for recognized units."""
     unit_defs = {
@@ -962,9 +976,9 @@ def home(
     # Ингредиенты, которые уже находятся в активной корзине.
     # Не отмечаем их повторно в окне сбора продуктов из меню.
     weekly_ingredients_in_cart = {
-        " ".join((item.name or "").split()).casefold()
+        _recipe_ingredient_identity(item.name)
         for item in shopping_active
-        if item.name and " ".join(item.name.split())
+        if item.name and _recipe_ingredient_identity(item.name)
     }
 
     # Задачи (активные и архивные)
