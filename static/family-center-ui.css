@@ -43,15 +43,6 @@ textarea { min-height: 88px; }
 .ios-topbar {
   box-shadow: 0 1px 12px rgba(15,23,42,.045);
 }
-.profile-shortcut {
-  min-height: 36px;
-  border: 1px solid var(--border) !important;
-  background: var(--surface-2) !important;
-  color: var(--text) !important;
-  border-radius: 11px !important;
-  padding: 0 12px !important;
-  font-weight: 650;
-}
 .bottom-nav .nav-item {
   border-radius: 13px !important;
   min-height: 48px;
@@ -204,8 +195,7 @@ textarea { min-height: 88px; }
 .section pre, .section code { overflow-wrap: anywhere; }
 .section :where(input, select, textarea) { max-width: 100%; }
 .section button:focus-visible,
-.bottom-nav button:focus-visible,
-.profile-shortcut:focus-visible { outline: 3px solid var(--primary) !important; }
+.bottom-nav button:focus-visible { outline: 3px solid var(--primary) !important; }
 @media (min-width: 900px) {
   body { padding-bottom: 24px; }
   .fc-section-heading { margin-top: 2px; margin-bottom: 22px; }
