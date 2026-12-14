@@ -499,6 +499,16 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn(".modal-backdrop { z-index: 150 !important; }", ui_css)
         self.assertNotIn("transform: translateY(4px)", ui_css)
 
+    def test_paid_mandatory_payment_hides_repeat_payment_controls(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        budget = (root / "templates" / "tab_budget.html").read_text(encoding="utf-8")
+        self.assertIn("{% if not mp.is_paid_this_month %}", budget)
+        self.assertIn("Оплачено в этом периоде", budget)
+        self.assertIn('name="actual_amount"', budget)
+        self.assertIn('action="/mandatory/pay/{{ mp.id }}"', budget)
+
     def test_remaining_tab_templates_have_balanced_divs(self):
         from pathlib import Path
         import re
