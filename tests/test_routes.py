@@ -5928,6 +5928,44 @@ class RouteAuthorizationTests(unittest.TestCase):
                 family_id=self.family_a_id, is_active=True
             ).one().is_active)
 
+
+    def test_reopening_period_refuses_after_private_bank_becomes_shared(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Private empty goal", current_amount=0, is_shared=False,
+            )
+            db.add(bank)
+            db.commit()
+            bank_id = bank.id
+
+        closed = self.client.post(
+            "/budget/close_month_distribute",
+            data={"target_food": "keep_next", "target_household": "keep_next", "target_auto": "keep_next"},
+            follow_redirects=False,
+        )
+        self.assertEqual(closed.status_code, 303)
+
+        changed = self.client.post(f"/piggy/toggle_share/{bank_id}", follow_redirects=False)
+        self.assertEqual(changed.status_code, 303)
+        with self.TestSessionLocal() as db:
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            self.assertTrue(bank.is_shared)
+
+        reopened = self.client.post("/budget/reopen_period", follow_redirects=False)
+        self.assertEqual(reopened.status_code, 303)
+        self.assertIn("err=", reopened.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            self.assertEqual(family.current_period, "10.01.2027 – 09.02.2027")
+            self.assertTrue(bank.is_shared)
+            self.assertTrue(db.query(models.PeriodCloseSnapshot).filter_by(
+                family_id=self.family_a_id, is_active=True
+            ).one().is_active)
+
 class FrontendContractTests(unittest.TestCase):
     def test_chat_template_handlers_are_defined(self):
         templates_dir = Path("templates")
