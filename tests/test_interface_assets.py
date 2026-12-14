@@ -17,12 +17,16 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertEqual(js.status_code, 200)
         self.assertIn("min-width: 900px", css.text)
         self.assertIn("window.showTab = activateTab", js.text)
+        self.assertIn("addSectionHeadings", js.text)
+        self.assertIn("sectionMeta", js.text)
+        self.assertIn("aria-current", js.text)
 
     def test_application_shell_loads_new_interface_assets(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
         self.assertIn("/static/family-center-ui.css", response.text)
         self.assertIn("/static/family-center-ui.js", response.text)
+        self.assertIn("defer", response.text)
 
 
 if __name__ == "__main__":
