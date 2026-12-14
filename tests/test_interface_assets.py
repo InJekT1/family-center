@@ -80,5 +80,18 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("window.addEventListener('pageshow', syncTabFromLocation)", js)
         self.assertIn("history.pushState", js)
 
+
+    def test_modal_keyboard_and_accessibility_support(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        js = (root / "static" / "family-center-ui.js").read_text(encoding="utf-8")
+        self.assertIn("event.key === 'Escape'", js)
+        self.assertIn("event.key === 'Tab'", js)
+        self.assertIn("aria-modal", js)
+        self.assertIn("aria-hidden", js)
+        self.assertIn("modalFocusReturn", js)
+        self.assertIn("close_month", js)
+
 if __name__ == "__main__":
     unittest.main()
