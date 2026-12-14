@@ -971,11 +971,11 @@ padding: 12px;
             openSheet('sheet-edit-bday');
         }
 
-        function openDatedMealModal() {
+        function openDatedMealModal(selectedDate = '') {
             const form = document.getElementById('dated-meal-form');
             if (form) form.reset();
             document.getElementById('dm-plan-id').value = '0';
-            document.getElementById('dm-plan-date').value = '';
+            document.getElementById('dm-plan-date').value = selectedDate || '';
             document.getElementById('dm-meal-type').value = 'dinner';
             document.getElementById('dm-recipe-id').value = '0';
             document.getElementById('dm-custom-title').value = '';
