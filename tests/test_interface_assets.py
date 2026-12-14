@@ -361,6 +361,20 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertNotIn('onclick="openEditMandatory(', budget)
         self.assertIn(r".split(/\n+/)", core);
         self.assertNotIn(r".split(/\n|\.\s+/)", core);
+        english = (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        modals = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        shopping = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        mobile_css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        self.assertIn('class="transaction-edit-form"', budget)
+        self.assertIn("normalizeAnswer(currentQ.word)", english)
+        self.assertIn('name="invite_code"', index)
+        self.assertIn('autocorrect="off" spellcheck="false"', index)
+        self.assertIn('id="base-prod-input"', modals)
+        self.assertIn('id="prod-search-input"', shopping)
+        self.assertIn('autocorrect="off" spellcheck="false"', modals)
+        self.assertIn('autocorrect="off" spellcheck="false"', shopping)
+        self.assertIn("#budget .transaction-edit-form", mobile_css)
 
     @staticmethod
     def _normalize_route(path):
