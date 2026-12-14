@@ -879,6 +879,36 @@ padding: 12px;
             openSheet('sheet-recipe-buy');
         }
 
+        function updateMealplanCartSummary() {
+            const form = document.getElementById('mealplan-cart-form');
+            const summary = document.getElementById('mealplan-cart-summary');
+            if (!form || !summary) return;
+            const boxes = Array.from(form.querySelectorAll('[data-mealplan-ingredient]'));
+            const selected = boxes.filter(box => box.checked && !box.disabled).length;
+            const already = boxes.filter(box => box.disabled).length;
+            summary.textContent = `Выбрано: ${selected} · Уже в корзине: ${already} · Всего: ${boxes.length}`;
+        }
+
+        function selectMealplanCartMissing() {
+            const form = document.getElementById('mealplan-cart-form');
+            if (!form) return;
+            form.querySelectorAll('[data-mealplan-ingredient]:not(:disabled)').forEach(box => { box.checked = true; });
+            updateMealplanCartSummary();
+        }
+
+        function clearMealplanCartSelection() {
+            const form = document.getElementById('mealplan-cart-form');
+            if (!form) return;
+            form.querySelectorAll('[data-mealplan-ingredient]:not(:disabled)').forEach(box => { box.checked = false; });
+            updateMealplanCartSummary();
+        }
+
+        document.addEventListener('change', event => {
+            if (event.target && event.target.matches('[data-mealplan-ingredient]')) updateMealplanCartSummary();
+        });
+
+        document.addEventListener('DOMContentLoaded', updateMealplanCartSummary);
+
         function openSmartTaskModal() {
 
             const now = new Date();
