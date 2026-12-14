@@ -234,7 +234,9 @@ class InterfaceAssetTests(unittest.TestCase):
     def test_today_dashboard_uses_minimal_layout_and_clear_empty_states(self):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
-        self.assertIn("Важное для семьи — на одном экране.", template)
+        self.assertIn("Добро пожаловать в семейный помощник", template)
+        self.assertIn("Привет, {{ user.display_name }}!", template)
+        self.assertIn("today-weather", template)
         self.assertIn("На сегодня пока нет запланированных задач.", template)
         self.assertIn("Все задачи на сегодня выполнены.", template)
         self.assertIn("displayed_today_tasks = (active_today_tasks + completed_today_tasks)[:5]", template)
