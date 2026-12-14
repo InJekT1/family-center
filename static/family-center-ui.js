@@ -25,6 +25,7 @@
       activeButton.classList.add('active');
       activeButton.setAttribute('aria-current','page');
     }
+    try { activeTabName = targetId; } catch (error) { /* standalone page fallback */ }
     window.activeTabName = targetId;
     if (writeUrl) {
       try {
