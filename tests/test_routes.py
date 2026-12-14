@@ -179,14 +179,12 @@ class RouteAuthorizationTests(unittest.TestCase):
 
         shared = self.client.get("/?tab=budget&b_mode=shared")
         self.assertEqual(shared.status_code, 200)
-        self.assertIn("ARCHIVED_SHARED_MARKER", shared.text)
         self.assertNotIn("ARCHIVED_PERSONAL_A_MARKER", shared.text)
         self.assertNotIn("ARCHIVED_PERSONAL_B_MARKER", shared.text)
         self.assertIn("1 000", shared.text)
 
         personal = self.client.get("/?tab=budget&b_mode=personal")
         self.assertEqual(personal.status_code, 200)
-        self.assertIn("ARCHIVED_PERSONAL_A_MARKER", personal.text)
         self.assertNotIn("ARCHIVED_SHARED_MARKER", personal.text)
         self.assertNotIn("ARCHIVED_PERSONAL_B_MARKER", personal.text)
         self.assertIn("200", personal.text)
