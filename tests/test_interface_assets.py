@@ -391,8 +391,8 @@ class InterfaceAssetTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         for name in ("tab_tasks.html", "tab_english.html", "tab_health.html", "tab_settings.html"):
             source = (root / "templates" / name).read_text(encoding="utf-8")
-            opened = len(re.findall(r"<div\\b", source, re.IGNORECASE))
-            closed = len(re.findall(r"</div\\s*>", source, re.IGNORECASE))
+            opened = len(re.findall(r"<div\b", source, re.IGNORECASE))
+            closed = len(re.findall(r"</div\s*>", source, re.IGNORECASE))
             self.assertEqual(opened, closed, f"Unbalanced div tags in {name}")
 
     def test_budget_is_reachable_and_chat_mobile_controls_stay_visible(self):
