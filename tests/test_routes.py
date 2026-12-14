@@ -1192,14 +1192,7 @@ class RouteAuthorizationTests(unittest.TestCase):
 
         response = self.client.post(
             "/recipe/to_cart_selected",
-            data=[
-                ("selected_items", "  молоко  "),
-                ("selected_items", "Сыр"),
-                ("selected_items", " сыр "),
-                ("selected_items", "Яйца"),
-                ("selected_items", "Яйца"),
-                ("selected_items", ""),
-            ],
+            data={"selected_items": ["  молоко  ", "Сыр", " сыр ", "Яйца", "Яйца", ""]},
             follow_redirects=False,
         )
         self.assertEqual(response.status_code, 303)
