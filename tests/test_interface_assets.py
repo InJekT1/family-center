@@ -359,8 +359,8 @@ class InterfaceAssetTests(unittest.TestCase):
         core = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
         self.assertIn("onclick='openEditMandatory(", budget)
         self.assertNotIn('onclick="openEditMandatory(', budget)
-        self.assertIn(r".split(/\\n+/)", core)
-        self.assertNotIn(r".split(/\\n|\\.\\s+/)", core)
+        self.assertIn(r".split(/\n+/)", core);
+        self.assertNotIn(r".split(/\n|\.\s+/)", core);
 
     @staticmethod
     def _normalize_route(path):
