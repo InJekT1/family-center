@@ -95,6 +95,22 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn('/static/family-center-ui.css?v=5', response.text)
         self.assertIn('/static/family-center-ui.js?v=4', response.text)
 
+    def test_weather_endpoint_requests_city_when_not_configured(self):
+        response = self.client.get("/api/weather")
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["configured"])
+        self.assertIn("Укажите город", response.json()["message"])
+
+    def test_profile_update_saves_weather_city(self):
+        response = self.client.post("/profile/update", data={
+            "display_name": "User A", "birth_date": "", "gender": "M",
+            "theme": "light", "salary_day": "", "weather_city": "Мытищи, Россия",
+        })
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            self.assertEqual(user.weather_city, "Мытищи, Россия")
+
     def test_profile_shortcut_renders_the_settings_section(self):
         response = self.client.get("/?tab=settings")
         self.assertEqual(response.status_code, 200)
