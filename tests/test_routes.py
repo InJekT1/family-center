@@ -101,6 +101,32 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertFalse(response.json()["configured"])
         self.assertIn("Укажите город", response.json()["message"])
 
+    def test_weather_location_requires_region_for_ambiguous_city(self):
+        places = [
+            {"name": "Springfield", "country": "United States", "admin1": "Illinois", "population": 100000},
+            {"name": "Springfield", "country": "United States", "admin1": "Missouri", "population": 90000},
+        ]
+        place, error = main_module._select_weather_place(places, "Springfield")
+        self.assertIsNone(place)
+        self.assertIn("Укажите регион или страну", error)
+
+    def test_weather_location_does_not_ignore_mismatched_region(self):
+        places = [
+            {"name": "Mytishchi", "country": "Russia", "admin1": "Moscow Oblast", "population": 200000},
+        ]
+        place, error = main_module._select_weather_place(places, "Mytishchi, France")
+        self.assertIsNone(place)
+        self.assertIn("не удалось сопоставить", error)
+
+    def test_weather_location_selects_city_with_matching_country(self):
+        places = [
+            {"name": "Mytishchi", "country": "Russia", "admin1": "Moscow Oblast", "population": 200000},
+            {"name": "Mytishchi", "country": "Other", "admin1": "Other region", "population": 500000},
+        ]
+        place, error = main_module._select_weather_place(places, "Mytishchi, Russia")
+        self.assertEqual(error, "")
+        self.assertEqual(place["country"], "Russia")
+
     def test_profile_update_saves_weather_city(self):
         response = self.client.post("/profile/update", data={
             "display_name": "User A", "birth_date": "", "gender": "M",
