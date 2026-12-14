@@ -2316,15 +2316,16 @@ async def adjust_piggy(bank_id: int, request: Request, action: str = Form(...), 
     return RedirectResponse(url="/?tab=budget", status_code=303)
 
 @app.post("/mandatory/add")
-def add_mandatory(request: Request, title: str = Form(...), amount: float = Form(0.0), remember_amount: str = Form(None), is_shared: str = Form(None), db: Session = Depends(database.get_db)):
+def add_mandatory(request: Request, title: str = Form(...), amount: float = Form(0.0), remember_amount: str = Form(None), is_shared: str = Form(None), b_mode: str = Form("shared"), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if user and title.strip() and math.isfinite(amount) and amount >= 0:
         db.add(models.MandatoryPayment(family_id=user.family_id, owner_id=user.id, title=title.strip(), default_amount=amount, remember_amount=(remember_amount == "on"), is_shared=(is_shared == "on")))
         db.commit()
-    return RedirectResponse(url="/?tab=budget", status_code=303)
+    mode = b_mode if b_mode in ("shared", "personal") else "shared"
+    return RedirectResponse(url=f"/?tab=budget&b_mode={mode}", status_code=303)
 
 @app.post("/mandatory/pay/{mp_id}")
-async def pay_mandatory(mp_id: int, request: Request, actual_amount: float = Form(...), db: Session = Depends(database.get_db)):
+async def pay_mandatory(mp_id: int, request: Request, actual_amount: float = Form(...), b_mode: str = Form("shared"), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
@@ -2363,7 +2364,8 @@ async def pay_mandatory(mp_id: int, request: Request, actual_amount: float = For
             await realtime.manager.broadcast_to_family(user.family_id, {"type": "budget_updated"})
         else:
             db.rollback()
-    return RedirectResponse(url="/?tab=budget", status_code=303)
+    mode = b_mode if b_mode in ("shared", "personal") else "shared"
+    return RedirectResponse(url=f"/?tab=budget&b_mode={mode}", status_code=303)
 
 @app.post("/piggy/add")
 def add_piggy(request: Request, name: str = Form(...), sub_tag: str = Form(""), target_amount: float = Form(0.0), months_to_goal: int = Form(3), is_shared: str = Form(None), allowed_ids: list[str] = Form([]), db: Session = Depends(database.get_db)):
@@ -4552,7 +4554,7 @@ async def save_push_subscription(request: Request, db: Session = Depends(databas
         return {"status": "error", "message": "Недопустимый адрес или ключи push-подписки"}
     return {"status": "ok"}
 @app.post("/mandatory/edit/{mp_id}")
-def edit_mandatory(mp_id: int, request: Request, title: str = Form(...), default_amount: float = Form(0.0), db: Session = Depends(database.get_db)):
+def edit_mandatory(mp_id: int, request: Request, title: str = Form(...), default_amount: float = Form(0.0), b_mode: str = Form("shared"), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
@@ -4561,10 +4563,11 @@ def edit_mandatory(mp_id: int, request: Request, title: str = Form(...), default
         mp.title = title.strip()
         mp.default_amount = default_amount
         db.commit()
-    return RedirectResponse(url="/?tab=budget", status_code=303)
+    mode = b_mode if b_mode in ("shared", "personal") else "shared"
+    return RedirectResponse(url=f"/?tab=budget&b_mode={mode}", status_code=303)
 
 @app.post("/mandatory/delete/{mp_id}")
-def delete_mandatory(mp_id: int, request: Request, db: Session = Depends(database.get_db)):
+def delete_mandatory(mp_id: int, request: Request, b_mode: str = Form("shared"), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
@@ -4577,7 +4580,8 @@ def delete_mandatory(mp_id: int, request: Request, db: Session = Depends(databas
         ).update({models.Transaction.mandatory_payment_id: None}, synchronize_session=False)
         db.delete(mp)
         db.commit()
-    return RedirectResponse(url="/?tab=budget", status_code=303)
+    mode = b_mode if b_mode in ("shared", "personal") else "shared"
+    return RedirectResponse(url=f"/?tab=budget&b_mode={mode}", status_code=303)
 
 @app.post("/tasks/complete_batch")
 async def complete_tasks_batch(request: Request, db: Session = Depends(database.get_db)):
