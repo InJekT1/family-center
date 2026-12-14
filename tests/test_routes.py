@@ -4360,6 +4360,86 @@ class RouteAuthorizationTests(unittest.TestCase):
                 ).count(),
                 1,
             )
+    def test_shared_period_close_leaves_personal_transactions_banks_and_payments_untouched(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            shared_bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Family savings", current_amount=300, is_shared=True,
+            )
+            private_bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Personal savings", current_amount=125, is_shared=False,
+            )
+            shared_payment = models.MandatoryPayment(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Family internet", default_amount=50,
+                is_shared=True, is_paid_this_month=True,
+            )
+            private_payment = models.MandatoryPayment(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Personal subscription", default_amount=20,
+                is_shared=False, is_paid_this_month=True,
+            )
+            shared_tx = models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                type="expense", category="Family", amount=75,
+                is_personal=False, period_label="", is_archived=False,
+            )
+            private_tx = models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                type="expense", category="Personal", amount=25,
+                is_personal=True, period_label="", is_archived=False,
+            )
+            db.add_all([shared_bank, private_bank, shared_payment, private_payment, shared_tx, private_tx])
+            db.commit()
+            ids = {
+                "shared_bank": shared_bank.id, "private_bank": private_bank.id,
+                "shared_payment": shared_payment.id, "private_payment": private_payment.id,
+                "shared_tx": shared_tx.id, "private_tx": private_tx.id,
+            }
+
+        closed = self.client.post(
+            "/budget/close_month_distribute",
+            data={"target_food": "keep_next", "target_household": "keep_next", "target_auto": "keep_next"},
+            follow_redirects=False,
+        )
+        self.assertEqual(closed.status_code, 303)
+        with self.TestSessionLocal() as db:
+            shared_tx = db.query(models.Transaction).filter_by(id=ids["shared_tx"]).one()
+            private_tx = db.query(models.Transaction).filter_by(id=ids["private_tx"]).one()
+            shared_payment = db.query(models.MandatoryPayment).filter_by(id=ids["shared_payment"]).one()
+            private_payment = db.query(models.MandatoryPayment).filter_by(id=ids["private_payment"]).one()
+            private_bank = db.query(models.PiggyBank).filter_by(id=ids["private_bank"]).one()
+            self.assertTrue(shared_tx.is_archived)
+            self.assertFalse(private_tx.is_archived)
+            self.assertEqual(private_tx.period_label, "")
+            self.assertFalse(shared_payment.is_paid_this_month)
+            self.assertTrue(private_payment.is_paid_this_month)
+            self.assertEqual(private_bank.current_amount, 125)
+
+            # Personal activity after the shared close must not block a safe undo.
+            private_bank.current_amount = 140
+            private_tx.amount = 30
+            db.commit()
+
+        reopened = self.client.post("/budget/reopen_period", follow_redirects=False)
+        self.assertEqual(reopened.status_code, 303)
+        self.assertIn("period_reopened=1", reopened.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            shared_tx = db.query(models.Transaction).filter_by(id=ids["shared_tx"]).one()
+            private_tx = db.query(models.Transaction).filter_by(id=ids["private_tx"]).one()
+            shared_payment = db.query(models.MandatoryPayment).filter_by(id=ids["shared_payment"]).one()
+            private_payment = db.query(models.MandatoryPayment).filter_by(id=ids["private_payment"]).one()
+            private_bank = db.query(models.PiggyBank).filter_by(id=ids["private_bank"]).one()
+            self.assertFalse(shared_tx.is_archived)
+            self.assertTrue(private_tx.is_archived is False)
+            self.assertEqual(private_tx.amount, 30)
+            self.assertTrue(shared_payment.is_paid_this_month)
+            self.assertTrue(private_payment.is_paid_this_month)
+            self.assertEqual(private_bank.current_amount, 140)
+
     def test_budget_period_close_can_be_reopened_and_restores_state(self):
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
