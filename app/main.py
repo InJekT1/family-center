@@ -181,7 +181,8 @@ def _estimate_recipe_ingredient_costs(ingredients, shopping_history):
     )
     for item in history:
         product_key = _recipe_ingredient_identity(item.name or "")
-        dimension, package_amount = _parse_shopping_weight(item.weight or "")
+        price_basis_weight = getattr(item, "price_weight", "") or item.weight or ""
+        dimension, package_amount = _parse_shopping_weight(price_basis_weight)
         price = item.last_price if (item.last_price or 0) > 0 else (item.actual_price or 0)
         if not product_key or not dimension or not package_amount or package_amount <= 0:
             continue
@@ -2093,6 +2094,10 @@ def update_shopping_item(item_id: int, request: Request, name: str = Form(...), 
     if item and name.strip() and math.isfinite(max_price) and max_price >= 0 and math.isfinite(actual_price) and actual_price >= 0:
         item.name = name.strip()
         item.store_name = store_name
+        if actual_price > 0:
+            item.price_weight = weight.strip()
+        elif not getattr(item, "price_weight", "") and (item.last_price or 0) > 0:
+            item.price_weight = item.weight or ""
         item.weight = weight.strip()
         item.max_price = max_price
         item.actual_price = actual_price
@@ -2118,6 +2123,7 @@ async def toggle_shopping(item_id: int, request: Request, actual_spent: float = 
         if actual_spent > 0:
             item.actual_price = actual_spent
             item.last_price = actual_spent
+            item.price_weight = item.weight or ""
             family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
             if family:
                 db.add(models.Transaction(
@@ -2308,6 +2314,11 @@ def recipe_to_cart_selected(request: Request, selected_items: list[str] = Form([
                 if not item.weight or existing_dimension == dimension:
                     matching = item
                     if item.weight and existing_dimension == dimension:
+                        if (
+                            not getattr(item, "price_weight", "")
+                            and ((item.last_price or 0) > 0 or (item.actual_price or 0) > 0)
+                        ):
+                            item.price_weight = item.weight
                         entry["amount"] += existing_amount
                     break
 
