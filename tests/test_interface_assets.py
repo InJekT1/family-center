@@ -202,6 +202,31 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('{{ budget_operation_token }}-car-deposit', deposit_form)
         self.assertIn('name="action_type" value="deposit"', deposit_form)
 
+    def test_push_notifications_have_an_explicit_device_setup_action(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        settings = (root / "templates" / "tab_settings.html").read_text(encoding="utf-8")
+        core = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        health_script = (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+        self.assertIn("requestPushPermission()", settings)
+        self.assertIn("Настроить уведомления на этом устройстве", settings)
+        self.assertIn("navigator.serviceWorker.register('/sw.js')", health_script)
+        self.assertIn("reg.pushManager.getSubscription()", core)
+        self.assertIn("/api/push/subscribe", core)
+        self.assertNotIn("setInterval(() => {", core)
+
+    def test_service_worker_precaches_safe_shell_assets_and_keeps_private_data_out_of_cache(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
+        self.assertIn("cache.add(url)", worker)
+        self.assertIn("request.mode === 'navigate'", worker)
+        self.assertIn("url.pathname.startsWith('/api/')", worker)
+        self.assertIn("Private pages and API responses", worker)
+        self.assertIn("self.addEventListener('push'", worker)
+        self.assertIn("self.registration.showNotification", worker)
     def test_application_shell_loads_new_interface_assets(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)

@@ -865,42 +865,37 @@
         }
 
         async function requestPushPermission() {
-            if (!("Notification" in window) || !("serviceWorker" in navigator)) {
-                alert("На iPhone сначала нажмите «Поделиться» → «На экран Домой», затем откройте приложение с иконки.");
+            if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+                alert("Для системных уведомлений установите приложение на экран «Домой» и откройте его оттуда. На этом устройстве Web Push может быть недоступен.");
                 return;
             }
-            const perm = await Notification.requestPermission();
-            if (perm !== "granted") {
-                alert("Уведомления запрещены в настройках браузера.");
+            if (!window.isSecureContext) {
+                alert("Для уведомлений требуется защищённое HTTPS-соединение.");
                 return;
             }
             try {
+                const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+                if (permission !== "granted") {
+                    alert("Разрешите уведомления для Family Center в настройках устройства.");
+                    return;
+                }
                 const reg = await navigator.serviceWorker.ready;
-                const keyRes = await fetch("/api/push/vapid_public_key");
+                const keyRes = await fetch("/api/push/vapid_public_key", { credentials: "same-origin" });
+                if (!keyRes.ok) throw new Error("Не удалось получить ключ уведомлений");
                 const { public_key } = await keyRes.json();
-                const sub = await reg.pushManager.subscribe({
-                    userVisibleOnly: true,
-                    applicationServerKey: urlBase64ToUint8Array(public_key)
-                });
-                await fetch("/api/push/subscribe", {
-                    method: "POST",
+                if (!public_key) throw new Error("Сервер уведомлений пока не настроен");
+                let sub = await reg.pushManager.getSubscription();
+                if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(public_key) });
+                const saved = await fetch("/api/push/subscribe", {
+                    method: "POST", credentials: "same-origin",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify(sub.toJSON())
                 });
-                alert("✔ Фоновые уведомления включены! Теперь они будут приходить даже при закрытом приложении.");
+                const result = await saved.json();
+                if (!saved.ok || result.status !== "ok") throw new Error(result.message || "Сервер не сохранил подписку");
+                alert("✔ Уведомления настроены на этом устройстве. Проверьте, что они разрешены и в системных настройках телефона.");
             } catch (err) {
-                alert("Ошибка подписки Push: " + err);
-            }}
-
-        setInterval(() => {
-            if (!("Notification" in window) || Notification.permission !== "granted") return;
-            const now = new Date();
-            const pad = n => String(n).padStart(2, '0');
-            const currentStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
-            pushReminders.forEach(r => {
-                const key = "notified_" + r.title + "_" + r.dt;
-                if (r.dt === currentStr && !localStorage.getItem(key)) {
-                    new Notification("⏰ Напоминание", { body: r.title });
-                    localStorage.setItem(key, "1");
-                }});
-        }, 15000);
+                console.error("[Family Center] Push setup failed", err);
+                alert("Не удалось включить уведомления: " + (err.message || err));
+            }
+        }

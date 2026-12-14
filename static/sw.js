@@ -1,37 +1,70 @@
+const CACHE_VERSION = 'family-center-shell-v1';
+const SHELL_ASSETS = [
+    '/static/family-center-inline.css?v=4',
+    '/static/family-center-ui.css?v=5',
+    '/static/family-center-ui.js?v=4',
+    '/static/manifest.json',
+    '/static/icon-192.png',
+    '/static/icon-512.png',
+    '/static/apple-touch-icon.png'
+];
+
 self.addEventListener('install', (event) => {
-    self.skipWaiting();
+    event.waitUntil((async () => {
+        const cache = await caches.open(CACHE_VERSION);
+        await Promise.all(SHELL_ASSETS.map(async (url) => {
+            try { await cache.add(url); } catch (error) { console.warn('[Family Center] Could not precache shell asset:', url); }
+        }));
+        await self.skipWaiting();
+    })());
 });
 
 self.addEventListener('activate', (event) => {
-    event.waitUntil(clients.claim());
+    event.waitUntil((async () => {
+        const names = await caches.keys();
+        await Promise.all(names.filter(name => name.startsWith('family-center-') && name !== CACHE_VERSION).map(name => caches.delete(name)));
+        await self.clients.claim();
+    })());
 });
 
-// Стратегия Network First: всегда берем свежие данные с сервера, не кэшируем API
 self.addEventListener('fetch', (event) => {
-    if (event.request.method !== 'GET') return;
-    event.respondWith(
-        fetch(event.request).catch(() => caches.match(event.request))
-    );
+    const request = event.request;
+    if (request.method !== 'GET') return;
+    const url = new URL(request.url);
+    if (url.origin !== self.location.origin) return;
+    // Private pages and API responses may contain health and financial data; do not cache them.
+    if (url.pathname.startsWith('/api/') || url.pathname === '/sw.js') return;
+    if (url.pathname.startsWith('/static/')) {
+        event.respondWith((async () => {
+            const cache = await caches.open(CACHE_VERSION);
+            const cached = await cache.match(request);
+            const network = fetch(request).then(response => { if (response && response.ok) cache.put(request, response.clone()); return response; }).catch(() => null);
+            return cached || await network || new Response('Ресурс недоступен без интернета.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+        })());
+        return;
+    }
+    if (request.mode === 'navigate') {
+        event.respondWith(fetch(request).catch(() => new Response(
+            '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Нет подключения</title><body style="font:16px system-ui;max-width:520px;margin:12vh auto;padding:24px;color:#1f2937"><h1>Нет подключения к интернету</h1><p>Family Center пока не может загрузить актуальные семейные данные.</p><p>Проверьте соединение и попробуйте ещё раз.</p><button onclick="location.reload()" style="padding:12px 18px">Повторить</button></body></html>',
+            { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+        )));
+    }
 });
 
-// Обработка системных Web Push уведомлений (iOS / Android)
 self.addEventListener('push', (event) => {
-    let data = { title: 'Семейный Помощник', body: 'Новое уведомление', url: '/' };
-    if (event.data) {
-        try { data = event.data.json(); } catch (e) { data.body = event.data.text(); }
-    }
-    event.waitUntil(
-        self.registration.showNotification(data.title, {
-            body: data.body,
-            icon: '/static/icon-192.png',
-            badge: '/static/icon-192.png',
-            data: { url: data.url || '/' }
-        })
-    );
+    let data = { title: 'Семейный Центр', body: 'Новое уведомление', url: '/' };
+    if (event.data) { try { data = { ...data, ...event.data.json() }; } catch (error) { data.body = event.data.text(); } }
+    event.waitUntil(self.registration.showNotification(data.title, { body: data.body, icon: '/static/icon-192.png', badge: '/static/icon-192.png', data: { url: data.url || '/' } }));
 });
 
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
-    const targetUrl = (event.notification.data && event.notification.data.url) || '/';
-    event.waitUntil(clients.openWindow(targetUrl));
+    const targetUrl = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin).href;
+    event.waitUntil((async () => {
+        const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        for (const client of windows) {
+            if (client.url.startsWith(self.location.origin) && 'focus' in client) { await client.navigate(targetUrl); return client.focus(); }
+        }
+        return self.clients.openWindow(targetUrl);
+    })());
 });

@@ -197,6 +197,12 @@
                 <span>Включить Push-уведомления</span>
                 <input type="checkbox" name="push_enabled" {% if user.push_enabled != False %}checked{% endif %}>
             </label>
+            <button type="button" class="secondary" style="width:100%;margin-top:10px;" onclick="requestPushPermission()">
+                🔔 Настроить уведомления на этом устройстве
+            </button>
+            <div style="font-size:12px;color:var(--muted);margin-top:6px;">
+                На iPhone сначала добавьте приложение на экран «Домой», затем откройте его с иконки и разрешите уведомления. После настройки напоминания смогут приходить и при закрытом приложении.
+            </div>
             <div class="chips" style="margin-top: 6px;">
                 <button type="submit" name="mute_minutes" value="10" class="secondary small">Тишина 10 мин</button>
                 <button type="submit" name="mute_minutes" value="30" class="secondary small">30 мин</button>
