@@ -2165,6 +2165,12 @@ class RouteAuthorizationTests(unittest.TestCase):
             family.food_fund_budget = 0
             family.food_fund_spent = 0
             family.current_period = "10.12.2026 – 09.01.2027"
+            db.add(models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                author_name="User A", type="income", category="Salary",
+                amount=1000, is_personal=False,
+                period_label=family.current_period, is_archived=False,
+            ))
             db.commit()
 
         payload = {
@@ -2189,6 +2195,36 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(family.food_fund_budget, 100)
             self.assertEqual(len(txs), 1)
             self.assertEqual(txs[0].amount, 100)
+
+    def test_shopping_fund_topup_rejects_amount_above_shared_free_budget(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.food_fund_budget = 0
+            family.food_fund_spent = 0
+            family.current_period = "10.12.2026 – 09.01.2027"
+            db.add(models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                author_name="User A", type="income", category="Salary",
+                amount=100, is_personal=False,
+                period_label=family.current_period, is_archived=False,
+            ))
+            db.commit()
+
+        response = self.client.post(
+            "/shopping/fund/topup",
+            data={"fund_type": "food", "amount": "150", "deduct_budget": "on",
+                  "operation_key": "shopping-topup-overdraft"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("fund_error=insufficient_budget", response.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            self.assertEqual(family.food_fund_budget, 0)
+            txs = db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id, comment="Пополнение фонда: Продукты"
+            ).count()
+            self.assertEqual(txs, 0)
 
     def test_car_maintenance_deposit_ignores_duplicate_submission_key(self):
         with self.TestSessionLocal() as db:
