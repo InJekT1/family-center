@@ -3190,6 +3190,19 @@ async def apply_offline_budget_transaction(request: Request, db: Session = Depen
             return JSONResponse({"status": "already_applied", "operation_key": operation_key}, headers=headers)
         return JSONResponse({"error": "operation_key_conflict"}, status_code=409, headers=headers)
 
+    # A queued expense belongs to the period visible when it was entered offline.
+    # Never silently move it into a newer period after the family closes the budget.
+    expected_period_label = payload.get("expected_period_label")
+    if expected_period_label is not None:
+        if not isinstance(expected_period_label, str) or len(expected_period_label) > 120:
+            return JSONResponse({"error": "invalid_period_label"}, status_code=400, headers=headers)
+        if expected_period_label != period_label:
+            return JSONResponse({
+                "error": "budget_period_changed",
+                "expected_period_label": expected_period_label,
+                "current_period_label": period_label,
+            }, status_code=409, headers=headers)
+
     category_exists = db.query(models.Category).filter(
         models.Category.family_id == user.family_id,
         models.Category.t_type == t_type,
