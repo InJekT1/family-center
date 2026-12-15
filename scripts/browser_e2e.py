@@ -334,6 +334,7 @@ def run_desktop(browser, base_url: str) -> None:
     })();""")
     budget_page.goto(base_url, wait_until="domcontentloaded")
     budget_page.locator("#today.section").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(budget_page)
     budget_page.wait_for_function("() => window.__foreignBudgetParsed === true", timeout=10000)
     budget_page.wait_for_timeout(150)
     budget_rows = secure_profile_read(budget_page, original_identity, "snapshots")
@@ -382,7 +383,6 @@ def run_desktop(browser, base_url: str) -> None:
     ])
     queue_page.reload(wait_until="domcontentloaded")
     unlock_local_vault(queue_page)
-    queue_page.reload(wait_until="domcontentloaded")
     queue_page.wait_for_function("() => (window.__offlineSnapshotCalls || 0) >= 3", timeout=10000)
     queue_page.wait_for_function(
         "() => document.querySelector('#offline-sync-status')?.textContent.includes('синхронизированы')",
