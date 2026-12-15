@@ -387,6 +387,26 @@
         await updateQueueStatus();
         return operation;
     }
+    async function settleShoppingOperation(operation, result) {
+        const snap = await currentSnapshot();
+        if (!snap || !snap.shopping || !Array.isArray(snap.shopping.items)) return;
+        const items = snap.shopping.items;
+        if (operation.payload.type === 'add') {
+            const localId = 'local-' + operation.action_id;
+            const item = items.find(entry => String(entry.id) === localId);
+            if (item && Number(result?.item_id) > 0) {
+                item.id = Number(result.item_id);
+                item.pending = false;
+            }
+        } else {
+            const item = items.find(entry => String(entry.id) === String(operation.payload.item_id));
+            if (item) item.pending = false;
+        }
+        snap.shopping_saved_at = new Date().toISOString();
+        await saveSnapshot(snap);
+        renderShoppingSnapshot(snap.shopping);
+    }
+
     function shoppingBaseState(item) {
         return {
             name: item.name || '', store_name: item.store_name || 'Любой',
@@ -879,6 +899,8 @@
                             continue;
                         }
                         if (!response.ok) throw new Error('Не удалось синхронизировать изменение покупок.');
+                        const applied = await response.json();
+                        await settleShoppingOperation(operation, applied);
                         await tx(QUEUE, 'readwrite', store => store.delete(operation.action_id));
                         continue;
                     }
