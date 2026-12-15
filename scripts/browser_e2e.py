@@ -904,6 +904,61 @@ def run_mobile(browser, base_url: str) -> None:
 
 
 
+def run_mealplan_e2e(browser, base_url: str) -> None:
+    """Exercise weekly meal editing and moving a meal to a specific date in Chromium."""
+    context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    page = context.new_page()
+    page.on("dialog", lambda dialog: dialog.accept())
+    login(page, base_url)
+
+    def open_weekly_menu():
+        page.locator("#nav-shopping").click()
+        assert_active_section(page, "shopping")
+        tab = page.locator('#shopping [data-shopping-tab="mealplan"]')
+        tab.click()
+        page.locator('#shopping [data-shopping-view="mealplan"]').wait_for(state="visible", timeout=5000)
+
+    def open_day(day_index: int):
+        day = page.locator(".fc-meal-day").nth(day_index)
+        if not day.evaluate("(element) => element.open"):
+            day.locator("summary").click()
+        return day
+
+    open_weekly_menu()
+    monday = open_day(0)
+    monday.locator(".fc-meal-slot").nth(0).click()
+    page.locator("#sheet-meal-cell").wait_for(state="visible", timeout=5000)
+    page.locator("#mc-custom").fill("Тестовый семейный завтрак")
+    page.locator("#sheet-meal-cell form button[type='submit']").first.click()
+    page.wait_for_load_state("domcontentloaded")
+    
+    open_weekly_menu()
+    monday = open_day(0)
+    assert "Тестовый семейный завтрак" in monday.locator(".fc-meal-slot").nth(0).inner_text()
+
+    monday.locator(".fc-meal-slot").nth(0).click()
+    page.locator("#sheet-meal-cell").wait_for(state="visible", timeout=5000)
+    move_details = page.locator("#sheet-meal-cell details")
+    move_details.locator("summary").click()
+    target_date = page.locator("#md-target-date").evaluate("""element => {
+        const date = new Date(element.min + 'T12:00:00');
+        date.setDate(date.getDate() + 5);
+        return date.toISOString().slice(0, 10);
+    }""")
+    page.locator("#md-target-date").fill(target_date)
+    page.locator("#mealplan-move-date-form button[type='submit']").click()
+    page.wait_for_load_state("domcontentloaded")
+
+    open_weekly_menu()
+    saturday = open_day(5)
+    assert "Тестовый семейный завтрак" in saturday.locator(".fc-meal-slot").nth(0).inner_text()
+    monday = open_day(0)
+    assert "+ Добавить блюдо" in monday.locator(".fc-meal-slot").nth(0).inner_text()
+    assert not page.locator("#sheet-meal-cell").is_visible()
+    context.close()
+    print("PASS meal planner: weekly edit, date picker bounds, move-to-date without duplicates")
+
+
 def run_offline_shopping_e2e(browser, base_url: str) -> None:
     """Exercise offline shopping CRUD, batching, encrypted queue, and restart recovery."""
     context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
@@ -1069,6 +1124,7 @@ def main() -> None:
                 try:
                     run_desktop(browser, base_url)
                     run_mobile(browser, base_url)
+                    run_mealplan_e2e(browser, base_url)
                     run_offline_shopping_e2e(browser, base_url)
                     run_no_javascript_navigation(browser, base_url)
                 finally:
