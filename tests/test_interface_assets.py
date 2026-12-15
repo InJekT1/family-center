@@ -23,11 +23,11 @@ class InterfaceAssetTests(unittest.TestCase):
         script_url = "/static/offline-tasks.js?v=14"
         self.assertIn(f'src="{script_url}"', offline_html)
         self.assertIn(f"'{script_url}'", service_worker)
-        self.assertIn("family-center-shell-v17", service_worker)
+        self.assertIn("family-center-shell-v18", service_worker)
         page_template = (root / "templates" / "index.html").read_text(encoding="utf-8")
         self.assertIn(f'src="{script_url}"', page_template)
         push_script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
-        self.assertIn('navigator.serviceWorker.register("/sw.js?v=17")', push_script)
+        self.assertIn('navigator.serviceWorker.register("/sw.js?v=18")', push_script)
     @classmethod
     def setUpClass(cls):
         cls.client = TestClient(app)
@@ -226,7 +226,7 @@ class InterfaceAssetTests(unittest.TestCase):
         health_script = (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
         self.assertIn("requestPushPermission()", settings)
         self.assertIn("Настроить уведомления на этом устройстве", settings)
-        self.assertIn("navigator.serviceWorker.register('/sw.js?v=17')", health_script)
+        self.assertIn("navigator.serviceWorker.register('/sw.js?v=18')", health_script)
         self.assertIn("reg.pushManager.getSubscription()", core)
         self.assertIn("/api/push/subscribe", core)
         self.assertNotIn("setInterval(() => {", core)
@@ -302,7 +302,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("allPending.filter(item => item.user_id === identity.user_id && item.family_id === identity.family_id)", client)
         self.assertIn("queue.delete(operation.action_id)", client)
         self.assertIn("snapshots.delete(snapshotKey(departingIdentity.user_id, departingIdentity.family_id))", client)
-        self.assertIn("family-center-shell-v17", worker)
+        self.assertIn("family-center-shell-v18", worker)
         self.assertIn("/static/offline-tasks.js?v=14", worker)
         self.assertIn("if (!navigator.onLine)", client)
         self.assertIn("window.confirm(", client)
@@ -705,7 +705,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertNotIn("maximum-scale=1.0", viewport)
         self.assertIn("family-center-ui.css?v=6", index)
         self.assertIn("family-center-ui.css?v=6", service_worker)
-        self.assertIn("family-center-shell-v17", service_worker)
+        self.assertIn("family-center-shell-v18", service_worker)
         self.assertNotIn("z-index: 140 !important", css)
         self.assertIn("z-index: 110 !important", css)
 
@@ -725,12 +725,26 @@ class InterfaceAssetTests(unittest.TestCase):
         for emoji in ("🏠", "🛒", "📅", "💬", "☰"):
             self.assertIn(f'<span class="icon" aria-hidden="true">{emoji}</span>', index)
 
+    def test_offline_worker_requires_core_assets_and_requests_persistent_storage(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
+        offline_script = (root / "static" / "offline-tasks.js").read_text(encoding="utf-8")
+
+        self.assertIn("await cache.addAll(REQUIRED_OFFLINE_ASSETS)", worker)
+        self.assertIn("'/static/offline.html'", worker)
+        self.assertIn("'/static/offline-tasks.js?v=14'", worker)
+        self.assertIn("navigator.storage", offline_script)
+        self.assertIn("storage.persist()", offline_script)
+        self.assertIn("Promise.resolve(storage.persist()).catch(() => false)", offline_script)
+
     def test_push_setup_registers_worker_and_syncs_profile_toggle(self):
         from pathlib import Path
 
         root = Path(__file__).resolve().parents[1]
         script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
-        self.assertIn('navigator.serviceWorker.register("/sw.js?v=17")', script)
+        self.assertIn('navigator.serviceWorker.register("/sw.js?v=18")', script)
         self.assertIn('document.querySelector(\'input[name="push_enabled"]\')', script)
         self.assertIn("pushToggle.checked = true", script)
 
