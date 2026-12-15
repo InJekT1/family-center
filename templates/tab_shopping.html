@@ -184,7 +184,7 @@
                         <button type="button" class="fc-recipe-title" onclick="openRecipeReadModal({{ r.id }})">{{ r.title }}</button>
                         <div class="fc-recipe-ingredients">{{ r.ingredients }}</div>
                         <div class="row" style="justify-content: flex-start; gap: 6px; flex-wrap: wrap;">
-                            <button type="button" class="small" style="height: 28px; font-size: 11px;" onclick="openRecipeBuyModal({{ r.id }})">🛒 В покупки</button>
+                            <button type="button" class="small" style="height: 28px; font-size: 11px;" onclick="openRecipeBuyModal({{ r.id }})">🛒 Купить ингредиенты</button>
                             <button type="button" class="secondary small" style="height: 28px; font-size: 11px;" onclick="openRecipeEditModal({{ r.id }})">✏️ Изменить</button>
                             <form action="/recipe/delete/{{ r.id }}" method="post" style="margin: 0;" onsubmit="return confirm('Удалить рецепт?');">
                                 <button type="submit" class="danger-soft small" style="height: 28px; font-size: 11px; padding: 0 8px;">🗑</button>
@@ -272,7 +272,7 @@
             </div>
             
             <details class="fc-meal-calendar">
-                <summary>🗓 Календарь по датам <span>{{ meal_calendar_month_label }}</span></summary>
+                <summary>🗓 Календарь меню · по датам <span>{{ meal_calendar_month_label }}</span></summary>
                 <div class="fc-meal-calendar-body">
                 <div class="row" style="margin-bottom:10px;">
                     <b>Выберите дату</b>
