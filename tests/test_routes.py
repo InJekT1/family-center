@@ -1030,6 +1030,78 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(db.query(models.FamilyStatusLog).count(), 0)
             self.assertEqual(db.query(models.CarLog).count(), 0)
 
+    def test_shopping_module_blocks_direct_cart_store_and_fund_mutations(self):
+        with self.TestSessionLocal() as db:
+            actor = db.query(models.User).filter_by(id=self.user_a_id).one()
+            actor.show_shopping = False
+            actor.show_chat = False
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.food_fund_budget = 500
+            store = models.Store(family_id=self.family_a_id, name="Original store")
+            bought = models.ShoppingItem(
+                family_id=self.family_a_id, name="Bought item", is_bought=True,
+                actual_price=25, batch_id="batch-1",
+            )
+            pending = models.ShoppingItem(
+                family_id=self.family_a_id, name="Pending item", is_bought=False,
+                max_price=100, batch_id="batch-1",
+            )
+            base = models.ShoppingItem(
+                family_id=self.family_a_id, name="Base item", is_base_basket=True,
+            )
+            assistant = models.ChatRoom(
+                family_id=self.family_a_id, title="Assistant",
+                chat_type="assistant", owner_id=self.user_a_id,
+            )
+            db.add_all([store, bought, pending, base, assistant])
+            db.flush()
+            message = models.ChatMessage(
+                room_id=assistant.id, family_id=self.family_a_id,
+                sender_id=self.user_a_id, sender_name="User A",
+                text="Shopping list", shopping_batch_id="batch-1",
+            )
+            db.add(message)
+            db.commit()
+            ids = {"store": store.id, "bought": bought.id, "pending": pending.id, "base": base.id, "message": message.id}
+
+        requests = [
+            ("/store/add", {"name": "New store"}),
+            (f"/store/delete/{ids['store']}", {}),
+            ("/shopping/add", {"name": "New item", "max_price": 10}),
+            (f"/shopping/update/{ids['pending']}", {"name": "Tampered item", "max_price": 20}),
+            (f"/shopping/toggle/{ids['pending']}", {"actual_spent": 10}),
+            ("/shopping/delete_batch", {"selected_item_ids": str(ids["bought"])}),
+            (f"/shopping/delete/{ids['pending']}", {}),
+            ("/shopping/load_base", {}),
+            ("/shopping/send_to", {}),
+            ("/shopping/fund/topup", {"fund_type": "food", "amount": 50}),
+            ("/shopping/fund/transfer_rem", {"fund_type": "food", "target_bank_id": 0}),
+            ("/shopping/close_receipt", {"fund_type": "food", "receipt_total": 25, "selected_item_ids": str(ids["bought"])}),
+            (f"/shopping/import_from_chat/{ids['message']}", {}),
+        ]
+        for endpoint, data in requests:
+            with self.subTest(endpoint=endpoint):
+                response = self.client.post(endpoint, data=data, follow_redirects=False)
+                self.assertEqual(response.status_code, 303)
+                self.assertIn("module_access_disabled", response.headers.get("location", ""))
+
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.Store).count(), 1)
+            saved_store = db.query(models.Store).filter_by(id=ids["store"]).one()
+            self.assertEqual(saved_store.name, "Original store")
+            self.assertEqual(db.query(models.ShoppingItem).count(), 3)
+            self.assertEqual(db.query(models.ProductCatalog).count(), 0)
+            saved_pending = db.query(models.ShoppingItem).filter_by(id=ids["pending"]).one()
+            self.assertEqual(saved_pending.name, "Pending item")
+            self.assertFalse(saved_pending.is_bought)
+            saved_bought = db.query(models.ShoppingItem).filter_by(id=ids["bought"]).one()
+            self.assertTrue(saved_bought.is_bought)
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            self.assertEqual(family.food_fund_budget, 500)
+            self.assertEqual(family.food_fund_spent, 0)
+            self.assertEqual(db.query(models.PurchaseReceipt).count(), 0)
+            self.assertEqual(db.query(models.ChatMessage).count(), 1)
+
     def test_all_health_mutations_are_blocked_when_health_module_is_disabled(self):
         visit_at = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M")
         next_dose_at = datetime.now() + timedelta(hours=8)
