@@ -1089,6 +1089,9 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("Закрытие чека и списание средств выполняются только онлайн", page)
         self.assertIn('@app.post("/api/offline/shopping/operation")', api)
         self.assertIn("uq_offline_shopping_family_key", (root / "app" / "models.py").read_text(encoding="utf-8"))
+        self.assertIn("item.kind !== 'shopping_operation'", client)
+        self.assertIn("shopping: snapshot.shopping !== undefined ? snapshot.shopping", client)
+        self.assertIn("store.put(operation)", client)
 
 if __name__ == "__main__":
     unittest.main()
