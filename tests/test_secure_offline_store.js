@@ -21,7 +21,19 @@ function memoryAdapter(legacy = { snapshots: [], queue: [] }) {
         async get(store, key) { return stores[store].get(String(key)) || null; },
         async getAll(store) { return [...stores[store].values()]; },
         async put(store, value) { stores[store].set(String(store === 'snapshots' ? value.key : value.action_id), structuredClone(value)); },
+        async putMany(store, values) {
+            for (const value of values) stores[store].set(String(store === 'snapshots' ? value.key : value.action_id), structuredClone(value));
+        },
         async delete(store, key) { stores[store].delete(String(key)); },
+        async deleteMany(store, keys) { for (const key of keys) stores[store].delete(String(key)); },
+        async deleteProfileData(owner) {
+            meta.delete(String(owner.user_id) + ':' + String(owner.family_id));
+            for (const store of ['snapshots', 'queue']) {
+                for (const [key, row] of stores[store]) {
+                    if (row.user_id === owner.user_id && row.family_id === owner.family_id) stores[store].delete(key);
+                }
+            }
+        },
         async readLegacyProfile(owner) {
             return {
                 snapshots: legacy.snapshots.filter(x => x.user_id === owner.user_id && x.family_id === owner.family_id).map(row => structuredClone(row)),
