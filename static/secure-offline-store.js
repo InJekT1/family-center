@@ -1,5 +1,5 @@
 /* Encrypted repository for Family Center offline records.
- * This module is deliberately separate from offline-tasks.js until migration tests pass.
+ * It is the only persistence path used by the offline task bundle.
  * Plaintext is returned only to an unlocked caller and is never written to IndexedDB.
  */
 (() => {
@@ -171,7 +171,7 @@
                 await transactionDone(tx);
             },
             removeLegacyProfile: async identity => {
-                const db = await openDatabase(LEGACY_DB_NAME);
+                const db = await openDatabase(LEGACY_DB_NAME, LEGACY_DB_VERSION);
                 try {
                     if (!STORES.every(name => db.objectStoreNames.contains(name))) return;
                     const tx = db.transaction(STORES, 'readwrite');
@@ -333,11 +333,24 @@
                     // A previous migration committed successfully. Never overwrite newer
                     // encrypted records with a stale plaintext copy left by failed cleanup.
                     const leftover = await adapter.readLegacyProfile(identity);
+                    const counts = currentMeta.counts || { snapshots: 0, queue: 0 };
+                    const matchesCommittedMigration =
+                        leftover.snapshots.length === Number(counts.snapshots || 0) &&
+                        leftover.queue.length === Number(counts.queue || 0);
+                    if (matchesCommittedMigration &&
+                        (leftover.snapshots.length || leftover.queue.length)) {
+                        // The legacy DB was upgraded to v2 before migration, fencing old
+                        // v1 tabs. Equal per-store counts therefore identify the exact
+                        // untouched legacy batch from the committed migration.
+                        try {
+                            await adapter.removeLegacyProfile(identity);
+                            return { migrated: false, legacyCleanupPending: false, counts };
+                        } catch (_) {
+                            return { migrated: false, legacyCleanupPending: true, counts };
+                        }
+                    }
                     const pending = leftover.snapshots.length > 0 || leftover.queue.length > 0;
-                    return {
-                        migrated: false, legacyCleanupPending: pending,
-                        counts: currentMeta.counts || { snapshots: 0, queue: 0 }
-                    };
+                    return { migrated: false, legacyCleanupPending: pending, counts };
                 }
                 const legacy = await adapter.readLegacyProfile(identity);
                 const encryptedSnapshots = [];
