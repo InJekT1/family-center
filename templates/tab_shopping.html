@@ -10,11 +10,11 @@
     {% endif %}
     <div class="fc-shopping-tabs" role="tablist" aria-label="Разделы покупок">
         <button type="button" class="fc-shopping-tab active" role="tab" aria-selected="true" aria-controls="shopping-view-list" data-shopping-tab="list" onclick="switchShoppingView('list')">🛒 Список</button>
-        <button type="button" class="fc-shopping-tab" role="tab" aria-selected="false" aria-controls="shopping-view-history" data-shopping-tab="history" onclick="switchShoppingView('history')">🧾 История</button>
         {% if user.show_recipes %}
         <button type="button" class="fc-shopping-tab" role="tab" aria-selected="false" aria-controls="shopping-view-mealplan" data-shopping-tab="mealplan" onclick="switchShoppingView('mealplan')">🗓 Меню</button>
         <button type="button" class="fc-shopping-tab" role="tab" aria-selected="false" aria-controls="shopping-view-recipes" data-shopping-tab="recipes" onclick="switchShoppingView('recipes')">🍳 Рецепты</button>
         {% endif %}
+        <button type="button" class="fc-shopping-tab" role="tab" aria-selected="false" aria-controls="shopping-view-history" data-shopping-tab="history" onclick="switchShoppingView('history')">🧾 История</button>
     </div>
     <div id="shopping-view-list" class="fc-shopping-view active" data-shopping-view="list">
     <!-- Бюджет покупок скрыт в компактном раскрывающемся блоке -->
@@ -46,14 +46,14 @@
     </div>
     </details>
 
-    <section class="fc-shopping-add card" aria-label="Добавить товар">
+    <section class="fc-shopping-add card fc-shopping-workspace" aria-label="Список покупок и добавление товара">
         <form action="/shopping/add" method="post" class="fc-shopping-quick-form">
             <input type="text" name="name" id="prod-search-input" aria-label="Название товара" oninput="filterProducts(this.value, 'prod-suggestions', 'prod-search-input')" placeholder="Что нужно купить?" autocomplete="off" autocorrect="off" spellcheck="false" required>
             <button type="submit" aria-label="Добавить товар">+</button>
             <div id="prod-suggestions" class="autocomplete-list" style="display: none;"></div>
+            <select class="fc-shopping-store-select" name="store_name" aria-label="Магазин"><option value="Любой">🏪 Любой магазин</option>{% for s in stores %}<option value="{{ s.name }}">{{ s.name }}</option>{% endfor %}</select>
             <details class="fc-shopping-advanced">
                 <summary>Дополнительно <span>Магазин, количество, цена и ссылка</span></summary>
-                <select name="store_name"><option value="Любой">🏪 Любой магазин</option>{% for s in stores %}<option value="{{ s.name }}">{{ s.name }}</option>{% endfor %}</select>
                 <div class="grid-2"><input type="text" name="weight" placeholder="Вес / количество (1 кг, 2 шт)" style="margin: 0;"><input type="number" step="0.01" name="max_price" placeholder="Лимит цены ₽" style="margin: 0;"></div>
                 <input type="url" name="product_url" placeholder="Ссылка на товар (необязательно)">
             </details>
@@ -66,9 +66,9 @@
     </section>
 
     <div class="card">
-        <div class="row" style="margin-bottom: 10px;">
-            <h3 style="margin: 0;">📝 Список покупок</h3>
-            <button type="button" class="secondary small" style="height: 30px; font-size: 11px;" onclick="openSheet('sheet-base-basket')">📦 База ({{ shopping_base | length }})</button>
+        <div class="row fc-shopping-list-heading">
+            <h3 style="margin: 0;">📝 К покупке</h3>
+            <button type="button" class="secondary small" onclick="openSheet('sheet-base-basket')">📦 База ({{ shopping_base | length }})</button>
         </div>
 
         {% if not shopping_by_store %}<div style="font-size: 13px; color: var(--muted);">Список пуст. Добавьте продукты выше или голосом.</div>{% endif %}
