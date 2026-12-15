@@ -1322,6 +1322,13 @@ def run_mealplan_e2e(browser, base_url: str) -> None:
     assert source_fields == {"sourceDay": "0", "sourceMeal": "breakfast", "targetDate": target_date}, (
         f"Move-to-date form must submit all required values: {source_fields!r}"
     )
+    weekly_move_fields = page.locator("#mealplan-move-form").evaluate("""form => ({
+        sourceDay: form.elements.source_day?.value,
+        sourceMeal: form.elements.source_meal?.value
+    })""")
+    assert weekly_move_fields == {"sourceDay": "0", "sourceMeal": "breakfast"}, (
+        f"Weekly move form must use the currently edited slot: {weekly_move_fields!r}"
+    )
     with page.expect_navigation(wait_until="load") as move_navigation:
         page.locator("#mealplan-move-date-form button[type='submit']").click()
     move_response = move_navigation.value
