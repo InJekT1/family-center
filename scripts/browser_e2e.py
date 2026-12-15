@@ -80,35 +80,24 @@ def assert_active_section(page, section_id: str) -> None:
     )
 
 
-async def collect_script_syntax_errors(page) -> list[str]:
-    return await page.evaluate("""async () => {
-        const scripts = Array.from(document.scripts).filter(script =>
-            !script.type || script.type === 'text/javascript' || script.type === 'module'
-        );
-        const errors = [];
-        for (let index = 0; index < scripts.length; index++) {
-            const script = scripts[index];
-            try {
-                const source = script.src
-                    ? await fetch(script.src, { credentials: 'same-origin' }).then(response => {
-                        if (!response.ok) throw new Error('HTTP ' + response.status);
-                        return response.text();
-                    })
-                    : script.textContent;
-                // Compile without executing so the browser can identify the exact failing asset.
-                new Function(source);
-            } catch (error) {
-                errors.push({
-                    index,
-                    source: script.src || '<inline script>',
-                    message: String(error && error.message || error)
-                });
-            }
-        }
-        return errors.map(item =>
-            'script[' + item.index + '] ' + item.source + ': ' + item.message
-        );
-    }""")
+def collect_script_syntax_errors(page) -> list[str]:
+    scripts = page.locator("script").evaluate_all("""elements => elements
+        .filter(script => !script.type || script.type === 'text/javascript' || script.type === 'module')
+        .map(script => ({source: script.src || '<inline script>', url: script.src, content: script.textContent || ''}))
+    """)
+    errors: list[str] = []
+    for script in scripts:
+        try:
+            source = script["content"]
+            if script["url"]:
+                response = page.request.get(script["url"])
+                if not response.ok:
+                    raise RuntimeError("HTTP " + str(response.status))
+                source = response.text()
+            page.evaluate("(source) => { new Function(source); }", source)
+        except Exception as error:
+            errors.append(str(script["source"]) + ": " + str(error))
+    return errors
 
 def open_more_section(page, button_text: str, section_id: str) -> None:
     page.locator("#nav-more").click()
