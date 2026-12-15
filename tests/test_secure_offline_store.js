@@ -331,3 +331,17 @@ test('a profile can be created without PIN and later protected with a numeric PI
     await store.unlock('1234');
     assert.equal((await store.get('snapshots', '41:9')).tasks[0].title, 'Optional PIN');
 });
+
+
+test('legacy migration preserves the optional device PIN profile', async () => {
+    const adapter = memoryAdapter();
+    const store = createSecureOfflineStore({ adapter, crypto, identity });
+    await store.createProfileWithoutPin(fast);
+    const migration = await store.migrateLegacy();
+    assert.equal(migration.legacyCleanupPending, false);
+    assert.equal(await store.pinRequired(), false);
+
+    store.lock();
+    await store.unlockWithoutPin();
+    assert.equal(await store.pinRequired(), false);
+});
