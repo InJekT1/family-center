@@ -103,7 +103,14 @@
             item.kind === 'budget_transaction' && !item.period_label &&
             item.status !== 'blocked'
         );
-        if (legacyBudgetOperations.length) {
+        const legacyTaskOperations = queued.filter(item =>
+            Number(item.user_id) === nextIdentity.user_id &&
+            Number(item.family_id) === nextIdentity.family_id &&
+            item.kind !== 'budget_transaction' &&
+            !Object.prototype.hasOwnProperty.call(item, 'base_updated_at') &&
+            item.status !== 'blocked'
+        );
+        if (legacyBudgetOperations.length || legacyTaskOperations.length) {
             await tx(QUEUE, 'readwrite', store => {
                 for (const operation of legacyBudgetOperations) {
                     if (existing?.budget?.period_label) {
@@ -112,6 +119,13 @@
                         operation.status = 'blocked';
                         operation.error_code = 'missing_original_budget_period';
                     }
+                    store.put(operation);
+                }
+                // A legacy task entry has no trustworthy base revision. Do not replay
+                // it as last-write-wins after another family member may have edited it.
+                for (const operation of legacyTaskOperations) {
+                    operation.status = 'blocked';
+                    operation.error_code = 'missing_original_task_revision';
                     store.put(operation);
                 }
             });
