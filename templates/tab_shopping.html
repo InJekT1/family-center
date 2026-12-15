@@ -272,9 +272,11 @@
                 </div>
             </div>
             
-            <div style="margin:12px 0 14px;padding:12px;border:1px solid var(--border);border-radius:16px;background:var(--card);">
+            <details class="fc-meal-calendar">
+                <summary>🗓 Календарь по датам <span>{{ meal_calendar_month_label }}</span></summary>
+                <div class="fc-meal-calendar-body">
                 <div class="row" style="margin-bottom:10px;">
-                    <b>🗓 Календарь меню</b>
+                    <b>Выберите дату</b>
                     <span style="font-size:12px;color:var(--muted);">{{ meal_calendar_month_label }}</span>
                 </div>
                 <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;">
@@ -297,8 +299,9 @@
                         {% endfor %}
                     {% endfor %}
                 </div>
-                <div style="font-size:10px;color:var(--muted);margin-top:8px;">Нажмите на дату, чтобы сразу запланировать блюдо. Зелёная отметка показывает заполненные приёмы пищи.</div>
-            </div>
+                <div style="font-size:10px;color:var(--muted);margin-top:8px;">Нажмите на дату, чтобы запланировать отдельный приём пищи. Зелёная отметка показывает заполненность.</div>
+                </div>
+            </details>
             {% set days_ru = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'] %}
             {% set meals_ru = [('breakfast', '🌅 Завтрак'), ('lunch', '🍲 Обед'), ('dinner', '🌙 Ужин')] %}
             {% for d_idx in range(7) %}
