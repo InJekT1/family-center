@@ -297,10 +297,10 @@
                 const meta = await adapter.getMeta(key);
                 return !meta || meta.pinRequired !== false;
             },
-            async createProfileWithoutPin() {
+            async createProfileWithoutPin(cryptoOptions = {}) {
                 if (await adapter.getMeta(key)) throw new Error('A local security profile already exists.');
                 const devicePin = makeDevicePin();
-                const vault = await crypto.createVault(devicePin, context);
+                const vault = await crypto.createVault(devicePin, context, cryptoOptions);
                 const devicePinEnvelope = await createDevicePinEnvelope(devicePin);
                 const meta = {
                     key, user_id: identity.user_id, family_id: identity.family_id,
