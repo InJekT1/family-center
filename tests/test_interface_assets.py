@@ -885,8 +885,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("Источник прогноза", home)
         self.assertIn("fc-more-group-label", index)
         self.assertIn("Аккаунт и приложение", index)
-        self.assertIn('aria-label="Открыть профиль"', index)
-        self.assertIn('aria-label="Открыть настройки приложения"', index)
+        self.assertIn('showTab(\'profile\', null)', index)
+        self.assertIn('showTab(\'settings\', null)', index)
         self.assertIn(".fc-more-group-label", css)
         self.assertIn("family-center-ui.css?v=9", index)
 
