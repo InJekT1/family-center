@@ -993,6 +993,13 @@ class RouteAuthorizationTests(unittest.TestCase):
         )
         self.assertEqual(rejected.status_code, 403)
         self.assertEqual(rejected.json().get("error"), "cross_origin_request_rejected")
+        scheme_mismatch = self.client.post(
+            "/profile/update",
+            headers={"origin": "https://testserver"},
+            data={"display_name": "Wrong scheme"},
+            follow_redirects=False,
+        )
+        self.assertEqual(scheme_mismatch.status_code, 403)
         with self.TestSessionLocal() as db:
             actor = db.query(models.User).filter(models.User.id == self.user_a_id).one()
             self.assertEqual(actor.display_name, "User A")
