@@ -1,9 +1,9 @@
 <div id="profile" class="section {% if active_tab == 'profile' %}active{% endif %}">
 <section class="fc-page-intro"><div class="fc-page-kicker">ВАШ АККАУНТ</div><h1 class="fc-page-title">Профиль</h1><p class="fc-page-subtitle">Личные данные и участие в семейном пространстве.</p></section>
 <div class="card fc-profile-summary"><div class="fc-profile-avatar" aria-hidden="true">{{ (user.display_name or 'П')[0] | upper }}</div><div class="fc-profile-summary-copy"><strong>{{ user.display_name }}</strong><span>Код семьи: <b>{{ family.invite_code }}</b></span></div><form action="/logout" method="post" class="fc-profile-logout"><button type="submit" class="danger-soft small">Выйти</button></form></div>
-    <!-- Личные данные, дата рождения/пол (для чекапов) и 8 тем -->
+    <!-- Личные данные -->
     <div class="card">
-        <h3>🎨 Тема оформления и Личные данные</h3>
+        <h3>Личные данные</h3>
         <form action="/profile/update" method="post">
             <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">Имя в семейном приложении</label>
             <input type="text" name="display_name" value="{{ user.display_name or '' }}" maxlength="60" placeholder="Ваше имя">
@@ -18,7 +18,19 @@
                     </select>
                 </label>
             </div>
-
+            <label style="display:block;font-size:12px;color:var(--muted);margin:10px 0 4px;">Последний ожидаемый день поступлений</label>
+            <select name="salary_day">
+                <option value="" {% if user.salary_day is none %}selected{% endif %}>Не указывать</option>
+                {% for day in range(1, 32) %}<option value="{{ day }}" {% if user.salary_day == day %}selected{% endif %}>{{ day }}-е число</option>{% endfor %}
+            </select>
+            <p class="fc-field-hint">Укажите последний день поступления доходов, если хотите учитывать несколько выплат в течение месяца. Пустое значение отключает контроль поступлений.</p>
+            <details class="fc-advanced-field">
+                <summary>Сменить пароль</summary>
+                <label for="profile-new-password">Новый пароль</label>
+                <input id="profile-new-password" type="password" name="new_password" autocomplete="new-password" placeholder="Новый пароль">
+                <p class="fc-field-hint">Минимум 8 символов: заглавная и строчная буквы, цифра и спецсимвол.</p>
+            </details>
+            <button type="submit">Сохранить личные данные</button>
 </form>
     </div>
 
@@ -41,7 +53,7 @@
 
         {% for m in members %}
         {% if m.id == user.id or user.is_admin %}
-        <details {{ 'open' if m.id == user.id else '' }} style="border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px;">
+        <details style="border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px;">
             <summary style="cursor: pointer; font-weight: 700; font-size: 15px;">
                 👤 {{ m.display_name }}
                 <span style="font-size: 11px; color: var(--primary); font-weight: 600;">
