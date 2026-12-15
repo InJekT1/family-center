@@ -436,7 +436,13 @@ def run_mobile(browser, base_url: str) -> None:
         Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
         window.dispatchEvent(new Event('online'));
     }""")
-    offline_page.wait_for_function("""async () => {
+    offline_page.wait_for_function("""() => {
+        const status = document.getElementById('offline-sync-status')?.textContent || '';
+        return status.includes('синхронизированы') || status.includes('Сеанс завершён') ||
+            status.includes('Не удалось') || status.includes('Синхронизация временно недоступна');
+    }""", timeout=8000)
+    status_text = offline_page.locator("#offline-sync-status").inner_text()
+    queue_state = offline_page.evaluate("""async () => {
         const db = await new Promise((resolve, reject) => {
             const request = indexedDB.open('family-center-offline-v1', 1);
             request.onsuccess = () => resolve(request.result);
@@ -448,12 +454,13 @@ def run_mobile(browser, base_url: str) -> None:
             request.onerror = () => reject(request.error);
         });
         db.close();
-        return queue.length === 0;
-    }""", timeout=8000)
+        return queue.map(item => ({ kind: item.kind || 'task', status: item.status || 'pending' }));
+    }""")
     assert sync_calls == {"tasks": 2, "task_state": 1, "budget": 1, "budget_transaction": 1}, (
         "Reconnect should refresh the account snapshot, apply each queued operation once, "
-        f"and refresh budget; got {sync_calls}"
+        f"and refresh budget; got {sync_calls}; status={status_text!r}; queue={queue_state!r}"
     )
+    assert queue_state == [], f"Successfully synced operations should be removed; got {queue_state!r}"
     assert not offline_page_errors, "Offline/reconnect JavaScript errors: " + " | ".join(offline_page_errors)
 
     window_errors = page.evaluate("() => window.__browserWindowErrors || []")
