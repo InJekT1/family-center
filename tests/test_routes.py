@@ -7417,7 +7417,7 @@ class RouteAuthorizationTests(unittest.TestCase):
                 db, event_key, [self.user_a_id, self.user_b_id],
                 "Reminder", "Scheduled test", "/?tab=tasks", self.family_a_id,
             )
-            rows = db.query(models.ScheduledPushDelivery).filter_by(event_key=event_key).all()
+            rows = db.query(models.ScheduledPushDelivery).filter_by(event_key=f"f{self.family_a_id}_{event_key}").all()
             self.assertEqual(len(rows), 2)
             self.assertEqual({row.user_id for row in rows}, {self.user_a_id, self.user_b_id})
             self.assertTrue(all(row.status == "pending" for row in rows))
