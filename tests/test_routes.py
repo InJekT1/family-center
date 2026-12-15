@@ -3869,6 +3869,27 @@ class RouteAuthorizationTests(unittest.TestCase):
             subscription = db.query(models.PushSubscription).one()
             self.assertEqual(subscription.user_id, self.user_a_id)
             self.assertEqual(subscription.endpoint, "https://push.example.com/subscription/123")
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            self.assertTrue(user.push_enabled)
+
+    def test_push_setup_reenables_server_delivery_after_explicit_device_opt_in(self):
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.push_enabled = False
+            db.commit()
+
+        response = self.client.post(
+            "/api/push/subscribe",
+            json={
+                "endpoint": "https://push.example.com/subscription/opt-in",
+                "keys": {"p256dh": "C" * 87, "auth": "D" * 22},
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json().get("status"), "ok")
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            self.assertTrue(user.push_enabled)
 
     def test_push_subscription_rejects_non_object_json(self):
         response = self.client.post("/api/push/subscribe", json=["not", "an", "object"])
