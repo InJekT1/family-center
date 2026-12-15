@@ -4974,10 +4974,14 @@ async def save_push_subscription(request: Request, db: Session = Depends(databas
             existing.user_id = user.id
             existing.p256dh = p256dh
             existing.auth = auth
+            existing.user_agent = (request.headers.get("user-agent") or "")[:500]
+            existing.last_seen_at = realtime.now_msk()
         else:
             db.add(models.PushSubscription(
                 user_id=user.id, endpoint=endpoint,
-                p256dh=p256dh, auth=auth
+                p256dh=p256dh, auth=auth,
+                user_agent=(request.headers.get("user-agent") or "")[:500],
+                created_at=realtime.now_msk(), last_seen_at=realtime.now_msk(),
             ))
         # Explicit device setup is an opt-in: save the subscription and enable
         # server-side delivery together, so the profile toggle cannot silently
@@ -4987,6 +4991,60 @@ async def save_push_subscription(request: Request, db: Session = Depends(databas
     else:
         return {"status": "error", "message": "Недопустимый адрес или ключи push-подписки"}
     return {"status": "ok"}
+
+
+@app.get("/api/push/devices")
+def list_push_devices(request: Request, db: Session = Depends(database.get_db)):
+    """List only the authenticated user's devices; never expose push endpoints or keys."""
+    user = get_current_user(request, db)
+    if not user:
+        return JSONResponse({"status": "error", "message": "Требуется вход"}, status_code=401)
+    subscriptions = db.query(models.PushSubscription).filter(
+        models.PushSubscription.user_id == user.id
+    ).order_by(models.PushSubscription.last_seen_at.desc(), models.PushSubscription.id.desc()).all()
+    devices = []
+    for subscription in subscriptions:
+        agent = subscription.user_agent or ""
+        if "iPhone" in agent or "iPad" in agent:
+            label = "Apple · iPhone/iPad"
+        elif "Android" in agent:
+            label = "Android"
+        elif "Firefox" in agent:
+            label = "Firefox"
+        elif "Edg/" in agent:
+            label = "Microsoft Edge"
+        elif "Chrome/" in agent:
+            label = "Google Chrome"
+        elif "Safari/" in agent:
+            label = "Safari"
+        else:
+            label = "Браузер или устройство"
+        try:
+            host = urlsplit(subscription.endpoint).hostname or ""
+        except Exception:
+            host = ""
+        devices.append({
+            "id": subscription.id,
+            "label": label,
+            "provider": host,
+            "created_at": subscription.created_at.isoformat() if subscription.created_at else None,
+            "last_seen_at": subscription.last_seen_at.isoformat() if subscription.last_seen_at else None,
+        })
+    return {"status": "ok", "devices": devices}
+
+
+@app.post("/api/push/devices/{subscription_id}/remove")
+def remove_push_device(subscription_id: int, request: Request, db: Session = Depends(database.get_db)):
+    """Revoke one device registration without affecting other devices or account preferences."""
+    user = get_current_user(request, db)
+    if not user:
+        return JSONResponse({"status": "error", "message": "Требуется вход"}, status_code=401)
+    removed = db.query(models.PushSubscription).filter(
+        models.PushSubscription.id == subscription_id,
+        models.PushSubscription.user_id == user.id,
+    ).delete(synchronize_session=False)
+    db.commit()
+    return {"status": "ok", "removed": int(removed)}
 
 
 @app.post("/api/push/unsubscribe")
