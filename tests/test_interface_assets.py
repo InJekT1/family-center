@@ -268,6 +268,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("task.completed_at = operation.is_done ? operation.created_at : null", client)
         self.assertIn("status === 'blocked'", client)
         self.assertIn("async function isIdentityMismatch(response)", client)
+        self.assertIn("String(left.created_at || '').localeCompare(String(right.created_at || ''))", client)
         self.assertIn("payload?.error === 'identity_mismatch'", client)
         self.assertIn("Аккаунт изменился во время синхронизации", client)
         self.assertIn("offline-clear-conflicts", client)
