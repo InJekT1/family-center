@@ -13,6 +13,7 @@
     let initialized = false;
     let sessionGeneration = 0;
     let unlockAttempt = null;
+    let initializeAttempt = null;
     let activePinDialog = null;
 
     function assertCurrentSession(store, identity, generation) {
@@ -353,8 +354,7 @@
         });
     }
 
-    async function initialize(identity) {
-        const normalized = normalizeIdentity(identity);
+    async function performInitialize(normalized) {
         if (sameIdentity(activeIdentity, normalized)) {
             // Several entry points may initialize the same profile at once.
             // Reuse the active store and the single in-flight PIN prompt.
@@ -372,6 +372,21 @@
         // the browser session has switched to a different account.
         announceProfile();
         return promptUnlock();
+    }
+
+    function initialize(identity) {
+        const normalized = normalizeIdentity(identity);
+        if (sameIdentity(activeIdentity, normalized) && activeStore?.isUnlocked()) {
+            return Promise.resolve(true);
+        }
+        if (initializeAttempt && sameIdentity(initializeAttempt.identity, normalized)) {
+            return initializeAttempt.promise;
+        }
+        const promise = performInitialize(normalized).finally(() => {
+            if (initializeAttempt?.promise === promise) initializeAttempt = null;
+        });
+        initializeAttempt = { identity: normalized, promise };
+        return promise;
     }
 
     async function ensureUnlocked() {
