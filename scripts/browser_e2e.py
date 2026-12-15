@@ -21,6 +21,13 @@ LOCAL_PIN = "482915"
 
 
 
+def enter_pin_on_keypad(dialog, pin: str, confirmation: bool = False) -> None:
+    if confirmation:
+        dialog.get_by_role("button", name="Повтор", exact=True).click()
+    for digit in pin:
+        dialog.get_by_role("button", name=digit, exact=True).click()
+
+
 def unlock_local_vault(page) -> None:
     """Complete the entire PIN/migration flow, not merely the early crypto unlock."""
     try:
@@ -94,9 +101,11 @@ def unlock_local_vault(page) -> None:
         assert dialogs.count() == 1, "Expected exactly one local-vault PIN dialog"
         dialog = dialogs.first
         inputs = dialog.locator("input")
-        inputs.nth(0).fill(LOCAL_PIN)
+        assert inputs.nth(0).get_attribute("pattern") == "[0-9]{4,12}", "PIN input must accept only 4–12 digits"
+        assert inputs.nth(0).get_attribute("maxlength") == "12", "PIN input must be capped at 12 digits"
+        enter_pin_on_keypad(dialog, LOCAL_PIN)
         if inputs.count() > 1:
-            inputs.nth(1).fill(LOCAL_PIN)
+            enter_pin_on_keypad(dialog, LOCAL_PIN, confirmation=True)
         dialog.locator('button[type="submit"]').click()
         dialog.wait_for(state="detached", timeout=15000)
 
@@ -112,13 +121,13 @@ def rotate_local_pin(page, old_pin: str, new_pin: str) -> None:
     page.locator("#offline-change-pin").click()
     dialog = page.locator("dialog[open]").first
     dialog.wait_for(state="visible", timeout=5000)
-    dialog.locator("input").nth(0).fill(old_pin)
+    enter_pin_on_keypad(dialog, old_pin)
     dialog.locator('button[type="submit"]').click()
     next_dialog = page.locator("dialog[open]").first
     next_dialog.wait_for(state="visible", timeout=5000)
     fields = next_dialog.locator("input")
-    fields.nth(0).fill(new_pin)
-    fields.nth(1).fill(new_pin)
+    enter_pin_on_keypad(next_dialog, new_pin)
+    enter_pin_on_keypad(next_dialog, new_pin, confirmation=True)
     next_dialog.locator('button[type="submit"]').click()
     page.wait_for_function(
         "() => document.querySelector('#offline-sync-status')?.textContent.includes('PIN-код обновлён')",
