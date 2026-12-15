@@ -22,14 +22,14 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("Вернитесь в приложение, чтобы открыть защищённые офлайн-данные.", offline_bundle)
         offline_html = (root / "static" / "offline.html").read_text(encoding="utf-8")
         self.assertIn("secure-offline-store.js?v=5", offline_html)
-        self.assertIn("secure-offline-session.js?v=3", offline_html)
+        self.assertIn("secure-offline-session.js?v=4", offline_html)
         self.assertIn("secure-offline-bridge.js?v=1", offline_html)
         self.assertIn('id="offline-private-content" hidden', offline_html)
         service_worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
         script_url = "/static/offline-tasks.js?v=24"
         self.assertIn(f'src="{script_url}"', offline_html)
         self.assertIn(f"'{script_url}'", service_worker)
-        self.assertIn("family-center-shell-v33", service_worker)
+        self.assertIn("family-center-shell-v34", service_worker)
         # Shared cookies can change in another tab while this page remains bound
         # to its original rendered identity. Never persist a mismatched snapshot.
         self.assertIn("const expectedIdentity = identity ? { ...identity } : null;", offline_bundle)
@@ -325,7 +325,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("store.delete(operation.action_id)", client)
         self.assertIn("await repository.deleteProfile()", client)
         self.assertIn("await secureStore()", client)
-        self.assertIn("family-center-shell-v33", worker)
+        self.assertIn("family-center-shell-v34", worker)
         self.assertIn("/static/offline-tasks.js?v=24", worker)
         self.assertIn("if (!navigator.onLine)", client)
         self.assertIn("window.confirm(", client)
@@ -728,7 +728,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertNotIn("maximum-scale=1.0", viewport)
         self.assertIn("family-center-ui.css?v=6", index)
         self.assertIn("family-center-ui.css?v=6", service_worker)
-        self.assertIn("family-center-shell-v33", service_worker)
+        self.assertIn("family-center-shell-v34", service_worker)
         self.assertNotIn("z-index: 140 !important", css)
         self.assertIn("z-index: 110 !important", css)
 
