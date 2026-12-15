@@ -2701,10 +2701,17 @@ def add_shopping(request: Request, name: str = Form(...), store_name: str = Form
     clean_name = " ".join((name or "").split())
     if clean_name and len(clean_name) <= 200 and math.isfinite(max_price) and 0 <= max_price <= 10000000:
         clean_store = _normalize_shopping_store(db, user.family_id, store_name)
-        exists = db.query(models.ProductCatalog).filter(
+        # SQLite's built-in case-insensitive LIKE does not reliably fold
+        # Cyrillic characters. Normalize in Python so case and repeated
+        # whitespace cannot create duplicate family catalog entries.
+        catalog_names = db.query(models.ProductCatalog.name).filter(
             models.ProductCatalog.family_id == user.family_id,
-            models.ProductCatalog.name.ilike(clean_name),
-        ).first()
+        ).all()
+        normalized_name = clean_name.casefold()
+        exists = any(
+            " ".join((catalog_name or "").split()).casefold() == normalized_name
+            for (catalog_name,) in catalog_names
+        )
         if not exists:
             db.add(models.ProductCatalog(family_id=user.family_id, name=clean_name))
         db.add(models.ShoppingItem(
