@@ -127,6 +127,32 @@
         addKey('⌫', 'backspace', 'Удалить последнюю цифру');
         addKey('0', '0');
         addKey('↵', 'submit', 'Готово');
+
+        let legacyMode = false;
+        let legacyInput = null;
+        let legacyToggle = null;
+        if (!setup) {
+            legacyInput = document.createElement('input');
+            legacyInput.type = 'password';
+            legacyInput.autocomplete = 'current-password';
+            legacyInput.placeholder = 'Старый пароль';
+            legacyInput.setAttribute('aria-label', 'Старый пароль');
+            legacyInput.hidden = true;
+            legacyInput.style.cssText = 'width:100%;height:46px;padding:0 14px;border:1px solid #8886;border-radius:12px;background:Canvas;color:CanvasText;font:inherit;';
+            legacyToggle = document.createElement('button');
+            legacyToggle.type = 'button';
+            legacyToggle.textContent = 'Старый пароль';
+            legacyToggle.style.cssText = 'border:0;background:transparent;color:#2563eb;font:inherit;font-size:13px;padding:6px;';
+            legacyToggle.addEventListener('click', () => {
+                legacyMode = !legacyMode;
+                first.parentElement.hidden = legacyMode;
+                keypad.hidden = legacyMode;
+                legacyInput.hidden = !legacyMode;
+                legacyToggle.textContent = legacyMode ? 'Вернуться к цифровому PIN' : 'Старый пароль';
+                if (legacyMode) legacyInput.focus();
+                else first.focus();
+            });
+        }
         const fieldTabs = document.createElement('div');
         if (confirmation) {
             fieldTabs.style.cssText = 'display:flex;gap:8px;width:100%;';
@@ -151,7 +177,9 @@
         submit.textContent = setup ? 'Сохранить PIN' : 'Разблокировать';
         submit.style.cssText = 'padding:10px 16px;border:0;border-radius:12px;background:#2563eb;color:white;font:inherit;font-weight:600;';
         buttons.append(cancel, submit);
-        form.append(keypad, buttons);
+        form.appendChild(keypad);
+        if (legacyInput) form.append(legacyInput, legacyToggle);
+        form.appendChild(buttons);
         let skip = null;
         if (allowSkip) {
             skip = document.createElement('button');
@@ -162,7 +190,7 @@
         }
         dialog.append(heading, explanation, error, form);
         document.body.appendChild(dialog);
-        return { dialog, form, first, confirmation, error, cancel, skip, fields, submitKey: () => submit.click() };
+        return { dialog, form, first, confirmation, error, cancel, skip, fields, legacyInput, isLegacyMode: () => legacyMode, submitKey: () => submit.click() };
     }
 
     function askForPin(setup, errorText = '', allowSkip = false) {
@@ -175,6 +203,7 @@
                 settled = true;
                 try { ui.dialog.close(); } catch (_) {}
                 ui.fields.forEach(field => { field.input.value = ''; field.update(); });
+                if (ui.legacyInput) ui.legacyInput.value = '';
                 ui.dialog.remove();
                 if (activePinDialog === ui) activePinDialog = null;
                 if (skipped) resolve(null);
@@ -186,6 +215,15 @@
             ui.dialog.addEventListener('cancel', event => { event.preventDefault(); close(null); });
             ui.form.addEventListener('submit', event => {
                 event.preventDefault();
+                if (ui.isLegacyMode()) {
+                    const legacyPin = ui.legacyInput.value;
+                    if (legacyPin.length < 4 || legacyPin.length > 128) {
+                        ui.error.textContent = 'Старый пароль должен содержать не менее 4 символов.';
+                        return;
+                    }
+                    close(legacyPin);
+                    return;
+                }
                 const pin = ui.first.value;
                 if (!/^\d{4,12}$/.test(pin)) {
                     ui.error.textContent = 'PIN должен содержать от 4 до 12 цифр.';
