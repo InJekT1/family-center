@@ -40,7 +40,7 @@ class InterfaceAssetTests(unittest.TestCase):
         script_url = "/static/offline-tasks.js?v=24"
         self.assertIn(f'src="{script_url}"', offline_html)
         self.assertIn(f"'{script_url}'", service_worker)
-        self.assertIn("family-center-shell-v39", service_worker)
+        self.assertIn("family-center-shell-v40", service_worker)
         # Shared cookies can change in another tab while this page remains bound
         # to its original rendered identity. Never persist a mismatched snapshot.
         self.assertIn("const expectedIdentity = identity ? { ...identity } : null;", offline_bundle)
@@ -336,7 +336,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("store.delete(operation.action_id)", client)
         self.assertIn("await repository.deleteProfile()", client)
         self.assertIn("await secureStore()", client)
-        self.assertIn("family-center-shell-v39", worker)
+        self.assertIn("family-center-shell-v40", worker)
         self.assertIn("family-center-ui.js?v=6", worker)
         self.assertIn("/static/offline-tasks.js?v=24", worker)
         self.assertIn("if (!navigator.onLine)", client)
@@ -383,7 +383,7 @@ class InterfaceAssetTests(unittest.TestCase):
         template = (Path(__file__).resolve().parents[1] / "templates" / "index.html").read_text(encoding="utf-8")
         topbar = template.split("</header>", 1)[0]
         self.assertNotIn("profile-shortcut", topbar)
-        self.assertIn("Профиль, Семья и Архивы", template)
+        self.assertIn("Профиль", template)
         self.assertIn("showTab('settings', null)", template)
         self.assertNotIn('<header class="ios-topbar">', template)
 
@@ -406,7 +406,6 @@ class InterfaceAssetTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         today = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
         settings = (root / "templates" / "tab_settings.html").read_text(encoding="utf-8")
-        modals = (root / "templates" / "modals.html").read_text(encoding="utf-8")
         modals = (root / "templates" / "modals.html").read_text(encoding="utf-8")
         self.assertIn("Добро пожаловать в семейный помощник", today)
         self.assertIn('id="today-weather"', today)
@@ -494,6 +493,7 @@ class InterfaceAssetTests(unittest.TestCase):
             "tab_english.html": 'id="english"',
             "tab_health.html": 'id="health"',
             "tab_storage.html": 'id="storage"',
+            "tab_profile.html": 'id="profile"',
             "tab_settings.html": 'id="settings"',
         }
         for filename, marker in expected_sections.items():
@@ -522,7 +522,7 @@ class InterfaceAssetTests(unittest.TestCase):
         js = (root / "static" / "family-center-ui.js").read_text(encoding="utf-8")
         expected_tabs = {
             "today", "shopping", "budget", "tasks", "chat",
-            "auto", "english", "health", "storage", "settings",
+            "auto", "english", "health", "storage", "profile", "settings",
         }
         match = re.search(r"knownTabs\s*=\s*new Set\(\[(.*?)\]\)", js, re.S)
         self.assertIsNotNone(match, "Navigation registry must exist")
@@ -690,7 +690,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('value="no_income"', budget)
         self.assertIn("Все поступления внесены", budget)
         self.assertIn("Поступлений не будет", budget)
-        self.assertIn("Последний ожидаемый день поступлений", settings)
+        profile = (root / "templates" / "tab_profile.html").read_text(encoding="utf-8")
+        self.assertIn("Последний ожидаемый день поступлений", profile)
         self.assertIn("премию", modals)
         self.assertIn("дивиденды", modals)
         self.assertIn("Любое новое общее поступление автоматически сбрасывает подтверждение", modals)
@@ -702,7 +703,7 @@ class InterfaceAssetTests(unittest.TestCase):
         import re
 
         root = Path(__file__).resolve().parents[1]
-        for name in ("tab_tasks.html", "tab_english.html", "tab_health.html", "tab_settings.html"):
+        for name in ("tab_tasks.html", "tab_english.html", "tab_health.html", "tab_profile.html", "tab_settings.html"):
             source = (root / "templates" / name).read_text(encoding="utf-8")
             opened = len(re.findall(r"<div\b", source, re.IGNORECASE))
             closed = len(re.findall(r"</div\s*>", source, re.IGNORECASE))
@@ -738,9 +739,9 @@ class InterfaceAssetTests(unittest.TestCase):
         viewport = index.split('name="viewport"', 1)[1].split(">", 1)[0]
         self.assertNotIn("user-scalable=no", viewport)
         self.assertNotIn("maximum-scale=1.0", viewport)
-        self.assertIn("family-center-ui.css?v=7", index)
+        self.assertIn("family-center-ui.css?v=8", index)
         self.assertIn("family-center-ui.js?v=6", index)
-        self.assertIn("family-center-ui.css?v=7", service_worker)
+        self.assertIn("family-center-ui.css?v=8", service_worker)
         self.assertIn("family-center-shell-v39", service_worker)
         self.assertNotIn("z-index: 140 !important", css)
         self.assertIn("z-index: 110 !important", css)
@@ -869,8 +870,36 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("prefers-reduced-motion: reduce", css)
         self.assertIn('body[data-theme="tg_dark"]', css)
         self.assertIn("family-center-ui.css?v=7", index)
-        self.assertIn("family-center-ui.css?v=7", worker)
+        self.assertIn("family-center-ui.css?v=8", worker)
         self.assertIn("family-center-shell-v39", worker)
+
+
+
+    def test_profile_and_app_settings_are_separated(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        profile = (root / "templates" / "tab_profile.html").read_text(encoding="utf-8")
+        settings = (root / "templates" / "tab_settings.html").read_text(encoding="utf-8")
+        ui = (root / "static" / "family-center-ui.js").read_text(encoding="utf-8")
+        main = (root / "app" / "main.py").read_text(encoding="utf-8")
+
+        self.assertIn('id="profile"', profile)
+        self.assertIn('action="/profile/update"', profile)
+        self.assertIn('name="birth_date"', profile)
+        self.assertIn('name="salary_day"', profile)
+        self.assertIn('name="new_password"', profile)
+        self.assertIn('action="/settings/preferences"', settings)
+        self.assertIn('name="theme"', settings)
+        self.assertIn('name="weather_city"', settings)
+        self.assertIn('action="/profile/join_family"', profile)
+        self.assertIn('action="/settings/modules"', profile)
+        self.assertIn('tab_profile.html', index)
+        self.assertIn("showTab('profile', null)", index)
+        self.assertIn("'profile'", ui)
+        self.assertIn('"profile", "settings"', main)
+        self.assertIn('@app.post("/settings/preferences")', main)
 
 
 
