@@ -16,6 +16,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 USERNAME = "browser-check"
+OPTIONAL_PIN_USERNAME = "browser-check-no-pin"
 PASSWORD = "BrowserCheck123!"
 LOCAL_PIN = "482915"
 
@@ -209,18 +210,28 @@ user = models.User(
     family_id=family.id,
     is_admin=True,
 )
-db.add(user)
+optional_family = models.Family(name="Browser Optional PIN Family", invite_code="BROWSER2")
+db.add(optional_family)
+db.flush()
+optional_user = models.User(
+    username="browser-check-no-pin",
+    display_name="Browser Optional PIN Check",
+    hashed_password=pwd_context.hash("BrowserCheck123!"),
+    family_id=optional_family.id,
+    is_admin=True,
+)
+db.add_all([user, optional_user])
 db.commit()
 db.close()
 """
     subprocess.run([sys.executable, "-c", code], cwd=workdir, env=env, check=True)
 
 
-def login(page, base_url: str, skip_setup_pin: bool = False) -> None:
+def login(page, base_url: str, skip_setup_pin: bool = False, username: str = USERNAME, password: str = PASSWORD) -> None:
     page.goto(base_url, wait_until="domcontentloaded", timeout=15000)
     assert page.locator('form[action="/login"]').is_visible(), "Login form did not render"
-    page.locator('form[action="/login"] input[name="username"]').fill(USERNAME)
-    page.locator('form[action="/login"] input[name="password"]').fill(PASSWORD)
+    page.locator('form[action="/login"] input[name="username"]').fill(username)
+    page.locator('form[action="/login"] input[name="password"]').fill(password)
     page.locator('form[action="/login"] button[type="submit"]').click()
     page.locator("#today.section").wait_for(state="visible", timeout=10000)
     assert page.locator("#nav-today").get_attribute("aria-current") == "page"
@@ -1059,17 +1070,10 @@ def run_optional_pin_e2e(browser, base_url: str) -> None:
     page = context.new_page()
     page_errors: list[str] = []
     page.on("pageerror", lambda error: page_errors.append(str(error)))
-    page.goto(base_url, wait_until="domcontentloaded", timeout=15000)
-    page.locator('form[action="/login"]').wait_for(state="visible", timeout=10000)
-    page.evaluate("""() => new Promise(resolve => {
-        const request = indexedDB.deleteDatabase('family-center-offline-secure-v1');
-        let settled = false;
-        const finish = () => { if (!settled) { settled = true; resolve(); } };
-        request.onsuccess = finish;
-        request.onerror = finish;
-        request.onblocked = finish;
-    })""")
-    login(page, base_url, skip_setup_pin=True)
+    login(
+        page, base_url, skip_setup_pin=True,
+        username=OPTIONAL_PIN_USERNAME, password=PASSWORD
+    )
     initial = page.evaluate("""async () => {
         const session = window.FamilyCenterSecureSession;
         const store = await session.getStore();
