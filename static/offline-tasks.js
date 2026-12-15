@@ -800,8 +800,13 @@
     window.addEventListener('online', () => syncQueue());
     window.addEventListener('offline', async () => {
         try {
-            const budget = await currentBudgetSnapshot();
-            if (budget) renderBudgetSnapshot(budget);
+            const gate = document.getElementById('offline-access-gate');
+            // Do not render cached personal/financial data while the shared-device
+            // access confirmation is still visible.
+            if (!gate || gate.hidden) {
+                const budget = await currentBudgetSnapshot();
+                if (budget) renderBudgetSnapshot(budget);
+            }
             setStatus('Нет интернета. Бюджет и новые операции доступны из локальной копии.');
         } catch (_) { setStatus('Нет интернета.'); }
     });
