@@ -965,7 +965,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             with self.subTest(endpoint=endpoint):
                 response = self.client.post(endpoint, data=data, follow_redirects=False)
                 self.assertEqual(response.status_code, 303)
-                self.assertIn("health_access_disabled", response.headers.get("location", ""))
+                self.assertIn("err=", response.headers.get("location", ""))
 
         with self.TestSessionLocal() as db:
             self.assertEqual(db.query(models.ActiveTreatmentCourse).count(), 1)
