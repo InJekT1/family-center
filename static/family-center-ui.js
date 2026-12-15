@@ -1,6 +1,7 @@
 /* Family Center navigation guard and accessibility helpers */
 (() => {
   'use strict';
+  document.documentElement.classList.add('fc-shopping-js');
   const knownTabs = new Set(['today','shopping','budget','tasks','chat','auto','english','health','storage','profile','settings']);
   const moreTabs = new Set(['budget','auto','english','health','storage','profile','settings']);
   function activateTab(tabId, btnEl, writeUrl = true) {
