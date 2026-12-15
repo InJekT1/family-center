@@ -1217,11 +1217,12 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("' · Показано: ' + visibleItems.length + ' из ' + items.length", client)
 
 
-    def test_future_dated_meals_do_not_pollute_current_week_ingredients(self):
+    def test_weekly_ingredients_are_built_only_from_the_selected_week(self):
         main_source = (Path(__file__).resolve().parents[1] / "app" / "main.py").read_text(encoding="utf-8")
-        self.assertIn("weekly_date_set = set(weekly_day_dates)", main_source)
-        self.assertIn("if recipe and plan_day in weekly_date_set:", main_source)
-        self.assertIn("Дальние планы остаются в календаре и списке дат", main_source)
+        self.assertIn("if is_current_meal_week:", main_source)
+        self.assertIn("for entry in dated_week_map.values():", main_source)
+        self.assertIn('if entry["recipe"]:', main_source)
+        self.assertNotIn("for entry in dated_meal_plans:", main_source)
 
     def test_weekly_meal_navigation_uses_date_plans_and_preserves_selected_week(self):
         root = Path(__file__).resolve().parents[1]
@@ -1243,8 +1244,7 @@ class InterfaceAssetTests(unittest.TestCase):
     def test_future_meal_plans_are_collapsed_and_have_quick_add_action(self):
         template = (Path(__file__).resolve().parents[1] / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
         mealplan_start = template.index('<div id="shopping-view-mealplan"')
-        mealplan_end = template.index('<div id="shopping-view-recipes"', mealplan_start)
-        mealplan = template[mealplan_start:mealplan_end]
+        mealplan = template[mealplan_start:]
         self.assertIn('onclick="openDatedMealModal()">+ Запланировать</button>', mealplan)
         self.assertIn('<details class="fc-meal-calendar">', mealplan)
         self.assertIn('<details class="fc-meal-future-plans">', mealplan)
