@@ -951,8 +951,23 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("button:disabled", css)
         self.assertIn("family-center-ui.css?v=12", index)
         self.assertIn("family-center-ui.css?v=12", worker)
-        self.assertNotIn("family-center-ui.css?v=12", worker)
+        self.assertNotIn("family-center-ui.css?v=11", worker)
         self.assertIn("family-center-shell-v45", worker)
+
+
+    def test_primary_navigation_uses_progressive_links_without_javascript(self):
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        for tab in ("today", "shopping", "tasks", "chat"):
+            self.assertIn(f'id="nav-{tab}"', index)
+            self.assertIn(f'href="/?tab={tab}"', index)
+            self.assertIn(
+                f"window.showTab) {{ event.preventDefault(); window.showTab('{tab}', this);",
+                index,
+            )
+        self.assertIn(".bottom-nav .nav-item", css)
+        self.assertIn("text-decoration: none;", css)
 
 if __name__ == "__main__":
     unittest.main()
