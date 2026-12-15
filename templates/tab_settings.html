@@ -1,49 +1,6 @@
 <div id="settings" class="section {% if active_tab == 'settings' %}active{% endif %}">
-    <!-- Шапка профиля и выход -->
-    <div class="card">
-        <div class="row" style="margin-bottom: 12px;">
-            <div>
-                <h2 style="margin: 0; font-size: 20px;">{{ user.display_name }} 👋</h2>
-                <div style="font-size: 13px; color: var(--muted); margin-top: 2px;">
-                    Код семьи: <b style="color: var(--primary); font-size: 15px;">{{ family.invite_code }}</b>
-                </div>
-            </div>
-            <form action="/logout" method="post" style="margin: 0;">
-                <button type="submit" class="danger-soft small" style="height: 36px;">Выйти</button>
-            
-
-</form>
-        </div>
-
-        <!-- Единый раздел «Архивы» -->
-        <details style="border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px;">
-            <summary style="cursor: pointer; font-weight: 700; font-size: 14px; color: var(--primary);">
-                📂 Архивы (Бюджет, Покупки, Задачи, Здоровье) ▾
-            </summary>
-            <div class="grid-2" style="gap: 8px; margin-top: 10px;">
-                <button type="button" class="secondary" style="height: 42px; font-size: 12px;" onclick="openSheet('sheet-budget-archive')">
-                    💰 Месяцы ({{ budget_archive | length }})
-                </button>
-                <button type="button" class="secondary" style="height: 42px; font-size: 12px;" onclick="openSheet('sheet-shop-archive')">
-                    🛍 Покупки ({{ shopping_archive | length }})
-                </button>
-                <button type="button" class="secondary" style="height: 42px; font-size: 12px;" onclick="openSheet('sheet-tasks-archive')">
-                    ✅ Задачи ({{ archived_tasks | length }})
-                </button>
-                <button type="button" class="secondary" style="height: 42px; font-size: 12px;" onclick="openSheet('sheet-health-archive')">
-                    🩺 Врачи ({{ completed_visits | length }})
-                </button>
-            </div>
-        </details>
-    </div>
-
-    <!-- Личные данные, дата рождения/пол (для чекапов) и 8 тем -->
-    <div class="card">
-        <h3>🎨 Тема оформления и Личные данные</h3>
-        <form action="/profile/update" method="post">
-            <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">Имя в семейном приложении</label>
-            <input type="text" name="display_name" value="{{ user.display_name or '' }}" maxlength="60" placeholder="Ваше имя">
-            <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">Тема приложения и чата:</div>
+<section class="fc-page-intro"><div class="fc-page-kicker">ПРИЛОЖЕНИЕ</div><h1 class="fc-page-title">Настройки</h1><p class="fc-page-subtitle">Внешний вид, уведомления и поведение приложения.</p></section>
+<div class="card"><h3>Внешний вид</h3><form action="/settings/preferences" method="post">            <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">Тема приложения и чата:</div>
             <select name="theme">
                 <option value="light" {% if user.theme == 'light' %}selected{% endif %}>☀️ Классический светлый</option>
                 <option value="tg_dark" {% if user.theme == 'tg_dark' %}selected{% endif %}>🌙 Telegram Ночь (Тёмная)</option>
@@ -55,17 +12,6 @@
                 <option value="peach" {% if user.theme == 'peach' %}selected{% endif %}>🍑 Нежный персик</option>
             </select>
 
-            <div style="display:grid;grid-template-columns:1fr;gap:6px;margin:10px 0;">
-                <label style="display:block;font-size:12px;color:var(--muted);">Дата рождения (для чекапов)
-                    <input type="date" name="birth_date" value="{{ user.birth_date or '' }}" style="display:block;width:100%;margin-top:4px;">
-                </label>
-                <label style="display:block;font-size:12px;color:var(--muted);">Пол
-                    <select name="gender" style="display:block;width:100%;margin-top:4px;">
-                        <option value="M" {% if user.gender == 'M' %}selected{% endif %}>Мужской</option>
-                        <option value="F" {% if user.gender == 'F' %}selected{% endif %}>Женский</option>
-                    </select>
-                </label>
-            </div>
             <div style="margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:12px;position:relative;">
                 <label for="weather-city-input" style="display:block;font-size:12px;font-weight:600;">🌤 Город для погоды</label>
                 <input id="weather-city-input" type="text" name="weather_city" value="{{ user.weather_city or '' }}" maxlength="100" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="weather-city-options" placeholder="Начните вводить город" style="margin-top:5px;">
@@ -187,9 +133,27 @@
         if (!options.contains(event.target) && event.target !== input) closeOptions();
     });
 })();
-</script>
-</form>
-    </div>
+</script><button type="submit">Сохранить настройки</button></form></div>
+        <!-- Единый раздел «Архивы» -->
+        <details style="border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px;">
+            <summary style="cursor: pointer; font-weight: 700; font-size: 14px; color: var(--primary);">
+                📂 Архивы (Бюджет, Покупки, Задачи, Здоровье) ▾
+            </summary>
+            <div class="grid-2" style="gap: 8px; margin-top: 10px;">
+                <button type="button" class="secondary" style="height: 42px; font-size: 12px;" onclick="openSheet('sheet-budget-archive')">
+                    💰 Месяцы ({{ budget_archive | length }})
+                </button>
+                <button type="button" class="secondary" style="height: 42px; font-size: 12px;" onclick="openSheet('sheet-shop-archive')">
+                    🛍 Покупки ({{ shopping_archive | length }})
+                </button>
+                <button type="button" class="secondary" style="height: 42px; font-size: 12px;" onclick="openSheet('sheet-tasks-archive')">
+                    ✅ Задачи ({{ archived_tasks | length }})
+                </button>
+                <button type="button" class="secondary" style="height: 42px; font-size: 12px;" onclick="openSheet('sheet-health-archive')">
+                    🩺 Врачи ({{ completed_visits | length }})
+                </button>
+            </div>
+        </details>
         <div class="card">
         <h3>🔔 Уведомления и режим тишины</h3>
         <form action="/profile/notifications" method="post">
@@ -267,58 +231,5 @@
         {% endfor %}
     </div>
 
-    <!-- Вступление в семью по коду -->
-    <div class="card">
-        <h3>🏠 Присоединиться к другой семье</h3>
-        <form action="/profile/join_family" method="post" class="row" style="margin-bottom: 0;">
-            <input type="text" name="invite_code" placeholder="Введите код семьи" style="margin: 0; text-transform: uppercase;" required>
-            <button type="submit" class="secondary small" style="height: 48px; white-space: nowrap;">Вступить</button>
-        </form>
-    </div>
 
-    <!-- Права доступа для расширенного состава семьи -->
-    <div class="card">
-        <h3>👨‍👩‍👧‍👦 Семья и Матрица прав доступа</h3>
-        <p style="font-size: 12px; color: var(--muted); margin-top: 0;">
-            Настройте роли и видимость разделов для каждого участника семьи (супругов, родителей, братьев, сестёр):
-        </p>
-
-        {% for m in members %}
-        {% if m.id == user.id or user.is_admin %}
-        <details {{ 'open' if m.id == user.id else '' }} style="border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px;">
-            <summary style="cursor: pointer; font-weight: 700; font-size: 15px;">
-                👤 {{ m.display_name }}
-                <span style="font-size: 11px; color: var(--primary); font-weight: 600;">
-                    ({{ 'Дом / Близкий круг' if m.role == 'close_circle' else 'Родственники' }})
-                </span>
-            </summary>
-            <form action="/settings/modules" method="post" style="margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px;">
-                <input type="hidden" name="target_user_id" value="{{ m.id }}">
-                {% if user.is_admin and m.id != user.id %}
-                <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">Уровень доступа (роль):</div>
-                <select name="role" style="height: 40px; font-size: 13px;">
-                    <option value="close_circle" {% if m.role == 'close_circle' %}selected{% endif %}>🏠 Дом / Близкий круг (полный доступ)</option>
-                    <option value="relative" {% if m.role == 'relative' %}selected{% endif %}>🤝 Родственники (чаты, ДР, общие задачи)</option>
-                </select>
-                {% else %}
-                <input type="hidden" name="role" value="{{ m.role }}">
-                {% endif %}
-
-                <label class="switch-row"><span>💰 Бюджет и накопления</span><input type="checkbox" name="show_budget" {% if m.show_budget %}checked{% endif %}></label>
-                <label class="switch-row"><span>🛒 Общие покупки</span><input type="checkbox" name="show_shopping" {% if m.show_shopping %}checked{% endif %}></label>
-                <label class="switch-row"><span>💊 Здоровье и Аптечка</span><input type="checkbox" name="show_health" {% if m.show_health %}checked{% endif %}></label>
-                <label class="switch-row"><span>🚗 Авто</span><input type="checkbox" name="show_auto" {% if m.show_auto %}checked{% endif %}></label>
-                <label class="switch-row"><span>🍳 Книга рецептов и Меню</span><input type="checkbox" name="show_recipes" {% if m.show_recipes %}checked{% endif %}></label>
-                <label class="switch-row"><span>🎂 Дни рождения</span><input type="checkbox" name="show_bdays" {% if m.show_bdays %}checked{% endif %}></label>
-                <label class="switch-row"><span>📅 Дела и календарь</span><input type="checkbox" name="show_tasks" {% if m.show_tasks %}checked{% endif %}></label>
-                <label class="switch-row"><span>📦 Система хранения вещей</span><input type="checkbox" name="show_storage" {% if m.show_storage %}checked{% endif %}></label>
-                <label class="switch-row"><span>🇬🇧 Английский язык</span><input type="checkbox" name="show_english" {% if m.show_english %}checked{% endif %}></label>
-                <label class="switch-row"><span>💬 Семейный чат</span><input type="checkbox" name="show_chat" {% if m.show_chat %}checked{% endif %}></label>
-                <button type="submit" class="small" style="margin-top: 8px; width: 100%;">Сохранить права для {{ m.display_name }}</button>
-            </form>
-        </details>
-        {% endif %}
-        {% endfor %}
-    </div>
 </div>
-
