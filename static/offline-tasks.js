@@ -1045,10 +1045,14 @@
                         try {
                             const failure = await response.clone().json();
                             operation.error_code = failure.error || 'server_rejected';
-                            operation.server_state = {
-                                current_is_done: failure.current_is_done,
-                                current_updated_at: failure.current_updated_at || null
-                            };
+                            operation.server_state = failure.current_state && typeof failure.current_state === 'object'
+                                ? failure.current_state
+                                : (failure.server_state && typeof failure.server_state === 'object'
+                                    ? failure.server_state
+                                    : {
+                                        current_is_done: failure.current_is_done,
+                                        current_updated_at: failure.current_updated_at || null
+                                    });
                         } catch (_) { operation.error_code = 'server_rejected'; }
                         await tx(QUEUE, 'readwrite', store => store.put(operation));
                         continue;
