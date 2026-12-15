@@ -137,6 +137,107 @@ class OfflineBudgetSyncTests(unittest.TestCase):
             self.assertEqual(items[0].name, "Молоко")
             self.assertEqual(db.query(models.OfflineShoppingOperation).count(), 1)
 
+    def test_concurrent_device_updates_are_serialized_and_stale_second_write_conflicts(self):
+        import tempfile
+        import threading
+        from sqlalchemy import create_engine
+
+        with tempfile.TemporaryDirectory(prefix="family-center-shopping-race-") as directory:
+            engine = create_engine(
+                "sqlite:///" + os.path.join(directory, "race.db"),
+                connect_args={"check_same_thread": False, "timeout": 30},
+            )
+            with engine.begin() as connection:
+                connection.exec_driver_sql("PRAGMA journal_mode=WAL")
+                connection.exec_driver_sql("PRAGMA busy_timeout=30000")
+            models.Base.metadata.create_all(bind=engine)
+            RaceSession = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+            original_session_local = database.SessionLocal
+            original_override = app.dependency_overrides.get(database.get_db)
+
+            def override_race_db():
+                db = RaceSession()
+                try:
+                    yield db
+                finally:
+                    db.close()
+
+            try:
+                database.SessionLocal = RaceSession
+                app.dependency_overrides[database.get_db] = override_race_db
+                with RaceSession() as db:
+                    family = models.Family(
+                        name="Concurrent Shopping Family",
+                        invite_code="concurrent-shopping",
+                        current_period="Current",
+                    )
+                    db.add(family)
+                    db.flush()
+                    user = models.User(
+                        username="concurrent-shopping-user",
+                        display_name="Concurrent Shopping",
+                        hashed_password="unused",
+                        family_id=family.id,
+                        show_budget=True,
+                        show_shopping=True,
+                    )
+                    db.add(user)
+                    db.flush()
+                    item = models.ShoppingItem(
+                        family_id=family.id, name="Яблоки", store_name="Любой",
+                        weight="1 кг", max_price=100, actual_price=0,
+                        is_bought=False, is_base_basket=False,
+                    )
+                    db.add(item)
+                    db.commit()
+                    user_id, family_id, item_id = user.id, family.id, item.id
+
+                base_state = {
+                    "name": "Яблоки", "store_name": "Любой", "weight": "1 кг",
+                    "max_price": 100.0, "product_url": "", "is_bought": False,
+                    "is_base_basket": False, "actual_price": 0.0,
+                    "last_price": 0.0, "price_weight": "",
+                }
+                barrier = threading.Barrier(2)
+                results = []
+                result_lock = threading.Lock()
+
+                def send_update(new_weight):
+                    with TestClient(app) as client:
+                        client.cookies.set("user_id", make_session_cookie(user_id))
+                        payload = {
+                            "type": "update", "operation_key": str(uuid.uuid4()),
+                            "expected_user_id": user_id, "expected_family_id": family_id,
+                            "item_id": item_id, "base_state": base_state,
+                            "changes": {"name": "Яблоки", "weight": new_weight, "max_price": 100},
+                        }
+                        barrier.wait(timeout=10)
+                        response = client.post("/api/offline/shopping/operation", json=payload)
+                        with result_lock:
+                            results.append((response.status_code, response.json()))
+
+                threads = [
+                    threading.Thread(target=send_update, args=("2 кг",)),
+                    threading.Thread(target=send_update, args=("3 кг",)),
+                ]
+                for thread in threads:
+                    thread.start()
+                for thread in threads:
+                    thread.join(timeout=20)
+                self.assertTrue(all(not thread.is_alive() for thread in threads), "Concurrent requests did not finish")
+                self.assertEqual(sorted(status for status, _ in results), [200, 409])
+                self.assertEqual(sum(body.get("error") == "shopping_item_conflict" for _, body in results), 1)
+                with RaceSession() as db:
+                    saved = db.query(models.ShoppingItem).filter_by(id=item_id).one()
+                    self.assertIn(saved.weight, {"2 кг", "3 кг"})
+                    self.assertEqual(db.query(models.OfflineShoppingOperation).count(), 1)
+            finally:
+                app.dependency_overrides.pop(database.get_db, None)
+                if original_override is not None:
+                    app.dependency_overrides[database.get_db] = original_override
+                database.SessionLocal = original_session_local
+                engine.dispose()
+
     def test_offline_shopping_rejects_reused_key_with_changed_payload(self):
         payload = self._shopping_operation("add", name="Хлеб", max_price=80)
         first = self.client.post("/api/offline/shopping/operation", json=payload)
