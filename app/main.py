@@ -3072,6 +3072,7 @@ def offline_tasks_snapshot(request: Request, db: Session = Depends(database.get_
             "due_date": item.due_date or "",
             "is_done": bool(item.is_done),
             "completed_at": item.completed_at.isoformat() if item.completed_at else None,
+            "updated_at": item.updated_at.isoformat() if item.updated_at else None,
         } for item in visible],
     }, headers=headers)
 
@@ -3272,6 +3273,12 @@ async def apply_offline_task_state(request: Request, db: Session = Depends(datab
     base_is_done = payload.get("base_is_done")
     if base_is_done is not None and not isinstance(base_is_done, bool):
         return JSONResponse({"error": "invalid_payload"}, status_code=400, headers=headers)
+    has_base_revision = "base_updated_at" in payload
+    base_updated_at = payload.get("base_updated_at")
+    if has_base_revision and base_updated_at is not None and (
+        not isinstance(base_updated_at, str) or len(base_updated_at) > 80
+    ):
+        return JSONResponse({"error": "invalid_payload"}, status_code=400, headers=headers)
     expected_user_id = payload.get("expected_user_id")
     expected_family_id = payload.get("expected_family_id")
     if (isinstance(expected_user_id, bool) or not isinstance(expected_user_id, int)
@@ -3290,16 +3297,19 @@ async def apply_offline_task_state(request: Request, db: Session = Depends(datab
     ).first()
     if not item or not can_access_task_item(item, user, db):
         return JSONResponse({"error": "task_not_found_or_forbidden"}, status_code=404, headers=headers)
-    # New clients send the state they edited. If another family member changed it
-    # meanwhile, do not silently overwrite their work; the client marks this item
-    # as a conflict for explicit user review. Legacy queued actions remain supported.
-    if base_is_done is not None and bool(item.is_done) != base_is_done and bool(item.is_done) != desired:
+    # Compare the task revision, not just its boolean state: another member may
+    # have changed the task and changed it back while this device was offline.
+    # Older queued actions without a revision remain supported.
+    current_revision = item.updated_at.isoformat() if item.updated_at else None
+    if has_base_revision and base_updated_at != current_revision:
         return JSONResponse({
             "error": "task_state_conflict",
             "current_is_done": bool(item.is_done),
+            "current_updated_at": current_revision,
         }, status_code=409, headers=headers)
     now_dt = realtime.now_msk()
     item.is_done = desired
+    item.updated_at = now_dt
     item.completed_at = now_dt if desired else None
     item.completed_by = user.display_name if desired else None
     db.add(models.OfflineTaskOperation(
