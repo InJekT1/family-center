@@ -449,6 +449,7 @@ class ScheduledPushDelivery(Base):
     id = Column(Integer, primary_key=True, index=True)
     event_key = Column(String(180), nullable=False)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"), nullable=True, index=True)
     title = Column(String(180), nullable=False)
     body = Column(String(500), nullable=False)
     url = Column(String(500), nullable=False, default="/")
