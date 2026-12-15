@@ -48,8 +48,7 @@
 
     <section class="fc-shopping-add card" aria-label="Добавить товар">
         <form action="/shopping/add" method="post" class="fc-shopping-quick-form">
-            <label class="sr-only" for="prod-search-input">Название товара</label>
-            <input type="text" name="name" id="prod-search-input" oninput="filterProducts(this.value, 'prod-suggestions', 'prod-search-input')" placeholder="Что нужно купить?" autocomplete="off" autocorrect="off" spellcheck="false" required>
+            <input type="text" name="name" id="prod-search-input" aria-label="Название товара" oninput="filterProducts(this.value, 'prod-suggestions', 'prod-search-input')" placeholder="Что нужно купить?" autocomplete="off" autocorrect="off" spellcheck="false" required>
             <button type="submit" aria-label="Добавить товар">+</button>
             <div id="prod-suggestions" class="autocomplete-list" style="display: none;"></div>
             <details class="fc-shopping-advanced">
