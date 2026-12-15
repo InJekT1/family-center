@@ -5622,7 +5622,7 @@ def _run_scheduled_push_tick():
                 for b in db.query(models.Birthday).filter(models.Birthday.family_id == fam.id).all():
                     if (b.birth_date or "")[5:10] == today_mmdd:
                         targets = [u.id for u in members if u.show_bdays and can_user_see(b, u.id) and _push_category_enabled(db, u.id, "birthdays")]
-                        _queue_scheduled_push(db, f"bday_{b.id}_{now_dt.strftime('%Y-%m-%d')}", targets, "🎂 День рождения сегодня!", b.person_name, "/?tab=tasks", "birthdays")
+                        _queue_scheduled_push(db, f"bday_{b.id}_{now_dt.strftime('%Y-%m-%d')}", targets, "🎂 День рождения сегодня!", b.person_name, "/?tab=tasks", fam.id, "birthdays")
         _dispatch_scheduled_pushes(db)
 async def _push_scheduler_loop():
     while True:
