@@ -4,8 +4,10 @@
         #today .card { margin-bottom:0; }
         #today .today-hero { padding:14px 16px; border:1px solid var(--border); border-radius:18px; background:var(--card); color:var(--text); margin:0; box-shadow:none; }
         #today .today-title { font-size:19px; line-height:1.25; font-weight:800; margin:0 0 3px; letter-spacing:-.025em; }
-        #today .today-date { color:var(--muted); font-size:12px; }
-        #today .today-subtitle { color:var(--muted); font-size:12px; margin-top:2px; }
+        #today .today-date { color:var(--muted); font-size:12px; margin-top:3px; }
+        #today .today-attribution { margin-top:5px; font-size:10px; color:var(--muted); }
+        #today .today-attribution summary { width:max-content; cursor:pointer; }
+        #today .today-attribution a { color:inherit; }
         #today .today-weather { display:flex; align-items:center; gap:8px; margin-top:7px; padding:0; border:0; min-width:0; min-height:24px; }
         #today .today-weather-temp { font-size:18px; font-weight:800; letter-spacing:-.04em; line-height:1; white-space:nowrap; }
         #today .today-weather-info { min-width:0; flex:1; }
@@ -52,13 +54,15 @@
 
     <section class="today-hero">
         <div class="today-title">Привет, {{ user.display_name }}!</div>
-        <div class="today-subtitle">Добро пожаловать в семейный помощник</div>
         <div class="today-date">{{ today_label or 'Ваш план на сегодня' }}</div>
         <div id="today-weather" class="today-weather" aria-live="polite">
             <div id="today-weather-message" class="today-weather-muted">Погода: загружаем…</div>
         </div>
         <div id="today-weather-alerts"></div>
-        <div style="font-size:9px;color:var(--muted);margin-top:3px;">Данные: <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</div>
+        <details class="today-attribution">
+            <summary>Источник прогноза</summary>
+            <div style="margin-top:4px;">Данные: <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</div>
+        </details>
     </section>
 
     {% set active_today_tasks = today_tasks | selectattr('is_done', 'equalto', False) | list %}
