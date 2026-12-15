@@ -3266,6 +3266,45 @@ def offline_tasks_snapshot(request: Request, db: Session = Depends(database.get_
     }, headers=headers)
 
 
+@app.get("/api/offline/shopping")
+def offline_shopping_snapshot(request: Request, db: Session = Depends(database.get_db)):
+    """Return a bounded, private shopping snapshot for the authenticated family."""
+    user = get_current_user(request, db)
+    headers = {"Cache-Control": "no-store, private", "Pragma": "no-cache"}
+    if not user:
+        return JSONResponse({"error": "authentication_required"}, status_code=401, headers=headers)
+    if not user.family_id:
+        return JSONResponse({"error": "family_required"}, status_code=403, headers=headers)
+    if not user.show_shopping:
+        return JSONResponse({"error": "shopping_forbidden"}, status_code=403, headers=headers)
+    stores = db.query(models.Store).filter(
+        models.Store.family_id == user.family_id,
+    ).order_by(models.Store.name, models.Store.id).limit(200).all()
+    items = db.query(models.ShoppingItem).filter(
+        models.ShoppingItem.family_id == user.family_id,
+    ).order_by(
+        models.ShoppingItem.is_bought.asc(), models.ShoppingItem.store_name.asc(),
+        models.ShoppingItem.name.asc(), models.ShoppingItem.id.asc(),
+    ).limit(1000).all()
+    return JSONResponse({
+        "user_id": user.id, "family_id": user.family_id,
+        "generated_at": realtime.now_msk().isoformat(),
+        "stores": [{"id": item.id, "name": item.name or ""} for item in stores],
+        "items": [{
+            "id": item.id, "name": item.name or "",
+            "store_name": item.store_name or "Любой",
+            "weight": item.weight or "", "max_price": float(item.max_price or 0),
+            "actual_price": float(item.actual_price or 0),
+            "last_price": float(item.last_price or 0),
+            "price_weight": item.price_weight or "",
+            "product_url": safe_external_url(item.product_url),
+            "is_bought": bool(item.is_bought),
+            "is_base_basket": bool(item.is_base_basket),
+            "bought_at": item.bought_at.isoformat() if item.bought_at else None,
+        } for item in items],
+    }, headers=headers)
+
+
 @app.get("/api/offline/budget")
 def offline_budget_snapshot(request: Request, db: Session = Depends(database.get_db)):
     """Return the active-period budget visible to this member for offline viewing."""
