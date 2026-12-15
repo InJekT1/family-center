@@ -661,7 +661,7 @@ def test_mobile_viewport_allows_zoom_and_navigation_has_single_layer_priority(se
 
         self.assertIn('aria-haspopup="dialog" aria-controls="sheet-more-menu"', index)
         self.assertIn('aria-expanded="false"', index)
-        self.assertIn('trigger.setAttribute("aria-expanded", String(isOpen))', js)
+        self.assertIn("trigger.setAttribute('aria-expanded', String(isOpen))", js)
         self.assertIn('family-center-ui.js?v=5', index)
         self.assertIn('family-center-ui.js?v=5', service_worker)
         for emoji in ("🏠", "🛒", "📅", "💬", "☰"):
