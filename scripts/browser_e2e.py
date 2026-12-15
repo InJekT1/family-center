@@ -140,7 +140,7 @@ def run_desktop(browser, base_url: str) -> None:
 
     # The app shell and PWA resources must be served successfully.
     assert page.request.get(base_url + "/sw.js").status == 200
-    assert page.request.get(base_url + "/manifest.json").status == 200
+    assert page.request.get(base_url + "/static/manifest.json").status == 200
     assert not page_errors, "Browser JavaScript exceptions: " + " | ".join(page_errors)
     context.close()
     print("PASS desktop: login, 10 sections, modal accessibility, history, PWA assets")
