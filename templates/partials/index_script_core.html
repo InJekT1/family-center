@@ -981,7 +981,7 @@
                     label.textContent = device.label || 'Устройство';
                     const meta = document.createElement('div');
                     meta.style.cssText = 'font-size:11px;color:var(--muted);overflow-wrap:anywhere;';
-                    meta.textContent = [device.provider, device.last_seen_at ? 'Последняя активность: ' + new Date(device.last_seen_at).toLocaleString() : 'Дата активности неизвестна'].filter(Boolean).join(' · ');
+                    meta.textContent = [device.provider, device.last_registered_at ? 'Подписка обновлена: ' + new Date(device.last_registered_at).toLocaleString() : 'Дата настройки неизвестна'].filter(Boolean).join(' · ');
                     info.append(label, meta);
                     const remove = document.createElement('button');
                     remove.type = 'button';
