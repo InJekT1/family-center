@@ -360,6 +360,36 @@ def run_mobile(browser, base_url: str) -> None:
             item.task_item_id === 7001 && item.is_done === true) &&
             snapshot?.tasks?.some(task => task.id === 7001 && task.is_done === true);
     }""", timeout=5000)
+    offline_checkbox.uncheck()
+    offline_page.wait_for_function("""async () => {
+        const db = await new Promise((resolve, reject) => {
+            const request = indexedDB.open('family-center-offline-v1', 1);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        const queue = await new Promise((resolve, reject) => {
+            const request = db.transaction('queue', 'readonly').objectStore('queue').getAll();
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        db.close();
+        return queue.filter(item => item.user_id === 1 && item.task_item_id === 7001).length === 2;
+    }""", timeout=5000)
+    offline_checkbox.check()
+    offline_page.wait_for_function("""async () => {
+        const db = await new Promise((resolve, reject) => {
+            const request = indexedDB.open('family-center-offline-v1', 1);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        const queue = await new Promise((resolve, reject) => {
+            const request = db.transaction('queue', 'readonly').objectStore('queue').getAll();
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        db.close();
+        return queue.filter(item => item.user_id === 1 && item.task_item_id === 7001).length === 3;
+    }""", timeout=5000)
     assert offline_checkbox.is_checked(), "Offline task checkbox did not stay checked"
 
     offline_page.locator("#offline-budget-cache-view").wait_for(state="visible", timeout=5000)
@@ -392,6 +422,7 @@ def run_mobile(browser, base_url: str) -> None:
     }""", timeout=5000)
     sync_calls = {"tasks": 0, "task_state": 0, "budget": 0, "budget_transaction": 0}
     reject_identity_sync = {"enabled": False}
+    task_sync_order = []
 
     def serve_offline_tasks(route):
         sync_calls["tasks"] += 1
@@ -425,7 +456,7 @@ def run_mobile(browser, base_url: str) -> None:
         if reject_identity_sync["enabled"]:
             route.fulfill(status=409, json={"error": "identity_mismatch"})
             return
-        assert payload["is_done"] is True
+        task_sync_order.append(payload["is_done"])
         route.fulfill(status=200, json={"status": "applied", "action_id": payload["action_id"]})
 
     def accept_budget_sync(route):
@@ -463,11 +494,12 @@ def run_mobile(browser, base_url: str) -> None:
         db.close();
         return queue.map(item => ({ kind: item.kind || 'task', status: item.status || 'pending' }));
     }""")
-    assert sync_calls == {"tasks": 2, "task_state": 1, "budget": 1, "budget_transaction": 1}, (
+    assert sync_calls == {"tasks": 2, "task_state": 3, "budget": 1, "budget_transaction": 1}, (
         "Reconnect should refresh the account snapshot, apply each queued operation once, "
         f"and refresh budget; got {sync_calls}; status={status_text!r}; queue={queue_state!r}"
     )
     assert queue_state == [], f"Successfully synced operations should be removed; got {queue_state!r}"
+    assert task_sync_order == [True, False, True], f"Offline task changes must sync in creation order: {task_sync_order!r}"
 
     # A session change after the initial snapshot must leave the operation retryable,
     # not mark it as a permanent data conflict.
