@@ -991,7 +991,9 @@ def run_offline_shopping_e2e(browser, base_url: str) -> None:
     page.get_by_text("Йогурт", exact=True).wait_for(state="hidden", timeout=5000)
 
     page.locator("#offline-shopping-load-base").click()
-    page.get_by_text("Овсянка", exact=True).wait_for(state="visible", timeout=5000)
+    page.locator("#offline-shopping-items").get_by_text("Овсянка", exact=True).first.wait_for(
+        state="visible", timeout=5000
+    )
     queue = secure_profile_read(page, identity, "queue")
     operation_types = [row.get("payload", {}).get("type") for row in queue]
     assert operation_types == ["store_add", "add", "update", "set_bought", "delete", "load_base"], (
