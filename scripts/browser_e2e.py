@@ -101,8 +101,12 @@ def unlock_local_vault(page, skip_setup_pin: bool = False) -> None:
         assert dialogs.count() == 1, "Expected exactly one local-vault PIN dialog"
         dialog = dialogs.first
         inputs = dialog.locator("input")
-        if skip_setup_pin and dialog.get_by_role("button", name="Продолжить без PIN", exact=True).count():
-            dialog.get_by_role("button", name="Продолжить без PIN", exact=True).click()
+        if skip_setup_pin:
+            skip_button = dialog.get_by_role("button", name="Продолжить без PIN", exact=True)
+            assert skip_button.count() == 1, (
+                "Fresh optional-PIN context did not show the no-PIN setup choice"
+            )
+            skip_button.click()
             dialog.wait_for(state="detached", timeout=15000)
             continue
         assert inputs.nth(0).get_attribute("pattern") == "[0-9]{4,12}", "PIN input must accept only 4–12 digits"
@@ -1055,6 +1059,16 @@ def run_optional_pin_e2e(browser, base_url: str) -> None:
     page = context.new_page()
     page_errors: list[str] = []
     page.on("pageerror", lambda error: page_errors.append(str(error)))
+    page.goto(base_url, wait_until="domcontentloaded", timeout=15000)
+    page.locator('form[action="/login"]').wait_for(state="visible", timeout=10000)
+    page.evaluate("""() => new Promise(resolve => {
+        const request = indexedDB.deleteDatabase('family-center-offline-secure-v1');
+        let settled = false;
+        const finish = () => { if (!settled) { settled = true; resolve(); } };
+        request.onsuccess = finish;
+        request.onerror = finish;
+        request.onblocked = finish;
+    })""")
     login(page, base_url, skip_setup_pin=True)
     initial = page.evaluate("""async () => {
         const session = window.FamilyCenterSecureSession;
