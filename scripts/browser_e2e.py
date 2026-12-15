@@ -73,6 +73,14 @@ def login(page, base_url: str) -> None:
     assert page.locator("#nav-today").get_attribute("aria-current") == "page"
 
 
+def reveal_offline_data(page) -> None:
+    """Pass each distinct local-data gate without ambiguous text-based selectors."""
+    for selector in ("#offline-reveal-button", "#offline-access-confirm"):
+        button = page.locator(selector)
+        if button.count() and button.is_visible():
+            button.click()
+
+
 def assert_active_section(page, section_id: str) -> None:
     page.locator(f"#{section_id}.section.active").wait_for(state="visible", timeout=5000)
     assert page.locator(".section.active").count() == 1, (
@@ -530,12 +538,12 @@ def run_mobile(browser, base_url: str) -> None:
         db.close();
     }""")
     offline_page.goto(base_url + "/static/offline.html", wait_until="domcontentloaded")
-    offline_page.get_by_role("button", name="Показать сохранённые данные").click()
+    reveal_offline_data(offline_page)
     parallel_offline_page = context.new_page()
     parallel_offline_page.add_init_script("Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });")
     parallel_offline_page.goto(base_url + "/static/manifest.json", wait_until="domcontentloaded")
     parallel_offline_page.goto(base_url + "/static/offline.html", wait_until="domcontentloaded")
-    parallel_offline_page.get_by_role("button", name="Показать сохранённые данные").click()
+    reveal_offline_data(parallel_offline_page)
     parallel_offline_page.get_by_role("button", name="Показать сохранённые данные").click()
     parallel_offline_page.get_by_text("E2E offline task", exact=True).wait_for(state="visible", timeout=5000)
     offline_page.get_by_text("E2E offline task", exact=True).wait_for(state="visible", timeout=5000)
