@@ -121,7 +121,7 @@ def rotate_local_pin(page, old_pin: str, new_pin: str) -> None:
     fields.nth(1).fill(new_pin)
     next_dialog.locator('button[type="submit"]').click()
     page.wait_for_function(
-        "() => document.querySelector('#offline-sync-status')?.textContent.includes('PIN локального хранилища изменён')",
+        "() => document.querySelector('#offline-sync-status')?.textContent.includes('PIN-код обновлён')",
         timeout=10000,
     )
 
