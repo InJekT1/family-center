@@ -275,3 +275,21 @@ test('profile deletion does not remove encrypted data when legacy cleanup fails'
     assert.equal(adapter.stores.snapshots.size, 1);
     assert.equal(store.isUnlocked(), true);
 });
+
+test('cleanup retry rejects changed legacy content with unchanged row counts', async () => {
+    const legacy = {
+        snapshots: [{ key: '41:9', user_id: 41, family_id: 9, tasks: [{ title: 'Original' }] }],
+        queue: []
+    };
+    const adapter = memoryAdapter(legacy);
+    adapter.removeLegacyProfile = async () => { throw new Error('simulated cleanup interruption'); };
+    const store = createSecureOfflineStore({ adapter, crypto, identity });
+    await store.createProfile('482915', fast);
+    const first = await store.migrateLegacy();
+    assert.equal(first.legacyCleanupPending, true);
+    legacy.snapshots[0].tasks[0].title = 'Changed';
+    const retry = await store.migrateLegacy();
+    assert.equal(retry.legacyCleanupPending, true);
+    assert.equal(legacy.snapshots.length, 1);
+    assert.equal((await store.get('snapshots', '41:9')).tasks[0].title, 'Original');
+});
