@@ -261,6 +261,11 @@
                 announce('unlocked');
                 return true;
             } catch (error) {
+                if (error?.message === 'Разблокировка локальных данных отменена.' ||
+                    error?.message === 'Вернитесь в приложение, чтобы продолжить.') {
+                    if (store.isUnlocked()) store.lock();
+                    throw error;
+                }
                 lastError = error?.message || 'Не удалось разблокировать локальные данные.';
                 if (store.isUnlocked()) store.lock();
                 assertCurrentSession(store, identity, generation);
