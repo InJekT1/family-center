@@ -1499,9 +1499,17 @@ def home(
         models.DatedMealPlan.plan_date >= meal_today.strftime("%Y-%m-%d")
     ).order_by(models.DatedMealPlan.plan_date, models.DatedMealPlan.meal_type).all()
     dated_meal_plans = []
+    weekly_date_set = set(weekly_day_dates)
     for plan in dated_meal_rows:
         recipe = rec_map.get(plan.recipe_id) if plan.recipe_id else None
-        if recipe:
+        # В сводку и корзину текущей недели входят только блюда этой недели.
+        # Дальние планы остаются в календаре и списке дат, но не раздувают
+        # недельную закупку на месяцы вперёд.
+        try:
+            plan_day = datetime.strptime(plan.plan_date, "%Y-%m-%d").date()
+        except (TypeError, ValueError):
+            plan_day = None
+        if recipe and plan_day in weekly_date_set:
             add_recipe_ingredients(recipe)
         dated_meal_plans.append({
             "obj": plan,
