@@ -186,6 +186,53 @@ def run_desktop(browser, base_url: str) -> None:
     ) if message.type == "error" else None)
 
     login(page, base_url)
+
+    # Another tab may replace the shared session cookie while this page is still
+    # rendered for the original account. A foreign snapshot must never be adopted.
+    page.wait_for_function("() => document.body.dataset.userId && document.body.dataset.familyId")
+    original_identity = page.evaluate("""() => ({
+        user_id: Number(document.body.dataset.userId),
+        family_id: Number(document.body.dataset.familyId)
+    })""")
+    foreign_snapshot = {
+        "user_id": 999999, "family_id": 888888,
+        "generated_at": "2026-12-15T10:00:00",
+        "tasks": [{"id": 999999, "title": "FOREIGN ACCOUNT SECRET", "is_done": False}],
+        "calendar_reminders": [],
+    }
+    page.route("**/api/offline/tasks", lambda route: route.fulfill(
+        status=200, content_type="application/json", body=__import__("json").dumps(foreign_snapshot)
+    ))
+    page.reload(wait_until="domcontentloaded")
+    page.wait_for_function(
+        "() => document.querySelector('#offline-sync-status')?.textContent.includes('другого аккаунта')",
+        timeout=10000,
+    )
+    stored_identity = page.evaluate("""async () => {
+        const request = indexedDB.open('family-center-offline-v1', 1);
+        const db = await new Promise((resolve, reject) => {
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        const snapshots = await new Promise((resolve, reject) => {
+            const read = db.transaction('snapshots', 'readonly').objectStore('snapshots').getAll();
+            read.onsuccess = () => resolve(read.result || []);
+            read.onerror = () => reject(read.error);
+        });
+        return {
+            identity: JSON.parse(localStorage.getItem('fc_offline_identity') || 'null'),
+            foreignSnapshotSaved: snapshots.some(item => item.user_id === 999999 || item.family_id === 888888),
+        };
+    }""")
+    assert stored_identity["identity"] == original_identity, (
+        f"Foreign API response changed the page identity: {stored_identity!r}"
+    )
+    assert not stored_identity["foreignSnapshotSaved"], (
+        "A response belonging to another account was persisted in IndexedDB"
+    )
+    page.unroute("**/api/offline/tasks")
+    page.reload(wait_until="domcontentloaded")
+
     for button_id, section in (
         ("nav-today", "today"),
         ("nav-shopping", "shopping"),
