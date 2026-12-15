@@ -391,6 +391,7 @@ def run_mobile(browser, base_url: str) -> None:
             snapshot?.budget?.transactions?.some(item => item.pending && item.comment === 'E2E offline expense');
     }""", timeout=5000)
     sync_calls = {"tasks": 0, "task_state": 0, "budget": 0, "budget_transaction": 0}
+    reject_identity_sync = {"enabled": False}
 
     def serve_offline_tasks(route):
         sync_calls["tasks"] += 1
@@ -419,8 +420,12 @@ def run_mobile(browser, base_url: str) -> None:
     def accept_task_sync(route):
         sync_calls["task_state"] += 1
         payload = route.request.post_data_json
-        assert payload["task_item_id"] == 7001 and payload["is_done"] is True
+        assert payload["task_item_id"] == 7001
         assert payload["expected_user_id"] == 1 and payload["expected_family_id"] == 1
+        if reject_identity_sync["enabled"]:
+            route.fulfill(status=409, json={"error": "identity_mismatch"})
+            return
+        assert payload["is_done"] is True
         route.fulfill(status=200, json={"status": "applied", "action_id": payload["action_id"]})
 
     def accept_budget_sync(route):
@@ -463,6 +468,34 @@ def run_mobile(browser, base_url: str) -> None:
         f"and refresh budget; got {sync_calls}; status={status_text!r}; queue={queue_state!r}"
     )
     assert queue_state == [], f"Successfully synced operations should be removed; got {queue_state!r}"
+
+    # A session change after the initial snapshot must leave the operation retryable,
+    # not mark it as a permanent data conflict.
+    reject_identity_sync["enabled"] = True
+    offline_checkbox.uncheck()
+    offline_page.wait_for_function("""() => {
+        const status = document.getElementById('offline-sync-status')?.textContent || '';
+        return status.includes('Аккаунт изменился во время синхронизации');
+    }""", timeout=8000)
+    retryable_queue = offline_page.evaluate("""async () => {
+        const db = await new Promise((resolve, reject) => {
+            const request = indexedDB.open('family-center-offline-v1', 1);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        const queue = await new Promise((resolve, reject) => {
+            const request = db.transaction('queue', 'readonly').objectStore('queue').getAll();
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        db.close();
+        return queue.map(item => ({ status: item.status || 'pending', user_id: item.user_id,
+                                    family_id: item.family_id, is_done: item.is_done }));
+    }""")
+    assert retryable_queue == [{"status": "pending", "user_id": 1, "family_id": 1, "is_done": False}], (
+        "Identity mismatch must preserve the operation as retryable, not block or delete it: "
+        f"{retryable_queue!r}"
+    )
     assert not offline_page_errors, "Offline/reconnect JavaScript errors: " + " | ".join(offline_page_errors)
 
     window_errors = page.evaluate("() => window.__browserWindowErrors || []")
