@@ -22,11 +22,13 @@ LOCAL_PIN = "BrowserTestVault!2026"
 
 
 def unlock_local_vault(page) -> None:
-    """Complete the first-time PIN setup or unlock prompt when it is present."""
+    """Complete first-time PIN setup or unlock when the session needs it."""
+    page.wait_for_function(
+        "() => !!document.querySelector('dialog[open]') || window.FamilyCenterSecureSession?.isUnlocked() === true",
+        timeout=15000,
+    )
     dialog = page.locator("dialog[open]")
-    try:
-        dialog.wait_for(state="visible", timeout=5000)
-    except PlaywrightTimeoutError:
+    if not dialog.is_visible():
         return
     inputs = dialog.locator("input")
     inputs.nth(0).fill(LOCAL_PIN)
