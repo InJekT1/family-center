@@ -5424,8 +5424,13 @@ def set_dated_mealplan(
     if not user:
         return RedirectResponse(url="/", status_code=303)
     try:
-        datetime.strptime(plan_date, "%Y-%m-%d")
+        parsed_plan_date = datetime.strptime(plan_date, "%Y-%m-%d").date()
     except (TypeError, ValueError):
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
+    today = realtime.now_msk().date()
+    current_week_start = today - timedelta(days=today.weekday())
+    max_plan_date = current_week_start + timedelta(days=370)
+    if parsed_plan_date > max_plan_date:
         return RedirectResponse(url="/?tab=shopping", status_code=303)
     if meal_type not in ("breakfast", "lunch", "dinner"):
         return RedirectResponse(url="/?tab=shopping", status_code=303)
