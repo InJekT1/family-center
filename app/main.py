@@ -3305,6 +3305,166 @@ def offline_shopping_snapshot(request: Request, db: Session = Depends(database.g
     }, headers=headers)
 
 
+@app.post("/api/offline/shopping/operation")
+async def apply_offline_shopping_operation(request: Request, db: Session = Depends(database.get_db)):
+    """Apply one offline shopping mutation with replay protection and optimistic state checks."""
+    headers = {"Cache-Control": "no-store, private", "Pragma": "no-cache"}
+    user = get_current_user(request, db)
+    if not user:
+        return JSONResponse({"error": "authentication_required"}, status_code=401, headers=headers)
+    if not user.family_id:
+        return JSONResponse({"error": "family_required"}, status_code=403, headers=headers)
+    if not user.show_shopping:
+        return JSONResponse({"error": "shopping_forbidden"}, status_code=403, headers=headers)
+    try:
+        payload = await request.json()
+    except Exception:
+        return JSONResponse({"error": "invalid_json"}, status_code=400, headers=headers)
+    if not isinstance(payload, dict):
+        return JSONResponse({"error": "invalid_payload"}, status_code=400, headers=headers)
+
+    operation_key = str(payload.get("operation_key") or "").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", operation_key):
+        return JSONResponse({"error": "invalid_operation_key"}, status_code=400, headers=headers)
+    if payload.get("expected_user_id") != user.id or payload.get("expected_family_id") != user.family_id:
+        return JSONResponse({"error": "identity_mismatch"}, status_code=409, headers=headers)
+
+    operation_type = str(payload.get("type") or "").strip()
+    if operation_type not in {"add", "update", "delete", "set_bought"}:
+        return JSONResponse({"error": "unsupported_shopping_operation"}, status_code=400, headers=headers)
+    canonical_payload = {key: value for key, value in payload.items() if key != "operation_key"}
+    payload_hash = hashlib.sha256(
+        json.dumps(canonical_payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    ).hexdigest()
+
+    previous = db.query(models.OfflineShoppingOperation).filter(
+        models.OfflineShoppingOperation.family_id == user.family_id,
+        models.OfflineShoppingOperation.operation_key == operation_key,
+    ).first()
+    if previous:
+        if previous.user_id != user.id or previous.payload_hash != payload_hash:
+            return JSONResponse({"error": "operation_key_conflict"}, status_code=409, headers=headers)
+        try:
+            result = json.loads(previous.result_json or "{}")
+        except Exception:
+            result = {}
+        return JSONResponse({"status": "already_applied", **result}, headers=headers)
+
+    if operation_type == "add":
+        name = " ".join(str(payload.get("name") or "").split())
+        store_name = " ".join(str(payload.get("store_name") or "Любой").split()) or "Любой"
+        weight = str(payload.get("weight") or "").strip()[:100]
+        product_url = safe_external_url(payload.get("product_url"))
+        try:
+            max_price = float(payload.get("max_price") or 0)
+        except (TypeError, ValueError):
+            max_price = float("nan")
+        if not name or len(name) > 200 or not math.isfinite(max_price) or not 0 <= max_price <= 10000000:
+            return JSONResponse({"error": "invalid_shopping_item"}, status_code=400, headers=headers)
+        store_name = _normalize_shopping_store(db, user.family_id, store_name)
+        _ensure_product_catalog_entry(db, user.family_id, name)
+        item = models.ShoppingItem(
+            family_id=user.family_id, name=name, store_name=store_name,
+            weight=weight, max_price=max_price, product_url=product_url,
+            is_base_basket=False, is_bought=False,
+        )
+        db.add(item)
+    else:
+        try:
+            item_id = int(payload.get("item_id"))
+        except (TypeError, ValueError):
+            return JSONResponse({"error": "invalid_item_id"}, status_code=400, headers=headers)
+        item = db.query(models.ShoppingItem).filter(
+            models.ShoppingItem.id == item_id,
+            models.ShoppingItem.family_id == user.family_id,
+        ).first()
+        if not item:
+            return JSONResponse({"error": "shopping_item_not_found"}, status_code=404, headers=headers)
+        base_state = payload.get("base_state")
+        if not isinstance(base_state, dict):
+            return JSONResponse({"error": "missing_base_state"}, status_code=400, headers=headers)
+        current_state = {
+            "name": item.name or "", "store_name": item.store_name or "Любой",
+            "weight": item.weight or "", "max_price": float(item.max_price or 0),
+            "product_url": safe_external_url(item.product_url),
+            "is_bought": bool(item.is_bought), "is_base_basket": bool(item.is_base_basket),
+            "actual_price": float(item.actual_price or 0), "last_price": float(item.last_price or 0),
+            "price_weight": item.price_weight or "",
+        }
+        if base_state != current_state:
+            return JSONResponse({
+                "error": "shopping_item_conflict", "item_id": item.id,
+                "current_state": current_state,
+            }, status_code=409, headers=headers)
+        if operation_type == "update":
+            changes = payload.get("changes")
+            if not isinstance(changes, dict):
+                return JSONResponse({"error": "invalid_changes"}, status_code=400, headers=headers)
+            name = " ".join(str(changes.get("name", item.name) or "").split())
+            try:
+                max_price = float(changes.get("max_price", item.max_price) or 0)
+                actual_price = float(changes.get("actual_price", item.actual_price) or 0)
+            except (TypeError, ValueError):
+                max_price = actual_price = float("nan")
+            if not name or len(name) > 200 or not math.isfinite(max_price) or not 0 <= max_price <= 10000000 or not math.isfinite(actual_price) or not 0 <= actual_price <= 10000000:
+                return JSONResponse({"error": "invalid_shopping_item"}, status_code=400, headers=headers)
+            item.name = name
+            _ensure_product_catalog_entry(db, user.family_id, name)
+            item.store_name = _normalize_shopping_store(db, user.family_id, changes.get("store_name", item.store_name))
+            item.weight = str(changes.get("weight", item.weight) or "").strip()[:100]
+            item.max_price = max_price
+            item.actual_price = actual_price
+            item.product_url = safe_external_url(changes.get("product_url", item.product_url))
+            if actual_price > 0:
+                item.last_price = actual_price
+                item.price_weight = item.weight or ""
+            elif not item.price_weight and item.last_price > 0:
+                item.price_weight = item.weight or "?"
+        elif operation_type == "delete":
+            db.delete(item)
+        elif operation_type == "set_bought":
+            desired = payload.get("is_bought")
+            if not isinstance(desired, bool):
+                return JSONResponse({"error": "invalid_bought_state"}, status_code=400, headers=headers)
+            if desired and item.is_base_basket:
+                return JSONResponse({"error": "base_basket_item_cannot_be_bought"}, status_code=409, headers=headers)
+            if desired and not item.is_bought:
+                item.is_bought = True
+                item.bought_at = realtime.now_msk()
+            elif not desired and item.is_bought:
+                item.is_bought = False
+                item.bought_at = None
+                item.actual_price = 0.0
+                # Preserve last_price and price_weight as historical reference data.
+
+    if operation_type == "add":
+        db.flush()
+    result = {"item_id": item.id if operation_type != "delete" else int(payload["item_id"])}
+    ledger = models.OfflineShoppingOperation(
+        family_id=user.family_id, user_id=user.id, operation_key=operation_key,
+        payload_hash=payload_hash, operation_type=operation_type,
+        result_json=json.dumps(result, ensure_ascii=False, separators=(",", ":")),
+        created_at=realtime.now_msk(),
+    )
+    db.add(ledger)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        previous = db.query(models.OfflineShoppingOperation).filter(
+            models.OfflineShoppingOperation.family_id == user.family_id,
+            models.OfflineShoppingOperation.operation_key == operation_key,
+        ).first()
+        if previous and previous.user_id == user.id and previous.payload_hash == payload_hash:
+            try:
+                replay_result = json.loads(previous.result_json or "{}")
+            except Exception:
+                replay_result = {}
+            return JSONResponse({"status": "already_applied", **replay_result}, headers=headers)
+        return JSONResponse({"error": "operation_key_conflict"}, status_code=409, headers=headers)
+    return JSONResponse({"status": "applied", **result}, headers=headers)
+
+
 @app.get("/api/offline/budget")
 def offline_budget_snapshot(request: Request, db: Session = Depends(database.get_db)):
     """Return the active-period budget visible to this member for offline viewing."""
