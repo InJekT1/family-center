@@ -155,7 +155,11 @@ def run_desktop(browser, base_url: str) -> None:
                 resources: performance.getEntriesByType('resource')
                     .filter(entry => /\.js(?:\?|$)/.test(entry.name))
                     .map(entry => ({name: entry.name, duration: Math.round(entry.duration), transferSize: entry.transferSize}))
-                    .slice(-30)
+                    .slice(-30),
+                htmlSourceContext: document.documentElement.outerHTML.split('\\n')
+                    .slice(950, 970).map((line, index) => ({line: 951 + index, text: line.slice(0, 500)})),
+                inlineScriptContext: (document.scripts[0]?.textContent || '').split('\\n')
+                    .slice(950, 970).map((line, index) => ({line: 951 + index, text: line.slice(0, 500)}))
             })""")
         except Exception as diagnostic_error:
             details = "diagnostic failed: " + str(diagnostic_error)
