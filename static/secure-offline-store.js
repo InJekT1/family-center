@@ -501,6 +501,7 @@
                     '__legacy_migration_manifest__', legacy
                 );
                 const meta = {
+                    ...currentMeta,
                     key, user_id: identity.user_id, family_id: identity.family_id,
                     schemaVersion: 1, migrationState: 'complete',
                     migratedAt: new Date().toISOString(), vault: vaultMetadata,
