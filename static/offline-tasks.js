@@ -113,14 +113,22 @@
             Number(identity.family_id) !== Number(expectedIdentity.family_id))) {
             throw new Error('Аккаунт изменился во время обновления. Повторите загрузку страницы.');
         }
-        await tx(SNAPSHOTS, 'readwrite', store => store.put({
-            key: snapshotKey(nextIdentity.user_id, nextIdentity.family_id),
-            user_id: nextIdentity.user_id, family_id: nextIdentity.family_id,
-            generated_at: snapshot.generated_at || existing?.generated_at || new Date().toISOString(),
-            tasks,
-            calendar_reminders: Array.isArray(snapshot.calendar_reminders) ? snapshot.calendar_reminders : [],
-            budget: existing?.budget || null
-        }));
+        await tx(SNAPSHOTS, 'readwrite', store => {
+            // Recheck inside the transaction callback, after openDb() has resolved.
+            if (expectedIdentity && (!identity ||
+                Number(identity.user_id) !== Number(expectedIdentity.user_id) ||
+                Number(identity.family_id) !== Number(expectedIdentity.family_id))) {
+                throw new Error('Аккаунт изменился перед сохранением. Снимок не записан.');
+            }
+            return store.put({
+                key: snapshotKey(nextIdentity.user_id, nextIdentity.family_id),
+                user_id: nextIdentity.user_id, family_id: nextIdentity.family_id,
+                generated_at: snapshot.generated_at || existing?.generated_at || new Date().toISOString(),
+                tasks,
+                calendar_reminders: Array.isArray(snapshot.calendar_reminders) ? snapshot.calendar_reminders : [],
+                budget: existing?.budget || null
+            });
+        });
         identity = nextIdentity;
         try { localStorage.setItem('fc_offline_identity', JSON.stringify(identity)); } catch (_) {}
     }
@@ -176,7 +184,14 @@
         }
         saved.budget = budget;
         saved.budget_saved_at = new Date().toISOString();
-        await tx(SNAPSHOTS, 'readwrite', store => store.put(saved));
+        await tx(SNAPSHOTS, 'readwrite', store => {
+            // The identity may change while tx() is waiting for IndexedDB to open.
+            if (!identity || Number(identity.user_id) !== Number(expectedIdentity.user_id) ||
+                Number(identity.family_id) !== Number(expectedIdentity.family_id)) {
+                throw new Error('Аккаунт изменился перед сохранением. Бюджет не записан.');
+            }
+            return store.put(saved);
+        });
         return budget;
     }
     async function currentBudgetSnapshot() {
