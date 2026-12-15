@@ -284,6 +284,41 @@ def run_mobile(browser, base_url: str) -> None:
     open_more_section(page, "Семейный бюджет", "budget")
     open_more_section(page, "Профиль, Семья и Архивы", "settings")
 
+    # The standalone offline shell has no authenticated-page data attributes.
+    # It must still initialize from the account-scoped IndexedDB snapshot.
+    offline_page = context.new_page()
+    offline_page_errors: list[str] = []
+    offline_page.on("pageerror", lambda error: offline_page_errors.append(str(error)))
+    offline_page.goto(base_url + "/static/offline.html", wait_until="domcontentloaded")
+    offline_page.evaluate("""async () => {
+        const db = await new Promise((resolve, reject) => {
+            const request = indexedDB.open('family-center-offline-v1', 1);
+            request.onupgradeneeded = () => {
+                const storeDb = request.result;
+                if (!storeDb.objectStoreNames.contains('snapshots')) storeDb.createObjectStore('snapshots', { keyPath: 'key' });
+                if (!storeDb.objectStoreNames.contains('queue')) storeDb.createObjectStore('queue', { keyPath: 'action_id' });
+            };
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        localStorage.setItem('fc_offline_identity', JSON.stringify({ user_id: 1, family_id: 1 }));
+        await new Promise((resolve, reject) => {
+            const transaction = db.transaction('snapshots', 'readwrite');
+            transaction.objectStore('snapshots').put({
+                key: '1:1', user_id: 1, family_id: 1,
+                generated_at: new Date().toISOString(),
+                calendar_reminders: [],
+                tasks: [{ id: 7001, title: 'E2E offline task', is_done: false, time_slot: '08:30', due_date: '' }]
+            });
+            transaction.oncomplete = resolve;
+            transaction.onerror = () => reject(transaction.error);
+        });
+        db.close();
+    }""")
+    offline_page.reload(wait_until="domcontentloaded")
+    offline_page.get_by_text("E2E offline task", exact=True).wait_for(state="visible", timeout=5000)
+    assert not offline_page_errors, "Offline shell JavaScript errors: " + " | ".join(offline_page_errors)
+
     window_errors = page.evaluate("() => window.__browserWindowErrors || []")
     syntax_errors = collect_script_syntax_errors(page)
     browser_errors = page_errors + console_errors + syntax_errors + [
