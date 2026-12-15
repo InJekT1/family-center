@@ -407,7 +407,7 @@ class InterfaceAssetTests(unittest.TestCase):
         today = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
         settings = (root / "templates" / "tab_settings.html").read_text(encoding="utf-8")
         modals = (root / "templates" / "modals.html").read_text(encoding="utf-8")
-        self.assertIn("Добро пожаловать в семейный помощник", today)
+        self.assertIn("Источник прогноза", today)
         self.assertIn('id="today-weather"', today)
         self.assertIn('fetch("/api/weather?timezone="', today)
         self.assertIn("Укажите город в настройках", today)
@@ -434,7 +434,7 @@ class InterfaceAssetTests(unittest.TestCase):
     def test_today_dashboard_uses_minimal_layout_and_clear_empty_states(self):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
-        self.assertIn("Добро пожаловать в семейный помощник", template)
+        self.assertIn('class="today-attribution"', template)
         self.assertIn("Привет, {{ user.display_name }}!", template)
         self.assertIn("today-weather", template)
         self.assertNotIn("Быстрые статусы семьи", template)
