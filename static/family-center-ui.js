@@ -46,6 +46,31 @@
     return true;
   }
   window.showTab = activateTab;
+  const shoppingViews = new Set(['list', 'history', 'mealplan', 'recipes']);
+  function switchShoppingView(viewName) {
+    const requested = String(viewName || 'list');
+    const targetView = shoppingViews.has(requested) ? requested : 'list';
+    const panel = document.querySelector('[data-shopping-view="' + targetView + '"]');
+    if (!panel) return false;
+    document.querySelectorAll('#shopping [data-shopping-view]').forEach(view => {
+      const active = view === panel;
+      view.hidden = !active;
+      view.classList.toggle('active', active);
+    });
+    document.querySelectorAll('#shopping [data-shopping-tab]').forEach(tab => {
+      const active = tab.dataset.shoppingTab === targetView;
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-selected', String(active));
+      tab.tabIndex = active ? 0 : -1;
+    });
+    window.activeShoppingView = targetView;
+    return true;
+  }
+  window.switchShoppingView = switchShoppingView;
+  document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('shopping')) switchShoppingView('list');
+  });
+
   const sectionMeta = {
     shopping: { icon: '🛒', eyebrow: 'ПЛАНИРОВАНИЕ', title: 'Покупки', description: 'Список продуктов, меню и расходы на покупки.' },
     budget: { icon: '💰', eyebrow: 'ФИНАНСЫ', title: 'Семейный бюджет', description: 'Доходы, расходы, обязательные платежи и накопления.' },
