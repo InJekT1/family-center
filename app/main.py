@@ -5370,6 +5370,70 @@ def move_mealplan_cell(
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
 
+@app.post("/mealplan/move_to_date")
+def move_mealplan_to_date(
+    request: Request,
+    source_day: int = Form(...),
+    source_meal: str = Form(...),
+    target_date: str = Form(...),
+    db: Session = Depends(database.get_db),
+):
+    user = get_current_user(request, db)
+    if not user or not user.show_recipes:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
+    if source_day not in range(7) or source_meal not in ("breakfast", "lunch", "dinner"):
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
+    try:
+        parsed_target = datetime.strptime(target_date, "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
+    today = realtime.now_msk().date()
+    current_week_start = today - timedelta(days=today.weekday())
+    max_plan_date = current_week_start + timedelta(days=370)
+    if parsed_target < current_week_start or parsed_target > max_plan_date:
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
+
+    source = db.query(models.WeeklyMealPlan).filter(
+        models.WeeklyMealPlan.family_id == user.family_id,
+        models.WeeklyMealPlan.day_index == source_day,
+        models.WeeklyMealPlan.meal_type == source_meal,
+    ).first()
+    if not source or not (source.recipe_id or (source.custom_title or "").strip()):
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
+
+    recipe = None
+    if source.recipe_id:
+        recipe = db.query(models.Recipe).filter(
+            models.Recipe.id == source.recipe_id,
+            models.Recipe.family_id == user.family_id,
+        ).first()
+        if not recipe or not can_user_see(recipe, user.id):
+            return RedirectResponse(url="/?tab=shopping", status_code=303)
+
+    occupied = db.query(models.DatedMealPlan).filter(
+        models.DatedMealPlan.family_id == user.family_id,
+        models.DatedMealPlan.plan_date == target_date,
+        models.DatedMealPlan.meal_type == source_meal,
+    ).first()
+    if occupied:
+        return RedirectResponse(url="/?tab=shopping&err=meal_slot_occupied", status_code=303)
+
+    db.add(models.DatedMealPlan(
+        family_id=user.family_id,
+        plan_date=target_date,
+        meal_type=source_meal,
+        recipe_id=recipe.id if recipe else None,
+        custom_title=source.custom_title,
+    ))
+    db.delete(source)
+    db.commit()
+    return_week = parsed_target - timedelta(days=parsed_target.weekday())
+    return RedirectResponse(
+        url=f"/?tab=shopping&meal_week={return_week.strftime('%Y-%m-%d')}#subtab-mealplan",
+        status_code=303,
+    )
+
+
 @app.post("/mealplan/clear")
 def clear_mealplan_cell(request: Request, day_index: int = Form(...), meal_type: str = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
