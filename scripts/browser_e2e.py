@@ -1016,7 +1016,7 @@ def run_offline_shopping_e2e(browser, base_url: str) -> None:
     assert page.get_by_text("Йогурт", exact=True).count() == 0, "Deleted shopping item reappeared after restart"
     assert page.locator("#offline-shopping-items article.offline-task").filter(
         has_text="Овсянка"
-    ).count() == 1, "Base basket item was duplicated after offline restart"
+    ).count() == 2, "The base-basket template and exactly one active copy must survive offline restart"
     assert len(secure_profile_read(page, identity, "queue")) == 6, (
         "Offline shopping queue must survive a full page restart"
     )
