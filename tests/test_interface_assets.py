@@ -28,7 +28,7 @@ class InterfaceAssetTests(unittest.TestCase):
         # to its original rendered identity. Never persist a mismatched snapshot.
         self.assertIn("const expectedIdentity = identity ? { ...identity } : null;", offline_bundle)
         self.assertIn("Number(snapshot.user_id) !== Number(expectedIdentity.user_id)", offline_bundle)
-        self.assertIn("Данные другого аккаунта не были показаны", offline_bundle)
+        self.assertIn("данные другого аккаунта не были показаны", offline_bundle)
         page_template = (root / "templates" / "index.html").read_text(encoding="utf-8")
         self.assertIn(f'src="{script_url}"', page_template)
         push_script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
@@ -267,7 +267,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("offline-budget-form", offline)
         self.assertIn("fc_offline_identity", client)
         self.assertIn("calendar_reminders", client)
-        self.assertIn("Reapply this account's pending task changes over the latest server snapshot", client)
+        self.assertIn("Keep every asynchronous read/write scoped to the identity that initiated this refresh", client)
         self.assertIn("item.status !== 'blocked'", client)
         self.assertIn("task.is_done = !!operation.is_done", client)
         self.assertIn("task.completed_at = operation.is_done ? operation.created_at : null", client)
