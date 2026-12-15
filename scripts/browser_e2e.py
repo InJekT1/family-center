@@ -1109,6 +1109,20 @@ def run_optional_pin_e2e(browser, base_url: str) -> None:
     enter_pin_on_keypad(dialog, "5678")
     enter_pin_on_keypad(dialog, "5678", confirmation=True)
     dialog.locator('button[type="submit"]').click()
+    page.evaluate("""() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+        document.dispatchEvent(new Event('visibilitychange'));
+    }""")
+    page.wait_for_timeout(150)
+    assert page.evaluate("() => window.FamilyCenterSecureSession.isUnlocked()"), (
+        "Backgrounding the app must not immediately lock an active PIN session"
+    )
+    page.evaluate("""() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+        document.dispatchEvent(new Event('visibilitychange'));
+    }""")
+    assert page.locator("dialog[open]").count() == 0, "Returning to the app must not prompt for PIN again"
+
     page.evaluate("() => window.FamilyCenterSecureSession.lock('e2e-cancel-pin')")
     page.evaluate("""() => {
         window.__cancelledPinAttempt = window.FamilyCenterSecureSession.ensureUnlocked().catch(() => null);
