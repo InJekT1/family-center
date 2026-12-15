@@ -8247,6 +8247,48 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(item.last_price, 629.90)
             self.assertEqual(item.price_weight, "500 мл")
 
+    def test_shopping_rename_preserves_last_price_basis_and_updates_catalog(self):
+        with self.TestSessionLocal() as db:
+            item = models.ShoppingItem(
+                family_id=self.family_a_id, name="Старое молоко",
+                weight="2 л", max_price=130, actual_price=0,
+                last_price=120, price_weight="1 л",
+                product_url="https://shop.example/old",
+            )
+            db.add(item)
+            db.commit()
+            item_id = item.id
+
+        response = self.client.post(
+            f"/shopping/update/{item_id}",
+            data={
+                "name": "  Новое   молоко ",
+                "store_name": "Любой",
+                "weight": "3 л",
+                "max_price": "150",
+                "actual_price": "0",
+                "product_url": "https://shop.example/new",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            item = db.query(models.ShoppingItem).filter_by(id=item_id).one()
+            self.assertEqual(item.name, "Новое молоко")
+            self.assertEqual(item.weight, "3 л")
+            self.assertEqual(item.max_price, 150)
+            self.assertEqual(item.actual_price, 0)
+            self.assertEqual(item.last_price, 120)
+            self.assertEqual(item.price_weight, "1 л")
+            self.assertEqual(item.product_url, "https://shop.example/new")
+            catalog_names = {
+                " ".join((entry.name or "").split()).casefold()
+                for entry in db.query(models.ProductCatalog).filter_by(
+                    family_id=self.family_a_id,
+                ).all()
+            }
+            self.assertIn("новое молоко", catalog_names)
+
     def test_shopping_add_rejects_negative_price_limit_without_creating_catalog_entry(self):
         response = self.client.post(
             "/shopping/add",
