@@ -356,14 +356,23 @@
                     // encrypted records with a stale plaintext copy left by failed cleanup.
                     const leftover = await adapter.readLegacyProfile(identity);
                     const counts = currentMeta.counts || { snapshots: 0, queue: 0 };
-                    const matchesCommittedMigration =
-                        leftover.snapshots.length === Number(counts.snapshots || 0) &&
-                        leftover.queue.length === Number(counts.queue || 0);
-                    if (matchesCommittedMigration &&
-                        (leftover.snapshots.length || leftover.queue.length)) {
-                        // The legacy DB was upgraded to v2 before migration, fencing old
-                        // v1 tabs. Equal per-store counts therefore identify the exact
-                        // untouched legacy batch from the committed migration.
+                    if (!leftover.snapshots.length && !leftover.queue.length) {
+                        return { migrated: false, legacyCleanupPending: false, counts };
+                    }
+                    let matchesCommittedMigration = false;
+                    if (currentMeta.legacyManifest) {
+                        const original = await crypto.decryptRecord(
+                            unlockedKey, vaultMetadata, 'snapshots',
+                            '__legacy_migration_manifest__', currentMeta.legacyManifest
+                        );
+                        matchesCommittedMigration =
+                            JSON.stringify(leftover) === JSON.stringify(original) &&
+                            leftover.snapshots.length === Number(counts.snapshots || 0) &&
+                            leftover.queue.length === Number(counts.queue || 0);
+                    }
+                    if (matchesCommittedMigration) {
+                        // Exact encrypted manifest comparison ensures we delete only the
+                        // plaintext batch that was actually committed, not newer same-count rows.
                         try {
                             await adapter.removeLegacyProfile(identity);
                             return { migrated: false, legacyCleanupPending: false, counts };
@@ -371,8 +380,7 @@
                             return { migrated: false, legacyCleanupPending: true, counts };
                         }
                     }
-                    const pending = leftover.snapshots.length > 0 || leftover.queue.length > 0;
-                    return { migrated: false, legacyCleanupPending: pending, counts };
+                    return { migrated: false, legacyCleanupPending: true, counts };
                 }
                 const legacy = await adapter.readLegacyProfile(identity);
                 const encryptedSnapshots = [];
@@ -389,10 +397,18 @@
                     if (JSON.stringify(verified) !== JSON.stringify(row)) throw new Error('Queue migration verification failed.');
                     encryptedQueue.push(encrypted);
                 }
+                // Keep an encrypted manifest of the exact source batch. It allows a
+                // later cleanup retry to distinguish stale migrated rows from newer plaintext
+                // rows without storing a plaintext hash or trusting counts alone.
+                const legacyManifest = await crypto.encryptRecord(
+                    unlockedKey, vaultMetadata, 'snapshots',
+                    '__legacy_migration_manifest__', legacy
+                );
                 const meta = {
                     key, user_id: identity.user_id, family_id: identity.family_id,
                     schemaVersion: 1, migrationState: 'complete',
                     migratedAt: new Date().toISOString(), vault: vaultMetadata,
+                    legacyManifest,
                     counts: { snapshots: encryptedSnapshots.length, queue: encryptedQueue.length }
                 };
                 // The encrypted copies and completion marker are committed atomically.
