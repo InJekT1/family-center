@@ -3015,7 +3015,7 @@ async def apply_offline_budget_transaction(request: Request, db: Session = Depen
     is_personal = payload.get("is_personal", False)
     if (t_type not in ("income", "expense") or not category or len(category) > 120
             or len(comment) > 500 or isinstance(amount, bool)
-            or not isinstance(amount, (int, float)) or not math.isfinite(amount) or amount <= 0
+            or not isinstance(amount, (int, float)) or not math.isfinite(amount) or amount < 0.01
             or not isinstance(is_personal, bool)):
         return JSONResponse({"error": "invalid_payload"}, status_code=400, headers=headers)
 
