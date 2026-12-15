@@ -125,6 +125,21 @@
             openSheet('sheet-buy-confirm');
         }
 
+        function updateRecipeStepProgress() {
+            const steps = Array.from(document.querySelectorAll('#rr-steps .fc-recipe-step'));
+            const done = steps.filter(step => step.getAttribute('aria-pressed') === 'true').length;
+            const progress = document.getElementById('rr-progress');
+            if (progress) progress.textContent = done + ' из ' + steps.length + ' шагов;
+        }
+
+        function resetRecipeSteps() {
+            document.querySelectorAll('#rr-steps .fc-recipe-step').forEach(step => {
+                step.setAttribute('aria-pressed', 'false');
+                step.classList.remove('is-done');
+            });
+            updateRecipeStepProgress();
+        }
+
         function openRecipeReadModal(id) {
             const r = allRecipes[id];
             if (!r) return;
@@ -132,21 +147,31 @@
             document.getElementById('rr-ing').innerText = r.ingredients;
             const stepsBox = document.getElementById('rr-steps');
             stepsBox.innerHTML = '';
-            const lines = (r.instructions || 'Нет описания шагов').split(/\n+/).map(s => s.trim()).filter(Boolean);
-            lines.forEach((step, idx) => {
-                const div = document.createElement('div');
-                div.style.cssText = 'padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 12px; cursor: pointer; font-size: 14px; line-height: 1.4;';
-                const stepLabel = document.createElement('b');
-                stepLabel.textContent = `Шаг ${idx + 1}. `;
-                div.append(stepLabel, document.createTextNode(step));
-                div.onclick = () => {
-                    const done = div.style.opacity === '0.45';
-                    div.style.opacity = done ? '1' : '0.45';
-                    div.style.textDecoration = done ? 'none' : 'line-through';
-                    div.style.background = done ? '#fff' : '#f0fdf4';
-                };
-                stepsBox.appendChild(div);
-            });
+            const lines = (r.instructions || '').split(/\n+/).map(s => s.trim()).filter(Boolean);
+            if (!lines.length) {
+                const empty = document.createElement('p');
+                empty.className = 'fc-recipe-no-steps';
+                empty.textContent = 'Шаги приготовления пока не добавлены. Их можно указать при редактировании рецепта.';
+                stepsBox.appendChild(empty);
+            } else {
+                lines.forEach((step, idx) => {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'fc-recipe-step';
+                    button.setAttribute('aria-pressed', 'false');
+                    const label = document.createElement('b');
+                    label.textContent = 'Шаг ' + (idx + 1) + '. ';
+                    button.append(label, document.createTextNode(step));
+                    button.addEventListener('click', () => {
+                        const done = button.getAttribute('aria-pressed') !== 'true';
+                        button.setAttribute('aria-pressed', String(done));
+                        button.classList.toggle('is-done', done);
+                        updateRecipeStepProgress();
+                    });
+                    stepsBox.appendChild(button);
+                });
+            }
+            updateRecipeStepProgress();
             openSheet('sheet-recipe-read');
         }
 
