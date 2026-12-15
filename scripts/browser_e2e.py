@@ -64,7 +64,7 @@ db.close()
 
 
 def login(page, base_url: str) -> None:
-    page.goto(base_url, wait_until="networkidle")
+    page.goto(base_url, wait_until="domcontentloaded", timeout=15000)
     assert page.locator('form[action="/login"]').is_visible(), "Login form did not render"
     page.locator('form[action="/login"] input[name="username"]').fill(USERNAME)
     page.locator('form[action="/login"] input[name="password"]').fill(PASSWORD)
@@ -131,7 +131,7 @@ def run_desktop(browser, base_url: str) -> None:
         open_more_section(page, label, section)
 
     # A deep link and browser history must restore the correct section.
-    page.goto(base_url + "/?tab=health", wait_until="networkidle")
+    page.goto(base_url + "/?tab=health", wait_until="domcontentloaded")
     assert_active_section(page, "health")
     page.locator("#nav-tasks").click()
     assert_active_section(page, "tasks")
