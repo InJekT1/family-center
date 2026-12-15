@@ -24,6 +24,27 @@ class FamilyConnectionManagerTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(manager.active_connections[17], [(43, second)])
 
+    async def test_disconnect_user_closes_all_family_sockets_and_preserves_other_members(self):
+        manager = FamilyConnectionManager()
+        moved_user_old_family = AsyncMock()
+        moved_user_another_tab = AsyncMock()
+        other_member = AsyncMock()
+        manager.active_connections = {
+            17: [(42, moved_user_old_family), (43, other_member)],
+            18: [(42, moved_user_another_tab)],
+        }
+
+        await manager.disconnect_user(42)
+
+        self.assertEqual(manager.active_connections, {17: [(43, other_member)]})
+        moved_user_old_family.close.assert_awaited_once_with(
+            code=1008, reason="Family membership changed",
+        )
+        moved_user_another_tab.close.assert_awaited_once_with(
+            code=1008, reason="Family membership changed",
+        )
+        other_member.close.assert_not_awaited()
+
     async def test_broadcast_is_limited_to_explicit_recipient_ids(self):
         manager = FamilyConnectionManager()
         first = AsyncMock()
