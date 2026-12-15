@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'family-center-shell-v22';
+const CACHE_VERSION = 'family-center-shell-v23';
 const REQUIRED_OFFLINE_ASSETS = [
     '/static/family-center-inline.css?v=4',
     '/static/family-center-ui.css?v=6',
@@ -49,6 +49,19 @@ self.addEventListener('fetch', (event) => {
     if (url.pathname.startsWith('/static/')) {
         event.respondWith((async () => {
             const cache = await caches.open(CACHE_VERSION);
+            // The offline document is the security/access gate for locally cached family data.
+            // Refresh it from the network whenever possible so a newly added gate is not hidden
+            // behind an older cached shell; retain the last good copy for genuine offline launches.
+            if (url.pathname === '/static/offline.html') {
+                try {
+                    const response = await fetch(request);
+                    if (response && response.ok) await cache.put(request, response.clone());
+                    if (response) return response;
+                } catch (_) { /* Fall back to the last successfully cached offline shell. */ }
+                return await cache.match(request) || new Response('Офлайн-страница недоступна.', {
+                    status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+                });
+            }
             const cached = await cache.match(request);
             const network = fetch(request).then(response => { if (response && response.ok) cache.put(request, response.clone()); return response; }).catch(() => null);
             return cached || await network || new Response('Ресурс недоступен без интернета.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
