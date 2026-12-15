@@ -65,7 +65,9 @@ test('changing PIN re-wraps the same data key and invalidates the old PIN', asyn
 });
 
 test('weak PINs and unsupported KDF work factors are rejected', async () => {
-    await assert.rejects(() => vault.createVault('123', context, fast), /at least 6/);
+    await assert.rejects(() => vault.createVault('123', context, fast), /at least 4/);
+    const fourDigit = await vault.createVault('1234', context, fast);
+    assert.equal(typeof fourDigit.metadata.keyId, 'string');
     await assert.rejects(() => vault.createVault('123456', context, { iterations: 999 }), /work factor/);
 });
 
