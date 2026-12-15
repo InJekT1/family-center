@@ -986,9 +986,9 @@ def run_mealplan_e2e(browser, base_url: str) -> None:
         })""")
         raise AssertionError(f"Meal editor did not open: {state}; browser errors: {page_errors}") from error
     page.locator("#mc-custom").fill("Тестовый семейный завтрак")
-    page.locator("#sheet-meal-cell form button[type='submit']").first.click()
-    page.wait_for_load_state("domcontentloaded")
-    
+    with page.expect_navigation(wait_until="domcontentloaded"):
+        page.locator("#sheet-meal-cell form button[type='submit']").first.click()
+
     open_weekly_menu()
     monday = open_day(0)
     assert "Тестовый семейный завтрак" in monday.locator(".fc-meal-slot").nth(0).inner_text()
@@ -1003,8 +1003,8 @@ def run_mealplan_e2e(browser, base_url: str) -> None:
         return date.toISOString().slice(0, 10);
     }""")
     page.locator("#md-target-date").fill(target_date)
-    page.locator("#mealplan-move-date-form button[type='submit']").click()
-    page.wait_for_load_state("domcontentloaded")
+    with page.expect_navigation(wait_until="domcontentloaded"):
+        page.locator("#mealplan-move-date-form button[type='submit']").click()
 
     open_weekly_menu()
     saturday = open_day(5)
