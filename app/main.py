@@ -295,7 +295,7 @@ async def enforce_module_permissions(request: Request, call_next):
             with database.SessionLocal() as permission_db:
                 actor = permission_db.query(models.User).filter(models.User.id == user_id).first()
                 if not actor or not getattr(actor, required, False):
-                    return RedirectResponse(url="/?tab=settings&err=Доступ%20к%20разделу%20ограничен", status_code=303)
+                    return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     return await call_next(request)
 
 
