@@ -561,6 +561,7 @@ def run_mobile(browser, base_url: str) -> None:
     ) if message.type == "error" else None)
 
     login(page, base_url)
+    assert_shopping_subviews(page)
     nav = page.locator(".bottom-nav")
     assert nav.is_visible(), "Bottom navigation is not visible on mobile"
     nav_box = nav.bounding_box()
