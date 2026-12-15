@@ -782,8 +782,34 @@ def ensure_default_chat_rooms(family_id: int, user_id: int, db: Session):
 
     db.commit()
 
+def _is_same_origin_websocket(origin: str | None, host: str | None) -> bool:
+    """Reject browser WebSocket handshakes initiated by another origin."""
+    if not origin or not host:
+        return False
+    try:
+        parsed = urlsplit(origin)
+    except ValueError:
+        return False
+    return (
+        parsed.scheme.lower() in ("http", "https")
+        and bool(parsed.netloc)
+        and parsed.path in ("", "/")
+        and not parsed.query
+        and not parsed.fragment
+        and parsed.username is None
+        and parsed.password is None
+        and parsed.netloc.casefold() == host.casefold()
+    )
+
+
 @app.websocket("/ws/{family_id}/{user_id}")
 async def websocket_endpoint(websocket: WebSocket, family_id: int, user_id: int):
+    if not _is_same_origin_websocket(
+        websocket.headers.get("origin"),
+        websocket.headers.get("host"),
+    ):
+        await websocket.close(code=1008)
+        return
     authenticated_id = read_session_cookie(websocket.cookies.get("user_id"))
     if authenticated_id is None or authenticated_id != user_id:
         await websocket.close(code=1008)
