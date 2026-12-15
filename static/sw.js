@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'family-center-shell-v14';
+const CACHE_VERSION = 'family-center-shell-v15';
 const SHELL_ASSETS = [
     '/static/family-center-inline.css?v=4',
     '/static/family-center-ui.css?v=6',
@@ -8,7 +8,7 @@ const SHELL_ASSETS = [
     '/static/icon-512.png',
     '/static/apple-touch-icon.png',
     '/static/offline.html',
-    '/static/offline-tasks.js?v=11'
+    '/static/offline-tasks.js?v=12'
 ];
 
 self.addEventListener('install', (event) => {
