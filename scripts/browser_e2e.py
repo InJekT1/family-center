@@ -425,6 +425,35 @@ def run_mobile(browser, base_url: str) -> None:
             snapshot?.budget?.totals?.expense === 125.5 &&
             snapshot?.budget?.transactions?.some(item => item.pending && item.comment === 'E2E offline expense');
     }""", timeout=5000)
+    # Simulate closing every app window and reopening the PWA with the same origin storage.
+    offline_page.close()
+    parallel_offline_page.close()
+    offline_page = context.new_page()
+    offline_page.add_init_script("Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });")
+    offline_page.goto(base_url + "/static/offline.html", wait_until="domcontentloaded")
+    offline_page.get_by_text("E2E offline task", exact=True).wait_for(state="visible", timeout=5000)
+    assert offline_page.locator("#offline-task-list input[type=checkbox]").is_checked(), (
+        "Offline task state must survive closing and reopening the app window"
+    )
+    offline_page.locator("#offline-budget-cache-view").wait_for(state="visible", timeout=5000)
+    persisted_queue = offline_page.evaluate("""async () => {
+        const db = await new Promise((resolve, reject) => {
+            const request = indexedDB.open('family-center-offline-v1', 1);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        const queue = await new Promise((resolve, reject) => {
+            const request = db.transaction('queue', 'readonly').objectStore('queue').getAll();
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        db.close();
+        return queue.map(item => ({ kind: item.kind || 'task', user_id: item.user_id, family_id: item.family_id }));
+    }""")
+    assert len(persisted_queue) == 4 and all(
+        item["user_id"] == 1 and item["family_id"] == 1 for item in persisted_queue
+    ), f"Offline queue must survive an app restart without leaking another account: {persisted_queue!r}"
+
     sync_calls = {"tasks": 0, "task_state": 0, "budget": 0, "budget_transaction": 0}
     reject_identity_sync = {"enabled": False}
     task_sync_order = []
