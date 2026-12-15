@@ -325,7 +325,9 @@
             // Revalidate the active server session before sending queued work.
             // Another account may have signed in from a different tab on this device.
             await refreshSnapshot();
-            const operations = await pendingOperations();
+            const operations = (await pendingOperations()).sort((left, right) =>
+                String(left.created_at || '').localeCompare(String(right.created_at || '')) ||
+                String(left.action_id || '').localeCompare(String(right.action_id || '')));
             for (const operation of operations) {
                 if (!identity || operation.user_id !== identity.user_id || operation.family_id !== identity.family_id) continue;
                 if (operation.status === 'blocked') continue;
