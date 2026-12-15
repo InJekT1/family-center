@@ -767,7 +767,7 @@ class InterfaceAssetTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         source = (root / "static" / "offline-tasks.js").read_text(encoding="utf-8")
         start = source.index("async function refreshBudgetSnapshot()")
-        end = source.index("\\n    async function currentBudgetSnapshot()", start)
+        end = source.index("\n    async function currentBudgetSnapshot()", start)
         handler = source[start:end]
 
         self.assertIn("const expectedIdentity = identity ? { ...identity } : null", handler)
