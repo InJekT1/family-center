@@ -7,7 +7,7 @@
     'use strict';
 
     const CHANNEL_NAME = 'family-center-local-security-v1';
-    const IDLE_TIMEOUT_MS = 15 * 60 * 1000;
+    const IDLE_TIMEOUT_MS = 60 * 60 * 1000;
     let lastActivityAt = Date.now();
     let activeStore = null;
     let activeIdentity = null;
@@ -18,6 +18,7 @@
     let unlockAttempt = null;
     let initializeAttempt = null;
     let activePinDialog = null;
+    let unlockPromptDismissed = false;
 
     function assertCurrentSession(store, identity, generation) {
         if (generation !== sessionGeneration || store !== activeStore ||
@@ -307,8 +308,12 @@
                 announce('unlocked');
                 return true;
             } catch (error) {
-                if (error?.message === 'Разблокировка локальных данных отменена.' ||
-                    error?.message === 'Вернитесь в приложение, чтобы продолжить.') {
+                if (error?.message === 'Разблокировка локальных данных отменена.') {
+                    unlockPromptDismissed = true;
+                    if (store.isUnlocked()) store.lock();
+                    throw error;
+                }
+                if (error?.message === 'Вернитесь в приложение, чтобы продолжить.') {
                     if (store.isUnlocked()) store.lock();
                     throw error;
                 }
@@ -325,6 +330,9 @@
 
     function promptUnlock() {
         if (!activeStore) return Promise.reject(new Error('Защищённое хранилище не инициализировано.'));
+        if (unlockPromptDismissed) {
+            return Promise.reject(new Error('Запрос PIN отложен. Нажмите на действие, которому нужен доступ к локальным данным, чтобы повторить.'));
+        }
         // The repository becomes cryptographically unlocked before migration finishes.
         // Wait for the whole session operation, not just the presence of its key.
         if (unlockAttempt && unlockAttempt.generation === sessionGeneration) {
@@ -517,7 +525,9 @@
             });
         }
         const activity = () => {
-            if (activeStore?.isUnlocked() && !document.hidden) startIdleTimer();
+            if (document.hidden) return;
+            unlockPromptDismissed = false;
+            if (activeStore?.isUnlocked()) startIdleTimer();
         };
         ['pointerdown', 'keydown', 'touchstart'].forEach(name => {
             document.addEventListener(name, activity, { passive: true });
