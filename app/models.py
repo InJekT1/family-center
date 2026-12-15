@@ -371,6 +371,7 @@ class DoctorAppointment(Base):
     id = Column(Integer, primary_key=True, index=True)
     family_id = Column(Integer, ForeignKey("families.id"))
     created_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    patient_user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
     patient_name = Column(String)
     specialty = Column(String)
     clinic_place = Column(String, default="")
