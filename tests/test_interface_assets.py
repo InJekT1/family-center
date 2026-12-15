@@ -28,7 +28,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('id="offline-change-pin" hidden', offline_html)
         session_script = (root / "static" / "secure-offline-session.js").read_text(encoding="utf-8")
         self.assertIn("async function changePin()", session_script)
-        self.assertIn("activeStore.changePin(oldPin, newPin)", session_script)
+        self.assertIn("await store.changePin(oldPin, newPin)", session_script)
         self.assertIn("changePinButton.hidden = true", session_script)
         self.assertIn("let unlockAttempt = null", session_script)
         self.assertIn("let initializeAttempt = null", session_script)
