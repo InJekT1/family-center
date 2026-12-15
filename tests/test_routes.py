@@ -8121,6 +8121,76 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("Операции покупок", response.text)
 
+
+    def test_purchase_saves_last_price_and_restore_keeps_price_history(self):
+        with self.TestSessionLocal() as db:
+            item = models.ShoppingItem(
+                family_id=self.family_a_id,
+                name="Оливковое масло",
+                weight="500 мл",
+                max_price=700,
+                is_base_basket=False,
+                is_bought=False,
+                actual_price=0,
+                last_price=0,
+            )
+            db.add(item)
+            db.commit()
+            item_id = item.id
+
+        bought = self.client.post(
+            f"/shopping/toggle/{item_id}",
+            data={"actual_spent": "629.90"},
+            follow_redirects=False,
+        )
+        self.assertEqual(bought.status_code, 303)
+        with self.TestSessionLocal() as db:
+            item = db.query(models.ShoppingItem).filter_by(id=item_id).one()
+            self.assertTrue(item.is_bought)
+            self.assertEqual(item.actual_price, 629.90)
+            self.assertEqual(item.last_price, 629.90)
+            self.assertEqual(item.price_weight, "500 мл")
+
+        restored = self.client.post(
+            f"/shopping/restore/{item_id}",
+            follow_redirects=False,
+        )
+        self.assertEqual(restored.status_code, 303)
+        with self.TestSessionLocal() as db:
+            item = db.query(models.ShoppingItem).filter_by(id=item_id).one()
+            self.assertFalse(item.is_bought)
+            self.assertEqual(item.actual_price, 0)
+            self.assertEqual(item.last_price, 629.90)
+            self.assertEqual(item.price_weight, "500 мл")
+
+    def test_shopping_add_rejects_negative_price_limit_without_creating_catalog_entry(self):
+        response = self.client.post(
+            "/shopping/add",
+            data={
+                "name": "INVALID_PRICE_LIMIT_MARKER",
+                "store_name": "Любой",
+                "weight": "1 шт.",
+                "max_price": "-1",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.ShoppingItem).filter_by(
+                    family_id=self.family_a_id,
+                    name="INVALID_PRICE_LIMIT_MARKER",
+                ).count(),
+                0,
+            )
+            self.assertEqual(
+                db.query(models.ProductCatalog).filter_by(
+                    family_id=self.family_a_id,
+                    name="INVALID_PRICE_LIMIT_MARKER",
+                ).count(),
+                0,
+            )
+
 class FrontendContractTests(unittest.TestCase):
     def test_chat_template_handlers_are_defined(self):
         templates_dir = Path("templates")
