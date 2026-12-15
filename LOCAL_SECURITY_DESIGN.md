@@ -115,20 +115,46 @@ PWA не может гарантированно обеспечить одина
 - До прохождения полного набора проверок офлайн-режим не рекламируется как безопасный для общего устройства.
 
 
-## Дополнение: зашифрованный repository (подготовительный этап)
+## Дополнение: интеграция зашифрованного офлайн-хранилища
 
-Добавлен static/secure-offline-store.js. Он пока **не подключён** к существующему offline-tasks.js и не заменяет legacy-хранилище автоматически.
+Текущий кодовый этап подключил новый repository к действующему офлайн-пути. Это уже не только отдельный криптомодуль, но browser-side интеграция, которую ещё необходимо подтвердить полным CI и реальным браузерным прогоном.
 
-Реализовано:
-- отдельная база family-center-offline-secure-v1 со stores meta, snapshots, queue;
-- профильный vault с привязкой к user_id и family_id;
-- единый API для создания профиля, разблокировки, блокировки, смены PIN и CRUD;
-- шифрование каждой snapshot/queue записи до записи в IndexedDB;
-- в открытом виде остаются только primary key, user ID и family ID для маршрутизации профиля; содержимое записи, суммы, комментарии, task titles, retry/conflict metadata находятся в ciphertext;
-- миграция legacy-профиля: сначала шифрование и проверка расшифровки каждой записи, затем атомарная транзакция записи encrypted records + marker migrationState=complete, и только после commit удаление plaintext-записей выбранного профиля;
-- если commit не состоялся, legacy остаётся нетронутым; если очистка legacy не удалась после commit, метод сообщает legacyCleanupPending;
-- записи очереди сохраняют исходные action_id, operation_key, статус, попытки, ошибки, конфликтные сведения и payload как логическое содержимое зашифрованного объекта.
+### Реализовано в ветке
 
-Добавлены тесты tests/test_secure_offline_store.js: запрет чтения в locked-состоянии, отсутствие открытого текста в encrypted stores, round-trip очереди, миграция выбранного профиля без удаления данных другого профиля, сохранение legacy при ошибке commit, повторная блокировка после неверного PIN и восстановление после ошибки очистки legacy.
+- `static/local-security.js`: WebCrypto AES-256-GCM, случайный IV на каждую запись, PBKDF2-HMAC-SHA-256 (по умолчанию 600 000 итераций), обёртывание случайного DEK, AAD с привязкой к профилю/store/primary key, non-extractable CryptoKey.
+- `static/secure-offline-store.js`: отдельная IndexedDB `family-center-offline-secure-v1`; encrypted CRUD для `snapshots` и `queue`; атомарные batch put/delete; удаление профиля; миграция выбранного legacy-профиля.
+- `static/secure-offline-bridge.js`: совместимый с прежним callback API мост. Все чтения проходят через расшифрование после unlock; изменения накапливаются в памяти, шифруются и записываются batch-транзакцией. Смешанные put/delete в одном callback отклоняются.
+- `static/secure-offline-session.js`: PIN setup/unlock UI, блокировка после 5 минут бездействия, блокировка при `visibilitychange` hidden и `pagehide`, очистка локального офлайн-экрана, координация блокировки через BroadcastChannel и storage-event fallback. PIN и CryptoKey между вкладками не передаются.
+- `static/offline-tasks.js`: операции snapshots и queue переведены с прямого доступа к legacy DB на encrypted bridge. Прямой IndexedDB доступ здесь оставлен только для отдельной lease-базы синхронизации, не содержащей приватные payload.
+- `templates/index.html`, `static/offline.html`, `static/sw.js`: загружены и включены в offline shell новые security modules. Service Worker по-прежнему не кэширует API или приватные страницы.
+- Legacy DB открывается с версией 2 перед миграцией: это вызывает versionchange у старых вкладок, а прежний код закрывает соединение. Новые старые-кодовые вкладки больше не смогут открыть DB версии 1 и продолжить запись plaintext.
 
-**Текущий статус:** repository и его migration API прошли отдельный Node.js CI. Они ещё не интегрированы в production-путь. Пока offline-tasks.js продолжает читать/писать старую базу family-center-offline-v1; поэтому шифрование реальных офлайн-данных и PIN-защита интерфейса ещё не включены. Следующий этап — адаптация всех прямых обращений к tx() через repository с регрессией очереди и двух вкладок, затем PIN UI/lock lifecycle. Не удалять legacy DB до успешной интеграционной проверки.
+### Миграция и сохранность очереди
+
+1. Сначала открывается legacy DB v2, чтобы fenced-ить старые вкладки.
+2. Записи только выбранного user/family профиля шифруются, затем каждая копия проверяется расшифрованием.
+3. Encrypted records и маркер завершения миграции сохраняются одной IndexedDB-транзакцией.
+4. Только после commit удаляются legacy-записи этого профиля.
+5. Если очистка не удалась, старые записи остаются. Повторная попытка разрешена только при совпадении числа legacy snapshots/queue с зафиксированными при миграции counts; stale plaintext не перезаписывает новые encrypted records.
+6. При обычном logout локальная очистка сначала удаляет legacy plaintext выбранного профиля, затем его encrypted records и vault metadata. Если очистка legacy не удалась, выход блокируется, чтобы не оставить бесконтрольную plaintext-копию.
+
+Внутри зашифрованной очереди сохраняются исходные `action_id`, `operation_key`, порядок, статус, retry/attempt поля, конфликтные сведения, error metadata и payload. Семантика повторной отправки и серверной идемпотентности не менялась.
+
+### Проверки, добавленные в CI
+
+- WebCrypto round-trip, IV uniqueness, wrong PIN, cross-profile AAD, tampering, PIN rotation.
+- Encrypted repository locked-state, отсутствие читаемого payload в IndexedDB envelope, queue round-trip, migration, rollback при commit failure, interrupted cleanup, batch operations и profile deletion.
+- Transaction bridge: request.result compatibility, batch writes/deletes, отсутствие commit после ошибки callback, запрет записи в readonly и смешанных операций.
+- `node --check` для security modules и offline task bundle.
+
+### Что ещё не готово и не должно считаться готовым
+
+- Отдельного UI для смены PIN и настройки лимита попыток пока нет.
+- Биометрическая разблокировка/WebAuthn PRF не реализованы. Сейчас используется только PIN/passphrase.
+- Нет гарантии защиты от офлайн-перебора слабого PIN при копировании базы. PBKDF2 повышает стоимость перебора, но не устраняет этот риск; предпочтительна длинная парольная фраза.
+- Параметр PBKDF2 ещё нужно измерить на реальных iPhone/iPad и Android; 600 000 итераций пока стартовая настройка.
+- Lock lifecycle и IDB upgrade нужно подтвердить реальными multi-tab тестами на Safari/iOS PWA и Chrome/Android.
+- Пока не проверены в браузере сценарии полного цикла: первичная установка PIN → миграция старой очереди → offline edits → lock/unlock → online replay → конфликт/повторная отправка → logout.
+- Необходимо проверить исходную IndexedDB после миграции и Cache Storage: ни одной чувствительной записи в открытом виде.
+
+**Статус:** офлайн snapshots/queue переведены на encrypted repository в коде рабочей ветки. До успешного CI и реальных browser regression тестов нельзя заявлять, что функция полностью готова к эксплуатации или безопасна для общего устройства. PR остаётся Draft; merge/deploy не выполнялись.
