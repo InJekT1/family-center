@@ -74,7 +74,7 @@ def _deliver_to_subscriptions(subs: list, title: str, body: str, url: str, db: S
         return delivered_user_ids
     # Clean up legacy rows created before endpoint allowlisting was introduced.
     trusted_subscriptions = []
-    for sub in trusted_subscriptions:
+    for sub in subs:
         if is_trusted_push_endpoint(sub.endpoint):
             trusted_subscriptions.append(sub)
         else:
@@ -85,7 +85,7 @@ def _deliver_to_subscriptions(subs: list, title: str, body: str, url: str, db: S
     keys = get_vapid_keys()
     now_dt = realtime.now_msk()
     payload = json.dumps({"title": title, "body": body, "url": url}, ensure_ascii=False)
-    for sub in subs:
+    for sub in trusted_subscriptions:
         usr = db.query(models.User).filter(models.User.id == sub.user_id).first()
         if not usr or usr.push_enabled is False:
             continue
