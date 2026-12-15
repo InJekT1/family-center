@@ -266,16 +266,13 @@ def run_desktop(browser, base_url: str) -> None:
             const url = typeof input === 'string' ? input : (input?.url || '');
             if (url.includes('/api/offline/budget')) {
                 window.__foreignBudgetIntercepted = true;
-                const response = new Response(JSON.stringify(foreignBudget), {
-                    status: 200, headers: { 'Content-Type': 'application/json' }
+                return Promise.resolve({
+                    status: 200, ok: true,
+                    json: async () => {
+                        window.__foreignBudgetParsed = true;
+                        return foreignBudget;
+                    },
                 });
-                const originalJson = response.json.bind(response);
-                response.json = async () => {
-                    const value = await originalJson();
-                    window.__foreignBudgetParsed = true;
-                    return value;
-                };
-                return Promise.resolve(response);
             }
             return originalFetch(input, init);
         };
