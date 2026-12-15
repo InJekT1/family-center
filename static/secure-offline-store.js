@@ -1,0 +1,288 @@
+/* Encrypted repository for Family Center offline records.
+ * This module is deliberately separate from offline-tasks.js until migration tests pass.
+ * Plaintext is returned only to an unlocked caller and is never written to IndexedDB.
+ */
+(() => {
+    'use strict';
+
+    const DB_NAME = 'family-center-offline-secure-v1';
+    const DB_VERSION = 1;
+    const LEGACY_DB_NAME = 'family-center-offline-v1';
+    const STORES = ['snapshots', 'queue'];
+    const META = 'meta';
+
+    function profileKey(identity) {
+        return String(identity.user_id) + ':' + String(identity.family_id);
+    }
+
+    function normalizeIdentity(identity) {
+        const userId = Number(identity?.user_id);
+        const familyId = Number(identity?.family_id);
+        if (!Number.isSafeInteger(userId) || userId <= 0 ||
+            !Number.isSafeInteger(familyId) || familyId <= 0) {
+            throw new Error('A valid user and family identity is required.');
+        }
+        return { user_id: userId, family_id: familyId };
+    }
+
+    function requestResult(request) {
+        return new Promise((resolve, reject) => {
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error || new Error('IndexedDB request failed.'));
+        });
+    }
+
+    function transactionDone(transaction) {
+        return new Promise((resolve, reject) => {
+            transaction.oncomplete = resolve;
+            transaction.onerror = () => reject(transaction.error || new Error('IndexedDB transaction failed.'));
+            transaction.onabort = () => reject(transaction.error || new Error('IndexedDB transaction aborted.'));
+        });
+    }
+
+    function openDatabase(name, version, upgrade) {
+        return new Promise((resolve, reject) => {
+            const request = version ? indexedDB.open(name, version) : indexedDB.open(name);
+            request.onupgradeneeded = () => { if (upgrade) upgrade(request.result); };
+            request.onsuccess = () => {
+                const db = request.result;
+                db.onversionchange = () => db.close();
+                resolve(db);
+            };
+            request.onerror = () => reject(request.error || new Error('Unable to open local database.'));
+            request.onblocked = () => reject(new Error('Close other Family Center tabs to update local storage.'));
+        });
+    }
+
+    function createIndexedDbAdapter() {
+        let secureDbPromise;
+        async function secureDb() {
+            if (!secureDbPromise) {
+                secureDbPromise = openDatabase(DB_NAME, DB_VERSION, db => {
+                    if (!db.objectStoreNames.contains(META)) db.createObjectStore(META, { keyPath: 'key' });
+                    if (!db.objectStoreNames.contains('snapshots')) db.createObjectStore('snapshots', { keyPath: 'key' });
+                    if (!db.objectStoreNames.contains('queue')) db.createObjectStore('queue', { keyPath: 'action_id' });
+                }).catch(error => { secureDbPromise = null; throw error; });
+            }
+            return secureDbPromise;
+        }
+        async function readOne(storeName, key) {
+            const db = await secureDb();
+            const tx = db.transaction(storeName, 'readonly');
+            const result = await requestResult(tx.objectStore(storeName).get(key));
+            await transactionDone(tx);
+            return result || null;
+        }
+        async function readAll(storeName) {
+            const db = await secureDb();
+            const tx = db.transaction(storeName, 'readonly');
+            const result = await requestResult(tx.objectStore(storeName).getAll());
+            await transactionDone(tx);
+            return result || [];
+        }
+        async function writeOne(storeName, value) {
+            const db = await secureDb();
+            const tx = db.transaction(storeName, 'readwrite');
+            tx.objectStore(storeName).put(value);
+            await transactionDone(tx);
+        }
+        return Object.freeze({
+            getMeta: key => readOne(META, key),
+            putMeta: value => writeOne(META, value),
+            get: (storeName, key) => readOne(storeName, key),
+            getAll: storeName => readAll(storeName),
+            put: (storeName, value) => writeOne(storeName, value),
+            delete: async (storeName, key) => {
+                const db = await secureDb();
+                const tx = db.transaction(storeName, 'readwrite');
+                tx.objectStore(storeName).delete(key);
+                await transactionDone(tx);
+            },
+            readLegacyProfile: async identity => {
+                const db = await openDatabase(LEGACY_DB_NAME);
+                try {
+                    const tx = db.transaction(STORES, 'readonly');
+                    const [snapshots, queue] = await Promise.all([
+                        requestResult(tx.objectStore('snapshots').getAll()),
+                        requestResult(tx.objectStore('queue').getAll())
+                    ]);
+                    await transactionDone(tx);
+                    return {
+                        snapshots: snapshots.filter(row => Number(row.user_id) === identity.user_id && Number(row.family_id) === identity.family_id),
+                        queue: queue.filter(row => Number(row.user_id) === identity.user_id && Number(row.family_id) === identity.family_id)
+                    };
+                } finally { db.close(); }
+            },
+            commitMigration: async (meta, snapshots, queue) => {
+                const db = await secureDb();
+                const tx = db.transaction([META, 'snapshots', 'queue'], 'readwrite');
+                tx.objectStore(META).put(meta);
+                for (const row of snapshots) tx.objectStore('snapshots').put(row);
+                for (const row of queue) tx.objectStore('queue').put(row);
+                await transactionDone(tx);
+            },
+            removeLegacyProfile: async identity => {
+                const db = await openDatabase(LEGACY_DB_NAME);
+                try {
+                    const tx = db.transaction(STORES, 'readwrite');
+                    for (const storeName of STORES) {
+                        const store = tx.objectStore(storeName);
+                        const request = store.openCursor();
+                        request.onsuccess = () => {
+                            const cursor = request.result;
+                            if (!cursor) return;
+                            const row = cursor.value;
+                            if (Number(row.user_id) === identity.user_id && Number(row.family_id) === identity.family_id) cursor.delete();
+                            cursor.continue();
+                        };
+                    }
+                    await transactionDone(tx);
+                } finally { db.close(); }
+            }
+        });
+    }
+
+    function createSecureOfflineStore(options = {}) {
+        const adapter = options.adapter || createIndexedDbAdapter();
+        const crypto = options.crypto || globalThis.FamilyCenterCrypto;
+        const identity = normalizeIdentity(options.identity);
+        const context = { userId: identity.user_id, familyId: identity.family_id };
+        const key = profileKey(identity);
+        let unlockedKey = null;
+        let vaultMetadata = null;
+
+        function requireUnlocked() {
+            if (!unlockedKey || !vaultMetadata) throw new Error('Local data is locked. Unlock the profile first.');
+        }
+
+        function assertStore(storeName) {
+            if (!STORES.includes(storeName)) throw new Error('Unsupported encrypted store.');
+        }
+
+        async function encryptRow(storeName, recordKey, value) {
+            const envelope = await crypto.encryptRecord(unlockedKey, vaultMetadata, storeName, recordKey, value);
+            const owner = { user_id: identity.user_id, family_id: identity.family_id, envelope };
+            return storeName === 'snapshots' ? { ...owner, key: String(recordKey) } : { ...owner, action_id: String(recordKey) };
+        }
+
+        async function decryptRow(storeName, row) {
+            if (!row || Number(row.user_id) !== identity.user_id || Number(row.family_id) !== identity.family_id) {
+                throw new Error('Encrypted record belongs to another profile.');
+            }
+            const recordKey = storeName === 'snapshots' ? row.key : row.action_id;
+            return crypto.decryptRecord(unlockedKey, vaultMetadata, storeName, recordKey, row.envelope);
+        }
+
+        return Object.freeze({
+            identity: Object.freeze({ ...identity }),
+            async hasProfile() {
+                return !!(await adapter.getMeta(key));
+            },
+            async createProfile(pin, cryptoOptions = {}) {
+                if (await adapter.getMeta(key)) throw new Error('A local security profile already exists.');
+                const vault = await crypto.createVault(pin, context, cryptoOptions);
+                const meta = {
+                    key, user_id: identity.user_id, family_id: identity.family_id,
+                    schemaVersion: 1, migrationState: 'ready', vault: vault.metadata
+                };
+                await adapter.putMeta(meta);
+                unlockedKey = vault.key;
+                vaultMetadata = vault.metadata;
+                return { created: true };
+            },
+            async unlock(pin) {
+                const meta = await adapter.getMeta(key);
+                if (!meta || meta.schemaVersion !== 1 || !meta.vault) throw new Error('Local security profile is missing or unsupported.');
+                if (Number(meta.user_id) !== identity.user_id || Number(meta.family_id) !== identity.family_id) {
+                    throw new Error('Local security profile belongs to another account.');
+                }
+                const nextKey = await crypto.unlockVault(pin, meta.vault, context);
+                unlockedKey = nextKey;
+                vaultMetadata = meta.vault;
+                return { unlocked: true };
+            },
+            lock() {
+                unlockedKey = null;
+                vaultMetadata = null;
+            },
+            isUnlocked() { return !!unlockedKey; },
+            async changePin(oldPin, newPin, cryptoOptions = {}) {
+                requireUnlocked();
+                const changed = await crypto.changePin(oldPin, newPin, vaultMetadata, context, cryptoOptions);
+                const meta = await adapter.getMeta(key);
+                if (!meta) throw new Error('Local security profile disappeared.');
+                const nextMeta = { ...meta, vault: changed.metadata };
+                await adapter.putMeta(nextMeta);
+                unlockedKey = changed.key;
+                vaultMetadata = changed.metadata;
+                return { changed: true };
+            },
+            async get(storeName, recordKey) {
+                requireUnlocked(); assertStore(storeName);
+                const row = await adapter.get(storeName, String(recordKey));
+                return row ? decryptRow(storeName, row) : null;
+            },
+            async put(storeName, recordKey, value) {
+                requireUnlocked(); assertStore(storeName);
+                if (recordKey === undefined || recordKey === null || String(recordKey) === '') throw new Error('A record key is required.');
+                const row = await encryptRow(storeName, recordKey, value);
+                await adapter.put(storeName, row);
+                return true;
+            },
+            async delete(storeName, recordKey) {
+                requireUnlocked(); assertStore(storeName);
+                await adapter.delete(storeName, String(recordKey));
+            },
+            async list(storeName) {
+                requireUnlocked(); assertStore(storeName);
+                const rows = await adapter.getAll(storeName);
+                const owned = rows.filter(row => Number(row.user_id) === identity.user_id && Number(row.family_id) === identity.family_id);
+                const values = [];
+                for (const row of owned) values.push(await decryptRow(storeName, row));
+                return values;
+            },
+            async migrateLegacy() {
+                requireUnlocked();
+                if (typeof adapter.readLegacyProfile !== 'function' ||
+                    typeof adapter.commitMigration !== 'function' ||
+                    typeof adapter.removeLegacyProfile !== 'function') {
+                    throw new Error('The storage adapter does not support safe legacy migration.');
+                }
+                const legacy = await adapter.readLegacyProfile(identity);
+                const encryptedSnapshots = [];
+                const encryptedQueue = [];
+                for (const row of legacy.snapshots) {
+                    const encrypted = await encryptRow('snapshots', row.key, row);
+                    const verified = await crypto.decryptRecord(unlockedKey, vaultMetadata, 'snapshots', row.key, encrypted.envelope);
+                    if (JSON.stringify(verified) !== JSON.stringify(row)) throw new Error('Snapshot migration verification failed.');
+                    encryptedSnapshots.push(encrypted);
+                }
+                for (const row of legacy.queue) {
+                    const encrypted = await encryptRow('queue', row.action_id, row);
+                    const verified = await crypto.decryptRecord(unlockedKey, vaultMetadata, 'queue', row.action_id, encrypted.envelope);
+                    if (JSON.stringify(verified) !== JSON.stringify(row)) throw new Error('Queue migration verification failed.');
+                    encryptedQueue.push(encrypted);
+                }
+                const meta = {
+                    key, user_id: identity.user_id, family_id: identity.family_id,
+                    schemaVersion: 1, migrationState: 'complete',
+                    migratedAt: new Date().toISOString(), vault: vaultMetadata,
+                    counts: { snapshots: encryptedSnapshots.length, queue: encryptedQueue.length }
+                };
+                // The encrypted copies and completion marker are committed atomically.
+                // Legacy plaintext is deleted only after this transaction has committed.
+                await adapter.commitMigration(meta, encryptedSnapshots, encryptedQueue);
+                try {
+                    await adapter.removeLegacyProfile(identity);
+                } catch (_) {
+                    return { migrated: true, legacyCleanupPending: true, counts: meta.counts };
+                }
+                return { migrated: true, legacyCleanupPending: false, counts: meta.counts };
+            }
+        });
+    }
+
+    const api = Object.freeze({ createSecureOfflineStore, createIndexedDbAdapter });
+    if (typeof module !== 'undefined' && module.exports) module.exports = api;
+    if (typeof globalThis !== 'undefined') globalThis.FamilyCenterSecureOffline = api;
+})();
