@@ -11,7 +11,7 @@
     <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" />
     <title>Семейный Помощник</title>
     <link rel="stylesheet" href="/static/family-center-inline.css?v=4" />
-    <link rel="stylesheet" href="/static/family-center-ui.css?v=8" />
+    <link rel="stylesheet" href="/static/family-center-ui.css?v=9" />
 </head>
 
 <body data-theme="{{ user.theme if user and user.theme else 'light' }}" data-user-id="{{ user.id if user else '' }}" data-family-id="{{ user.family_id if user and user.family_id else '' }}" data-budget-mode="{{ b_mode if b_mode == 'personal' else 'shared' }}">
@@ -97,7 +97,7 @@ padding: 12px;
         <div id="sheet-more-menu" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-more-menu')">
             <div class="sheet">
                 <div class="row" style="margin-bottom: 12px">
-                    <h3 style="margin: 0">📂 Дополнительные разделы</h3>
+                    <h3 style="margin: 0">Ещё</h3>
                     <button class="secondary small" onclick="closeSheet('sheet-more-menu')">
                         ✕
                     </button>
@@ -133,8 +133,9 @@ padding: 12px;
                             showTab('storage', null);
                             ">
                         <span>📦</span><span style="font-size: 12px">Хранение вещей</span></button>{% endif %}
-                    <button type="button" class="secondary fc-more-action" onclick="closeSheet('sheet-more-menu'); showTab('profile', null);"><span>👤</span><span style="font-size:12px">Профиль</span></button>
-<button type="button" class="secondary fc-more-action" onclick="closeSheet('sheet-more-menu'); showTab('settings', null);"><span>⚙️</span><span style="font-size:12px">Настройки</span></button>
+                    <div class="fc-more-group-label">Аккаунт и приложение</div>
+                    <button type="button" class="secondary fc-more-action" aria-label="Открыть профиль" onclick="closeSheet('sheet-more-menu'); showTab('profile', null);"><span aria-hidden="true">👤</span><span>Профиль</span></button>
+                    <button type="button" class="secondary fc-more-action" aria-label="Открыть настройки приложения" onclick="closeSheet('sheet-more-menu'); showTab('settings', null);"><span aria-hidden="true">⚙️</span><span>Настройки</span></button>
                 </div>
             </div>
         </div>
