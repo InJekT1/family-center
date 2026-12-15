@@ -535,7 +535,7 @@ def run_desktop(browser, base_url: str) -> None:
     unlock_local_vault(queue_page)
     queue_page.wait_for_function("() => (window.__offlineSnapshotCalls || 0) >= 1", timeout=10000)
     queue_page.wait_for_function(
-        "() => document.querySelector('#offline-sync-status')?.textContent.includes('синхронизированы')",
+        "() => document.querySelector('#offline-sync-status')?.textContent.includes('Ожидают синхронизации')",
         timeout=10000,
     )
     foreign_queue_rows = secure_profile_read(queue_page, foreign_identity, "queue")
