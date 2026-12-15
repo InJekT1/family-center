@@ -765,6 +765,16 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("pushToggle.checked = true", script)
 
 
+    def test_push_setup_rotates_subscription_when_server_vapid_key_changes(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        self.assertIn("expectedApplicationKey", script)
+        self.assertIn("existingApplicationKey.every", script)
+        self.assertIn("Не удалось обновить старую подписку", script)
+        self.assertIn("pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: expectedApplicationKey })", script)
+
     def test_push_category_controls_and_notification_deduplication_contract(self):
         from pathlib import Path
 
