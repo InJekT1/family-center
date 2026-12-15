@@ -8041,6 +8041,43 @@ class RouteAuthorizationTests(unittest.TestCase):
                 db.query(models.ShoppingItem).filter_by(id=item_id).first()
             )
 
+
+    def test_purchase_history_is_family_scoped_and_hides_archived_receipts(self):
+        with self.TestSessionLocal() as db:
+            db.add_all([
+                models.PurchaseReceipt(
+                    family_id=self.family_a_id, user_name="User A",
+                    fund_type="food", total_amount=210,
+                    items_json=__import__("json").dumps([{
+                        "name": "FAMILY_A_HISTORY_MARKER", "store": "Market A", "price": 210
+                    }], ensure_ascii=False),
+                    created_at=datetime.now(), is_archived=False,
+                ),
+                models.PurchaseReceipt(
+                    family_id=self.family_b_id, user_name="User B",
+                    fund_type="food", total_amount=320,
+                    items_json=__import__("json").dumps([{
+                        "name": "FAMILY_B_PRIVATE_HISTORY_MARKER", "store": "Market B", "price": 320
+                    }], ensure_ascii=False),
+                    created_at=datetime.now(), is_archived=False,
+                ),
+                models.PurchaseReceipt(
+                    family_id=self.family_a_id, user_name="User A",
+                    fund_type="household", total_amount=75,
+                    items_json=__import__("json").dumps([{
+                        "name": "ARCHIVED_HISTORY_MARKER", "store": "Market A", "price": 75
+                    }], ensure_ascii=False),
+                    created_at=datetime.now(), is_archived=True,
+                ),
+            ])
+            db.commit()
+
+        response = self.client.get("/?tab=shopping")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("FAMILY_A_HISTORY_MARKER", response.text)
+        self.assertNotIn("FAMILY_B_PRIVATE_HISTORY_MARKER", response.text)
+        self.assertNotIn("ARCHIVED_HISTORY_MARKER", response.text)
+
 class FrontendContractTests(unittest.TestCase):
     def test_chat_template_handlers_are_defined(self):
         templates_dir = Path("templates")
