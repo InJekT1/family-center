@@ -112,8 +112,8 @@ def run_desktop(browser, base_url: str) -> None:
     trigger.click()
     dialog = page.locator("#sheet-more-menu")
     dialog.wait_for(state="visible")
-    assert dialog.get_attribute("role") == "dialog"
-    assert dialog.get_attribute("aria-modal") == "true"
+    assert dialog.locator(".sheet").get_attribute("role") == "dialog"
+    assert dialog.locator(".sheet").get_attribute("aria-modal") == "true"
     page.keyboard.press("Escape")
     page.wait_for_function(
         "() => document.querySelector('#sheet-more-menu').getAttribute('aria-hidden') === 'true'"
