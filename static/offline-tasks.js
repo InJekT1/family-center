@@ -458,7 +458,10 @@
                 const type = payload.type;
                 const localItemId = 'local-' + operation.action_id;
                 if (type === 'add') {
-                    if (!shopping.items.some(item => String(item.id) === localItemId)) {
+                    const existingItem = shopping.items.find(item =>
+                        String(item.id) === localItemId ||
+                        String(item.offline_action_id || '') === String(operation.action_id));
+                    if (!existingItem) {
                         shopping.items.push({
                             id: localItemId, name: payload.name, store_name: payload.store_name || 'Любой',
                             weight: payload.weight || '', max_price: Number(payload.max_price || 0),
@@ -467,13 +470,22 @@
                             is_base_basket: false, pending: true
                         });
                         changed = true;
+                    } else if (!existingItem.pending) {
+                        existingItem.pending = true;
+                        changed = true;
                     }
                     continue;
                 }
                 if (type === 'store_add') {
                     const localStoreId = 'local-store-' + operation.action_id;
-                    if (!shopping.stores.some(store => String(store.id) === localStoreId)) {
+                    const existingStore = shopping.stores.find(store =>
+                        String(store.id) === localStoreId ||
+                        String(store.offline_action_id || '') === String(operation.action_id));
+                    if (!existingStore) {
                         shopping.stores.push({ id: localStoreId, name: payload.name, pending: true });
+                        changed = true;
+                    } else if (!existingStore.pending) {
+                        existingStore.pending = true;
                         changed = true;
                     }
                     continue;
@@ -547,6 +559,7 @@
             const item = items.find(entry => String(entry.id) === localId);
             if (item && Number(result?.item_id) > 0) {
                 item.id = Number(result.item_id);
+                item.offline_action_id = operation.action_id;
                 item.pending = false;
             }
         } else if (operation.payload.type === 'store_add') {
@@ -554,6 +567,7 @@
             const store = (snap.shopping.stores || []).find(entry => String(entry.id) === localId);
             if (store && Number(result?.store_id) > 0) {
                 store.id = Number(result.store_id);
+                store.offline_action_id = operation.action_id;
                 store.pending = false;
             }
         } else if (operation.payload.type === 'store_rename') {
