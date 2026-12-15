@@ -6548,7 +6548,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
         replay = self.client.post("/api/offline/task-state", json=payload)
         self.assertEqual(replay.status_code, 409)
-        self.assertEqual(replay.json()["error"], "action_id_conflict")
+        self.assertEqual(replay.json()["error"], "identity_mismatch")
         with self.TestSessionLocal() as db:
             self.assertEqual(db.query(models.OfflineTaskOperation).filter_by(action_id=action_id).count(), 1)
             self.assertTrue(db.query(models.TaskItem).filter_by(id=item_id).one().is_done)
