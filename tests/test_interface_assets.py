@@ -1090,6 +1090,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("Повторить моё изменение поверх актуального списка", client)
         self.assertIn("Отменить моё изменение", client)
         self.assertIn("addEditField('name', 'Название'", client)
+        self.assertIn("bought.disabled = !!item.pending || !!item.is_base_basket", client)
         self.assertIn("Удалить локальную операцию", client)
         self.assertIn("Закрытие чека и списание средств выполняются только онлайн", page)
         self.assertIn('@app.post("/api/offline/shopping/operation")', api)
