@@ -242,6 +242,61 @@ def run_desktop(browser, base_url: str) -> None:
     assert not stored_identity["foreignSnapshotSaved"], (
         "A response belonging to another account was persisted in IndexedDB"
     )
+    # A foreign budget response must not overwrite this account's cached budget.
+    budget_page = context.new_page()
+    foreign_budget = {
+        "user_id": 999999, "family_id": 888888,
+        "generated_at": "2026-12-15T10:01:00",
+        "period_label": "FOREIGN PERIOD", "budget_mode": "shared",
+        "transactions": [{
+            "id": 999999, "user_id": 999999, "author_name": "FOREIGN",
+            "type": "expense", "category": "FOREIGN BUDGET SECRET",
+            "comment": "must never be persisted", "amount": 999999,
+            "is_personal": False, "created_at": "2026-12-15T10:01:00",
+        }],
+        "categories": [],
+        "totals": {"income": 0, "expense": 999999, "balance": -999999},
+    }
+    budget_page.add_init_script("""(() => {
+        const foreignBudget = """ + __import__("json").dumps(foreign_budget) + """;
+        const originalFetch = window.fetch.bind(window);
+        window.fetch = (input, init) => {
+            const url = typeof input === 'string' ? input : (input?.url || '');
+            if (url.includes('/api/offline/budget')) {
+                return Promise.resolve(new Response(JSON.stringify(foreignBudget), {
+                    status: 200, headers: { 'Content-Type': 'application/json' }
+                }));
+            }
+            return originalFetch(input, init);
+        };
+    })();""")
+    budget_page.goto(base_url, wait_until="domcontentloaded")
+    budget_page.locator("#today.section").wait_for(state="visible", timeout=10000)
+    budget_page.wait_for_function(
+        "() => document.querySelector('#offline-sync-status')?.textContent.includes('другому аккаунту')",
+        timeout=10000,
+    )
+    budget_cache = budget_page.evaluate("""async ({userId, familyId}) => {
+        const request = indexedDB.open('family-center-offline-v1', 1);
+        const db = await new Promise((resolve, reject) => {
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        const rows = await new Promise((resolve, reject) => {
+            const read = db.transaction('snapshots', 'readonly').objectStore('snapshots').getAll();
+            read.onsuccess = () => resolve(read.result || []);
+            read.onerror = () => reject(read.error);
+        });
+        const own = rows.find(item => item.user_id === userId && item.family_id === familyId);
+        return own?.budget || null;
+    }""", {"userId": original_identity["user_id"], "familyId": original_identity["family_id"]})
+    assert budget_cache is None or (
+        budget_cache.get("user_id") == original_identity["user_id"] and
+        budget_cache.get("family_id") == original_identity["family_id"] and
+        all(item.get("category") != "FOREIGN BUDGET SECRET" for item in budget_cache.get("transactions", []))
+    ), f"Foreign budget response was persisted: {budget_cache!r}"
+    budget_page.close()
+
     page.reload(wait_until="domcontentloaded")
 
     for button_id, section in (
