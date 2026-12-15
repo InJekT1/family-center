@@ -8247,6 +8247,81 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(item.last_price, 629.90)
             self.assertEqual(item.price_weight, "500 мл")
 
+    def test_base_basket_deduplicates_names_and_stores_with_unicode_whitespace(self):
+        with self.TestSessionLocal() as db:
+            db.add_all([
+                models.ShoppingItem(
+                    family_id=self.family_a_id, name="  Овсяное   молоко ",
+                    store_name=" Магазин   Север ", is_base_basket=True,
+                ),
+                models.ShoppingItem(
+                    family_id=self.family_a_id, name="овсяное молоко",
+                    store_name="магазин север", is_base_basket=False,
+                ),
+            ])
+            db.commit()
+
+        response = self.client.post("/shopping/load_base", follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            active = db.query(models.ShoppingItem).filter_by(
+                family_id=self.family_a_id, is_base_basket=False,
+            ).all()
+            self.assertEqual(len(active), 1)
+
+    def test_product_url_rejects_non_web_credentials_and_invalid_ports(self):
+        invalid_urls = [
+            "javascript:alert(1)",
+            "data:text/html,hello",
+            "https://user:secret@shop.example/item",
+            "https://shop.example:99999/item",
+            "https://shop.example/item with spaces",
+        ]
+        for index, url in enumerate(invalid_urls):
+            response = self.client.post(
+                "/shopping/add",
+                data={"name": f"URL validation {index}", "product_url": url},
+                follow_redirects=False,
+            )
+            self.assertEqual(response.status_code, 303)
+
+        with self.TestSessionLocal() as db:
+            items = db.query(models.ShoppingItem).filter(
+                models.ShoppingItem.family_id == self.family_a_id,
+                models.ShoppingItem.name.like("URL validation %"),
+            ).all()
+            self.assertEqual(len(items), len(invalid_urls))
+            self.assertTrue(all(not item.product_url for item in items))
+
+    def test_editing_actual_purchase_price_updates_last_price_and_unit(self):
+        with self.TestSessionLocal() as db:
+            item = models.ShoppingItem(
+                family_id=self.family_a_id, name="Кофе",
+                weight="250 г", actual_price=0, last_price=390,
+                price_weight="200 г",
+            )
+            db.add(item)
+            db.commit()
+            item_id = item.id
+
+        response = self.client.post(
+            f"/shopping/update/{item_id}",
+            data={
+                "name": "Кофе",
+                "weight": "300 г",
+                "max_price": "500",
+                "actual_price": "450.50",
+                "store_name": "Любой",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            item = db.query(models.ShoppingItem).filter_by(id=item_id).one()
+            self.assertEqual(item.actual_price, 450.50)
+            self.assertEqual(item.last_price, 450.50)
+            self.assertEqual(item.price_weight, "300 г")
+
     def test_shopping_rename_preserves_last_price_basis_and_updates_catalog(self):
         with self.TestSessionLocal() as db:
             item = models.ShoppingItem(
