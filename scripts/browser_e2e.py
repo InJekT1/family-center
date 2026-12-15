@@ -405,6 +405,7 @@ def run_desktop(browser, base_url: str) -> None:
     queue_page.close()
 
     page.reload(wait_until="domcontentloaded")
+    unlock_local_vault(page)
 
     for button_id, section in (
         ("nav-today", "today"),
@@ -440,6 +441,7 @@ def run_desktop(browser, base_url: str) -> None:
 
     # A deep link and browser history must restore the correct section.
     page.goto(base_url + "/?tab=health", wait_until="domcontentloaded")
+    unlock_local_vault(page)
     assert_active_section(page, "health")
     page.locator("#nav-tasks").click()
     assert_active_section(page, "tasks")
