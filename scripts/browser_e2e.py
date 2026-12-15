@@ -601,6 +601,50 @@ def run_mobile(browser, base_url: str) -> None:
             snapshot?.budget?.totals?.expense === 125.5 &&
             snapshot?.budget?.transactions?.some(item => item.pending && item.comment === 'E2E offline expense');
     }""", timeout=5000)
+    encrypted_audit = offline_page.evaluate("""async () => {
+        const db = await new Promise((resolve, reject) => {
+            const request = indexedDB.open('family-center-offline-secure-v1', 1);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        const read = name => new Promise((resolve, reject) => {
+            const request = db.transaction(name, 'readonly').objectStore(name).getAll();
+            request.onsuccess = () => resolve(request.result || []);
+            request.onerror = () => reject(request.error);
+        });
+        const [snapshots, queue] = await Promise.all([read('snapshots'), read('queue')]);
+        db.close();
+        const raw = JSON.stringify({snapshots, queue});
+        const legacyDb = await new Promise((resolve, reject) => {
+            const request = indexedDB.open('family-center-offline-v1', 2);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        let legacyRows = {snapshots: [], queue: []};
+        if (legacyDb.objectStoreNames.contains('snapshots') && legacyDb.objectStoreNames.contains('queue')) {
+            legacyRows = await new Promise((resolve, reject) => {
+                const tx = legacyDb.transaction(['snapshots', 'queue'], 'readonly');
+                const a = tx.objectStore('snapshots').getAll();
+                const b = tx.objectStore('queue').getAll();
+                tx.oncomplete = () => resolve({snapshots: a.result || [], queue: b.result || []});
+                tx.onerror = () => reject(tx.error);
+            });
+        }
+        legacyDb.close();
+        return {
+            raw,
+            legacyProfileRows: [...legacyRows.snapshots, ...legacyRows.queue]
+                .filter(row => row.user_id === 1 && row.family_id === 1).length
+        };
+    }""")
+    for secret in ("E2E offline task", "E2E offline expense", "Продукты", "125.5"):
+        assert secret not in encrypted_audit["raw"], (
+            f"Plaintext offline secret leaked into encrypted IndexedDB: {secret!r}"
+        )
+    assert encrypted_audit["legacyProfileRows"] == 0, (
+        f"Legacy plaintext rows remained after successful migration: {encrypted_audit!r}"
+    )
+
     # Simulate closing every app window and reopening the PWA with the same origin storage.
     offline_page.close()
     parallel_offline_page.close()
