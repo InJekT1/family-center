@@ -103,6 +103,111 @@ class OfflineBudgetSyncTests(unittest.TestCase):
         result.update(overrides)
         return result
 
+    def _shopping_base_state(self, item):
+        return {
+            "name": item.name or "", "store_name": item.store_name or "Любой",
+            "weight": item.weight or "", "max_price": float(item.max_price or 0),
+            "product_url": item.product_url or "", "is_bought": bool(item.is_bought),
+            "is_base_basket": bool(item.is_base_basket),
+            "actual_price": float(item.actual_price or 0), "last_price": float(item.last_price or 0),
+            "price_weight": item.price_weight or "",
+        }
+
+    def _shopping_operation(self, operation_type, **fields):
+        payload = {
+            "type": operation_type, "operation_key": str(uuid.uuid4()),
+            "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
+        }
+        payload.update(fields)
+        return payload
+
+    def test_offline_shopping_add_is_idempotent_and_family_scoped(self):
+        payload = self._shopping_operation(
+            "add", name="Молоко", store_name="Пятёрочка", weight="1 л",
+            max_price=120, product_url="https://example.com/milk",
+        )
+        first = self.client.post("/api/offline/shopping/operation", json=payload)
+        retry = self.client.post("/api/offline/shopping/operation", json=payload)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.json()["status"], "applied")
+        self.assertEqual(retry.json()["status"], "already_applied")
+        with self.SessionLocal() as db:
+            items = db.query(models.ShoppingItem).filter_by(family_id=self.family_a_id).all()
+            self.assertEqual(len(items), 1)
+            self.assertEqual(items[0].name, "Молоко")
+            self.assertEqual(db.query(models.OfflineShoppingOperation).count(), 1)
+
+    def test_offline_shopping_rejects_reused_key_with_changed_payload(self):
+        payload = self._shopping_operation("add", name="Хлеб", max_price=80)
+        first = self.client.post("/api/offline/shopping/operation", json=payload)
+        changed = dict(payload, name="Молоко")
+        retry = self.client.post("/api/offline/shopping/operation", json=changed)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(retry.status_code, 409)
+        self.assertEqual(retry.json()["error"], "operation_key_conflict")
+        with self.SessionLocal() as db:
+            self.assertEqual(db.query(models.ShoppingItem).count(), 1)
+
+    def test_offline_shopping_update_requires_matching_base_state_and_preserves_price_history(self):
+        with self.SessionLocal() as db:
+            item = models.ShoppingItem(
+                family_id=self.family_a_id, name="Сыр", store_name="Любой",
+                weight="200 г", max_price=250, actual_price=0,
+                last_price=180, price_weight="200 г",
+            )
+            db.add(item)
+            db.commit()
+            item_id = item.id
+            base_state = self._shopping_base_state(item)
+        payload = self._shopping_operation(
+            "update", item_id=item_id, base_state=base_state,
+            changes={"name":"Сыр российский","store_name":"Пятёрочка","weight":"300 г","max_price":270,"actual_price":0,"product_url":""},
+        )
+        response = self.client.post("/api/offline/shopping/operation", json=payload)
+        self.assertEqual(response.status_code, 200)
+        with self.SessionLocal() as db:
+            saved = db.query(models.ShoppingItem).filter_by(id=item_id).one()
+            self.assertEqual(saved.name, "Сыр российский")
+            self.assertEqual(saved.last_price, 180)
+            self.assertEqual(saved.price_weight, "200 г")
+
+    def test_offline_shopping_stale_update_conflicts_without_overwriting_other_member_change(self):
+        with self.SessionLocal() as db:
+            item = models.ShoppingItem(family_id=self.family_a_id, name="Яблоки", weight="1 кг")
+            db.add(item)
+            db.commit()
+            item_id = item.id
+            stale_base = self._shopping_base_state(item)
+            item.weight = "2 кг"
+            db.commit()
+        payload = self._shopping_operation(
+            "update", item_id=item_id, base_state=stale_base,
+            changes={"name":"Яблоки","weight":"3 кг"},
+        )
+        response = self.client.post("/api/offline/shopping/operation", json=payload)
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["error"], "shopping_item_conflict")
+        with self.SessionLocal() as db:
+            self.assertEqual(db.query(models.ShoppingItem).filter_by(id=item_id).one().weight, "2 кг")
+            self.assertEqual(db.query(models.OfflineShoppingOperation).count(), 0)
+
+    def test_offline_shopping_cannot_mutate_foreign_family_or_spend_receipt_fund(self):
+        with self.SessionLocal() as db:
+            foreign = models.ShoppingItem(family_id=self.family_b_id, name="Чужой товар")
+            db.add(foreign)
+            db.commit()
+            foreign_id = foreign.id
+        payload = self._shopping_operation(
+            "delete", item_id=foreign_id,
+            base_state={"name":"Чужой товар","store_name":"Любой","weight":"","max_price":0.0,"product_url":"","is_bought":False,"is_base_basket":False,"actual_price":0.0,"last_price":0.0,"price_weight":""},
+        )
+        response = self.client.post("/api/offline/shopping/operation", json=payload)
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(self.client.post("/api/offline/shopping/operation", json=self._shopping_operation("close_receipt")).status_code, 400)
+        with self.SessionLocal() as db:
+            self.assertEqual(db.query(models.ShoppingItem).filter_by(id=foreign_id).count(), 1)
+            self.assertEqual(db.query(models.PurchaseReceipt).count(), 0)
+
     def test_budget_operation_replay_after_success_creates_exactly_one_transaction(self):
         payload = self.payload()
         first = self.client.post("/api/offline/budget/transaction", json=payload)
