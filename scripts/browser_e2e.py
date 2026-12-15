@@ -17,6 +17,52 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 USERNAME = "browser-check"
 PASSWORD = "BrowserCheck123!"
+LOCAL_PIN = "BrowserTestVault!2026"
+
+
+
+def unlock_local_vault(page) -> None:
+    """Complete the first-time PIN setup or unlock prompt when it is present."""
+    dialog = page.locator("dialog[open]")
+    try:
+        dialog.wait_for(state="visible", timeout=2500)
+    except PlaywrightTimeoutError:
+        return
+    inputs = dialog.locator("input")
+    inputs.nth(0).fill(LOCAL_PIN)
+    if inputs.count() > 1:
+        inputs.nth(1).fill(LOCAL_PIN)
+    dialog.locator('button[type="submit"]').click()
+    dialog.wait_for(state="hidden", timeout=15000)
+
+
+def secure_profile_read(page, identity: dict[str, int], store_name: str) -> list[dict]:
+    return page.evaluate("""async ({identity, storeName, pin}) => {
+        const store = window.FamilyCenterSecureOffline.createSecureOfflineStore({identity});
+        await store.unlock(pin);
+        try { return await store.list(storeName); }
+        finally { store.lock(); }
+    }""", {"identity": identity, "storeName": store_name, "pin": LOCAL_PIN})
+
+
+def secure_profile_get(page, identity: dict[str, int], store_name: str, key: str):
+    return page.evaluate("""async ({identity, storeName, key, pin}) => {
+        const store = window.FamilyCenterSecureOffline.createSecureOfflineStore({identity});
+        await store.unlock(pin);
+        try { return await store.get(storeName, key); }
+        finally { store.lock(); }
+    }""", {"identity": identity, "storeName": store_name, "key": key, "pin": LOCAL_PIN})
+
+
+def secure_profile_write(page, identity: dict[str, int], store_name: str, records: list[dict]) -> None:
+    page.evaluate("""async ({identity, storeName, records, pin}) => {
+        const store = window.FamilyCenterSecureOffline.createSecureOfflineStore({identity});
+        if (await store.hasProfile()) await store.unlock(pin);
+        else await store.createProfile(pin, {iterations: 100000});
+        try {
+            for (const row of records) await store.put(storeName, row.key, row.value);
+        } finally { store.lock(); }
+    }""", {"identity": identity, "storeName": store_name, "records": records, "pin": LOCAL_PIN})
 
 
 def free_port() -> int:
@@ -71,6 +117,7 @@ def login(page, base_url: str) -> None:
     page.locator('form[action="/login"] button[type="submit"]').click()
     page.locator("#today.section").wait_for(state="visible", timeout=10000)
     assert page.locator("#nav-today").get_attribute("aria-current") == "page"
+    unlock_local_vault(page)
 
 
 def reveal_offline_data(page) -> None:
@@ -86,8 +133,8 @@ def reveal_offline_data(page) -> None:
     access_button = page.locator("#offline-access-confirm")
     if access_gate.is_visible() and access_button.is_visible():
         access_button.click()
-
-    page.locator("#offline-task-list").wait_for(state="visible", timeout=5000)
+    unlock_local_vault(page)
+    page.locator("#offline-task-list").wait_for(state="visible", timeout=15000)
 
 
 def assert_active_section(page, section_id: str) -> None:
