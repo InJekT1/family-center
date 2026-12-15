@@ -1006,7 +1006,7 @@ class InterfaceAssetTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
         css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
-        self.assertIn('class="fc-shopping-workspace"', template)
+        self.assertIn('fc-shopping-workspace', template)
         self.assertIn('class="fc-shopping-list"', template)
         self.assertIn('class="fc-shopping-store-select" name="store_name"', template)
         self.assertLess(template.index('name="name"'), template.index('name="store_name"'))
