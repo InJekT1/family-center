@@ -25,7 +25,7 @@ def unlock_local_vault(page) -> None:
     """Complete the first-time PIN setup or unlock prompt when it is present."""
     dialog = page.locator("dialog[open]")
     try:
-        dialog.wait_for(state="visible", timeout=2500)
+        dialog.wait_for(state="visible", timeout=5000)
     except PlaywrightTimeoutError:
         return
     inputs = dialog.locator("input")
@@ -34,6 +34,7 @@ def unlock_local_vault(page) -> None:
         inputs.nth(1).fill(LOCAL_PIN)
     dialog.locator('button[type="submit"]').click()
     dialog.wait_for(state="hidden", timeout=15000)
+    page.wait_for_function("() => window.FamilyCenterSecureSession?.isUnlocked() === true", timeout=15000)
 
 
 def secure_profile_read(page, identity: dict[str, int], store_name: str) -> list[dict]:
@@ -600,7 +601,10 @@ def run_mobile(browser, base_url: str) -> None:
     offline_page.close()
     parallel_offline_page.close()
     offline_page = context.new_page()
-    offline_page.add_init_script("Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });")
+    offline_page.add_init_script("""
+        Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    """)
     offline_page.goto(base_url + "/static/offline.html", wait_until="domcontentloaded")
     reveal_offline_data(offline_page)
     offline_page.get_by_text("E2E offline task", exact=True).wait_for(state="visible", timeout=5000)
@@ -619,7 +623,10 @@ def run_mobile(browser, base_url: str) -> None:
 
     # Reopen a second app window after the restart to exercise the shared-origin queue lock.
     parallel_offline_page = context.new_page()
-    parallel_offline_page.add_init_script("Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });")
+    parallel_offline_page.add_init_script("""
+        Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    """)
     parallel_offline_page.goto(base_url + "/static/offline.html", wait_until="domcontentloaded")
     reveal_offline_data(parallel_offline_page)
     reveal_offline_data(offline_page)
