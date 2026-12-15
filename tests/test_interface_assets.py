@@ -738,6 +738,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('fetch("/api/push/unsubscribe"', core)
         self.assertIn("subscription.unsubscribe()", core)
         self.assertIn("disablePushOnThisDevice()", settings)
+        self.assertIn("push-devices-list", settings)
+        self.assertIn("loadPushDevices()", settings)
 
     def test_offline_worker_requires_core_assets_and_requests_persistent_storage(self):
         from pathlib import Path
