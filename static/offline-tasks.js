@@ -367,6 +367,31 @@
                 actual_price: 0, last_price: 0, price_weight: '', product_url: fields.product_url || '',
                 is_bought: false, is_base_basket: false, pending: true
             });
+        } else if (type === 'store_add') {
+            snap.shopping.stores = Array.isArray(snap.shopping.stores) ? snap.shopping.stores : [];
+            snap.shopping.stores.push({ id: 'local-store-' + operation.action_id, name: fields.name, pending: true });
+        } else if (type === 'store_rename' || type === 'store_delete') {
+            const stores = Array.isArray(snap.shopping.stores) ? snap.shopping.stores : [];
+            const store = stores.find(entry => String(entry.id) === String(fields.store_id));
+            if (store) {
+                if (type === 'store_delete') snap.shopping.stores = stores.filter(entry => String(entry.id) !== String(fields.store_id));
+                else { store.name = fields.name; store.pending = true; }
+                for (const item of items) {
+                    if ((item.store_name || '').trim().toLocaleLowerCase('ru-RU') === String(fields.base_state?.name || '').trim().toLocaleLowerCase('ru-RU')) {
+                        item.store_name = type === 'store_delete' ? 'Любой' : fields.name;
+                        item.pending = true;
+                    }
+                }
+            }
+        } else if (type === 'load_base') {
+            const activeKeys = new Set(items.filter(item => !item.is_base_basket && !item.is_bought)
+                .map(item => [String(item.name || '').trim().replace(/\\s+/g, ' ').toLocaleLowerCase('ru-RU'), String(item.store_name || 'Любой').trim().toLocaleLowerCase('ru-RU')].join('|')));
+            for (const base of items.filter(item => item.is_base_basket)) {
+                const key = [String(base.name || '').trim().replace(/\\s+/g, ' ').toLocaleLowerCase('ru-RU'), String(base.store_name || 'Любой').trim().toLocaleLowerCase('ru-RU')].join('|');
+                if (!base.name || activeKeys.has(key)) continue;
+                items.push({ ...base, id: 'local-' + operation.action_id + '-' + items.length, is_base_basket: false, is_bought: false, actual_price: 0, pending: true });
+                activeKeys.add(key);
+            }
         } else {
             const index = items.findIndex(item => String(item.id) === String(fields.item_id));
             if (index >= 0) {
@@ -398,6 +423,21 @@
                 item.id = Number(result.item_id);
                 item.pending = false;
             }
+        } else if (operation.payload.type === 'store_add') {
+            const localId = 'local-store-' + operation.action_id;
+            const store = (snap.shopping.stores || []).find(entry => String(entry.id) === localId);
+            if (store && Number(result?.store_id) > 0) {
+                store.id = Number(result.store_id);
+                store.pending = false;
+            }
+        } else if (operation.payload.type === 'store_rename') {
+            const store = (snap.shopping.stores || []).find(entry => String(entry.id) === String(operation.payload.store_id));
+            if (store) store.pending = false;
+            for (const item of items) if (item.store_name === operation.payload.name) item.pending = false;
+        } else if (operation.payload.type === 'store_delete') {
+            for (const item of items) if (item.store_name === 'Любой') item.pending = false;
+        } else if (operation.payload.type === 'load_base') {
+            // The authoritative refresh after queue processing replaces local provisional IDs.
         } else {
             const item = items.find(entry => String(entry.id) === String(operation.payload.item_id));
             if (item) item.pending = false;
@@ -428,9 +468,53 @@
         if (!shopping) return;
         const stores = Array.isArray(shopping.stores) ? shopping.stores : [];
         const items = Array.isArray(shopping.items) ? shopping.items : [];
-        const storeLabel = document.createElement('p');
-        storeLabel.textContent = stores.length ? 'Магазины: ' + stores.map(item => item.name).join(' · ') : 'Дополнительные магазины не созданы.';
-        storesNode.appendChild(storeLabel);
+        const storeHeading = document.createElement('p');
+        storeHeading.textContent = stores.length ? 'Магазины' : 'Дополнительные магазины не созданы.';
+        storesNode.appendChild(storeHeading);
+        for (const store of stores) {
+            const storeRow = document.createElement('div');
+            storeRow.className = 'offline-shopping-actions';
+            const storeName = document.createElement('strong');
+            storeName.textContent = store.name || 'Магазин';
+            if (store.pending) {
+                const pending = document.createElement('small');
+                pending.textContent = 'Ожидает синхронизации';
+                storeRow.append(storeName, pending);
+            } else {
+                storeRow.appendChild(storeName);
+                if (!String(store.id).startsWith('local-store-')) {
+                    const rename = document.createElement('button');
+                    rename.type = 'button';
+                    rename.textContent = 'Переименовать';
+                    rename.addEventListener('click', async () => {
+                        const nextName = window.prompt('Новое название магазина', store.name || '');
+                        if (nextName === null) return;
+                        const cleanName = nextName.trim().replace(/\\s+/g, ' ');
+                        if (!cleanName || cleanName.length > 80) { setStatus('Название магазина должно содержать от 1 до 80 символов.'); return; }
+                        rename.disabled = true;
+                        try {
+                            await enqueueShoppingOperation('store_rename', { store_id: store.id, base_state: { name: store.name }, name: cleanName });
+                            setStatus('Переименование сохранено на устройстве.');
+                            if (navigator.onLine) syncQueue();
+                        } catch (error) { setStatus(error.message); rename.disabled = false; }
+                    });
+                    const remove = document.createElement('button');
+                    remove.type = 'button';
+                    remove.textContent = 'Удалить';
+                    remove.addEventListener('click', async () => {
+                        if (!window.confirm('Удалить магазин «' + store.name + '»? Товары будут перенесены в «Любой».')) return;
+                        remove.disabled = true;
+                        try {
+                            await enqueueShoppingOperation('store_delete', { store_id: store.id, base_state: { name: store.name } });
+                            setStatus('Удаление магазина сохранено на устройстве.');
+                            if (navigator.onLine) syncQueue();
+                        } catch (error) { setStatus(error.message); remove.disabled = false; }
+                    });
+                    storeRow.append(rename, remove);
+                }
+            }
+            storesNode.appendChild(storeRow);
+        }
         const active = items.filter(item => !item.is_bought);
         const bought = items.filter(item => item.is_bought);
         const summary = document.createElement('p');
@@ -690,8 +774,10 @@
             const description = document.createElement('p');
             if (operation.kind === 'shopping_operation') {
                 description.textContent = operation.error_code === 'shopping_item_conflict'
-                    ? 'Этот товар изменили на другом устройстве. Локальная версия не перезаписала серверные данные. Обновите список и решите конфликт вручную.'
-                    : 'Сервер отклонил изменение. Оно сохранено локально и не будет отправляться повторно автоматически.';
+                    ? 'Этот товар изменили на другом устройстве. Локальная версия не перезаписала серверные данные.'
+                    : operation.error_code === 'shopping_store_conflict'
+                        ? 'Этот магазин изменили на другом устройстве. Локальная версия не перезаписала серверные данные.'
+                        : 'Сервер отклонил изменение. Оно сохранено локально и не будет отправляться повторно автоматически.';
             } else if (operation.kind === 'budget_transaction') {
                 const currentPeriod = operation.server_state?.current_period_label;
                 description.textContent = currentPeriod
@@ -707,11 +793,11 @@
             card.append(title, description);
 
             if (operation.kind === 'shopping_operation' &&
-                operation.error_code === 'shopping_item_conflict' &&
+                ['shopping_item_conflict', 'shopping_store_conflict'].includes(operation.error_code) &&
                 operation.server_state && typeof operation.server_state === 'object') {
                 const retryShopping = document.createElement('button');
                 retryShopping.type = 'button';
-                retryShopping.textContent = 'Повторить моё изменение поверх актуального списка';
+                retryShopping.textContent = 'Повторить изменение с учётом актуальных данных';
                 retryShopping.addEventListener('click', async () => {
                     retryShopping.disabled = true;
                     try {
@@ -1186,6 +1272,38 @@
         if (snap.budget) renderBudgetSnapshot(snap.budget);
         renderShoppingSnapshot(snap.shopping);
         const stamp = document.getElementById('offline-saved-at');
+        const storeForm = document.getElementById('offline-shopping-store-form');
+        if (storeForm && !storeForm.dataset.bound) {
+            storeForm.dataset.bound = '1';
+            storeForm.addEventListener('submit', async event => {
+                event.preventDefault();
+                const data = new FormData(storeForm);
+                const name = String(data.get('name') || '').trim().replace(/\\s+/g, ' ');
+                if (!name || name.length > 80) { setStatus('Название магазина должно содержать от 1 до 80 символов.'); return; }
+                const submit = storeForm.querySelector('button[type="submit"]');
+                if (submit) submit.disabled = true;
+                try {
+                    await enqueueShoppingOperation('store_add', { name });
+                    storeForm.reset();
+                    setStatus('Магазин сохранён на устройстве.');
+                    if (navigator.onLine) syncQueue();
+                } catch (error) { setStatus(error.message); }
+                finally { if (submit) submit.disabled = false; }
+            });
+        }
+        const loadBaseButton = document.getElementById('offline-shopping-load-base');
+        if (loadBaseButton && !loadBaseButton.dataset.bound) {
+            loadBaseButton.dataset.bound = '1';
+            loadBaseButton.addEventListener('click', async () => {
+                loadBaseButton.disabled = true;
+                try {
+                    await enqueueShoppingOperation('load_base', {});
+                    setStatus('Добавление базовой корзины сохранено на устройстве.');
+                    if (navigator.onLine) syncQueue();
+                } catch (error) { setStatus(error.message); }
+                finally { loadBaseButton.disabled = false; }
+            });
+        }
         const shoppingForm = document.getElementById('offline-shopping-add-form');
         if (shoppingForm && !shoppingForm.dataset.bound) {
             shoppingForm.dataset.bound = '1';
