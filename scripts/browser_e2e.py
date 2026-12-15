@@ -530,7 +530,8 @@ def run_mobile(browser, base_url: str) -> None:
     page.locator("#nav-shopping").tap()
     assert_active_section(page, "shopping")
     open_more_section(page, "Семейный бюджет", "budget")
-    open_more_section(page, "Профиль, Семья и Архивы", "settings")
+    open_more_section(page, "Настройки", "settings")
+    open_more_section(page, "Профиль", "profile")
 
     # The standalone offline shell has no authenticated-page data attributes.
     # It must still initialize from the account-scoped IndexedDB snapshot.
