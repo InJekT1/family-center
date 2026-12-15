@@ -1065,5 +1065,14 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('action="/shopping/restore/{{ item.id }}"', modal)
         self.assertIn('@app.post("/shopping/restore/{item_id}")', main)
         self.assertIn('#shopping .shop-check-row.is-bought', css)
-\nif __name__ == "__main__":
+\n    def test_receipt_selection_only_uses_items_marked_as_purchased(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        core = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        script = (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+        self.assertIn("isBought:", core)
+        self.assertIn("getSelectedShoppingIds().filter(id => allShopItems[id] && allShopItems[id].isBought)", script)
+        self.assertIn("которые уже куплены", script)
+
+if __name__ == "__main__":
     unittest.main()
