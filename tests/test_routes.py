@@ -6638,6 +6638,53 @@ class RouteAuthorizationTests(unittest.TestCase):
             )
 
 
+
+    def test_push_unsubscribe_removes_only_current_users_device(self):
+        endpoint = "https://fcm.googleapis.com/subscription/device-remove"
+        other_endpoint = "https://fcm.googleapis.com/subscription/other-device"
+        with self.TestSessionLocal() as db:
+            db.add_all([
+                models.PushSubscription(
+                    user_id=self.user_a_id, endpoint=endpoint,
+                    p256dh="public_key_for_device_123", auth="auth_key_for_device_123",
+                ),
+                models.PushSubscription(
+                    user_id=self.user_b_id, endpoint=other_endpoint,
+                    p256dh="public_key_for_other_123", auth="auth_key_for_other_123",
+                ),
+            ])
+            db.commit()
+        response = self.client.post("/api/push/unsubscribe", json={"endpoint": endpoint})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "ok", "removed": 1})
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.PushSubscription).filter_by(endpoint=endpoint).count(), 0)
+            self.assertEqual(db.query(models.PushSubscription).filter_by(endpoint=other_endpoint).count(), 1)
+            self.assertTrue(db.query(models.User).filter_by(id=self.user_a_id).one().push_enabled)
+
+    def test_push_unsubscribe_cannot_remove_another_users_subscription(self):
+        endpoint = "https://fcm.googleapis.com/subscription/private-device"
+        with self.TestSessionLocal() as db:
+            db.add(models.PushSubscription(
+                user_id=self.user_b_id, endpoint=endpoint,
+                p256dh="public_key_for_private_123", auth="auth_key_private_123",
+            ))
+            db.commit()
+        response = self.client.post("/api/push/unsubscribe", json={"endpoint": endpoint})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "ok", "removed": 0})
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.PushSubscription).filter_by(
+                user_id=self.user_b_id, endpoint=endpoint,
+            ).count(), 1)
+
+    def test_push_unsubscribe_rejects_untrusted_endpoint(self):
+        response = self.client.post("/api/push/unsubscribe", json={
+            "endpoint": "https://attacker.example/collect",
+        })
+        self.assertEqual(response.status_code, 400)
+
+
     def test_scheduled_push_enqueue_is_idempotent_per_recipient(self):
         event_key = "test_event_2026-12-15T12:00"
         with self.TestSessionLocal() as db:
