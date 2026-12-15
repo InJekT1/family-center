@@ -134,6 +134,23 @@ class OfflineBudgetSyncTests(unittest.TestCase):
             self.assertEqual(len(rows), 1)
             self.assertEqual(float(rows[0].amount), 1250.50)
 
+    def test_offline_transaction_from_previous_budget_period_is_blocked(self):
+        with self.SessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "January"
+            db.commit()
+
+        response = self.client.post(
+            "/api/offline/budget/transaction",
+            json=self.payload(expected_period_label="December"),
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["error"], "budget_period_changed")
+        with self.SessionLocal() as db:
+            self.assertEqual(db.query(models.Transaction).count(), 0)
+            self.assertEqual(db.query(models.BudgetOperation).count(), 0)
+
     def test_identity_change_blocks_queued_operation_before_any_financial_write(self):
         payload = self.payload()
         self.login_as(self.user_b_id)
