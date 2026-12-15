@@ -185,6 +185,8 @@ def run_auto_migrations(target_engine=engine, create_backup=True):
         "ALTER TABLE tasks ADD COLUMN due_date VARCHAR DEFAULT ''",
         "ALTER TABLE active_treatments ADD COLUMN created_by_user_id INTEGER",
         "ALTER TABLE doctor_appointments ADD COLUMN created_by_user_id INTEGER",
+        "ALTER TABLE active_treatments ADD COLUMN patient_user_id INTEGER",
+        "ALTER TABLE doctor_appointments ADD COLUMN patient_user_id INTEGER",
 
     ]
 
