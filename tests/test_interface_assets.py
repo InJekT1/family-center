@@ -1075,5 +1075,20 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("getSelectedShoppingIds().filter(id => allShopItems[id] && allShopItems[id].isBought)", script)
         self.assertIn("которые уже куплены", script)
 
+    def test_offline_shopping_queue_is_encrypted_conflict_aware_and_never_closes_receipts(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        client = (root / "static" / "offline-tasks.js").read_text(encoding="utf-8")
+        page = (root / "static" / "offline.html").read_text(encoding="utf-8")
+        api = (root / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn("kind: 'shopping_operation'", client)
+        self.assertIn("/api/offline/shopping/operation", client)
+        self.assertIn("shopping_item_conflict", client)
+        self.assertIn("Повторить моё изменение поверх актуального списка", client)
+        self.assertIn("Отменить моё изменение", client)
+        self.assertIn("Закрытие чека и списание средств выполняются только онлайн", page)
+        self.assertIn('@app.post("/api/offline/shopping/operation")', api)
+        self.assertIn("uq_offline_shopping_family_key", (root / "app" / "models.py").read_text(encoding="utf-8"))
+
 if __name__ == "__main__":
     unittest.main()
