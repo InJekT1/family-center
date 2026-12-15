@@ -14,7 +14,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from starlette.testclient import TestClient
 
-from app import database, models
+from app import database, models, push_service
 from app.main import app, make_session_cookie
 import app.main as main_module
 
@@ -3923,6 +3923,22 @@ class RouteAuthorizationTests(unittest.TestCase):
                 self.assertEqual(response.json().get("status"), "ok")
         with self.TestSessionLocal() as db:
             self.assertEqual(db.query(models.PushSubscription).count(), 4)
+
+    def test_push_delivery_removes_legacy_untrusted_endpoint_without_network_call(self):
+        with self.TestSessionLocal() as db:
+            legacy = models.PushSubscription(
+                user_id=self.user_a_id,
+                endpoint="https://attacker.example/legacy-subscription",
+                p256dh="A" * 87,
+                auth="B" * 22,
+            )
+            db.add(legacy)
+            db.commit()
+            delivered = push_service._deliver_to_subscriptions(
+                [legacy], "Test", "Body", "/", db
+            )
+            self.assertEqual(delivered, set())
+            self.assertEqual(db.query(models.PushSubscription).count(), 0)
 
     def test_push_subscription_rejects_non_object_json(self):
         response = self.client.post("/api/push/subscribe", json=["not", "an", "object"])
