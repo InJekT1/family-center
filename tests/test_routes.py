@@ -7800,6 +7800,8 @@ class RouteAuthorizationTests(unittest.TestCase):
 
 
 
+
+
     def test_shopping_restore_returns_archived_item_without_repeating_purchase(self):
         with self.TestSessionLocal() as db:
             item = models.ShoppingItem(
@@ -7908,7 +7910,6 @@ class RouteAuthorizationTests(unittest.TestCase):
                 db.query(models.Store).filter_by(family_id=self.family_a_id).count(),
                 1,
             )
-
 
 class FrontendContractTests(unittest.TestCase):
     def test_chat_template_handlers_are_defined(self):
