@@ -39,7 +39,7 @@ button{font:inherit;padding:10px 16px;border-radius:10px}
 </section>
 <main id="offline-private-content" hidden>
 <p>FAMILY CENTER · ОФЛАЙН-РЕЖИМ</p>
-<p role="note" style="padding:12px;border:1px solid #d97706;border-radius:10px;">Важно: в текущем офлайн-режиме доступны сохранённые задачи, напоминания и бюджет. Список покупок и рецепты пока не сохраняются и не синхронизируются без интернета.</p>
+<p role="note" style="padding:12px;border:1px solid #d97706;border-radius:10px;">Важно: в текущем офлайн-режиме доступны сохранённые задачи, напоминания и бюджет. Список покупок доступен только для просмотра по последней сохранённой копии. Изменять покупки и синхронизировать их офлайн пока нельзя. Рецепты пока не сохраняются.</p>
 <h1>Сохранённые задачи</h1>
 <section id="offline-access-gate" role="group" aria-labelledby="offline-access-title">
 <h2 id="offline-access-title">Проверка доступа</h2>
@@ -63,6 +63,12 @@ button{font:inherit;padding:10px 16px;border-radius:10px}
 <button type="submit">Сохранить операцию</button>
 </form>
 <div id="offline-budget-transactions"></div>
+</section>
+<section id="offline-shopping-cache-view" hidden>
+<h2>Список покупок</h2>
+<p>Последняя сохранённая копия. Сейчас доступен только просмотр; изменения появятся после подключения к интернету.</p>
+<div id="offline-shopping-stores"></div>
+<div id="offline-shopping-items"></div>
 </section>
 <div id="offline-task-list"><p>Загружаю сохранённые задачи…</p></div>
 <p id="offline-sync-status" role="status" aria-live="polite">Проверяю локальные данные…</p>
