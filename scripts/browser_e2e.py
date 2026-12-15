@@ -909,6 +909,9 @@ def run_mealplan_e2e(browser, base_url: str) -> None:
     context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     page = context.new_page()
     page.on("dialog", lambda dialog: dialog.accept())
+    page_errors: list[str] = []
+    page.on("pageerror", lambda error: page_errors.append(str(error)))
+    page.on("console", lambda message: page_errors.append("console: " + message.text) if message.type == "error" else None)
     login(page, base_url)
 
     def open_weekly_menu():
@@ -926,8 +929,24 @@ def run_mealplan_e2e(browser, base_url: str) -> None:
 
     open_weekly_menu()
     monday = open_day(0)
-    monday.locator(".fc-meal-slot").nth(0).click()
-    page.locator("#sheet-meal-cell").wait_for(state="visible", timeout=5000)
+    first_slot = monday.locator(".fc-meal-slot").nth(0)
+    assert first_slot.get_attribute("onclick"), "Weekly meal slot has no click handler"
+    assert page.evaluate("typeof window.openMealCellModal") == "function", "Weekly meal editor handler is not available globally"
+    missing_modal_fields = page.evaluate("""() => ['mc-day','mc-meal','mc-title','mc-rec-select','mc-custom','mc-recipe-search','mc-recipe-list']
+        .filter(id => !document.getElementById(id))""")
+    assert not missing_modal_fields, "Meal editor is missing fields: " + ", ".join(missing_modal_fields)
+    first_slot.click()
+    try:
+        page.locator("#sheet-meal-cell").wait_for(state="visible", timeout=5000)
+    except Exception as error:
+        state = page.evaluate("""() => ({
+            slotHandler: document.querySelector('.fc-meal-slot')?.getAttribute('onclick'),
+            editorType: typeof window.openMealCellModal,
+            modalClass: document.getElementById('sheet-meal-cell')?.className,
+            dayIndex: document.getElementById('mc-day')?.value,
+            mealType: document.getElementById('mc-meal')?.value
+        })""")
+        raise AssertionError(f"Meal editor did not open: {state}; browser errors: {page_errors}") from error
     page.locator("#mc-custom").fill("Тестовый семейный завтрак")
     page.locator("#sheet-meal-cell form button[type='submit']").first.click()
     page.wait_for_load_state("domcontentloaded")
