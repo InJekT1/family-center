@@ -30,7 +30,12 @@ button{font:inherit;padding:10px 16px;border-radius:10px}
 <body>
 <p>FAMILY CENTER · ОФЛАЙН-РЕЖИМ</p>
 <h1>Сохранённые задачи</h1>
-<p id="offline-saved-at">Показываются данные, сохранённые на этом устройстве при последнем подключении.</p>
+<section id="offline-access-gate" role="group" aria-labelledby="offline-access-title">
+<h2 id="offline-access-title">Проверка доступа</h2>
+<p>На этом устройстве могут быть сохранены личные и семейные данные предыдущего аккаунта. Показывайте их только если вы имеете право пользоваться этим аккаунтом.</p>
+<button type="button" id="offline-access-confirm">Показать сохранённые данные</button>
+</section>
+<p id="offline-saved-at" hidden>Показываются данные, сохранённые на этом устройстве при последнем подключении.</p>
 <section id="offline-budget-cache-view" hidden>
 <h2>Семейный бюджет</h2>
 <p>Последняя сохранённая копия. Новые записи будут синхронизированы после восстановления интернета.</p>
