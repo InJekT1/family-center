@@ -532,7 +532,10 @@ def run_desktop(browser, base_url: str) -> None:
         }}
     ])
     queue_page.reload(wait_until="domcontentloaded")
+    queue_page.bring_to_front()
+    queue_page.wait_for_function("() => !document.hidden", timeout=5000)
     unlock_local_vault(queue_page)
+    queue_page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
     queue_page.wait_for_function("() => (window.__offlineSnapshotCalls || 0) >= 1", timeout=10000)
     queue_page.wait_for_function(
         "() => document.querySelector('#offline-sync-status')?.textContent.includes('Ожидают синхронизации')",
