@@ -8078,6 +8078,49 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertNotIn("FAMILY_B_PRIVATE_HISTORY_MARKER", response.text)
         self.assertNotIn("ARCHIVED_HISTORY_MARKER", response.text)
 
+
+    def test_purchase_history_renders_receipt_items_grouped_by_store_with_prices(self):
+        with self.TestSessionLocal() as db:
+            db.add(models.PurchaseReceipt(
+                family_id=self.family_a_id,
+                user_name="User A",
+                fund_type="food",
+                total_amount=347.50,
+                items_json=__import__("json").dumps([
+                    {"name": "Молоко (1 л)", "store": "Магазин Север", "price": 89.50},
+                    {"name": "Хлеб", "store": "Магазин Север", "price": 58.00},
+                    {"name": "Рыба", "store": "Гипермаркет", "price": 200.00},
+                ], ensure_ascii=False),
+                created_at=datetime.now(),
+                is_archived=False,
+            ))
+            db.commit()
+
+        response = self.client.get("/?tab=shopping")
+        self.assertEqual(response.status_code, 200)
+        for expected in (
+            "Магазин Север", "Гипермаркет", "Молоко (1 л)",
+            "Хлеб", "Рыба", "347,50", "89,50", "58,00", "200,00",
+        ):
+            self.assertIn(expected, response.text)
+
+    def test_purchase_history_tolerates_invalid_legacy_receipt_json(self):
+        with self.TestSessionLocal() as db:
+            db.add(models.PurchaseReceipt(
+                family_id=self.family_a_id,
+                user_name="User A",
+                fund_type="food",
+                total_amount=25,
+                items_json="{invalid-json",
+                created_at=datetime.now(),
+                is_archived=False,
+            ))
+            db.commit()
+
+        response = self.client.get("/?tab=shopping")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Операции покупок", response.text)
+
 class FrontendContractTests(unittest.TestCase):
     def test_chat_template_handlers_are_defined(self):
         templates_dir = Path("templates")
