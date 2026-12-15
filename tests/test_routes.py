@@ -6638,6 +6638,55 @@ class RouteAuthorizationTests(unittest.TestCase):
             )
 
 
+    def test_scheduled_push_enqueue_is_idempotent_per_recipient(self):
+        event_key = "test_event_2026-12-15T12:00"
+        with self.TestSessionLocal() as db:
+            main_module._queue_scheduled_push(
+                db, event_key, [self.user_a_id, self.user_b_id],
+                "Reminder", "Scheduled test", "/?tab=tasks",
+            )
+            main_module._queue_scheduled_push(
+                db, event_key, [self.user_a_id, self.user_b_id],
+                "Reminder", "Scheduled test", "/?tab=tasks",
+            )
+            rows = db.query(models.ScheduledPushDelivery).filter_by(event_key=event_key).all()
+            self.assertEqual(len(rows), 2)
+            self.assertEqual({row.user_id for row in rows}, {self.user_a_id, self.user_b_id})
+            self.assertTrue(all(row.status == "pending" for row in rows))
+
+    def test_scheduled_push_retries_expired_claim_and_marks_successful_delivery(self):
+        now_dt = main_module.realtime.now_msk()
+        with self.TestSessionLocal() as db:
+            delivery = models.ScheduledPushDelivery(
+                event_key="expired-lease-test", user_id=self.user_a_id,
+                title="Reminder", body="Retry", url="/?tab=tasks",
+                status="sending", attempts=0,
+                next_attempt_at=now_dt - timedelta(minutes=10),
+            )
+            db.add(delivery)
+            db.commit()
+            delivery_id = delivery.id
+
+            with patch.object(main_module.push_service, "send_push_to_users", return_value=set()):
+                main_module._dispatch_scheduled_pushes(db, limit=1)
+            retry = db.query(models.ScheduledPushDelivery).filter_by(id=delivery_id).one()
+            self.assertEqual(retry.status, "pending")
+            self.assertEqual(retry.attempts, 1)
+            self.assertGreater(retry.next_attempt_at, now_dt)
+
+            retry.next_attempt_at = main_module.realtime.now_msk() - timedelta(minutes=1)
+            db.commit()
+            with patch.object(
+                main_module.push_service, "send_push_to_users",
+                return_value={self.user_a_id},
+            ):
+                main_module._dispatch_scheduled_pushes(db, limit=1)
+            sent = db.query(models.ScheduledPushDelivery).filter_by(id=delivery_id).one()
+            self.assertEqual(sent.status, "sent")
+            self.assertEqual(sent.attempts, 1)
+            self.assertIsNotNone(sent.sent_at)
+
+
 class FrontendContractTests(unittest.TestCase):
     def test_chat_template_handlers_are_defined(self):
         templates_dir = Path("templates")
