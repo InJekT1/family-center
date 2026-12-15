@@ -326,7 +326,8 @@
                     const response = await fetch('/api/offline/budget/transaction', {
                         method: 'POST', credentials: 'same-origin', cache: 'no-store',
                         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                        body: JSON.stringify({ ...operation.payload, operation_key: operation.operation_key })
+                        body: JSON.stringify({ ...operation.payload, operation_key: operation.operation_key,
+                            expected_user_id: operation.user_id, expected_family_id: operation.family_id })
                     });
                     if (response.status === 401) throw new Error('Сеанс завершён. Финансовая операция сохранена на устройстве.');
                     if (response.status === 400 || response.status === 409 || response.status === 403 || response.status === 422) {
@@ -345,7 +346,9 @@
                     body: JSON.stringify({
                         action_id: operation.action_id,
                         task_item_id: operation.task_item_id,
-                        is_done: operation.is_done
+                        is_done: operation.is_done,
+                        expected_user_id: operation.user_id,
+                        expected_family_id: operation.family_id
                     })
                 });
                 if (response.status === 401) throw new Error('Сеанс завершён. Очередь сохранена на устройстве.');
