@@ -239,8 +239,15 @@
             Number(identity.family_id) !== Number(expectedIdentity.family_id)) {
             throw new Error('Аккаунт изменился во время обновления покупок. Повторите загрузку.');
         }
+        const queuedShopping = (await pendingOperations()).some(operation =>
+            operation.kind === 'shopping_operation' &&
+            Number(operation.user_id) === Number(expectedIdentity.user_id) &&
+            Number(operation.family_id) === Number(expectedIdentity.family_id));
         const saved = await tx(SNAPSHOTS, 'readonly', store => store.get(expectedKey));
         if (!saved) throw new Error('Сначала сохраните офлайн-данные приложения.');
+        // Initial page refreshes can run before queue replay. Never replace optimistic
+        // local shopping state while any operation for this account is still pending.
+        if (queuedShopping) return saved.shopping || shopping;
         saved.shopping = shopping;
         saved.shopping_saved_at = new Date().toISOString();
         await tx(SNAPSHOTS, 'readwrite', store => {
