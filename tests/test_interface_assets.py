@@ -1216,8 +1216,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("shoppingVisibleLimit + 50", client)
         self.assertIn("' · Показано: ' + visibleItems.length + ' из ' + items.length", client)
 
-if __name__ == "__main__":
-    unittest.main()
+
     def test_future_meal_plans_are_collapsed_and_have_quick_add_action(self):
         template = (Path(__file__).resolve().parents[1] / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
         mealplan_start = template.index('<div id="shopping-view-mealplan"')
@@ -1229,3 +1228,6 @@ if __name__ == "__main__":
         self.assertIn('Запланированные даты · {{ dated_meal_plans | length }}', mealplan)
         self.assertNotIn('<details class="fc-meal-future-plans" open', mealplan)
         self.assertIn('id="dm-plan-date"', (Path(__file__).resolve().parents[1] / "templates" / "modals.html").read_text(encoding="utf-8"))
+
+if __name__ == "__main__":
+    unittest.main()
