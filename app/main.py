@@ -2794,6 +2794,8 @@ def _clean_recipe_fields(category: str, title: str, ingredients: str, instructio
 @app.post("/recipe/add")
 def add_recipe(request: Request, category: str = Form(""), title: str = Form(""), ingredients: str = Form(""), instructions: str = Form(""), is_shared: str = Form(None), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_recipes:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     fields = _clean_recipe_fields(category, title, ingredients, instructions)
     if user and fields:
         category, title, ingredients, instructions = fields
@@ -2804,6 +2806,8 @@ def add_recipe(request: Request, category: str = Form(""), title: str = Form("")
 @app.post("/recipe/edit/{recipe_id}")
 def edit_recipe(recipe_id: int, request: Request, category: str = Form(""), title: str = Form(""), ingredients: str = Form(""), instructions: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_recipes:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     rec = db.query(models.Recipe).filter(models.Recipe.id == recipe_id, models.Recipe.family_id == user.family_id).first()
@@ -2816,6 +2820,8 @@ def edit_recipe(recipe_id: int, request: Request, category: str = Form(""), titl
 @app.post("/recipe/to_cart_selected")
 def recipe_to_cart_selected(request: Request, selected_items: list[str] = Form([]), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_recipes:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if user and selected_items:
         existing = db.query(models.ShoppingItem).filter(
             models.ShoppingItem.family_id == user.family_id,
@@ -3273,6 +3279,8 @@ def toggle_task_item(item_id: int, request: Request, return_tab: str = Form("tas
 @app.post("/bday/add")
 def add_bday(request: Request, person_name: str = Form(...), birth_date: str = Form(...), gift_ideas: str = Form(""), is_shared: str = Form(None), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_bdays:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if user and person_name.strip():
         try:
             datetime.strptime(birth_date, "%Y-%m-%d")
@@ -3285,6 +3293,8 @@ def add_bday(request: Request, person_name: str = Form(...), birth_date: str = F
 @app.post("/bday/edit/{bday_id}")
 def edit_bday(bday_id: int, request: Request, person_name: str = Form(...), birth_date: str = Form(...), gift_ideas: str = Form(""), is_shared: str = Form(None), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_bdays:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     b = db.query(models.Birthday).filter(models.Birthday.id == bday_id, models.Birthday.family_id == user.family_id).first()
@@ -3303,6 +3313,8 @@ def edit_bday(bday_id: int, request: Request, person_name: str = Form(...), birt
 @app.post("/bday/delete/{bday_id}")
 def delete_bday(bday_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_bdays:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     b = db.query(models.Birthday).filter(models.Birthday.id == bday_id, models.Birthday.family_id == user.family_id).first()
@@ -3314,6 +3326,8 @@ def delete_bday(bday_id: int, request: Request, db: Session = Depends(database.g
 @app.post("/bday/update_gifts/{bday_id}")
 def update_bday_gifts(bday_id: int, request: Request, gift_ideas: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_bdays:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     b = db.query(models.Birthday).filter(models.Birthday.id == bday_id, models.Birthday.family_id == user.family_id).first()
@@ -3445,6 +3459,8 @@ def done_calendar_reminder(rem_id: int, request: Request, db: Session = Depends(
 @app.post("/chat/room/create")
 def create_chat_room(request: Request, chat_type: str = Form("direct"), target_user_id: int = Form(0), group_title: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_chat:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     if chat_type == "direct" and target_user_id > 0:
@@ -3474,6 +3490,8 @@ def create_chat_room(request: Request, chat_type: str = Form("direct"), target_u
 @app.post("/chat/room/delete/{room_id}")
 def delete_chat_room(room_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_chat:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     rm = db.query(models.ChatRoom).filter(models.ChatRoom.id == room_id, models.ChatRoom.family_id == user.family_id).first()
@@ -3689,6 +3707,8 @@ async def api_send_chat_voice(request: Request, room_id: int = Form(...), durati
 @app.post("/car/settings")
 def update_car_settings(request: Request, car_name: str = Form(...), current_mileage: int = Form(...), last_oil_mileage: int = Form(...), oil_interval: int = Form(7500), work_days: int = Form(15), work_dist_roundtrip: float = Form(75.0), weekend_days: int = Form(15), weekend_dist_per_day: float = Form(20.0), avg_consumption: float = Form(10.5), planned_fuel_price: float = Form(75.0), buffer_percent: float = Form(10.0), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_auto:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
@@ -3729,6 +3749,8 @@ def update_car_settings(request: Request, car_name: str = Form(...), current_mil
 @app.post("/car/mileage")
 def update_car_mileage(request: Request, new_mileage: int = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_auto:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
@@ -3750,6 +3772,8 @@ def add_car_fuel(
     db: Session = Depends(database.get_db),
 ):
     user = get_current_user(request, db)
+    if not user or not user.show_auto:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     _lock_family_budget(db, user.family_id)
@@ -3811,6 +3835,8 @@ def add_car_fuel(
 @app.post("/car/transfer_remainder")
 def transfer_fuel_remainder(request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_auto:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     _lock_family_budget(db, user.family_id)
@@ -3841,6 +3867,8 @@ def transfer_fuel_remainder(request: Request, db: Session = Depends(database.get
 @app.post("/car/maintenance")
 async def add_car_maintenance(request: Request, action_type: str = Form(...), title: str = Form(...), amount: float = Form(0.0), new_mileage: int = Form(0), operation_key: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_auto:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     _lock_family_budget(db, user.family_id)
@@ -4099,6 +4127,8 @@ def update_module_visibility(
 @app.post("/status/send")
 async def send_quick_status(request: Request, status_text: str = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_statuses:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if user and status_text.strip():
         log = db.query(models.FamilyStatusLog).filter(models.FamilyStatusLog.user_id == user.id).first()
         if not log:
@@ -4127,6 +4157,8 @@ async def send_quick_status(request: Request, status_text: str = Form(...), db: 
 @app.post("/status/button/add")
 def add_status_button(request: Request, emoji: str = Form("🚗"), label: str = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_statuses:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if user and label.strip():
         db.add(models.QuickStatusButton(family_id=user.family_id, emoji=emoji.strip() or "⚡", label=label.strip()))
         db.commit()
@@ -4135,6 +4167,8 @@ def add_status_button(request: Request, emoji: str = Form("🚗"), label: str = 
 @app.post("/status/button/delete/{btn_id}")
 def delete_status_button(btn_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_statuses:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     btn = db.query(models.QuickStatusButton).filter(models.QuickStatusButton.id == btn_id, models.QuickStatusButton.family_id == user.family_id).first()
@@ -4611,6 +4645,8 @@ def reopen_budget_period(request: Request, db: Session = Depends(database.get_db
 @app.post("/recipe/delete/{recipe_id}")
 def delete_recipe(recipe_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_recipes:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     rec = db.query(models.Recipe).filter(models.Recipe.id == recipe_id, models.Recipe.family_id == user.family_id).first()
@@ -4636,6 +4672,8 @@ def delete_recipe(recipe_id: int, request: Request, db: Session = Depends(databa
 @app.post("/mealplan/set")
 def set_mealplan_cell(request: Request, day_index: int = Form(...), meal_type: str = Form(...), recipe_id: int = Form(0), custom_title: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_recipes:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     if day_index not in range(7) or meal_type not in ("breakfast", "lunch", "dinner") or recipe_id < 0:
@@ -4671,6 +4709,8 @@ def move_mealplan_cell(
     db: Session = Depends(database.get_db),
 ):
     user = get_current_user(request, db)
+    if not user or not user.show_recipes:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     valid_meals = ("breakfast", "lunch", "dinner")
@@ -4715,6 +4755,8 @@ def move_mealplan_cell(
 @app.post("/mealplan/clear")
 def clear_mealplan_cell(request: Request, day_index: int = Form(...), meal_type: str = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_recipes:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     if day_index not in range(7) or meal_type not in ("breakfast", "lunch", "dinner"):
@@ -4733,6 +4775,8 @@ def clear_mealplan_cell(request: Request, day_index: int = Form(...), meal_type:
 @app.post("/mealplan/date/delete/{plan_id}")
 def delete_dated_mealplan(plan_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_recipes:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     row = db.query(models.DatedMealPlan).filter(
@@ -4756,6 +4800,8 @@ def set_dated_mealplan(
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
+    if not user or not user.show_recipes:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     try:
@@ -4945,6 +4991,8 @@ STORAGE_CATEGORIES = {
 @app.post("/storage/add")
 def add_storage_item(request: Request, title: str = Form(...), category: str = Form("Сезонное"), location: str = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_storage:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     clean_title, clean_location = (title or "").strip(), (location or "").strip()
     clean_category = (category or "Сезонное").strip()
     if user and clean_title and clean_location and len(clean_title) <= 200 and len(clean_location) <= 300 and clean_category in STORAGE_CATEGORIES:
@@ -4955,6 +5003,8 @@ def add_storage_item(request: Request, title: str = Form(...), category: str = F
 @app.post("/storage/edit/{item_id}")
 def edit_storage_item(item_id: int, request: Request, title: str = Form(...), category: str = Form("Сезонное"), location: str = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_storage:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     item = db.query(models.StorageItem).filter(
@@ -4971,6 +5021,8 @@ def edit_storage_item(item_id: int, request: Request, title: str = Form(...), ca
 @app.post("/storage/delete/{item_id}")
 def delete_storage_item(item_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_storage:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     st = db.query(models.StorageItem).filter(models.StorageItem.id == item_id, models.StorageItem.family_id == user.family_id).first()
@@ -5343,6 +5395,8 @@ def edit_status_button(
     is_active: str = Form(None), db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
+    if not user or not user.show_statuses:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     btn = db.query(models.QuickStatusButton).filter(
