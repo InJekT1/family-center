@@ -289,6 +289,7 @@ def run_mobile(browser, base_url: str) -> None:
     offline_page = context.new_page()
     offline_page_errors: list[str] = []
     offline_page.on("pageerror", lambda error: offline_page_errors.append(str(error)))
+    offline_page.add_init_script("Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });")
     offline_page.goto(base_url + "/static/manifest.json", wait_until="domcontentloaded")
     offline_page.evaluate("""async () => {
         const db = await new Promise((resolve, reject) => {
