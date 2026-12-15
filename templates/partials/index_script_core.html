@@ -244,11 +244,19 @@
 
             dayInput.value = String(dayIdx);
             mealInput.value = mealType;
-            const moveDateDay = document.getElementById('md-source-day');
-            const moveDateMeal = document.getElementById('md-source-meal');
+            // Keep both move forms tied to the exact slot currently being edited.
+            // These values must be refreshed on every open, not left to stale modal state.
+            const moveSourceIds = [
+                ['mm-source-day', 'mm-source-meal'],
+                ['md-source-day', 'md-source-meal']
+            ];
+            moveSourceIds.forEach(([dayId, mealId]) => {
+                const sourceDay = document.getElementById(dayId);
+                const sourceMeal = document.getElementById(mealId);
+                if (sourceDay) sourceDay.value = String(dayIdx);
+                if (sourceMeal) sourceMeal.value = mealType;
+            });
             const moveDateInput = document.getElementById('md-target-date');
-            if (moveDateDay) moveDateDay.value = String(dayIdx);
-            if (moveDateMeal) moveDateMeal.value = mealType;
             if (moveDateInput) moveDateInput.value = '';
             titleElement.textContent = '🗓 ' + title;
             recipeSelect.value = '0';
