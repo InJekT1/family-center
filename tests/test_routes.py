@@ -87,6 +87,25 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.client.cookies.clear()
         self.client.cookies.set("user_id", make_session_cookie(self.user_a_id))
 
+    def test_https_origin_is_accepted_when_amvera_forwards_internal_http(self):
+        response = self.client.post(
+            "/logout",
+            headers={
+                "origin": "https://testserver",
+                "x-forwarded-proto": "https",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+
+        rejected = self.client.post(
+            "/logout",
+            headers={"origin": "https://testserver"},
+            follow_redirects=False,
+        )
+        self.assertEqual(rejected.status_code, 403)
+        self.assertEqual(rejected.json().get("error"), "cross_origin_request_rejected")
+
     def test_websocket_rejects_cross_origin_and_foreign_family_sessions(self):
         path = f"/ws/{self.family_a_id}/{self.user_a_id}"
         with self.assertRaises(WebSocketDisconnect):
