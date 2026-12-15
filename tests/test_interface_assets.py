@@ -777,6 +777,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("store.get(expectedKey)", handler)
         self.assertGreaterEqual(handler.count("Number(identity.user_id) !== Number(expectedIdentity.user_id)"), 2)
         self.assertIn("Бюджет не сохранён", handler)
+        self.assertIn("Recheck inside the transaction callback", source)
+        self.assertIn("The identity may change while tx() is waiting for IndexedDB to open.", source)
 
     def test_push_setup_registers_worker_and_syncs_profile_toggle(self):
         from pathlib import Path
