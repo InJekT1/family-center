@@ -23,7 +23,7 @@ class InterfaceAssetTests(unittest.TestCase):
         script_url = "/static/offline-tasks.js?v=17"
         self.assertIn(f'src="{script_url}"', offline_html)
         self.assertIn(f"'{script_url}'", service_worker)
-        self.assertIn("family-center-shell-v22", service_worker)
+        self.assertIn("family-center-shell-v23", service_worker)
         # Shared cookies can change in another tab while this page remains bound
         # to its original rendered identity. Never persist a mismatched snapshot.
         self.assertIn("const expectedIdentity = identity ? { ...identity } : null;", offline_bundle)
@@ -308,7 +308,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("allPending.filter(item => item.user_id === identity.user_id && item.family_id === identity.family_id)", client)
         self.assertIn("queue.delete(operation.action_id)", client)
         self.assertIn("snapshots.delete(snapshotKey(departingIdentity.user_id, departingIdentity.family_id))", client)
-        self.assertIn("family-center-shell-v22", worker)
+        self.assertIn("family-center-shell-v23", worker)
         self.assertIn("/static/offline-tasks.js?v=17", worker)
         self.assertIn("if (!navigator.onLine)", client)
         self.assertIn("window.confirm(", client)
@@ -711,7 +711,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertNotIn("maximum-scale=1.0", viewport)
         self.assertIn("family-center-ui.css?v=6", index)
         self.assertIn("family-center-ui.css?v=6", service_worker)
-        self.assertIn("family-center-shell-v22", service_worker)
+        self.assertIn("family-center-shell-v23", service_worker)
         self.assertNotIn("z-index: 140 !important", css)
         self.assertIn("z-index: 110 !important", css)
 
