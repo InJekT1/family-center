@@ -208,7 +208,8 @@
         await saveSnapshot(snapshot, expectedIdentity);
         return snapshot;
     }
-    async function refreshShoppingSnapshot() {
+    async function refreshShoppingSnapshot(lockHeld = false) {
+        const refresh = async () => {
         const expectedIdentity = identity ? { ...identity } : null;
         if (!expectedIdentity) throw new Error('Не удалось определить аккаунт для сохранения покупок.');
         const expectedKey = snapshotKey(expectedIdentity.user_id, expectedIdentity.family_id);
@@ -258,6 +259,8 @@
             return store.put(saved);
         });
         return shopping;
+        };
+        return lockHeld ? refresh() : withQueueMutationLock(refresh);
     }
     async function refreshBudgetSnapshot() {
         // Pin the owner before the request: another tab can replace the shared session cookie.
@@ -1216,7 +1219,7 @@
                         Number(entry.family_id) === Number(identity?.family_id));
                     if (!remainingShopping) {
                         try {
-                            const freshShopping = await refreshShoppingSnapshot();
+                            const freshShopping = await refreshShoppingSnapshot(true);
                             if (isOfflinePage) renderShoppingSnapshot(freshShopping);
                         } catch (_) { /* Keep the last safe shopping snapshot. */ }
                     }
