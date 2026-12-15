@@ -791,3 +791,55 @@ body:not([data-theme="tg_dark"]):not([data-theme="graphite"]) { color-scheme: li
     min-height: 58px;
   }
 }
+
+
+/* Compact, consistent interaction surfaces for the busiest sections. */
+.fc-push-setup {
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--primary) 22%, var(--border));
+  background: color-mix(in srgb, var(--primary) 5%, var(--card));
+}
+.fc-push-setup .row { gap: 10px; }
+.fc-push-setup-copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+}
+.fc-push-setup button {
+  min-height: 36px;
+  flex: 0 0 auto;
+  padding-inline: 13px;
+}
+#budget .card > details > summary,
+#tasks .card > details > summary,
+#shopping .card > details > summary,
+#health .card > details > summary,
+#auto .card > details > summary {
+  min-height: 42px;
+  padding-block: 4px;
+  border-radius: 9px;
+}
+#budget .card > details > summary:focus-visible,
+#tasks .card > details > summary:focus-visible,
+#shopping .card > details > summary:focus-visible,
+#health .card > details > summary:focus-visible,
+#auto .card > details > summary:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
+}
+#tasks .row:has(> .task-batch-cb) { min-height: 48px; }
+#tasks .row:has(> .task-batch-cb) button { min-width: 38px; min-height: 38px; }
+#shopping .shop-check-row { min-height: 48px; }
+@media (max-width: 480px) {
+  .fc-push-setup { padding: 8px 10px; }
+  .fc-push-setup-copy { font-size: 11px; }
+  #budget .card > details > summary,
+  #tasks .card > details > summary,
+  #shopping .card > details > summary,
+  #health .card > details > summary,
+  #auto .card > details > summary { min-height: 44px; }
+}
