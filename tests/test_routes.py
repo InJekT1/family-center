@@ -7874,3 +7874,112 @@ class FrontendContractTests(unittest.TestCase):
         cookie_header = post_response.headers.get("set-cookie", "")
         self.assertIn("user_id=", cookie_header)
         self.assertIn("Max-Age=0", cookie_header)
+
+
+    def test_shopping_restore_returns_archived_item_without_repeating_purchase(self):
+        with self.TestSessionLocal() as db:
+            item = models.ShoppingItem(
+                family_id=self.family_a_id, name="Milk", store_name="Market",
+                is_bought=True, bought_at=datetime.now(), actual_price=80,
+            )
+            db.add(item)
+            db.commit()
+            item_id = item.id
+
+        response = self.client.post(f"/shopping/restore/{item_id}", follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            item = db.query(models.ShoppingItem).filter_by(id=item_id).one()
+            self.assertFalse(item.is_bought)
+            self.assertIsNone(item.bought_at)
+            self.assertEqual(item.actual_price, 80)
+
+    def test_shopping_bulk_delete_removes_selected_pending_items_but_not_foreign_or_base(self):
+        with self.TestSessionLocal() as db:
+            pending = models.ShoppingItem(family_id=self.family_a_id, name="Pending")
+            bought = models.ShoppingItem(family_id=self.family_a_id, name="Bought", is_bought=True)
+            base = models.ShoppingItem(family_id=self.family_a_id, name="Base", is_base_basket=True)
+            foreign = models.ShoppingItem(family_id=self.family_b_id, name="Foreign")
+            db.add_all([pending, bought, base, foreign])
+            db.commit()
+            ids = [pending.id, bought.id, base.id, foreign.id]
+
+        response = self.client.post(
+            "/shopping/delete_batch",
+            data={"selected_item_ids": ",".join(map(str, ids))},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            remaining = {item.name for item in db.query(models.ShoppingItem).all()}
+            self.assertEqual(remaining, {"Base", "Foreign"})
+
+    def test_loading_base_basket_is_idempotent_and_preserves_quantity(self):
+        with self.TestSessionLocal() as db:
+            db.add(models.ShoppingItem(
+                family_id=self.family_a_id, name="Rice", store_name="Market",
+                weight="2 кг", max_price=150, product_url="https://shop.example/rice",
+                is_base_basket=True,
+            ))
+            db.commit()
+
+        first = self.client.post("/shopping/load_base", follow_redirects=False)
+        second = self.client.post("/shopping/load_base", follow_redirects=False)
+        self.assertEqual(first.status_code, 303)
+        self.assertEqual(second.status_code, 303)
+        with self.TestSessionLocal() as db:
+            active = db.query(models.ShoppingItem).filter_by(
+                family_id=self.family_a_id, name="Rice", is_base_basket=False,
+            ).all()
+            self.assertEqual(len(active), 1)
+            self.assertEqual(active[0].weight, "2 кг")
+            self.assertEqual(active[0].max_price, 150)
+            self.assertEqual(active[0].product_url, "https://shop.example/rice")
+
+    def test_shopping_store_names_are_family_valid_and_store_delete_cleans_items(self):
+        with self.TestSessionLocal() as db:
+            own_store = models.Store(family_id=self.family_a_id, name="Own Market")
+            foreign_store = models.Store(family_id=self.family_b_id, name="Foreign Market")
+            db.add_all([own_store, foreign_store])
+            db.commit()
+            own_id, foreign_name = own_store.id, foreign_store.name
+
+        added = self.client.post(
+            "/shopping/add",
+            data={"name": "Apples", "store_name": foreign_name},
+            follow_redirects=False,
+        )
+        self.assertEqual(added.status_code, 303)
+        with self.TestSessionLocal() as db:
+            item = db.query(models.ShoppingItem).filter_by(
+                family_id=self.family_a_id, name="Apples",
+            ).one()
+            self.assertEqual(item.store_name, "Любой")
+
+        with self.TestSessionLocal() as db:
+            db.add(models.ShoppingItem(
+                family_id=self.family_a_id, name="Bread", store_name="Own Market",
+            ))
+            db.commit()
+        deleted = self.client.post(f"/store/delete/{own_id}", follow_redirects=False)
+        self.assertEqual(deleted.status_code, 303)
+        with self.TestSessionLocal() as db:
+            bread = db.query(models.ShoppingItem).filter_by(
+                family_id=self.family_a_id, name="Bread",
+            ).one()
+            self.assertEqual(bread.store_name, "Любой")
+
+    def test_duplicate_store_names_are_not_created(self):
+        first = self.client.post(
+            "/store/add", data={"name": "  Market  "}, follow_redirects=False,
+        )
+        second = self.client.post(
+            "/store/add", data={"name": "market"}, follow_redirects=False,
+        )
+        self.assertEqual(first.status_code, 303)
+        self.assertEqual(second.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.Store).filter_by(family_id=self.family_a_id).count(),
+                1,
+            )
