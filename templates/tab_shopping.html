@@ -159,7 +159,7 @@
     {% if user.show_recipes %}
     <div id="shopping-view-recipes" class="fc-shopping-view" data-shopping-view="recipes">
     <div class="card">
-        <div class="row fc-shopping-panel-heading"><div><h2>Книга рецептов</h2><p>Быстрый поиск блюд и ингредиентов</p></div><button type="button" class="small" onclick="openSheet('sheet-recipe')">+ Рецепт</button></div>
+        <div class="row fc-shopping-panel-heading"><div><h2>Рецепты</h2><p>Поиск по названию и ингредиентам</p></div><button type="button" class="small" onclick="openSheet('sheet-recipe')">+ Добавить</button></div>
 
         <!-- Подвкладка 1: Книга рецептов (поиск + алфавитная сортировка + категории) -->
         <div id="subtab-recipes">
@@ -181,11 +181,10 @@
                 <div style="margin-top: 8px; border-top: 1px solid var(--border); padding-top: 6px;">
                     {% for r in r_list %}
                     <div class="recipe-item-row" data-rname="{{ r.title | lower }}" data-ringredients="{{ r.ingredients | lower }}" style="padding: 8px 0; border-bottom: 1px solid var(--border);">
-                        <div style="font-weight: 700; font-size: 15px; color: var(--primary); margin-bottom: 6px; cursor: pointer;" onclick="openRecipeReadModal({{ r.id }})">
-                            📖 {{ r.title }}
-                        </div>
+                        <button type="button" class="fc-recipe-title" onclick="openRecipeReadModal({{ r.id }})">{{ r.title }}</button>
+                        <div class="fc-recipe-ingredients">{{ r.ingredients }}</div>
                         <div class="row" style="justify-content: flex-start; gap: 6px; flex-wrap: wrap;">
-                            <button type="button" class="small" style="height: 28px; font-size: 11px;" onclick="openRecipeBuyModal({{ r.id }})">🛒 Купить ингредиенты</button>
+                            <button type="button" class="small" style="height: 28px; font-size: 11px;" onclick="openRecipeBuyModal({{ r.id }})">🛒 В покупки</button>
                             <button type="button" class="secondary small" style="height: 28px; font-size: 11px;" onclick="openRecipeEditModal({{ r.id }})">✏️ Изменить</button>
                             <form action="/recipe/delete/{{ r.id }}" method="post" style="margin: 0;" onsubmit="return confirm('Удалить рецепт?');">
                                 <button type="submit" class="danger-soft small" style="height: 28px; font-size: 11px; padding: 0 8px;">🗑</button>
