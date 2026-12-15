@@ -125,7 +125,7 @@ PWA не может гарантированно обеспечить одина
 - `static/secure-offline-store.js`: отдельная IndexedDB `family-center-offline-secure-v1`; encrypted CRUD для `snapshots` и `queue`; атомарные batch put/delete; удаление профиля; миграция выбранного legacy-профиля.
 - `static/secure-offline-bridge.js`: совместимый с прежним callback API мост. Все чтения проходят через расшифрование после unlock; изменения накапливаются в памяти, шифруются и записываются batch-транзакцией. Смешанные put/delete в одном callback отклоняются.
 - `static/secure-offline-session.js`: PIN setup/unlock UI, блокировка после 5 минут бездействия, блокировка при `visibilitychange` hidden и `pagehide`, очистка локального офлайн-экрана, координация блокировки через BroadcastChannel и storage-event fallback. PIN и CryptoKey между вкладками не передаются.
-- `static/offline-tasks.js`: операции snapshots и queue переведены с прямого доступа к legacy DB на encrypted bridge. Прямой IndexedDB доступ здесь оставлен только для отдельной lease-базы синхронизации, не содержащей приватные payload.
+- `static/offline-tasks.js`: операции snapshots и queue переведены с прямого доступа к legacy DB на encrypted bridge. Прямой IndexedDB доступ здесь оставлен только для отдельной lease-базы синхронизации, не содержащей приватные payload. Разблокировка и повтор синхронизации запрещены в background/hidden вкладке; после PIN-диалога повторно проверяется исходная идентичность страницы.
 - `templates/index.html`, `static/offline.html`, `static/sw.js`: загружены и включены в offline shell новые security modules. Service Worker по-прежнему не кэширует API или приватные страницы.
 - Legacy DB открывается с версией 2 перед миграцией и очисткой: это вызывает versionchange у старых вкладок, а прежний код закрывает соединение. Новые старые-кодовые вкладки больше не смогут открыть DB версии 1 и продолжить запись plaintext. Каждая учётная запись мигрирует только собственные строки; данные других профилей остаются до входа и миграции соответствующего профиля. Поэтому общий девайс нельзя считать полностью очищенным, пока не мигрированы все его legacy-профили.
 
@@ -135,7 +135,7 @@ PWA не может гарантированно обеспечить одина
 2. Записи только выбранного user/family профиля шифруются, затем каждая копия проверяется расшифрованием.
 3. Encrypted records и маркер завершения миграции сохраняются одной IndexedDB-транзакцией.
 4. Только после commit удаляются legacy-записи этого профиля.
-5. Если очистка не удалась, старые записи остаются, а PIN-разблокировка блокируется до успешной очистки. Повторная попытка разрешена только при совпадении числа legacy snapshots/queue с зафиксированными при миграции counts; stale plaintext не перезаписывает новые encrypted records. Записи без достоверных user_id/family_id блокируют автоматическую миграцию и удаление, чтобы не приписать их чужому профилю.
+5. Если очистка не удалась, старые записи остаются, а PIN-разблокировка блокируется до успешной очистки. Вместе с зашифрованными копиями сохраняется AES-GCM-зашифрованный manifest точного исходного batch. Повторная очистка разрешена только при полном совпадении legacy-строк с расшифрованным manifest и counts; одного совпадения количества строк недостаточно. Изменённые или новые legacy-записи не удаляются и не перезаписывают новые encrypted records. Записи без достоверных user_id/family_id блокируют автоматическую миграцию и удаление, чтобы не приписать их чужому профилю.
 6. При обычном logout локальная очистка сначала удаляет legacy plaintext выбранного профиля, затем его encrypted records и vault metadata. Если очистка legacy не удалась, выход блокируется, чтобы не оставить бесконтрольную plaintext-копию.
 
 Внутри зашифрованной очереди сохраняются исходные `action_id`, `operation_key`, порядок, статус, retry/attempt поля, конфликтные сведения, error metadata и payload. Семантика повторной отправки и серверной идемпотентности не менялась.
@@ -143,7 +143,7 @@ PWA не может гарантированно обеспечить одина
 ### Проверки, добавленные в CI
 
 - WebCrypto round-trip, IV uniqueness, wrong PIN, cross-profile AAD, tampering, PIN rotation.
-- Encrypted repository locked-state, отсутствие читаемого payload в IndexedDB envelope, queue round-trip, migration, rollback при commit failure, interrupted cleanup, batch operations и profile deletion.
+- Encrypted repository locked-state, отсутствие читаемого payload в IndexedDB envelope, queue round-trip, migration, rollback при commit failure, interrupted cleanup с exact-manifest retry, batch operations, scoped profile deletion и fail-safe cleanup.
 - Transaction bridge: request.result compatibility, batch writes/deletes, отсутствие commit после ошибки callback, запрет записи в readonly и смешанных операций.
 - `node --check` для security modules и offline task bundle.
 
