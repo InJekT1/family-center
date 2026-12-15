@@ -958,7 +958,7 @@ def run_offline_shopping_e2e(browser, base_url: str) -> None:
     assert item_rows.count() == 50, (
         f"Large shopping list should render only the first 50 items, got {item_rows.count()}"
     )
-    page.get_by_role("button", name="Показать ещё").click()
+    page.get_by_role("button", name="Показать следующие товары").click()
     page.wait_for_function(
         "() => document.querySelectorAll('#offline-shopping-items article.offline-task').length === 64",
         timeout=5000,
