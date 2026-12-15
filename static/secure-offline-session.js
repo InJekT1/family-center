@@ -145,27 +145,27 @@
                 if (setup) {
                     await activeStore.createProfile(pin);
                     const migration = await activeStore.migrateLegacy();
-                    status(migration.legacyCleanupPending
-                        ? 'Защита включена. Старые данные требуют дополнительной проверки очистки.'
-                        : 'Защита офлайн-данных включена.');
+                    if (migration.legacyCleanupPending) {
+                        throw new Error('Старая незашифрованная копия ещё не очищена. Закройте другие вкладки Family Center и повторите разблокировку.');
+                    }
+                    status('Защита офлайн-данных включена.');
                 } else {
                     await activeStore.unlock(pin);
                     const migration = await activeStore.migrateLegacy();
-                    status(migration.legacyCleanupPending
-                        ? 'Данные разблокированы. Обнаружена незавершённая очистка старой копии.'
-                        : 'Локальные данные разблокированы.');
+                    if (migration.legacyCleanupPending) {
+                        throw new Error('Старая незашифрованная копия ещё не очищена. Закройте другие вкладки Family Center и повторите разблокировку.');
+                    }
+                    status('Локальные данные разблокированы.');
                 }
                 startIdleTimer();
                 announce('unlocked');
                 return true;
             } catch (error) {
                 lastError = error?.message || 'Не удалось разблокировать локальные данные.';
-                if (setup && await activeStore.hasProfile()) {
-                    // Profile creation committed; migration failed. Require authentication
-                    // before retrying instead of leaving a half-initialized session unlocked.
-                    activeStore.lock();
-                    setup = false;
-                }
+                // Any failure after PIN validation (including migration/cleanup) must
+                // leave no usable key in memory. A committed new profile now requires PIN.
+                if (activeStore.isUnlocked()) activeStore.lock();
+                if (setup && await activeStore.hasProfile()) setup = false;
             }
         }
     }
