@@ -260,6 +260,22 @@ class FamilyConnectionManager:
         else:
             self.active_connections.pop(family_id, None)
 
+    async def disconnect_user(self, user_id: int):
+        """Close and remove every live socket for a user whose family membership changed."""
+        stale = [
+            (family_id, websocket)
+            for family_id, connections in list(self.active_connections.items())
+            for connected_user_id, websocket in list(connections)
+            if connected_user_id == user_id
+        ]
+        for family_id, websocket in stale:
+            self.disconnect(family_id, websocket)
+            try:
+                await websocket.close(code=1008, reason="Family membership changed")
+            except Exception:
+                # The connection may already be closing; it is still removed from broadcasts.
+                pass
+
     async def broadcast_to_users(self, family_id: int, user_ids: set[int], payload: dict):
         if family_id not in self.active_connections or not user_ids:
             return
