@@ -171,6 +171,22 @@ def assert_active_section(page, section_id: str) -> None:
     )
 
 
+def assert_shopping_subviews(page) -> None:
+    page.locator("#nav-shopping").click()
+    assert_active_section(page, "shopping")
+    for view in ("list", "history", "mealplan", "recipes"):
+        tab = page.locator(f'#shopping [data-shopping-tab="{view}"]')
+        if not tab.count():
+            continue
+        tab.click()
+        panel = page.locator(f'#shopping [data-shopping-view="{view}"]')
+        panel.wait_for(state="visible", timeout=5000)
+        assert page.locator("#shopping .fc-shopping-view:visible").count() == 1
+        assert tab.get_attribute("aria-selected") == "true"
+    page.locator('#shopping [data-shopping-tab="list"]').click()
+    assert page.locator('#shopping [data-shopping-view="list"]').is_visible()
+
+
 def collect_script_syntax_errors(page) -> list[str]:
     scripts = page.locator("script").evaluate_all("""elements => elements
         .filter(script => !script.type || script.type === 'text/javascript' || script.type === 'module')
@@ -214,6 +230,9 @@ def run_no_javascript_navigation(browser, base_url: str) -> None:
     page.locator('form[action="/login"] input[name="password"]').fill(PASSWORD)
     page.locator('form[action="/login"] button[type="submit"]').click()
     page.locator("#today.section.active").wait_for(state="visible", timeout=10000)
+    page.locator("#nav-shopping").click()
+    page.locator("#shopping.section.active").wait_for(state="visible", timeout=10000)
+    assert page.locator("#shopping .fc-shopping-view:visible").count() >= 2, "No-JavaScript shopping content should remain readable"
 
     for tab_id in ("shopping", "tasks", "chat", "today"):
         link = page.locator(f"#nav-{tab_id}")
@@ -303,6 +322,7 @@ def run_desktop(browser, base_url: str) -> None:
     ) if message.type == "error" else None)
 
     login(page, base_url)
+    assert_shopping_subviews(page)
 
     # Another tab may replace the shared session cookie while this page is still
     # rendered for the original account. A foreign snapshot must never be adopted.
