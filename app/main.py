@@ -4817,8 +4817,8 @@ def give_treatment_dose(tr_id: int, request: Request, temp: str = Form(""), retu
 @app.post("/health/treatment/stop/{tr_id}")
 def stop_treatment_course(tr_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
+    if not user or not user.show_health:
+        return RedirectResponse(url="/?tab=settings&err=health_access_disabled", status_code=303)
     tr = db.query(models.ActiveTreatmentCourse).filter(models.ActiveTreatmentCourse.id == tr_id, models.ActiveTreatmentCourse.family_id == user.family_id).first()
     if tr and can_manage_health_record(tr, user):
         tr.is_active = False
@@ -4847,8 +4847,8 @@ def medicine_to_shopping(med_id: int, request: Request, db: Session = Depends(da
 @app.post("/health/med/delete/{med_id}")
 def delete_medicine_item(med_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
+    if not user or not user.show_health:
+        return RedirectResponse(url="/?tab=settings&err=health_access_disabled", status_code=303)
     med = db.query(models.MedicineCabinetItem).filter(models.MedicineCabinetItem.id == med_id, models.MedicineCabinetItem.family_id == user.family_id).first()
     if med:
         db.delete(med)
@@ -5302,8 +5302,8 @@ def edit_doctor_visit(
 @app.post("/health/visit/delete/{visit_id}")
 def delete_doctor_visit(visit_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
+    if not user or not user.show_health:
+        return RedirectResponse(url="/?tab=settings&err=health_access_disabled", status_code=303)
     v = db.query(models.DoctorAppointment).filter(
         models.DoctorAppointment.id == visit_id,
         models.DoctorAppointment.family_id == user.family_id
