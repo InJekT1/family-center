@@ -522,7 +522,7 @@
                 const bought = document.createElement('button');
                 bought.type = 'button';
                 bought.textContent = item.is_bought ? 'Вернуть в список' : 'Куплено';
-                bought.disabled = !!item.pending;
+                bought.disabled = !!item.pending || !!item.is_base_basket;
                 bought.addEventListener('click', async () => {
                     bought.disabled = true;
                     try {
