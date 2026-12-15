@@ -984,3 +984,17 @@ html.fc-shopping-js #shopping .fc-shopping-view:not(.active){display:none!import
 #shopping .fc-meal-slot-edit{font-size:10px;color:var(--muted);}
 #shopping .fc-meal-slot:focus-visible{outline:2px solid var(--primary);outline-offset:-2px;}
 @media(max-width:480px){#shopping .fc-meal-slot{grid-template-columns:78px minmax(0,1fr) auto;gap:5px;}}
+
+/* Recipe reader: accessible cooking checklist and clear empty states. */
+#shopping .fc-empty-recipes{display:grid;justify-items:center;gap:9px;padding:24px 14px;text-align:center;border:1px dashed var(--border);border-radius:14px;color:var(--muted);font-size:12px;line-height:1.5;}
+#shopping .fc-empty-recipes b{color:var(--text);font-size:15px;}
+#shopping .fc-empty-recipes button{min-height:38px;}
+#shopping .fc-recipe-steps-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 8px;font-size:13px;}
+#shopping #rr-progress{color:var(--muted);font-size:11px;font-weight:600;}
+#shopping .fc-recipe-steps-actions{display:flex;justify-content:flex-end;margin-bottom:8px;}
+#shopping .fc-recipe-steps{display:grid;gap:8px;}
+#shopping .fc-recipe-step{display:flex;align-items:flex-start;gap:7px;width:100%;min-height:46px;padding:11px 12px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--text);text-align:left;font-size:13px;line-height:1.5;overflow-wrap:anywhere;}
+#shopping .fc-recipe-step b{flex:none;color:var(--primary);}
+#shopping .fc-recipe-step[aria-pressed="true"],#shopping .fc-recipe-step.is-done{background:var(--bg);color:var(--muted);text-decoration:line-through;opacity:.72;}
+#shopping .fc-recipe-step:focus-visible{outline:2px solid var(--primary);outline-offset:2px;}
+#shopping .fc-recipe-no-steps{margin:0;padding:12px;border-radius:12px;background:var(--bg);color:var(--muted);font-size:12px;line-height:1.5;}
