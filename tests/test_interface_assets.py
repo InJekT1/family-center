@@ -195,6 +195,18 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("window.openMealCellModal = openMealCellModal", script)
         self.assertIn("openMealCellModal(", template)
 
+    def test_weekly_meal_slots_open_the_recipe_picker(self):
+        root = Path(__file__).resolve().parents[1]
+        shopping_html = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        modal = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        self.assertIn("onclick=\"openMealCellModal(", shopping_html)
+        self.assertIn("function openMealCellModal(dayIdx, mealType, title, currentVal)", script)
+        self.assertIn("openSheet('sheet-meal-cell')", script)
+        self.assertIn('id="mc-rec-select"', modal)
+        self.assertIn('id="mc-day"', modal)
+        self.assertIn('id="mc-meal"', modal)
+
     def test_meal_calendar_has_weekday_grid_and_date_prefill_handler(self):
         shopping_html = (Path("templates") / "tab_shopping.html").read_text(encoding="utf-8")
         index_html = (Path("templates") / "index.html").read_text(encoding="utf-8") + "\n" + (Path("templates") / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (Path("templates") / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
