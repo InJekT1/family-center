@@ -231,7 +231,7 @@ class InterfaceAssetTests(unittest.TestCase):
         health_script = (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
         self.assertIn("requestPushPermission()", settings)
         self.assertIn("Настроить уведомления на этом устройстве", settings)
-        self.assertIn("navigator.serviceWorker.register('/sw.js?v=21')", health_script)
+        self.assertIn("navigator.serviceWorker.register('/sw.js?v=22')", health_script)
         self.assertIn("reg.pushManager.getSubscription()", core)
         self.assertIn("/api/push/subscribe", core)
         self.assertNotIn("setInterval(() => {", core)
