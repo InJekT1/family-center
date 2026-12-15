@@ -1517,6 +1517,27 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertTrue(db.query(models.ActiveTreatmentCourse).filter_by(id=treatment_id).one().is_active)
             self.assertIsNotNone(db.query(models.DoctorAppointment).filter_by(id=visit_id).one_or_none())
 
+    def test_new_health_records_store_the_authenticated_author(self):
+        treatment_response = self.client.post(
+            "/health/treatment/add",
+            data={"patient_name": "User A", "medicine_name": "Test medicine",
+                  "dosage": "1 tablet", "interval_hours": "8"},
+            follow_redirects=False,
+        )
+        visit_response = self.client.post(
+            "/health/visit/add",
+            data={"patient_name": "User A", "specialty": "Therapist",
+                  "visit_at": (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M")},
+            follow_redirects=False,
+        )
+        self.assertEqual(treatment_response.status_code, 303)
+        self.assertEqual(visit_response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            treatment = db.query(models.ActiveTreatmentCourse).one()
+            visit = db.query(models.DoctorAppointment).one()
+            self.assertEqual(treatment.created_by_user_id, self.user_a_id)
+            self.assertEqual(visit.created_by_user_id, self.user_a_id)
+
     def test_legacy_health_records_remain_family_shared(self):
         with self.TestSessionLocal() as db:
             db.add(models.ActiveTreatmentCourse(
