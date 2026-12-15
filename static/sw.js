@@ -1,4 +1,10 @@
-const CACHE_VERSION = 'family-center-shell-v17';
+const CACHE_VERSION = 'family-center-shell-v18';
+const REQUIRED_OFFLINE_ASSETS = [
+    '/static/family-center-inline.css?v=4',
+    '/static/family-center-ui.css?v=6',
+    '/static/offline.html',
+    '/static/offline-tasks.js?v=14'
+];
 const SHELL_ASSETS = [
     '/static/family-center-inline.css?v=4',
     '/static/family-center-ui.css?v=6',
@@ -14,8 +20,12 @@ const SHELL_ASSETS = [
 self.addEventListener('install', (event) => {
     event.waitUntil((async () => {
         const cache = await caches.open(CACHE_VERSION);
-        await Promise.all(SHELL_ASSETS.map(async (url) => {
-            try { await cache.add(url); } catch (error) { console.warn('[Family Center] Could not precache shell asset:', url); }
+        // Do not activate a worker that cannot render the essential offline screen.
+        // Optional icons and enhancements remain best-effort to avoid blocking installation.
+        await cache.addAll(REQUIRED_OFFLINE_ASSETS);
+        const required = new Set(REQUIRED_OFFLINE_ASSETS);
+        await Promise.all(SHELL_ASSETS.filter(url => !required.has(url)).map(async (url) => {
+            try { await cache.add(url); } catch (error) { console.warn('[Family Center] Could not precache optional shell asset:', url); }
         }));
         await self.skipWaiting();
     })());
