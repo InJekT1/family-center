@@ -754,6 +754,10 @@ def run_mobile(browser, base_url: str) -> None:
 
     # With PIN disabled, returning after a lock must unlock locally without another prompt.
     page.evaluate("() => window.FamilyCenterSecureSession.lock('e2e-pin-disabled')")
+    offline_page.wait_for_function(
+        "() => window.FamilyCenterSecureSession && !window.FamilyCenterSecureSession.isUnlocked()",
+        timeout=5000,
+    )
     page.evaluate("""() => {
         window.__pinlessUnlock = window.FamilyCenterSecureSession.ensureUnlocked();
     }""")
