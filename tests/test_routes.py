@@ -1483,12 +1483,12 @@ class RouteAuthorizationTests(unittest.TestCase):
         with self.TestSessionLocal() as db:
             treatment = models.ActiveTreatmentCourse(
                 family_id=self.family_a_id, created_by_user_id=self.user_a_id,
-                patient_name="User B", medicine_name="Private medicine",
+                patient_user_id=self.user_b_id, patient_name="User B", medicine_name="Private medicine",
                 dosage="1 tablet", interval_hours=8, next_dose_at=datetime.now() + timedelta(hours=8),
             )
             visit = models.DoctorAppointment(
                 family_id=self.family_a_id, created_by_user_id=self.user_a_id,
-                patient_name="User B", specialty="Private specialty",
+                patient_user_id=self.user_b_id, patient_name="User B", specialty="Private specialty",
                 visit_at=(datetime.now() + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M"),
                 notes="Private notes",
             )
@@ -1537,6 +1537,36 @@ class RouteAuthorizationTests(unittest.TestCase):
             visit = db.query(models.DoctorAppointment).one()
             self.assertEqual(treatment.created_by_user_id, self.user_a_id)
             self.assertEqual(visit.created_by_user_id, self.user_a_id)
+            self.assertEqual(treatment.patient_user_id, self.user_a_id)
+            self.assertEqual(visit.patient_user_id, self.user_a_id)
+
+    def test_duplicate_display_names_do_not_grant_health_record_access(self):
+        with self.TestSessionLocal() as db:
+            duplicate = models.User(
+                username="user-b-duplicate", display_name="User B",
+                hashed_password="unused", family_id=self.family_a_id,
+                show_chat=True, show_health=True,
+            )
+            db.add(duplicate)
+            db.commit()
+            duplicate_id = duplicate.id
+
+        for path, data in (
+            ("/health/treatment/add", {"patient_name": "User B", "medicine_name": "Ambiguous medicine", "dosage": "1", "interval_hours": "8"}),
+            ("/health/visit/add", {"patient_name": "User B", "specialty": "Ambiguous visit", "visit_at": (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M")}),
+        ):
+            self.client.cookies.set("user_id", make_session_cookie(self.user_a_id))
+            self.client.post(path, data=data, follow_redirects=False)
+
+        self.client.cookies.set("user_id", make_session_cookie(duplicate_id))
+        response = self.client.get("/?tab=health")
+        self.assertNotIn("Ambiguous medicine", response.text)
+        self.assertNotIn("Ambiguous visit", response.text)
+        with self.TestSessionLocal() as db:
+            treatment = db.query(models.ActiveTreatmentCourse).filter_by(medicine_name="Ambiguous medicine").one()
+            visit = db.query(models.DoctorAppointment).filter_by(specialty="Ambiguous visit").one()
+            self.assertIsNone(treatment.patient_user_id)
+            self.assertIsNone(visit.patient_user_id)
 
     def test_legacy_health_records_remain_family_shared(self):
         with self.TestSessionLocal() as db:
@@ -1555,13 +1585,13 @@ class RouteAuthorizationTests(unittest.TestCase):
         with self.TestSessionLocal() as db:
             db.add(models.ActiveTreatmentCourse(
                 family_id=self.family_a_id, created_by_user_id=self.user_a_id,
-                patient_name="User B", medicine_name="Confidential medicine",
+                patient_user_id=self.user_b_id, patient_name="User B", medicine_name="Confidential medicine",
                 dosage="Confidential dosage", interval_hours=8,
                 next_dose_at=fixed_now,
             ))
             db.add(models.DoctorAppointment(
                 family_id=self.family_a_id, created_by_user_id=self.user_a_id,
-                patient_name="User B", specialty="Confidential specialty",
+                patient_user_id=self.user_b_id, patient_name="User B", specialty="Confidential specialty",
                 visit_at=fixed_now.strftime("%Y-%m-%dT%H:%M"),
             ))
             db.commit()
