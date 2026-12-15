@@ -1,6 +1,6 @@
 /* Family Center local vault primitives.
- * This module is intentionally not wired into IndexedDB yet.
- * It provides tested WebCrypto primitives; callers must keep CryptoKey objects in memory only.
+ * Vault data keys remain non-extractable and are kept in memory by the session.
+ * No-PIN mode may persist a separate non-extractable device wrapping key in IndexedDB.
  */
 (() => {
     'use strict';
