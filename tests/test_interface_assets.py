@@ -1117,6 +1117,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("const localStoreId = 'local-store-' + operation.action_id", client)
         self.assertIn("item.offline_action_id = operation.action_id", client)
         self.assertIn("store.offline_action_id = operation.action_id", client)
+        self.assertIn("String(entry.offline_action_id || '') === String(operation.action_id)", client)
         self.assertIn("String(item.offline_action_id || '') === String(operation.action_id)", client)
         self.assertIn("String(store.offline_action_id || '') === String(operation.action_id)", client)
         self.assertIn("if (type === 'load_base')", client)
