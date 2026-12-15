@@ -200,7 +200,8 @@ def run_desktop(browser, base_url: str) -> None:
         "tasks": [{"id": 999999, "title": "FOREIGN ACCOUNT SECRET", "is_done": False}],
         "calendar_reminders": [],
     }
-    page.add_init_script("""(foreignSnapshot) => {
+    page.add_init_script("""(() => {
+        const foreignSnapshot = """ + __import__("json").dumps(foreign_snapshot) + """;
         const originalFetch = window.fetch.bind(window);
         let intercepted = false;
         window.fetch = (input, init) => {
@@ -213,7 +214,7 @@ def run_desktop(browser, base_url: str) -> None:
             }
             return originalFetch(input, init);
         };
-    }""", foreign_snapshot)
+    })();""")
     page.reload(wait_until="domcontentloaded")
     page.wait_for_function(
         "() => document.querySelector('#offline-sync-status')?.textContent.includes('другого аккаунта')",
