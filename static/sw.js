@@ -5,7 +5,7 @@ const REQUIRED_OFFLINE_ASSETS = [
     '/static/offline.html',
     '/static/local-security.js?v=1',
     '/static/secure-offline-store.js?v=5',
-    '/static/secure-offline-session.js?v=7',
+    '/static/secure-offline-session.js?v=8',
     '/static/secure-offline-bridge.js?v=1',
     '/static/offline-tasks.js?v=24'
 ];
@@ -20,7 +20,7 @@ const SHELL_ASSETS = [
     '/static/offline.html',
     '/static/local-security.js?v=1',
     '/static/secure-offline-store.js?v=5',
-    '/static/secure-offline-session.js?v=7',
+    '/static/secure-offline-session.js?v=8',
     '/static/offline-tasks.js?v=24',
     '/static/secure-offline-bridge.js?v=1'
 ];
