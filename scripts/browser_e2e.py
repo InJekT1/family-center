@@ -22,9 +22,11 @@ LOCAL_PIN = "BrowserTestVault!2026"
 
 
 def unlock_local_vault(page) -> None:
-    """Proactively unlock the local vault, including after a visibility-triggered lock."""
+    """Complete local-vault setup/unlock and verify the modal stays closed."""
     page.wait_for_function(
-        "() => !!document.querySelector('dialog[open]') || window.FamilyCenterSecureSession?.isUnlocked() === true",
+        "() => !!window.FamilyCenterSecureSession && "
+        "(!!document.querySelector('dialog[open]') || "
+        "window.FamilyCenterSecureSession.isUnlocked() === true)",
         timeout=15000,
     )
     page.evaluate("""() => {
@@ -34,24 +36,44 @@ def unlock_local_vault(page) -> None:
             window.__fcUnlockError = error?.message || String(error);
         });
     }""")
-    page.wait_for_function(
-        "() => !!document.querySelector('dialog[open]') || window.FamilyCenterSecureSession?.isUnlocked() === true || !!window.__fcUnlockError",
-        timeout=15000,
-    )
-    dialogs = page.locator("dialog[open]")
-    assert dialogs.count() <= 1, "Multiple local-vault PIN dialogs were opened for one session"
-    if dialogs.count():
-        dialog = dialogs.first
-        if dialog.is_visible():
+
+    for attempt in range(3):
+        page.wait_for_function(
+            "() => !!document.querySelector('dialog[open]') || "
+            "window.FamilyCenterSecureSession?.isUnlocked() === true || !!window.__fcUnlockError",
+            timeout=15000,
+        )
+        dialogs = page.locator("dialog[open]")
+        assert dialogs.count() <= 1, "Multiple local-vault PIN dialogs were opened for one session"
+        if dialogs.count():
+            dialog = dialogs.first
             inputs = dialog.locator("input")
             inputs.nth(0).fill(LOCAL_PIN)
             if inputs.count() > 1:
                 inputs.nth(1).fill(LOCAL_PIN)
             dialog.locator('button[type="submit"]').click()
-            dialog.wait_for(state="hidden", timeout=15000)
-    page.wait_for_function(
-        "() => window.FamilyCenterSecureSession?.isUnlocked() === true",
-        timeout=15000,
+            dialog.wait_for(state="detached", timeout=15000)
+
+        page.wait_for_function(
+            "() => window.FamilyCenterSecureSession?.isUnlocked() === true || "
+            "!!document.querySelector('dialog[open]') || !!window.__fcUnlockError",
+            timeout=15000,
+        )
+        # A second initialize() may be queued by the offline data bridge.
+        # Let that legitimate initialization settle; never dismiss the dialog
+        # without entering the test PIN.
+        page.wait_for_timeout(300)
+        if page.locator("dialog[open]").count() == 0:
+            unlocked = page.evaluate(
+                "() => window.FamilyCenterSecureSession?.isUnlocked() === true"
+            )
+            if unlocked:
+                return
+
+    error = page.evaluate("() => window.__fcUnlockError || ''")
+    raise AssertionError(
+        "Local vault did not reach a stable unlocked state; "
+        f"open dialogs={page.locator('dialog[open]').count()}, error={error!r}"
     )
 
 
