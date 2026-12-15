@@ -1,12 +1,12 @@
         // --- АНГЛИЙСКИЙ ЯЗЫК ---
         const engWords = [
             {% if all_words %}{% for w in all_words %}
-        { id: {{ w.id }}, level: {{ w.level | tojson }}, block: {{ w.block_num }}, word: {{ w.word | tojson }}, tr: {{ w.transcription | tojson }}, ruTr: {{ (w.ru_transcription or '') | tojson }}, trans: {{ w.translation | tojson }}, grp: {{ (w.confusable_group or '') | tojson }}, count: {{ user_prog[w.id].correct_count if (user_prog and w.id in user_prog) else 0 }}, errors: {{ user_prog[w.id].error_count if (user_prog and w.id in user_prog) else 0 }}, mastered: {{ 'true' if (user_prog and w.id in user_prog and user_prog[w.id].is_mastered) else 'false' }} },
+        { id: {{ w.id }}, level: {{ w.level | tojson | safe }}, block: {{ w.block_num }}, word: {{ w.word | tojson | safe }}, tr: {{ w.transcription | tojson | safe }}, ruTr: {{ (w.ru_transcription or '') | tojson | safe }}, trans: {{ w.translation | tojson | safe }}, grp: {{ (w.confusable_group or '') | tojson | safe }}, count: {{ user_prog[w.id].correct_count if (user_prog and w.id in user_prog) else 0 }}, errors: {{ user_prog[w.id].error_count if (user_prog and w.id in user_prog) else 0 }}, mastered: {{ 'true' if (user_prog and w.id in user_prog and user_prog[w.id].is_mastered) else 'false' }} },
         {% endfor %} {% endif %}
             ];
-        const currentUnlockedLevel = {{ eng_lvl.unlocked_level | tojson if eng_lvl else '"A0"' }};
+        const currentUnlockedLevel = {{ (eng_lvl.unlocked_level if eng_lvl else 'A0') | tojson | safe }};
         const currentUnlockedBlock = {{ eng_lvl.unlocked_block if eng_lvl else 1 }};
-        const levelOrder = {{ level_order | tojson if level_order else '["A0","A1","A2","B1","B2","C1","C2"]' }};
+        const levelOrder = {{ (level_order if level_order else ['A0','A1','A2','B1','B2','C1','C2']) | tojson | safe }};
 
         let currentStudyMode = 'cards', studyDeck = [], fcIdx = 0, matchPool = [], matchRound = 1, matchSelectedLeft = null, matchPairsLeft = 0;
 
