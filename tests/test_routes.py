@@ -2913,6 +2913,28 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(updated.meal_type, "lunch")
             self.assertEqual(updated.custom_title, "Updated lunch")
 
+    def test_dated_mealplan_rejects_dates_outside_visible_horizon(self):
+        current_week_start = realtime.now_msk().date() - timedelta(days=realtime.now_msk().date().weekday())
+        invalid_dates = [
+            (current_week_start - timedelta(days=1)).strftime("%Y-%m-%d"),
+            (current_week_start + timedelta(days=371)).strftime("%Y-%m-%d"),
+        ]
+        for invalid_date in invalid_dates:
+            response = self.client.post(
+                "/mealplan/date/set",
+                data={
+                    "plan_date": invalid_date, "meal_type": "dinner",
+                    "recipe_id": "0", "custom_title": "Out of range",
+                },
+                follow_redirects=False,
+            )
+            self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.DatedMealPlan).filter_by(family_id=self.family_a_id).count(),
+                0,
+            )
+
     def test_dated_mealplan_edit_rejects_foreign_plan_and_occupied_slot(self):
         current_week_start = realtime.now_msk().date() - timedelta(days=realtime.now_msk().date().weekday())
         own_date = (current_week_start + timedelta(days=1)).strftime("%Y-%m-%d")
