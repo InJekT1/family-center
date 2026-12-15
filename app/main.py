@@ -4789,6 +4789,8 @@ def set_dated_mealplan(
 @app.post("/health/treatment/add")
 def add_treatment_course(request: Request, patient_name: str = Form(...), medicine_name: str = Form(...), dosage: str = Form(...), interval_hours: float = Form(6.0), last_temp: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_health:
+        return RedirectResponse(url="/?tab=settings&err=health_access_disabled", status_code=303)
     if user and user.show_health and patient_name.strip() and medicine_name.strip() and dosage.strip() and math.isfinite(interval_hours) and 0 < interval_hours <= 720:
         next_dt = realtime.now_msk() + timedelta(hours=interval_hours)
         db.add(models.ActiveTreatmentCourse(
@@ -4828,6 +4830,8 @@ def stop_treatment_course(tr_id: int, request: Request, db: Session = Depends(da
 @app.post("/health/med/add")
 def add_medicine_item(request: Request, name: str = Form(...), category: str = Form("Прочее"), expiry_date: str = Form(""), quantity_note: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_health:
+        return RedirectResponse(url="/?tab=settings&err=health_access_disabled", status_code=303)
     if user and user.show_health and name.strip():
         db.add(models.MedicineCabinetItem(family_id=user.family_id, name=name.strip(), category=category, expiry_date=normalize_expiry_date(expiry_date), quantity_note=quantity_note.strip()))
         db.commit()
@@ -4858,6 +4862,8 @@ def delete_medicine_item(med_id: int, request: Request, db: Session = Depends(da
 @app.post("/health/visit/add")
 def add_doctor_visit(request: Request, patient_name: str = Form(...), specialty: str = Form(...), clinic_place: str = Form(""), visit_at: str = Form(...), notes: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_health:
+        return RedirectResponse(url="/?tab=settings&err=health_access_disabled", status_code=303)
     if user and user.show_health and patient_name.strip() and specialty.strip() and visit_at:
         try:
             datetime.strptime(visit_at, "%Y-%m-%dT%H:%M")
