@@ -57,7 +57,7 @@
         heading.style.cssText = 'margin:0 0 8px;font-size:21px;';
         const explanation = document.createElement('p');
         explanation.textContent = setup
-            ? 'Используйте от 4 до 12 цифр для защиты сохранённых на этом устройстве данных.'
+            ? 'Используйте от 4 до 12 цифр. Для лучшей защиты рекомендуем PIN из 6 цифр или длиннее.'
             : 'Введите цифровой код для доступа к локальным данным.';
         explanation.style.cssText = 'margin:0 0 18px;color:GrayText;font-size:13px;line-height:1.45;';
         const error = document.createElement('p');
@@ -423,7 +423,7 @@
         const required = await activeStore.pinRequired();
         if (statusNode) statusNode.textContent = required
             ? 'PIN включён на этом устройстве.'
-            : 'PIN отключён. Данные защищены ключом устройства.';
+            : 'PIN отключён. Доступ к локальным данным на этом устройстве будет автоматическим.';
         if (changeButton) {
             changeButton.hidden = false;
             changeButton.textContent = required ? 'Изменить PIN' : 'Задать PIN';
