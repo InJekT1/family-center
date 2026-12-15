@@ -984,6 +984,30 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(db.query(models.CheckupHistory).count(), 0)
             self.assertEqual(db.query(models.ShoppingItem).count(), 0)
 
+    def test_cross_origin_state_changes_are_rejected_but_same_origin_posts_work(self):
+        rejected = self.client.post(
+            "/profile/update",
+            headers={"origin": "https://attacker.example"},
+            data={"display_name": "Attacker changed this"},
+            follow_redirects=False,
+        )
+        self.assertEqual(rejected.status_code, 403)
+        self.assertEqual(rejected.json().get("error"), "cross_origin_request_rejected")
+        with self.TestSessionLocal() as db:
+            actor = db.query(models.User).filter(models.User.id == self.user_a_id).one()
+            self.assertEqual(actor.display_name, "User A")
+
+        accepted = self.client.post(
+            "/profile/update",
+            headers={"origin": "http://testserver"},
+            data={"display_name": "Same Origin Update"},
+            follow_redirects=False,
+        )
+        self.assertEqual(accepted.status_code, 303)
+        with self.TestSessionLocal() as db:
+            actor = db.query(models.User).filter(models.User.id == self.user_a_id).one()
+            self.assertEqual(actor.display_name, "Same Origin Update")
+
     def test_checkup_is_blocked_when_health_module_is_disabled(self):
         with self.TestSessionLocal() as db:
             actor = db.query(models.User).filter(models.User.id == self.user_a_id).one()
