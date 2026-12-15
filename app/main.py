@@ -818,9 +818,12 @@ def _is_same_origin_websocket(origin: str | None, host: str | None) -> bool:
 
 @app.websocket("/ws/{family_id}/{user_id}")
 async def websocket_endpoint(websocket: WebSocket, family_id: int, user_id: int):
-    if not _is_same_origin_websocket(
-        websocket.headers.get("origin"),
-        websocket.headers.get("host"),
+    origin = websocket.headers.get("origin")
+    expected_origin_scheme = "https" if websocket.url.scheme in ("wss", "https") else "http"
+    if (
+        not origin
+        or urlsplit(origin).scheme.lower() != expected_origin_scheme
+        or not _is_same_origin_websocket(origin, websocket.headers.get("host"))
     ):
         await websocket.close(code=1008)
         return
