@@ -5087,6 +5087,8 @@ def import_list_from_chat(msg_id: int, request: Request, db: Session = Depends(d
 @app.post("/chat/forward_list/{msg_id}")
 async def forward_list_to_spouse(msg_id: int, request: Request, target_user_id: int = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_chat:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     orig = db.query(models.ChatMessage).filter(models.ChatMessage.id == msg_id, models.ChatMessage.family_id == user.family_id).first()
