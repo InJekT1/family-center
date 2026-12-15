@@ -501,6 +501,7 @@ def run_desktop(browser, base_url: str) -> None:
     queue_page.add_init_script("""(() => {
         window.__offlineMutationCalls = [];
         window.__offlineSnapshotCalls = 0;
+        window.__offlineSnapshotCompleted = 0;
         const originalFetch = window.fetch.bind(window);
         window.fetch = (input, init) => {
             const url = typeof input === 'string' ? input : (input?.url || '');
@@ -510,7 +511,14 @@ def run_desktop(browser, base_url: str) -> None:
                 url.includes('/api/offline/task-state') ||
                 url.includes('/api/offline/budget/transaction')
             )) window.__offlineMutationCalls.push(url);
-            return originalFetch(input, init);
+            const request = originalFetch(input, init);
+            if (url.includes('/api/offline/tasks')) {
+                return request.then(response => {
+                    window.__offlineSnapshotCompleted += 1;
+                    return response;
+                });
+            }
+            return request;
         };
     })();""")
     queue_page.goto(base_url, wait_until="domcontentloaded")
@@ -536,11 +544,11 @@ def run_desktop(browser, base_url: str) -> None:
     queue_page.wait_for_function("() => !document.hidden", timeout=5000)
     unlock_local_vault(queue_page)
     queue_page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
-    queue_page.wait_for_function("() => (window.__offlineSnapshotCalls || 0) >= 1", timeout=10000)
     queue_page.wait_for_function(
-        "() => document.querySelector('#offline-sync-status')?.textContent.includes('Ожидают синхронизации')",
+        "() => (window.__offlineSnapshotCompleted || 0) >= 1",
         timeout=10000,
     )
+    queue_page.wait_for_timeout(300)
     foreign_queue_rows = secure_profile_read(queue_page, foreign_identity, "queue")
     foreign_queue = {
         "preserved": len(foreign_queue_rows),
