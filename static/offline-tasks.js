@@ -356,7 +356,7 @@
         const operation = {
             action_id: makeId(), kind: 'shopping_operation',
             operation_key: makeId(), user_id: snap.user_id, family_id: snap.family_id,
-            payload: { type, ...fields }, created_at: new Date().toISOString(), status: 'pending'
+            payload: { type, ...fields }, created_at: await nextQueueTimestamp(snap.user_id, snap.family_id), status: 'pending'
         };
         await tx(QUEUE, 'readwrite', store => store.put(operation));
         const items = snap.shopping.items || [];
@@ -737,6 +737,19 @@
     }
     async function pendingOperations() {
         return tx(QUEUE, 'readonly', store => store.getAll());
+    }
+    async function nextQueueTimestamp(userId, familyId) {
+        // Date.now() has millisecond precision. Several rapid offline actions can otherwise
+        // receive the same timestamp and be replayed in random action_id order. Advance past
+        // every queued operation for this account so dependent shopping changes keep FIFO order.
+        const queued = await pendingOperations();
+        let latest = 0;
+        for (const entry of queued) {
+            if (Number(entry.user_id) !== Number(userId) || Number(entry.family_id) !== Number(familyId)) continue;
+            const parsed = Date.parse(entry.created_at || '');
+            if (Number.isFinite(parsed)) latest = Math.max(latest, parsed);
+        }
+        return new Date(Math.max(Date.now(), latest + 1)).toISOString();
     }
     async function updateQueueStatus() {
         const allOperations = await pendingOperations();
