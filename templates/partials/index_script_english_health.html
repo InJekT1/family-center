@@ -296,6 +296,33 @@
             if (input) input.value = q || '';
             filterRecipes();
         }
+        function filterMealRecipes() {
+            const query = (document.getElementById('mc-recipe-search')?.value || '').trim().toLocaleLowerCase('ru');
+            const options = Array.from(document.querySelectorAll('#mc-recipe-list [data-recipe-option]'));
+            let visible = 0;
+            options.forEach(option => {
+                const matches = !query || (option.dataset.recipeSearch || '').includes(query);
+                option.hidden = !matches;
+                option.setAttribute('aria-selected', String(
+                    option.dataset.recipeId === document.getElementById('mc-rec-select')?.value
+                ));
+                if (matches) visible++;
+            });
+            const empty = document.getElementById('mc-recipe-empty');
+            if (empty) empty.style.display = visible ? 'none' : 'block';
+        }
+
+        function selectMealRecipe(id, title) {
+            const select = document.getElementById('mc-rec-select');
+            const custom = document.getElementById('mc-custom');
+            const search = document.getElementById('mc-recipe-search');
+            if (!select) return;
+            select.value = String(id);
+            if (custom) custom.value = '';
+            if (search) search.value = title || '';
+            filterMealRecipes();
+        }
+
         function openMealCellModal(dayIdx, mealType, title, currentVal) {
             document.getElementById('mc-day').value = dayIdx;
             document.getElementById('mc-meal').value = mealType;
@@ -305,18 +332,34 @@
             document.getElementById('mm-target-meal').value = mealType;
             document.getElementById('mc-title').innerText = '🗓 ' + title;
             const recipeSelect = document.getElementById('mc-rec-select');
+            const search = document.getElementById('mc-recipe-search');
+            const custom = document.getElementById('mc-custom');
             recipeSelect.value = '0';
+            if (search) search.value = '';
             const matchedRecipe = Array.from(recipeSelect.options).find(opt =>
                 opt.value !== '0' && currentVal && opt.text.startsWith(currentVal + ' (')
             );
             if (matchedRecipe) {
                 recipeSelect.value = matchedRecipe.value;
-                document.getElementById('mc-custom').value = '';
+                if (search) search.value = allRecipes[Number(matchedRecipe.value)]?.title || currentVal;
+                custom.value = '';
             } else {
-                document.getElementById('mc-custom').value = currentVal || '';
+                custom.value = currentVal || '';
             }
+            filterMealRecipes();
             openSheet('sheet-meal-cell');
         }
+
+        window.filterMealRecipes = filterMealRecipes;
+        window.selectMealRecipe = selectMealRecipe;
+        window.openMealCellModal = openMealCellModal;
+        document.addEventListener('input', event => {
+            if (event.target?.id === 'mc-custom' && event.target.value.trim()) {
+                const select = document.getElementById('mc-rec-select');
+                if (select) select.value = '0';
+                filterMealRecipes();
+            }
+        });
 
         // Аптечка, запись к врачу и система хранения вещей
         function filterMedsByCat(cat) {
