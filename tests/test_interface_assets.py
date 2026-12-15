@@ -195,6 +195,19 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("window.openMealCellModal = openMealCellModal", script)
         self.assertIn("openMealCellModal(", template)
 
+    def test_weekly_meal_recipe_picker_selects_and_filters_recipe_buttons(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        modal = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        self.assertIn("function selectMealRecipe(recipeId, title)", script)
+        self.assertIn("function filterMealRecipes()", script)
+        self.assertIn("data-recipe-option", modal)
+        self.assertIn("data-recipe-search=", modal)
+        self.assertIn("id=\"mc-recipe-search\"", modal)
+        self.assertIn("id=\"mc-recipe-empty\"", modal)
+        self.assertIn("recipeSelect.value = String(recipeId)", script)
+        self.assertIn("option.hidden = !matches", script)
+
     def test_weekly_meal_slots_open_the_recipe_picker(self):
         root = Path(__file__).resolve().parents[1]
         shopping_html = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
