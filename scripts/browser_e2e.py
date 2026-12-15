@@ -335,6 +335,11 @@ def run_mobile(browser, base_url: str) -> None:
         db.close();
     }""")
     offline_page.goto(base_url + "/static/offline.html", wait_until="domcontentloaded")
+    parallel_offline_page = context.new_page()
+    parallel_offline_page.add_init_script("Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });")
+    parallel_offline_page.goto(base_url + "/static/manifest.json", wait_until="domcontentloaded")
+    parallel_offline_page.goto(base_url + "/static/offline.html", wait_until="domcontentloaded")
+    parallel_offline_page.get_by_text("E2E offline task", exact=True).wait_for(state="visible", timeout=5000)
     offline_page.get_by_text("E2E offline task", exact=True).wait_for(state="visible", timeout=5000)
     assert offline_page.get_by_text("E2E foreign account task", exact=True).count() == 0, "Offline page leaked another account snapshot"
     offline_checkbox = offline_page.locator("#offline-task-list input[type=checkbox]")
@@ -467,13 +472,35 @@ def run_mobile(browser, base_url: str) -> None:
         route.fulfill(status=200, json={"status": "applied", "operation_key": payload["operation_key"]})
 
     offline_page.route("**/api/offline/tasks", serve_offline_tasks)
+    parallel_offline_page.route("**/api/offline/tasks", serve_offline_tasks)
+    parallel_offline_page.route(lambda url: url.endswith("/api/offline/budget?b_mode=shared"), serve_offline_budget)
+    parallel_offline_page.route("**/api/offline/task-state", accept_task_sync)
+    parallel_offline_page.route("**/api/offline/budget/transaction", accept_budget_sync)
     offline_page.route(lambda url: url.endswith("/api/offline/budget?b_mode=shared"), serve_offline_budget)
     offline_page.route("**/api/offline/task-state", accept_task_sync)
     offline_page.route("**/api/offline/budget/transaction", accept_budget_sync)
+    # Hold the origin-wide Web Lock to make the competing-tab race deterministic.
     offline_page.evaluate("""() => {
-        Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
-        window.dispatchEvent(new Event('online'));
+        if (!navigator.locks?.request) throw new Error('Chromium Web Locks API is unavailable');
+        let release;
+        window.__releaseTestSyncLock = () => release();
+        window.__testSyncLockReady = new Promise(resolve => {
+            navigator.locks.request('family-center-offline-queue-sync', async lock => {
+                if (!lock) throw new Error('Could not acquire test sync lock');
+                resolve(true);
+                await new Promise(done => { release = done; });
+            });
+        });
     }""")
+    offline_page.evaluate("() => window.__testSyncLockReady")
+    for sync_page in (offline_page, parallel_offline_page):
+        sync_page.evaluate("""() => {
+            Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
+            window.dispatchEvent(new Event('online'));
+        }""")
+    offline_page.wait_for_timeout(250)
+    offline_page.evaluate("() => window.__releaseTestSyncLock()")
+    parallel_offline_page.evaluate("() => window.dispatchEvent(new Event('online'))")
     offline_page.wait_for_function("""() => {
         const status = document.getElementById('offline-sync-status')?.textContent || '';
         return status.includes('синхронизированы') || status.includes('Сеанс завершён') ||
