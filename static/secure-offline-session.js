@@ -114,6 +114,7 @@
             if (accessible) button.setAttribute('aria-label', accessible);
             button.style.cssText = 'width:68px;height:54px;border:1px solid #8883;border-radius:15px;background:color-mix(in srgb, CanvasText 5%, Canvas);color:CanvasText;font-size:23px;font-weight:600;';
             button.addEventListener('click', () => {
+                if (value === 'submit') { submit.click(); return; }
                 if (value === 'backspace') activeInput.value = activeInput.value.slice(0, -1);
                 else if (activeInput.value.length < 12) activeInput.value += value;
                 activeInput.dispatchEvent(new Event('input', { bubbles: true }));
@@ -132,7 +133,7 @@
                 button.type = 'button';
                 button.textContent = index === 0 ? 'PIN' : 'Повтор';
                 button.style.cssText = 'flex:1;padding:8px;border:1px solid #8885;border-radius:10px;background:transparent;color:inherit;';
-                button.addEventListener('click', () => { activeInput = field.input; });
+                button.addEventListener('click', () => { activeInput = field.input; activeInput.focus(); });
                 fieldTabs.appendChild(button);
             });
             form.appendChild(fieldTabs);
@@ -253,7 +254,7 @@
                 if (migration.legacyCleanupPending) {
                     throw new Error('Старая незашифрованная копия ещё не очищена. Закройте остальные вкладки Family Center и повторите попытку.');
                 }
-                status(requiresPin ? 'Локальные данные разблокированы.' : 'Локальные данные доступны без PIN на этом устройстве.');
+                status((await store.pinRequired()) ? 'Локальные данные разблокированы.' : 'Локальные данные доступны без PIN на этом устройстве.');
                 startIdleTimer();
                 const changePinButton = document.getElementById('offline-change-pin');
                 if (changePinButton) changePinButton.hidden = false;
