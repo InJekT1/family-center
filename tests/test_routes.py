@@ -127,6 +127,10 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn('id="budget"', response.text)
         self.assertIn('id="tasks"', response.text)
         self.assertIn('id="nav-today"', response.text)
+        self.assertIn('href="/?tab=today"', response.text)
+        self.assertIn('href="/?tab=shopping"', response.text)
+        self.assertIn('href="/?tab=tasks"', response.text)
+        self.assertIn('href="/?tab=chat"', response.text)
         self.assertIn('/static/family-center-ui.css?v=12', response.text)
         self.assertIn('/static/family-center-ui.js?v=7', response.text)
 
