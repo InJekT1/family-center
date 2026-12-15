@@ -66,7 +66,15 @@ button{font:inherit;padding:10px 16px;border-radius:10px}
 </section>
 <section id="offline-shopping-cache-view" hidden>
 <h2>Список покупок</h2>
-<p>Последняя сохранённая копия. Сейчас доступен только просмотр; изменения появятся после подключения к интернету.</p>
+<p>Изменения сохраняются в зашифрованной очереди и отправляются после подключения. Закрытие чека и списание средств доступны только онлайн.</p>
+<form id="offline-shopping-add-form" class="offline-shopping-form">
+<label>Товар<input name="name" maxlength="200" required placeholder="Например, молоко"></label>
+<label>Магазин<input name="store_name" maxlength="120" value="Любой"></label>
+<label>Количество<input name="weight" maxlength="100" placeholder="1 л, 500 г"></label>
+<label>Предельная цена, ₽<input name="max_price" type="number" min="0" max="10000000" step="0.01" value="0"></label>
+<label>Ссылка на товар<input name="product_url" type="url" maxlength="2048" placeholder="https://..."></label>
+<button type="submit">Добавить товар</button>
+</form>
 <div id="offline-shopping-stores"></div>
 <div id="offline-shopping-items"></div>
 </section>
