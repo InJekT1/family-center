@@ -903,6 +903,126 @@ def run_mobile(browser, base_url: str) -> None:
     print("PASS mobile: 390x844 viewport, bottom navigation, no horizontal overflow, section switching")
 
 
+
+def run_offline_shopping_e2e(browser, base_url: str) -> None:
+    """Exercise offline shopping CRUD, batching, encrypted queue, and restart recovery."""
+    context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    page = context.new_page()
+    page.add_init_script("""
+        Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    """)
+    login(page, base_url)
+    identity = {"user_id": 1, "family_id": 1}
+    shopping_items = [
+        {"id": 5001, "name": "Яблоки", "store_name": "Пятёрочка", "weight": "1 кг",
+         "max_price": 180, "actual_price": 0, "last_price": 0, "price_weight": "",
+         "product_url": "", "is_bought": False, "is_base_basket": False},
+        {"id": 5002, "name": "Кофе", "store_name": "Любой", "weight": "250 г",
+         "max_price": 500, "actual_price": 0, "last_price": 0, "price_weight": "",
+         "product_url": "", "is_bought": False, "is_base_basket": False},
+        {"id": 5003, "name": "Йогурт", "store_name": "Любой", "weight": "4 шт.",
+         "max_price": 200, "actual_price": 0, "last_price": 0, "price_weight": "",
+         "product_url": "", "is_bought": False, "is_base_basket": False},
+        {"id": 5004, "name": "Овсянка", "store_name": "Любой", "weight": "1 кг",
+         "max_price": 120, "actual_price": 0, "last_price": 0, "price_weight": "",
+         "product_url": "", "is_bought": False, "is_base_basket": True},
+    ]
+    shopping_items.extend({
+        "id": 5100 + index, "name": f"Тестовый товар {index:02d}", "store_name": "Любой",
+        "weight": "", "max_price": 0, "actual_price": 0, "last_price": 0,
+        "price_weight": "", "product_url": "", "is_bought": False, "is_base_basket": False
+    } for index in range(60))
+    secure_profile_write(page, identity, "snapshots", [{
+        "key": "1:1",
+        "value": {
+            "key": "1:1", "user_id": 1, "family_id": 1,
+            "generated_at": "2026-12-15T12:00:00",
+            "calendar_reminders": [], "tasks": [],
+            "budget": None,
+            "shopping": {
+                "user_id": 1, "family_id": 1, "generated_at": "2026-12-15T12:00:00",
+                "stores": [
+                    {"id": 51, "name": "Пятёрочка"},
+                    {"id": 52, "name": "Любой"}
+                ],
+                "items": shopping_items
+            }
+        }
+    }])
+    page.on("dialog", lambda dialog: dialog.accept())
+    page.goto(base_url + "/static/offline.html", wait_until="domcontentloaded")
+    reveal_offline_data(page)
+    page.locator("#offline-shopping-cache-view").wait_for(state="visible", timeout=5000)
+    item_rows = page.locator("#offline-shopping-items article.offline-task")
+    assert item_rows.count() == 50, (
+        f"Large shopping list should render only the first 50 items, got {item_rows.count()}"
+    )
+    page.get_by_role("button", name="Показать ещё").click()
+    page.wait_for_function(
+        "() => document.querySelectorAll('#offline-shopping-items article.offline-task').length === 64",
+        timeout=5000,
+    )
+
+    page.locator('#offline-shopping-store-form input[name="name"]').fill("Новый магазин")
+    page.locator('#offline-shopping-store-form button[type="submit"]').click()
+    page.get_by_text("Новый магазин", exact=True).wait_for(state="visible", timeout=5000)
+
+    page.locator('#offline-shopping-add-form input[name="name"]').fill("Овсяное молоко")
+    page.locator('#offline-shopping-add-form input[name="store_name"]').fill("Новый магазин")
+    page.locator('#offline-shopping-add-form input[name="weight"]').fill("1 л")
+    page.locator('#offline-shopping-add-form input[name="max_price"]').fill("160")
+    page.locator('#offline-shopping-add-form button[type="submit"]').click()
+    page.get_by_text("Овсяное молоко", exact=True).wait_for(state="visible", timeout=5000)
+
+    apples = page.locator("#offline-shopping-items article.offline-task").filter(has_text="Яблоки")
+    apples.get_by_role("button", name="Изменить").click()
+    apples.locator('form input[name="name"]').fill("Яблоки зелёные")
+    apples.locator('form input[name="max_price"]').fill("190")
+    apples.locator('form button[type="submit"]').click()
+    page.get_by_text("Яблоки зелёные", exact=True).wait_for(state="visible", timeout=5000)
+
+    coffee = page.locator("#offline-shopping-items article.offline-task").filter(has_text="Кофе")
+    coffee.get_by_role("button", name="Куплено").click()
+    coffee.get_by_text("Куплено", exact=True).wait_for(state="visible", timeout=5000)
+
+    yogurt = page.locator("#offline-shopping-items article.offline-task").filter(has_text="Йогурт")
+    yogurt.get_by_role("button", name="Удалить").click()
+    page.get_by_text("Йогурт", exact=True).wait_for(state="hidden", timeout=5000)
+
+    page.locator("#offline-shopping-load-base").click()
+    page.get_by_text("Овсянка", exact=True).wait_for(state="visible", timeout=5000)
+    queue = secure_profile_read(page, identity, "queue")
+    operation_types = [row.get("payload", {}).get("type") for row in queue]
+    assert operation_types == ["store_add", "add", "update", "set_bought", "delete", "load_base"], (
+        f"Offline shopping operations must be persisted in FIFO order: {operation_types!r}"
+    )
+
+    # Closing and reopening the offline page must restore the optimistic snapshot
+    # from the encrypted queue without duplicating base-basket or newly added rows.
+    page.close()
+    page = context.new_page()
+    page.add_init_script("""
+        Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    """)
+    page.goto(base_url + "/static/offline.html", wait_until="domcontentloaded")
+    reveal_offline_data(page)
+    page.get_by_text("Яблоки зелёные", exact=True).wait_for(state="visible", timeout=5000)
+    page.get_by_text("Овсяное молоко", exact=True).wait_for(state="visible", timeout=5000)
+    page.locator("#offline-shopping-items article.offline-task").filter(has_text="Кофе").get_by_text(
+        "Куплено", exact=True
+    ).wait_for(state="visible", timeout=5000)
+    assert page.get_by_text("Йогурт", exact=True).count() == 0, "Deleted shopping item reappeared after restart"
+    assert page.locator("#offline-shopping-items article.offline-task").filter(
+        has_text="Овсянка"
+    ).count() == 1, "Base basket item was duplicated after offline restart"
+    assert len(secure_profile_read(page, identity, "queue")) == 6, (
+        "Offline shopping queue must survive a full page restart"
+    )
+    context.close()
+    print("PASS offline shopping: 64-item batching, add/edit/buy/delete, base basket, encrypted queue, restart recovery")
+
 def main() -> None:
     with tempfile.TemporaryDirectory(prefix="family-center-browser-") as temporary:
         workdir = Path(temporary)
@@ -947,6 +1067,7 @@ def main() -> None:
                 try:
                     run_desktop(browser, base_url)
                     run_mobile(browser, base_url)
+                    run_offline_shopping_e2e(browser, base_url)
                     run_no_javascript_navigation(browser, base_url)
                 finally:
                     browser.close()
