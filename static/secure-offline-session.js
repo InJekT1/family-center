@@ -198,16 +198,13 @@
                 close(pin);
             });
             ui.dialog.addEventListener('keydown', event => {
-                if (/^\d$/.test(event.key) && event.target === ui.first) {
-                    if (ui.first.value.length < 12) ui.first.value += event.key;
-                    ui.fields[0].update();
-                } else if (event.key === 'Backspace' && event.target === ui.first) {
-                    ui.first.value = ui.first.value.slice(0, -1);
-                    ui.fields[0].update();
+                if (/^\\d$/.test(event.key) && event.target === activeInput) {
+                    if (activeInput.value.length < 12) activeInput.value += event.key;
+                    ui.fields.find(field => field.input === activeInput)?.update();
+                } else if (event.key === 'Backspace' && event.target === activeInput) {
+                    activeInput.value = activeInput.value.slice(0, -1);
+                    ui.fields.find(field => field.input === activeInput)?.update();
                 }
-            });
-            ui.dialog.querySelectorAll('button').forEach(button => {
-                if (button.textContent === '↵') button.addEventListener('click', () => ui.submitKey());
             });
             if (typeof ui.dialog.showModal === 'function') ui.dialog.showModal();
             else ui.dialog.setAttribute('open', '');
