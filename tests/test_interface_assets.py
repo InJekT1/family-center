@@ -1217,6 +1217,12 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("' · Показано: ' + visibleItems.length + ' из ' + items.length", client)
 
 
+    def test_future_dated_meals_do_not_pollute_current_week_ingredients(self):
+        main_source = (Path(__file__).resolve().parents[1] / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn("weekly_date_set = set(weekly_day_dates)", main_source)
+        self.assertIn("if recipe and plan_day in weekly_date_set:", main_source)
+        self.assertIn("Дальние планы остаются в календаре и списке дат", main_source)
+
     def test_future_meal_plans_are_collapsed_and_have_quick_add_action(self):
         template = (Path(__file__).resolve().parents[1] / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
         mealplan_start = template.index('<div id="shopping-view-mealplan"')
