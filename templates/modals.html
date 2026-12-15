@@ -217,8 +217,9 @@
             <div style="font-size: 12px; font-weight: 700; color: var(--primary); margin-bottom: 4px;">🥕 Ингредиенты:</div>
             <div id="rr-ing" style="font-size: 14px; line-height: 1.5;"></div>
         </div>
-        <div style="font-size: 13px; font-weight: 700; margin-bottom: 8px;">👨‍🍳 Этапы приготовления (нажимайте, чтобы отметить):</div>
-        <div id="rr-steps" style="display: grid; gap: 8px;"></div>
+        <div class="fc-recipe-steps-heading"><b>👨‍🍳 Приготовление</b><span id="rr-progress" role="status" aria-live="polite">0 из 0 шагов</span></div>
+        <div class="fc-recipe-steps-actions"><button type="button" class="secondary small" onclick="resetRecipeSteps()">Сбросить отметки</button></div>
+        <div id="rr-steps" class="fc-recipe-steps"></div>
     </div>
 </div>
 
