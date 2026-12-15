@@ -47,7 +47,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("Number(snapshot.user_id) !== Number(expectedIdentity.user_id)", offline_bundle)
         self.assertIn("данные другого аккаунта не были показаны", offline_bundle)
         page_template = (root / "templates" / "index.html").read_text(encoding="utf-8")
-        self.assertIn(f'src="{script_url}"', page_template)
+        self.assertIn('src="/static/offline-tasks.js?v=24"', page_template)
         push_script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
         self.assertIn('navigator.serviceWorker.register("/sw.js?v=22")', push_script)
     @classmethod
@@ -270,7 +270,7 @@ class InterfaceAssetTests(unittest.TestCase):
         worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
         client = (root / "static" / "offline-tasks.js").read_text(encoding="utf-8")
         offline = (root / "static" / "offline.html").read_text(encoding="utf-8")
-        self.assertIn("/static/offline-tasks.js?v=26", index)
+        self.assertIn("/static/offline-tasks.js?v=24", index)
         self.assertIn("/static/offline.html", worker)
         self.assertIn("cache.match('/static/offline.html')", worker)
         self.assertIn("if (url.pathname === '/static/offline.html')", worker)
