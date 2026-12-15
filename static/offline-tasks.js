@@ -64,11 +64,27 @@
         const existing = await tx(SNAPSHOTS, 'readonly', store => store.get(snapshotKey(nextIdentity.user_id, nextIdentity.family_id)));
         identity = nextIdentity;
         try { localStorage.setItem('fc_offline_identity', JSON.stringify(identity)); } catch (_) {}
+        // Reapply this account's pending task changes over the latest server snapshot.
+        // A refresh must not visually undo an offline checkbox change while its request is retrying.
+        const queued = await tx(QUEUE, 'readonly', store => store.getAll());
+        const pendingTaskChanges = queued
+            .filter(item => item.user_id === identity.user_id &&
+                item.family_id === identity.family_id &&
+                item.kind !== 'budget_transaction' && item.status !== 'blocked')
+            .sort((left, right) => String(left.created_at || '').localeCompare(String(right.created_at || '')));
+        const tasks = snapshot.tasks.map(task => ({ ...task }));
+        for (const operation of pendingTaskChanges) {
+            const task = tasks.find(item => item.id === operation.task_item_id);
+            if (task) {
+                task.is_done = !!operation.is_done;
+                task.completed_at = operation.is_done ? operation.created_at : null;
+            }
+        }
         await tx(SNAPSHOTS, 'readwrite', store => store.put({
             key: snapshotKey(identity.user_id, identity.family_id),
             user_id: identity.user_id, family_id: identity.family_id,
             generated_at: snapshot.generated_at || existing?.generated_at || new Date().toISOString(),
-            tasks: snapshot.tasks,
+            tasks,
             calendar_reminders: Array.isArray(snapshot.calendar_reminders) ? snapshot.calendar_reminders : [],
             budget: existing?.budget || null
         }));
