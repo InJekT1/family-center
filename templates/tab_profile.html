@@ -1,5 +1,4 @@
 <div id="profile" class="section {% if active_tab == 'profile' %}active{% endif %}">
-<section class="fc-page-intro"><div class="fc-page-kicker">ВАШ АККАУНТ</div><h1 class="fc-page-title">Профиль</h1><p class="fc-page-subtitle">Личные данные и участие в семейном пространстве.</p></section>
 <div class="card fc-profile-summary"><div class="fc-profile-avatar" aria-hidden="true">{{ (user.display_name or 'П')[0] | upper }}</div><div class="fc-profile-summary-copy"><strong>{{ user.display_name }}</strong><span>Код семьи: <b>{{ family.invite_code }}</b></span></div><form action="/logout" method="post" class="fc-profile-logout"><button type="submit" class="danger-soft small">Выйти</button></form></div>
     <!-- Личные данные -->
     <div class="card">
