@@ -200,9 +200,20 @@ def run_desktop(browser, base_url: str) -> None:
         "tasks": [{"id": 999999, "title": "FOREIGN ACCOUNT SECRET", "is_done": False}],
         "calendar_reminders": [],
     }
-    page.route("**/api/offline/tasks", lambda route: route.fulfill(
-        status=200, content_type="application/json", body=__import__("json").dumps(foreign_snapshot)
-    ))
+    page.add_init_script("""(foreignSnapshot) => {
+        const originalFetch = window.fetch.bind(window);
+        let intercepted = false;
+        window.fetch = (input, init) => {
+            const url = typeof input === 'string' ? input : (input?.url || '');
+            if (!intercepted && url.includes('/api/offline/tasks')) {
+                intercepted = true;
+                return Promise.resolve(new Response(JSON.stringify(foreignSnapshot), {
+                    status: 200, headers: { 'Content-Type': 'application/json' }
+                }));
+            }
+            return originalFetch(input, init);
+        };
+    }""", foreign_snapshot)
     page.reload(wait_until="domcontentloaded")
     page.wait_for_function(
         "() => document.querySelector('#offline-sync-status')?.textContent.includes('другого аккаунта')",
@@ -230,7 +241,6 @@ def run_desktop(browser, base_url: str) -> None:
     assert not stored_identity["foreignSnapshotSaved"], (
         "A response belonging to another account was persisted in IndexedDB"
     )
-    page.unroute("**/api/offline/tasks")
     page.reload(wait_until="domcontentloaded")
 
     for button_id, section in (
