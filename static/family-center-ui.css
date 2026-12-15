@@ -878,3 +878,20 @@ textarea:disabled {
   .card, .fc-more-action, .fc-advanced-field { border: 1px solid CanvasText; }
   button { border: 1px solid ButtonText; }
 }
+
+
+/* Primary navigation progressively enhances links into instant tab switches. */
+.bottom-nav .nav-item {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  text-align: center;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.bottom-nav a.nav-item:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: -3px;
+}
