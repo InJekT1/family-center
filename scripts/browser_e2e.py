@@ -95,7 +95,11 @@ def run_desktop(browser, base_url: str) -> None:
     context = browser.new_context(viewport={"width": 1440, "height": 1000})
     page = context.new_page()
     page_errors: list[str] = []
+    console_errors: list[str] = []
     page.on("pageerror", lambda error: page_errors.append(str(error) + " | " + (error.stack or "") + " | location=" + str(error.__dict__ if hasattr(error, "__dict__") else "")))
+    page.on("console", lambda message: console_errors.append(
+        f"{message.type}: {message.text} @ {message.location}"
+    ) if message.type == "error" else None)
 
     login(page, base_url)
     for button_id, section in (
@@ -141,7 +145,8 @@ def run_desktop(browser, base_url: str) -> None:
     # The app shell and PWA resources must be served successfully.
     assert page.request.get(base_url + "/sw.js").status == 200
     assert page.request.get(base_url + "/static/manifest.json").status == 200
-    assert not page_errors, "Browser JavaScript exceptions: " + " | ".join(page_errors)
+    browser_errors = page_errors + console_errors
+    assert not browser_errors, "Browser JavaScript/console errors: " + " | ".join(browser_errors)
     context.close()
     print("PASS desktop: login, 10 sections, modal accessibility, history, PWA assets")
 
@@ -155,7 +160,11 @@ def run_mobile(browser, base_url: str) -> None:
     )
     page = context.new_page()
     page_errors: list[str] = []
+    console_errors: list[str] = []
     page.on("pageerror", lambda error: page_errors.append(str(error) + " | " + (error.stack or "")))
+    page.on("console", lambda message: console_errors.append(
+        f"{message.type}: {message.text} @ {message.location}"
+    ) if message.type == "error" else None)
 
     login(page, base_url)
     nav = page.locator(".bottom-nav")
@@ -175,7 +184,8 @@ def run_mobile(browser, base_url: str) -> None:
     open_more_section(page, "Семейный бюджет", "budget")
     open_more_section(page, "Профиль, Семья и Архивы", "settings")
 
-    assert not page_errors, "Mobile browser JavaScript exceptions: " + " | ".join(page_errors)
+    browser_errors = page_errors + console_errors
+    assert not browser_errors, "Mobile browser JavaScript/console errors: " + " | ".join(browser_errors)
     context.close()
     print("PASS mobile: 390x844 viewport, bottom navigation, no horizontal overflow, section switching")
 
