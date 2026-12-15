@@ -133,6 +133,15 @@
     });
 })();
 </script><button type="submit">Сохранить настройки</button></form></div>
+        <div class="card" id="offline-security-settings">
+            <h3>PIN-код</h3>
+            <p id="offline-security-settings-status" role="status" aria-live="polite" style="font-size:13px;color:var(--muted);margin:0 0 10px;">PIN можно включить для защиты локальных данных на этом устройстве.</p>
+            <button type="button" class="secondary" id="offline-security-manage" onclick="FamilyCenterSecureSession.manageSettings('manage')" style="width:100%;">Настроить защиту</button>
+            <div class="row" style="gap:8px;margin-top:8px;">
+                <button type="button" class="secondary small" id="offline-security-change-pin" onclick="FamilyCenterSecureSession.manageSettings('change')" hidden>Изменить PIN</button>
+                <button type="button" class="danger-soft small" id="offline-security-toggle-pin" onclick="FamilyCenterSecureSession.manageSettings('toggle')" hidden>Отключить PIN</button>
+            </div>
+        </div>
         <div class="card fc-archive-card">
         <h3>Архивы</h3>
         <details style="border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px;">
