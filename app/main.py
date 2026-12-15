@@ -3196,11 +3196,11 @@ async def apply_offline_budget_transaction(request: Request, db: Session = Depen
     if not isinstance(expected_period_label, str) or not expected_period_label or len(expected_period_label) > 120:
         return JSONResponse({"error": "invalid_period_label"}, status_code=400, headers=headers)
     if expected_period_label != period_label:
-            return JSONResponse({
-                "error": "budget_period_changed",
-                "expected_period_label": expected_period_label,
-                "current_period_label": period_label,
-            }, status_code=409, headers=headers)
+        return JSONResponse({
+            "error": "budget_period_changed",
+            "expected_period_label": expected_period_label,
+            "current_period_label": period_label,
+        }, status_code=409, headers=headers)
 
     category_exists = db.query(models.Category).filter(
         models.Category.family_id == user.family_id,
