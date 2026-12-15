@@ -385,9 +385,9 @@
             }
         } else if (type === 'load_base') {
             const activeKeys = new Set(items.filter(item => !item.is_base_basket && !item.is_bought)
-                .map(item => [String(item.name || '').trim().replace(/\\s+/g, ' ').toLocaleLowerCase('ru-RU'), String(item.store_name || 'Любой').trim().toLocaleLowerCase('ru-RU')].join('|')));
+                .map(item => [String(item.name || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru-RU'), String(item.store_name || 'Любой').trim().toLocaleLowerCase('ru-RU')].join('|')));
             for (const base of items.filter(item => item.is_base_basket)) {
-                const key = [String(base.name || '').trim().replace(/\\s+/g, ' ').toLocaleLowerCase('ru-RU'), String(base.store_name || 'Любой').trim().toLocaleLowerCase('ru-RU')].join('|');
+                const key = [String(base.name || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru-RU'), String(base.store_name || 'Любой').trim().toLocaleLowerCase('ru-RU')].join('|');
                 if (!base.name || activeKeys.has(key)) continue;
                 items.push({ ...base, id: 'local-' + operation.action_id + '-' + items.length, is_base_basket: false, is_bought: false, actual_price: 0, pending: true });
                 activeKeys.add(key);
@@ -489,7 +489,7 @@
                     rename.addEventListener('click', async () => {
                         const nextName = window.prompt('Новое название магазина', store.name || '');
                         if (nextName === null) return;
-                        const cleanName = nextName.trim().replace(/\\s+/g, ' ');
+                        const cleanName = nextName.trim().replace(/\s+/g, ' ');
                         if (!cleanName || cleanName.length > 80) { setStatus('Название магазина должно содержать от 1 до 80 символов.'); return; }
                         rename.disabled = true;
                         try {
@@ -582,7 +582,7 @@
                 edit.addEventListener('click', () => { editForm.hidden = !editForm.hidden; });
                 editForm.addEventListener('submit', async event => {
                     event.preventDefault();
-                    const name = editFields.name.value.trim().replace(/\\s+/g, ' ');
+                    const name = editFields.name.value.trim().replace(/\s+/g, ' ');
                     const maxPrice = Number(editFields.max_price.value || 0);
                     if (!name || !Number.isFinite(maxPrice) || maxPrice < 0 || maxPrice > 10000000) {
                         setStatus('Проверьте название и предельную цену товара.');
@@ -1278,7 +1278,7 @@
             storeForm.addEventListener('submit', async event => {
                 event.preventDefault();
                 const data = new FormData(storeForm);
-                const name = String(data.get('name') || '').trim().replace(/\\s+/g, ' ');
+                const name = String(data.get('name') || '').trim().replace(/\s+/g, ' ');
                 if (!name || name.length > 80) { setStatus('Название магазина должно содержать от 1 до 80 символов.'); return; }
                 const submit = storeForm.querySelector('button[type="submit"]');
                 if (submit) submit.disabled = true;
@@ -1310,7 +1310,7 @@
             shoppingForm.addEventListener('submit', async event => {
                 event.preventDefault();
                 const data = new FormData(shoppingForm);
-                const name = String(data.get('name') || '').trim().replace(/\\s+/g, ' ');
+                const name = String(data.get('name') || '').trim().replace(/\s+/g, ' ');
                 const maxPrice = Number(data.get('max_price') || 0);
                 if (!name || name.length > 200 || !Number.isFinite(maxPrice) || maxPrice < 0 || maxPrice > 10000000) {
                     setStatus('Проверьте название и предельную цену товара.');
