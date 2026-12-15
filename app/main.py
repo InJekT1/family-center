@@ -5472,20 +5472,30 @@ def _push_category_enabled(db, user_id, category):
     return bool(getattr(preference, field, True)) if preference else True
 
 
-def _queue_scheduled_push(db, event_key, user_ids, title, body, url, category="general"):
-    """Persist one scheduled reminder per recipient; unique keys make enqueue idempotent."""
-    if not user_ids:
+def _queue_scheduled_push(db, event_key, user_ids, title, body, url, family_id, category="general"):
+    """Persist a family-scoped reminder per recipient with idempotent event keys."""
+    if not user_ids or family_id is None:
+        return
+    scoped_event_key = f"f{family_id}_{event_key}"[:180]
+    eligible_ids = {
+        user_id for (user_id,) in db.query(models.User.id).filter(
+            models.User.id.in_(user_ids),
+            models.User.family_id == family_id,
+        ).all()
+    }
+    if not eligible_ids:
         return
     existing = {row.user_id for row in db.query(models.ScheduledPushDelivery).filter(
-        models.ScheduledPushDelivery.event_key == event_key,
-        models.ScheduledPushDelivery.user_id.in_(user_ids),
+        models.ScheduledPushDelivery.event_key == scoped_event_key,
+        models.ScheduledPushDelivery.user_id.in_(eligible_ids),
+        models.ScheduledPushDelivery.family_id == family_id,
     ).all()}
     now_dt = realtime.now_msk()
-    for user_id in user_ids:
+    for user_id in eligible_ids:
         if user_id not in existing:
             db.add(models.ScheduledPushDelivery(
-                event_key=event_key, user_id=user_id, title=title[:180],
-                body=body[:500], url=url[:500], category=category,
+                event_key=scoped_event_key, user_id=user_id, family_id=family_id,
+                title=title[:180], body=body[:500], url=url[:500], category=category,
                 status="pending", next_attempt_at=now_dt,
             ))
     try:
@@ -5518,7 +5528,15 @@ def _dispatch_scheduled_pushes(db, limit=100):
             continue
         try:
             recipient = db.query(models.User).filter_by(id=delivery.user_id).first()
-            if not recipient or recipient.push_enabled is False or not _push_category_enabled(db, delivery.user_id, delivery.category):
+            if (
+                not recipient or delivery.family_id is None
+                or recipient.family_id != delivery.family_id
+            ):
+                current = db.query(models.ScheduledPushDelivery).filter_by(id=delivery.id).one()
+                current.status = "skipped"
+                db.commit()
+                continue
+            if recipient.push_enabled is False or not _push_category_enabled(db, delivery.user_id, delivery.category):
                 current = db.query(models.ScheduledPushDelivery).filter_by(id=delivery.id).one()
                 current.status = "skipped"
                 db.commit()
@@ -5571,13 +5589,13 @@ def _run_scheduled_push_tick():
             for c in db.query(models.CalendarReminder).filter(models.CalendarReminder.family_id == fam.id).all():
                 if (c.remind_at or "")[:16] == cur_min:
                     targets = [u.id for u in members if u.show_tasks and can_user_see(c, u.id) and _push_category_enabled(db, u.id, "tasks")]
-                    _queue_scheduled_push(db, f"cal_{c.id}_{cur_min}", targets, "⏰ Напоминание", c.title, "/?tab=tasks", "tasks")
+                    _queue_scheduled_push(db, f"cal_{c.id}_{cur_min}", targets, "⏰ Напоминание", c.title, "/?tab=tasks", fam.id, "tasks")
             for tl in db.query(models.TaskList).filter(models.TaskList.family_id == fam.id, models.TaskList.is_archived == False).all():
                 try: rems = json.loads(tl.reminders_json or "[]")
                 except Exception: rems = []
                 if any(str(r)[:16] == cur_min for r in rems):
                     targets = [u.id for u in members if u.show_tasks and can_user_see(tl, u.id) and _push_category_enabled(db, u.id, "tasks")]
-                    _queue_scheduled_push(db, f"tl_{tl.id}_{cur_min}", targets, "📋 Список задач", tl.title, "/?tab=tasks", "tasks")
+                    _queue_scheduled_push(db, f"tl_{tl.id}_{cur_min}", targets, "📋 Список задач", tl.title, "/?tab=tasks", fam.id, "tasks")
             for tr in db.query(models.ActiveTreatmentCourse).filter(models.ActiveTreatmentCourse.family_id == fam.id, models.ActiveTreatmentCourse.is_active == True).all():
                 if tr.next_dose_at and tr.next_dose_at.strftime("%Y-%m-%dT%H:%M") == cur_min:
                     if tr.created_by_user_id is None:
@@ -5587,7 +5605,7 @@ def _run_scheduled_push_tick():
                         if tr.patient_user_id:
                             recipient_ids.add(tr.patient_user_id)
                         targets = [member.id for member in members if member.id in recipient_ids and member.show_health and _push_category_enabled(db, member.id, "health")]
-                    _queue_scheduled_push(db, f"med_{tr.id}_{cur_min}", targets, "💊 Напоминание о приёме лекарства", "Пора проверить семейный план приёма лекарства.", "/?tab=health", "health")
+                    _queue_scheduled_push(db, f"med_{tr.id}_{cur_min}", targets, "💊 Напоминание о приёме лекарства", "Пора проверить семейный план приёма лекарства.", "/?tab=health", fam.id, "health")
             for v in db.query(models.DoctorAppointment).filter(models.DoctorAppointment.family_id == fam.id, models.DoctorAppointment.is_completed == False).all():
                 v_str = (v.visit_at or "")[:16]
                 if v_str in (cur_min, in_60m):
@@ -5599,7 +5617,7 @@ def _run_scheduled_push_tick():
                         if v.patient_user_id:
                             recipient_ids.add(v.patient_user_id)
                         targets = [member.id for member in members if member.id in recipient_ids and member.show_health and _push_category_enabled(db, member.id, "health")]
-                    _queue_scheduled_push(db, f"vis_{v.id}_{v_str}", targets, f"🩺 {prefix}", "У вас есть запланированный медицинский визит.", "/?tab=health", "health")
+                    _queue_scheduled_push(db, f"vis_{v.id}_{v_str}", targets, f"🩺 {prefix}", "У вас есть запланированный медицинский визит.", "/?tab=health", fam.id, "health")
             if now_dt.strftime("%H:%M") == "09:00":
                 for b in db.query(models.Birthday).filter(models.Birthday.family_id == fam.id).all():
                     if (b.birth_date or "")[5:10] == today_mmdd:
