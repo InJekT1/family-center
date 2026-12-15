@@ -96,6 +96,30 @@ class DatabaseMigrationSafetyTests(unittest.TestCase):
             finally:
                 test_engine.dispose()
 
+    def test_task_revision_timestamp_is_added_to_legacy_schema_without_losing_tasks(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database_path = Path(temp_dir) / "task-revision.db"
+            test_engine = create_engine(f"sqlite:///{database_path}")
+            try:
+                models.Base.metadata.create_all(bind=test_engine)
+                with test_engine.begin() as conn:
+                    conn.exec_driver_sql("ALTER TABLE tasks DROP COLUMN updated_at")
+                    conn.exec_driver_sql(
+                        "INSERT INTO tasks (family_id, owner_id, title, is_shared, is_done) "
+                        "VALUES (1, 1, 'Legacy task', 1, 0)"
+                    )
+
+                run_auto_migrations(target_engine=test_engine, create_backup=False)
+                columns = {column["name"] for column in inspect(test_engine).get_columns("tasks")}
+                self.assertIn("updated_at", columns)
+                with test_engine.connect() as conn:
+                    row = conn.exec_driver_sql(
+                        "SELECT title, is_done, updated_at FROM tasks WHERE title = 'Legacy task'"
+                    ).one()
+                    self.assertEqual(row, ("Legacy task", 0, None))
+            finally:
+                test_engine.dispose()
+
     def test_daily_backup_is_verified_and_retention_keeps_newest(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             database_path = Path(temp_dir) / "family.db"
