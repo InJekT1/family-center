@@ -273,7 +273,7 @@
             </div>
             
             <div class="fc-meal-week-nav" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 12px;">
-                {% if selected_week_start > meal_today - timedelta(days=meal_today.weekday()) %}
+                {% if has_previous_meal_week %}
                 <a class="secondary small" style="text-decoration:none;" href="/?tab=shopping&meal_week={{ previous_meal_week.strftime('%Y-%m-%d') }}#subtab-mealplan" aria-label="Предыдущая неделя">‹</a>
                 {% else %}
                 <span class="secondary small" aria-disabled="true" style="opacity:.35;">‹</span>
@@ -282,7 +282,7 @@
                     <div style="font-size:13px;font-weight:700;">{{ meal_week_label }}</div>
                     {% if is_current_meal_week %}<div style="font-size:10px;color:var(--muted);">Текущая неделя</div>{% else %}<a href="/?tab=shopping#subtab-mealplan" style="font-size:10px;color:var(--primary);">К текущей</a>{% endif %}
                 </div>
-                {% if selected_week_start < meal_today - timedelta(days=meal_today.weekday()) + timedelta(days=364) %}
+                {% if has_next_meal_week %}
                 <a class="secondary small" style="text-decoration:none;" href="/?tab=shopping&meal_week={{ next_meal_week.strftime('%Y-%m-%d') }}#subtab-mealplan" aria-label="Следующая неделя">›</a>
                 {% else %}
                 <span class="secondary small" aria-disabled="true" style="opacity:.35;">›</span>
