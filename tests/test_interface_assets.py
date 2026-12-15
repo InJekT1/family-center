@@ -1218,3 +1218,14 @@ class InterfaceAssetTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+    def test_future_meal_plans_are_collapsed_and_have_quick_add_action(self):
+        template = (Path(__file__).resolve().parents[1] / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        mealplan_start = template.index('<div id="shopping-view-mealplan"')
+        mealplan_end = template.index('<div id="shopping-view-recipes"', mealplan_start)
+        mealplan = template[mealplan_start:mealplan_end]
+        self.assertIn('onclick="openDatedMealModal()">+ Запланировать</button>', mealplan)
+        self.assertIn('<details class="fc-meal-calendar">', mealplan)
+        self.assertIn('<details class="fc-meal-future-plans">', mealplan)
+        self.assertIn('Запланированные даты · {{ dated_meal_plans | length }}', mealplan)
+        self.assertNotIn('<details class="fc-meal-future-plans" open', mealplan)
+        self.assertIn('id="dm-plan-date"', (Path(__file__).resolve().parents[1] / "templates" / "modals.html").read_text(encoding="utf-8"))
