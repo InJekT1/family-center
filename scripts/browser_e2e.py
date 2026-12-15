@@ -284,22 +284,13 @@ def run_desktop(browser, base_url: str) -> None:
         "() => document.querySelector('#offline-sync-status')?.textContent.includes('другого аккаунта')",
         timeout=10000,
     )
-    stored_identity = page.evaluate("""async () => {
-        const request = indexedDB.open('family-center-offline-v1', 1);
-        const db = await new Promise((resolve, reject) => {
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () => reject(request.error);
-        });
-        const snapshots = await new Promise((resolve, reject) => {
-            const read = db.transaction('snapshots', 'readonly').objectStore('snapshots').getAll();
-            read.onsuccess = () => resolve(read.result || []);
-            read.onerror = () => reject(read.error);
-        });
-        return {
-            identity: JSON.parse(localStorage.getItem('fc_offline_identity') || 'null'),
-            foreignSnapshotSaved: snapshots.some(item => item.user_id === 999999 || item.family_id === 888888),
-        };
-    }""")
+    stored_identity = {
+        "identity": page.evaluate("() => JSON.parse(localStorage.getItem('fc_offline_identity') || 'null')"),
+        "foreignSnapshotSaved": any(
+            item.get("user_id") == 999999 or item.get("family_id") == 888888
+            for item in secure_profile_read(page, original_identity, "snapshots")
+        ),
+    }
     assert stored_identity["identity"] == original_identity, (
         f"Foreign API response changed the page identity: {stored_identity!r}"
     )
@@ -345,20 +336,9 @@ def run_desktop(browser, base_url: str) -> None:
     budget_page.locator("#today.section").wait_for(state="visible", timeout=10000)
     budget_page.wait_for_function("() => window.__foreignBudgetParsed === true", timeout=10000)
     budget_page.wait_for_timeout(150)
-    budget_cache = budget_page.evaluate("""async ({userId, familyId}) => {
-        const request = indexedDB.open('family-center-offline-v1', 1);
-        const db = await new Promise((resolve, reject) => {
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () => reject(request.error);
-        });
-        const rows = await new Promise((resolve, reject) => {
-            const read = db.transaction('snapshots', 'readonly').objectStore('snapshots').getAll();
-            read.onsuccess = () => resolve(read.result || []);
-            read.onerror = () => reject(read.error);
-        });
-        const own = rows.find(item => item.user_id === userId && item.family_id === familyId);
-        return own?.budget || null;
-    }""", {"userId": original_identity["user_id"], "familyId": original_identity["family_id"]})
+    budget_rows = secure_profile_read(budget_page, original_identity, "snapshots")
+    own_budget_snapshot = next((row for row in budget_rows if row.get("key") == "1:1"), None)
+    budget_cache = own_budget_snapshot.get("budget") if own_budget_snapshot else None
     assert budget_cache is None or (
         budget_cache.get("user_id") == original_identity["user_id"] and
         budget_cache.get("family_id") == original_identity["family_id"] and
@@ -385,55 +365,34 @@ def run_desktop(browser, base_url: str) -> None:
     })();""")
     queue_page.goto(base_url, wait_until="domcontentloaded")
     queue_page.locator("#today.section").wait_for(state="visible", timeout=10000)
-    queue_page.evaluate("""async () => {
-        const request = indexedDB.open('family-center-offline-v1', 1);
-        const db = await new Promise((resolve, reject) => {
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () => reject(request.error);
-        });
-        await new Promise((resolve, reject) => {
-            const transaction = db.transaction('queue', 'readwrite');
-            const store = transaction.objectStore('queue');
-            store.put({
-                action_id: '99999999-9999-4999-8999-999999999999',
-                user_id: 999999, family_id: 888888, task_item_id: 999999,
-                is_done: true, created_at: '2026-12-15T10:02:00'
-            });
-            store.put({
-                action_id: '88888888-8888-4888-8888-888888888888',
-                kind: 'budget_transaction',
-                user_id: 999999, family_id: 888888,
-                operation_key: '77777777-7777-4777-8777-777777777777',
-                payload: {type: 'expense', category: 'FOREIGN', amount: 10, is_personal: false},
-                created_at: '2026-12-15T10:03:00', status: 'pending'
-            });
-            transaction.oncomplete = resolve;
-            transaction.onerror = () => reject(transaction.error);
-        });
-        db.close();
-    }""")
+    foreign_identity = {"user_id": 999999, "family_id": 888888}
+    secure_profile_write(queue_page, foreign_identity, "queue", [
+        {"key": "99999999-9999-4999-8999-999999999999", "value": {
+            "action_id": "99999999-9999-4999-8999-999999999999",
+            "user_id": 999999, "family_id": 888888, "task_item_id": 999999,
+            "is_done": True, "created_at": "2026-12-15T10:02:00"
+        }},
+        {"key": "88888888-8888-4888-8888-888888888888", "value": {
+            "action_id": "88888888-8888-4888-8888-888888888888",
+            "kind": "budget_transaction", "user_id": 999999, "family_id": 888888,
+            "operation_key": "77777777-7777-4777-8777-777777777777",
+            "payload": {"type": "expense", "category": "FOREIGN", "amount": 10, "is_personal": False},
+            "created_at": "2026-12-15T10:03:00", "status": "pending"
+        }}
+    ])
+    queue_page.reload(wait_until="domcontentloaded")
+    unlock_local_vault(queue_page)
     queue_page.reload(wait_until="domcontentloaded")
     queue_page.wait_for_function("() => (window.__offlineSnapshotCalls || 0) >= 3", timeout=10000)
     queue_page.wait_for_function(
         "() => document.querySelector('#offline-sync-status')?.textContent.includes('синхронизированы')",
         timeout=10000,
     )
-    foreign_queue = queue_page.evaluate("""async () => {
-        const request = indexedDB.open('family-center-offline-v1', 1);
-        const db = await new Promise((resolve, reject) => {
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () => reject(request.error);
-        });
-        const rows = await new Promise((resolve, reject) => {
-            const read = db.transaction('queue', 'readonly').objectStore('queue').getAll();
-            read.onsuccess = () => resolve(read.result || []);
-            read.onerror = () => reject(read.error);
-        });
-        return {
-            preserved: rows.filter(item => item.user_id === 999999 && item.family_id === 888888).length,
-            mutationCalls: window.__offlineMutationCalls || [],
-        };
-    }""")
+    foreign_queue_rows = secure_profile_read(queue_page, foreign_identity, "queue")
+    foreign_queue = {
+        "preserved": len(foreign_queue_rows),
+        "mutationCalls": queue_page.evaluate("() => window.__offlineMutationCalls || []"),
+    }
     assert foreign_queue["preserved"] == 2, (
         f"Foreign queued operations were lost: {foreign_queue!r}"
     )
