@@ -678,9 +678,21 @@
             }
         } catch (error) { setStatus(error.message); }
     }
-    async function renderOfflinePage() {
+    async function renderOfflinePage(confirmed = false) {
         const list = document.getElementById('offline-task-list');
         if (!list) return;
+        const gate = document.getElementById('offline-access-gate');
+        const savedAt = document.getElementById('offline-saved-at');
+        if (!confirmed) {
+            if (gate) gate.hidden = false;
+            if (list) list.hidden = true;
+            const budgetView = document.getElementById('offline-budget-cache-view');
+            if (budgetView) budgetView.hidden = true;
+            return;
+        }
+        if (gate) gate.hidden = true;
+        if (savedAt) savedAt.hidden = false;
+        list.hidden = false;
         const snap = await currentSnapshot();
         if (!snap) {
             list.innerHTML = '<p>На этом устройстве пока нет сохранённых задач. Откройте Family Center с интернетом, чтобы подготовить офлайн-режим.</p>';
@@ -797,7 +809,16 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden && navigator.onLine) syncQueue(); });
 
     if (document.getElementById('offline-task-list')) {
-        renderOfflinePage().catch(error => setStatus(error.message));
+        const accessButton = document.getElementById('offline-access-confirm');
+        if (accessButton) {
+            accessButton.addEventListener('click', () => {
+                accessButton.disabled = true;
+                renderOfflinePage(true)
+                    .catch(error => setStatus(error.message))
+                    .finally(() => { accessButton.disabled = false; });
+            });
+        }
+        renderOfflinePage(false).catch(error => setStatus(error.message));
     } else {
         const status = document.createElement('p');
         status.id = STATUS_ID;
