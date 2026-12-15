@@ -7042,11 +7042,14 @@ class RouteAuthorizationTests(unittest.TestCase):
     def test_offline_budget_transaction_is_idempotent_and_supports_zero_income_households(self):
         import uuid
         with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "Current"
             db.add(models.Category(family_id=self.family_a_id, t_type="income", name="Премия"))
             db.commit()
         operation_key = str(uuid.uuid4())
         payload = {
             "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
+            "expected_period_label": "Current",
             "operation_key": operation_key, "type": "income", "category": "Премия",
             "amount": 12500.50, "comment": "Разовая выплата", "is_personal": False,
         }
@@ -7116,6 +7119,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             db.commit()
         response = self.client.post("/api/offline/budget/transaction", json={
             "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
+            "expected_period_label": period_label,
             "operation_key": str(uuid.uuid4()), "type": "income",
             "category": "Личный доход", "amount": 100.25,
             "comment": "Личное поступление", "is_personal": True,
@@ -7160,11 +7164,14 @@ class RouteAuthorizationTests(unittest.TestCase):
     def test_offline_budget_receipt_cannot_be_replayed_by_another_family_member(self):
         import uuid
         with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "Current"
             db.add(models.Category(family_id=self.family_a_id, t_type="income", name="Премия"))
             db.commit()
         operation_key = str(uuid.uuid4())
         payload = {
             "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
+            "expected_period_label": "Current",
             "operation_key": operation_key, "type": "income", "category": "Премия",
             "amount": 500, "comment": "Одна выплата", "is_personal": False,
         }
