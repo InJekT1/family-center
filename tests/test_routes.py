@@ -127,7 +127,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn('id="budget"', response.text)
         self.assertIn('id="tasks"', response.text)
         self.assertIn('id="nav-today"', response.text)
-        self.assertIn('/static/family-center-ui.css?v=9', response.text)
+        self.assertIn('/static/family-center-ui.css?v=10', response.text)
         self.assertIn('/static/family-center-ui.js?v=6', response.text)
 
     def test_weather_city_suggestions_allow_one_character(self):
