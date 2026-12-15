@@ -6,7 +6,6 @@ import secrets
 import hmac
 import hashlib
 import math
-import ipaddress
 from email.utils import parsedate_to_datetime
 from zoneinfo import ZoneInfo
 from urllib.parse import quote, urlsplit
