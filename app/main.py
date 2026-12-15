@@ -2812,6 +2812,7 @@ def restore_shopping_item(item_id: int, request: Request, db: Session = Depends(
     if item:
         item.is_bought = False
         item.bought_at = None
+        item.actual_price = 0.0
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
