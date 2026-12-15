@@ -4974,6 +4974,32 @@ async def save_push_subscription(request: Request, db: Session = Depends(databas
     else:
         return {"status": "error", "message": "Недопустимый адрес или ключи push-подписки"}
     return {"status": "ok"}
+
+
+@app.post("/api/push/unsubscribe")
+async def remove_push_subscription(request: Request, db: Session = Depends(database.get_db)):
+    """Remove only the current account's registration for this browser/device."""
+    user = get_current_user(request, db)
+    if not user:
+        return JSONResponse({"status": "error", "message": "Требуется вход"}, status_code=401)
+    try:
+        data = await request.json()
+    except Exception:
+        return JSONResponse({"status": "error", "message": "Некорректные данные"}, status_code=400)
+    if not isinstance(data, dict):
+        return JSONResponse({"status": "error", "message": "Некорректные данные"}, status_code=400)
+    endpoint = data.get("endpoint", "")
+    if not isinstance(endpoint, str) or not is_safe_push_endpoint(endpoint):
+        return JSONResponse({"status": "error", "message": "Недопустимый адрес push-подписки"}, status_code=400)
+    removed = db.query(models.PushSubscription).filter(
+        models.PushSubscription.user_id == user.id,
+        models.PushSubscription.endpoint == endpoint,
+    ).delete(synchronize_session=False)
+    db.commit()
+    # Do not switch off the user's global preference: another device may still be active.
+    return {"status": "ok", "removed": int(removed)}
+
+
 @app.post("/mandatory/edit/{mp_id}")
 def edit_mandatory(mp_id: int, request: Request, title: str = Form(...), default_amount: float = Form(0.0), b_mode: str = Form("shared"), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
