@@ -247,6 +247,9 @@
             identity: normalized
         });
         bindLifecycle();
+        // A newly initialized tab may represent a changed shared browser session.
+        // Lock all existing tabs before this profile can expose any local data.
+        announce('lock');
         return promptUnlock();
     }
 
