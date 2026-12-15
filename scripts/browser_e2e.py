@@ -127,7 +127,31 @@ def run_desktop(browser, base_url: str) -> None:
     """)
     page_errors: list[str] = []
     console_errors: list[str] = []
-    page.on("pageerror", lambda error: page_errors.append(str(error) + " | " + (error.stack or "") + " | location=" + str(error.__dict__ if hasattr(error, "__dict__") else "")))
+
+    def capture_page_error(error) -> None:
+        details = ""
+        try:
+            details = page.evaluate("""() => ({
+                url: location.href,
+                scripts: Array.from(document.scripts).map((script, index) => ({
+                    index, src: script.src || '<inline>',
+                    type: script.type || 'classic',
+                    length: (script.textContent || '').length
+                })),
+                escapedHandlers: Array.from(document.querySelectorAll('*')).flatMap(element =>
+                    Array.from(element.attributes)
+                        .filter(attribute => /^on/i.test(attribute.name) && /&(?:amp|lt|gt|quot);/.test(attribute.value))
+                        .map(attribute => element.tagName.toLowerCase() + '[' + attribute.name + ']=' + attribute.value.slice(0, 240))
+                ).slice(0, 20)
+            })""")
+        except Exception as diagnostic_error:
+            details = "diagnostic failed: " + str(diagnostic_error)
+        page_errors.append(
+            str(error) + " | stack=" + str(getattr(error, "stack", "")) +
+            " | page-diagnostics=" + str(details)
+        )
+
+    page.on("pageerror", capture_page_error)
     page.on("console", lambda message: console_errors.append(
         f"{message.type}: {message.text} @ {message.location}"
     ) if message.type == "error" else None)
