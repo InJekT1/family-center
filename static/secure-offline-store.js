@@ -103,6 +103,7 @@
             readLegacyProfile: async identity => {
                 const db = await openDatabase(LEGACY_DB_NAME);
                 try {
+                    if (!STORES.every(name => db.objectStoreNames.contains(name))) return { snapshots: [], queue: [] };
                     const tx = db.transaction(STORES, 'readonly');
                     const done = transactionDone(tx);
                     const [snapshots, queue] = await Promise.all([
@@ -127,6 +128,7 @@
             removeLegacyProfile: async identity => {
                 const db = await openDatabase(LEGACY_DB_NAME);
                 try {
+                    if (!STORES.every(name => db.objectStoreNames.contains(name))) return;
                     const tx = db.transaction(STORES, 'readwrite');
                     for (const storeName of STORES) {
                         const store = tx.objectStore(storeName);
@@ -194,6 +196,9 @@
                 return { created: true };
             },
             async unlock(pin) {
+                // A failed re-authentication must never leave a previously held key active.
+                unlockedKey = null;
+                vaultMetadata = null;
                 const meta = await adapter.getMeta(key);
                 if (!meta || meta.schemaVersion !== 1 || !meta.vault) throw new Error('Local security profile is missing or unsupported.');
                 if (Number(meta.user_id) !== identity.user_id || Number(meta.family_id) !== identity.family_id) {
