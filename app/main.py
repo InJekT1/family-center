@@ -430,49 +430,7 @@ def safe_external_url(value: str) -> str:
 
 
 def is_safe_push_endpoint(value: str) -> bool:
-    raw = str(value or "").strip()
-    if not raw or len(raw) > 2048:
-        return False
-    try:
-        parsed = urlsplit(raw)
-        host = (parsed.hostname or "").lower().rstrip(".")
-        trusted_push_hosts = {
-            "fcm.googleapis.com",
-            "push.services.mozilla.com",
-            "updates.push.services.mozilla.com",
-            "web.push.apple.com",
-        }
-        trusted_push_suffixes = (
-            ".push.services.mozilla.com",
-            ".push.apple.com",
-            ".notify.windows.com",
-        )
-        trusted_provider = (
-            host in trusted_push_hosts
-            or any(host.endswith(suffix) for suffix in trusted_push_suffixes)
-        )
-        if (
-            parsed.scheme.lower() != "https"
-            or not host
-            or parsed.username
-            or parsed.password
-            or parsed.port not in (None, 443)
-            or not trusted_provider
-            or host in {"localhost", "metadata.google.internal"}
-            or host.endswith((".local", ".internal", ".localhost", ".test", ".invalid"))
-        ):
-            return False
-        try:
-            address = ipaddress.ip_address(host)
-            if not address.is_global:
-                return False
-        except ValueError:
-            if "." not in host:
-                return False
-        return True
-    except ValueError:
-        return False
-
+    return bool(push_service and push_service.is_trusted_push_endpoint(value))
 
 def normalize_expiry_date(value):
     raw = str(value or "").strip()
