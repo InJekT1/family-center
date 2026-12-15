@@ -85,7 +85,7 @@
         $('dialogue-speaking-result').textContent='Распознано: “'+heard+'”. Совпадение слов: '+ratio+'%. Это ориентировочная проверка распознавания, не оценка акцента.';
       };
       recognition.onerror=event=>{
-        const messages={not-allowed:'Нет доступа к микрофону. Проверь разрешение браузера.','service-not-allowed':'Распознавание речи запрещено браузером.','no-speech':'Речь не услышана. Попробуй ещё раз.','audio-capture':'Микрофон не найден.'};
+        const messages={'not-allowed':'Нет доступа к микрофону. Проверь разрешение браузера.','service-not-allowed':'Распознавание речи запрещено браузером.','no-speech':'Речь не услышана. Попробуй ещё раз.','audio-capture':'Микрофон не найден.'};
         $('dialogue-speaking-result').textContent=messages[event.error]||'Не удалось распознать речь: '+event.error+'.';
       };
       recognition.onend=()=>{if(speechRecognition===recognition)speechRecognition=null;record.disabled=false;record.textContent='🎙 Повторить фразу';};
