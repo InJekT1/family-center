@@ -1268,8 +1268,11 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('action="/mealplan/move_to_date"', modal)
         self.assertIn('<summary style="cursor:pointer;font-size:12px;color:var(--muted);">Перенести на конкретную дату</summary>', modal)
         self.assertIn('id="md-target-date" min="{{ meal_min_date }}" max="{{ meal_max_date }}"', modal)
-        self.assertIn("moveDateDay.value = String(dayIdx)", script)
-        self.assertIn("moveDateMeal.value = mealType", script)
+        self.assertIn("const moveSourceIds = [", script)
+        self.assertIn("['md-source-day', 'md-source-meal']", script)
+        self.assertIn("if (sourceDay) sourceDay.value = String(dayIdx)", script)
+        self.assertIn("if (sourceMeal) sourceMeal.value = mealType", script)
+        self.assertIn("const moveDateInput = document.getElementById('md-target-date')", script)
         self.assertIn('@app.post("/mealplan/move_to_date")', main_source)
 
     def test_future_meal_plans_are_collapsed_and_have_quick_add_action(self):
