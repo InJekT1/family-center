@@ -11,6 +11,8 @@
     const QUEUE = 'queue';
     const STATUS_ID = 'offline-sync-status';
     let identity = null;
+    // Keep the initial shopping DOM small on phones; users can reveal the rest on demand.
+    let shoppingVisibleLimit = 50;
     let lockDbPromise = null;
     let syncRunning = false;
     let persistenceRequested = false;
@@ -660,12 +662,14 @@
             }
             storesNode.appendChild(storeRow);
         }
-        const active = items.filter(item => !item.is_bought);
-        const bought = items.filter(item => item.is_bought);
+        const activeCount = items.reduce((count, item) => count + (item.is_bought ? 0 : 1), 0);
+        const boughtCount = items.length - activeCount;
+        const visibleItems = items.slice(0, shoppingVisibleLimit);
         const summary = document.createElement('p');
-        summary.textContent = 'В списке: ' + active.length + ' · Куплено: ' + bought.length;
+        summary.textContent = 'В списке: ' + activeCount + ' · Куплено: ' + boughtCount +
+            ' · Показано: ' + visibleItems.length + ' из ' + items.length;
         itemsNode.appendChild(summary);
-        for (const item of items) {
+        for (const item of visibleItems) {
             const row = document.createElement('article');
             row.className = 'offline-task';
             const details = document.createElement('span');
@@ -779,6 +783,22 @@
                 row.append(controls, editForm);
             }
             itemsNode.appendChild(row);
+        }
+        if (visibleItems.length < items.length) {
+            const moreRow = document.createElement('div');
+            moreRow.className = 'offline-shopping-actions';
+            const more = document.createElement('button');
+            more.type = 'button';
+            const remaining = items.length - visibleItems.length;
+            const nextBatch = Math.min(50, remaining);
+            more.textContent = 'Показать ещё ' + nextBatch + (remaining > nextBatch ? ' из ' + remaining : '');
+            more.setAttribute('aria-label', 'Показать следующие товары');
+            more.addEventListener('click', () => {
+                shoppingVisibleLimit = Math.min(items.length, shoppingVisibleLimit + 50);
+                renderShoppingSnapshot(shopping);
+            });
+            moreRow.appendChild(more);
+            itemsNode.appendChild(moreRow);
         }
         const savedAt = document.createElement('small');
         savedAt.textContent = shopping.generated_at ? 'Снимок списка: ' + new Date(shopping.generated_at).toLocaleString('ru-RU') : 'Сохранённый список покупок';
