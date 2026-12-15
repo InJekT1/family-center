@@ -1949,10 +1949,10 @@ class RouteAuthorizationTests(unittest.TestCase):
             db.commit()
 
         queued = []
-        def capture_queue(db, event_key, user_ids, title, body, url, category="general"):
+        def capture_queue(db, event_key, user_ids, title, body, url, family_id, category="general"):
             queued.append({
                 "event_key": event_key, "user_ids": list(user_ids),
-                "title": title, "body": body, "category": category,
+                "title": title, "body": body, "family_id": family_id, "category": category,
             })
 
         with patch.object(main_module.realtime, "now_msk", return_value=fixed_now), patch.object(
@@ -1964,6 +1964,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(len(health_pushes), 2)
         for item in health_pushes:
             self.assertEqual(set(item["user_ids"]), {self.user_a_id, self.user_b_id})
+            self.assertEqual(item["family_id"], self.family_a_id)
             self.assertNotIn("Confidential", item["title"])
             self.assertNotIn("Confidential", item["body"])
             self.assertNotIn("User B", item["title"])
@@ -3956,7 +3957,7 @@ class RouteAuthorizationTests(unittest.TestCase):
                 ))
                 db.commit()
                 main_module._dispatch_scheduled_pushes(db)
-                row = db.query(models.ScheduledPushDelivery).filter_by(event_key="expired-lease-event").one()
+                row = db.query(models.ScheduledPushDelivery).filter_by(event_key="f%d_expired-lease-event" % self.family_a_id).one()
                 self.assertEqual(row.status, "sent")
                 self.assertEqual(recorder.calls, 1)
         finally:
