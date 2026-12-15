@@ -138,11 +138,19 @@ def run_desktop(browser, base_url: str) -> None:
                     type: script.type || 'classic',
                     length: (script.textContent || '').length
                 })),
-                escapedHandlers: Array.from(document.querySelectorAll('*')).flatMap(element =>
+                inlineHandlers: Array.from(document.querySelectorAll('*')).flatMap((element, elementIndex) =>
                     Array.from(element.attributes)
-                        .filter(attribute => /^on/i.test(attribute.name) && /&(?:amp|lt|gt|quot);/.test(attribute.value))
-                        .map(attribute => element.tagName.toLowerCase() + '[' + attribute.name + ']=' + attribute.value.slice(0, 240))
-                ).slice(0, 20)
+                        .filter(attribute => /^on/i.test(attribute.name))
+                        .map(attribute => {
+                            const description = element.tagName.toLowerCase() + '[' + attribute.name + ']';
+                            try {
+                                new Function('event', attribute.value);
+                                return null;
+                            } catch (error) {
+                                return description + ': ' + String(error) + ' | ' + attribute.value.slice(0, 320);
+                            }
+                        }).filter(Boolean)
+                ).slice(0, 40)
             })""")
         except Exception as diagnostic_error:
             details = "diagnostic failed: " + str(diagnostic_error)
