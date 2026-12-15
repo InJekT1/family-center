@@ -230,6 +230,7 @@
             action_id: makeId(), kind: 'budget_transaction',
             user_id: snap.user_id, family_id: snap.family_id,
             operation_key: makeId(), payload: payload,
+            period_label: snap.budget.period_label || '',
             created_at: new Date().toISOString(), status: 'pending'
         };
         await tx(QUEUE, 'readwrite', store => store.put(operation));
@@ -499,6 +500,7 @@
                             method: 'POST', credentials: 'same-origin', cache: 'no-store',
                             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
                             body: JSON.stringify({ ...operation.payload, operation_key: operation.operation_key,
+                                expected_period_label: operation.period_label,
                                 expected_user_id: operation.user_id, expected_family_id: operation.family_id })
                         });
                         if (response.status === 401) throw new Error('Сеанс завершён. Финансовая операция сохранена на устройстве.');
