@@ -331,7 +331,7 @@
                 {% if dated_entry %}
                 <button type="button" class="fc-meal-slot" aria-label="{{ days_ru[d_idx] }} {{ m_label }}: {{ cell_text }}. Изменить" onclick='editDatedMeal({{ dated_entry.obj.id }}, {{ dated_entry.obj.plan_date | tojson }}, {{ dated_entry.obj.meal_type | tojson }}, {{ dated_entry.obj.recipe_id or 0 }}, {{ (dated_entry.obj.custom_title or "") | tojson }})'>
                 {% elif is_current_meal_week %}
-                <button type="button" class="fc-meal-slot" aria-label="{{ days_ru[d_idx] }} {{ m_label }}: {{ cell_text if cell_text else "не выбрано" }}. Изменить" onclick="openMealCellModal({{ d_idx }}, '{{ m_key }}', '{{ days_ru[d_idx] }} — {{ m_label }}', {{ cell_text | tojson }})">
+                <button type="button" class="fc-meal-slot" aria-label="{{ days_ru[d_idx] }} {{ m_label }}: {{ cell_text if cell_text else "не выбрано" }}. Изменить" onclick='openMealCellModal({{ d_idx }}, {{ m_key | tojson }}, {{ (days_ru[d_idx] ~ " — " ~ m_label) | tojson }}, {{ cell_text | default("", true) | tojson }})'>
                 {% else %}
                 <button type="button" class="fc-meal-slot" aria-label="{{ days_ru[d_idx] }} {{ m_label }}: добавить блюдо" onclick="openDatedMealModal('{{ weekly_day_dates[d_idx].strftime('%Y-%m-%d') }}')">
                 {% endif %}
