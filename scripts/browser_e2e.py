@@ -322,6 +322,13 @@ def run_mobile(browser, base_url: str) -> None:
                     totals: { income: 0, expense: 0, balance: 0 }
                 }
             });
+            transaction.objectStore('snapshots').put({
+                key: '2:2', user_id: 2, family_id: 2,
+                generated_at: new Date().toISOString(),
+                calendar_reminders: [],
+                tasks: [{ id: 8002, title: 'E2E foreign account task', is_done: false }],
+                budget: null
+            });
             transaction.oncomplete = resolve;
             transaction.onerror = () => reject(transaction.error);
         });
@@ -329,6 +336,7 @@ def run_mobile(browser, base_url: str) -> None:
     }""")
     offline_page.goto(base_url + "/static/offline.html", wait_until="domcontentloaded")
     offline_page.get_by_text("E2E offline task", exact=True).wait_for(state="visible", timeout=5000)
+    assert offline_page.get_by_text("E2E foreign account task", exact=True).count() == 0, "Offline page leaked another account snapshot"
     offline_checkbox = offline_page.locator("#offline-task-list input[type=checkbox]")
     offline_checkbox.check()
     offline_page.wait_for_function("""async () => {
