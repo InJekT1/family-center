@@ -45,27 +45,66 @@ def is_trusted_push_endpoint(value: str) -> bool:
         return False
 
 
-def get_vapid_keys() -> dict:
-    if os.path.exists(KEYS_PATH):
-        try:
-            with open(KEYS_PATH, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except Exception:
-            pass
+def _read_vapid_keys(path: str) -> dict:
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            keys = json.load(handle)
+        if not isinstance(keys, dict):
+            raise ValueError("VAPID key file must contain an object")
+        private_raw = base64.urlsafe_b64decode(keys["private_key"] + "=" * (-len(keys["private_key"]) % 4))
+        public_raw = base64.urlsafe_b64decode(keys["public_key"] + "=" * (-len(keys["public_key"]) % 4))
+        if len(private_raw) != 32 or len(public_raw) != 65 or public_raw[0] != 4:
+            raise ValueError("VAPID key material has an invalid length")
+        private_key = ec.derive_private_key(int.from_bytes(private_raw, "big"), ec.SECP256R1())
+        expected_public = private_key.public_key().public_bytes(
+            encoding=serialization.Encoding.X962,
+            format=serialization.PublicFormat.UncompressedPoint,
+        )
+        if public_raw != expected_public:
+            raise ValueError("VAPID public and private keys do not match")
+        return keys
+    except Exception as exc:
+        # Never silently rotate a broken key file: every existing browser subscription
+        # would become unusable if a new public/private pair were generated.
+        raise RuntimeError("VAPID key file is missing, invalid, or unreadable; restore it before enabling push delivery") from exc
 
+
+def get_vapid_keys() -> dict:
+    """Load the stable VAPID identity or create it once with owner-only permissions."""
+    path = KEYS_PATH
+    if os.path.exists(path):
+        return _read_vapid_keys(path)
+
+    directory = os.path.dirname(os.path.abspath(path))
+    os.makedirs(directory, exist_ok=True)
     priv_key = ec.generate_private_key(ec.SECP256R1())
     priv_raw = priv_key.private_numbers().private_value.to_bytes(32, "big")
     pub_raw = priv_key.public_key().public_bytes(
         encoding=serialization.Encoding.X962,
-        format=serialization.PublicFormat.UncompressedPoint
+        format=serialization.PublicFormat.UncompressedPoint,
     )
     keys = {
         "private_key": base64.urlsafe_b64encode(priv_raw).decode("utf-8").rstrip("="),
-        "public_key": base64.urlsafe_b64encode(pub_raw).decode("utf-8").rstrip("=")
+        "public_key": base64.urlsafe_b64encode(pub_raw).decode("utf-8").rstrip("="),
     }
-    with open(KEYS_PATH, "w", encoding="utf-8") as f:
-        json.dump(keys, f)
+    try:
+        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        # Another worker won the first-start race; use its key pair, never our local one.
+        return _read_vapid_keys(path)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            json.dump(keys, handle)
+            handle.flush()
+            os.fsync(handle.fileno())
+    except Exception:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+        raise
     return keys
+
 
 def _deliver_to_subscriptions(subs: list, title: str, body: str, url: str, db: Session):
     """Deliver to subscriptions and return user IDs with at least one successful endpoint."""
@@ -111,11 +150,13 @@ def _deliver_to_subscriptions(subs: list, title: str, body: str, url: str, db: S
     db.commit()
     return delivered_user_ids
 
+
 def send_push_to_family(family_id: int, exclude_user_id: int, title: str, body: str, url: str, db: Session):
     q = db.query(models.PushSubscription).join(models.User).filter(models.User.family_id == family_id)
     if exclude_user_id:
         q = q.filter(models.PushSubscription.user_id != exclude_user_id)
     return _deliver_to_subscriptions(q.all(), title, body, url, db)
+
 
 def send_push_to_users(user_ids: list, title: str, body: str, url: str, db: Session):
     if not user_ids:
