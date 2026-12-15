@@ -23,6 +23,10 @@ LOCAL_PIN = "BrowserTestVault!2026"
 
 def unlock_local_vault(page) -> None:
     """Proactively unlock the local vault, including after a visibility-triggered lock."""
+    page.wait_for_function(
+        "() => !!document.querySelector('dialog[open]') || window.FamilyCenterSecureSession?.isUnlocked() === true",
+        timeout=15000,
+    )
     page.evaluate("""() => {
         const session = window.FamilyCenterSecureSession;
         if (!session?.ensureUnlocked) return;
