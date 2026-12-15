@@ -94,6 +94,18 @@ def open_more_section(page, button_text: str, section_id: str) -> None:
 def run_desktop(browser, base_url: str) -> None:
     context = browser.new_context(viewport={"width": 1440, "height": 1000})
     page = context.new_page()
+    page.add_init_script("""
+        window.__browserWindowErrors = [];
+        window.addEventListener('error', event => {
+            window.__browserWindowErrors.push({
+                message: event.message || '',
+                filename: event.filename || '',
+                line: event.lineno || 0,
+                column: event.colno || 0,
+                stack: event.error && event.error.stack ? event.error.stack : ''
+            });
+        });
+    """)
     page_errors: list[str] = []
     console_errors: list[str] = []
     page.on("pageerror", lambda error: page_errors.append(str(error) + " | " + (error.stack or "") + " | location=" + str(error.__dict__ if hasattr(error, "__dict__") else "")))
@@ -145,7 +157,10 @@ def run_desktop(browser, base_url: str) -> None:
     # The app shell and PWA resources must be served successfully.
     assert page.request.get(base_url + "/sw.js").status == 200
     assert page.request.get(base_url + "/static/manifest.json").status == 200
-    browser_errors = page_errors + console_errors
+    window_errors = page.evaluate("() => window.__browserWindowErrors || []")
+    browser_errors = page_errors + console_errors + [
+        "window error: " + str(error) for error in window_errors
+    ]
     assert not browser_errors, "Browser JavaScript/console errors: " + " | ".join(browser_errors)
     context.close()
     print("PASS desktop: login, 10 sections, modal accessibility, history, PWA assets")
@@ -159,6 +174,18 @@ def run_mobile(browser, base_url: str) -> None:
         has_touch=True,
     )
     page = context.new_page()
+    page.add_init_script("""
+        window.__browserWindowErrors = [];
+        window.addEventListener('error', event => {
+            window.__browserWindowErrors.push({
+                message: event.message || '',
+                filename: event.filename || '',
+                line: event.lineno || 0,
+                column: event.colno || 0,
+                stack: event.error && event.error.stack ? event.error.stack : ''
+            });
+        });
+    """)
     page_errors: list[str] = []
     console_errors: list[str] = []
     page.on("pageerror", lambda error: page_errors.append(str(error) + " | " + (error.stack or "")))
@@ -184,7 +211,10 @@ def run_mobile(browser, base_url: str) -> None:
     open_more_section(page, "Семейный бюджет", "budget")
     open_more_section(page, "Профиль, Семья и Архивы", "settings")
 
-    browser_errors = page_errors + console_errors
+    window_errors = page.evaluate("() => window.__browserWindowErrors || []")
+    browser_errors = page_errors + console_errors + [
+        "window error: " + str(error) for error in window_errors
+    ]
     assert not browser_errors, "Mobile browser JavaScript/console errors: " + " | ".join(browser_errors)
     context.close()
     print("PASS mobile: 390x844 viewport, bottom navigation, no horizontal overflow, section switching")
