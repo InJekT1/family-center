@@ -458,6 +458,67 @@
             if (!String(item.id).startsWith('local-')) {
                 const controls = document.createElement('div');
                 controls.className = 'offline-shopping-actions';
+                const edit = document.createElement('button');
+                edit.type = 'button';
+                edit.textContent = 'Изменить';
+                edit.disabled = !!item.pending;
+                const editForm = document.createElement('form');
+                editForm.className = 'offline-shopping-form';
+                editForm.hidden = true;
+                const editFields = {};
+                const addEditField = (key, labelText, type, value, maxLength) => {
+                    const label = document.createElement('label');
+                    label.textContent = labelText;
+                    const input = document.createElement('input');
+                    input.name = key;
+                    input.type = type;
+                    if (maxLength) input.maxLength = maxLength;
+                    if (type === 'number') { input.min = '0'; input.max = '10000000'; input.step = '0.01'; }
+                    input.value = String(value ?? '');
+                    label.appendChild(input);
+                    editForm.appendChild(label);
+                    editFields[key] = input;
+                };
+                addEditField('name', 'Название', 'text', item.name, 200);
+                addEditField('store_name', 'Магазин', 'text', item.store_name || 'Любой', 120);
+                addEditField('weight', 'Количество', 'text', item.weight || '', 100);
+                addEditField('max_price', 'Предельная цена, ₽', 'number', item.max_price || 0);
+                addEditField('product_url', 'Ссылка на товар', 'url', item.product_url || '', 2048);
+                const editActions = document.createElement('div');
+                editActions.className = 'offline-shopping-actions';
+                const saveEdit = document.createElement('button');
+                saveEdit.type = 'submit';
+                saveEdit.textContent = 'Сохранить';
+                const cancelEdit = document.createElement('button');
+                cancelEdit.type = 'button';
+                cancelEdit.textContent = 'Отмена';
+                cancelEdit.addEventListener('click', () => { editForm.hidden = true; });
+                editActions.append(saveEdit, cancelEdit);
+                editForm.appendChild(editActions);
+                edit.addEventListener('click', () => { editForm.hidden = !editForm.hidden; });
+                editForm.addEventListener('submit', async event => {
+                    event.preventDefault();
+                    const name = editFields.name.value.trim().replace(/\\s+/g, ' ');
+                    const maxPrice = Number(editFields.max_price.value || 0);
+                    if (!name || !Number.isFinite(maxPrice) || maxPrice < 0 || maxPrice > 10000000) {
+                        setStatus('Проверьте название и предельную цену товара.');
+                        return;
+                    }
+                    saveEdit.disabled = true;
+                    try {
+                        await enqueueShoppingOperation('update', {
+                            item_id: item.id, base_state: shoppingBaseState(item),
+                            changes: {
+                                name, store_name: editFields.store_name.value,
+                                weight: editFields.weight.value, max_price: maxPrice,
+                                product_url: editFields.product_url.value
+                            }
+                        });
+                        setStatus('Изменение товара сохранено на устройстве.');
+                        if (navigator.onLine) syncQueue();
+                    } catch (error) { setStatus(error.message); saveEdit.disabled = false; }
+                });
+                controls.appendChild(edit);
                 const bought = document.createElement('button');
                 bought.type = 'button';
                 bought.textContent = item.is_bought ? 'Вернуть в список' : 'Куплено';
@@ -486,7 +547,7 @@
                     } catch (error) { setStatus(error.message); remove.disabled = false; }
                 });
                 controls.append(bought, remove);
-                row.appendChild(controls);
+                row.append(controls, editForm);
             }
             itemsNode.appendChild(row);
         }
