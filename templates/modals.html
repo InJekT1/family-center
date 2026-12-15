@@ -623,6 +623,15 @@
                 <button type="submit" class="secondary" style="width:100%;">Перенести блюдо</button>
             </form>
         </div>
+        <details style="margin-top:10px;">
+            <summary style="cursor:pointer;font-size:12px;color:var(--muted);">Перенести на конкретную дату</summary>
+            <form action="/mealplan/move_to_date" method="post" id="mealplan-move-date-form" style="margin-top:8px;">
+                <input type="hidden" name="source_day" id="md-source-day">
+                <input type="hidden" name="source_meal" id="md-source-meal">
+                <input type="date" name="target_date" id="md-target-date" min="{{ meal_min_date }}" max="{{ meal_max_date }}" required>
+                <button type="submit" class="secondary" style="width:100%;">Перенести без копирования</button>
+            </form>
+        </details>
     </div>
 </div>
 
