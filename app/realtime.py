@@ -245,10 +245,14 @@ class FamilyConnectionManager:
         self.active_connections.setdefault(family_id, []).append((user_id, websocket))
 
     def disconnect(self, family_id: int, websocket: WebSocket):
-        if family_id in self.active_connections:
-            self.active_connections[family_id] = [
-                pair for pair in self.active_connections[family_id] if pair[1] != websocket
-            ]
+        connections = self.active_connections.get(family_id)
+        if connections is None:
+            return
+        remaining = [pair for pair in connections if pair[1] != websocket]
+        if remaining:
+            self.active_connections[family_id] = remaining
+        else:
+            self.active_connections.pop(family_id, None)
 
     async def broadcast_to_users(self, family_id: int, user_ids: set[int], payload: dict):
         if family_id not in self.active_connections or not user_ids:
