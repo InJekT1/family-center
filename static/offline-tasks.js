@@ -433,6 +433,111 @@
         return operation;
         });
     }
+    async function restorePendingShoppingSnapshot() {
+        return withQueueMutationLock(async () => {
+            const snap = await currentSnapshot();
+            if (!snap?.shopping) return snap;
+            const operations = (await pendingOperations())
+                .filter(operation => operation.kind === 'shopping_operation' &&
+                    Number(operation.user_id) === Number(snap.user_id) &&
+                    Number(operation.family_id) === Number(snap.family_id))
+                .sort((left, right) =>
+                    String(left.created_at || '').localeCompare(String(right.created_at || '')) ||
+                    String(left.action_id || '').localeCompare(String(right.action_id || '')));
+            if (!operations.length) return snap;
+
+            const shopping = snap.shopping;
+            shopping.items = Array.isArray(shopping.items) ? shopping.items : [];
+            shopping.stores = Array.isArray(shopping.stores) ? shopping.stores : [];
+            const normalize = value => String(value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru-RU');
+            const identityKey = (name, store) => normalize(name) + '|' + normalize(store || 'Любой');
+            let changed = false;
+
+            for (const operation of operations) {
+                const payload = operation.payload || {};
+                const type = payload.type;
+                const localItemId = 'local-' + operation.action_id;
+                if (type === 'add') {
+                    if (!shopping.items.some(item => String(item.id) === localItemId)) {
+                        shopping.items.push({
+                            id: localItemId, name: payload.name, store_name: payload.store_name || 'Любой',
+                            weight: payload.weight || '', max_price: Number(payload.max_price || 0),
+                            actual_price: 0, last_price: 0, price_weight: '',
+                            product_url: payload.product_url || '', is_bought: false,
+                            is_base_basket: false, pending: true
+                        });
+                        changed = true;
+                    }
+                    continue;
+                }
+                if (type === 'store_add') {
+                    const localStoreId = 'local-store-' + operation.action_id;
+                    if (!shopping.stores.some(store => String(store.id) === localStoreId)) {
+                        shopping.stores.push({ id: localStoreId, name: payload.name, pending: true });
+                        changed = true;
+                    }
+                    continue;
+                }
+                if (type === 'store_rename' || type === 'store_delete') {
+                    const store = shopping.stores.find(entry => String(entry.id) === String(payload.store_id));
+                    if (store) {
+                        if (type === 'store_delete') shopping.stores = shopping.stores.filter(entry => String(entry.id) !== String(payload.store_id));
+                        else store.name = payload.name;
+                        store.pending = true;
+                        changed = true;
+                    }
+                    const oldName = normalize(payload.base_state?.name);
+                    for (const item of shopping.items) {
+                        if (oldName && normalize(item.store_name) === oldName) {
+                            item.store_name = type === 'store_delete' ? 'Любой' : payload.name;
+                            item.pending = true;
+                            changed = true;
+                        }
+                    }
+                    continue;
+                }
+                if (type === 'load_base') {
+                    const active = new Set(shopping.items
+                        .filter(item => !item.is_base_basket && !item.is_bought)
+                        .map(item => identityKey(item.name, item.store_name)));
+                    for (const base of shopping.items.filter(item => item.is_base_basket)) {
+                        const key = identityKey(base.name, base.store_name);
+                        if (!base.name || active.has(key)) continue;
+                        shopping.items.push({
+                            ...base, id: 'local-' + operation.action_id + '-' + shopping.items.length,
+                            is_base_basket: false, is_bought: false, actual_price: 0, pending: true
+                        });
+                        active.add(key);
+                        changed = true;
+                    }
+                    continue;
+                }
+                const index = shopping.items.findIndex(item => String(item.id) === String(payload.item_id));
+                if (index < 0) continue;
+                const item = shopping.items[index];
+                if (type === 'delete') {
+                    shopping.items.splice(index, 1);
+                    changed = true;
+                } else if (type === 'set_bought') {
+                    item.is_bought = !!payload.is_bought;
+                    item.bought_at = payload.is_bought ? operation.created_at : null;
+                    if (!payload.is_bought) item.actual_price = 0;
+                    item.pending = true;
+                    changed = true;
+                } else if (type === 'update') {
+                    Object.assign(item, payload.changes || {}, { pending: true });
+                    changed = true;
+                }
+            }
+
+            if (changed) {
+                snap.shopping_saved_at = new Date().toISOString();
+                await saveSnapshot(snap, { user_id: snap.user_id, family_id: snap.family_id });
+            }
+            return snap;
+        });
+    }
+
     async function settleShoppingOperation(operation, result) {
         const snap = await currentSnapshot();
         if (!snap || !snap.shopping || !Array.isArray(snap.shopping.items)) return;
@@ -1339,6 +1444,8 @@
         }
         identity = { user_id: snap.user_id, family_id: snap.family_id };
         try { localStorage.setItem('fc_offline_identity', JSON.stringify(identity)); } catch (_) {}
+        const recoveredSnapshot = await restorePendingShoppingSnapshot();
+        if (recoveredSnapshot) Object.assign(snap, recoveredSnapshot);
         if (snap.budget) renderBudgetSnapshot(snap.budget);
         renderShoppingSnapshot(snap.shopping);
         const stamp = document.getElementById('offline-saved-at');
