@@ -291,7 +291,7 @@ class InterfaceAssetTests(unittest.TestCase):
         sync_handler = client[sync_start:sync_end]
         self.assertLess(
             sync_handler.index("await refreshSnapshot();"),
-            sync_handler.index("const operations = await pendingOperations();"),
+            sync_handler.index("const operations = (await pendingOperations()).sort("),
             "The active server account must be revalidated before queued changes are sent",
         )
         self.assertIn("allPending.filter(item => item.user_id === identity.user_id && item.family_id === identity.family_id)", client)
