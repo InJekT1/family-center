@@ -1096,10 +1096,28 @@ def run_optional_pin_e2e(browser, base_url: str) -> None:
     }""", timeout=10000)
     assert toggle.inner_text() == "Отключить PIN"
 
-    toggle.click()
+    change = page.locator("#offline-security-change-pin")
+    change.wait_for(state="visible", timeout=5000)
+    assert change.inner_text() == "Изменить PIN"
+    change.click()
     dialog = page.locator("dialog[open]").first
     dialog.wait_for(state="visible", timeout=5000)
     enter_pin_on_keypad(dialog, "1234")
+    dialog.locator('button[type="submit"]').click()
+    dialog = page.locator("dialog[open]").first
+    dialog.wait_for(state="visible", timeout=5000)
+    enter_pin_on_keypad(dialog, "5678")
+    enter_pin_on_keypad(dialog, "5678", confirmation=True)
+    dialog.locator('button[type="submit"]').click()
+    page.wait_for_function(
+        "() => document.getElementById('offline-security-settings-status')?.textContent.includes('PIN-код обновлён')",
+        timeout=10000,
+    )
+
+    toggle.click()
+    dialog = page.locator("dialog[open]").first
+    dialog.wait_for(state="visible", timeout=5000)
+    enter_pin_on_keypad(dialog, "5678")
     dialog.locator('button[type="submit"]').click()
     page.wait_for_function("""async () => {
         const store = await window.FamilyCenterSecureSession.getStore();
