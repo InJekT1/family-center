@@ -302,7 +302,8 @@ class InterfaceAssetTests(unittest.TestCase):
         english_sync = (root / "static" / "english_sync.js").read_text(encoding="utf-8")
         offline_tasks = (root / "static" / "offline-tasks.js").read_text(encoding="utf-8")
         self.assertIn("if (!document.body?.dataset.userId || !document.body?.dataset.familyId) return;", english_sync)
-        self.assertIn("if (!document.body?.dataset.userId || !document.body?.dataset.familyId) return;", offline_tasks)
+        self.assertIn("const isOfflinePage = !!document.getElementById('offline-task-list');", offline_tasks)
+        self.assertIn("if (!isOfflinePage && (!document.body?.dataset.userId || !document.body?.dataset.familyId)) return;", offline_tasks)
 
     def test_browser_e2e_captures_script_error_source_locations(self):
         root = Path(__file__).resolve().parents[1]
