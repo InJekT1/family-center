@@ -32,7 +32,7 @@ class InterfaceAssetTests(unittest.TestCase):
         page_template = (root / "templates" / "index.html").read_text(encoding="utf-8")
         self.assertIn(f'src="{script_url}"', page_template)
         push_script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
-        self.assertIn('navigator.serviceWorker.register("/sw.js?v=20")', push_script)
+        self.assertIn('navigator.serviceWorker.register("/sw.js?v=21")', push_script)
     @classmethod
     def setUpClass(cls):
         cls.client = TestClient(app)
@@ -231,7 +231,7 @@ class InterfaceAssetTests(unittest.TestCase):
         health_script = (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
         self.assertIn("requestPushPermission()", settings)
         self.assertIn("Настроить уведомления на этом устройстве", settings)
-        self.assertIn("navigator.serviceWorker.register('/sw.js?v=20')", health_script)
+        self.assertIn("navigator.serviceWorker.register('/sw.js?v=21')", health_script)
         self.assertIn("reg.pushManager.getSubscription()", core)
         self.assertIn("/api/push/subscribe", core)
         self.assertNotIn("setInterval(() => {", core)
@@ -785,7 +785,7 @@ class InterfaceAssetTests(unittest.TestCase):
 
         root = Path(__file__).resolve().parents[1]
         script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
-        self.assertIn('navigator.serviceWorker.register("/sw.js?v=20")', script)
+        self.assertIn('navigator.serviceWorker.register("/sw.js?v=21")', script)
         self.assertIn('document.querySelector(\'input[name="push_enabled"]\')', script)
         self.assertIn("pushToggle.checked = true", script)
 
