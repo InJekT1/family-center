@@ -7911,6 +7911,136 @@ class RouteAuthorizationTests(unittest.TestCase):
                 1,
             )
 
+
+    def test_receipt_close_archives_only_selected_bought_items_from_own_family(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.food_fund_budget = 500
+            family.food_fund_spent = 40
+            bought = models.ShoppingItem(
+                family_id=self.family_a_id, name="Молоко", store_name="Магазин A",
+                weight="1 л", is_bought=True, actual_price=125,
+            )
+            pending = models.ShoppingItem(
+                family_id=self.family_a_id, name="Хлеб", is_bought=False,
+            )
+            foreign = models.ShoppingItem(
+                family_id=self.family_b_id, name="Чужой товар", is_bought=True,
+                actual_price=90,
+            )
+            base = models.ShoppingItem(
+                family_id=self.family_a_id, name="Базовый товар",
+                is_base_basket=True, is_bought=True,
+            )
+            db.add_all([bought, pending, foreign, base])
+            db.commit()
+            bought_id, pending_id, foreign_id, base_id = (
+                bought.id, pending.id, foreign.id, base.id
+            )
+
+        response = self.client.post(
+            "/shopping/close_receipt",
+            data={
+                "fund_type": "food", "receipt_total": "125",
+                "selected_item_ids": ",".join(map(str, [
+                    bought_id, pending_id, foreign_id, base_id
+                ])),
+                "operation_key": "receipt-family-isolation",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            self.assertEqual(family.food_fund_spent, 165)
+            receipt = db.query(models.PurchaseReceipt).filter_by(
+                family_id=self.family_a_id
+            ).one()
+            self.assertEqual(receipt.total_amount, 125)
+            self.assertEqual(receipt.fund_type, "food")
+            payload = __import__("json").loads(receipt.items_json)
+            self.assertEqual(payload, [{
+                "name": "Молоко (1 л)", "store": "Магазин A", "price": 125.0
+            }])
+            remaining = {
+                item.id: item.name for item in db.query(models.ShoppingItem).all()
+            }
+            self.assertEqual(set(remaining), {pending_id, foreign_id, base_id})
+
+    def test_receipt_close_with_insufficient_fund_keeps_items_and_balance_unchanged(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.food_fund_budget = 50
+            family.food_fund_spent = 10
+            item = models.ShoppingItem(
+                family_id=self.family_a_id, name="Крупа",
+                is_bought=True, actual_price=80,
+            )
+            db.add(item)
+            db.commit()
+            item_id = item.id
+
+        response = self.client.post(
+            "/shopping/close_receipt",
+            data={
+                "fund_type": "food", "receipt_total": "80",
+                "selected_item_ids": str(item_id),
+                "operation_key": "receipt-insufficient-fund",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("fund_error=insufficient_receipt_fund", response.headers["location"])
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            self.assertEqual(family.food_fund_spent, 10)
+            self.assertEqual(
+                db.query(models.PurchaseReceipt).filter_by(
+                    family_id=self.family_a_id
+                ).count(),
+                0,
+            )
+            item = db.query(models.ShoppingItem).filter_by(id=item_id).one()
+            self.assertTrue(item.is_bought)
+
+    def test_receipt_close_replay_does_not_duplicate_receipt_or_fund_spend(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.household_fund_budget = 300
+            item = models.ShoppingItem(
+                family_id=self.family_a_id, name="Салфетки",
+                is_bought=True, actual_price=45,
+            )
+            db.add(item)
+            db.commit()
+            item_id = item.id
+
+        payload = {
+            "fund_type": "household", "receipt_total": "45",
+            "selected_item_ids": str(item_id),
+            "operation_key": "receipt-replay-check",
+        }
+        first = self.client.post(
+            "/shopping/close_receipt", data=payload, follow_redirects=False
+        )
+        second = self.client.post(
+            "/shopping/close_receipt", data=payload, follow_redirects=False
+        )
+        self.assertEqual(first.status_code, 303)
+        self.assertEqual(second.status_code, 303)
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            self.assertEqual(family.household_fund_spent, 45)
+            self.assertEqual(
+                db.query(models.PurchaseReceipt).filter_by(
+                    family_id=self.family_a_id, fund_type="household"
+                ).count(),
+                1,
+            )
+            self.assertIsNone(
+                db.query(models.ShoppingItem).filter_by(id=item_id).first()
+            )
+
 class FrontendContractTests(unittest.TestCase):
     def test_chat_template_handlers_are_defined(self):
         templates_dir = Path("templates")
