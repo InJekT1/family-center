@@ -22,58 +22,59 @@ LOCAL_PIN = "BrowserTestVault!2026"
 
 
 def unlock_local_vault(page) -> None:
-    """Complete local-vault setup/unlock and verify the modal stays closed."""
+    """Complete the entire PIN/migration flow, not merely the early crypto unlock."""
     page.wait_for_function(
-        "() => !!window.FamilyCenterSecureSession && "
-        "(!!document.querySelector('dialog[open]') || "
-        "window.FamilyCenterSecureSession.isUnlocked() === true)",
+        "() => !!window.FamilyCenterSecureSession",
         timeout=15000,
     )
     page.evaluate("""() => {
         const session = window.FamilyCenterSecureSession;
-        if (!session?.ensureUnlocked) return;
-        window.__fcUnlockPromise = session.ensureUnlocked().catch(error => {
+        window.__fcUnlockState = 'pending';
+        window.__fcUnlockError = '';
+        window.__fcUnlockPromise = session.ensureUnlocked().then(() => {
+            window.__fcUnlockState = 'done';
+        }).catch(error => {
             window.__fcUnlockError = error?.message || String(error);
+            window.__fcUnlockState = 'error';
         });
     }""")
 
-    for attempt in range(3):
+    for _ in range(4):
         page.wait_for_function(
-            "() => !!document.querySelector('dialog[open]') || "
-            "window.FamilyCenterSecureSession?.isUnlocked() === true || !!window.__fcUnlockError",
-            timeout=15000,
+            "() => window.__fcUnlockState === 'done' || "
+            "window.__fcUnlockState === 'error' || !!document.querySelector('dialog[open]')",
+            timeout=30000,
         )
-        dialogs = page.locator("dialog[open]")
-        assert dialogs.count() <= 1, "Multiple local-vault PIN dialogs were opened for one session"
-        if dialogs.count():
-            dialog = dialogs.first
-            inputs = dialog.locator("input")
-            inputs.nth(0).fill(LOCAL_PIN)
-            if inputs.count() > 1:
-                inputs.nth(1).fill(LOCAL_PIN)
-            dialog.locator('button[type="submit"]').click()
-            dialog.wait_for(state="detached", timeout=15000)
-
-        page.wait_for_function(
-            "() => window.FamilyCenterSecureSession?.isUnlocked() === true || "
-            "!!document.querySelector('dialog[open]') || !!window.__fcUnlockError",
-            timeout=15000,
-        )
-        # A second initialize() may be queued by the offline data bridge.
-        # Let that legitimate initialization settle; never dismiss the dialog
-        # without entering the test PIN.
-        page.wait_for_timeout(300)
-        if page.locator("dialog[open]").count() == 0:
-            unlocked = page.evaluate(
-                "() => window.FamilyCenterSecureSession?.isUnlocked() === true"
-            )
-            if unlocked:
+        if page.evaluate("() => window.__fcUnlockState") == "done":
+            # ensureUnlocked resolves only after legacy migration and cleanup.
+            # Keep a short stability window to catch an immediate lifecycle lock.
+            page.wait_for_timeout(500)
+            state = page.evaluate("""() => ({
+                unlocked: window.FamilyCenterSecureSession?.isUnlocked() === true,
+                openDialogs: document.querySelectorAll('dialog[open]').length,
+                unlockState: window.__fcUnlockState
+            })""")
+            if state["unlocked"] and state["openDialogs"] == 0:
                 return
+            raise AssertionError(f"Local vault locked immediately after completed unlock: {state}")
 
-    error = page.evaluate("() => window.__fcUnlockError || ''")
+        if page.evaluate("() => window.__fcUnlockState") == "error":
+            error = page.evaluate("() => window.__fcUnlockError || ''")
+            raise AssertionError(f"Local vault unlock failed: {error}")
+
+        dialogs = page.locator("dialog[open]")
+        assert dialogs.count() == 1, "Expected exactly one local-vault PIN dialog"
+        dialog = dialogs.first
+        inputs = dialog.locator("input")
+        inputs.nth(0).fill(LOCAL_PIN)
+        if inputs.count() > 1:
+            inputs.nth(1).fill(LOCAL_PIN)
+        dialog.locator('button[type="submit"]').click()
+        dialog.wait_for(state="detached", timeout=15000)
+
     raise AssertionError(
-        "Local vault did not reach a stable unlocked state; "
-        f"open dialogs={page.locator('dialog[open]').count()}, error={error!r}"
+        "Local vault did not finish PIN verification and migration; "
+        f"open dialogs={page.locator('dialog[open]').count()}"
     )
 
 
