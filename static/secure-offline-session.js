@@ -201,10 +201,12 @@
 
     function promptUnlock() {
         if (!activeStore) return Promise.reject(new Error('Защищённое хранилище не инициализировано.'));
-        if (activeStore.isUnlocked()) return Promise.resolve(true);
+        // The repository becomes cryptographically unlocked before migration finishes.
+        // Wait for the whole session operation, not just the presence of its key.
         if (unlockAttempt && unlockAttempt.generation === sessionGeneration) {
             return unlockAttempt.promise;
         }
+        if (activeStore.isUnlocked()) return Promise.resolve(true);
         const generation = sessionGeneration;
         const promise = performPromptUnlock().finally(() => {
             if (unlockAttempt?.promise === promise) unlockAttempt = null;
@@ -357,8 +359,7 @@
     async function performInitialize(normalized) {
         if (sameIdentity(activeIdentity, normalized)) {
             // Several entry points may initialize the same profile at once.
-            // Reuse the active store and the single in-flight PIN prompt.
-            if (activeStore?.isUnlocked()) return true;
+            // Reuse the active store and await any PIN/migration operation already running.
             return promptUnlock();
         }
         if (activeStore) lock('account-switch');
@@ -394,7 +395,7 @@
         const store = activeStore;
         const identity = { ...activeIdentity };
         const generation = sessionGeneration;
-        if (!store.isUnlocked()) await promptUnlock();
+        await promptUnlock();
         assertCurrentSession(store, identity, generation);
         if (!store.isUnlocked()) throw new Error('Локальные данные заблокированы.');
         startIdleTimer();
