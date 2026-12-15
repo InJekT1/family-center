@@ -1137,6 +1137,10 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("const current = await tx(QUEUE, 'readonly', store => store.get(operation.action_id))", client)
         self.assertIn("current.status = 'pending'", client)
         self.assertIn("retain its IndexedDB key and idempotency key", client)
+        shopping_retry = client.split("const retryShopping", 1)[1].split("const discardShopping", 1)[0]
+        self.assertNotIn("operation.action_id = makeId()", shopping_retry)
+        self.assertIn("await withQueueMutationLock(async () => {", shopping_retry)
+        self.assertIn("const current = await tx(QUEUE, 'readonly', store => store.get(operation.action_id))", shopping_retry)
         self.assertIn("return lockHeld ? restore() : withQueueMutationLock(restore)", client)
         self.assertIn("let shoppingQueuePaused = false", client)
         self.assertIn("shoppingQueuePaused = true", client)
