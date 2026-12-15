@@ -418,10 +418,10 @@ class RouteAuthorizationTests(unittest.TestCase):
     def test_offline_page_discloses_shopping_is_read_only_and_recipes_are_unavailable(self):
         response = self.client.get("/static/offline.html")
         self.assertEqual(response.status_code, 200)
-        self.assertIn("Список покупок доступен только для просмотра", response.text)
-        self.assertIn("Изменять покупки и синхронизировать их офлайн пока нельзя", response.text)
+        self.assertIn("Изменения списка покупок сохраняются в зашифрованной очереди", response.text)
+        self.assertIn("Закрытие чека и списание средств выполняются только онлайн", response.text)
         self.assertIn("Рецепты пока не сохраняются", response.text)
-        self.assertIn("Последняя сохранённая копия", response.text)
+        self.assertIn("Добавить товар", response.text)
 
     def test_budget_modes_keep_personal_transactions_out_of_shared_views(self):
         with self.TestSessionLocal() as db:
