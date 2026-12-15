@@ -4975,13 +4975,13 @@ async def save_push_subscription(request: Request, db: Session = Depends(databas
             existing.p256dh = p256dh
             existing.auth = auth
             existing.user_agent = (request.headers.get("user-agent") or "")[:500]
-            existing.last_seen_at = realtime.now_msk()
+            existing.last_registered_at = realtime.now_msk()
         else:
             db.add(models.PushSubscription(
                 user_id=user.id, endpoint=endpoint,
                 p256dh=p256dh, auth=auth,
                 user_agent=(request.headers.get("user-agent") or "")[:500],
-                created_at=realtime.now_msk(), last_seen_at=realtime.now_msk(),
+                created_at=realtime.now_msk(), last_registered_at=realtime.now_msk(),
             ))
         # Explicit device setup is an opt-in: save the subscription and enable
         # server-side delivery together, so the profile toggle cannot silently
@@ -5001,7 +5001,7 @@ def list_push_devices(request: Request, db: Session = Depends(database.get_db)):
         return JSONResponse({"status": "error", "message": "Требуется вход"}, status_code=401)
     subscriptions = db.query(models.PushSubscription).filter(
         models.PushSubscription.user_id == user.id
-    ).order_by(models.PushSubscription.last_seen_at.desc(), models.PushSubscription.id.desc()).all()
+    ).order_by(models.PushSubscription.last_registered_at.desc(), models.PushSubscription.id.desc()).all()
     devices = []
     for subscription in subscriptions:
         agent = subscription.user_agent or ""
@@ -5028,7 +5028,7 @@ def list_push_devices(request: Request, db: Session = Depends(database.get_db)):
             "label": label,
             "provider": host,
             "created_at": subscription.created_at.isoformat() if subscription.created_at else None,
-            "last_seen_at": subscription.last_seen_at.isoformat() if subscription.last_seen_at else None,
+            "last_registered_at": subscription.last_registered_at.isoformat() if subscription.last_registered_at else None,
         })
     return {"status": "ok", "devices": devices}
 
