@@ -667,6 +667,16 @@ class InterfaceAssetTests(unittest.TestCase):
         for emoji in ("🏠", "🛒", "📅", "💬", "☰"):
             self.assertIn(f'<span class="icon" aria-hidden="true">{emoji}</span>', index)
 
+    def test_push_setup_registers_worker_and_syncs_profile_toggle(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        self.assertIn('navigator.serviceWorker.register("/sw.js")', script)
+        self.assertIn('document.querySelector(\'input[name="push_enabled"]\')', script)
+        self.assertIn("pushToggle.checked = true", script)
+
+
     def test_notification_click_cannot_navigate_outside_the_app_origin(self):
         from pathlib import Path
 
