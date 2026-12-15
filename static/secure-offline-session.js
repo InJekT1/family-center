@@ -5,7 +5,8 @@
     'use strict';
 
     const CHANNEL_NAME = 'family-center-local-security-v1';
-    const IDLE_TIMEOUT_MS = 5 * 60 * 1000;
+    const IDLE_TIMEOUT_MS = 15 * 60 * 1000;
+    let lastActivityAt = Date.now();
     let activeStore = null;
     let activeIdentity = null;
     let channel = null;
@@ -45,100 +46,166 @@
         if (node) node.textContent = message;
     }
 
-    function makeDialog(setup, errorText = '') {
+    function makeDialog(setup, errorText = '', allowSkip = false) {
         const dialog = document.createElement('dialog');
         dialog.setAttribute('aria-labelledby', 'fc-security-title');
-        dialog.style.cssText = 'width:min(440px,calc(100% - 32px));max-width:440px;border:1px solid #8886;border-radius:18px;padding:22px;background:Canvas;color:CanvasText;box-shadow:0 18px 70px #0005;';
+        dialog.style.cssText = 'width:min(360px,calc(100% - 32px));max-width:360px;border:1px solid #8886;border-radius:26px;padding:24px 22px;background:Canvas;color:CanvasText;box-shadow:0 24px 80px #0006;text-align:center;';
         const heading = document.createElement('h2');
         heading.id = 'fc-security-title';
-        heading.textContent = setup ? 'Защита офлайн-данных' : 'Разблокировка офлайн-данных';
+        heading.textContent = setup ? 'Создайте PIN-код' : 'Введите PIN-код';
+        heading.style.cssText = 'margin:0 0 8px;font-size:21px;';
         const explanation = document.createElement('p');
         explanation.textContent = setup
-            ? 'Придумайте PIN или пароль не короче 6 символов. Он будет защищать сохранённые задачи, напоминания и бюджет на этом устройстве. Перед первой настройкой закройте остальные вкладки Family Center: старые вкладки могут продолжать показывать уже загруженные данные.'
-            : 'Введите PIN или пароль, созданный для этого аккаунта на этом устройстве.';
+            ? 'Используйте от 4 до 12 цифр для защиты сохранённых на этом устройстве данных.'
+            : 'Введите цифровой код для доступа к локальным данным.';
+        explanation.style.cssText = 'margin:0 0 18px;color:GrayText;font-size:13px;line-height:1.45;';
         const error = document.createElement('p');
         error.setAttribute('role', 'alert');
-        error.style.cssText = 'color:#b91c1c;min-height:1.3em;';
+        error.style.cssText = 'color:#dc2626;min-height:1.3em;font-size:12px;margin:8px 0;';
         error.textContent = errorText;
         const form = document.createElement('form');
         form.method = 'dialog';
-        form.style.cssText = 'display:grid;gap:12px;';
-        const firstLabel = document.createElement('label');
-        firstLabel.textContent = setup ? 'Новый PIN / пароль' : 'PIN / пароль';
-        const first = document.createElement('input');
-        first.type = 'password';
-        first.autocomplete = setup ? 'new-password' : 'current-password';
-        first.minLength = 6;
-        first.maxLength = 128;
-        first.required = true;
-        first.style.cssText = 'box-sizing:border-box;width:100%;padding:12px;border:1px solid #8888;border-radius:10px;background:Canvas;color:CanvasText;font:inherit;';
-        firstLabel.appendChild(first);
-        form.appendChild(firstLabel);
+        form.style.cssText = 'display:grid;gap:12px;justify-items:center;';
+        const fields = [];
+        const createField = labelText => {
+            const wrap = document.createElement('div');
+            wrap.style.cssText = 'width:100%;';
+            const label = document.createElement('div');
+            label.textContent = labelText;
+            label.style.cssText = 'font-size:12px;color:GrayText;margin-bottom:9px;';
+            const input = document.createElement('input');
+            input.type = 'password';
+            input.inputMode = 'none';
+            input.autocomplete = 'off';
+            input.maxLength = 12;
+            input.pattern = '[0-9]{4,12}';
+            input.setAttribute('aria-label', labelText);
+            input.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;';
+            const dots = document.createElement('div');
+            dots.style.cssText = 'display:flex;justify-content:center;gap:10px;min-height:22px;';
+            const update = () => {
+                dots.replaceChildren();
+                for (let i = 0; i < 8; i++) {
+                    const dot = document.createElement('span');
+                    dot.style.cssText = 'width:11px;height:11px;border-radius:50%;border:1.5px solid #9ca3af;background:' + (i < input.value.length ? 'currentColor' : 'transparent') + ';';
+                    dots.appendChild(dot);
+                }
+            };
+            input.addEventListener('input', () => {
+                input.value = input.value.replace(/[^0-9]/g, '').slice(0, 12);
+                update();
+            });
+            wrap.append(label, input, dots);
+            form.appendChild(wrap);
+            fields.push({ input, update });
+            return input;
+        };
+        const first = createField(setup ? 'Новый PIN' : 'PIN-код');
         let confirmation = null;
-        if (setup) {
-            const confirmLabel = document.createElement('label');
-            confirmLabel.textContent = 'Повторите PIN / пароль';
-            confirmation = document.createElement('input');
-            confirmation.type = 'password';
-            confirmation.autocomplete = 'new-password';
-            confirmation.minLength = 6;
-            confirmation.maxLength = 128;
-            confirmation.required = true;
-            confirmation.style.cssText = first.style.cssText;
-            confirmLabel.appendChild(confirmation);
-            form.appendChild(confirmLabel);
+        if (setup) confirmation = createField('Повторите PIN');
+        let activeInput = first;
+        const keypad = document.createElement('div');
+        keypad.style.cssText = 'display:grid;grid-template-columns:repeat(3,68px);gap:9px;justify-content:center;margin:8px auto 4px;';
+        const addKey = (label, value, accessible) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = label;
+            if (accessible) button.setAttribute('aria-label', accessible);
+            button.style.cssText = 'width:68px;height:54px;border:1px solid #8883;border-radius:15px;background:color-mix(in srgb, CanvasText 5%, Canvas);color:CanvasText;font-size:23px;font-weight:600;';
+            button.addEventListener('click', () => {
+                if (value === 'backspace') activeInput.value = activeInput.value.slice(0, -1);
+                else if (activeInput.value.length < 12) activeInput.value += value;
+                activeInput.dispatchEvent(new Event('input', { bubbles: true }));
+            });
+            keypad.appendChild(button);
+        };
+        ['1','2','3','4','5','6','7','8','9'].forEach(value => addKey(value, value));
+        addKey('⌫', 'backspace', 'Удалить последнюю цифру');
+        addKey('0', '0');
+        addKey('↵', 'submit', 'Готово');
+        const fieldTabs = document.createElement('div');
+        if (confirmation) {
+            fieldTabs.style.cssText = 'display:flex;gap:8px;width:100%;';
+            fields.forEach((field, index) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.textContent = index === 0 ? 'PIN' : 'Повтор';
+                button.style.cssText = 'flex:1;padding:8px;border:1px solid #8885;border-radius:10px;background:transparent;color:inherit;';
+                button.addEventListener('click', () => { activeInput = field.input; });
+                fieldTabs.appendChild(button);
+            });
+            form.appendChild(fieldTabs);
         }
         const buttons = document.createElement('div');
-        buttons.style.cssText = 'display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;';
+        buttons.style.cssText = 'display:flex;gap:9px;justify-content:center;flex-wrap:wrap;width:100%;margin-top:5px;';
         const cancel = document.createElement('button');
         cancel.type = 'button';
-        cancel.textContent = 'Позже';
-        cancel.style.cssText = 'padding:10px 14px;border:1px solid #8888;border-radius:10px;background:transparent;color:inherit;font:inherit;';
+        cancel.textContent = 'Отмена';
+        cancel.style.cssText = 'padding:10px 14px;border:1px solid #8886;border-radius:12px;background:transparent;color:inherit;font:inherit;';
         const submit = document.createElement('button');
         submit.type = 'submit';
-        submit.textContent = setup ? 'Создать защиту' : 'Разблокировать';
-        submit.style.cssText = 'padding:10px 14px;border:0;border-radius:10px;background:#2563eb;color:white;font:inherit;';
+        submit.textContent = setup ? 'Сохранить PIN' : 'Разблокировать';
+        submit.style.cssText = 'padding:10px 16px;border:0;border-radius:12px;background:#2563eb;color:white;font:inherit;font-weight:600;';
         buttons.append(cancel, submit);
-        form.appendChild(buttons);
+        form.append(keypad, buttons);
+        let skip = null;
+        if (allowSkip) {
+            skip = document.createElement('button');
+            skip.type = 'button';
+            skip.textContent = 'Продолжить без PIN';
+            skip.style.cssText = 'margin-top:12px;border:0;background:transparent;color:#2563eb;font:inherit;font-size:13px;';
+            form.appendChild(skip);
+        }
         dialog.append(heading, explanation, error, form);
         document.body.appendChild(dialog);
-        return { dialog, form, first, confirmation, error, cancel };
+        return { dialog, form, first, confirmation, error, cancel, skip, fields, submitKey: () => submit.click() };
     }
 
-    function askForPin(setup, errorText = '') {
+    function askForPin(setup, errorText = '', allowSkip = false) {
         return new Promise((resolve, reject) => {
-            const ui = makeDialog(setup, errorText);
+            const ui = makeDialog(setup, errorText, allowSkip);
             activePinDialog = ui;
             let settled = false;
-            const close = value => {
+            const close = (value, skipped = false) => {
                 if (settled) return;
                 settled = true;
                 try { ui.dialog.close(); } catch (_) {}
-                // Clear password fields before detaching the dialog from the document.
-                ui.first.value = '';
-                if (ui.confirmation) ui.confirmation.value = '';
+                ui.fields.forEach(field => { field.input.value = ''; field.update(); });
                 ui.dialog.remove();
                 if (activePinDialog === ui) activePinDialog = null;
-                if (value) resolve(value);
+                if (skipped) resolve(null);
+                else if (value) resolve(value);
                 else reject(new Error('Разблокировка локальных данных отменена.'));
             };
             ui.cancel.addEventListener('click', () => close(null));
+            if (ui.skip) ui.skip.addEventListener('click', () => close(null, true));
             ui.dialog.addEventListener('cancel', event => { event.preventDefault(); close(null); });
             ui.form.addEventListener('submit', event => {
                 event.preventDefault();
                 const pin = ui.first.value;
-                if (pin.length < 6) {
-                    ui.error.textContent = 'Нужно не менее 6 символов.';
-                    ui.first.focus();
+                if (!/^\d{4,12}$/.test(pin)) {
+                    ui.error.textContent = 'PIN должен содержать от 4 до 12 цифр.';
                     return;
                 }
                 if (ui.confirmation && pin !== ui.confirmation.value) {
-                    ui.error.textContent = 'Значения не совпадают.';
+                    ui.error.textContent = 'PIN-коды не совпадают.';
                     ui.confirmation.value = '';
-                    ui.confirmation.focus();
+                    ui.fields[1].update();
                     return;
                 }
                 close(pin);
+            });
+            ui.dialog.addEventListener('keydown', event => {
+                if (/^\d$/.test(event.key) && event.target === ui.first) {
+                    if (ui.first.value.length < 12) ui.first.value += event.key;
+                    ui.fields[0].update();
+                } else if (event.key === 'Backspace' && event.target === ui.first) {
+                    ui.first.value = ui.first.value.slice(0, -1);
+                    ui.fields[0].update();
+                }
+            });
+            ui.dialog.querySelectorAll('button').forEach(button => {
+                if (button.textContent === '↵') button.addEventListener('click', () => ui.submitKey());
             });
             if (typeof ui.dialog.showModal === 'function') ui.dialog.showModal();
             else ui.dialog.setAttribute('open', '');
@@ -156,42 +223,44 @@
         assertCurrentSession(store, identity, generation);
         let lastError = '';
         while (true) {
-            const pin = await askForPin(setup, lastError);
-            assertCurrentSession(store, identity, generation);
-            if (document.hidden) {
-                store.lock();
-                throw new Error('Вернитесь в приложение, чтобы разблокировать локальные данные.');
-            }
+            const requiresPin = setup || await store.pinRequired();
+            let pin = null;
             try {
-                if (setup) {
+                if (requiresPin) {
+                    pin = await askForPin(setup, lastError, setup);
+                    assertCurrentSession(store, identity, generation);
+                }
+                if (document.hidden) {
+                    store.lock();
+                    throw new Error('Вернитесь в приложение, чтобы продолжить.');
+                }
+                if (setup && pin === null) {
+                    await store.createProfileWithoutPin();
+                    assertCurrentSession(store, identity, generation);
+                } else if (setup) {
                     await store.createProfile(pin);
                     assertCurrentSession(store, identity, generation);
-                    const migration = await store.migrateLegacy();
-                    assertCurrentSession(store, identity, generation);
-                    if (migration.legacyCleanupPending) {
-                        throw new Error('Старая незашифрованная копия ещё не очищена. Закройте другие вкладки Family Center и повторите разблокировку.');
-                    }
-                    status('Защита офлайн-данных включена.');
-                } else {
+                } else if (requiresPin) {
                     await store.unlock(pin);
                     assertCurrentSession(store, identity, generation);
-                    const migration = await store.migrateLegacy();
+                } else {
+                    await store.unlockWithoutPin();
                     assertCurrentSession(store, identity, generation);
-                    if (migration.legacyCleanupPending) {
-                        throw new Error('Старая незашифрованная копия ещё не очищена. Закройте другие вкладки Family Center и повторите разблокировку.');
-                    }
-                    status('Локальные данные разблокированы.');
                 }
+                const migration = await store.migrateLegacy();
                 assertCurrentSession(store, identity, generation);
+                if (migration.legacyCleanupPending) {
+                    throw new Error('Старая незашифрованная копия ещё не очищена. Закройте остальные вкладки Family Center и повторите попытку.');
+                }
+                status(requiresPin ? 'Локальные данные разблокированы.' : 'Локальные данные доступны без PIN на этом устройстве.');
                 startIdleTimer();
                 const changePinButton = document.getElementById('offline-change-pin');
                 if (changePinButton) changePinButton.hidden = false;
+                await refreshSecuritySettings();
                 announce('unlocked');
                 return true;
             } catch (error) {
                 lastError = error?.message || 'Не удалось разблокировать локальные данные.';
-                // Any failure after PIN validation (including migration/cleanup) must
-                // leave no usable key in memory. A committed new profile now requires PIN.
                 if (store.isUnlocked()) store.lock();
                 assertCurrentSession(store, identity, generation);
                 if (setup && await store.hasProfile()) {
@@ -228,7 +297,11 @@
     function startIdleTimer() {
         clearIdleTimer();
         if (!activeStore?.isUnlocked()) return;
-        idleTimer = setTimeout(() => lock('idle'), IDLE_TIMEOUT_MS);
+        lastActivityAt = Date.now();
+        idleTimer = setTimeout(() => {
+            if (Date.now() - lastActivityAt >= IDLE_TIMEOUT_MS) lock('idle');
+            else startIdleTimer();
+        }, IDLE_TIMEOUT_MS);
     }
 
     function announce(type) {
@@ -300,13 +373,70 @@
         const identity = activeIdentity ? { ...activeIdentity } : null;
         const generation = sessionGeneration;
         if (!store?.isUnlocked()) throw new Error('Сначала разблокируйте локальные данные.');
-        const oldPin = await askForPin(false);
+        if (!(await store.pinRequired())) {
+            const newPin = await askForPin(true);
+            assertCurrentSession(store, identity, generation);
+            await store.enablePin(newPin);
+        } else {
+            const oldPin = await askForPin(false);
+            assertCurrentSession(store, identity, generation);
+            const newPin = await askForPin(true);
+            assertCurrentSession(store, identity, generation);
+            await store.changePin(oldPin, newPin);
+        }
         assertCurrentSession(store, identity, generation);
-        const newPin = await askForPin(true);
+        status('PIN-код обновлён.');
+        await refreshSecuritySettings();
+    }
+
+    async function togglePin() {
+        const store = activeStore;
+        const identity = activeIdentity ? { ...activeIdentity } : null;
+        const generation = sessionGeneration;
+        if (!store?.isUnlocked()) throw new Error('Сначала разблокируйте локальные данные.');
+        if (await store.pinRequired()) {
+            const currentPin = await askForPin(false);
+            assertCurrentSession(store, identity, generation);
+            await store.disablePin(currentPin);
+            status('PIN отключён. Данные остаются зашифрованными ключом этого устройства.');
+        } else {
+            const newPin = await askForPin(true);
+            assertCurrentSession(store, identity, generation);
+            await store.enablePin(newPin);
+            status('PIN включён.');
+        }
         assertCurrentSession(store, identity, generation);
-        await store.changePin(oldPin, newPin);
-        assertCurrentSession(store, identity, generation);
-        status('PIN локального хранилища изменён.');
+        await refreshSecuritySettings();
+    }
+
+    async function refreshSecuritySettings() {
+        if (!activeStore) return;
+        const statusNode = document.getElementById('offline-security-settings-status');
+        const changeButton = document.getElementById('offline-security-change-pin');
+        const toggleButton = document.getElementById('offline-security-toggle-pin');
+        const required = await activeStore.pinRequired();
+        if (statusNode) statusNode.textContent = required
+            ? 'PIN включён на этом устройстве.'
+            : 'PIN отключён. Данные защищены ключом устройства.';
+        if (changeButton) {
+            changeButton.hidden = false;
+            changeButton.textContent = required ? 'Изменить PIN' : 'Задать PIN';
+        }
+        if (toggleButton) {
+            toggleButton.hidden = false;
+            toggleButton.textContent = required ? 'Отключить PIN' : 'Включить PIN';
+        }
+    }
+
+    async function manageSecuritySettings() {
+        const userId = Number(document.body?.dataset?.userId);
+        const familyId = Number(document.body?.dataset?.familyId);
+        if (!Number.isSafeInteger(userId) || userId <= 0 ||
+            !Number.isSafeInteger(familyId) || familyId <= 0) {
+            throw new Error('Не удалось определить текущий аккаунт.');
+        }
+        await initialize({ user_id: userId, family_id: familyId });
+        await refreshSecuritySettings();
     }
 
     function bindLifecycle() {
@@ -328,25 +458,47 @@
             changePinButton.addEventListener('click', async () => {
                 changePinButton.disabled = true;
                 try { await changePin(); }
-                catch (error) {
-                    if (error?.message) status(error.message);
-                } finally { changePinButton.disabled = false; }
+                catch (error) { if (error?.message) status(error.message); }
+                finally { changePinButton.disabled = false; }
             });
         }
+        const manageButton = document.getElementById('offline-security-manage');
+        const settingsChangeButton = document.getElementById('offline-security-change-pin');
+        const settingsToggleButton = document.getElementById('offline-security-toggle-pin');
+        if (manageButton) manageButton.addEventListener('click', async () => {
+            manageButton.disabled = true;
+            try { await manageSecuritySettings(); }
+            catch (error) { if (error?.message) status(error.message); }
+            finally { manageButton.disabled = false; }
+        });
+        if (settingsChangeButton) settingsChangeButton.addEventListener('click', async () => {
+            settingsChangeButton.disabled = true;
+            try { await manageSecuritySettings(); await changePin(); }
+            catch (error) { if (error?.message) status(error.message); }
+            finally { settingsChangeButton.disabled = false; }
+        });
+        if (settingsToggleButton) settingsToggleButton.addEventListener('click', async () => {
+            settingsToggleButton.disabled = true;
+            try { await manageSecuritySettings(); await togglePin(); }
+            catch (error) { if (error?.message) status(error.message); }
+            finally { settingsToggleButton.disabled = false; }
+        });
         const activity = () => {
-            if (activeStore?.isUnlocked()) startIdleTimer();
+            if (activeStore?.isUnlocked() && !document.hidden) startIdleTimer();
         };
         ['pointerdown', 'keydown', 'touchstart'].forEach(name => {
             document.addEventListener(name, activity, { passive: true });
         });
         document.addEventListener('visibilitychange', () => {
-            if (document.hidden) lock('hidden');
-        });
-        window.addEventListener('pagehide', () => lock('pagehide'));
-        window.addEventListener('pageshow', () => {
-            if (activeStore && !activeStore.isUnlocked()) {
-                status('Локальные данные заблокированы. Введите PIN при следующем обращении.');
+            if (document.hidden) return;
+            if (activeStore?.isUnlocked()) {
+                if (Date.now() - lastActivityAt >= IDLE_TIMEOUT_MS) lock('idle');
+                else startIdleTimer();
             }
+        });
+        window.addEventListener('pageshow', () => {
+            if (activeStore?.isUnlocked()) startIdleTimer();
+            else if (activeStore) status('Локальные данные заблокированы. Введите PIN при следующем обращении.');
         });
         window.addEventListener('storage', event => {
             if (event.key === 'fc_local_security_lock') lock('remote', false);
@@ -415,7 +567,8 @@
 
     const api = Object.freeze({
         initialize, ensureUnlocked, getStore, getIdentity,
-        lock, isUnlocked: () => !!activeStore?.isUnlocked()
+        lock, changePin, togglePin, manageSecuritySettings, refreshSecuritySettings,
+        isUnlocked: () => !!activeStore?.isUnlocked()
     });
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     window.FamilyCenterSecureSession = api;
