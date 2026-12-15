@@ -17,7 +17,7 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 USERNAME = "browser-check"
 PASSWORD = "BrowserCheck123!"
-LOCAL_PIN = "BrowserTestVault!2026"
+LOCAL_PIN = "482915"
 
 
 
@@ -698,13 +698,19 @@ def run_mobile(browser, base_url: str) -> None:
     parallel_offline_page.get_by_text("E2E offline task", exact=True).wait_for(state="visible", timeout=5000)
     offline_page.get_by_text("E2E offline task", exact=True).wait_for(state="visible", timeout=5000)
     assert offline_page.get_by_text("E2E foreign account task", exact=True).count() == 0, "Offline page leaked another account snapshot"
-    offline_page.evaluate("() => { window.__testHidden = true; document.dispatchEvent(new Event('visibilitychange')); }")
-    offline_page.wait_for_function("() => document.getElementById('offline-private-content').hidden === true")
-    assert offline_page.locator("#offline-task-list").is_hidden(), "Private offline content remained visible after lock"
-    offline_page.evaluate("() => { window.__testHidden = false; }")
-    reveal_offline_data(offline_page)
+    offline_page.evaluate("""() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+        document.dispatchEvent(new Event('visibilitychange'));
+    }""")
+    offline_page.wait_for_timeout(200)
+    assert offline_page.locator("#offline-private-content").is_visible(), "Backgrounding the app must not immediately hide private content"
+    assert offline_page.evaluate("() => window.FamilyCenterSecureSession?.isUnlocked() === true"), "Backgrounding the app must not lock the local vault"
+    offline_page.evaluate("""() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+        document.dispatchEvent(new Event('visibilitychange'));
+    }""")
     previous_pin = LOCAL_PIN
-    rotated_pin = "BrowserTestVault!2026#2"
+    rotated_pin = "739104"
     rotate_local_pin(offline_page, previous_pin, rotated_pin)
     rejected_old_pin = offline_page.evaluate("""async ({identity, pin}) => {
         const store = window.FamilyCenterSecureOffline.createSecureOfflineStore({identity});
