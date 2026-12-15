@@ -158,8 +158,20 @@ def run_desktop(browser, base_url: str) -> None:
                     .slice(-30),
                 htmlSourceContext: document.documentElement.outerHTML.split('\\n')
                     .slice(950, 970).map((line, index) => ({line: 951 + index, text: line.slice(0, 500)})),
-                inlineScriptContext: (document.scripts[0]?.textContent || '').split('\\n')
-                    .slice(950, 970).map((line, index) => ({line: 951 + index, text: line.slice(0, 500)}))
+                inlineScriptContext: Array.from(document.scripts)
+                    .filter(script => !script.src)
+                    .map((script, scriptIndex) => {
+                        const lines = (script.textContent || '').split('\\n');
+                        const errorLine = window.__browserWindowErrors?.slice(-1)[0]?.line || 960;
+                        const start = Math.max(0, errorLine - 8);
+                        return {
+                            scriptIndex,
+                            totalLines: lines.length,
+                            errorLine,
+                            context: lines.slice(start, errorLine + 8)
+                                .map((line, index) => ({line: start + index + 1, text: line.slice(0, 700)}))
+                        };
+                    })
             })""")
         except Exception as diagnostic_error:
             details = "diagnostic failed: " + str(diagnostic_error)
