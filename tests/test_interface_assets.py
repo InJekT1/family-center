@@ -32,7 +32,7 @@ class InterfaceAssetTests(unittest.TestCase):
         page_template = (root / "templates" / "index.html").read_text(encoding="utf-8")
         self.assertIn(f'src="{script_url}"', page_template)
         push_script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
-        self.assertIn('navigator.serviceWorker.register("/sw.js?v=21")', push_script)
+        self.assertIn('navigator.serviceWorker.register("/sw.js?v=22")', push_script)
     @classmethod
     def setUpClass(cls):
         cls.client = TestClient(app)
@@ -256,6 +256,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("/static/offline-tasks.js?v=17", index)
         self.assertIn("/static/offline.html", worker)
         self.assertIn("cache.match('/static/offline.html')", worker)
+        self.assertIn("if (url.pathname === '/static/offline.html')", worker)
+        self.assertIn("const response = await fetch(request);", worker)
         self.assertIn("/api/offline/tasks", client)
         self.assertIn("/api/offline/budget", client)
         self.assertIn("/api/offline/budget/transaction", client)
