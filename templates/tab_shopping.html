@@ -310,10 +310,11 @@
                 <summary class="fc-meal-day-summary"><span>{{ days_ru[d_idx] }}{% if weekly_day_dates[d_idx] == meal_today %} · Сегодня{% endif %}</span><span>{{ weekly_day_dates[d_idx] | date_ru }} · {{ day_filled.count }}/3</span></summary>
                 {% for m_key, m_label in meals_ru %}
                 {% set cell_text = weekly_plan_map.get((d_idx, m_key), '') %}
-                <div class="row" style="padding: 4px 0; border-bottom: 1px dashed var(--border); font-size: 13px; cursor: pointer;" onclick="openMealCellModal({{ d_idx }}, '{{ m_key }}', '{{ days_ru[d_idx] }} — {{ m_label }}', {{ cell_text | tojson }})">
-                    <span style="color: var(--muted);">{{ m_label }}:</span>
-                    <span style="font-weight: 600;">{{ cell_text if cell_text else '+ Выбрать блюдо' }}</span>
-                </div>
+                <button type="button" class="fc-meal-slot" aria-label="{{ days_ru[d_idx] }} {{ m_label }}: {{ cell_text if cell_text else "не выбрано" }}. Изменить" onclick="openMealCellModal({{ d_idx }}, '{{ m_key }}', '{{ days_ru[d_idx] }} — {{ m_label }}', {{ cell_text | tojson }})">
+                    <span class="fc-meal-slot-type">{{ m_label }}</span>
+                    <span class="fc-meal-slot-value {% if not cell_text %}is-empty{% endif %}">{{ cell_text if cell_text else '+ Добавить блюдо' }}</span>
+                    <span class="fc-meal-slot-edit">Изм.</span>
+                </button>
                 {% endfor %}
             </details>
             {% endfor %}
