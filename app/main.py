@@ -260,6 +260,16 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 
 @app.middleware("http")
 async def enforce_module_permissions(request: Request, call_next):
+    # SameSite cookies are the primary CSRF mitigation; validate an explicit
+    # browser Origin as defense in depth for every state-changing HTTP request.
+    if request.method.upper() in {"POST", "PUT", "PATCH", "DELETE"}:
+        origin = request.headers.get("origin")
+        if origin and not _is_same_origin_websocket(origin, request.headers.get("host")):
+            return JSONResponse(
+                {"error": "cross_origin_request_rejected"},
+                status_code=403,
+                headers={"Cache-Control": "no-store"},
+            )
     path = request.url.path
     module_rules = [
         (("/transaction", "/category", "/mandatory", "/piggy", "/budget"), "show_budget"),
