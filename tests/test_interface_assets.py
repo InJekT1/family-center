@@ -850,5 +850,27 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("requestedUrl.href", service_worker)
 
 
+    def test_unified_interface_polish_has_mobile_desktop_and_theme_contracts(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
+
+        self.assertIn("2026 interface polish", css)
+        self.assertIn(".fc-section-heading", css)
+        self.assertIn(".fc-section-title", css)
+        self.assertIn("@media (min-width: 900px)", css)
+        self.assertIn("@media (max-width: 600px)", css)
+        self.assertIn("@media (max-width: 360px)", css)
+        self.assertIn("prefers-reduced-motion: reduce", css)
+        self.assertIn('body[data-theme="tg_dark"]', css)
+        self.assertIn("family-center-ui.css?v=7", index)
+        self.assertIn("family-center-ui.css?v=7", worker)
+        self.assertIn("family-center-shell-v38", worker)
+
+
+
 if __name__ == "__main__":
     unittest.main()
