@@ -1,0 +1,238 @@
+import os
+import unittest
+import uuid
+
+os.environ.setdefault("SESSION_SECRET", "offline-sync-test-session-secret")
+os.environ.setdefault("VOICE_UPLOAD_DIR", "/tmp/family-center-offline-sync-test-voice")
+
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+from starlette.testclient import TestClient
+
+from app import database, models
+from app.main import app, make_session_cookie
+
+
+class OfflineBudgetSyncTests(unittest.TestCase):
+    """Server-side contract tests for the financial offline queue."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.engine = create_engine(
+            "sqlite://",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
+        cls.SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=cls.engine)
+        cls.original_session_local = database.SessionLocal
+        database.SessionLocal = cls.SessionLocal
+        app.dependency_overrides[database.get_db] = cls.override_get_db
+        cls.client = TestClient(app)
+
+    @classmethod
+    def tearDownClass(cls):
+        app.dependency_overrides.pop(database.get_db, None)
+        database.SessionLocal = cls.original_session_local
+        cls.engine.dispose()
+
+    @classmethod
+    def override_get_db(cls):
+        db = cls.SessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    def setUp(self):
+        models.Base.metadata.drop_all(bind=self.engine)
+        models.Base.metadata.create_all(bind=self.engine)
+        with self.SessionLocal() as db:
+            family_a = models.Family(name="Offline Family A", invite_code="offline-a")
+            family_b = models.Family(name="Offline Family B", invite_code="offline-b")
+            db.add_all([family_a, family_b])
+            db.flush()
+            self.family_a_id = family_a.id
+            self.family_b_id = family_b.id
+
+            user_a = models.User(
+                username="offline-a", display_name="Offline A",
+                hashed_password="unused", family_id=family_a.id,
+                show_budget=True,
+            )
+            user_b = models.User(
+                username="offline-b", display_name="Offline B",
+                hashed_password="unused", family_id=family_a.id,
+                show_budget=True,
+            )
+            foreign_user = models.User(
+                username="offline-foreign", display_name="Offline Foreign",
+                hashed_password="unused", family_id=family_b.id,
+                show_budget=True,
+            )
+            db.add_all([user_a, user_b, foreign_user])
+            db.flush()
+            self.user_a_id = user_a.id
+            self.user_b_id = user_b.id
+            self.foreign_user_id = foreign_user.id
+            db.add_all([
+                models.Category(family_id=family_a.id, name="Food", t_type="expense"),
+                models.Category(family_id=family_a.id, name="Salary", t_type="income"),
+                models.Category(family_id=family_b.id, name="Food", t_type="expense"),
+            ])
+            db.commit()
+
+        self.client.cookies.clear()
+        self.login_as(self.user_a_id)
+
+    def login_as(self, user_id):
+        self.client.cookies.set("user_id", make_session_cookie(user_id))
+
+    def payload(self, operation_key=None, **overrides):
+        result = {
+            "type": "expense",
+            "category": "Food",
+            "amount": 1250.50,
+            "comment": "Offline purchase",
+            "is_personal": False,
+            "operation_key": operation_key or str(uuid.uuid4()),
+            "expected_user_id": self.user_a_id,
+            "expected_family_id": self.family_a_id,
+        }
+        result.update(overrides)
+        return result
+
+    def test_budget_operation_replay_after_success_creates_exactly_one_transaction(self):
+        payload = self.payload()
+        first = self.client.post("/api/offline/budget/transaction", json=payload)
+        retry = self.client.post("/api/offline/budget/transaction", json=payload)
+
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.json()["status"], "applied")
+        self.assertEqual(retry.status_code, 200)
+        self.assertEqual(retry.json()["status"], "already_applied")
+        with self.SessionLocal() as db:
+            self.assertEqual(db.query(models.Transaction).count(), 1)
+            self.assertEqual(db.query(models.BudgetOperation).count(), 1)
+
+    def test_same_operation_key_with_changed_payload_never_creates_a_second_transaction(self):
+        operation_key = str(uuid.uuid4())
+        first = self.client.post(
+            "/api/offline/budget/transaction",
+            json=self.payload(operation_key=operation_key),
+        )
+        changed = self.client.post(
+            "/api/offline/budget/transaction",
+            json=self.payload(operation_key=operation_key, amount=99999, comment="Changed retry"),
+        )
+
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(changed.status_code, 200)
+        self.assertEqual(changed.json()["status"], "already_applied")
+        with self.SessionLocal() as db:
+            rows = db.query(models.Transaction).all()
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(float(rows[0].amount), 1250.50)
+
+    def test_identity_change_blocks_queued_operation_before_any_financial_write(self):
+        payload = self.payload()
+        self.login_as(self.user_b_id)
+        response = self.client.post("/api/offline/budget/transaction", json=payload)
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["error"], "identity_mismatch")
+        with self.SessionLocal() as db:
+            self.assertEqual(db.query(models.Transaction).count(), 0)
+            self.assertEqual(db.query(models.BudgetOperation).count(), 0)
+
+    def test_operation_key_cannot_be_replayed_by_another_member_of_same_family(self):
+        payload = self.payload()
+        first = self.client.post("/api/offline/budget/transaction", json=payload)
+        self.login_as(self.user_b_id)
+        second = self.client.post(
+            "/api/offline/budget/transaction",
+            json=self.payload(
+                operation_key=payload["operation_key"],
+                expected_user_id=self.user_b_id,
+            ),
+        )
+
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 409)
+        self.assertEqual(second.json()["error"], "operation_key_conflict")
+        with self.SessionLocal() as db:
+            self.assertEqual(db.query(models.Transaction).count(), 1)
+
+    def test_invalid_amount_and_unknown_category_do_not_claim_operation_key(self):
+        invalid_amount = self.client.post(
+            "/api/offline/budget/transaction",
+            json=self.payload(amount=-1),
+        )
+        unknown_category = self.client.post(
+            "/api/offline/budget/transaction",
+            json=self.payload(category="Not in family categories"),
+        )
+
+        self.assertEqual(invalid_amount.status_code, 400)
+        self.assertEqual(unknown_category.status_code, 422)
+        with self.SessionLocal() as db:
+            self.assertEqual(db.query(models.Transaction).count(), 0)
+            self.assertEqual(db.query(models.BudgetOperation).count(), 0)
+
+    def test_budget_snapshot_separates_shared_and_personal_transactions(self):
+        with self.SessionLocal() as db:
+            db.add_all([
+                models.Transaction(
+                    family_id=self.family_a_id, user_id=self.user_a_id,
+                    author_name="Offline A", type="expense", category="Food",
+                    amount=100, is_personal=False, period_label="Current",
+                ),
+                models.Transaction(
+                    family_id=self.family_a_id, user_id=self.user_a_id,
+                    author_name="Offline A", type="expense", category="Food",
+                    amount=200, is_personal=True, period_label="Current",
+                ),
+                models.Transaction(
+                    family_id=self.family_a_id, user_id=self.user_b_id,
+                    author_name="Offline B", type="expense", category="Food",
+                    amount=300, is_personal=True, period_label="Current",
+                ),
+            ])
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "Current"
+            db.commit()
+
+        shared = self.client.get("/api/offline/budget")
+        personal = self.client.get("/api/offline/budget?b_mode=personal")
+
+        self.assertEqual(shared.status_code, 200)
+        self.assertEqual(personal.status_code, 200)
+        self.assertEqual([row["amount"] for row in shared.json()["transactions"]], [100.0])
+        self.assertEqual([row["amount"] for row in personal.json()["transactions"]], [200.0])
+
+    def test_budget_snapshot_is_private_and_requires_authenticated_budget_access(self):
+        response = self.client.get("/api/offline/budget")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers.get("cache-control"), "no-store, private")
+
+        self.client.cookies.clear()
+        denied = self.client.get("/api/offline/budget")
+        self.assertEqual(denied.status_code, 401)
+        self.assertEqual(denied.headers.get("cache-control"), "no-store, private")
+
+        self.login_as(self.user_a_id)
+        with self.SessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.show_budget = False
+            db.commit()
+        forbidden = self.client.post(
+            "/api/offline/budget/transaction",
+            json=self.payload(),
+        )
+        self.assertEqual(forbidden.status_code, 403)
+        with self.SessionLocal() as db:
+            self.assertEqual(db.query(models.Transaction).count(), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
