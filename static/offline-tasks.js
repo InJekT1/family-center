@@ -837,9 +837,16 @@
                     discardShopping.disabled = true;
                     try {
                         await tx(QUEUE, 'readwrite', store => store.delete(operation.action_id));
-                        const fresh = await refreshShoppingSnapshot();
-                        if (isOfflinePage) renderShoppingSnapshot(fresh);
+                        const remainingShopping = (await pendingOperations()).some(entry =>
+                            entry.kind === 'shopping_operation' &&
+                            Number(entry.user_id) === Number(identity?.user_id) &&
+                            Number(entry.family_id) === Number(identity?.family_id));
+                        if (!remainingShopping) {
+                            const fresh = await refreshShoppingSnapshot();
+                            if (isOfflinePage) renderShoppingSnapshot(fresh);
+                        }
                         await updateQueueStatus();
+                        if (navigator.onLine) syncQueue();
                     } catch (error) {
                         setStatus(error.message || 'Не удалось отменить локальное изменение.');
                         discardShopping.disabled = false;
@@ -854,9 +861,16 @@
                     discardRejected.disabled = true;
                     try {
                         await tx(QUEUE, 'readwrite', store => store.delete(operation.action_id));
-                        const fresh = await refreshShoppingSnapshot();
-                        if (isOfflinePage) renderShoppingSnapshot(fresh);
+                        const remainingShopping = (await pendingOperations()).some(entry =>
+                            entry.kind === 'shopping_operation' &&
+                            Number(entry.user_id) === Number(identity?.user_id) &&
+                            Number(entry.family_id) === Number(identity?.family_id));
+                        if (!remainingShopping) {
+                            const fresh = await refreshShoppingSnapshot();
+                            if (isOfflinePage) renderShoppingSnapshot(fresh);
+                        }
                         await updateQueueStatus();
+                        if (navigator.onLine) syncQueue();
                     } catch (error) {
                         setStatus(error.message || 'Не удалось удалить локальную операцию.');
                         discardRejected.disabled = false;
@@ -1171,10 +1185,16 @@
                 if (navigator.onLine) {
                     await refreshSnapshot();
                     try { renderBudgetSnapshot(await refreshBudgetSnapshot()); } catch (_) { /* Keep last saved budget. */ }
-                    try {
-                        const freshShopping = await refreshShoppingSnapshot();
-                        if (isOfflinePage) renderShoppingSnapshot(freshShopping);
-                    } catch (_) { /* Keep the last safe shopping snapshot. */ }
+                    const remainingShopping = (await pendingOperations()).some(entry =>
+                        entry.kind === 'shopping_operation' &&
+                        Number(entry.user_id) === Number(identity?.user_id) &&
+                        Number(entry.family_id) === Number(identity?.family_id));
+                    if (!remainingShopping) {
+                        try {
+                            const freshShopping = await refreshShoppingSnapshot();
+                            if (isOfflinePage) renderShoppingSnapshot(freshShopping);
+                        } catch (_) { /* Keep the last safe shopping snapshot. */ }
+                    }
                     await updateQueueStatus();
                 }
             });
