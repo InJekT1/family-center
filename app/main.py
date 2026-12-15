@@ -337,6 +337,20 @@ def can_access_task_item(item, user, db: Session) -> bool:
     return can_access_task(item, user)
 
 
+def can_access_health_record(record, user) -> bool:
+    """Legacy family records stay shared; new health records are visible to their author and named patient."""
+    if not record or not user or record.family_id != user.family_id:
+        return False
+    creator_id = getattr(record, "created_by_user_id", None)
+    if creator_id is None:
+        return True
+    if creator_id == user.id:
+        return True
+    patient_name = (getattr(record, "patient_name", "") or "").strip().casefold()
+    display_name = (getattr(user, "display_name", "") or "").strip().casefold()
+    return bool(patient_name and display_name and patient_name == display_name)
+
+
 def can_access_chat_room(room, user) -> bool:
     if not room or room.family_id != user.family_id:
         return False
@@ -1550,7 +1564,12 @@ def home(
     status_buttons = db.query(models.QuickStatusButton).filter(models.QuickStatusButton.family_id == family.id).all()
     family_statuses = db.query(models.FamilyStatusLog).filter(models.FamilyStatusLog.family_id == family.id).order_by(models.FamilyStatusLog.updated_at.desc()).all()
 
-    active_treatments = db.query(models.ActiveTreatmentCourse).filter(models.ActiveTreatmentCourse.family_id == family.id, models.ActiveTreatmentCourse.is_active == True).all()
+    active_treatments = [
+        row for row in db.query(models.ActiveTreatmentCourse).filter(
+            models.ActiveTreatmentCourse.family_id == family.id,
+            models.ActiveTreatmentCourse.is_active == True,
+        ).all() if can_access_health_record(row, user)
+    ]
     raw_meds = db.query(models.MedicineCabinetItem).filter(models.MedicineCabinetItem.family_id == family.id).all()
     medicine_items = []
     next_month_str = (today + timedelta(days=32)).strftime("%Y-%m")
@@ -1558,8 +1577,20 @@ def home(
         exp_soon = (med.expiry_date <= next_month_str) if med.expiry_date else False
         medicine_items.append({"obj": med, "expiring_soon": exp_soon})
 
-    upcoming_visits = db.query(models.DoctorAppointment).filter(models.DoctorAppointment.family_id == family.id, models.DoctorAppointment.is_completed == False).order_by(models.DoctorAppointment.visit_at).all()
-    completed_visits = db.query(models.DoctorAppointment).filter(models.DoctorAppointment.family_id == family.id, models.DoctorAppointment.is_completed == True).order_by(models.DoctorAppointment.visit_at.desc()).all()
+    upcoming_visits = [
+        row for row in db.query(models.DoctorAppointment).filter(
+            models.DoctorAppointment.family_id == family.id,
+            models.DoctorAppointment.is_completed == False,
+        ).order_by(models.DoctorAppointment.visit_at).all()
+        if can_access_health_record(row, user)
+    ]
+    completed_visits = [
+        row for row in db.query(models.DoctorAppointment).filter(
+            models.DoctorAppointment.family_id == family.id,
+            models.DoctorAppointment.is_completed == True,
+        ).order_by(models.DoctorAppointment.visit_at.desc()).all()
+        if can_access_health_record(row, user)
+    ]
     today_iso = today.strftime("%Y-%m-%d")
     tomorrow_iso = (today + timedelta(days=1)).strftime("%Y-%m-%d")
     upcoming_visits_today = [v for v in upcoming_visits if v.visit_at[:10] in (today_iso, tomorrow_iso)]
@@ -4711,7 +4742,8 @@ def add_treatment_course(request: Request, patient_name: str = Form(...), medici
     if user and patient_name.strip() and medicine_name.strip() and dosage.strip() and math.isfinite(interval_hours) and 0 < interval_hours <= 720:
         next_dt = realtime.now_msk() + timedelta(hours=interval_hours)
         db.add(models.ActiveTreatmentCourse(
-            family_id=user.family_id, patient_name=patient_name, medicine_name=medicine_name.strip(),
+            family_id=user.family_id, created_by_user_id=user.id,
+            patient_name=patient_name, medicine_name=medicine_name.strip(),
             dosage=dosage.strip(), interval_hours=interval_hours, next_dose_at=next_dt, last_temp=last_temp.strip()
         ))
         db.commit()
@@ -4723,7 +4755,7 @@ def give_treatment_dose(tr_id: int, request: Request, temp: str = Form(""), retu
     if not user:
         return RedirectResponse(url="/", status_code=303)
     tr = db.query(models.ActiveTreatmentCourse).filter(models.ActiveTreatmentCourse.id == tr_id, models.ActiveTreatmentCourse.family_id == user.family_id).first()
-    if user and tr and tr.is_active:
+    if user and tr and can_access_health_record(tr, user) and tr.is_active:
         tr.next_dose_at = realtime.now_msk() + timedelta(hours=tr.interval_hours)
         if temp.strip():
             tr.last_temp = temp.strip()
@@ -4737,7 +4769,7 @@ def stop_treatment_course(tr_id: int, request: Request, db: Session = Depends(da
     if not user:
         return RedirectResponse(url="/", status_code=303)
     tr = db.query(models.ActiveTreatmentCourse).filter(models.ActiveTreatmentCourse.id == tr_id, models.ActiveTreatmentCourse.family_id == user.family_id).first()
-    if tr:
+    if tr and can_access_health_record(tr, user):
         tr.is_active = False
         db.commit()
     return RedirectResponse(url="/?tab=health", status_code=303)
@@ -4792,7 +4824,7 @@ def add_doctor_visit(request: Request, patient_name: str = Form(...), specialty:
         if dup:
             return RedirectResponse(url="/?tab=health", status_code=303)
 
-        db.add(models.DoctorAppointment(family_id=user.family_id, patient_name=patient_name, specialty=specialty.strip(), clinic_place=clinic_place.strip(), visit_at=visit_at, notes=notes.strip()))
+        db.add(models.DoctorAppointment(family_id=user.family_id, created_by_user_id=user.id, patient_name=patient_name, specialty=specialty.strip(), clinic_place=clinic_place.strip(), visit_at=visit_at, notes=notes.strip()))
         db.commit()
     return RedirectResponse(url="/?tab=health", status_code=303)
 
@@ -4802,7 +4834,7 @@ def complete_doctor_visit(visit_id: int, request: Request, doctor_recommendation
     if not user:
         return RedirectResponse(url="/", status_code=303)
     v = db.query(models.DoctorAppointment).filter(models.DoctorAppointment.id == visit_id, models.DoctorAppointment.family_id == user.family_id).first()
-    if v and not v.is_completed:
+    if v and can_access_health_record(v, user) and not v.is_completed:
         try:
             visit_dt = datetime.strptime(v.visit_at, "%Y-%m-%dT%H:%M")
         except (TypeError, ValueError):
@@ -5198,7 +5230,7 @@ def edit_doctor_visit(
         models.DoctorAppointment.id == visit_id,
         models.DoctorAppointment.family_id == user.family_id
     ).first()
-    if v and patient_name.strip() and specialty.strip() and visit_at:
+    if v and can_access_health_record(v, user) and patient_name.strip() and specialty.strip() and visit_at:
         try:
             datetime.strptime(visit_at, "%Y-%m-%dT%H:%M")
         except (TypeError, ValueError):
@@ -5220,7 +5252,7 @@ def delete_doctor_visit(visit_id: int, request: Request, db: Session = Depends(d
         models.DoctorAppointment.id == visit_id,
         models.DoctorAppointment.family_id == user.family_id
     ).first()
-    if v:
+    if v and can_access_health_record(v, user):
         db.delete(v)
         db.commit()
     return RedirectResponse(url="/?tab=health", status_code=303)
@@ -5370,14 +5402,28 @@ def _run_scheduled_push_tick():
                     _queue_scheduled_push(db, f"tl_{tl.id}_{cur_min}", targets, "📋 Список задач", tl.title, "/?tab=tasks", "tasks")
             for tr in db.query(models.ActiveTreatmentCourse).filter(models.ActiveTreatmentCourse.family_id == fam.id, models.ActiveTreatmentCourse.is_active == True).all():
                 if tr.next_dose_at and tr.next_dose_at.strftime("%Y-%m-%dT%H:%M") == cur_min:
-                    targets = [member.id for member in members if member.show_health and _push_category_enabled(db, member.id, "health")]
-                    _queue_scheduled_push(db, f"med_{tr.id}_{cur_min}", targets, f"💊 Приём лекарства: {tr.patient_name}", f"{tr.medicine_name} ({tr.dosage})", "/?tab=health", "health")
+                    patient = next((member for member in members if (member.display_name or "").strip().casefold() == (tr.patient_name or "").strip().casefold()), None)
+                    if tr.created_by_user_id is None:
+                        targets = [member.id for member in members if member.show_health and _push_category_enabled(db, member.id, "health")]
+                    else:
+                        recipient_ids = {tr.created_by_user_id}
+                        if patient:
+                            recipient_ids.add(patient.id)
+                        targets = [member.id for member in members if member.id in recipient_ids and member.show_health and _push_category_enabled(db, member.id, "health")]
+                    _queue_scheduled_push(db, f"med_{tr.id}_{cur_min}", targets, "💊 Напоминание о приёме лекарства", "Пора проверить семейный план приёма лекарства.", "/?tab=health", "health")
             for v in db.query(models.DoctorAppointment).filter(models.DoctorAppointment.family_id == fam.id, models.DoctorAppointment.is_completed == False).all():
                 v_str = (v.visit_at or "")[:16]
                 if v_str in (cur_min, in_60m):
                     prefix = "Через 1 час врач" if v_str == in_60m else "Время приёма у врача"
-                    targets = [member.id for member in members if member.show_health and _push_category_enabled(db, member.id, "health")]
-                    _queue_scheduled_push(db, f"vis_{v.id}_{v_str}", targets, f"🩺 {prefix}", f"{v.patient_name} — {v.specialty}", "/?tab=health", "health")
+                    patient = next((member for member in members if (member.display_name or "").strip().casefold() == (v.patient_name or "").strip().casefold()), None)
+                    if v.created_by_user_id is None:
+                        targets = [member.id for member in members if member.show_health and _push_category_enabled(db, member.id, "health")]
+                    else:
+                        recipient_ids = {v.created_by_user_id}
+                        if patient:
+                            recipient_ids.add(patient.id)
+                        targets = [member.id for member in members if member.id in recipient_ids and member.show_health and _push_category_enabled(db, member.id, "health")]
+                    _queue_scheduled_push(db, f"vis_{v.id}_{v_str}", targets, f"🩺 {prefix}", "У вас есть запланированный медицинский визит.", "/?tab=health", "health")
             if now_dt.strftime("%H:%M") == "09:00":
                 for b in db.query(models.Birthday).filter(models.Birthday.family_id == fam.id).all():
                     if (b.birth_date or "")[5:10] == today_mmdd:
