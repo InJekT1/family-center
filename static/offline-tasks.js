@@ -235,6 +235,7 @@
         const operation = {
             action_id: makeId(), user_id: snap.user_id, family_id: snap.family_id,
             task_item_id: taskId, base_is_done: !!task.is_done,
+            base_updated_at: task.updated_at || null,
             is_done: desired, created_at: new Date().toISOString()
         };
         await tx(QUEUE, 'readwrite', store => store.put(operation));
@@ -557,6 +558,7 @@
                             task_item_id: operation.task_item_id,
                             is_done: operation.is_done,
                             base_is_done: operation.base_is_done,
+                            base_updated_at: operation.base_updated_at,
                             expected_user_id: operation.user_id,
                             expected_family_id: operation.family_id
                         })
