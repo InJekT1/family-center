@@ -346,6 +346,24 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(user.theme, "graphite")
             self.assertEqual(user.weather_city, "Мытищи, Россия")
 
+
+    def test_profile_update_without_app_preferences_preserves_theme_and_weather_city(self):
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.theme = "emerald"
+            user.weather_city = "Мытищи, Россия"
+            db.commit()
+        response = self.client.post("/profile/update", data={
+            "display_name": "User A Updated", "birth_date": "1995-04-12",
+            "gender": "M", "salary_day": "25",
+        }, follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("/?tab=profile", response.headers["location"])
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            self.assertEqual(user.theme, "emerald")
+            self.assertEqual(user.weather_city, "Мытищи, Россия")
+            self.assertEqual(user.salary_day, 25)
     def test_every_registered_tab_renders_as_the_active_section(self):
         enabled_flags = (
             "show_budget", "show_shopping", "show_auto", "show_english",
@@ -360,7 +378,7 @@ class RouteAuthorizationTests(unittest.TestCase):
 
         for tab in (
             "today", "shopping", "budget", "tasks", "chat",
-            "auto", "english", "health", "storage", "settings",
+            "auto", "english", "health", "storage", "profile", "settings",
         ):
             with self.subTest(tab=tab):
                 response = self.client.get(f"/?tab={tab}")
