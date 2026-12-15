@@ -486,6 +486,7 @@ def run_desktop(browser, base_url: str) -> None:
 
 
 def run_mobile(browser, base_url: str) -> None:
+    global LOCAL_PIN
     context = browser.new_context(
         viewport={"width": 390, "height": 844},
         device_scale_factor=3,
