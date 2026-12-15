@@ -31,7 +31,7 @@ button{font:inherit;padding:10px 16px;border-radius:10px}
 <section id="offline-access-gate" aria-labelledby="offline-access-title">
 <h1 id="offline-access-title">Локальные данные Family Center</h1>
 <p>На устройстве сохранены задачи, напоминания и финансовые сведения. Открывайте их только если это ваш аккаунт и вы находитесь на доверенном устройстве.</p>
-<button id="offline-reveal-button" type="button">Показать сохранённые данные</button>
+<button id="offline-reveal-button" type="button" aria-controls="offline-private-content" aria-expanded="false">Показать сохранённые данные</button>
 </section>
 <main id="offline-private-content" hidden>
 <p>FAMILY CENTER · ОФЛАЙН-РЕЖИМ</p>
@@ -71,8 +71,8 @@ button{font:inherit;padding:10px 16px;border-radius:10px}
     const button = document.getElementById('offline-reveal-button');
     if (!gate || !content || !button) return;
     button.addEventListener('click', () => {
-        gate.hidden = true;
         content.hidden = false;
+        button.setAttribute('aria-expanded', 'true');
     });
 })();
 </script>
