@@ -624,6 +624,49 @@
             }
             card.append(title, description);
 
+            if (operation.kind === 'shopping_operation' &&
+                operation.error_code === 'shopping_item_conflict' &&
+                operation.server_state && typeof operation.server_state === 'object') {
+                const retryShopping = document.createElement('button');
+                retryShopping.type = 'button';
+                retryShopping.textContent = 'Повторить моё изменение поверх актуального списка';
+                retryShopping.addEventListener('click', async () => {
+                    retryShopping.disabled = true;
+                    try {
+                        // Explicit user approval rebases the mutation onto the exact server state.
+                        operation.payload.base_state = operation.server_state;
+                        operation.operation_key = makeId();
+                        operation.action_id = makeId();
+                        operation.status = 'pending';
+                        delete operation.error_code;
+                        delete operation.error_status;
+                        delete operation.server_state;
+                        await tx(QUEUE, 'readwrite', store => store.put(operation));
+                        await updateQueueStatus();
+                        if (navigator.onLine) syncQueue();
+                    } catch (error) {
+                        setStatus(error.message || 'Не удалось подготовить повторную отправку покупки.');
+                        retryShopping.disabled = false;
+                    }
+                });
+                const discardShopping = document.createElement('button');
+                discardShopping.type = 'button';
+                discardShopping.textContent = 'Отменить моё изменение';
+                discardShopping.addEventListener('click', async () => {
+                    discardShopping.disabled = true;
+                    try {
+                        await tx(QUEUE, 'readwrite', store => store.delete(operation.action_id));
+                        const fresh = await refreshShoppingSnapshot();
+                        if (isOfflinePage) renderShoppingSnapshot(fresh);
+                        await updateQueueStatus();
+                    } catch (error) {
+                        setStatus(error.message || 'Не удалось отменить локальное изменение.');
+                        discardShopping.disabled = false;
+                    }
+                });
+                card.append(retryShopping, discardShopping);
+            }
+
             if (operation.kind !== 'budget_transaction' &&
                 operation.error_code === 'task_state_conflict' &&
                 operation.server_state &&
