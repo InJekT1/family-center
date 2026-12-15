@@ -47,16 +47,16 @@
   }
   window.showTab = activateTab;
   const sectionMeta = {
-    shopping: { icon: '🛒', title: 'Покупки', description: 'Семейный список покупок, товары и расходы на повседневные нужды.' },
-    budget: { icon: '💰', title: 'Семейный бюджет', description: 'Доходы, расходы, накопления и совместное планирование денег.' },
-    tasks: { icon: '📅', title: 'Дела и расписание', description: 'Задачи, напоминания и общие семейные планы.' },
-    chat: { icon: '💬', title: 'Семейный чат', description: 'Общение и сообщения внутри вашей семьи.' },
-    auto: { icon: '🚗', title: 'Автомобиль', description: 'Пробег, обслуживание, расходы и планы по автомобилю.' },
-    english: { icon: '🇬🇧', title: 'Английский язык', description: 'Последовательное обучение, практика и отслеживание прогресса.' },
-    health: { icon: '🩺', title: 'Здоровье семьи', description: 'Медицинские записи, назначения, визиты и напоминания.' },
-    storage: { icon: '📦', title: 'Хранение вещей', description: 'Каталог вещей и мест хранения с быстрым поиском.' },
-    profile: { icon: '👤', title: 'Профиль', description: 'Личные данные, аккаунт и участие в семье.' },
-    settings: { icon: '⚙️', title: 'Настройки', description: 'Внешний вид, уведомления и параметры приложения.' }
+    shopping: { icon: '🛒', eyebrow: 'ПЛАНИРОВАНИЕ', title: 'Покупки', description: 'Список продуктов, меню и расходы на покупки.' },
+    budget: { icon: '💰', eyebrow: 'ФИНАНСЫ', title: 'Семейный бюджет', description: 'Доходы, расходы, обязательные платежи и накопления.' },
+    tasks: { icon: '📅', eyebrow: 'СЕМЕЙНЫЕ ДЕЛА', title: 'Дела и расписание', description: 'Задачи, напоминания и важные даты семьи.' },
+    chat: { icon: '💬', eyebrow: 'ОБЩЕНИЕ', title: 'Семейный чат', description: 'Сообщения и общение с участниками семьи.' },
+    auto: { icon: '🚗', eyebrow: 'ОБСЛУЖИВАНИЕ', title: 'Автомобиль', description: 'Пробег, обслуживание и расходы на автомобиль.' },
+    english: { icon: '🇬🇧', eyebrow: 'ОБУЧЕНИЕ', title: 'Английский язык', description: 'Уроки, практика и отслеживание прогресса.' },
+    health: { icon: '🩺', eyebrow: 'ЗДОРОВЬЕ', title: 'Здоровье семьи', description: 'Медицинские записи, лечение и визиты к врачу.' },
+    storage: { icon: '📦', eyebrow: 'ДОМ', title: 'Хранение вещей', description: 'Каталог вещей и мест их хранения.' },
+    profile: { icon: '👤', eyebrow: 'АККАУНТ', title: 'Профиль', description: 'Личные данные и участие в семье.' },
+    settings: { icon: '⚙️', eyebrow: 'ПРИЛОЖЕНИЕ', title: 'Настройки', description: 'Внешний вид, уведомления и параметры приложения.' }
   };
   function addSectionHeadings() {
     Object.entries(sectionMeta).forEach(([id, meta]) => {
