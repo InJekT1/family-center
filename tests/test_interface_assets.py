@@ -1243,6 +1243,19 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('min="{{ meal_min_date }}"', modal)
         self.assertIn('max="{{ meal_max_date }}"', modal)
 
+    def test_weekly_meal_editor_has_collapsed_move_to_date_action(self):
+        root = Path(__file__).resolve().parents[1]
+        modal = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        main_source = (root / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn('id="mealplan-move-date-form"', modal)
+        self.assertIn('action="/mealplan/move_to_date"', modal)
+        self.assertIn('<summary style="cursor:pointer;font-size:12px;color:var(--muted);">Перенести на конкретную дату</summary>', modal)
+        self.assertIn('id="md-target-date" min="{{ meal_min_date }}" max="{{ meal_max_date }}"', modal)
+        self.assertIn("moveDateDay.value = String(dayIdx)", script)
+        self.assertIn("moveDateMeal.value = mealType", script)
+        self.assertIn('@app.post("/mealplan/move_to_date")', main_source)
+
     def test_future_meal_plans_are_collapsed_and_have_quick_add_action(self):
         template = (Path(__file__).resolve().parents[1] / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
         mealplan_start = template.index('<div id="shopping-view-mealplan"')
