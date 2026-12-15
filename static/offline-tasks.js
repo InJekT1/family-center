@@ -761,6 +761,7 @@
         const departingIdentity = { user_id: identity.user_id, family_id: identity.family_id };
         const repository = await secureStore();
         await repository.deleteProfile();
+        if (window.FamilyCenterSecureSession) window.FamilyCenterSecureSession.lock('logout');
         identity = null;
         try {
             const savedIdentity = JSON.parse(localStorage.getItem('fc_offline_identity') || 'null');
