@@ -459,6 +459,7 @@ def run_mobile(browser, base_url: str) -> None:
     parallel_offline_page.add_init_script("Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });")
     parallel_offline_page.goto(base_url + "/static/offline.html", wait_until="domcontentloaded")
     parallel_offline_page.get_by_text("E2E offline task", exact=True).wait_for(state="visible", timeout=5000)
+    offline_checkbox = offline_page.locator("#offline-task-list input[type=checkbox]")
 
     sync_calls = {"tasks": 0, "task_state": 0, "budget": 0, "budget_transaction": 0}
     reject_identity_sync = {"enabled": False}
