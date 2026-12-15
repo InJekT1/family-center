@@ -1239,7 +1239,9 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('openDatedMealModal(\'{{ weekly_day_dates[d_idx].strftime', template)
         self.assertIn('meal_week={return_week.strftime', main_source)
         self.assertIn("plans_until = max_week_start + timedelta(days=6)", main_source)
-        self.assertIn('max="{{ meal_max_date }}"', (root / "templates" / "modals.html").read_text(encoding="utf-8"))
+        modal = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        self.assertIn('min="{{ meal_min_date }}"', modal)
+        self.assertIn('max="{{ meal_max_date }}"', modal)
 
     def test_future_meal_plans_are_collapsed_and_have_quick_add_action(self):
         template = (Path(__file__).resolve().parents[1] / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
