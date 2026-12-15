@@ -28,7 +28,7 @@ def enter_pin_on_keypad(dialog, pin: str, confirmation: bool = False) -> None:
         dialog.get_by_role("button", name=digit, exact=True).click()
 
 
-def unlock_local_vault(page) -> None:
+def unlock_local_vault(page, skip_setup_pin: bool = False) -> None:
     """Complete the entire PIN/migration flow, not merely the early crypto unlock."""
     try:
         page.wait_for_function(
@@ -101,6 +101,10 @@ def unlock_local_vault(page) -> None:
         assert dialogs.count() == 1, "Expected exactly one local-vault PIN dialog"
         dialog = dialogs.first
         inputs = dialog.locator("input")
+        if skip_setup_pin and dialog.get_by_role("button", name="Продолжить без PIN", exact=True).count():
+            dialog.get_by_role("button", name="Продолжить без PIN", exact=True).click()
+            dialog.wait_for(state="detached", timeout=15000)
+            continue
         assert inputs.nth(0).get_attribute("pattern") == "[0-9]{4,12}", "PIN input must accept only 4–12 digits"
         assert inputs.nth(0).get_attribute("maxlength") == "12", "PIN input must be capped at 12 digits"
         enter_pin_on_keypad(dialog, LOCAL_PIN)
@@ -208,7 +212,7 @@ db.close()
     subprocess.run([sys.executable, "-c", code], cwd=workdir, env=env, check=True)
 
 
-def login(page, base_url: str) -> None:
+def login(page, base_url: str, skip_setup_pin: bool = False) -> None:
     page.goto(base_url, wait_until="domcontentloaded", timeout=15000)
     assert page.locator('form[action="/login"]').is_visible(), "Login form did not render"
     page.locator('form[action="/login"] input[name="username"]').fill(USERNAME)
@@ -216,7 +220,7 @@ def login(page, base_url: str) -> None:
     page.locator('form[action="/login"] button[type="submit"]').click()
     page.locator("#today.section").wait_for(state="visible", timeout=10000)
     assert page.locator("#nav-today").get_attribute("aria-current") == "page"
-    unlock_local_vault(page)
+    unlock_local_vault(page, skip_setup_pin=skip_setup_pin)
 
 
 def reveal_offline_data(page) -> None:
@@ -1034,6 +1038,72 @@ def run_mobile(browser, base_url: str) -> None:
 
 
 
+def run_optional_pin_e2e(browser, base_url: str) -> None:
+    """Verify the optional no-PIN path, settings toggle, and device auto-unlock."""
+    context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    page = context.new_page()
+    page.on("pageerror", lambda error: (_ for _ in ()).throw(AssertionError(str(error))))
+    login(page, base_url, skip_setup_pin=True)
+    initial = page.evaluate("""async () => {
+        const session = window.FamilyCenterSecureSession;
+        const store = await session.getStore();
+        return { unlocked: session.isUnlocked(), pinRequired: await store.pinRequired() };
+    }""")
+    assert initial == {"unlocked": True, "pinRequired": False}, (
+        f"First-run no-PIN choice was not respected: {initial!r}"
+    )
+
+    page.evaluate("""() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+        document.dispatchEvent(new Event('visibilitychange'));
+    }""")
+    page.wait_for_timeout(150)
+    assert page.evaluate("() => window.FamilyCenterSecureSession.isUnlocked()"), (
+        "No-PIN local data must remain available when the app is backgrounded"
+    )
+    page.evaluate("""() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+        document.dispatchEvent(new Event('visibilitychange'));
+    }""")
+
+    open_more_section(page, "Настройки", "settings")
+    page.locator("#offline-security-manage").click()
+    toggle = page.locator("#offline-security-toggle-pin")
+    toggle.wait_for(state="visible", timeout=5000)
+    assert toggle.inner_text() == "Включить PIN"
+
+    toggle.click()
+    dialog = page.locator("dialog[open]").first
+    dialog.wait_for(state="visible", timeout=5000)
+    enter_pin_on_keypad(dialog, "1234")
+    enter_pin_on_keypad(dialog, "1234", confirmation=True)
+    dialog.locator('button[type="submit"]').click()
+    page.wait_for_function("""async () => {
+        const store = await window.FamilyCenterSecureSession.getStore();
+        return await store.pinRequired();
+    }""", timeout=10000)
+    assert toggle.inner_text() == "Отключить PIN"
+
+    toggle.click()
+    dialog = page.locator("dialog[open]").first
+    dialog.wait_for(state="visible", timeout=5000)
+    enter_pin_on_keypad(dialog, "1234")
+    dialog.locator('button[type="submit"]').click()
+    page.wait_for_function("""async () => {
+        const store = await window.FamilyCenterSecureSession.getStore();
+        return !(await store.pinRequired());
+    }""", timeout=10000)
+    assert toggle.inner_text() == "Включить PIN"
+
+    page.evaluate("() => window.FamilyCenterSecureSession.lock('test')")
+    unlock_local_vault(page)
+    assert page.evaluate("() => window.FamilyCenterSecureSession.isUnlocked()"), (
+        "No-PIN mode must automatically unlock again on the same device"
+    )
+    context.close()
+    print("PASS optional PIN: skip setup, enable, disable, and device auto-unlock")
+
+
 def run_mealplan_e2e(browser, base_url: str) -> None:
     """Exercise weekly meal editing and moving a meal to a specific date in Chromium."""
     context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
@@ -1295,6 +1365,7 @@ def main() -> None:
                 try:
                     run_desktop(browser, base_url)
                     run_mobile(browser, base_url)
+                    run_optional_pin_e2e(browser, base_url)
                     run_mealplan_e2e(browser, base_url)
                     run_offline_shopping_e2e(browser, base_url)
                     run_no_javascript_navigation(browser, base_url)
