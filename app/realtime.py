@@ -176,7 +176,7 @@ def run_auto_migrations(target_engine=engine, create_backup=True):
         "ALTER TABLE scheduled_push_deliveries ADD COLUMN category VARCHAR(24) DEFAULT 'general'",
         "ALTER TABLE push_subscriptions ADD COLUMN user_agent VARCHAR(500) DEFAULT ''",
         "ALTER TABLE push_subscriptions ADD COLUMN created_at DATETIME",
-        "ALTER TABLE push_subscriptions ADD COLUMN last_seen_at DATETIME",
+        "ALTER TABLE push_subscriptions ADD COLUMN last_registered_at DATETIME",
         "ALTER TABLE transactions ADD COLUMN is_salary_contribution BOOLEAN DEFAULT 0",
         "ALTER TABLE transactions ADD COLUMN mandatory_payment_id INTEGER",
         "ALTER TABLE quick_status_buttons ADD COLUMN is_active BOOLEAN DEFAULT 1",
