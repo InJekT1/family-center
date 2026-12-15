@@ -1,0 +1,25 @@
+name: Local security crypto tests
+
+on:
+  push:
+    branches:
+      - ui/complete-interface-rebuild
+  pull_request:
+    branches:
+      - ui/complete-interface-rebuild
+
+permissions:
+  contents: read
+
+jobs:
+  local-security-crypto:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run WebCrypto vault tests
+        run: node --test tests/test_local_security.js
