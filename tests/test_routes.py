@@ -1479,6 +1479,56 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertIsNone(db.query(models.ShoppingItem).filter_by(id=first_id).one_or_none())
             self.assertIsNotNone(db.query(models.ShoppingItem).filter_by(id=second_id).one_or_none())
 
+    def test_new_health_records_are_private_to_creator_and_named_patient(self):
+        with self.TestSessionLocal() as db:
+            treatment = models.ActiveTreatmentCourse(
+                family_id=self.family_a_id, created_by_user_id=self.user_a_id,
+                patient_name="User B", medicine_name="Private medicine",
+                dosage="1 tablet", interval_hours=8, next_dose_at=datetime.now() + timedelta(hours=8),
+            )
+            visit = models.DoctorAppointment(
+                family_id=self.family_a_id, created_by_user_id=self.user_a_id,
+                patient_name="User B", specialty="Private specialty",
+                visit_at=(datetime.now() + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M"),
+                notes="Private notes",
+            )
+            db.add_all([treatment, visit])
+            db.commit()
+            treatment_id, visit_id = treatment.id, visit.id
+
+        response_a = self.client.get("/?tab=health")
+        self.assertIn("Private medicine", response_a.text)
+        self.assertIn("Private notes", response_a.text)
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        response_b = self.client.get("/?tab=health")
+        self.assertIn("Private medicine", response_b.text)
+        self.assertIn("Private notes", response_b.text)
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_foreign_id))
+        response_foreign = self.client.get("/?tab=health")
+        self.assertNotIn("Private medicine", response_foreign.text)
+        self.assertNotIn("Private notes", response_foreign.text)
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        self.client.post(f"/health/treatment/stop/{treatment_id}", follow_redirects=False)
+        self.client.post(f"/health/visit/delete/{visit_id}", follow_redirects=False)
+        with self.TestSessionLocal() as db:
+            self.assertTrue(db.query(models.ActiveTreatmentCourse).filter_by(id=treatment_id).one().is_active)
+            self.assertIsNotNone(db.query(models.DoctorAppointment).filter_by(id=visit_id).one_or_none())
+
+    def test_legacy_health_records_remain_family_shared(self):
+        with self.TestSessionLocal() as db:
+            db.add(models.ActiveTreatmentCourse(
+                family_id=self.family_a_id, patient_name="Legacy patient",
+                medicine_name="Legacy medicine", dosage="1", interval_hours=6,
+                next_dose_at=datetime.now() + timedelta(hours=6),
+            ))
+            db.commit()
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        response = self.client.get("/?tab=health")
+        self.assertIn("Legacy medicine", response.text)
+
     def test_treatment_rejects_non_positive_interval(self):
         response = self.client.post(
             "/health/treatment/add",
