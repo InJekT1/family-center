@@ -3333,9 +3333,12 @@ async def apply_offline_shopping_operation(request: Request, db: Session = Depen
     if operation_type not in {"add", "update", "delete", "set_bought"}:
         return JSONResponse({"error": "unsupported_shopping_operation"}, status_code=400, headers=headers)
     canonical_payload = {key: value for key, value in payload.items() if key != "operation_key"}
-    payload_hash = hashlib.sha256(
-        json.dumps(canonical_payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
-    ).hexdigest()
+    try:
+        payload_hash = hashlib.sha256(
+            json.dumps(canonical_payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+        ).hexdigest()
+    except (TypeError, ValueError):
+        return JSONResponse({"error": "invalid_payload"}, status_code=400, headers=headers)
 
     previous = db.query(models.OfflineShoppingOperation).filter(
         models.OfflineShoppingOperation.family_id == user.family_id,
