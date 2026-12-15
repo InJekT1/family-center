@@ -74,12 +74,19 @@ def login(page, base_url: str) -> None:
 
 
 def reveal_offline_data(page) -> None:
-    """Pass the device disclosure and then the explicit local-data access gate."""
-    page.locator("#offline-reveal-button").wait_for(state="visible", timeout=5000)
-    page.locator("#offline-reveal-button").click()
+    """Idempotently pass whichever offline disclosure gates are still active."""
+    reveal_button = page.locator("#offline-reveal-button")
+    reveal_button.wait_for(state="attached", timeout=5000)
+    # Some scenarios deliberately reuse an already-open page after app restart.
+    # Do not wait for a gate that this page has already passed.
+    if reveal_button.is_visible():
+        reveal_button.click()
+
+    access_gate = page.locator("#offline-access-gate")
     access_button = page.locator("#offline-access-confirm")
-    access_button.wait_for(state="visible", timeout=5000)
-    access_button.click()
+    if access_gate.is_visible() and access_button.is_visible():
+        access_button.click()
+
     page.locator("#offline-task-list").wait_for(state="visible", timeout=5000)
 
 
