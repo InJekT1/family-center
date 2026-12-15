@@ -2023,7 +2023,7 @@ def update_notifications(
 @app.post("/chat/room/clear_period/{room_id}")
 def clear_chat_period(room_id: int, request: Request, date_from: str = Form(...), date_to: str = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if not user:
+    if not user or not user.show_chat:
         return RedirectResponse(url="/", status_code=303)
     room = db.query(models.ChatRoom).filter(
         models.ChatRoom.id == room_id, models.ChatRoom.family_id == user.family_id
@@ -4789,7 +4789,7 @@ def set_dated_mealplan(
 @app.post("/health/treatment/add")
 def add_treatment_course(request: Request, patient_name: str = Form(...), medicine_name: str = Form(...), dosage: str = Form(...), interval_hours: float = Form(6.0), last_temp: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user and patient_name.strip() and medicine_name.strip() and dosage.strip() and math.isfinite(interval_hours) and 0 < interval_hours <= 720:
+    if user and user.show_health and patient_name.strip() and medicine_name.strip() and dosage.strip() and math.isfinite(interval_hours) and 0 < interval_hours <= 720:
         next_dt = realtime.now_msk() + timedelta(hours=interval_hours)
         db.add(models.ActiveTreatmentCourse(
             family_id=user.family_id, created_by_user_id=user.id,
@@ -4803,8 +4803,8 @@ def add_treatment_course(request: Request, patient_name: str = Form(...), medici
 @app.post("/health/treatment/dose/{tr_id}")
 def give_treatment_dose(tr_id: int, request: Request, temp: str = Form(""), return_tab: str = Form("health"), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
+    if not user or not user.show_health:
+        return RedirectResponse(url="/?tab=settings&err=health_access_disabled", status_code=303)
     tr = db.query(models.ActiveTreatmentCourse).filter(models.ActiveTreatmentCourse.id == tr_id, models.ActiveTreatmentCourse.family_id == user.family_id).first()
     if user and tr and can_manage_health_record(tr, user) and tr.is_active:
         tr.next_dose_at = realtime.now_msk() + timedelta(hours=tr.interval_hours)
@@ -4828,7 +4828,7 @@ def stop_treatment_course(tr_id: int, request: Request, db: Session = Depends(da
 @app.post("/health/med/add")
 def add_medicine_item(request: Request, name: str = Form(...), category: str = Form("Прочее"), expiry_date: str = Form(""), quantity_note: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user and name.strip():
+    if user and user.show_health and name.strip():
         db.add(models.MedicineCabinetItem(family_id=user.family_id, name=name.strip(), category=category, expiry_date=normalize_expiry_date(expiry_date), quantity_note=quantity_note.strip()))
         db.commit()
     return RedirectResponse(url="/?tab=health", status_code=303)
@@ -4836,8 +4836,8 @@ def add_medicine_item(request: Request, name: str = Form(...), category: str = F
 @app.post("/health/med/to_shop/{med_id}")
 def medicine_to_shopping(med_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
+    if not user or not user.show_health:
+        return RedirectResponse(url="/?tab=settings&err=health_access_disabled", status_code=303)
     med = db.query(models.MedicineCabinetItem).filter(models.MedicineCabinetItem.id == med_id, models.MedicineCabinetItem.family_id == user.family_id).first()
     if user and med:
         db.add(models.ShoppingItem(family_id=user.family_id, name=med.name, store_name="Аптека", is_base_basket=False))
@@ -4858,7 +4858,7 @@ def delete_medicine_item(med_id: int, request: Request, db: Session = Depends(da
 @app.post("/health/visit/add")
 def add_doctor_visit(request: Request, patient_name: str = Form(...), specialty: str = Form(...), clinic_place: str = Form(""), visit_at: str = Form(...), notes: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user and patient_name.strip() and specialty.strip() and visit_at:
+    if user and user.show_health and patient_name.strip() and specialty.strip() and visit_at:
         try:
             datetime.strptime(visit_at, "%Y-%m-%dT%H:%M")
         except ValueError:
@@ -4884,8 +4884,8 @@ def add_doctor_visit(request: Request, patient_name: str = Form(...), specialty:
 @app.post("/health/visit/complete/{visit_id}")
 def complete_doctor_visit(visit_id: int, request: Request, doctor_recommendations: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
+    if not user or not user.show_health:
+        return RedirectResponse(url="/?tab=settings&err=health_access_disabled", status_code=303)
     v = db.query(models.DoctorAppointment).filter(models.DoctorAppointment.id == visit_id, models.DoctorAppointment.family_id == user.family_id).first()
     if v and can_manage_health_record(v, user) and not v.is_completed:
         try:
@@ -4902,7 +4902,9 @@ def complete_doctor_visit(visit_id: int, request: Request, doctor_recommendation
 @app.post("/health/checkup/done")
 def complete_checkup(request: Request, member_id: int = Form(...), checkup_code: str = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user:
+    if not user or not user.show_health:
+        return RedirectResponse(url="/?tab=settings&err=health_access_disabled", status_code=303)
+    if user and user.show_health:
         member = db.query(models.User).filter(
             models.User.id == member_id,
             models.User.family_id == user.family_id
@@ -5255,8 +5257,8 @@ def edit_medicine_item(
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
+    if not user or not user.show_health:
+        return RedirectResponse(url="/?tab=settings&err=health_access_disabled", status_code=303)
     med = db.query(models.MedicineCabinetItem).filter(
         models.MedicineCabinetItem.id == med_id,
         models.MedicineCabinetItem.family_id == user.family_id
@@ -5277,8 +5279,8 @@ def edit_doctor_visit(
     notes: str = Form(""), db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
+    if not user or not user.show_health:
+        return RedirectResponse(url="/?tab=settings&err=health_access_disabled", status_code=303)
     v = db.query(models.DoctorAppointment).filter(
         models.DoctorAppointment.id == visit_id,
         models.DoctorAppointment.family_id == user.family_id
