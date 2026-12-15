@@ -933,3 +933,20 @@ textarea:disabled {
 
 /* Hide inactive shopping views only when the enhanced script is available; no-JS users retain the full page. */
 html.fc-shopping-js #shopping .fc-shopping-view:not(.active){display:none!important}
+
+
+/* Compact shopping workspace: add products and manage the list in one surface. */
+#shopping .fc-shopping-workspace{padding:12px!important;}
+#shopping .fc-shopping-store-select{grid-column:1/-1;width:100%;height:39px;min-height:39px;margin:0;font-size:13px;background:var(--bg);}
+#shopping .fc-shopping-workspace>.card{box-shadow:none;}
+#shopping .fc-shopping-workspace>.fc-shopping-list{margin-top:10px;padding-top:9px;border-top:1px solid var(--border);}
+#shopping .fc-shopping-list-heading{margin-bottom:4px;gap:8px;}
+#shopping .fc-shopping-list-heading h3{font-size:14px;letter-spacing:-.02em;}
+#shopping .fc-shopping-list-heading button{min-height:32px;height:32px;padding:0 10px;font-size:11px;}
+#shopping .fc-shopping-list details{margin-bottom:6px!important;padding:7px 10px!important;border-radius:12px!important;background:color-mix(in srgb,var(--card) 88%,var(--bg));}
+#shopping .fc-shopping-list details>summary{min-height:30px;font-size:13px!important;}
+#shopping .fc-shopping-list .shop-check-row{min-height:46px;padding:6px 3px!important;gap:7px;}
+#shopping .fc-shopping-list .shop-check-row>div[onclick] div:first-child{font-size:13px!important;}
+#shopping .fc-shopping-list .shop-check-row>div[onclick] div:last-child{font-size:10px!important;}
+#shopping .fc-shopping-list .shop-check-row button{min-height:30px;height:30px;}
+@media(max-width:480px){#shopping .fc-shopping-workspace{padding:10px!important;}#shopping .fc-shopping-list details{padding:6px 8px!important;}#shopping .fc-shopping-list .shop-check-row{gap:5px;}#shopping .fc-shopping-list .shop-check-row button{padding-inline:6px!important;}}
