@@ -1,38 +1,38 @@
         const currentUserId = {{ user.id if user else 0 }};
         const currentFamilyId = {{ family.id if family else 0 }};
-        let activeTabName = {{ (active_tab or 'budget') | tojson }};
+        let activeTabName = {{ (active_tab or 'budget') | tojson | safe }};
         const activeRoomId = {{ active_room.room.id if active_room else 0 }};
 
-        const allCategories = [{% if categories %}{% for c in categories %}{ name: {{ c.name | tojson }}, type: {{ c.t_type | tojson }} },{% endfor %}{% endif %}];
-        const productCatalog = [{% if catalog %}{% for p in catalog %}{{ p.name | tojson }},{% endfor %}{% endif %}];
+        const allCategories = [{% if categories %}{% for c in categories %}{ name: {{ c.name | tojson | safe }}, type: {{ c.t_type | tojson | safe }} },{% endfor %}{% endif %}];
+        const productCatalog = [{% if catalog %}{% for p in catalog %}{{ p.name | tojson | safe }},{% endfor %}{% endif %}];
         const allShopItems = {
             {% if shopping_active %}{% for it in shopping_active %}
-            {{ it.id }}: { id: {{ it.id }}, name: {{ it.name | tojson }}, store: {{ it.store_name | tojson }}, price: {{ it.max_price | tojson }}, actualPrice: {{ it.actual_price | tojson }}, weight: {{ (it.weight or '') | tojson }}, url: {{ (it.product_url or '') | tojson }} },
+            {{ it.id }}: { id: {{ it.id }}, name: {{ it.name | tojson | safe }}, store: {{ it.store_name | tojson | safe }}, price: {{ it.max_price | tojson | safe }}, actualPrice: {{ it.actual_price | tojson | safe }}, weight: {{ (it.weight or '') | tojson | safe }}, url: {{ (it.product_url or '') | tojson | safe }} },
             {% endfor %}{% endif %}
         };
         const allRecipes = {
             {% if recipes_by_cat %}{% for cat, r_list in recipes_by_cat.items() %}{% for r in r_list %}
-            {{ r.id }}: { id: {{ r.id }}, category: {{ r.category | tojson }}, title: {{ r.title | tojson }}, ingredients: {{ r.ingredients | tojson }}, instructions: {{ r.instructions | tojson }} },
+            {{ r.id }}: { id: {{ r.id }}, category: {{ r.category | tojson | safe }}, title: {{ r.title | tojson | safe }}, ingredients: {{ r.ingredients | tojson | safe }}, instructions: {{ r.instructions | tojson | safe }} },
             {% endfor %}{% endfor %}{% endif %}
         };
         const allTaskLists = {
             {% if task_lists_data %}{% for entry in task_lists_data %}
-            {{ entry.list.id }}: { title: {{ entry.list.title | tojson }}, rems: {{ entry.reminders | tojson }} },
+            {{ entry.list.id }}: { title: {{ entry.list.title | tojson | safe }}, rems: {{ entry.reminders | tojson | safe }} },
             {% endfor %}{% endif %}
         };
         const allCalRems = {
             {% if cal_reminders %}{% for c in cal_reminders %}
-            {{ c.id }}: { title: {{ c.title | tojson }}, dt: {{ c.remind_at | tojson }}, rep: {{ c.repeat_interval | tojson }}, shared: {{ 'true' if c.is_shared else 'false' }} },
+            {{ c.id }}: { title: {{ c.title | tojson | safe }}, dt: {{ c.remind_at | tojson | safe }}, rep: {{ c.repeat_interval | tojson | safe }}, shared: {{ 'true' if c.is_shared else 'false' }} },
             {% endfor %}{% endif %}
         };
         const allBdays = {
             {% if bdays %}{% for item in bdays %}
-            {{ item.obj.id }}: { name: {{ item.obj.person_name | tojson }}, date: {{ item.obj.birth_date | tojson }}, gifts: {{ (item.obj.gift_ideas or '') | tojson }}, shared: {{ 'true' if item.obj.is_shared else 'false' }} },
+            {{ item.obj.id }}: { name: {{ item.obj.person_name | tojson | safe }}, date: {{ item.obj.birth_date | tojson | safe }}, gifts: {{ (item.obj.gift_ideas or '') | tojson | safe }}, shared: {{ 'true' if item.obj.is_shared else 'false' }} },
             {% endfor %}{% endif %}
         };
         const allPiggyBanks = {
             {% if banks %}{% for b in banks %}
-            {{ b.id }}: { name: {{ b.name | tojson }}, tag: {{ (b.sub_tag or '') | tojson }}, target: {{ b.target_amount or 0 }}, months: {{ b.months_to_goal or 0 }} },
+            {{ b.id }}: { name: {{ b.name | tojson | safe }}, tag: {{ (b.sub_tag or '') | tojson | safe }}, target: {{ b.target_amount or 0 }}, months: {{ b.months_to_goal or 0 }} },
             {% endfor %}{% endif %}
         };
 
@@ -46,7 +46,7 @@
             document.getElementById('epiggy-form').action = '/piggy/edit/' + id;
             openSheet('sheet-edit-piggy');
         }
-        const pushReminders = {{ push_reminders | tojson if push_reminders else '[]' }};
+        const pushReminders = {{ (push_reminders if push_reminders else []) | tojson | safe }};
 
         // --- REAL-TIME WEBSOCKETS (МГНОВЕННЫЕ СООБЩЕНИЯ И СИНХРОНИЗАЦИЯ БЮДЖЕТА) ---
         if (currentFamilyId > 0) {
