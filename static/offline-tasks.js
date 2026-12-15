@@ -556,7 +556,9 @@
         const items = snap.shopping.items;
         if (operation.payload.type === 'add') {
             const localId = 'local-' + operation.action_id;
-            const item = items.find(entry => String(entry.id) === localId);
+            const item = items.find(entry =>
+                String(entry.id) === localId ||
+                String(entry.offline_action_id || '') === String(operation.action_id));
             if (item && Number(result?.item_id) > 0) {
                 item.id = Number(result.item_id);
                 item.offline_action_id = operation.action_id;
@@ -564,7 +566,9 @@
             }
         } else if (operation.payload.type === 'store_add') {
             const localId = 'local-store-' + operation.action_id;
-            const store = (snap.shopping.stores || []).find(entry => String(entry.id) === localId);
+            const store = (snap.shopping.stores || []).find(entry =>
+                String(entry.id) === localId ||
+                String(entry.offline_action_id || '') === String(operation.action_id));
             if (store && Number(result?.store_id) > 0) {
                 store.id = Number(result.store_id);
                 store.offline_action_id = operation.action_id;
