@@ -3736,6 +3736,41 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(item.title, "Private task")
             self.assertFalse(item.is_done)
 
+    def test_offline_shopping_snapshot_is_private_family_scoped_and_contains_price_history(self):
+        with self.TestSessionLocal() as db:
+            db.add_all([
+                models.Store(family_id=self.family_a_id, name="Пятёрочка"),
+                models.Store(family_id=self.family_b_id, name="Чужой магазин"),
+                models.ShoppingItem(
+                    family_id=self.family_a_id, name="Молоко", store_name="Пятёрочка",
+                    weight="1 л", max_price=120, actual_price=99, last_price=99,
+                    price_weight="1 л", product_url="https://example.com/milk",
+                    is_bought=False, is_base_basket=False,
+                ),
+                models.ShoppingItem(family_id=self.family_b_id, name="Чужой товар", store_name="Чужой магазин"),
+            ])
+            db.commit()
+        response = self.client.get("/api/offline/shopping")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers.get("cache-control"), "no-store, private")
+        payload = response.json()
+        self.assertEqual(payload["user_id"], self.user_a_id)
+        self.assertEqual(payload["family_id"], self.family_a_id)
+        self.assertEqual([store["name"] for store in payload["stores"]], ["Пятёрочка"])
+        self.assertEqual([item["name"] for item in payload["items"]], ["Молоко"])
+        self.assertEqual(payload["items"][0]["last_price"], 99)
+        self.assertEqual(payload["items"][0]["price_weight"], "1 л")
+        self.assertEqual(payload["items"][0]["product_url"], "https://example.com/milk")
+
+    def test_offline_shopping_snapshot_respects_disabled_module(self):
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.show_shopping = False
+            db.commit()
+        response = self.client.get("/api/offline/shopping")
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()["error"], "shopping_forbidden")
+
     def test_offline_task_snapshot_is_private_and_not_cacheable(self):
         with self.TestSessionLocal() as db:
             public = models.TaskItem(
