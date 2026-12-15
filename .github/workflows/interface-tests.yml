@@ -28,4 +28,4 @@ jobs:
           VOICE_UPLOAD_DIR: /tmp/family-center-ci-voice
         run: |
           coverage run --source=app -m unittest discover -s tests -v
-          coverage report -m
+          coverage report -m --fail-under=70
