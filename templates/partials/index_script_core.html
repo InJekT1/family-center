@@ -902,3 +902,34 @@
                 alert("Не удалось включить уведомления: " + (err.message || err));
             }
         }
+
+        async function disablePushOnThisDevice() {
+            if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+                alert("Управление Push на этом устройстве недоступно.");
+                return;
+            }
+            try {
+                const registration = await navigator.serviceWorker.getRegistration("/");
+                const subscription = registration ? await registration.pushManager.getSubscription() : null;
+                if (!subscription) {
+                    alert("На этом устройстве активная Push-подписка не найдена.");
+                    return;
+                }
+                const response = await fetch("/api/push/unsubscribe", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ endpoint: subscription.endpoint })
+                });
+                const result = await response.json();
+                if (!response.ok || result.status !== "ok") {
+                    throw new Error(result.message || "Не удалось удалить подписку на сервере.");
+                }
+                const unsubscribed = await subscription.unsubscribe();
+                if (!unsubscribed) throw new Error("Браузер не подтвердил отключение подписки.");
+                alert("Push-уведомления отключены на этом устройстве. Другие устройства аккаунта не затронуты.");
+            } catch (error) {
+                console.error("[Family Center] Push unsubscribe failed", error);
+                alert("Не удалось отключить уведомления: " + (error.message || error));
+            }
+        }
