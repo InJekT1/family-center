@@ -192,6 +192,18 @@
         clearIdleTimer();
         if (activeStore) activeStore.lock();
         if (broadcast) announce('lock');
+        const offlineContent = document.getElementById('offline-private-content');
+        const initialGate = document.getElementById('offline-initial-gate');
+        const revealButton = document.getElementById('offline-reveal-button');
+        const accessGate = document.getElementById('offline-access-gate');
+        const taskList = document.getElementById('offline-task-list');
+        const budgetView = document.getElementById('offline-budget-cache-view');
+        if (offlineContent) offlineContent.hidden = true;
+        if (initialGate) initialGate.hidden = false;
+        if (revealButton) revealButton.setAttribute('aria-expanded', 'false');
+        if (accessGate) accessGate.hidden = false;
+        if (taskList) taskList.hidden = true;
+        if (budgetView) budgetView.hidden = true;
         status(reason === 'idle'
             ? 'Локальные данные заблокированы после периода бездействия.'
             : 'Локальные данные заблокированы. Для просмотра потребуется PIN.');
