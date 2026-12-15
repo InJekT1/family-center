@@ -184,6 +184,7 @@ test('completed migration never overwrites newer encrypted data from stale legac
         queue: []
     };
     const adapter = memoryAdapter(legacy);
+    adapter.removeLegacyProfile = async () => { throw new Error('simulated cleanup lock'); };
     const store = createSecureOfflineStore({ adapter, crypto, identity });
     await store.createProfile('482915', fast);
     await store.migrateLegacy();
