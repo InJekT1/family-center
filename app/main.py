@@ -3005,6 +3005,13 @@ async def apply_offline_budget_transaction(request: Request, db: Session = Depen
     if not isinstance(payload, dict):
         return JSONResponse({"error": "invalid_payload"}, status_code=400, headers=headers)
 
+    expected_user_id = payload.get("expected_user_id")
+    expected_family_id = payload.get("expected_family_id")
+    if (isinstance(expected_user_id, bool) or not isinstance(expected_user_id, int)
+            or isinstance(expected_family_id, bool) or not isinstance(expected_family_id, int)
+            or expected_user_id != user.id or expected_family_id != user.family_id):
+        return JSONResponse({"error": "identity_mismatch"}, status_code=409, headers=headers)
+
     operation_key = str(payload.get("operation_key", "")).strip()
     if not re.fullmatch(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}", operation_key):
         return JSONResponse({"error": "invalid_operation_key"}, status_code=400, headers=headers)
@@ -3087,8 +3094,10 @@ async def apply_offline_task_state(request: Request, db: Session = Depends(datab
         payload = await request.json()
     except Exception:
         return JSONResponse({"error": "invalid_json"}, status_code=400, headers=headers)
-    action_id = str(payload.get("action_id", "")).strip() if isinstance(payload, dict) else ""
-    task_id = payload.get("task_item_id") if isinstance(payload, dict) else None
+    if not isinstance(payload, dict):
+        return JSONResponse({"error": "invalid_payload"}, status_code=400, headers=headers)
+    action_id = str(payload.get("action_id", "")).strip()
+    task_id = payload.get("task_item_id")
     desired = payload.get("is_done") if isinstance(payload, dict) else None
     if not re.fullmatch(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}", action_id):
         return JSONResponse({"error": "invalid_action_id"}, status_code=400, headers=headers)
@@ -3099,6 +3108,12 @@ async def apply_offline_task_state(request: Request, db: Session = Depends(datab
         if existing.user_id != user.id or existing.family_id != user.family_id or existing.task_item_id != task_id or existing.desired_is_done != desired:
             return JSONResponse({"error": "action_id_conflict"}, status_code=409, headers=headers)
         return JSONResponse({"status": "already_applied", "action_id": action_id}, headers=headers)
+    expected_user_id = payload.get("expected_user_id")
+    expected_family_id = payload.get("expected_family_id")
+    if (isinstance(expected_user_id, bool) or not isinstance(expected_user_id, int)
+            or isinstance(expected_family_id, bool) or not isinstance(expected_family_id, int)
+            or expected_user_id != user.id or expected_family_id != user.family_id):
+        return JSONResponse({"error": "identity_mismatch"}, status_code=409, headers=headers)
     item = db.query(models.TaskItem).filter(
         models.TaskItem.id == task_id,
         models.TaskItem.family_id == user.family_id,
