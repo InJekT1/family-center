@@ -1163,6 +1163,7 @@ def home(
     b_mode: str = "shared",
     edit_period: str = "",
     room_id: int = 0,
+    meal_week: str = "",
     err: str = "",
     ok_msg: str = "",
     fund_error: str = "",
@@ -1469,59 +1470,90 @@ def home(
             grouped.setdefault(pi.get("store", "Любой"), []).append(pi)
         purchase_receipts.append({"created_at": rc.created_at, "total_amount": rc.total_amount, "fund_type": rc.fund_type, "grouped_items": grouped})
 
-    # Меню на неделю (Пн-Вс) и сводные ингредиенты
-    meal_rows = db.query(models.WeeklyMealPlan).filter(models.WeeklyMealPlan.family_id == family.id).all()
+    # Меню на неделю (Пн–Вс) и сводные ингредиенты.
+    meal_today = realtime.now_msk().date()
+    current_week_start = meal_today - timedelta(days=meal_today.weekday())
+    max_week_start = current_week_start + timedelta(days=364)
+    try:
+        requested_week_start = datetime.strptime(meal_week, "%Y-%m-%d").date()
+        requested_week_start -= timedelta(days=requested_week_start.weekday())
+    except (TypeError, ValueError):
+        requested_week_start = current_week_start
+    selected_week_start = min(max(requested_week_start, current_week_start), max_week_start)
+    weekly_day_dates = [selected_week_start + timedelta(days=day_index) for day_index in range(7)]
+    is_current_meal_week = selected_week_start == current_week_start
+    meal_week_label = (
+        f"{weekly_day_dates[0].strftime('%d.%m')} – {weekly_day_dates[6].strftime('%d.%m.%Y')}"
+    )
+    previous_meal_week = max(current_week_start, selected_week_start - timedelta(days=7))
+    next_meal_week = min(max_week_start, selected_week_start + timedelta(days=7))
+
+    meal_rows = db.query(models.WeeklyMealPlan).filter(
+        models.WeeklyMealPlan.family_id == family.id
+    ).all()
     weekly_plan_map = {}
-    weekly_ing_set = []
     recipe_ingredient_sources = []
     rec_map = {r.id: r for r in all_recipes if can_user_see(r, user.id)}
-
-    def add_recipe_ingredients(recipe):
-        recipe_ingredient_sources.append(recipe.ingredients or "")
-
     for mr in meal_rows:
         if mr.recipe_id and mr.recipe_id in rec_map:
-            r_obj = rec_map[mr.recipe_id]
-            weekly_plan_map[(mr.day_index, mr.meal_type)] = r_obj.title
-            add_recipe_ingredients(r_obj)
+            weekly_plan_map[(mr.day_index, mr.meal_type)] = rec_map[mr.recipe_id].title
         elif mr.custom_title:
             weekly_plan_map[(mr.day_index, mr.meal_type)] = mr.custom_title
 
-    # Блюда на любые будущие даты
-    meal_today = realtime.now_msk().date()
-    # Даты календарной недели (Пн–Вс), к которой относится недельное меню.
-    weekly_day_dates = [
-        meal_today + timedelta(days=day_index - meal_today.weekday())
-        for day_index in range(7)
-    ]
+    # Планы на конкретные даты: ограничиваем горизонт одним годом, чтобы
+    # экран оставался быстрым и предсказуемым.
+    plans_until = max_week_start + timedelta(days=6)
     dated_meal_rows = db.query(models.DatedMealPlan).filter(
         models.DatedMealPlan.family_id == family.id,
-        models.DatedMealPlan.plan_date >= meal_today.strftime("%Y-%m-%d")
+        models.DatedMealPlan.plan_date >= meal_today.strftime("%Y-%m-%d"),
+        models.DatedMealPlan.plan_date <= plans_until.strftime("%Y-%m-%d"),
     ).order_by(models.DatedMealPlan.plan_date, models.DatedMealPlan.meal_type).all()
     dated_meal_plans = []
-    weekly_date_set = set(weekly_day_dates)
+    dated_week_map = {}
     for plan in dated_meal_rows:
         recipe = rec_map.get(plan.recipe_id) if plan.recipe_id else None
-        # В сводку и корзину текущей недели входят только блюда этой недели.
-        # Дальние планы остаются в календаре и списке дат, но не раздувают
-        # недельную закупку на месяцы вперёд.
+        title = recipe.title if recipe else (plan.custom_title or "Блюдо не указано")
+        dated_meal_plans.append({"obj": plan, "title": title})
         try:
             plan_day = datetime.strptime(plan.plan_date, "%Y-%m-%d").date()
         except (TypeError, ValueError):
-            plan_day = None
-        if recipe and plan_day in weekly_date_set:
-            add_recipe_ingredients(recipe)
-        dated_meal_plans.append({
-            "obj": plan,
-            "title": recipe.title if recipe else (plan.custom_title or "Блюдо не указано")
-        })
+            continue
+        if selected_week_start <= plan_day <= selected_week_start + timedelta(days=6):
+            day_index = (plan_day - selected_week_start).days
+            dated_week_map[(day_index, plan.meal_type)] = {
+                "obj": plan, "title": title, "recipe": recipe
+            }
 
-    # Календарная сетка текущего месяца: учитываем недельное меню и отдельные даты.
+    # Данные для выбранной недели. Недельный шаблон показываем только
+    # в текущей неделе; будущие недели состоят из планов на конкретные даты.
+    selected_week_plan_map = {}
+    for day_index in range(7):
+        for meal_type in ("breakfast", "lunch", "dinner"):
+            dated_entry = dated_week_map.get((day_index, meal_type))
+            if dated_entry:
+                selected_week_plan_map[(day_index, meal_type)] = dated_entry["title"]
+            elif is_current_meal_week:
+                selected_week_plan_map[(day_index, meal_type)] = weekly_plan_map.get((day_index, meal_type), "")
+
+    # Состав корзины рассчитывается только для выбранной недели.
+    if is_current_meal_week:
+        for mr in meal_rows:
+            if mr.recipe_id and mr.recipe_id in rec_map:
+                recipe_ingredient_sources.append(rec_map[mr.recipe_id].ingredients or "")
+    for entry in dated_week_map.values():
+        if entry["recipe"]:
+            recipe_ingredient_sources.append(entry["recipe"].ingredients or "")
+
+    weekly_date_set = set(weekly_day_dates)
+    # Календарь остаётся обзором текущего месяца и не зависит от выбранной недели.
+    current_week_day_dates = [
+        current_week_start + timedelta(days=day_index) for day_index in range(7)
+    ]
     calendar_first = meal_today.replace(day=1)
     calendar_start = calendar_first - timedelta(days=calendar_first.weekday())
     calendar_slots = {}
     meal_order = ("breakfast", "lunch", "dinner")
-    for day_index, plan_date in enumerate(weekly_day_dates):
+    for day_index, plan_date in enumerate(current_week_day_dates):
         calendar_slots[plan_date] = {
             meal_type for meal_type in meal_order
             if weekly_plan_map.get((day_index, meal_type))
@@ -1555,16 +1587,12 @@ def home(
 
     weekly_ing_set = _aggregate_recipe_ingredients(recipe_ingredient_sources)
     weekly_cost_estimate = _estimate_recipe_ingredient_costs(weekly_ing_set, raw_shop)
-
-    # Ингредиенты, которые уже находятся в активной корзине.
-    # Не отмечаем их повторно в окне сбора продуктов из меню.
     weekly_ingredients_in_cart = {
         _recipe_ingredient_identity(item.name)
         for item in shopping_active
         if item.name and _recipe_ingredient_identity(item.name)
     }
-
-    weekly_meals_filled = len(weekly_plan_map)
+    weekly_meals_filled = sum(1 for value in selected_week_plan_map.values() if value)
     weekly_ingredients_already_count = sum(
         1 for ingredient in weekly_ing_set
         if _recipe_ingredient_identity(ingredient) in weekly_ingredients_in_cart
@@ -1836,7 +1864,7 @@ def home(
             "shopping_by_store": shopping_by_store if user.show_shopping else {}, "shopping_base": shopping_base if user.show_shopping else [],
             "shopping_archive": shopping_archive if user.show_shopping else [], "unbought_count": unbought_count if user.show_shopping else 0,
             "purchase_receipts": purchase_receipts if user.show_shopping else [],
-            "recipes_by_cat": recipes_by_cat if user.show_recipes else {}, "weekly_plan_map": weekly_plan_map if user.show_recipes else {}, "weekly_day_dates": weekly_day_dates if user.show_recipes else [], "meal_today": meal_today if user.show_recipes else None, "weekly_ingredients": weekly_ing_set if user.show_recipes else [], "weekly_ingredients_in_cart": weekly_ingredients_in_cart if user.show_recipes else set(), "weekly_meals_filled": weekly_meals_filled if user.show_recipes else 0, "weekly_ingredients_already_count": weekly_ingredients_already_count if user.show_recipes else 0, "weekly_ingredients_to_buy_count": weekly_ingredients_to_buy_count if user.show_recipes else 0, "dated_meal_plans": dated_meal_plans if user.show_recipes else [], "meal_calendar_weeks": meal_calendar_weeks if user.show_recipes else [], "meal_calendar_month_label": meal_calendar_month_label if user.show_recipes else "", "weekly_cost_estimate": weekly_cost_estimate if user.show_recipes else {"items": [], "total": 0, "priced_count": 0, "unpriced_count": 0, "item_count": 0},
+            "recipes_by_cat": recipes_by_cat if user.show_recipes else {}, "weekly_plan_map": weekly_plan_map if user.show_recipes else {}, "selected_week_plan_map": selected_week_plan_map if user.show_recipes else {}, "dated_week_map": dated_week_map if user.show_recipes else {}, "weekly_day_dates": weekly_day_dates if user.show_recipes else [], "meal_today": meal_today if user.show_recipes else None, "meal_week_label": meal_week_label if user.show_recipes else "", "selected_week_start": selected_week_start if user.show_recipes else None, "previous_meal_week": previous_meal_week if user.show_recipes else None, "next_meal_week": next_meal_week if user.show_recipes else None, "is_current_meal_week": is_current_meal_week if user.show_recipes else True, "weekly_ingredients": weekly_ing_set if user.show_recipes else [], "weekly_ingredients_in_cart": weekly_ingredients_in_cart if user.show_recipes else set(), "weekly_meals_filled": weekly_meals_filled if user.show_recipes else 0, "weekly_ingredients_already_count": weekly_ingredients_already_count if user.show_recipes else 0, "weekly_ingredients_to_buy_count": weekly_ingredients_to_buy_count if user.show_recipes else 0, "dated_meal_plans": dated_meal_plans if user.show_recipes else [], "meal_calendar_weeks": meal_calendar_weeks if user.show_recipes else [], "meal_calendar_month_label": meal_calendar_month_label if user.show_recipes else "", "weekly_cost_estimate": weekly_cost_estimate if user.show_recipes else {"items": [], "total": 0, "priced_count": 0, "unpriced_count": 0, "item_count": 0},
             "single_tasks": single_tasks, "today_single_tasks": today_single_tasks, "today_tasks": today_tasks, "archived_tasks": archived_tasks,
             "task_lists_data": task_lists_data, "cal_reminders": cal_reminders,
             "push_reminders": all_reminders_for_push, "bdays": bdays_list if user.show_bdays else [],
