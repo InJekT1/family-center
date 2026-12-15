@@ -879,7 +879,7 @@
                     alert("Разрешите уведомления для Family Center в настройках устройства.");
                     return;
                 }
-                await navigator.serviceWorker.register("/sw.js?v=13");
+                await navigator.serviceWorker.register("/sw.js?v=14");
                 const reg = await navigator.serviceWorker.ready;
                 const keyRes = await fetch("/api/push/vapid_public_key", { credentials: "same-origin" });
                 if (!keyRes.ok) throw new Error("Не удалось получить ключ уведомлений");
