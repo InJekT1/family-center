@@ -6578,6 +6578,40 @@ class RouteAuthorizationTests(unittest.TestCase):
                 family_id=self.family_a_id, category="Премия",
             ).count(), 1)
 
+    def test_offline_writes_reject_a_stale_account_identity_before_creating_records(self):
+        import uuid
+        with self.TestSessionLocal() as db:
+            task = models.TaskItem(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Stale identity task", is_shared=True, is_done=False,
+            )
+            db.add(task)
+            db.add(models.Category(family_id=self.family_a_id, t_type="income", name="Разовая премия"))
+            db.commit()
+            task_id = task.id
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        task_response = self.client.post("/api/offline/task-state", json={
+            "action_id": str(uuid.uuid4()), "task_item_id": task_id, "is_done": True,
+            "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
+        })
+        budget_response = self.client.post("/api/offline/budget/transaction", json={
+            "operation_key": str(uuid.uuid4()), "type": "income", "category": "Разовая премия",
+            "amount": 750, "is_personal": False,
+            "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
+        })
+        self.assertEqual(task_response.status_code, 409)
+        self.assertEqual(task_response.json()["error"], "identity_mismatch")
+        self.assertEqual(budget_response.status_code, 409)
+        self.assertEqual(budget_response.json()["error"], "identity_mismatch")
+        with self.TestSessionLocal() as db:
+            self.assertFalse(db.query(models.TaskItem).filter_by(id=task_id).one().is_done)
+            self.assertEqual(db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id, category="Разовая премия",
+            ).count(), 0)
+            self.assertEqual(db.query(models.OfflineTaskOperation).filter_by(
+                task_item_id=task_id,
+            ).count(), 0)
+
     def test_push_subscription_moves_between_families_on_account_switch(self):
         endpoint = "https://fcm.googleapis.com/subscription/family-switch"
         with self.TestSessionLocal() as db:
