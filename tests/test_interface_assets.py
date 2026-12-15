@@ -40,7 +40,7 @@ class InterfaceAssetTests(unittest.TestCase):
         script_url = "/static/offline-tasks.js?v=24"
         self.assertIn(f'src="{script_url}"', offline_html)
         self.assertIn(f"'{script_url}'", service_worker)
-        self.assertIn("family-center-shell-v37", service_worker)
+        self.assertIn("family-center-shell-v38", service_worker)
         # Shared cookies can change in another tab while this page remains bound
         # to its original rendered identity. Never persist a mismatched snapshot.
         self.assertIn("const expectedIdentity = identity ? { ...identity } : null;", offline_bundle)
@@ -336,7 +336,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("store.delete(operation.action_id)", client)
         self.assertIn("await repository.deleteProfile()", client)
         self.assertIn("await secureStore()", client)
-        self.assertIn("family-center-shell-v37", worker)
+        self.assertIn("family-center-shell-v38", worker)
         self.assertIn("/static/offline-tasks.js?v=24", worker)
         self.assertIn("if (!navigator.onLine)", client)
         self.assertIn("window.confirm(", client)
@@ -366,7 +366,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("/static/family-center-ui.css", response.text)
         self.assertIn("/static/family-center-ui.js?v=5", response.text)
-        self.assertIn("/static/family-center-ui.css?v=6", response.text)
+        self.assertIn("/static/family-center-ui.css?v=7", response.text)
         from pathlib import Path
         index_html = (Path(__file__).resolve().parents[1] / "templates" / "index.html").read_text(encoding="utf-8")
         container_end = index_html.index('    </div>\n\n    {% if user %}\n    <!-- Навигация вынесена из .container')
@@ -737,9 +737,9 @@ class InterfaceAssetTests(unittest.TestCase):
         viewport = index.split('name="viewport"', 1)[1].split(">", 1)[0]
         self.assertNotIn("user-scalable=no", viewport)
         self.assertNotIn("maximum-scale=1.0", viewport)
-        self.assertIn("family-center-ui.css?v=6", index)
-        self.assertIn("family-center-ui.css?v=6", service_worker)
-        self.assertIn("family-center-shell-v37", service_worker)
+        self.assertIn("family-center-ui.css?v=7", index)
+        self.assertIn("family-center-ui.css?v=7", service_worker)
+        self.assertIn("family-center-shell-v38", service_worker)
         self.assertNotIn("z-index: 140 !important", css)
         self.assertIn("z-index: 110 !important", css)
 
