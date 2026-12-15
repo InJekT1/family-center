@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'family-center-shell-v9';
+const CACHE_VERSION = 'family-center-shell-v10';
 const SHELL_ASSETS = [
     '/static/family-center-inline.css?v=4',
     '/static/family-center-ui.css?v=6',
@@ -67,7 +67,14 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
-    const targetUrl = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin).href;
+    let targetUrl = self.location.origin + '/';
+    try {
+        const requestedUrl = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin);
+        // Notifications may only navigate within this app, never to an arbitrary external origin.
+        if (requestedUrl.origin === self.location.origin) targetUrl = requestedUrl.href;
+    } catch (error) {
+        // Keep the safe app-home fallback for malformed notification URLs.
+    }
     event.waitUntil((async () => {
         const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
         for (const client of windows) {
