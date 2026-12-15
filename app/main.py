@@ -1546,7 +1546,6 @@ def home(
         if entry["recipe"]:
             recipe_ingredient_sources.append(entry["recipe"].ingredients or "")
 
-    weekly_date_set = set(weekly_day_dates)
     # Календарь остаётся обзором текущего месяца и не зависит от выбранной недели.
     current_week_day_dates = [
         current_week_start + timedelta(days=day_index) for day_index in range(7)
