@@ -80,6 +80,36 @@ def assert_active_section(page, section_id: str) -> None:
     )
 
 
+async def collect_script_syntax_errors(page) -> list[str]:
+    return await page.evaluate("""async () => {
+        const scripts = Array.from(document.scripts).filter(script =>
+            !script.type || script.type === 'text/javascript' || script.type === 'module'
+        );
+        const errors = [];
+        for (let index = 0; index < scripts.length; index++) {
+            const script = scripts[index];
+            try {
+                const source = script.src
+                    ? await fetch(script.src, { credentials: 'same-origin' }).then(response => {
+                        if (!response.ok) throw new Error('HTTP ' + response.status);
+                        return response.text();
+                    })
+                    : script.textContent;
+                // Compile without executing so the browser can identify the exact failing asset.
+                new Function(source);
+            } catch (error) {
+                errors.push({
+                    index,
+                    source: script.src || '<inline script>',
+                    message: String(error && error.message || error)
+                });
+            }
+        }
+        return errors.map(item =>
+            'script[' + item.index + '] ' + item.source + ': ' + item.message
+        );
+    }""")
+
 def open_more_section(page, button_text: str, section_id: str) -> None:
     page.locator("#nav-more").click()
     dialog = page.locator("#sheet-more-menu")
@@ -158,7 +188,8 @@ def run_desktop(browser, base_url: str) -> None:
     assert page.request.get(base_url + "/sw.js").status == 200
     assert page.request.get(base_url + "/static/manifest.json").status == 200
     window_errors = page.evaluate("() => window.__browserWindowErrors || []")
-    browser_errors = page_errors + console_errors + [
+    syntax_errors = collect_script_syntax_errors(page)
+    browser_errors = page_errors + console_errors + syntax_errors + [
         "window error: " + str(error) for error in window_errors
     ]
     assert not browser_errors, "Browser JavaScript/console errors: " + " | ".join(browser_errors)
@@ -212,7 +243,8 @@ def run_mobile(browser, base_url: str) -> None:
     open_more_section(page, "Профиль, Семья и Архивы", "settings")
 
     window_errors = page.evaluate("() => window.__browserWindowErrors || []")
-    browser_errors = page_errors + console_errors + [
+    syntax_errors = collect_script_syntax_errors(page)
+    browser_errors = page_errors + console_errors + syntax_errors + [
         "window error: " + str(error) for error in window_errors
     ]
     assert not browser_errors, "Mobile browser JavaScript/console errors: " + " | ".join(browser_errors)
