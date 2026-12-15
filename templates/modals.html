@@ -202,8 +202,8 @@
                 <option value="Вторые блюда">Вторые блюда</option><option value="Выпечка">Выпечка</option><option value="Торты">Торты</option>
             </select>
             <input type="text" name="title" placeholder="Название блюда" required>
-            <textarea name="ingredients" placeholder="Продукты через запятую (Мука, Молоко, Яйца...)" required></textarea>
-            <textarea name="instructions" placeholder="Шаги приготовления (каждый шаг с новой строки)"></textarea>
+            <textarea name="ingredients" placeholder="Ингредиенты: 200 г муки, 2 яйца, 250 мл молока — через запятую или с новой строки" required></textarea>
+            <textarea name="instructions" placeholder="Приготовление: каждый шаг с новой строки"></textarea>
             <label class="switch-row"><span>Доступно семье?</span><input type="checkbox" name="is_shared" checked></label>
             <button type="submit">Сохранить рецепт</button>
         </form>
@@ -232,7 +232,7 @@
             </select>
             <input type="text" name="title" id="rv-name" required>
             <textarea name="ingredients" id="rv-ing" required></textarea>
-            <textarea name="instructions" id="rv-inst" style="height: 120px;"></textarea>
+            <textarea name="instructions" id="rv-inst" style="height: 120px;" placeholder="Каждый шаг приготовления — с новой строки"></textarea>
             <button type="submit">💾 Сохранить изменения</button>
         </form>
     </div>
