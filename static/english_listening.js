@@ -1,6 +1,8 @@
 (() => {
   'use strict';
   const $=id=>document.getElementById(id);
+  // This bundle is shared by pages that may not render the English listening lab.
+  if (!$('listening-level-a0') || !$('listening-level-a1')) return;
   const KEYS={a0:'familyCenterEnglishListeningA0_v1',a1:'familyCenterEnglishListeningA1_v1'};
   const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}')||{};}catch(e){return {}; }};
   const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
