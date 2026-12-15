@@ -318,6 +318,30 @@ def run_mobile(browser, base_url: str) -> None:
     }""")
     offline_page.goto(base_url + "/static/offline.html", wait_until="domcontentloaded")
     offline_page.get_by_text("E2E offline task", exact=True).wait_for(state="visible", timeout=5000)
+    offline_checkbox = offline_page.locator("#offline-task-list input[type=checkbox]")
+    offline_checkbox.check()
+    offline_page.wait_for_function("""async () => {
+        const db = await new Promise((resolve, reject) => {
+            const request = indexedDB.open('family-center-offline-v1', 1);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        const read = (storeName, key) => new Promise((resolve, reject) => {
+            const request = db.transaction(storeName, 'readonly').objectStore(storeName);
+            const result = key === undefined ? request.getAll() : request.get(key);
+            result.onsuccess = () => resolve(result.result);
+            result.onerror = () => reject(result.error);
+        });
+        const [queue, snapshot] = await Promise.all([
+            read('queue'),
+            read('snapshots', '1:1')
+        ]);
+        db.close();
+        return queue.some(item => item.user_id === 1 && item.family_id === 1 &&
+            item.task_item_id === 7001 && item.is_done === true) &&
+            snapshot?.tasks?.some(task => task.id === 7001 && task.is_done === true);
+    }""", timeout=5000)
+    assert offline_checkbox.is_checked(), "Offline task checkbox did not stay checked"
     assert not offline_page_errors, "Offline shell JavaScript errors: " + " | ".join(offline_page_errors)
 
     window_errors = page.evaluate("() => window.__browserWindowErrors || []")
