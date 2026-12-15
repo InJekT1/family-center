@@ -2,9 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { webcrypto } = require('node:crypto');
-
-globalThis.crypto = webcrypto;
+if (!globalThis.crypto || !globalThis.crypto.subtle) throw new Error('Node.js WebCrypto is required');
 globalThis.btoa = globalThis.btoa || (value => Buffer.from(value, 'binary').toString('base64'));
 globalThis.atob = globalThis.atob || (value => Buffer.from(value, 'base64').toString('binary'));
 
