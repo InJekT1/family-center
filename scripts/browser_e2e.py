@@ -1504,13 +1504,13 @@ def main() -> None:
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch()
                 try:
-                    # Run the PIN-specific scenario first so unrelated offline-queue
-                    # regressions cannot prevent its browser coverage from executing.
+                    # Keep independent high-value browser scenarios ahead of legacy
+                    # migration coverage, so a legacy PIN regression cannot mask them.
                     run_optional_pin_e2e(browser, base_url)
+                    run_mealplan_e2e(browser, base_url)
                     run_legacy_pin_e2e(browser, base_url)
                     run_desktop(browser, base_url)
                     run_mobile(browser, base_url)
-                    run_mealplan_e2e(browser, base_url)
                     run_offline_shopping_e2e(browser, base_url)
                     run_no_javascript_navigation(browser, base_url)
                 finally:
