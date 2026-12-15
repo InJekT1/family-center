@@ -297,6 +297,79 @@ def run_desktop(browser, base_url: str) -> None:
     ), f"Foreign budget response was persisted: {budget_cache!r}"
     budget_page.close()
 
+    # Foreign queued work must remain intact and must never be replayed as this user.
+    queue_page = context.new_page()
+    queue_page.add_init_script("""(() => {
+        window.__offlineMutationCalls = [];
+        const originalFetch = window.fetch.bind(window);
+        window.fetch = (input, init) => {
+            const url = typeof input === 'string' ? input : (input?.url || '');
+            const method = String(init?.method || (input instanceof Request ? input.method : 'GET')).toUpperCase();
+            if (method === 'POST' && (
+                url.includes('/api/offline/task-state') ||
+                url.includes('/api/offline/budget/transaction')
+            )) window.__offlineMutationCalls.push(url);
+            return originalFetch(input, init);
+        };
+    })();""")
+    queue_page.goto(base_url, wait_until="domcontentloaded")
+    queue_page.locator("#today.section").wait_for(state="visible", timeout=10000)
+    queue_page.evaluate("""async () => {
+        const request = indexedDB.open('family-center-offline-v1', 1);
+        const db = await new Promise((resolve, reject) => {
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        await new Promise((resolve, reject) => {
+            const transaction = db.transaction('queue', 'readwrite');
+            const store = transaction.objectStore('queue');
+            store.put({
+                action_id: '99999999-9999-4999-8999-999999999999',
+                user_id: 999999, family_id: 888888, task_item_id: 999999,
+                is_done: true, created_at: '2026-12-15T10:02:00'
+            });
+            store.put({
+                action_id: '88888888-8888-4888-8888-888888888888',
+                kind: 'budget_transaction',
+                user_id: 999999, family_id: 888888,
+                operation_key: '77777777-7777-4777-8777-777777777777',
+                payload: {type: 'expense', category: 'FOREIGN', amount: 10, is_personal: false},
+                created_at: '2026-12-15T10:03:00', status: 'pending'
+            });
+            transaction.oncomplete = resolve;
+            transaction.onerror = () => reject(transaction.error);
+        });
+        db.close();
+    }""")
+    queue_page.reload(wait_until="domcontentloaded")
+    queue_page.wait_for_function(
+        "() => document.querySelector('#offline-sync-status')?.textContent.includes('синхронизированы')",
+        timeout=10000,
+    )
+    foreign_queue = queue_page.evaluate("""async () => {
+        const request = indexedDB.open('family-center-offline-v1', 1);
+        const db = await new Promise((resolve, reject) => {
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        const rows = await new Promise((resolve, reject) => {
+            const read = db.transaction('queue', 'readonly').objectStore('queue').getAll();
+            read.onsuccess = () => resolve(read.result || []);
+            read.onerror = () => reject(read.error);
+        });
+        return {
+            preserved: rows.filter(item => item.user_id === 999999 && item.family_id === 888888).length,
+            mutationCalls: window.__offlineMutationCalls || [],
+        };
+    }""")
+    assert foreign_queue["preserved"] == 2, (
+        f"Foreign queued operations were lost: {foreign_queue!r}"
+    )
+    assert not foreign_queue["mutationCalls"], (
+        f"Foreign queued operations were sent under the active account: {foreign_queue!r}"
+    )
+    queue_page.close()
+
     page.reload(wait_until="domcontentloaded")
 
     for button_id, section in (
