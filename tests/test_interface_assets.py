@@ -1002,5 +1002,18 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn(".bottom-nav .nav-item", css)
         self.assertIn("text-decoration: none;", css)
 
+    def test_shopping_list_is_compact_and_store_choice_is_always_available(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        self.assertIn('class="fc-shopping-workspace"', template)
+        self.assertIn('class="fc-shopping-list"', template)
+        self.assertIn('class="fc-shopping-store-select" name="store_name"', template)
+        self.assertLess(template.index('name="name"'), template.index('name="store_name"'))
+        self.assertLess(template.index('data-shopping-tab="recipes"'), template.index('data-shopping-tab="history"'))
+        self.assertIn("#shopping .fc-shopping-list .shop-check-row", css)
+        self.assertIn("#shopping .fc-shopping-store-select", css)
+        self.assertEqual(template.count('onclick="openSheet(\'sheet-base-basket\')"'), 1)
+
 if __name__ == "__main__":
     unittest.main()
