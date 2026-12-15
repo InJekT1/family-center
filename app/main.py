@@ -2648,14 +2648,35 @@ def toggle_bank_share(bank_id: int, request: Request, db: Session = Depends(data
 # --- МОДУЛЬ 2: ПОКУПКИ, РЕЦЕПТЫ И ИНТЕГРАЦИЯ С ПОМОЩНИКОМ ---
 def _normalize_shopping_store(db: Session, family_id: int, store_name: str) -> str:
     """Accept only the default store or a store owned by the current family."""
-    clean_name = (store_name or "Любой").strip()
+    clean_name = " ".join((store_name or "Любой").split())
     if not clean_name or clean_name.casefold() == "любой":
         return "Любой"
-    store = db.query(models.Store).filter(
+    stores = db.query(models.Store).filter(
         models.Store.family_id == family_id,
-        models.Store.name.ilike(clean_name),
-    ).first()
+    ).all()
+    normalized = clean_name.casefold()
+    store = next(
+        (candidate for candidate in stores
+         if " ".join((candidate.name or "").split()).casefold() == normalized),
+        None,
+    )
     return store.name if store else "Любой"
+
+
+def _ensure_product_catalog_entry(db: Session, family_id: int, product_name: str) -> None:
+    """Keep one normalized product name per family; Python casefold handles Cyrillic."""
+    normalized_name = " ".join((product_name or "").split()).casefold()
+    if not normalized_name:
+        return
+    names = db.query(models.ProductCatalog.name).filter(
+        models.ProductCatalog.family_id == family_id,
+    ).all()
+    exists = any(
+        " ".join((catalog_name or "").split()).casefold() == normalized_name
+        for (catalog_name,) in names
+    )
+    if not exists:
+        db.add(models.ProductCatalog(family_id=family_id, name=" ".join(product_name.split())))
 
 
 @app.post("/store/add")
@@ -2665,12 +2686,50 @@ def add_store(request: Request, name: str = Form(...), db: Session = Depends(dat
         return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     clean_name = " ".join((name or "").split())
     if clean_name and len(clean_name) <= 80:
-        exists = db.query(models.Store).filter(
+        existing_stores = db.query(models.Store).filter(
             models.Store.family_id == user.family_id,
-            models.Store.name.ilike(clean_name),
-        ).first()
+        ).all()
+        normalized_name = clean_name.casefold()
+        exists = any(
+            " ".join((store.name or "").split()).casefold() == normalized_name
+            for store in existing_stores
+        )
         if not exists:
             db.add(models.Store(family_id=user.family_id, name=clean_name))
+            db.commit()
+    return RedirectResponse(url="/?tab=shopping", status_code=303)
+
+
+@app.post("/store/update/{store_id}")
+def update_store(store_id: int, request: Request, name: str = Form(...), db: Session = Depends(database.get_db)):
+    user = get_current_user(request, db)
+    if not user or not user.show_shopping:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
+    store = db.query(models.Store).filter(
+        models.Store.id == store_id,
+        models.Store.family_id == user.family_id,
+    ).first()
+    clean_name = " ".join((name or "").split())
+    if store and clean_name and len(clean_name) <= 80:
+        existing_stores = db.query(models.Store).filter(
+            models.Store.family_id == user.family_id,
+            models.Store.id != store_id,
+        ).all()
+        normalized_name = clean_name.casefold()
+        duplicate = any(
+            " ".join((candidate.name or "").split()).casefold() == normalized_name
+            for candidate in existing_stores
+        )
+        if not duplicate:
+            old_name = store.name
+            store.name = clean_name
+            db.query(models.ShoppingItem).filter(
+                models.ShoppingItem.family_id == user.family_id,
+                models.ShoppingItem.store_name == old_name,
+            ).update(
+                {models.ShoppingItem.store_name: clean_name},
+                synchronize_session=False,
+            )
             db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
@@ -2701,19 +2760,7 @@ def add_shopping(request: Request, name: str = Form(...), store_name: str = Form
     clean_name = " ".join((name or "").split())
     if clean_name and len(clean_name) <= 200 and math.isfinite(max_price) and 0 <= max_price <= 10000000:
         clean_store = _normalize_shopping_store(db, user.family_id, store_name)
-        # SQLite's built-in case-insensitive LIKE does not reliably fold
-        # Cyrillic characters. Normalize in Python so case and repeated
-        # whitespace cannot create duplicate family catalog entries.
-        catalog_names = db.query(models.ProductCatalog.name).filter(
-            models.ProductCatalog.family_id == user.family_id,
-        ).all()
-        normalized_name = clean_name.casefold()
-        exists = any(
-            " ".join((catalog_name or "").split()).casefold() == normalized_name
-            for (catalog_name,) in catalog_names
-        )
-        if not exists:
-            db.add(models.ProductCatalog(family_id=user.family_id, name=clean_name))
+        _ensure_product_catalog_entry(db, user.family_id, clean_name)
         db.add(models.ShoppingItem(
             family_id=user.family_id, name=clean_name, store_name=clean_store,
             weight=(weight or "").strip()[:100], max_price=max_price,
@@ -2734,6 +2781,7 @@ def update_shopping_item(item_id: int, request: Request, name: str = Form(...), 
     clean_name = " ".join((name or "").split())
     if item and clean_name and len(clean_name) <= 200 and math.isfinite(max_price) and 0 <= max_price <= 10000000 and math.isfinite(actual_price) and 0 <= actual_price <= 10000000:
         item.name = clean_name
+        _ensure_product_catalog_entry(db, user.family_id, clean_name)
         item.store_name = _normalize_shopping_store(db, user.family_id, store_name)
         if actual_price > 0:
             item.price_weight = (weight or "").strip()[:100]
