@@ -311,6 +311,13 @@
             statusNode.after(button);
         }
     }
+    async function isIdentityMismatch(response) {
+        if (response.status !== 409) return false;
+        try {
+            const payload = await response.clone().json();
+            return payload?.error === 'identity_mismatch';
+        } catch (_) { return false; }
+    }
     async function syncQueue() {
         if (syncRunning || !navigator.onLine) return;
         syncRunning = true;
@@ -330,6 +337,9 @@
                             expected_user_id: operation.user_id, expected_family_id: operation.family_id })
                     });
                     if (response.status === 401) throw new Error('Сеанс завершён. Финансовая операция сохранена на устройстве.');
+                    if (await isIdentityMismatch(response)) {
+                        throw new Error('Аккаунт изменился во время синхронизации. Финансовая операция сохранена в очереди; вернитесь в исходный аккаунт.');
+                    }
                     if (response.status === 400 || response.status === 409 || response.status === 403 || response.status === 422) {
                         operation.status = 'blocked';
                         operation.error_status = response.status;
@@ -352,6 +362,9 @@
                     })
                 });
                 if (response.status === 401) throw new Error('Сеанс завершён. Очередь сохранена на устройстве.');
+                if (await isIdentityMismatch(response)) {
+                    throw new Error('Аккаунт изменился во время синхронизации. Изменение задачи сохранено в очереди; вернитесь в исходный аккаунт.');
+                }
                 if (response.status === 409 || response.status === 404 || response.status === 403) {
                     operation.status = 'blocked';
                     operation.error_status = response.status;
