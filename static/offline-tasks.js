@@ -5,11 +5,16 @@
     if (!isOfflinePage && (!document.body?.dataset.userId || !document.body?.dataset.familyId)) return;
     const DB_NAME = 'family-center-offline-v1';
     const DB_VERSION = 1;
+    const LOCK_DB_NAME = 'family-center-offline-sync-lock-v1';
+    const LOCK_STORE = 'locks';
+    const SYNC_LOCK_NAME = 'family-center-offline-queue-sync';
+    const SYNC_LEASE_MS = 180000;
     const SNAPSHOTS = 'snapshots';
     const QUEUE = 'queue';
     const STATUS_ID = 'offline-sync-status';
     let identity = null;
     let dbPromise = null;
+    let lockDbPromise = null;
     let syncRunning = false;
 
     function openDb() {
@@ -22,7 +27,10 @@
                 if (!db.objectStoreNames.contains(SNAPSHOTS)) db.createObjectStore(SNAPSHOTS, { keyPath: 'key' });
                 if (!db.objectStoreNames.contains(QUEUE)) db.createObjectStore(QUEUE, { keyPath: 'action_id' });
             };
-            request.onsuccess = () => resolve(request.result);
+            request.onsuccess = () => {
+                request.result.onversionchange = () => { request.result.close(); dbPromise = null; };
+                resolve(request.result);
+            }
             request.onerror = () => reject(request.error || new Error('Не удалось открыть локальное хранилище'));
         });
         return dbPromise;
@@ -318,69 +326,162 @@
             return payload?.error === 'identity_mismatch';
         } catch (_) { return false; }
     }
+    function openLockDb() {
+        if (lockDbPromise) return lockDbPromise;
+        lockDbPromise = new Promise((resolve, reject) => {
+            if (!('indexedDB' in window)) return reject(new Error('Локальная блокировка синхронизации недоступна'));
+            const request = indexedDB.open(LOCK_DB_NAME, 1);
+            request.onupgradeneeded = () => {
+                const db = request.result;
+                if (!db.objectStoreNames.contains(LOCK_STORE)) db.createObjectStore(LOCK_STORE, { keyPath: 'key' });
+            };
+            request.onsuccess = () => {
+                request.result.onversionchange = () => { request.result.close(); lockDbPromise = null; };
+                resolve(request.result);
+            };
+            request.onerror = () => reject(request.error || new Error('Не удалось открыть блокировку синхронизации'));
+        });
+        return lockDbPromise;
+    }
+    async function acquireSyncLease(owner) {
+        const db = await openLockDb();
+        return new Promise((resolve, reject) => {
+            const transaction = db.transaction(LOCK_STORE, 'readwrite');
+            const store = transaction.objectStore(LOCK_STORE);
+            let acquired = false;
+            const request = store.get(SYNC_LOCK_NAME);
+            request.onsuccess = () => {
+                const current = request.result;
+                if (current && current.expires_at > Date.now() && current.owner !== owner) return;
+                store.put({ key: SYNC_LOCK_NAME, owner, expires_at: Date.now() + SYNC_LEASE_MS });
+                acquired = true;
+            };
+            transaction.oncomplete = () => resolve(acquired);
+            transaction.onerror = () => reject(transaction.error || new Error('Не удалось получить блокировку синхронизации'));
+            transaction.onabort = () => reject(transaction.error || new Error('Получение блокировки синхронизации отменено'));
+        });
+    }
+    async function renewSyncLease(owner) {
+        const db = await openLockDb();
+        return new Promise((resolve, reject) => {
+            const transaction = db.transaction(LOCK_STORE, 'readwrite');
+            const store = transaction.objectStore(LOCK_STORE);
+            let renewed = false;
+            const request = store.get(SYNC_LOCK_NAME);
+            request.onsuccess = () => {
+                const current = request.result;
+                if (!current || current.owner !== owner) return;
+                current.expires_at = Date.now() + SYNC_LEASE_MS;
+                store.put(current);
+                renewed = true;
+            };
+            transaction.oncomplete = () => resolve(renewed);
+            transaction.onerror = () => reject(transaction.error || new Error('Не удалось продлить блокировку синхронизации'));
+            transaction.onabort = () => reject(transaction.error || new Error('Продление блокировки синхронизации отменено'));
+        });
+    }
+    async function releaseSyncLease(owner) {
+        const db = await openLockDb();
+        return new Promise((resolve, reject) => {
+            const transaction = db.transaction(LOCK_STORE, 'readwrite');
+            const store = transaction.objectStore(LOCK_STORE);
+            const request = store.get(SYNC_LOCK_NAME);
+            request.onsuccess = () => {
+                if (request.result?.owner === owner) store.delete(SYNC_LOCK_NAME);
+            };
+            transaction.oncomplete = resolve;
+            transaction.onerror = () => reject(transaction.error || new Error('Не удалось освободить блокировку синхронизации'));
+            transaction.onabort = () => reject(transaction.error || new Error('Освобождение блокировки синхронизации отменено'));
+        });
+    }
+    async function withSyncLock(work) {
+        if (navigator.locks && typeof navigator.locks.request === 'function') {
+            let acquired = false;
+            await navigator.locks.request(SYNC_LOCK_NAME, { ifAvailable: true }, async lock => {
+                if (!lock) return;
+                acquired = true;
+                await work();
+            });
+            return acquired;
+        }
+        const owner = makeId();
+        if (!await acquireSyncLease(owner)) return false;
+        const heartbeat = window.setInterval(() => { renewSyncLease(owner).catch(() => {}); }, 60000);
+        try {
+            await work();
+        } finally {
+            window.clearInterval(heartbeat);
+            await releaseSyncLease(owner);
+        }
+        return true;
+    }
     async function syncQueue() {
         if (syncRunning || !navigator.onLine) return;
         syncRunning = true;
         try {
-            // Revalidate the active server session before sending queued work.
-            // Another account may have signed in from a different tab on this device.
-            await refreshSnapshot();
-            const operations = (await pendingOperations()).sort((left, right) =>
-                String(left.created_at || '').localeCompare(String(right.created_at || '')) ||
-                String(left.action_id || '').localeCompare(String(right.action_id || '')));
-            for (const operation of operations) {
-                if (!identity || operation.user_id !== identity.user_id || operation.family_id !== identity.family_id) continue;
-                if (operation.status === 'blocked') continue;
-                if (operation.kind === 'budget_transaction') {
-                    const response = await fetch('/api/offline/budget/transaction', {
+            const acquired = await withSyncLock(async () => {
+                // A shared origin-wide lock prevents two tabs/PWA windows from replaying
+                // the same IndexedDB queue at the same time.
+                // Revalidate the active server session before sending queued work.
+                await refreshSnapshot();
+                const operations = (await pendingOperations()).sort((left, right) =>
+                    String(left.created_at || '').localeCompare(String(right.created_at || '')) ||
+                    String(left.action_id || '').localeCompare(String(right.action_id || '')));
+                for (const operation of operations) {
+                    if (!identity || operation.user_id !== identity.user_id || operation.family_id !== identity.family_id) continue;
+                    if (operation.status === 'blocked') continue;
+                    if (operation.kind === 'budget_transaction') {
+                        const response = await fetch('/api/offline/budget/transaction', {
+                            method: 'POST', credentials: 'same-origin', cache: 'no-store',
+                            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                            body: JSON.stringify({ ...operation.payload, operation_key: operation.operation_key,
+                                expected_user_id: operation.user_id, expected_family_id: operation.family_id })
+                        });
+                        if (response.status === 401) throw new Error('Сеанс завершён. Финансовая операция сохранена на устройстве.');
+                        if (await isIdentityMismatch(response)) {
+                            throw new Error('Аккаунт изменился во время синхронизации. Финансовая операция сохранена в очереди; вернитесь в исходный аккаунт.');
+                        }
+                        if (response.status === 400 || response.status === 409 || response.status === 403 || response.status === 422) {
+                            operation.status = 'blocked';
+                            operation.error_status = response.status;
+                            await tx(QUEUE, 'readwrite', store => store.put(operation));
+                            continue;
+                        }
+                        if (!response.ok) throw new Error('Не удалось синхронизировать финансовую операцию.');
+                        await tx(QUEUE, 'readwrite', store => store.delete(operation.action_id));
+                        continue;
+                    }
+                    const response = await fetch('/api/offline/task-state', {
                         method: 'POST', credentials: 'same-origin', cache: 'no-store',
                         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                        body: JSON.stringify({ ...operation.payload, operation_key: operation.operation_key,
-                            expected_user_id: operation.user_id, expected_family_id: operation.family_id })
+                        body: JSON.stringify({
+                            action_id: operation.action_id,
+                            task_item_id: operation.task_item_id,
+                            is_done: operation.is_done,
+                            expected_user_id: operation.user_id,
+                            expected_family_id: operation.family_id
+                        })
                     });
-                    if (response.status === 401) throw new Error('Сеанс завершён. Финансовая операция сохранена на устройстве.');
+                    if (response.status === 401) throw new Error('Сеанс завершён. Очередь сохранена на устройстве.');
                     if (await isIdentityMismatch(response)) {
-                        throw new Error('Аккаунт изменился во время синхронизации. Финансовая операция сохранена в очереди; вернитесь в исходный аккаунт.');
+                        throw new Error('Аккаунт изменился во время синхронизации. Изменение задачи сохранено в очереди; вернитесь в исходный аккаунт.');
                     }
-                    if (response.status === 400 || response.status === 409 || response.status === 403 || response.status === 422) {
+                    if (response.status === 409 || response.status === 404 || response.status === 403) {
                         operation.status = 'blocked';
                         operation.error_status = response.status;
                         await tx(QUEUE, 'readwrite', store => store.put(operation));
                         continue;
                     }
-                    if (!response.ok) throw new Error('Не удалось синхронизировать финансовую операцию.');
+                    if (!response.ok) throw new Error('Синхронизация временно недоступна');
                     await tx(QUEUE, 'readwrite', store => store.delete(operation.action_id));
-                    continue;
                 }
-                const response = await fetch('/api/offline/task-state', {
-                    method: 'POST', credentials: 'same-origin', cache: 'no-store',
-                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                    body: JSON.stringify({
-                        action_id: operation.action_id,
-                        task_item_id: operation.task_item_id,
-                        is_done: operation.is_done,
-                        expected_user_id: operation.user_id,
-                        expected_family_id: operation.family_id
-                    })
-                });
-                if (response.status === 401) throw new Error('Сеанс завершён. Очередь сохранена на устройстве.');
-                if (await isIdentityMismatch(response)) {
-                    throw new Error('Аккаунт изменился во время синхронизации. Изменение задачи сохранено в очереди; вернитесь в исходный аккаунт.');
+                if (navigator.onLine) {
+                    await refreshSnapshot();
+                    try { renderBudgetSnapshot(await refreshBudgetSnapshot()); } catch (_) { /* Keep last saved budget. */ }
+                    await updateQueueStatus();
                 }
-                if (response.status === 409 || response.status === 404 || response.status === 403) {
-                    operation.status = 'blocked';
-                    operation.error_status = response.status;
-                    await tx(QUEUE, 'readwrite', store => store.put(operation));
-                    continue;
-                }
-                if (!response.ok) throw new Error('Синхронизация временно недоступна');
-                await tx(QUEUE, 'readwrite', store => store.delete(operation.action_id));
-            }
-            if (navigator.onLine) {
-                await refreshSnapshot();
-                try { renderBudgetSnapshot(await refreshBudgetSnapshot()); } catch (_) { /* Keep last saved budget. */ }
-                await updateQueueStatus();
-            }
+            });
+            if (!acquired) return;
         } catch (error) {
             setStatus(error.message || 'Нет связи. Изменения сохранены на устройстве.');
         } finally { syncRunning = false; }
