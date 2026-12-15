@@ -463,11 +463,19 @@ MONTHS_RU_NOM = {
 
 def safe_external_url(value: str) -> str:
     raw = str(value or "").strip()
-    if not raw or len(raw) > 2048:
+    if not raw or len(raw) > 2048 or any(ord(char) < 32 or char.isspace() for char in raw):
         return ""
     try:
         parsed = urlsplit(raw)
-        if parsed.scheme.lower() in ("http", "https") and parsed.netloc and parsed.hostname:
+        # Product links must be ordinary web URLs, never script/data URLs or
+        # credential-bearing URLs that could leak embedded secrets.
+        if (
+            parsed.scheme.lower() in ("http", "https")
+            and parsed.hostname
+            and not parsed.username
+            and not parsed.password
+        ):
+            _ = parsed.port
             return raw
     except ValueError:
         pass
@@ -2663,6 +2671,13 @@ def _normalize_shopping_store(db: Session, family_id: int, store_name: str) -> s
     return store.name if store else "Любой"
 
 
+def _shopping_identity(name: str, store_name: str = "Любой") -> tuple[str, str]:
+    """Normalize product/store keys consistently for basket deduplication."""
+    clean_name = " ".join((name or "").split()).casefold()
+    clean_store = " ".join((store_name or "Любой").split()).casefold() or "любой"
+    return clean_name, clean_store
+
+
 def _ensure_product_catalog_entry(db: Session, family_id: int, product_name: str) -> None:
     """Keep one normalized product name per family; Python casefold handles Cyrillic."""
     normalized_name = " ".join((product_name or "").split()).casefold()
@@ -2784,6 +2799,9 @@ def update_shopping_item(item_id: int, request: Request, name: str = Form(...), 
         _ensure_product_catalog_entry(db, user.family_id, clean_name)
         item.store_name = _normalize_shopping_store(db, user.family_id, store_name)
         if actual_price > 0:
+            # Editing a known paid price must update the reference price too;
+            # keep the previous reference untouched when the field is cleared.
+            item.last_price = actual_price
             item.price_weight = (weight or "").strip()[:100]
         elif not getattr(item, "price_weight", "") and (item.last_price or 0) > 0:
             item.price_weight = item.weight or "?"
@@ -2918,12 +2936,12 @@ def load_base_basket(request: Request, db: Session = Depends(database.get_db)):
         models.ShoppingItem.is_bought == False,
     ).all()
     active_keys = {
-        ((item.name or "").strip().casefold(), (item.store_name or "Любой").strip().casefold())
+        _shopping_identity(item.name, item.store_name)
         for item in active_items
     }
     added = 0
     for base in base_items:
-        key = ((base.name or "").strip().casefold(), (base.store_name or "Любой").strip().casefold())
+        key = _shopping_identity(base.name, base.store_name)
         if not key[0] or key in active_keys:
             continue
         db.add(models.ShoppingItem(
