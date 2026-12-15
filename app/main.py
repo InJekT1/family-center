@@ -2975,7 +2975,13 @@ def create_smart_task(
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
-    if user and user.show_tasks and title.strip() and mode in ("single", "list"):
+    clean_title = (title or "").strip()
+    if not user or not user.show_tasks:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
+    if not clean_title or mode not in ("single", "list"):
+        return RedirectResponse(url="/?tab=tasks&err=invalid_task", status_code=303)
+
+    try:
         family_user_ids = {
             str(uid) for (uid,) in db.query(models.User.id).filter(
                 models.User.family_id == user.family_id
@@ -2986,22 +2992,32 @@ def create_smart_task(
         if mode == "single":
             db.add(models.TaskItem(
                 list_id=None, family_id=user.family_id, owner_id=user.id,
-                title=title.strip(), time_slot=time_slot.strip(),
+                title=clean_title, time_slot=(time_slot or "").strip(),
                 is_shared=shared_flag, allowed_users=allowed_str
             ))
-            db.commit()
         else:
-            rems = [r for r in [rem1, rem2] if r and r.strip()]
-            tl = models.TaskList(
-                family_id=user.family_id, owner_id=user.id, title=title.strip(),
+            rems = [r.strip() for r in (rem1, rem2) if r and r.strip()]
+            task_list = models.TaskList(
+                family_id=user.family_id, owner_id=user.id, title=clean_title,
                 reminders_json=json.dumps(rems), is_shared=shared_flag, allowed_users=allowed_str
             )
-            db.add(tl)
-            db.commit()
-            db.refresh(tl)
-            for line in [l.strip() for l in tasks_text.splitlines() if l.strip()]:
-                db.add(models.TaskItem(list_id=tl.id, family_id=user.family_id, owner_id=user.id, title=line))
-            db.commit()
+            db.add(task_list)
+            db.flush()
+            # Create the list and its initial items in one transaction. A failure
+            # must not leave an empty/partial list behind.
+            for line in (tasks_text or "").splitlines():
+                clean_line = line.strip()
+                if clean_line:
+                    db.add(models.TaskItem(
+                        list_id=task_list.id, family_id=user.family_id,
+                        owner_id=user.id, title=clean_line,
+                        is_shared=shared_flag, allowed_users=allowed_str
+                    ))
+        db.commit()
+    except Exception:
+        db.rollback()
+        logger.exception("Could not save task or task list for user_id=%s", user.id)
+        return RedirectResponse(url="/?tab=tasks&err=task_save_failed", status_code=303)
     return RedirectResponse(url="/?tab=tasks", status_code=303)
 
 @app.post("/tasklist/edit/{list_id}")
