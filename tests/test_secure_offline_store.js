@@ -247,3 +247,31 @@ test('legacy cleanup is retried only after the committed migration batch is iden
     assert.equal(legacy.snapshots.length, 0);
     assert.equal((await store.get('snapshots', '41:9')).tasks[0].title, 'Retry me');
 });
+
+
+test('profile deletion is scoped and leaves another family profile untouched', async () => {
+    const adapter = memoryAdapter();
+    const first = createSecureOfflineStore({ adapter, crypto, identity: { user_id: 41, family_id: 9 } });
+    const second = createSecureOfflineStore({ adapter, crypto, identity: { user_id: 52, family_id: 12 } });
+    await first.createProfile('482915', fast);
+    await second.createProfile('739184', fast);
+    await first.put('snapshots', '41:9', { key: '41:9', user_id: 41, family_id: 9, tasks: [{ title: 'First profile' }] });
+    await second.put('snapshots', '52:12', { key: '52:12', user_id: 52, family_id: 12, tasks: [{ title: 'Second profile' }] });
+    await first.deleteProfile();
+    assert.equal(adapter.meta.has('41:9'), false);
+    assert.equal(adapter.meta.has('52:12'), true);
+    assert.equal(adapter.stores.snapshots.size, 1);
+    assert.equal((await second.get('snapshots', '52:12')).tasks[0].title, 'Second profile');
+});
+
+test('profile deletion does not remove encrypted data when legacy cleanup fails', async () => {
+    const adapter = memoryAdapter();
+    const store = createSecureOfflineStore({ adapter, crypto, identity });
+    await store.createProfile('482915', fast);
+    await store.put('snapshots', '41:9', { key: '41:9', user_id: 41, family_id: 9, tasks: [] });
+    adapter.removeLegacyProfile = async () => { throw new Error('legacy database is blocked'); };
+    await assert.rejects(() => store.deleteProfile(), /legacy database is blocked/);
+    assert.equal(adapter.meta.has('41:9'), true);
+    assert.equal(adapter.stores.snapshots.size, 1);
+    assert.equal(store.isUnlocked(), true);
+});
