@@ -29,6 +29,7 @@
             }
         } catch (_) { /* Storage persistence is an optional browser capability. */ }
     }
+    requestPersistentStorage();
 
     async function secureStore() {
         if (!identity && window.localStorage) {
@@ -181,7 +182,7 @@
             throw new Error('Аккаунт изменился во время обновления. Повторите загрузку страницы.');
         }
         await tx(SNAPSHOTS, 'readwrite', store => {
-            // Recheck inside the transaction callback, after openDb() has resolved.
+            // Recheck the account identity immediately before staging encrypted storage writes.
             if (expectedIdentity && (!identity ||
                 Number(identity.user_id) !== Number(expectedIdentity.user_id) ||
                 Number(identity.family_id) !== Number(expectedIdentity.family_id))) {
