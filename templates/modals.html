@@ -579,9 +579,18 @@
         <form action="/mealplan/set" method="post">
             <input type="hidden" name="day_index" id="mc-day">
             <input type="hidden" name="meal_type" id="mc-meal">
-            <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">Выберите из Книги рецептов:</div>
-            <select name="recipe_id" id="mc-rec-select">
-                <option value="0">— Свой вариант текстом ниже —</option>
+            <label for="mc-recipe-search" style="display:block;font-size:12px;color:var(--muted);margin-bottom:5px;">Найдите блюдо в книге рецептов:</label>
+            <input type="search" id="mc-recipe-search" placeholder="Поиск по названию или категории..." autocomplete="off" oninput="filterMealRecipes()">
+            <div id="mc-recipe-list" role="listbox" aria-label="Блюда из книги рецептов" style="display:grid;gap:5px;max-height:230px;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--border);border-radius:12px;padding:6px;margin-bottom:10px;">
+                {% for cat, r_list in recipes_by_cat.items() %}{% for r in r_list %}
+                <button type="button" role="option" aria-selected="false" data-recipe-option data-recipe-id="{{ r.id }}" data-recipe-search="{{ (r.title ~ ' ' ~ cat) | lower }}" onclick='selectMealRecipe({{ r.id }}, {{ r.title | tojson }})' class="secondary" style="width:100%;height:auto;min-height:40px;padding:9px 11px;justify-content:flex-start;text-align:left;">
+                    <span style="display:grid;gap:2px;"><b>{{ r.title }}</b><small style="color:var(--muted);font-weight:500;">{{ cat }}</small></span>
+                </button>
+                {% endfor %}{% endfor %}
+                <div id="mc-recipe-empty" style="display:none;padding:10px;text-align:center;color:var(--muted);font-size:12px;">Ничего не найдено. Попробуйте изменить запрос.</div>
+            </div>
+            <select name="recipe_id" id="mc-rec-select" hidden>
+                <option value="0">Свой вариант</option>
                 {% for cat, r_list in recipes_by_cat.items() %}{% for r in r_list %}
                 <option value="{{ r.id }}">{{ r.title }} ({{ cat }})</option>
                 {% endfor %}{% endfor %}
