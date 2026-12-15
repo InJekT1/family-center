@@ -1109,6 +1109,9 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("item.kind !== 'shopping_operation'", client)
         self.assertIn("shopping: snapshot.shopping !== undefined ? snapshot.shopping", client)
         self.assertIn("store.put(operation)", client)
+        self.assertIn("async function nextQueueTimestamp(userId, familyId)", client)
+        self.assertIn("latest + 1", client)
+        self.assertIn("created_at: await nextQueueTimestamp(snap.user_id, snap.family_id)", client)
 
 if __name__ == "__main__":
     unittest.main()
