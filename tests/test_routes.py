@@ -8133,20 +8133,23 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(response.status_code, 303)
 
         with self.TestSessionLocal() as db:
-            self.assertEqual(
-                db.query(models.ShoppingItem).filter(
-                    models.ShoppingItem.family_id == self.family_a_id,
-                    models.ShoppingItem.name.ilike("%овсяное%"),
-                ).count(),
-                2,
-            )
-            self.assertEqual(
-                db.query(models.ProductCatalog).filter(
-                    models.ProductCatalog.family_id == self.family_a_id,
-                    models.ProductCatalog.name.ilike("%овсяное%"),
-                ).count(),
-                1,
-            )
+            family_items = db.query(models.ShoppingItem).filter(
+                models.ShoppingItem.family_id == self.family_a_id,
+            ).all()
+            matching_items = [
+                item for item in family_items
+                if "овсяное" in " ".join((item.name or "").split()).casefold()
+            ]
+            self.assertEqual(len(matching_items), 2)
+
+            family_catalog = db.query(models.ProductCatalog).filter(
+                models.ProductCatalog.family_id == self.family_a_id,
+            ).all()
+            matching_catalog = [
+                item for item in family_catalog
+                if "овсяное" in " ".join((item.name or "").split()).casefold()
+            ]
+            self.assertEqual(len(matching_catalog), 1)
             db.add(models.ProductCatalog(
                 family_id=self.family_b_id,
                 name="Овсяное молоко",
