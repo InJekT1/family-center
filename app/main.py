@@ -2356,6 +2356,10 @@ async def distribute_custom(request: Request, db: Session = Depends(database.get
         raw_amount = (form.get(f"amt_{bank.id}", "") or "").strip()
         if not raw_amount:
             continue
+        # A visible personal bank is not a destination for another member's
+        # personal budget. Visibility grants access to view, not ownership.
+        if b_mode == "personal" and bank.owner_id != user.id:
+            return RedirectResponse(url=f"/?tab=budget&b_mode={b_mode}&err=bank_scope_mismatch", status_code=303)
         try:
             amount_value = float(raw_amount)
         except (TypeError, ValueError):
@@ -2545,7 +2549,7 @@ def edit_piggy(
         return RedirectResponse(url="/", status_code=303)
     _lock_family_budget(db, user.family_id)
     bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bank_id, models.PiggyBank.family_id == user.family_id).first()
-    if bank and can_user_see(bank, user.id) and name.strip() and math.isfinite(target_amount) and target_amount >= 0 and months_to_goal > 0:
+    if bank and bank.owner_id == user.id and can_user_see(bank, user.id) and name.strip() and math.isfinite(target_amount) and target_amount >= 0 and months_to_goal > 0:
         bank.name = name.strip()
         bank.sub_tag = sub_tag.strip()
         bank.target_amount = target_amount
@@ -2560,7 +2564,7 @@ def delete_piggy(bank_id: int, request: Request, db: Session = Depends(database.
         return RedirectResponse(url="/", status_code=303)
     _lock_family_budget(db, user.family_id)
     bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bank_id, models.PiggyBank.family_id == user.family_id).first()
-    if bank and can_user_see(bank, user.id):
+    if bank and bank.owner_id == user.id and can_user_see(bank, user.id):
         if not math.isfinite(bank.current_amount) or bank.current_amount > 0.005:
             return RedirectResponse(
                 url="/?tab=budget&piggy_error=nonzero_balance",
