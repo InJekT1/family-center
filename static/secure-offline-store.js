@@ -83,9 +83,18 @@
             return result || [];
         }
         async function writeOne(storeName, value) {
+            return writeMany(storeName, [value]);
+        }
+        async function writeMany(storeName, values) {
             const db = await secureDb();
             const tx = db.transaction(storeName, 'readwrite');
-            tx.objectStore(storeName).put(value);
+            for (const value of values) tx.objectStore(storeName).put(value);
+            await transactionDone(tx);
+        }
+        async function deleteMany(storeName, keys) {
+            const db = await secureDb();
+            const tx = db.transaction(storeName, 'readwrite');
+            for (const key of keys) tx.objectStore(storeName).delete(key);
             await transactionDone(tx);
         }
         return Object.freeze({
@@ -94,6 +103,31 @@
             get: (storeName, key) => readOne(storeName, key),
             getAll: storeName => readAll(storeName),
             put: (storeName, value) => writeOne(storeName, value),
+            putMany: (storeName, values) => writeMany(storeName, values),
+            deleteMany: (storeName, keys) => deleteMany(storeName, keys),
+            deleteMeta: async key => {
+                const db = await secureDb();
+                const tx = db.transaction(META, 'readwrite');
+                tx.objectStore(META).delete(key);
+                await transactionDone(tx);
+            },
+            deleteProfileData: async identity => {
+                const db = await secureDb();
+                const tx = db.transaction([META, 'snapshots', 'queue'], 'readwrite');
+                tx.objectStore(META).delete(profileKey(identity));
+                for (const storeName of STORES) {
+                    const store = tx.objectStore(storeName);
+                    const request = store.openCursor();
+                    request.onsuccess = () => {
+                        const cursor = request.result;
+                        if (!cursor) return;
+                        const row = cursor.value;
+                        if (Number(row.user_id) === identity.user_id && Number(row.family_id) === identity.family_id) cursor.delete();
+                        cursor.continue();
+                    };
+                }
+                await transactionDone(tx);
+            },
             delete: async (storeName, key) => {
                 const db = await secureDb();
                 const tx = db.transaction(storeName, 'readwrite');
@@ -237,6 +271,28 @@
                 await adapter.put(storeName, row);
                 return true;
             },
+            async putMany(storeName, records) {
+                requireUnlocked(); assertStore(storeName);
+                const rows = [];
+                for (const item of records) {
+                    if (item.key === undefined || item.key === null || String(item.key) === '') throw new Error('A record key is required.');
+                    rows.push(await encryptRow(storeName, item.key, item.value));
+                }
+                await adapter.putMany(storeName, rows);
+                return true;
+            },
+            async deleteMany(storeName, recordKeys) {
+                requireUnlocked(); assertStore(storeName);
+                await adapter.deleteMany(storeName, recordKeys.map(String));
+            },
+            async deleteProfile() {
+                requireUnlocked();
+                if (typeof adapter.deleteProfileData !== 'function') throw new Error('Profile deletion is unavailable.');
+                await adapter.deleteProfileData(identity);
+                unlockedKey = null;
+                vaultMetadata = null;
+                return { deleted: true };
+            },
             async delete(storeName, recordKey) {
                 requireUnlocked(); assertStore(storeName);
                 await adapter.delete(storeName, String(recordKey));
@@ -255,6 +311,15 @@
                     typeof adapter.commitMigration !== 'function' ||
                     typeof adapter.removeLegacyProfile !== 'function') {
                     throw new Error('The storage adapter does not support safe legacy migration.');
+                }
+                const currentMeta = await adapter.getMeta(key);
+                if (currentMeta?.migrationState === 'complete') {
+                    // A previous migration committed successfully. Never overwrite newer
+                    // encrypted records with a stale plaintext copy left by failed cleanup.
+                    return {
+                        migrated: false, legacyCleanupPending: true,
+                        counts: currentMeta.counts || { snapshots: 0, queue: 0 }
+                    };
                 }
                 const legacy = await adapter.readLegacyProfile(identity);
                 const encryptedSnapshots = [];
