@@ -40,7 +40,7 @@ class InterfaceAssetTests(unittest.TestCase):
         script_url = "/static/offline-tasks.js?v=24"
         self.assertIn(f'src="{script_url}"', offline_html)
         self.assertIn(f"'{script_url}'", service_worker)
-        self.assertIn("family-center-shell-v42", service_worker)
+        self.assertIn("family-center-shell-v43", service_worker)
         # Shared cookies can change in another tab while this page remains bound
         # to its original rendered identity. Never persist a mismatched snapshot.
         self.assertIn("const expectedIdentity = identity ? { ...identity } : null;", offline_bundle)
@@ -336,7 +336,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("store.delete(operation.action_id)", client)
         self.assertIn("await repository.deleteProfile()", client)
         self.assertIn("await secureStore()", client)
-        self.assertIn("family-center-shell-v42", worker)
+        self.assertIn("family-center-shell-v43", worker)
         self.assertIn("family-center-ui.js?v=7", worker)
         self.assertIn("/static/offline-tasks.js?v=24", worker)
         self.assertIn("if (!navigator.onLine)", client)
@@ -367,7 +367,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("/static/family-center-ui.css", response.text)
         self.assertIn("/static/family-center-ui.js?v=7", response.text)
-        self.assertIn("/static/family-center-ui.css?v=9", response.text)
+        self.assertIn("/static/family-center-ui.css?v=10", response.text)
         from pathlib import Path
         index_html = (Path(__file__).resolve().parents[1] / "templates" / "index.html").read_text(encoding="utf-8")
         container_end = index_html.index('    </div>\n\n    {% if user %}\n    <!-- Навигация вынесена из .container')
@@ -739,10 +739,10 @@ class InterfaceAssetTests(unittest.TestCase):
         viewport = index.split('name="viewport"', 1)[1].split(">", 1)[0]
         self.assertNotIn("user-scalable=no", viewport)
         self.assertNotIn("maximum-scale=1.0", viewport)
-        self.assertIn("family-center-ui.css?v=9", index)
+        self.assertIn("family-center-ui.css?v=10", index)
         self.assertIn("family-center-ui.js?v=7", index)
-        self.assertIn("family-center-ui.css?v=9", service_worker)
-        self.assertIn("family-center-shell-v42", service_worker)
+        self.assertIn("family-center-ui.css?v=10", service_worker)
+        self.assertIn("family-center-shell-v43", service_worker)
         self.assertNotIn("z-index: 140 !important", css)
         self.assertIn("z-index: 110 !important", css)
 
@@ -869,12 +869,24 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("@media (max-width: 360px)", css)
         self.assertIn("prefers-reduced-motion: reduce", css)
         self.assertIn('body[data-theme="tg_dark"]', css)
-        self.assertIn("family-center-ui.css?v=9", index)
-        self.assertIn("family-center-ui.css?v=9", worker)
-        self.assertIn("family-center-shell-v42", worker)
+        self.assertIn("family-center-ui.css?v=10", index)
+        self.assertIn("family-center-ui.css?v=10", worker)
+        self.assertIn("family-center-shell-v43", worker)
 
 
 
+    def test_task_notification_and_section_controls_are_compact_and_accessible(self):
+        root = Path(__file__).resolve().parents[1]
+        tasks = (root / "templates" / "tab_tasks.html").read_text(encoding="utf-8")
+        css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        self.assertIn('class="card fc-push-setup"', tasks)
+        self.assertIn('class="fc-push-setup-copy"', tasks)
+        self.assertIn('aria-hidden="true">🔔', tasks)
+        self.assertIn("Задачи и списки", tasks)
+        self.assertIn(".fc-push-setup", css)
+        self.assertIn("#tasks .row:has(> .task-batch-cb) { min-height: 48px; }", css)
+        self.assertIn("#shopping .shop-check-row { min-height: 48px; }", css)
+        self.assertIn("family-center-ui.css?v=10", (root / "templates" / "index.html").read_text(encoding="utf-8"))
     def test_each_section_has_a_distinct_concise_heading_label(self):
         root = Path(__file__).resolve().parents[1]
         ui = (root / "static" / "family-center-ui.js").read_text(encoding="utf-8")
@@ -897,7 +909,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('showTab(\'profile\', null)', index)
         self.assertIn('showTab(\'settings\', null)', index)
         self.assertIn(".fc-more-group-label", css)
-        self.assertIn("family-center-ui.css?v=9", index)
+        self.assertIn("family-center-ui.css?v=10", index)
 
     def test_profile_and_app_settings_are_separated(self):
         from pathlib import Path
