@@ -13,8 +13,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from starlette.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
-from app import database, models, push_service
+from app import database, models, push_service, realtime
 from app.main import app, make_session_cookie
 import app.main as main_module
 
@@ -84,6 +85,38 @@ class RouteAuthorizationTests(unittest.TestCase):
 
         self.client.cookies.clear()
         self.client.cookies.set("user_id", make_session_cookie(self.user_a_id))
+
+    def test_websocket_rejects_cross_origin_and_foreign_family_sessions(self):
+        path = f"/ws/{self.family_a_id}/{self.user_a_id}"
+        with self.assertRaises(WebSocketDisconnect):
+            with self.client.websocket_connect(
+                path, headers={"origin": "https://attacker.example"}
+            ):
+                pass
+
+        with self.client.websocket_connect(
+            path, headers={"origin": "http://testserver"}
+        ):
+            self.assertIn(self.family_a_id, realtime.manager.active_connections)
+        self.assertNotIn(self.family_a_id, realtime.manager.active_connections)
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_foreign_id))
+        with self.assertRaises(WebSocketDisconnect):
+            with self.client.websocket_connect(
+                f"/ws/{self.family_a_id}/{self.user_foreign_id}",
+                headers={"origin": "http://testserver"},
+            ):
+                pass
+
+    def test_websocket_origin_validator_rejects_missing_malformed_and_mismatched_origins(self):
+        validator = main_module._is_same_origin_websocket
+        self.assertTrue(validator("https://family.example", "family.example"))
+        self.assertTrue(validator("http://localhost:8000/", "localhost:8000"))
+        self.assertFalse(validator(None, "family.example"))
+        self.assertFalse(validator("null", "family.example"))
+        self.assertFalse(validator("https://attacker.example", "family.example"))
+        self.assertFalse(validator("https://family.example/path", "family.example"))
+        self.assertFalse(validator("javascript://family.example", "family.example"))
 
     def test_unknown_tab_url_falls_back_to_a_visible_home_section(self):
         response = self.client.get("/?tab=main")
