@@ -2079,9 +2079,19 @@ def join_family(request: Request, invite_code: str = Form(...), db: Session = De
         target_fam = db.query(models.Family).filter(models.Family.invite_code == invite_code.strip().upper()).first()
         if not target_fam:
             return RedirectResponse(url=f"/?tab=settings&err={quote('Семья с таким кодом не найдена.')}", status_code=303)
-        user.family_id = target_fam.id
-        user.is_admin = False
-        db.commit()
+        # Re-entering the current family must not silently revoke its administrator.
+        if target_fam.id != user.family_id:
+            user.family_id = target_fam.id
+            user.is_admin = False
+            # Role and module grants belong to the previous family, not to the user.
+            user.role = "close_circle"
+            for flag in (
+                "show_budget", "show_shopping", "show_tasks", "show_auto",
+                "show_english", "show_chat", "show_health", "show_recipes",
+                "show_bdays", "show_storage", "show_statuses",
+            ):
+                setattr(user, flag, True)
+            db.commit()
     return RedirectResponse(url=f"/?tab=settings&ok_msg={quote('Вы успешно присоединились к семье!')}", status_code=303)
 @app.post("/category/add")
 def add_category(request: Request, t_type: str = Form(...), name: str = Form(...), db: Session = Depends(database.get_db)):
