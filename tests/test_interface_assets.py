@@ -634,7 +634,7 @@ class InterfaceAssetTests(unittest.TestCase):
         path = re.sub(r"\{\{.*?\}\}", "{param}", path)
         return re.sub(r"\{[^}]+\}", "{param}", path)
 
-        def test_mobile_viewport_allows_zoom_and_navigation_has_single_layer_priority(self):
+    def test_mobile_viewport_allows_zoom_and_navigation_has_single_layer_priority(self):
         from pathlib import Path
 
         root = Path(__file__).resolve().parents[1]
