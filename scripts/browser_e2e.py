@@ -501,12 +501,12 @@ def run_mobile(browser, base_url: str) -> None:
     offline_page.wait_for_timeout(250)
     offline_page.evaluate("() => window.__releaseTestSyncLock()")
     parallel_offline_page.evaluate("() => window.dispatchEvent(new Event('online'))")
-    offline_page.wait_for_function("""() => {
+    parallel_offline_page.wait_for_function("""() => {
         const status = document.getElementById('offline-sync-status')?.textContent || '';
         return status.includes('синхронизированы') || status.includes('Сеанс завершён') ||
             status.includes('Не удалось') || status.includes('Синхронизация временно недоступна');
     }""", timeout=8000)
-    status_text = offline_page.locator("#offline-sync-status").inner_text()
+    status_text = parallel_offline_page.locator("#offline-sync-status").inner_text()
     queue_state = offline_page.evaluate("""async () => {
         const db = await new Promise((resolve, reject) => {
             const request = indexedDB.open('family-center-offline-v1', 1);
