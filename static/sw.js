@@ -1,7 +1,7 @@
-const CACHE_VERSION = 'family-center-shell-v42';
+const CACHE_VERSION = 'family-center-shell-v43';
 const REQUIRED_OFFLINE_ASSETS = [
     '/static/family-center-inline.css?v=4',
-    '/static/family-center-ui.css?v=9',
+    '/static/family-center-ui.css?v=10',
     '/static/offline.html',
     '/static/local-security.js?v=1',
     '/static/secure-offline-store.js?v=5',
@@ -11,7 +11,7 @@ const REQUIRED_OFFLINE_ASSETS = [
 ];
 const SHELL_ASSETS = [
     '/static/family-center-inline.css?v=4',
-    '/static/family-center-ui.css?v=9',
+    '/static/family-center-ui.css?v=10',
     '/static/family-center-ui.js?v=7',
     '/static/manifest.json',
     '/static/icon-192.png',
