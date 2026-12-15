@@ -137,6 +137,10 @@
         let lastError = '';
         while (true) {
             const pin = await askForPin(setup, lastError);
+            if (document.hidden) {
+                activeStore.lock();
+                throw new Error('Вернитесь в приложение, чтобы разблокировать локальные данные.');
+            }
             try {
                 if (setup) {
                     await activeStore.createProfile(pin);
