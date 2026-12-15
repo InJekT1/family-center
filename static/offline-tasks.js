@@ -496,11 +496,21 @@
                     if (!identity || operation.user_id !== identity.user_id || operation.family_id !== identity.family_id) continue;
                     if (operation.status === 'blocked') continue;
                     if (operation.kind === 'budget_transaction') {
+                        // Older queued entries predate period pinning. Recover their original
+                        // period from the preserved budget snapshot; never guess the new period.
+                        const savedBudget = await currentBudgetSnapshot();
+                        const expectedPeriodLabel = operation.period_label || savedBudget?.period_label || '';
+                        if (!expectedPeriodLabel) {
+                            operation.status = 'blocked';
+                            operation.error_code = 'missing_original_budget_period';
+                            await tx(QUEUE, 'readwrite', store => store.put(operation));
+                            continue;
+                        }
                         const response = await fetch('/api/offline/budget/transaction', {
                             method: 'POST', credentials: 'same-origin', cache: 'no-store',
                             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
                             body: JSON.stringify({ ...operation.payload, operation_key: operation.operation_key,
-                                expected_period_label: operation.period_label,
+                                expected_period_label: expectedPeriodLabel,
                                 expected_user_id: operation.user_id, expected_family_id: operation.family_id })
                         });
                         if (response.status === 401) throw new Error('Сеанс завершён. Финансовая операция сохранена на устройстве.');
