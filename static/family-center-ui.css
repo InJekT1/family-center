@@ -843,3 +843,38 @@ body:not([data-theme="tg_dark"]):not([data-theme="graphite"]) { color-scheme: li
   #health .card > details > summary,
   #auto .card > details > summary { min-height: 44px; }
 }
+
+
+/* Final accessibility and narrow-screen guardrails. */
+:where(button, a, input, select, textarea, summary):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--primary) 72%, transparent);
+  outline-offset: 3px;
+}
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled {
+  cursor: not-allowed;
+  opacity: .58;
+}
+@media (max-width: 360px) {
+  .container { padding-inline: 10px; }
+  .card { min-width: 0; }
+  .row { min-width: 0; }
+  .row > * { min-width: 0; }
+  .fc-more-action { overflow-wrap: anywhere; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+}
+@media (forced-colors: active) {
+  :focus-visible { outline: 2px solid Highlight !important; }
+  .card, .fc-more-action, .fc-advanced-field { border: 1px solid CanvasText; }
+  button { border: 1px solid ButtonText; }
+}
