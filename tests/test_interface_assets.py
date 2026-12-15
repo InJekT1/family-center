@@ -20,10 +20,10 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("if (!isOfflinePage && (!document.body?.dataset.userId || !document.body?.dataset.familyId)) return;", offline_bundle)
         offline_html = (root / "static" / "offline.html").read_text(encoding="utf-8")
         service_worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
-        script_url = "/static/offline-tasks.js?v=17"
+        script_url = "/static/offline-tasks.js?v=18"
         self.assertIn(f'src="{script_url}"', offline_html)
         self.assertIn(f"'{script_url}'", service_worker)
-        self.assertIn("family-center-shell-v23", service_worker)
+        self.assertIn("family-center-shell-v24", service_worker)
         # Shared cookies can change in another tab while this page remains bound
         # to its original rendered identity. Never persist a mismatched snapshot.
         self.assertIn("const expectedIdentity = identity ? { ...identity } : null;", offline_bundle)
@@ -253,7 +253,7 @@ class InterfaceAssetTests(unittest.TestCase):
         worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
         client = (root / "static" / "offline-tasks.js").read_text(encoding="utf-8")
         offline = (root / "static" / "offline.html").read_text(encoding="utf-8")
-        self.assertIn("/static/offline-tasks.js?v=17", index)
+        self.assertIn("/static/offline-tasks.js?v=18", index)
         self.assertIn("/static/offline.html", worker)
         self.assertIn("cache.match('/static/offline.html')", worker)
         self.assertIn("if (url.pathname === '/static/offline.html')", worker)
@@ -276,6 +276,9 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("status === 'blocked'", client)
         self.assertIn("async function isIdentityMismatch(response)", client)
         self.assertIn("async function withSyncLock(work)", client)
+        self.assertIn("function scheduleSyncRetry()", client)
+        self.assertIn("retryNotBefore", client)
+        self.assertIn("Math.min(300000, 5000 * (2 ** Math.min(retryAttempt, 6)))", client)
         self.assertIn("navigator.locks.request(SYNC_LOCK_NAME, { ifAvailable: true }", client)
         self.assertIn("family-center-offline-sync-lock-v1", client)
         self.assertIn("async function acquireSyncLease(owner)", client)
@@ -310,8 +313,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("allPending.filter(item => item.user_id === identity.user_id && item.family_id === identity.family_id)", client)
         self.assertIn("queue.delete(operation.action_id)", client)
         self.assertIn("snapshots.delete(snapshotKey(departingIdentity.user_id, departingIdentity.family_id))", client)
-        self.assertIn("family-center-shell-v23", worker)
-        self.assertIn("/static/offline-tasks.js?v=17", worker)
+        self.assertIn("family-center-shell-v24", worker)
+        self.assertIn("/static/offline-tasks.js?v=18", worker)
         self.assertIn("if (!navigator.onLine)", client)
         self.assertIn("window.confirm(", client)
         self.assertIn("pendingOperations()", client)
@@ -713,7 +716,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertNotIn("maximum-scale=1.0", viewport)
         self.assertIn("family-center-ui.css?v=6", index)
         self.assertIn("family-center-ui.css?v=6", service_worker)
-        self.assertIn("family-center-shell-v23", service_worker)
+        self.assertIn("family-center-shell-v24", service_worker)
         self.assertNotIn("z-index: 140 !important", css)
         self.assertIn("z-index: 110 !important", css)
 
@@ -758,7 +761,7 @@ class InterfaceAssetTests(unittest.TestCase):
 
         self.assertIn("await cache.addAll(REQUIRED_OFFLINE_ASSETS)", worker)
         self.assertIn("'/static/offline.html'", worker)
-        self.assertIn("'/static/offline-tasks.js?v=17'", worker)
+        self.assertIn("'/static/offline-tasks.js?v=18'", worker)
         self.assertIn("navigator.storage", offline_script)
         self.assertIn("storage.persist()", offline_script)
         self.assertIn("Promise.resolve(storage.persist()).catch(() => false)", offline_script)
