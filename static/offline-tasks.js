@@ -356,9 +356,9 @@
         const operation = {
             action_id: makeId(), kind: 'shopping_operation',
             operation_key: makeId(), user_id: snap.user_id, family_id: snap.family_id,
-            payload: { type, ...fields }, created_at: await nextQueueTimestamp(snap.user_id, snap.family_id), status: 'pending'
+            payload: { type, ...fields }, created_at: '', status: 'pending'
         };
-        await tx(QUEUE, 'readwrite', store => store.put(operation));
+        await persistShoppingOperation(operation);
         const items = snap.shopping.items || [];
         if (type === 'add') {
             items.push({
@@ -738,18 +738,42 @@
     async function pendingOperations() {
         return tx(QUEUE, 'readonly', store => store.getAll());
     }
-    async function nextQueueTimestamp(userId, familyId) {
-        // Date.now() has millisecond precision. Several rapid offline actions can otherwise
-        // receive the same timestamp and be replayed in random action_id order. Advance past
-        // every queued operation for this account so dependent shopping changes keep FIFO order.
-        const queued = await pendingOperations();
-        let latest = 0;
-        for (const entry of queued) {
-            if (Number(entry.user_id) !== Number(userId) || Number(entry.family_id) !== Number(familyId)) continue;
-            const parsed = Date.parse(entry.created_at || '');
-            if (Number.isFinite(parsed)) latest = Math.max(latest, parsed);
+    async function persistShoppingOperation(operation) {
+        // Serialize read-latest + encrypted queue write across every tab/window on this origin.
+        // Reuse the same lock as replay so an enqueue cannot race a sync pass.
+        const persist = async () => {
+            const queued = await pendingOperations();
+            let latest = 0;
+            for (const entry of queued) {
+                if (Number(entry.user_id) !== Number(operation.user_id) ||
+                    Number(entry.family_id) !== Number(operation.family_id)) continue;
+                const parsed = Date.parse(entry.created_at || '');
+                if (Number.isFinite(parsed)) latest = Math.max(latest, parsed);
+            }
+            operation.created_at = new Date(Math.max(Date.now(), latest + 1)).toISOString();
+            await tx(QUEUE, 'readwrite', store => store.put(operation));
+        };
+        if (navigator.locks && typeof navigator.locks.request === 'function') {
+            await navigator.locks.request(SYNC_LOCK_NAME, persist);
+            return operation;
         }
-        return new Date(Math.max(Date.now(), latest + 1)).toISOString();
+        // Older browsers use the existing IndexedDB lease. Wait briefly rather than
+        // falling back to an uncoordinated timestamp that could collide across tabs.
+        const owner = makeId();
+        let acquired = false;
+        for (let attempt = 0; attempt < 200 && !acquired; attempt += 1) {
+            acquired = await acquireSyncLease(owner);
+            if (!acquired) await new Promise(resolve => window.setTimeout(resolve, 50));
+        }
+        if (!acquired) throw new Error('Не удалось согласовать очередь с другой вкладкой. Повторите действие.');
+        const heartbeat = window.setInterval(() => { renewSyncLease(owner).catch(() => {}); }, 60000);
+        try {
+            await persist();
+            return operation;
+        } finally {
+            window.clearInterval(heartbeat);
+            await releaseSyncLease(owner);
+        }
     }
     async function updateQueueStatus() {
         const allOperations = await pendingOperations();
