@@ -3391,7 +3391,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         from datetime import datetime
 
         class FailedPush:
-            def send_push_to_users(self, user_ids, title, body, url, db):
+            def send_push_to_users(self, user_ids, title, body, url, db, **kwargs):
                 return set()
 
         original_push = main_module.push_service
@@ -3422,7 +3422,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         class SuccessfulPush:
             def __init__(self):
                 self.calls = 0
-            def send_push_to_users(self, user_ids, title, body, url, db):
+            def send_push_to_users(self, user_ids, title, body, url, db, **kwargs):
                 self.calls += 1
                 return set(user_ids)
 
@@ -3453,7 +3453,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         from datetime import datetime
 
         class SuccessfulPush:
-            def send_push_to_users(self, user_ids, title, body, url, db):
+            def send_push_to_users(self, user_ids, title, body, url, db, **kwargs):
                 return set(user_ids)
 
         original_push = main_module.push_service
@@ -3478,7 +3478,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             def __init__(self):
                 self.targets = []
 
-            def send_push_to_users(self, user_ids, title, body, url, db):
+            def send_push_to_users(self, user_ids, title, body, url, db, **kwargs):
                 self.targets.append((list(user_ids), title, body, url))
 
         with self.TestSessionLocal() as db:
@@ -3743,7 +3743,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             def __init__(self):
                 self.calls = []
 
-            def send_push_to_users(self, user_ids, title, body, url, db):
+            def send_push_to_users(self, user_ids, title, body, url, db, **kwargs):
                 self.calls.append(list(user_ids))
 
         with self.TestSessionLocal() as db:
@@ -3784,7 +3784,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             def __init__(self):
                 self.calls = []
 
-            def send_push_to_users(self, user_ids, title, body, url, db):
+            def send_push_to_users(self, user_ids, title, body, url, db, **kwargs):
                 self.calls.append(list(user_ids))
 
         with self.TestSessionLocal() as db:
@@ -6683,6 +6683,67 @@ class RouteAuthorizationTests(unittest.TestCase):
             "endpoint": "https://attacker.example/collect",
         })
         self.assertEqual(response.status_code, 400)
+
+
+
+    def test_notification_category_preferences_are_saved_per_user(self):
+        response = self.client.post("/profile/notifications", data={
+            "push_enabled": "on", "notify_tasks": "on", "notify_health": "on",
+        }, follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            pref_a = db.query(models.UserNotificationPreference).filter_by(user_id=self.user_a_id).one()
+            self.assertTrue(pref_a.tasks_enabled)
+            self.assertTrue(pref_a.health_enabled)
+            self.assertFalse(pref_a.birthdays_enabled)
+            self.assertFalse(pref_a.chat_enabled)
+            pref_b = models.UserNotificationPreference(user_id=self.user_b_id)
+            db.add(pref_b)
+            db.commit()
+            self.assertTrue(pref_b.tasks_enabled)
+            self.assertTrue(pref_b.health_enabled)
+            self.assertTrue(pref_b.birthdays_enabled)
+            self.assertTrue(pref_b.chat_enabled)
+
+    def test_scheduled_push_category_is_persisted_and_disabled_items_are_skipped(self):
+        now_dt = main_module.realtime.now_msk()
+        with self.TestSessionLocal() as db:
+            db.add(models.UserNotificationPreference(user_id=self.user_a_id, tasks_enabled=False))
+            delivery = models.ScheduledPushDelivery(
+                event_key="disabled_tasks_category", user_id=self.user_a_id,
+                title="Tasks", body="Disabled category", url="/?tab=tasks",
+                category="tasks", status="pending",
+                next_attempt_at=now_dt - timedelta(minutes=1),
+            )
+            db.add(delivery)
+            db.commit()
+            delivery_id = delivery.id
+            with patch.object(main_module.push_service, "send_push_to_users") as send:
+                main_module._dispatch_scheduled_pushes(db, limit=1)
+            saved = db.query(models.ScheduledPushDelivery).filter_by(id=delivery_id).one()
+            self.assertEqual(saved.status, "skipped")
+            send.assert_not_called()
+
+    def test_scheduled_push_is_deferred_until_quiet_hours_end(self):
+        now_dt = main_module.realtime.now_msk()
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.mute_until = now_dt + timedelta(hours=2)
+            delivery = models.ScheduledPushDelivery(
+                event_key="quiet_hours_defer", user_id=self.user_a_id,
+                title="Reminder", body="After quiet hours", url="/",
+                category="health", status="pending",
+                next_attempt_at=now_dt - timedelta(minutes=1),
+            )
+            db.add(delivery)
+            db.commit()
+            delivery_id = delivery.id
+            with patch.object(main_module.push_service, "send_push_to_users") as send:
+                main_module._dispatch_scheduled_pushes(db, limit=1)
+            saved = db.query(models.ScheduledPushDelivery).filter_by(id=delivery_id).one()
+            self.assertEqual(saved.status, "pending")
+            self.assertGreaterEqual(saved.next_attempt_at, user.mute_until)
+            send.assert_not_called()
 
 
     def test_scheduled_push_enqueue_is_idempotent_per_recipient(self):
