@@ -20,9 +20,10 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("if (!isOfflinePage && (!document.body?.dataset.userId || !document.body?.dataset.familyId)) return;", offline_bundle)
         offline_html = (root / "static" / "offline.html").read_text(encoding="utf-8")
         service_worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
-        script_url = "/static/offline-tasks.js?v=9"
+        script_url = "/static/offline-tasks.js?v=10"
         self.assertIn(f'src="{script_url}"', offline_html)
         self.assertIn(f"'{script_url}'", service_worker)
+        self.assertIn("family-center-shell-v13", service_worker)
     @classmethod
     def setUpClass(cls):
         cls.client = TestClient(app)
