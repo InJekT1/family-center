@@ -74,11 +74,13 @@ def login(page, base_url: str) -> None:
 
 
 def reveal_offline_data(page) -> None:
-    """Pass each distinct local-data gate without ambiguous text-based selectors."""
-    for selector in ("#offline-reveal-button", "#offline-access-confirm"):
-        button = page.locator(selector)
-        if button.count() and button.is_visible():
-            button.click()
+    """Pass the device disclosure and then the explicit local-data access gate."""
+    page.locator("#offline-reveal-button").wait_for(state="visible", timeout=5000)
+    page.locator("#offline-reveal-button").click()
+    access_button = page.locator("#offline-access-confirm")
+    access_button.wait_for(state="visible", timeout=5000)
+    access_button.click()
+    page.locator("#offline-task-list").wait_for(state="visible", timeout=5000)
 
 
 def assert_active_section(page, section_id: str) -> None:
