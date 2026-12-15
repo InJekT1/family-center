@@ -129,7 +129,7 @@
             const steps = Array.from(document.querySelectorAll('#rr-steps .fc-recipe-step'));
             const done = steps.filter(step => step.getAttribute('aria-pressed') === 'true').length;
             const progress = document.getElementById('rr-progress');
-            if (progress) progress.textContent = done + ' из ' + steps.length + ' шагов;
+            if (progress) progress.textContent = done + ' из ' + steps.length + ' шагов';
         }
 
         function resetRecipeSteps() {
