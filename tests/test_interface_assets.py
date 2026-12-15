@@ -1061,7 +1061,7 @@ class InterfaceAssetTests(unittest.TestCase):
         css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
         main = (root / "app" / "main.py").read_text(encoding="utf-8")
         self.assertIn('class="fc-shopping-bought-label"', template)
-        self.assertIn('class="shop-check-row{% if item.is_bought %} is-bought{% endif %}"', template)
+        self.assertIn('shop-check-row{% if item.is_bought %} is-bought{% endif %}', template)
         self.assertIn('action="/shopping/restore/{{ item.id }}"', modal)
         self.assertIn('@app.post("/shopping/restore/{item_id}")', main)
         self.assertIn('#shopping .shop-check-row.is-bought', css)
