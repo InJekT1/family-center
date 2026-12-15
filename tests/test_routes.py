@@ -7892,7 +7892,8 @@ class FrontendContractTests(unittest.TestCase):
             item = db.query(models.ShoppingItem).filter_by(id=item_id).one()
             self.assertFalse(item.is_bought)
             self.assertIsNone(item.bought_at)
-            self.assertEqual(item.actual_price, 80)
+            self.assertEqual(item.actual_price, 0)
+            self.assertEqual(item.last_price, 0)
 
     def test_shopping_bulk_delete_removes_selected_pending_items_but_not_foreign_or_base(self):
         with self.TestSessionLocal() as db:
