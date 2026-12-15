@@ -5,9 +5,45 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives import serialization
 from pywebpush import webpush, WebPushException
 from sqlalchemy.orm import Session
+from urllib.parse import urlsplit
 from . import models, realtime
 
 KEYS_PATH = "/data/vapid_keys_v2.json" if os.path.exists("/data") else "./vapid_keys_v2.json"
+
+TRUSTED_PUSH_HOSTS = {
+    "fcm.googleapis.com",
+    "push.services.mozilla.com",
+    "updates.push.services.mozilla.com",
+    "web.push.apple.com",
+}
+TRUSTED_PUSH_SUFFIXES = (
+    ".push.services.mozilla.com",
+    ".push.apple.com",
+    ".notify.windows.com",
+)
+
+
+def is_trusted_push_endpoint(value: str) -> bool:
+    """Accept only HTTPS endpoints hosted by supported browser push providers."""
+    if not isinstance(value, str) or not value or len(value) > 2048:
+        return False
+    try:
+        parsed = urlsplit(value)
+        host = (parsed.hostname or "").lower().rstrip(".")
+        return (
+            parsed.scheme.lower() == "https"
+            and bool(host)
+            and parsed.username is None
+            and parsed.password is None
+            and parsed.port in (None, 443)
+            and (
+                host in TRUSTED_PUSH_HOSTS
+                or any(host.endswith(suffix) for suffix in TRUSTED_PUSH_SUFFIXES)
+            )
+        )
+    except ValueError:
+        return False
+
 
 def get_vapid_keys() -> dict:
     if os.path.exists(KEYS_PATH):
@@ -35,6 +71,16 @@ def _deliver_to_subscriptions(subs: list, title: str, body: str, url: str, db: S
     """Deliver to subscriptions and return user IDs with at least one successful endpoint."""
     delivered_user_ids = set()
     if not subs:
+        return delivered_user_ids
+    # Clean up legacy rows created before endpoint allowlisting was introduced.
+    trusted_subscriptions = []
+    for sub in trusted_subscriptions:
+        if is_trusted_push_endpoint(sub.endpoint):
+            trusted_subscriptions.append(sub)
+        else:
+            db.delete(sub)
+    if not trusted_subscriptions:
+        db.commit()
         return delivered_user_ids
     keys = get_vapid_keys()
     now_dt = realtime.now_msk()
