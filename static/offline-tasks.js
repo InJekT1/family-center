@@ -216,7 +216,18 @@
             headers: { 'Accept': 'application/json' }
         });
         if (response.status === 401) throw new Error('Сеанс завершён. Список покупок не обновлён.');
-        if (response.status === 403) return null;
+        if (response.status === 403) {
+            // A revoked module permission must not leave an old shopping snapshot visible offline.
+            const saved = await tx(SNAPSHOTS, 'readonly', store => store.get(expectedKey));
+            if (saved && identity &&
+                Number(identity.user_id) === Number(expectedIdentity.user_id) &&
+                Number(identity.family_id) === Number(expectedIdentity.family_id)) {
+                saved.shopping = null;
+                delete saved.shopping_saved_at;
+                await tx(SNAPSHOTS, 'readwrite', store => store.put(saved));
+            }
+            return null;
+        }
         if (!response.ok) throw new Error('Не удалось обновить сохранённый список покупок.');
         const shopping = await response.json();
         if (Number(shopping.user_id) !== Number(expectedIdentity.user_id) ||
