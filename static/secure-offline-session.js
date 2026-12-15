@@ -198,10 +198,12 @@
                 close(pin);
             });
             ui.dialog.addEventListener('keydown', event => {
-                if (/^\\d$/.test(event.key) && event.target === activeInput) {
+                if (/^\d$/.test(event.key) && event.target === activeInput) {
+                    event.preventDefault();
                     if (activeInput.value.length < 12) activeInput.value += event.key;
                     ui.fields.find(field => field.input === activeInput)?.update();
                 } else if (event.key === 'Backspace' && event.target === activeInput) {
+                    event.preventDefault();
                     activeInput.value = activeInput.value.slice(0, -1);
                     ui.fields.find(field => field.input === activeInput)?.update();
                 }
