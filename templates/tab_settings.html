@@ -1,6 +1,6 @@
 <div id="settings" class="section {% if active_tab == 'settings' %}active{% endif %}">
 <section class="fc-page-intro"><div class="fc-page-kicker">ПРИЛОЖЕНИЕ</div><h1 class="fc-page-title">Настройки</h1><p class="fc-page-subtitle">Внешний вид, уведомления и поведение приложения.</p></section>
-<div class="card"><h3>Внешний вид</h3><form action="/settings/preferences" method="post">            <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">Тема приложения и чата:</div>
+<div class="card fc-settings-card"><h3>Внешний вид</h3><form action="/settings/preferences" method="post">            <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">Тема приложения и чата:</div>
             <select name="theme">
                 <option value="light" {% if user.theme == 'light' %}selected{% endif %}>☀️ Классический светлый</option>
                 <option value="tg_dark" {% if user.theme == 'tg_dark' %}selected{% endif %}>🌙 Telegram Ночь (Тёмная)</option>
@@ -134,7 +134,7 @@
     });
 })();
 </script><button type="submit">Сохранить настройки</button></form></div>
-        <!-- Единый раздел «Архивы» -->
+        <!-- Архивы данных -->
         <details style="border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px;">
             <summary style="cursor: pointer; font-weight: 700; font-size: 14px; color: var(--primary);">
                 📂 Архивы (Бюджет, Покупки, Задачи, Здоровье) ▾
@@ -155,7 +155,7 @@
             </div>
         </details>
         <div class="card">
-        <h3>🔔 Уведомления и режим тишины</h3>
+        <h3>Уведомления</h3>
         <form action="/profile/notifications" method="post">
             <label class="switch-row">
                 <span>Включить Push-уведомления</span>
