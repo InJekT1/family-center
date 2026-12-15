@@ -522,7 +522,7 @@
                 <div style="font-weight: 600;">{{ item.name }}</div>
                 <div style="font-size: 11px; color: var(--muted);">{{ item.store_name }} • Куплено: {{ item.bought_at.strftime('%d.%m %H:%M') if item.bought_at else '' }}</div>
             </div>
-            <form action="/shopping/toggle/{{ item.id }}" method="post" style="margin: 0;">
+            <form action="/shopping/restore/{{ item.id }}" method="post" style="margin: 0;">
                 <button type="submit" class="secondary small" style="height: 30px; font-size: 11px;">Вернуть ↩</button>
             </form>
         </div>
