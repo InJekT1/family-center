@@ -510,6 +510,7 @@ def run_desktop(browser, base_url: str) -> None:
         };
     })();""")
     queue_page.goto(base_url, wait_until="domcontentloaded")
+    queue_page.bring_to_front()
     queue_page.locator("#today.section").wait_for(state="visible", timeout=10000)
     foreign_identity = {"user_id": 999999, "family_id": 888888}
     secure_profile_write(queue_page, foreign_identity, "queue", [
@@ -545,6 +546,7 @@ def run_desktop(browser, base_url: str) -> None:
         f"Foreign queued operations were sent under the active account: {foreign_queue!r}"
     )
     queue_page.close()
+    page.bring_to_front()
 
     page.reload(wait_until="domcontentloaded")
     unlock_local_vault(page)
