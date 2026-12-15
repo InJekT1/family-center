@@ -2160,8 +2160,13 @@ async def add_transaction(
 ):
     user = get_current_user(request, db)
     if user:
-        if t_type not in ("income", "expense") or not category.strip() or not math.isfinite(amount) or amount <= 0:
-            return RedirectResponse(url="/?tab=budget", status_code=303)
+        category = category.strip()
+        comment = comment.strip()
+        if (
+            t_type not in ("income", "expense") or not category or len(category) > 120
+            or len(comment) > 500 or not math.isfinite(amount) or amount <= 0
+        ):
+            return RedirectResponse(url="/?tab=budget&err=invalid_transaction", status_code=303)
         pers_flag = (is_personal == "on")
         if not pers_flag:
             _lock_family_budget(db, user.family_id)
