@@ -14,6 +14,8 @@
   try { state=JSON.parse(localStorage.getItem(key)||'{}')||{}; } catch(e) { state={}; }
   let active=0, quiz=[], qIndex=0, score=0, wrong=[];
   const el=id=>document.getElementById(id);
+  // Do not initialize vocabulary controls when the course panel is not rendered.
+  if (!el('vocab-session')) return;
   function save(){try{localStorage.setItem(key,JSON.stringify(state));}catch(e){}}
   function speak(value){
     if(!('speechSynthesis' in window)){alert('На устройстве нет встроенного синтеза речи. Используй русскую подсказку.');return;}
