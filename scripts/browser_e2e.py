@@ -108,7 +108,7 @@ def unlock_local_vault(page, skip_setup_pin: bool = False) -> None:
         assert inputs.nth(0).get_attribute("pattern") == "[0-9]{4,12}", "PIN input must accept only 4–12 digits"
         assert inputs.nth(0).get_attribute("maxlength") == "12", "PIN input must be capped at 12 digits"
         enter_pin_on_keypad(dialog, LOCAL_PIN)
-        if inputs.count() > 1:
+        if dialog.get_by_role("button", name="Повтор", exact=True).count():
             enter_pin_on_keypad(dialog, LOCAL_PIN, confirmation=True)
         dialog.locator('button[type="submit"]').click()
         dialog.wait_for(state="detached", timeout=15000)
