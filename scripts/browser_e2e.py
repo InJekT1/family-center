@@ -1042,7 +1042,8 @@ def run_optional_pin_e2e(browser, base_url: str) -> None:
     """Verify the optional no-PIN path, settings toggle, and device auto-unlock."""
     context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     page = context.new_page()
-    page.on("pageerror", lambda error: (_ for _ in ()).throw(AssertionError(str(error))))
+    page_errors: list[str] = []
+    page.on("pageerror", lambda error: page_errors.append(str(error)))
     login(page, base_url, skip_setup_pin=True)
     initial = page.evaluate("""async () => {
         const session = window.FamilyCenterSecureSession;
@@ -1100,6 +1101,7 @@ def run_optional_pin_e2e(browser, base_url: str) -> None:
     assert page.evaluate("() => window.FamilyCenterSecureSession.isUnlocked()"), (
         "No-PIN mode must automatically unlock again on the same device"
     )
+    assert not page_errors, "Optional PIN browser errors: " + " | ".join(page_errors)
     context.close()
     print("PASS optional PIN: skip setup, enable, disable, and device auto-unlock")
 
