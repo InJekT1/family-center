@@ -7898,10 +7898,10 @@ class RouteAuthorizationTests(unittest.TestCase):
 
     def test_duplicate_store_names_are_not_created(self):
         first = self.client.post(
-            "/store/add", data={"name": "  Market  "}, follow_redirects=False,
+            "/store/add", data={"name": "  Магазин   Север  "}, follow_redirects=False,
         )
         second = self.client.post(
-            "/store/add", data={"name": "market"}, follow_redirects=False,
+            "/store/add", data={"name": "магазин север"}, follow_redirects=False,
         )
         self.assertEqual(first.status_code, 303)
         self.assertEqual(second.status_code, 303)
@@ -7910,6 +7910,46 @@ class RouteAuthorizationTests(unittest.TestCase):
                 db.query(models.Store).filter_by(family_id=self.family_a_id).count(),
                 1,
             )
+
+    def test_store_rename_updates_family_items_and_rejects_foreign_or_duplicate(self):
+        with self.TestSessionLocal() as db:
+            store = models.Store(family_id=self.family_a_id, name="Old Shop")
+            foreign = models.Store(family_id=self.family_b_id, name="Foreign Shop")
+            duplicate = models.Store(family_id=self.family_a_id, name="Existing Shop")
+            db.add_all([store, foreign, duplicate])
+            db.flush()
+            store_id, foreign_id, duplicate_id = store.id, foreign.id, duplicate.id
+            db.add_all([
+                models.ShoppingItem(family_id=self.family_a_id, name="Milk", store_name="Old Shop"),
+                models.ShoppingItem(family_id=self.family_a_id, name="Bread", store_name="Old Shop", is_base_basket=True),
+                models.ShoppingItem(family_id=self.family_b_id, name="Other", store_name="Old Shop"),
+            ])
+            db.commit()
+
+        renamed = self.client.post(
+            f"/store/update/{store_id}", data={"name": "  New   Shop  "},
+            follow_redirects=False,
+        )
+        self.assertEqual(renamed.status_code, 303)
+        self.client.post(
+            f"/store/update/{foreign_id}", data={"name": "Hijacked"},
+            follow_redirects=False,
+        )
+        self.client.post(
+            f"/store/update/{duplicate_id}", data={"name": "new shop"},
+            follow_redirects=False,
+        )
+        with self.TestSessionLocal() as db:
+            store = db.query(models.Store).filter_by(id=store_id).one()
+            self.assertEqual(store.name, "New Shop")
+            duplicate = db.query(models.Store).filter_by(id=duplicate_id).one()
+            self.assertEqual(duplicate.name, "Existing Shop")
+            foreign = db.query(models.Store).filter_by(id=foreign_id).one()
+            self.assertEqual(foreign.name, "Foreign Shop")
+            own_items = db.query(models.ShoppingItem).filter_by(family_id=self.family_a_id).all()
+            self.assertEqual({item.store_name for item in own_items}, {"New Shop"})
+            foreign_item = db.query(models.ShoppingItem).filter_by(family_id=self.family_b_id).one()
+            self.assertEqual(foreign_item.store_name, "Old Shop")
 
 
     def test_receipt_close_archives_only_selected_bought_items_from_own_family(self):
@@ -8155,12 +8195,14 @@ class RouteAuthorizationTests(unittest.TestCase):
                 name="Овсяное молоко",
             ))
             db.commit()
-            self.assertEqual(
-                db.query(models.ProductCatalog).filter(
-                    models.ProductCatalog.name.ilike("%овсяное%"),
-                ).count(),
-                2,
-            )
+            all_catalog = db.query(models.ProductCatalog).all()
+            normalized_catalog = [
+                " ".join((item.name or "").split()).casefold()
+                for item in all_catalog
+                if "овсяное" in " ".join((item.name or "").split()).casefold()
+            ]
+            self.assertEqual(len(normalized_catalog), 2)
+            self.assertEqual(len(set(normalized_catalog)), 2)
 
 
     def test_purchase_saves_last_price_and_restore_keeps_price_history(self):
