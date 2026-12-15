@@ -150,7 +150,12 @@ def run_desktop(browser, base_url: str) -> None:
                                 return description + ': ' + String(error) + ' | ' + attribute.value.slice(0, 320);
                             }
                         }).filter(Boolean)
-                ).slice(0, 40)
+                ).slice(0, 40),
+                windowErrors: window.__browserWindowErrors || [],
+                resources: performance.getEntriesByType('resource')
+                    .filter(entry => /\.js(?:\?|$)/.test(entry.name))
+                    .map(entry => ({name: entry.name, duration: Math.round(entry.duration), transferSize: entry.transferSize}))
+                    .slice(-30)
             })""")
         except Exception as diagnostic_error:
             details = "diagnostic failed: " + str(diagnostic_error)
