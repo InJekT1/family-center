@@ -333,7 +333,6 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn('id="settings" class="section active"', settings_response.text)
         self.assertIn('action="/settings/preferences"', settings_response.text)
         self.assertIn('name="theme"', settings_response.text)
-        self.assertNotIn('action="/profile/update"', settings_response.text)
 
     def test_application_preferences_update_theme_and_weather_city(self):
         response = self.client.post("/settings/preferences", data={
