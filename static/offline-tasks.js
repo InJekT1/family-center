@@ -208,7 +208,7 @@
         await saveSnapshot(snapshot, expectedIdentity);
         return snapshot;
     }
-    async function refreshShoppingSnapshot(lockHeld = false) {
+    async function refreshShoppingSnapshot(lockHeld = false, allowPending = false) {
         const refresh = async () => {
         const expectedIdentity = identity ? { ...identity } : null;
         if (!expectedIdentity) throw new Error('Не удалось определить аккаунт для сохранения покупок.');
@@ -248,7 +248,7 @@
         if (!saved) throw new Error('Сначала сохраните офлайн-данные приложения.');
         // Initial page refreshes can run before queue replay. Never replace optimistic
         // local shopping state while any operation for this account is still pending.
-        if (queuedShopping) return saved.shopping || shopping;
+        if (queuedShopping && !allowPending) return saved.shopping || shopping;
         saved.shopping = shopping;
         saved.shopping_saved_at = new Date().toISOString();
         await tx(SNAPSHOTS, 'readwrite', store => {
@@ -433,8 +433,8 @@
         return operation;
         });
     }
-    async function restorePendingShoppingSnapshot() {
-        return withQueueMutationLock(async () => {
+    async function restorePendingShoppingSnapshot(lockHeld = false) {
+        const restore = async () => {
             const snap = await currentSnapshot();
             if (!snap?.shopping) return snap;
             const operations = (await pendingOperations())
@@ -547,7 +547,8 @@
                 await saveSnapshot(snap, { user_id: snap.user_id, family_id: snap.family_id });
             }
             return snap;
-        });
+        };
+        return lockHeld ? restore() : withQueueMutationLock(restore);
     }
 
     async function settleShoppingOperation(operation, result) {
@@ -965,15 +966,17 @@
                 retryShopping.addEventListener('click', async () => {
                     retryShopping.disabled = true;
                     try {
-                        // Explicit user approval rebases the mutation onto the exact server state.
-                        operation.payload.base_state = operation.server_state;
-                        operation.operation_key = makeId();
-                        operation.action_id = makeId();
-                        operation.status = 'pending';
-                        delete operation.error_code;
-                        delete operation.error_status;
-                        delete operation.server_state;
-                        await tx(QUEUE, 'readwrite', store => store.put(operation));
+                        // Rebase the same unapplied operation; retain its IndexedDB key and idempotency key.
+                        await withQueueMutationLock(async () => {
+                            const current = await tx(QUEUE, 'readonly', store => store.get(operation.action_id));
+                            if (!current || current.status !== 'blocked') return;
+                            current.payload.base_state = current.server_state;
+                            current.status = 'pending';
+                            delete current.error_code;
+                            delete current.error_status;
+                            delete current.server_state;
+                            await tx(QUEUE, 'readwrite', store => store.put(current));
+                        });
                         await updateQueueStatus();
                         if (navigator.onLine) syncQueue();
                     } catch (error) {
@@ -987,15 +990,12 @@
                 discardShopping.addEventListener('click', async () => {
                     discardShopping.disabled = true;
                     try {
-                        await tx(QUEUE, 'readwrite', store => store.delete(operation.action_id));
-                        const remainingShopping = (await pendingOperations()).some(entry =>
-                            entry.kind === 'shopping_operation' &&
-                            Number(entry.user_id) === Number(identity?.user_id) &&
-                            Number(entry.family_id) === Number(identity?.family_id));
-                        if (!remainingShopping) {
-                            const fresh = await refreshShoppingSnapshot();
-                            if (isOfflinePage) renderShoppingSnapshot(fresh);
-                        }
+                        await withQueueMutationLock(async () => {
+                            await tx(QUEUE, 'readwrite', store => store.delete(operation.action_id));
+                            const fresh = await refreshShoppingSnapshot(true, true);
+                            const restored = await restorePendingShoppingSnapshot(true);
+                            if (isOfflinePage) renderShoppingSnapshot(restored?.shopping || fresh);
+                        });
                         await updateQueueStatus();
                         if (navigator.onLine) syncQueue();
                     } catch (error) {
@@ -1011,15 +1011,12 @@
                 discardRejected.addEventListener('click', async () => {
                     discardRejected.disabled = true;
                     try {
-                        await tx(QUEUE, 'readwrite', store => store.delete(operation.action_id));
-                        const remainingShopping = (await pendingOperations()).some(entry =>
-                            entry.kind === 'shopping_operation' &&
-                            Number(entry.user_id) === Number(identity?.user_id) &&
-                            Number(entry.family_id) === Number(identity?.family_id));
-                        if (!remainingShopping) {
-                            const fresh = await refreshShoppingSnapshot();
-                            if (isOfflinePage) renderShoppingSnapshot(fresh);
-                        }
+                        await withQueueMutationLock(async () => {
+                            await tx(QUEUE, 'readwrite', store => store.delete(operation.action_id));
+                            const fresh = await refreshShoppingSnapshot(true, true);
+                            const restored = await restorePendingShoppingSnapshot(true);
+                            if (isOfflinePage) renderShoppingSnapshot(restored?.shopping || fresh);
+                        });
                         await updateQueueStatus();
                         if (navigator.onLine) syncQueue();
                     } catch (error) {
