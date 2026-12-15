@@ -12,6 +12,8 @@
     let idleTimer = null;
     let initialized = false;
     let sessionGeneration = 0;
+    let unlockAttempt = null;
+    let activePinDialog = null;
 
     function assertCurrentSession(store, identity, generation) {
         if (generation !== sessionGeneration || store !== activeStore ||
@@ -105,12 +107,14 @@
     function askForPin(setup, errorText = '') {
         return new Promise((resolve, reject) => {
             const ui = makeDialog(setup, errorText);
+            activePinDialog = ui;
             let settled = false;
             const close = value => {
                 if (settled) return;
                 settled = true;
                 try { ui.dialog.close(); } catch (_) {}
                 ui.dialog.remove();
+                if (activePinDialog === ui) activePinDialog = null;
                 if (value) resolve(value);
                 else reject(new Error('Разблокировка локальных данных отменена.'));
             };
@@ -138,7 +142,7 @@
         });
     }
 
-    async function promptUnlock() {
+    async function performPromptUnlock() {
         if (!activeStore) throw new Error('Защищённое хранилище не инициализировано.');
         const store = activeStore;
         const identity = { ...activeIdentity };
@@ -194,6 +198,20 @@
         }
     }
 
+    function promptUnlock() {
+        if (!activeStore) return Promise.reject(new Error('Защищённое хранилище не инициализировано.'));
+        if (activeStore.isUnlocked()) return Promise.resolve(true);
+        if (unlockAttempt && unlockAttempt.generation === sessionGeneration) {
+            return unlockAttempt.promise;
+        }
+        const generation = sessionGeneration;
+        const promise = performPromptUnlock().finally(() => {
+            if (unlockAttempt?.promise === promise) unlockAttempt = null;
+        });
+        unlockAttempt = { generation, promise };
+        return promise;
+    }
+
     function clearIdleTimer() {
         if (idleTimer !== null) {
             clearTimeout(idleTimer);
@@ -226,6 +244,9 @@
 
     function lock(reason = 'manual', broadcast = true) {
         sessionGeneration += 1;
+        if (activePinDialog) {
+            try { activePinDialog.cancel.click(); } catch (_) {}
+        }
         clearIdleTimer();
         if (activeStore) activeStore.lock();
         if (broadcast) announce('lock');
