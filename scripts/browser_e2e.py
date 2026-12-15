@@ -513,7 +513,8 @@ def run_mobile(browser, base_url: str) -> None:
     offline_page.on("pageerror", lambda error: offline_page_errors.append(str(error)))
     offline_page.add_init_script("""
         Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
-        Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+        window.__testHidden = false;
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => window.__testHidden });
     """)
     own_identity = {"user_id": 1, "family_id": 1}
     secure_profile_write(page, own_identity, "snapshots", [
@@ -560,6 +561,11 @@ def run_mobile(browser, base_url: str) -> None:
     parallel_offline_page.get_by_text("E2E offline task", exact=True).wait_for(state="visible", timeout=5000)
     offline_page.get_by_text("E2E offline task", exact=True).wait_for(state="visible", timeout=5000)
     assert offline_page.get_by_text("E2E foreign account task", exact=True).count() == 0, "Offline page leaked another account snapshot"
+    offline_page.evaluate("() => { window.__testHidden = true; document.dispatchEvent(new Event('visibilitychange')); }")
+    offline_page.wait_for_function("() => document.getElementById('offline-private-content').hidden === true")
+    assert offline_page.locator("#offline-task-list").is_hidden(), "Private offline content remained visible after lock"
+    offline_page.evaluate("() => { window.__testHidden = false; }")
+    reveal_offline_data(offline_page)
     offline_checkbox = offline_page.locator("#offline-task-list input[type=checkbox]")
     offline_checkbox.check()
     offline_page.wait_for_function("""async () => {
