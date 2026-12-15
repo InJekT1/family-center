@@ -1110,9 +1110,9 @@ def run_optional_pin_e2e(browser, base_url: str) -> None:
     dialog.locator('button[type="submit"]').click()
     page.wait_for_function("""async () => {
         const store = await window.FamilyCenterSecureSession.getStore();
-        return await store.pinRequired();
+        return await store.pinRequired() &&
+            document.getElementById('offline-security-toggle-pin')?.textContent.trim() === 'Отключить PIN';
     }""", timeout=10000)
-    assert toggle.inner_text() == "Отключить PIN"
 
     change = page.locator("#offline-security-change-pin")
     change.wait_for(state="visible", timeout=5000)
@@ -1155,15 +1155,19 @@ def run_optional_pin_e2e(browser, base_url: str) -> None:
     page.wait_for_timeout(150)
     assert page.locator("dialog[open]").count() == 0, "Cancelling PIN must suppress automatic re-prompts"
     toggle.click()
-    dialog = page.locator("dialog[open]").first
-    dialog.wait_for(state="visible", timeout=5000)
-    enter_pin_on_keypad(dialog, "5678")
-    dialog.locator('button[type="submit"]').click()
+    # The first dialog restores the locked session; the second confirms the
+    # sensitive action of removing the PIN. Both must accept the rotated PIN.
+    for _ in range(2):
+        dialog = page.locator("dialog[open]").first
+        dialog.wait_for(state="visible", timeout=5000)
+        enter_pin_on_keypad(dialog, "5678")
+        dialog.locator('button[type="submit"]').click()
+        dialog.wait_for(state="detached", timeout=5000)
     page.wait_for_function("""async () => {
         const store = await window.FamilyCenterSecureSession.getStore();
-        return !(await store.pinRequired());
+        return !(await store.pinRequired()) &&
+            document.getElementById('offline-security-toggle-pin')?.textContent.trim() === 'Включить PIN';
     }""", timeout=10000)
-    assert toggle.inner_text() == "Включить PIN"
 
     page.evaluate("() => window.FamilyCenterSecureSession.lock('test')")
     unlock_local_vault(page)
