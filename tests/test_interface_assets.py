@@ -37,7 +37,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("assertCurrentSession(store, identity, generation)", session_script)
         self.assertIn("activePinDialog.cancel.click()", session_script)
         service_worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
-        script_url = "/static/offline-tasks.js?v=24"
+        script_url = "/static/offline-tasks.js?v=25"
         self.assertIn(f'src="{script_url}"', offline_html)
         self.assertIn(f"'{script_url}'", service_worker)
         self.assertIn("family-center-shell-v55", service_worker)
@@ -338,7 +338,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("await secureStore()", client)
         self.assertIn("family-center-shell-v55", worker)
         self.assertIn("family-center-ui.js?v=9", worker)
-        self.assertIn("/static/offline-tasks.js?v=24", worker)
+        self.assertIn("/static/offline-tasks.js?v=25", worker)
         self.assertIn("if (!navigator.onLine)", client)
         self.assertIn("window.confirm(", client)
         self.assertIn("pendingOperations()", client)
@@ -787,7 +787,7 @@ class InterfaceAssetTests(unittest.TestCase):
 
         self.assertIn("await cache.addAll(REQUIRED_OFFLINE_ASSETS)", worker)
         self.assertIn("'/static/offline.html'", worker)
-        self.assertIn("'/static/offline-tasks.js?v=24'", worker)
+        self.assertIn("'/static/offline-tasks.js?v=25'", worker)
         self.assertIn("navigator.storage", offline_script)
         self.assertIn("storage.persist()", offline_script)
         self.assertIn("Promise.resolve(storage.persist()).catch(() => false)", offline_script)
