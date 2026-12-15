@@ -1089,6 +1089,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("shopping_item_conflict", client)
         self.assertIn("Повторить моё изменение поверх актуального списка", client)
         self.assertIn("Отменить моё изменение", client)
+        self.assertIn("Удалить локальную операцию", client)
         self.assertIn("Закрытие чека и списание средств выполняются только онлайн", page)
         self.assertIn('@app.post("/api/offline/shopping/operation")', api)
         self.assertIn("uq_offline_shopping_family_key", (root / "app" / "models.py").read_text(encoding="utf-8"))
