@@ -3340,29 +3340,12 @@ async def apply_offline_shopping_operation(request: Request, db: Session = Depen
     except (TypeError, ValueError):
         return JSONResponse({"error": "invalid_payload"}, status_code=400, headers=headers)
 
-    previous = db.query(models.OfflineShoppingOperation).filter(
-        models.OfflineShoppingOperation.family_id == user.family_id,
-        models.OfflineShoppingOperation.operation_key == operation_key,
-    ).first()
-    if previous:
-        if previous.user_id != user.id or previous.payload_hash != payload_hash:
-            return JSONResponse({"error": "operation_key_conflict"}, status_code=409, headers=headers)
-        try:
-            result = json.loads(previous.result_json or "{}")
-        except Exception:
-            result = {}
-        return JSONResponse({"status": "already_applied", **result}, headers=headers)
+    # Authentication may already have opened a read transaction. End it before
+    # taking SQLite's write reservation so concurrent device requests serialize
+    # before reading the idempotency ledger or the mutable shopping state.
+    db.commit()
+    db.connection().exec_driver_sql("BEGIN IMMEDIATE")
 
-    # Serialize mutations within one family on databases that support row-level locks.
-    # This closes the read-check-write race for edits from different devices.
-    family = db.query(models.Family).filter(
-        models.Family.id == user.family_id,
-    ).with_for_update().first()
-    if not family:
-        return JSONResponse({"error": "family_required"}, status_code=403, headers=headers)
-
-    # Another request may have committed the same idempotency key while this request
-    # waited for the family lock. Return its recorded result instead of repeating work.
     previous = db.query(models.OfflineShoppingOperation).filter(
         models.OfflineShoppingOperation.family_id == user.family_id,
         models.OfflineShoppingOperation.operation_key == operation_key,
