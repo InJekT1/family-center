@@ -210,6 +210,35 @@
             openSheet('sheet-recipe-buy');
         }
 
+        function openMealCellModal(dayIdx, mealType, title, currentVal) {
+            const dayInput = document.getElementById('mc-day');
+            const mealInput = document.getElementById('mc-meal');
+            const titleElement = document.getElementById('mc-title');
+            const recipeSelect = document.getElementById('mc-rec-select');
+            const customInput = document.getElementById('mc-custom');
+            if (!dayInput || !mealInput || !titleElement || !recipeSelect || !customInput) {
+                console.error('Не найдены элементы окна выбора блюда.');
+                return;
+            }
+
+            dayInput.value = String(dayIdx);
+            mealInput.value = mealType;
+            titleElement.textContent = '🗓 ' + title;
+            recipeSelect.value = '0';
+
+            const currentTitle = String(currentVal || '').trim();
+            const matchedRecipe = Array.from(recipeSelect.options).find(option =>
+                option.value !== '0' && currentTitle && option.text.startsWith(currentTitle + ' (')
+            );
+            if (matchedRecipe) {
+                recipeSelect.value = matchedRecipe.value;
+                customInput.value = '';
+            } else {
+                customInput.value = currentTitle;
+            }
+            openSheet('sheet-meal-cell');
+        }
+
         function updateMealplanCartSummary() {
             const form = document.getElementById('mealplan-cart-form');
             const summary = document.getElementById('mealplan-cart-summary');
