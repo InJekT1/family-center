@@ -263,6 +263,14 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertNotIn("staleActions", client)
         self.assertIn("Preserve snapshots and queued work belonging to other accounts", client)
         self.assertIn("allOperations.filter(item => item.user_id === identity.user_id && item.family_id === identity.family_id)", client)
+        sync_start = client.index("async function syncQueue()")
+        sync_end = client.index("function updateTaskRow", sync_start)
+        sync_handler = client[sync_start:sync_end]
+        self.assertLess(
+            sync_handler.index("await refreshSnapshot();"),
+            sync_handler.index("const operations = await pendingOperations();"),
+            "The active server account must be revalidated before queued changes are sent",
+        )
         self.assertIn("allPending.filter(item => item.user_id === identity.user_id && item.family_id === identity.family_id)", client)
         self.assertIn("queue.delete(operation.action_id)", client)
         self.assertIn("snapshots.delete(snapshotKey(departingIdentity.user_id, departingIdentity.family_id))", client)
