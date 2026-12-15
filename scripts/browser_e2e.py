@@ -23,10 +23,38 @@ LOCAL_PIN = "BrowserTestVault!2026"
 
 def unlock_local_vault(page) -> None:
     """Complete the entire PIN/migration flow, not merely the early crypto unlock."""
-    page.wait_for_function(
-        "() => !!window.FamilyCenterSecureSession",
-        timeout=15000,
-    )
+    try:
+        page.wait_for_function(
+            "() => !!window.FamilyCenterSecureSession",
+            timeout=8000,
+        )
+    except PlaywrightTimeoutError as error:
+        diagnostics = page.evaluate("""() => ({
+            url: location.href,
+            readyState: document.readyState,
+            title: document.title,
+            identity: {
+                userId: document.body?.dataset?.userId || null,
+                familyId: document.body?.dataset?.familyId || null
+            },
+            globals: {
+                secureOffline: typeof window.FamilyCenterSecureOffline,
+                secureSession: typeof window.FamilyCenterSecureSession,
+                localSecurity: typeof window.FamilyCenterLocalSecurity
+            },
+            scripts: Array.from(document.scripts).map(script => ({
+                src: script.src || '<inline>',
+                ready: script.readyState || 'executed-or-inline'
+            })),
+            failedResources: performance.getEntriesByType('resource')
+                .filter(entry => /secure-offline|local-security/.test(entry.name))
+                .map(entry => entry.name),
+            dialogs: Array.from(document.querySelectorAll('dialog[open]')).length
+        })""")
+        raise AssertionError(
+            "Secure session module did not initialize after navigation: "
+            f"{diagnostics}"
+        ) from error
     page.evaluate("""() => {
         const session = window.FamilyCenterSecureSession;
         window.__fcUnlockState = 'pending';
