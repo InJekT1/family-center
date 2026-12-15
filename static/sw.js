@@ -11,7 +11,7 @@ const REQUIRED_OFFLINE_ASSETS = [
 ];
 const SHELL_ASSETS = [
     '/static/family-center-inline.css?v=4',
-    '/static/family-center-ui.css?v=10',
+    '/static/family-center-ui.css?v=11',
     '/static/family-center-ui.js?v=7',
     '/static/manifest.json',
     '/static/icon-192.png',
