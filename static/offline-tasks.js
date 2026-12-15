@@ -3,8 +3,6 @@
     // This bundle is present on the login screen too; API calls require an authenticated family.
     const isOfflinePage = !!document.getElementById('offline-task-list');
     if (!isOfflinePage && (!document.body?.dataset.userId || !document.body?.dataset.familyId)) return;
-    const DB_NAME = 'family-center-offline-v1';
-    const DB_VERSION = 1;
     const LOCK_DB_NAME = 'family-center-offline-sync-lock-v1';
     const LOCK_STORE = 'locks';
     const SYNC_LOCK_NAME = 'family-center-offline-queue-sync';
@@ -13,7 +11,6 @@
     const QUEUE = 'queue';
     const STATUS_ID = 'offline-sync-status';
     let identity = null;
-    let dbPromise = null;
     let lockDbPromise = null;
     let syncRunning = false;
     let persistenceRequested = false;
@@ -33,37 +30,65 @@
         } catch (_) { /* Storage persistence is an optional browser capability. */ }
     }
 
-    function openDb() {
-        if (dbPromise) return dbPromise;
-        requestPersistentStorage();
-        dbPromise = new Promise((resolve, reject) => {
-            if (!('indexedDB' in window)) return reject(new Error('Локальное хранилище недоступно'));
-            const request = indexedDB.open(DB_NAME, DB_VERSION);
-            request.onupgradeneeded = () => {
-                const db = request.result;
-                if (!db.objectStoreNames.contains(SNAPSHOTS)) db.createObjectStore(SNAPSHOTS, { keyPath: 'key' });
-                if (!db.objectStoreNames.contains(QUEUE)) db.createObjectStore(QUEUE, { keyPath: 'action_id' });
-            };
-            request.onsuccess = () => {
-                request.result.onversionchange = () => { request.result.close(); dbPromise = null; };
-                resolve(request.result);
-            }
-            request.onerror = () => reject(request.error || new Error('Не удалось открыть локальное хранилище'));
-        });
-        return dbPromise;
+    async function secureStore() {
+        if (!identity && window.localStorage) {
+            try {
+                const savedIdentity = JSON.parse(localStorage.getItem('fc_offline_identity') || 'null');
+                if (savedIdentity?.user_id && savedIdentity?.family_id) identity = savedIdentity;
+            } catch (_) { /* Ignore malformed local identity hints. */ }
+        }
+        if (!identity) throw new Error('Не удалось определить аккаунт для защищённого офлайн-хранилища.');
+        const session = window.FamilyCenterSecureSession;
+        if (!session) throw new Error('Модуль защиты офлайн-данных не загружен.');
+        const activeIdentity = session.getIdentity();
+        if (!activeIdentity ||
+            Number(activeIdentity.user_id) !== Number(identity.user_id) ||
+            Number(activeIdentity.family_id) !== Number(identity.family_id)) {
+            await session.initialize(identity);
+        } else if (!session.isUnlocked()) {
+            await session.ensureUnlocked();
+        }
+        return session.getStore();
     }
 
     async function tx(store, mode, action) {
-        const db = await openDb();
-        return new Promise((resolve, reject) => {
-            const transaction = db.transaction(store, mode);
-            const objectStore = transaction.objectStore(store);
-            let result;
-            try { result = action(objectStore); } catch (error) { reject(error); return; }
-            transaction.oncomplete = () => resolve(result && result.result !== undefined ? result.result : result);
-            transaction.onerror = () => reject(transaction.error || new Error('Ошибка локального хранилища'));
-            transaction.onabort = () => reject(transaction.error || new Error('Операция отменена'));
-        });
+        if (![SNAPSHOTS, QUEUE].includes(store)) throw new Error('Недопустимое локальное хранилище.');
+        const repository = await secureStore();
+        const reads = [];
+        const puts = [];
+        const deletes = [];
+        const objectStore = {
+            get(key) {
+                const request = { result: undefined };
+                reads.push(repository.get(store, String(key)).then(value => { request.result = value; }));
+                return request;
+            },
+            getAll() {
+                const request = { result: undefined };
+                reads.push(repository.list(store).then(value => { request.result = value; }));
+                return request;
+            },
+            put(value) {
+                if (mode !== 'readwrite') throw new Error('Хранилище открыто только для чтения.');
+                const key = store === SNAPSHOTS ? value?.key : value?.action_id;
+                if (key === undefined || key === null) throw new Error('У записи отсутствует ключ.');
+                puts.push({ key: String(key), value });
+                return { result: undefined };
+            },
+            delete(key) {
+                if (mode !== 'readwrite') throw new Error('Хранилище открыто только для чтения.');
+                deletes.push(String(key));
+                return { result: undefined };
+            }
+        };
+        const result = action(objectStore);
+        await Promise.all(reads);
+        if (puts.length && deletes.length) {
+            throw new Error('Смешанная запись и очистка в одной операции не поддерживается.');
+        }
+        if (puts.length) await repository.putMany(store, puts);
+        if (deletes.length) await repository.deleteMany(store, deletes);
+        return result && result.result !== undefined ? result.result : result;
     }
 
     function snapshotKey(userId, familyId) { return String(userId) + ':' + String(familyId); }
@@ -764,24 +789,8 @@
     async function clearLocalData() {
         if (!('indexedDB' in window) || !identity) return;
         const departingIdentity = { user_id: identity.user_id, family_id: identity.family_id };
-        const db = await openDb();
-        await new Promise((resolve, reject) => {
-            const transaction = db.transaction([SNAPSHOTS, QUEUE], 'readwrite');
-            const snapshots = transaction.objectStore(SNAPSHOTS);
-            const queue = transaction.objectStore(QUEUE);
-            snapshots.delete(snapshotKey(departingIdentity.user_id, departingIdentity.family_id));
-            const request = queue.getAll();
-            request.onsuccess = () => {
-                for (const operation of request.result || []) {
-                    if (operation.user_id === departingIdentity.user_id && operation.family_id === departingIdentity.family_id) {
-                        queue.delete(operation.action_id);
-                    }
-                }
-            };
-            transaction.oncomplete = resolve;
-            transaction.onerror = () => reject(transaction.error || new Error('Не удалось очистить локальные данные аккаунта'));
-            transaction.onabort = () => reject(transaction.error || new Error('Очистка локальных данных отменена'));
-        });
+        const repository = await secureStore();
+        await repository.deleteProfile();
         identity = null;
         try {
             const savedIdentity = JSON.parse(localStorage.getItem('fc_offline_identity') || 'null');
@@ -812,6 +821,10 @@
         const list = document.getElementById('offline-task-list');
         if (!list) return;
         const gate = document.getElementById('offline-access-gate');
+        if (confirmed) {
+            // Authenticate before hiding the access gate or revealing any cached content.
+            await secureStore();
+        }
         const savedAt = document.getElementById('offline-saved-at');
         if (!confirmed) {
             if (gate) gate.hidden = false;
@@ -927,12 +940,13 @@
         await handleBudgetSubmit(event);
         if (!event.defaultPrevented) await handleTaskSubmit(event);
     }, true);
-    window.addEventListener('online', () => syncQueue());
+    window.addEventListener('online', () => { if (!document.hidden) syncQueue(); });
     window.addEventListener('offline', async () => {
         try {
             const gate = document.getElementById('offline-access-gate');
-            // Do not render cached personal/financial data while the shared-device
-            // access confirmation is still visible.
+            // Do not open a PIN prompt or render cached data in a backgrounded tab.
+            if (document.hidden) return;
+            // Do not render cached personal/financial data while the access gate is visible.
             if (!gate || gate.hidden) {
                 const budget = await currentBudgetSnapshot();
                 if (budget) renderBudgetSnapshot(budget);
