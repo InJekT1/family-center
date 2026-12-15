@@ -119,6 +119,7 @@
             Number(item.user_id) === nextIdentity.user_id &&
             Number(item.family_id) === nextIdentity.family_id &&
             item.kind !== 'budget_transaction' &&
+            item.kind !== 'shopping_operation' &&
             !Object.prototype.hasOwnProperty.call(item, 'base_updated_at') &&
             item.status !== 'blocked'
         );
@@ -148,7 +149,7 @@
         const pendingTaskChanges = queueAfterMigration
             .filter(item => Number(item.user_id) === nextIdentity.user_id &&
                 Number(item.family_id) === nextIdentity.family_id &&
-                item.kind !== 'budget_transaction' && item.status !== 'blocked')
+                item.kind !== 'budget_transaction' && item.kind !== 'shopping_operation' && item.status !== 'blocked')
             .sort((left, right) => String(left.created_at || '').localeCompare(String(right.created_at || '')));
         const tasks = snapshot.tasks.map(task => ({ ...task }));
         for (const operation of pendingTaskChanges) {
@@ -177,8 +178,8 @@
                 generated_at: snapshot.generated_at || existing?.generated_at || new Date().toISOString(),
                 tasks,
                 calendar_reminders: Array.isArray(snapshot.calendar_reminders) ? snapshot.calendar_reminders : [],
-                shopping: existing?.shopping || null,
-                budget: existing?.budget || null
+                shopping: snapshot.shopping !== undefined ? snapshot.shopping : (existing?.shopping || null),
+                budget: snapshot.budget !== undefined ? snapshot.budget : (existing?.budget || null)
             });
         });
         identity = nextIdentity;
