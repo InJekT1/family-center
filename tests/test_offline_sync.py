@@ -217,6 +217,83 @@ class OfflineBudgetSyncTests(unittest.TestCase):
             self.assertEqual(db.query(models.Transaction).count(), 0)
             self.assertEqual(db.query(models.PurchaseReceipt).count(), 0)
 
+    def test_offline_store_add_rename_delete_are_replay_safe_and_family_scoped(self):
+        add_payload = self._shopping_operation("store_add", name="Магазин у дома")
+        added = self.client.post("/api/offline/shopping/operation", json=add_payload)
+        replay = self.client.post("/api/offline/shopping/operation", json=add_payload)
+        self.assertEqual(added.status_code, 200)
+        self.assertEqual(replay.json()["status"], "already_applied")
+        store_id = added.json()["store_id"]
+        with self.SessionLocal() as db:
+            db.add(models.ShoppingItem(family_id=self.family_a_id, name="Хлеб", store_name="Магазин у дома"))
+            db.commit()
+            foreign_store = models.Store(family_id=self.family_b_id, name="Чужой магазин")
+            db.add(foreign_store)
+            db.commit()
+            foreign_store_id = foreign_store.id
+        rename_payload = self._shopping_operation(
+            "store_rename", store_id=store_id, base_state={"name": "Магазин у дома"}, name="Новый магазин",
+        )
+        renamed = self.client.post("/api/offline/shopping/operation", json=rename_payload)
+        self.assertEqual(renamed.status_code, 200)
+        with self.SessionLocal() as db:
+            self.assertEqual(db.query(models.ShoppingItem).filter_by(family_id=self.family_a_id).one().store_name, "Новый магазин")
+        delete_payload = self._shopping_operation(
+            "store_delete", store_id=store_id, base_state={"name": "Новый магазин"},
+        )
+        deleted = self.client.post("/api/offline/shopping/operation", json=delete_payload)
+        self.assertEqual(deleted.status_code, 200)
+        with self.SessionLocal() as db:
+            self.assertEqual(db.query(models.ShoppingItem).filter_by(family_id=self.family_a_id).one().store_name, "Любой")
+        foreign_payload = self._shopping_operation(
+            "store_delete", store_id=foreign_store_id, base_state={"name": "Чужой магазин"},
+        )
+        self.assertEqual(self.client.post("/api/offline/shopping/operation", json=foreign_payload).status_code, 404)
+
+    def test_offline_store_rejects_duplicate_names_and_stale_rename(self):
+        with self.SessionLocal() as db:
+            store = models.Store(family_id=self.family_a_id, name="Пятёрочка")
+            db.add(store)
+            db.commit()
+            store_id = store.id
+        duplicate = self.client.post(
+            "/api/offline/shopping/operation",
+            json=self._shopping_operation("store_add", name="  ПЯТЁРОЧКА  "),
+        )
+        self.assertEqual(duplicate.status_code, 409)
+        stale = self.client.post(
+            "/api/offline/shopping/operation",
+            json=self._shopping_operation(
+                "store_rename", store_id=store_id, base_state={"name": "Старое имя"}, name="Новое имя",
+            ),
+        )
+        self.assertEqual(stale.status_code, 409)
+        self.assertEqual(stale.json()["error"], "shopping_store_conflict")
+        self.assertEqual(stale.json()["current_state"], {"name": "Пятёрочка"})
+
+    def test_offline_load_base_is_idempotent_and_deduplicates_by_normalized_name_and_store(self):
+        with self.SessionLocal() as db:
+            db.add_all([
+                models.ShoppingItem(family_id=self.family_a_id, name="  Молоко ", store_name="Любой", is_base_basket=True),
+                models.ShoppingItem(family_id=self.family_a_id, name="ХЛЕБ", store_name="Пятёрочка", is_base_basket=True),
+                models.ShoppingItem(family_id=self.family_a_id, name="Хлеб", store_name="Пятёрочка", is_base_basket=False),
+                models.ShoppingItem(family_id=self.family_b_id, name="Масло", store_name="Любой", is_base_basket=True),
+            ])
+            db.commit()
+        payload = self._shopping_operation("load_base")
+        first = self.client.post("/api/offline/shopping/operation", json=payload)
+        retry = self.client.post("/api/offline/shopping/operation", json=payload)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.json()["added_count"], 1)
+        self.assertEqual(retry.json()["status"], "already_applied")
+        with self.SessionLocal() as db:
+            family_items = db.query(models.ShoppingItem).filter_by(
+                family_id=self.family_a_id, is_base_basket=False,
+            ).all()
+            self.assertEqual(len(family_items), 2)
+            self.assertEqual({item.name.strip() for item in family_items}, {"ХЛЕБ", "Молоко"})
+            self.assertEqual(db.query(models.ShoppingItem).filter_by(family_id=self.family_b_id).count(), 1)
+
     def test_offline_shopping_rejects_identity_mismatch_and_disabled_module(self):
         payload = self._shopping_operation("add", name="Чай")
         payload["expected_user_id"] = self.user_b_id
