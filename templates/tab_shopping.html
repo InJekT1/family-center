@@ -159,7 +159,7 @@
     {% if user.show_recipes %}
     <div id="shopping-view-recipes" class="fc-shopping-view" data-shopping-view="recipes">
     <div class="card">
-        <div class="row fc-shopping-panel-heading"><div><h2>Рецепты</h2><p>Поиск по названию и ингредиентам</p></div><button type="button" class="small" onclick="openSheet('sheet-recipe')">+ Добавить</button></div>
+        <div class="row fc-shopping-panel-heading"><div><h2>Рецепты</h2><p>{{ recipes_by_cat.values() | map('length') | sum }} рецептов · поиск по названию и ингредиентам</p></div><button type="button" class="small" onclick="openSheet('sheet-recipe')">+ Добавить</button></div>
 
         <!-- Подвкладка 1: Книга рецептов (поиск + алфавитная сортировка + категории) -->
         <div id="subtab-recipes">
@@ -172,7 +172,7 @@
             </div>
             <div id="recipe-filter-empty" role="status" style="display: none; font-size: 13px; color: var(--muted); padding: 8px 0;">Ничего не найдено. Измените запрос или категорию.</div>
 
-            {% if not recipes_by_cat %}<div style="font-size: 13px; color: var(--muted);">Пока нет рецептов.</div>{% endif %}
+            {% if not recipes_by_cat %}<div class="fc-empty-recipes"><b>Пока нет рецептов</b><span>Сохраните любимые блюда семьи. Ингредиенты можно будет отправлять в покупки, а рецепты — добавлять в меню недели.</span><button type="button" class="small" onclick="openSheet('sheet-recipe')">Добавить первый рецепт</button></div>{% endif %}
             {% for cat, r_list in recipes_by_cat.items() %}
             <details class="recipe-cat-box" data-category="{{ cat | lower }}" style="border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px;">
                 <summary style="cursor: pointer; font-weight: 700; font-size: 15px;">
