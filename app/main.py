@@ -2073,7 +2073,7 @@ def clear_chat_period(room_id: int, request: Request, date_from: str = Form(...)
     return RedirectResponse(url=f"/?tab=chat&room_id={room_id}", status_code=303)
 
 @app.post("/profile/join_family")
-def join_family(request: Request, invite_code: str = Form(...), db: Session = Depends(database.get_db)):
+async def join_family(request: Request, invite_code: str = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if user and invite_code.strip():
         target_fam = db.query(models.Family).filter(models.Family.invite_code == invite_code.strip().upper()).first()
@@ -2092,6 +2092,8 @@ def join_family(request: Request, invite_code: str = Form(...), db: Session = De
             ):
                 setattr(user, flag, True)
             db.commit()
+            # A socket opened under the old family must not keep receiving its live data.
+            await realtime.manager.disconnect_user(user.id)
     return RedirectResponse(url=f"/?tab=settings&ok_msg={quote('Вы успешно присоединились к семье!')}", status_code=303)
 @app.post("/category/add")
 def add_category(request: Request, t_type: str = Form(...), name: str = Form(...), db: Session = Depends(database.get_db)):
