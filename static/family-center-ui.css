@@ -649,3 +649,109 @@ body:not([data-theme="tg_dark"]):not([data-theme="graphite"]) { color-scheme: li
 @media (prefers-reduced-motion: reduce) {
   .section.active { animation: none; }
 }
+
+
+/* Minimal profile and application settings surfaces */
+.fc-page-intro {
+  margin: 4px 2px 18px;
+}
+.fc-page-kicker {
+  margin-bottom: 5px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .12em;
+}
+.fc-page-title {
+  margin: 0;
+  color: var(--text);
+  font-size: clamp(24px, 3vw, 30px);
+  line-height: 1.12;
+  letter-spacing: -.04em;
+  font-weight: 780;
+}
+.fc-page-subtitle {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.fc-profile-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.fc-profile-avatar {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--primary) 12%, var(--card));
+  color: var(--primary);
+  font-size: 19px;
+  font-weight: 750;
+}
+.fc-profile-summary-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.fc-profile-summary-copy strong {
+  color: var(--text);
+  font-size: 15px;
+}
+.fc-profile-summary-copy span {
+  color: var(--muted);
+  font-size: 11px;
+}
+.fc-profile-summary-copy b { color: var(--primary); letter-spacing: .04em; }
+.fc-profile-logout { margin: 0 0 0 auto; }
+.fc-field-hint {
+  margin: 5px 0 10px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.fc-advanced-field {
+  margin: 12px 0;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.fc-advanced-field summary {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.fc-advanced-field label {
+  display: block;
+  margin: 10px 0 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.fc-archive-card > details { margin: 0; }
+.fc-settings-card form { display: grid; gap: 10px; }
+.fc-settings-card form > select { margin: 0; }
+.fc-more-action {
+  min-height: 58px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+#profile .card h3,
+#settings .card h3 { margin-top: 0; }
+#profile .card,
+#settings .card { min-width: 0; }
+#profile details,
+#settings details { min-width: 0; }
+@media (max-width: 480px) {
+  .fc-page-intro { margin: 2px 1px 14px; }
+  .fc-page-subtitle { font-size: 12px; }
+  .fc-profile-summary { gap: 9px; }
+  .fc-profile-avatar { width: 42px; height: 42px; flex-basis: 42px; }
+}
