@@ -506,59 +506,52 @@ def run_mobile(browser, base_url: str) -> None:
     offline_page = context.new_page()
     offline_page_errors: list[str] = []
     offline_page.on("pageerror", lambda error: offline_page_errors.append(str(error)))
-    offline_page.add_init_script("Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });")
-    offline_page.goto(base_url + "/static/manifest.json", wait_until="domcontentloaded")
-    offline_page.evaluate("""async () => {
-        const db = await new Promise((resolve, reject) => {
-            const request = indexedDB.open('family-center-offline-v1', 1);
-            request.onupgradeneeded = () => {
-                const storeDb = request.result;
-                if (!storeDb.objectStoreNames.contains('snapshots')) storeDb.createObjectStore('snapshots', { keyPath: 'key' });
-                if (!storeDb.objectStoreNames.contains('queue')) storeDb.createObjectStore('queue', { keyPath: 'action_id' });
-            };
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () => reject(request.error);
-        });
-        localStorage.setItem('fc_offline_identity', JSON.stringify({ user_id: 1, family_id: 1 }));
-        await new Promise((resolve, reject) => {
-            const transaction = db.transaction('snapshots', 'readwrite');
-            transaction.objectStore('snapshots').put({
-                key: '1:1', user_id: 1, family_id: 1,
-                generated_at: new Date().toISOString(),
-                calendar_reminders: [],
-                tasks: [{ id: 7001, title: 'E2E offline task', is_done: false, time_slot: '08:30', due_date: '',
-                          updated_at: '2026-12-15T12:00:00' }],
-                budget: {
-                    budget_mode: 'shared',
-                    period_label: '10.12.2026 – 09.01.2027',
-                    transactions: [],
-                    categories: [
-                        { id: 1, type: 'expense', name: 'Продукты' },
-                        { id: 2, type: 'income', name: 'Зарплата' }
-                    ],
-                    mandatory_payments: [],
-                    totals: { income: 0, expense: 0, balance: 0 }
-                }
-            });
-            transaction.objectStore('snapshots').put({
-                key: '2:2', user_id: 2, family_id: 2,
-                generated_at: new Date().toISOString(),
-                calendar_reminders: [],
-                tasks: [{ id: 8002, title: 'E2E foreign account task', is_done: false }],
-                budget: null
-            });
-            transaction.oncomplete = resolve;
-            transaction.onerror = () => reject(transaction.error);
-        });
-        db.close();
-    }""")
+    offline_page.add_init_script("""
+        Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    """)
+    own_identity = {"user_id": 1, "family_id": 1}
+    secure_profile_write(page, own_identity, "snapshots", [
+        {"key": "1:1", "value": {
+            "key": "1:1", "user_id": 1, "family_id": 1,
+            "generated_at": "2026-12-15T12:00:00",
+            "calendar_reminders": [],
+            "tasks": [{"id": 7001, "title": "E2E offline task", "is_done": False,
+                       "time_slot": "08:30", "due_date": "",
+                       "updated_at": "2026-12-15T12:00:00"}],
+            "budget": {
+                "budget_mode": "shared",
+                "period_label": "10.12.2026 – 09.01.2027",
+                "transactions": [],
+                "categories": [
+                    {"id": 1, "type": "expense", "name": "Продукты"},
+                    {"id": 2, "type": "income", "name": "Зарплата"}
+                ],
+                "mandatory_payments": [],
+                "totals": {"income": 0, "expense": 0, "balance": 0}
+            }
+        }}
+    ])
+    secure_profile_write(page, {"user_id": 2, "family_id": 2}, "snapshots", [
+        {"key": "2:2", "value": {
+            "key": "2:2", "user_id": 2, "family_id": 2,
+            "generated_at": "2026-12-15T12:00:00",
+            "calendar_reminders": [],
+            "tasks": [{"id": 8002, "title": "E2E foreign account task", "is_done": False}],
+            "budget": None
+        }}
+    ])
     offline_page.goto(base_url + "/static/offline.html", wait_until="domcontentloaded")
     reveal_offline_data(offline_page)
     parallel_offline_page = context.new_page()
-    parallel_offline_page.add_init_script("Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });")
+    parallel_offline_page.add_init_script("""
+        Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    """)
     parallel_offline_page.goto(base_url + "/static/manifest.json", wait_until="domcontentloaded")
     parallel_offline_page.goto(base_url + "/static/offline.html", wait_until="domcontentloaded")
     reveal_offline_data(parallel_offline_page)
+    reveal_offline_data(offline_page)
     parallel_offline_page.get_by_text("E2E offline task", exact=True).wait_for(state="visible", timeout=5000)
     offline_page.get_by_text("E2E offline task", exact=True).wait_for(state="visible", timeout=5000)
     assert offline_page.get_by_text("E2E foreign account task", exact=True).count() == 0, "Offline page leaked another account snapshot"
