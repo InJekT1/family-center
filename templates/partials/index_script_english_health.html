@@ -245,8 +245,8 @@
         }
 
         function openCloseReceiptModal() {
-            const ids = getSelectedShoppingIds();
-            if (!ids.length) { alert('Отметьте товары, которые хотите включить в чек.'); return; }
+            const ids = getSelectedShoppingIds().filter(id => allShopItems[id] && allShopItems[id].isBought);
+            if (!ids.length) { alert('Отметьте товары, которые уже куплены и хотите включить в чек.'); return; }
             document.getElementById('cr-selected-item-ids').value = ids.join(',');
             let sumKnown = 0;
             let sumEstimate = 0;
