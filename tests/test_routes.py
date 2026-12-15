@@ -106,6 +106,18 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(rejected.status_code, 403)
         self.assertEqual(rejected.json().get("error"), "cross_origin_request_rejected")
 
+    def test_websocket_accepts_https_origin_behind_amvera_proxy(self):
+        path = f"/ws/{self.family_a_id}/{self.user_a_id}"
+        with self.client.websocket_connect(
+            path,
+            headers={
+                "origin": "https://testserver",
+                "x-forwarded-proto": "https",
+            },
+        ):
+            self.assertIn(self.family_a_id, realtime.manager.active_connections)
+        self.assertNotIn(self.family_a_id, realtime.manager.active_connections)
+
     def test_websocket_rejects_cross_origin_and_foreign_family_sessions(self):
         path = f"/ws/{self.family_a_id}/{self.user_a_id}"
         with self.assertRaises(WebSocketDisconnect):
