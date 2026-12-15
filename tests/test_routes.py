@@ -3859,7 +3859,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         response = self.client.post(
             "/api/push/subscribe",
             json={
-                "endpoint": "https://push.example.com/subscription/123",
+                "endpoint": "https://fcm.googleapis.com/subscription/123",
                 "keys": {"p256dh": "A" * 87, "auth": "B" * 22},
             },
         )
@@ -3868,7 +3868,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         with self.TestSessionLocal() as db:
             subscription = db.query(models.PushSubscription).one()
             self.assertEqual(subscription.user_id, self.user_a_id)
-            self.assertEqual(subscription.endpoint, "https://push.example.com/subscription/123")
+            self.assertEqual(subscription.endpoint, "https://fcm.googleapis.com/subscription/123")
             user = db.query(models.User).filter_by(id=self.user_a_id).one()
             self.assertTrue(user.push_enabled)
 
@@ -3881,7 +3881,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         response = self.client.post(
             "/api/push/subscribe",
             json={
-                "endpoint": "https://push.example.com/subscription/opt-in",
+                "endpoint": "https://fcm.googleapis.com/subscription/opt-in",
                 "keys": {"p256dh": "C" * 87, "auth": "D" * 22},
             },
         )
@@ -3890,6 +3890,39 @@ class RouteAuthorizationTests(unittest.TestCase):
         with self.TestSessionLocal() as db:
             user = db.query(models.User).filter_by(id=self.user_a_id).one()
             self.assertTrue(user.push_enabled)
+
+    def test_push_subscription_rejects_arbitrary_public_hosts_to_prevent_ssrf(self):
+        response = self.client.post(
+            "/api/push/subscribe",
+            json={
+                "endpoint": "https://attacker.example/subscription/123",
+                "keys": {"p256dh": "A" * 87, "auth": "B" * 22},
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json().get("status"), "error")
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.PushSubscription).count(), 0)
+
+    def test_push_subscription_accepts_supported_browser_provider_hosts(self):
+        for host in (
+            "fcm.googleapis.com",
+            "updates.push.services.mozilla.com",
+            "web.push.apple.com",
+            "wns2-example.notify.windows.com",
+        ):
+            with self.subTest(host=host):
+                response = self.client.post(
+                    "/api/push/subscribe",
+                    json={
+                        "endpoint": f"https://{host}/subscription/test",
+                        "keys": {"p256dh": "A" * 87, "auth": "B" * 22},
+                    },
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json().get("status"), "ok")
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.PushSubscription).count(), 4)
 
     def test_push_subscription_rejects_non_object_json(self):
         response = self.client.post("/api/push/subscribe", json=["not", "an", "object"])
@@ -4135,7 +4168,7 @@ class RouteAuthorizationTests(unittest.TestCase):
 
 
     def test_push_subscription_is_reassigned_when_browser_account_changes(self):
-        endpoint = "https://push.example.com/subscription/account-switch"
+        endpoint = "https://fcm.googleapis.com/subscription/account-switch"
         with self.TestSessionLocal() as db:
             db.add(models.PushSubscription(
                 user_id=self.user_a_id, endpoint=endpoint,
