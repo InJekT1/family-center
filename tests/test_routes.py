@@ -2,7 +2,7 @@ import os
 import re
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import unquote
@@ -7531,10 +7531,14 @@ class RouteAuthorizationTests(unittest.TestCase):
             db.commit()
             old_category_id = old_category.id
 
-        response = self.client.post(
-            "/profile/join_family", data={"invite_code": "family-b"},
-            follow_redirects=False,
-        )
+        with patch.object(
+            main_module.realtime.manager, "disconnect_user", new_callable=AsyncMock,
+        ) as disconnect_user:
+            response = self.client.post(
+                "/profile/join_family", data={"invite_code": "family-b"},
+                follow_redirects=False,
+            )
+            disconnect_user.assert_awaited_once_with(self.user_a_id)
         self.assertEqual(response.status_code, 303)
 
         with self.TestSessionLocal() as db:
