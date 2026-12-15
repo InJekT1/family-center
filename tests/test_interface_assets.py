@@ -725,6 +725,20 @@ class InterfaceAssetTests(unittest.TestCase):
         for emoji in ("🏠", "🛒", "📅", "💬", "☰"):
             self.assertIn(f'<span class="icon" aria-hidden="true">{emoji}</span>', index)
 
+    def test_push_device_unsubscribe_is_user_scoped_and_exposed_in_settings(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        main_source = (root / "app" / "main.py").read_text(encoding="utf-8")
+        core = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        settings = (root / "templates" / "tab_settings.html").read_text(encoding="utf-8")
+
+        self.assertIn('@app.post("/api/push/unsubscribe")', main_source)
+        self.assertIn("models.PushSubscription.user_id == user.id", main_source)
+        self.assertIn('fetch("/api/push/unsubscribe"', core)
+        self.assertIn("subscription.unsubscribe()", core)
+        self.assertIn("disablePushOnThisDevice()", settings)
+
     def test_offline_worker_requires_core_assets_and_requests_persistent_storage(self):
         from pathlib import Path
 
