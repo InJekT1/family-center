@@ -236,6 +236,8 @@
             customInput.value = '';
 
             const currentTitle = String(currentVal || '').trim();
+            const moveControls = document.getElementById('mealplan-move-controls');
+            if (moveControls) moveControls.hidden = !currentTitle;
             const matchedRecipe = Array.from(recipeSelect.options).find(option =>
                 option.value !== '0' && currentTitle && option.text.startsWith(currentTitle + ' (')
             );
