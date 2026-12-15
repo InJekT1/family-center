@@ -1076,6 +1076,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("которые уже куплены", script)
 
     def test_offline_shopping_queue_is_encrypted_conflict_aware_and_never_closes_receipts(self):
+        # Guard FIFO replay and pause dependent shopping operations after a rejected prerequisite.
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
         client = (root / "static" / "offline-tasks.js").read_text(encoding="utf-8")
