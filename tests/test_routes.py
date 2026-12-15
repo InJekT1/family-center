@@ -127,8 +127,8 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn('id="budget"', response.text)
         self.assertIn('id="tasks"', response.text)
         self.assertIn('id="nav-today"', response.text)
-        self.assertIn('/static/family-center-ui.css?v=7', response.text)
-        self.assertIn('/static/family-center-ui.js?v=5', response.text)
+        self.assertIn('/static/family-center-ui.css?v=8', response.text)
+        self.assertIn('/static/family-center-ui.js?v=6', response.text)
 
     def test_weather_city_suggestions_allow_one_character(self):
         class FakeResponse:
@@ -320,13 +320,31 @@ class RouteAuthorizationTests(unittest.TestCase):
             user = db.query(models.User).filter_by(id=self.user_a_id).one()
             self.assertEqual(user.weather_city, "Мытищи, Россия")
 
-    def test_profile_shortcut_renders_the_settings_section(self):
-        response = self.client.get("/?tab=settings")
-        self.assertEqual(response.status_code, 200)
-        self.assertIn('id="settings" class="section active"', response.text)
-        self.assertIn('action="/profile/update"', response.text)
-        self.assertIn('Сохранить профиль и тему', response.text)
-        self.assertIn('Профиль, Семья и Архивы', response.text)
+    def test_profile_and_settings_render_as_separate_sections(self):
+        profile_response = self.client.get("/?tab=profile")
+        self.assertEqual(profile_response.status_code, 200)
+        self.assertIn('id="profile" class="section active"', profile_response.text)
+        self.assertIn('action="/profile/update"', profile_response.text)
+        self.assertIn('Сохранить личные данные', profile_response.text)
+        self.assertIn('name="birth_date"', profile_response.text)
+
+        settings_response = self.client.get("/?tab=settings")
+        self.assertEqual(settings_response.status_code, 200)
+        self.assertIn('id="settings" class="section active"', settings_response.text)
+        self.assertIn('action="/settings/preferences"', settings_response.text)
+        self.assertIn('name="theme"', settings_response.text)
+        self.assertNotIn('action="/profile/update"', settings_response.text)
+
+    def test_application_preferences_update_theme_and_weather_city(self):
+        response = self.client.post("/settings/preferences", data={
+            "theme": "graphite", "weather_city": "Мытищи, Россия",
+        }, follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("/?tab=settings", response.headers["location"])
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            self.assertEqual(user.theme, "graphite")
+            self.assertEqual(user.weather_city, "Мытищи, Россия")
 
     def test_every_registered_tab_renders_as_the_active_section(self):
         enabled_flags = (
