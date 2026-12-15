@@ -119,6 +119,9 @@ test('legacy migration verifies encrypted copies before removing only the select
     assert.equal(migratedQueue.attempts, 2);
     assert.equal(migratedQueue.status, 'pending');
     assert.equal(adapter.meta.get('41:9').migrationState, 'complete');
+    const repeat = await store.migrateLegacy();
+    assert.equal(repeat.legacyCleanupPending, false);
+    assert.equal(repeat.migrated, false);
 });
 
 test('migration leaves legacy data intact if encrypted commit fails', async () => {
@@ -200,4 +203,22 @@ test('profile deletion removes only its encrypted records and vault metadata', a
     assert.equal(adapter.meta.has('41:9'), false);
     assert.equal(adapter.stores.snapshots.size, 0);
     assert.equal(store.isUnlocked(), false);
+});
+
+
+test('logout-style profile deletion also clears remaining plaintext legacy rows', async () => {
+    const legacy = {
+        snapshots: [{ key: '41:9', user_id: 41, family_id: 9, tasks: [{ title: 'Plaintext leftover' }] }],
+        queue: [{ action_id: 'old-q', user_id: 41, family_id: 9, status: 'pending' }]
+    };
+    const adapter = memoryAdapter(legacy);
+    const store = createSecureOfflineStore({ adapter, crypto, identity });
+    await store.createProfile('482915', fast);
+    await store.migrateLegacy();
+    // Simulate a previous cleanup interruption; the profile still owns the encrypted copy.
+    legacy.snapshots.push({ key: '41:9-extra', user_id: 41, family_id: 9, tasks: [] });
+    await store.deleteProfile();
+    assert.equal(legacy.snapshots.length, 0);
+    assert.equal(legacy.queue.length, 0);
+    assert.equal(adapter.meta.has('41:9'), false);
 });
