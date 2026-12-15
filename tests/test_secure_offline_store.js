@@ -24,7 +24,7 @@ function memoryAdapter(legacy = { snapshots: [], queue: [] }) {
         async delete(store, key) { stores[store].delete(String(key)); },
         async readLegacyProfile(owner) {
             return {
-                snapshots: legacy.snapshots.filter(x => x.user_id === owner.user_id && x.family_id === owner.family_id).map(structuredClone),
+                snapshots: legacy.snapshots.filter(x => x.user_id === owner.user_id && x.family_id === owner.family_id).map(row => structuredClone(row)),
                 queue: legacy.queue.filter(x => x.user_id === owner.user_id && x.family_id === owner.family_id).map(structuredClone)
             };
         },
