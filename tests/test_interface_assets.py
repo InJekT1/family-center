@@ -248,7 +248,7 @@ class InterfaceAssetTests(unittest.TestCase):
         worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
         client = (root / "static" / "offline-tasks.js").read_text(encoding="utf-8")
         offline = (root / "static" / "offline.html").read_text(encoding="utf-8")
-        self.assertIn("/static/offline-tasks.js?v=9", index)
+        self.assertIn("/static/offline-tasks.js?v=10", index)
         self.assertIn("/static/offline.html", worker)
         self.assertIn("cache.match('/static/offline.html')", worker)
         self.assertIn("/api/offline/tasks", client)
@@ -293,8 +293,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("allPending.filter(item => item.user_id === identity.user_id && item.family_id === identity.family_id)", client)
         self.assertIn("queue.delete(operation.action_id)", client)
         self.assertIn("snapshots.delete(snapshotKey(departingIdentity.user_id, departingIdentity.family_id))", client)
-        self.assertIn("family-center-shell-v12", worker)
-        self.assertIn("/static/offline-tasks.js?v=9", worker)
+        self.assertIn("family-center-shell-v13", worker)
+        self.assertIn("/static/offline-tasks.js?v=10", worker)
         self.assertIn("if (!navigator.onLine)", client)
         self.assertIn("window.confirm(", client)
         self.assertIn("pendingOperations()", client)
@@ -696,7 +696,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertNotIn("maximum-scale=1.0", viewport)
         self.assertIn("family-center-ui.css?v=6", index)
         self.assertIn("family-center-ui.css?v=6", service_worker)
-        self.assertIn("family-center-shell-v12", service_worker)
+        self.assertIn("family-center-shell-v13", service_worker)
         self.assertNotIn("z-index: 140 !important", css)
         self.assertIn("z-index: 110 !important", css)
 
@@ -721,7 +721,7 @@ class InterfaceAssetTests(unittest.TestCase):
 
         root = Path(__file__).resolve().parents[1]
         script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
-        self.assertIn('navigator.serviceWorker.register("/sw.js")', script)
+        self.assertIn('navigator.serviceWorker.register("/sw.js?v=13")', script)
         self.assertIn('document.querySelector(\'input[name="push_enabled"]\')', script)
         self.assertIn("pushToggle.checked = true", script)
 
