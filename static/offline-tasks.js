@@ -338,6 +338,53 @@
         }
         return operation;
     }
+    async function enqueueShoppingOperation(type, fields) {
+        const snap = await currentSnapshot();
+        if (!snap || !snap.shopping) throw new Error('Нет сохранённого списка покупок. Сначала откройте покупки с интернетом.');
+        const operation = {
+            action_id: makeId(), kind: 'shopping_operation',
+            operation_key: makeId(), user_id: snap.user_id, family_id: snap.family_id,
+            payload: { type, ...fields }, created_at: new Date().toISOString(), status: 'pending'
+        };
+        await tx(QUEUE, 'readwrite', store => store.put(operation));
+        const items = snap.shopping.items || [];
+        if (type === 'add') {
+            items.push({
+                id: 'local-' + operation.action_id, name: fields.name, store_name: fields.store_name || 'Любой',
+                weight: fields.weight || '', max_price: Number(fields.max_price || 0),
+                actual_price: 0, last_price: 0, price_weight: '', product_url: fields.product_url || '',
+                is_bought: false, is_base_basket: false, pending: true
+            });
+        } else {
+            const index = items.findIndex(item => String(item.id) === String(fields.item_id));
+            if (index >= 0) {
+                if (type === 'delete') items.splice(index, 1);
+                if (type === 'set_bought') {
+                    items[index].is_bought = !!fields.is_bought;
+                    items[index].bought_at = fields.is_bought ? operation.created_at : null;
+                    if (!fields.is_bought) items[index].actual_price = 0;
+                    items[index].pending = true;
+                }
+                if (type === 'update') Object.assign(items[index], fields.changes || {}, { pending: true });
+            }
+        }
+        snap.shopping.items = items;
+        snap.shopping_saved_at = new Date().toISOString();
+        await saveSnapshot(snap);
+        renderShoppingSnapshot(snap.shopping);
+        await updateQueueStatus();
+        return operation;
+    }
+    function shoppingBaseState(item) {
+        return {
+            name: item.name || '', store_name: item.store_name || 'Любой',
+            weight: item.weight || '', max_price: Number(item.max_price || 0),
+            product_url: item.product_url || '', is_bought: !!item.is_bought,
+            is_base_basket: !!item.is_base_basket, actual_price: Number(item.actual_price || 0),
+            last_price: Number(item.last_price || 0), price_weight: item.price_weight || ''
+        };
+    }
+
     function renderShoppingSnapshot(shopping) {
         const section = document.getElementById('offline-shopping-cache-view');
         const storesNode = document.getElementById('offline-shopping-stores');
@@ -368,6 +415,7 @@
             const parts = [item.store_name || 'Любой', item.weight || ''].filter(Boolean);
             if (item.is_base_basket) parts.push('Базовая корзина');
             if (item.is_bought) parts.push('Куплено');
+            if (item.pending) parts.push('Ожидает синхронизации');
             meta.textContent = parts.join(' · ');
             details.append(title, document.createElement('br'), meta);
             const price = document.createElement('b');
@@ -375,6 +423,39 @@
             price.textContent = knownPrice > 0 ? knownPrice.toLocaleString('ru-RU') + ' ₽' :
                 (Number(item.max_price || 0) > 0 ? 'до ' + Number(item.max_price).toLocaleString('ru-RU') + ' ₽' : '');
             row.append(details, price);
+            if (!String(item.id).startsWith('local-')) {
+                const controls = document.createElement('div');
+                controls.className = 'offline-shopping-actions';
+                const bought = document.createElement('button');
+                bought.type = 'button';
+                bought.textContent = item.is_bought ? 'Вернуть в список' : 'Куплено';
+                bought.disabled = !!item.pending;
+                bought.addEventListener('click', async () => {
+                    bought.disabled = true;
+                    try {
+                        await enqueueShoppingOperation('set_bought', {
+                            item_id: item.id, base_state: shoppingBaseState(item), is_bought: !item.is_bought
+                        });
+                        setStatus('Изменение покупки сохранено на устройстве.');
+                        if (navigator.onLine) syncQueue();
+                    } catch (error) { setStatus(error.message); bought.disabled = false; }
+                });
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.textContent = 'Удалить';
+                remove.disabled = !!item.pending;
+                remove.addEventListener('click', async () => {
+                    if (!window.confirm('Удалить «' + (item.name || 'товар') + '» из списка?')) return;
+                    remove.disabled = true;
+                    try {
+                        await enqueueShoppingOperation('delete', { item_id: item.id, base_state: shoppingBaseState(item) });
+                        setStatus('Удаление сохранено на устройстве.');
+                        if (navigator.onLine) syncQueue();
+                    } catch (error) { setStatus(error.message); remove.disabled = false; }
+                });
+                controls.append(bought, remove);
+                row.appendChild(controls);
+            }
             itemsNode.appendChild(row);
         }
         const savedAt = document.createElement('small');
@@ -512,9 +593,13 @@
             const title = document.createElement('strong');
             title.textContent = operation.kind === 'budget_transaction'
                 ? 'Финансовая операция'
-                : 'Изменение задачи';
+                : operation.kind === 'shopping_operation' ? 'Изменение списка покупок' : 'Изменение задачи';
             const description = document.createElement('p');
-            if (operation.kind === 'budget_transaction') {
+            if (operation.kind === 'shopping_operation') {
+                description.textContent = operation.error_code === 'shopping_item_conflict'
+                    ? 'Этот товар изменили на другом устройстве. Локальная версия не перезаписала серверные данные. Обновите список и решите конфликт вручную.'
+                    : 'Сервер отклонил изменение. Оно сохранено локально и не будет отправляться повторно автоматически.';
+            } else if (operation.kind === 'budget_transaction') {
                 const currentPeriod = operation.server_state?.current_period_label;
                 description.textContent = currentPeriod
                     ? 'Период бюджета изменился. Операция не отправлена. Текущий период: ' + currentPeriod + '.'
@@ -714,6 +799,34 @@
                 for (const operation of operations) {
                     if (!identity || operation.user_id !== identity.user_id || operation.family_id !== identity.family_id) continue;
                     if (operation.status === 'blocked') continue;
+                    if (operation.kind === 'shopping_operation') {
+                        const response = await fetch('/api/offline/shopping/operation', {
+                            method: 'POST', credentials: 'same-origin', cache: 'no-store',
+                            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                            body: JSON.stringify({
+                                ...operation.payload, operation_key: operation.operation_key,
+                                expected_user_id: operation.user_id, expected_family_id: operation.family_id
+                            })
+                        });
+                        if (response.status === 401) throw new Error('Сеанс завершён. Изменение покупок сохранено на устройстве.');
+                        if (await isIdentityMismatch(response)) {
+                            throw new Error('Аккаунт изменился. Изменение покупок осталось в очереди исходного аккаунта.');
+                        }
+                        if ([400, 403, 404, 409, 422].includes(response.status)) {
+                            operation.status = 'blocked';
+                            operation.error_status = response.status;
+                            try {
+                                const failure = await response.clone().json();
+                                operation.error_code = failure.error || 'server_rejected';
+                                operation.server_state = failure.current_state || null;
+                            } catch (_) { operation.error_code = 'server_rejected'; }
+                            await tx(QUEUE, 'readwrite', store => store.put(operation));
+                            continue;
+                        }
+                        if (!response.ok) throw new Error('Не удалось синхронизировать изменение покупок.');
+                        await tx(QUEUE, 'readwrite', store => store.delete(operation.action_id));
+                        continue;
+                    }
                     if (operation.kind === 'budget_transaction') {
                         // Older queued entries predate period pinning. Recover their original
                         // period from the preserved budget snapshot; never guess the new period.
@@ -911,6 +1024,33 @@
         if (snap.budget) renderBudgetSnapshot(snap.budget);
         renderShoppingSnapshot(snap.shopping);
         const stamp = document.getElementById('offline-saved-at');
+        const shoppingForm = document.getElementById('offline-shopping-add-form');
+        if (shoppingForm && !shoppingForm.dataset.bound) {
+            shoppingForm.dataset.bound = '1';
+            shoppingForm.addEventListener('submit', async event => {
+                event.preventDefault();
+                const data = new FormData(shoppingForm);
+                const name = String(data.get('name') || '').trim().replace(/\\s+/g, ' ');
+                const maxPrice = Number(data.get('max_price') || 0);
+                if (!name || name.length > 200 || !Number.isFinite(maxPrice) || maxPrice < 0 || maxPrice > 10000000) {
+                    setStatus('Проверьте название и предельную цену товара.');
+                    return;
+                }
+                const submit = shoppingForm.querySelector('button[type="submit"]');
+                if (submit) submit.disabled = true;
+                try {
+                    await enqueueShoppingOperation('add', {
+                        name, store_name: String(data.get('store_name') || 'Любой'),
+                        weight: String(data.get('weight') || '').trim(), max_price: maxPrice,
+                        product_url: String(data.get('product_url') || '').trim()
+                    });
+                    shoppingForm.reset();
+                    setStatus('Товар сохранён на устройстве и ожидает синхронизации.');
+                    if (navigator.onLine) syncQueue();
+                } catch (error) { setStatus(error.message); }
+                finally { if (submit) submit.disabled = false; }
+            });
+        }
         if (stamp) stamp.textContent = 'Сохранено: ' + new Date(snap.generated_at).toLocaleString('ru-RU');
         list.replaceChildren();
         const reminders = document.createElement('section');
