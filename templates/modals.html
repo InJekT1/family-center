@@ -123,9 +123,12 @@
             <button type="submit" class="small" style="height: 48px;">+</button>
         </form>
         {% for s in stores %}
-        <div class="row" style="padding: 8px 0; border-bottom: 1px solid #f1f5f9;">
-            <span>{{ s.name }}</span>
-            <form action="/store/delete/{{ s.id }}" method="post" style="margin: 0;"><button type="submit" class="danger-soft small">🗑</button></form>
+        <div class="row" style="padding: 8px 0; border-bottom: 1px solid #f1f5f9; gap: 6px;">
+            <form action="/store/update/{{ s.id }}" method="post" class="row" style="flex: 1; margin: 0; gap: 6px;">
+                <input type="text" name="name" value="{{ s.name }}" aria-label="Название магазина {{ s.name }}" maxlength="80" required style="margin: 0; min-width: 0; height: 38px;">
+                <button type="submit" class="secondary small" aria-label="Сохранить магазин {{ s.name }}">✓</button>
+            </form>
+            <form action="/store/delete/{{ s.id }}" method="post" style="margin: 0;"><button type="submit" class="danger-soft small" aria-label="Удалить магазин {{ s.name }}">🗑</button></form>
         </div>
         {% endfor %}
     </div>
