@@ -1116,6 +1116,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("const queued = await pendingOperations()", client)
         self.assertIn("latest + 1", client)
         self.assertIn("return withQueueMutationLock(async () => {", client)
+        self.assertIn("const queuedShopping = (await pendingOperations()).some(operation =>", client)
+        self.assertIn("if (queuedShopping) return saved.shopping || shopping", client)
         self.assertIn("let shoppingQueuePaused = false", client)
         self.assertIn("shoppingQueuePaused = true", client)
         self.assertIn("if (shoppingQueuePaused) continue", client)
