@@ -169,6 +169,32 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("row.dataset.ringredients", script)
         self.assertIn("box.dataset.category === category", script)
 
+    def test_reverse_proxy_origin_scheme_preserves_csrf_host_validation(self):
+        from app.main import _external_origin_scheme, _is_same_origin_websocket
+
+        self.assertEqual(_external_origin_scheme("http", "https"), "https")
+        self.assertEqual(_external_origin_scheme("ws", "https, http"), "https")
+        self.assertEqual(_external_origin_scheme("https", None), "https")
+        self.assertEqual(_external_origin_scheme("http", None), "http")
+        self.assertEqual(_external_origin_scheme("other", None), "")
+        self.assertTrue(_is_same_origin_websocket("https://family.example", "family.example"))
+        self.assertFalse(_is_same_origin_websocket("https://attacker.example", "family.example"))
+
+    def test_weekly_meal_cell_picker_has_searchable_recipe_list(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        modal = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        script = (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        self.assertIn('id="mc-recipe-search"', modal)
+        self.assertIn('id="mc-recipe-list"', modal)
+        self.assertIn('data-recipe-option', modal)
+        self.assertIn("function filterMealRecipes()", script)
+        self.assertIn("function selectMealRecipe(", script)
+        self.assertIn("window.openMealCellModal = openMealCellModal", script)
+        self.assertIn("openMealCellModal(", template)
+
     def test_meal_calendar_has_weekday_grid_and_date_prefill_handler(self):
         shopping_html = (Path("templates") / "tab_shopping.html").read_text(encoding="utf-8")
         index_html = (Path("templates") / "index.html").read_text(encoding="utf-8") + "\n" + (Path("templates") / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (Path("templates") / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
