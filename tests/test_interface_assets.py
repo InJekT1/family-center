@@ -40,7 +40,7 @@ class InterfaceAssetTests(unittest.TestCase):
         script_url = "/static/offline-tasks.js?v=24"
         self.assertIn(f'src="{script_url}"', offline_html)
         self.assertIn(f"'{script_url}'", service_worker)
-        self.assertIn("family-center-shell-v41", service_worker)
+        self.assertIn("family-center-shell-v42", service_worker)
         # Shared cookies can change in another tab while this page remains bound
         # to its original rendered identity. Never persist a mismatched snapshot.
         self.assertIn("const expectedIdentity = identity ? { ...identity } : null;", offline_bundle)
@@ -336,8 +336,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("store.delete(operation.action_id)", client)
         self.assertIn("await repository.deleteProfile()", client)
         self.assertIn("await secureStore()", client)
-        self.assertIn("family-center-shell-v41", worker)
-        self.assertIn("family-center-ui.js?v=6", worker)
+        self.assertIn("family-center-shell-v42", worker)
+        self.assertIn("family-center-ui.js?v=7", worker)
         self.assertIn("/static/offline-tasks.js?v=24", worker)
         self.assertIn("if (!navigator.onLine)", client)
         self.assertIn("window.confirm(", client)
@@ -366,7 +366,7 @@ class InterfaceAssetTests(unittest.TestCase):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
         self.assertIn("/static/family-center-ui.css", response.text)
-        self.assertIn("/static/family-center-ui.js?v=6", response.text)
+        self.assertIn("/static/family-center-ui.js?v=7", response.text)
         self.assertIn("/static/family-center-ui.css?v=9", response.text)
         from pathlib import Path
         index_html = (Path(__file__).resolve().parents[1] / "templates" / "index.html").read_text(encoding="utf-8")
@@ -740,9 +740,9 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertNotIn("user-scalable=no", viewport)
         self.assertNotIn("maximum-scale=1.0", viewport)
         self.assertIn("family-center-ui.css?v=9", index)
-        self.assertIn("family-center-ui.js?v=6", index)
+        self.assertIn("family-center-ui.js?v=7", index)
         self.assertIn("family-center-ui.css?v=9", service_worker)
-        self.assertIn("family-center-shell-v41", service_worker)
+        self.assertIn("family-center-shell-v42", service_worker)
         self.assertNotIn("z-index: 140 !important", css)
         self.assertIn("z-index: 110 !important", css)
 
@@ -757,8 +757,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('aria-haspopup="dialog" aria-controls="sheet-more-menu"', index)
         self.assertIn('aria-expanded="false"', index)
         self.assertIn("trigger.setAttribute('aria-expanded', String(isOpen))", js)
-        self.assertIn('family-center-ui.js?v=6', index)
-        self.assertIn('family-center-ui.js?v=6', service_worker)
+        self.assertIn('family-center-ui.js?v=7', index)
+        self.assertIn('family-center-ui.js?v=7', service_worker)
         for emoji in ("🏠", "🛒", "📅", "💬", "☰"):
             self.assertIn(f'<span class="icon" aria-hidden="true">{emoji}</span>', index)
 
@@ -871,10 +871,19 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('body[data-theme="tg_dark"]', css)
         self.assertIn("family-center-ui.css?v=9", index)
         self.assertIn("family-center-ui.css?v=9", worker)
-        self.assertIn("family-center-shell-v41", worker)
+        self.assertIn("family-center-shell-v42", worker)
 
 
 
+    def test_each_section_has_a_distinct_concise_heading_label(self):
+        root = Path(__file__).resolve().parents[1]
+        ui = (root / "static" / "family-center-ui.js").read_text(encoding="utf-8")
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("eyebrow.textContent = meta.eyebrow", ui)
+        self.assertNotIn("eyebrow.textContent = 'Семейный центр'", ui)
+        for label in ["ПЛАНИРОВАНИЕ", "ФИНАНСЫ", "СЕМЕЙНЫЕ ДЕЛА", "ОБЩЕНИЕ", "ОБСЛУЖИВАНИЕ", "ОБУЧЕНИЕ", "ЗДОРОВЬЕ", "ДОМ", "АККАУНТ", "ПРИЛОЖЕНИЕ"]:
+            self.assertIn("eyebrow: '" + label + "'", ui)
+        self.assertIn("family-center-ui.js?v=7", index)
     def test_home_and_more_menu_keep_navigation_hierarchy_compact(self):
         root = Path(__file__).resolve().parents[1]
         home = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
