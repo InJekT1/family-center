@@ -917,7 +917,7 @@
                     try { renderBudgetSnapshot(await refreshBudgetSnapshot()); } catch (_) { /* Keep last saved budget. */ }
                     try {
                         const freshShopping = await refreshShoppingSnapshot();
-                        if (isOfflinePage && freshShopping) renderShoppingSnapshot(freshShopping);
+                        if (isOfflinePage) renderShoppingSnapshot(freshShopping);
                     } catch (_) { /* Keep the last safe shopping snapshot. */ }
                     await updateQueueStatus();
                 }
