@@ -1,0 +1,258 @@
+/* Family Center local security session.
+ * The PIN and CryptoKey are never persisted or broadcast. Only lock notifications cross tabs.
+ */
+(() => {
+    'use strict';
+
+    const CHANNEL_NAME = 'family-center-local-security-v1';
+    const IDLE_TIMEOUT_MS = 5 * 60 * 1000;
+    let activeStore = null;
+    let activeIdentity = null;
+    let channel = null;
+    let idleTimer = null;
+    let initialized = false;
+
+    function sameIdentity(left, right) {
+        return !!left && !!right &&
+            Number(left.user_id) === Number(right.user_id) &&
+            Number(left.family_id) === Number(right.family_id);
+    }
+
+    function normalizeIdentity(value) {
+        const userId = Number(value?.user_id);
+        const familyId = Number(value?.family_id);
+        if (!Number.isSafeInteger(userId) || userId <= 0 ||
+            !Number.isSafeInteger(familyId) || familyId <= 0) {
+            throw new Error('Не удалось определить аккаунт для защищённого офлайн-хранилища.');
+        }
+        return { user_id: userId, family_id: familyId };
+    }
+
+    function status(message) {
+        const node = document.getElementById('offline-sync-status') ||
+            document.getElementById('offline-security-status');
+        if (node) node.textContent = message;
+    }
+
+    function makeDialog(setup, errorText = '') {
+        const dialog = document.createElement('dialog');
+        dialog.setAttribute('aria-labelledby', 'fc-security-title');
+        dialog.style.cssText = 'width:min(440px,calc(100% - 32px));max-width:440px;border:1px solid #8886;border-radius:18px;padding:22px;background:Canvas;color:CanvasText;box-shadow:0 18px 70px #0005;';
+        const heading = document.createElement('h2');
+        heading.id = 'fc-security-title';
+        heading.textContent = setup ? 'Защита офлайн-данных' : 'Разблокировка офлайн-данных';
+        const explanation = document.createElement('p');
+        explanation.textContent = setup
+            ? 'Придумайте PIN или пароль не короче 6 символов. Он будет защищать сохранённые задачи, напоминания и бюджет на этом устройстве.'
+            : 'Введите PIN или пароль, созданный для этого аккаунта на этом устройстве.';
+        const error = document.createElement('p');
+        error.setAttribute('role', 'alert');
+        error.style.cssText = 'color:#b91c1c;min-height:1.3em;';
+        error.textContent = errorText;
+        const form = document.createElement('form');
+        form.method = 'dialog';
+        form.style.cssText = 'display:grid;gap:12px;';
+        const firstLabel = document.createElement('label');
+        firstLabel.textContent = setup ? 'Новый PIN / пароль' : 'PIN / пароль';
+        const first = document.createElement('input');
+        first.type = 'password';
+        first.autocomplete = setup ? 'new-password' : 'current-password';
+        first.minLength = 6;
+        first.maxLength = 128;
+        first.required = true;
+        first.style.cssText = 'box-sizing:border-box;width:100%;padding:12px;border:1px solid #8888;border-radius:10px;background:Canvas;color:CanvasText;font:inherit;';
+        firstLabel.appendChild(first);
+        form.appendChild(firstLabel);
+        let confirmation = null;
+        if (setup) {
+            const confirmLabel = document.createElement('label');
+            confirmLabel.textContent = 'Повторите PIN / пароль';
+            confirmation = document.createElement('input');
+            confirmation.type = 'password';
+            confirmation.autocomplete = 'new-password';
+            confirmation.minLength = 6;
+            confirmation.maxLength = 128;
+            confirmation.required = true;
+            confirmation.style.cssText = first.style.cssText;
+            confirmLabel.appendChild(confirmation);
+            form.appendChild(confirmLabel);
+        }
+        const buttons = document.createElement('div');
+        buttons.style.cssText = 'display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;';
+        const cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.textContent = 'Позже';
+        cancel.style.cssText = 'padding:10px 14px;border:1px solid #8888;border-radius:10px;background:transparent;color:inherit;font:inherit;';
+        const submit = document.createElement('button');
+        submit.type = 'submit';
+        submit.textContent = setup ? 'Создать защиту' : 'Разблокировать';
+        submit.style.cssText = 'padding:10px 14px;border:0;border-radius:10px;background:#2563eb;color:white;font:inherit;';
+        buttons.append(cancel, submit);
+        form.appendChild(buttons);
+        dialog.append(heading, explanation, error, form);
+        document.body.appendChild(dialog);
+        return { dialog, form, first, confirmation, error, cancel };
+    }
+
+    function askForPin(setup, errorText = '') {
+        return new Promise((resolve, reject) => {
+            const ui = makeDialog(setup, errorText);
+            let settled = false;
+            const close = value => {
+                if (settled) return;
+                settled = true;
+                try { ui.dialog.close(); } catch (_) {}
+                ui.dialog.remove();
+                if (value) resolve(value);
+                else reject(new Error('Разблокировка локальных данных отменена.'));
+            };
+            ui.cancel.addEventListener('click', () => close(null));
+            ui.dialog.addEventListener('cancel', event => { event.preventDefault(); close(null); });
+            ui.form.addEventListener('submit', event => {
+                event.preventDefault();
+                const pin = ui.first.value;
+                if (pin.length < 6) {
+                    ui.error.textContent = 'Нужно не менее 6 символов.';
+                    ui.first.focus();
+                    return;
+                }
+                if (ui.confirmation && pin !== ui.confirmation.value) {
+                    ui.error.textContent = 'Значения не совпадают.';
+                    ui.confirmation.value = '';
+                    ui.confirmation.focus();
+                    return;
+                }
+                close(pin);
+            });
+            if (typeof ui.dialog.showModal === 'function') ui.dialog.showModal();
+            else ui.dialog.setAttribute('open', '');
+            ui.first.focus();
+        });
+    }
+
+    async function promptUnlock() {
+        if (!activeStore) throw new Error('Защищённое хранилище не инициализировано.');
+        if (activeStore.isUnlocked()) return true;
+        const setup = !(await activeStore.hasProfile());
+        let lastError = '';
+        while (true) {
+            const pin = await askForPin(setup, lastError);
+            try {
+                if (setup) {
+                    await activeStore.createProfile(pin);
+                    const migration = await activeStore.migrateLegacy();
+                    status(migration.legacyCleanupPending
+                        ? 'Защита включена. Старые данные требуют дополнительной проверки очистки.'
+                        : 'Защита офлайн-данных включена.');
+                } else {
+                    await activeStore.unlock(pin);
+                    const migration = await activeStore.migrateLegacy();
+                    status(migration.legacyCleanupPending
+                        ? 'Данные разблокированы. Обнаружена незавершённая очистка старой копии.'
+                        : 'Локальные данные разблокированы.');
+                }
+                startIdleTimer();
+                announce('unlocked');
+                return true;
+            } catch (error) {
+                lastError = error?.message || 'Не удалось разблокировать локальные данные.';
+                if (setup && await activeStore.hasProfile()) {
+                    // Profile creation committed; the next attempt must authenticate.
+                    setup = false;
+                }
+            }
+        }
+    }
+
+    function clearIdleTimer() {
+        if (idleTimer !== null) {
+            clearTimeout(idleTimer);
+            idleTimer = null;
+        }
+    }
+
+    function startIdleTimer() {
+        clearIdleTimer();
+        if (!activeStore?.isUnlocked()) return;
+        idleTimer = setTimeout(() => lock('idle'), IDLE_TIMEOUT_MS);
+    }
+
+    function announce(type) {
+        if (channel) {
+            try { channel.postMessage({ type, at: Date.now() }); } catch (_) {}
+        }
+    }
+
+    function lock(reason = 'manual', broadcast = true) {
+        clearIdleTimer();
+        if (activeStore) activeStore.lock();
+        if (broadcast) announce('lock');
+        status(reason === 'idle'
+            ? 'Локальные данные заблокированы после периода бездействия.'
+            : 'Локальные данные заблокированы. Для просмотра потребуется PIN.');
+    }
+
+    function bindLifecycle() {
+        if (initialized) return;
+        initialized = true;
+        if ('BroadcastChannel' in window) {
+            channel = new BroadcastChannel(CHANNEL_NAME);
+            channel.addEventListener('message', event => {
+                if (event.data?.type === 'lock') lock('remote', false);
+            });
+        }
+        const activity = () => {
+            if (activeStore?.isUnlocked()) startIdleTimer();
+        };
+        ['pointerdown', 'keydown', 'touchstart'].forEach(name => {
+            document.addEventListener(name, activity, { passive: true });
+        });
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) lock('hidden');
+        });
+        window.addEventListener('pagehide', () => lock('pagehide'));
+        window.addEventListener('pageshow', () => {
+            if (activeStore && !activeStore.isUnlocked()) {
+                status('Локальные данные заблокированы. Введите PIN при следующем обращении.');
+            }
+        });
+        window.addEventListener('storage', event => {
+            if (event.key === 'fc_local_security_lock') lock('remote', false);
+        });
+    }
+
+    async function initialize(identity) {
+        const normalized = normalizeIdentity(identity);
+        if (sameIdentity(activeIdentity, normalized) && activeStore?.isUnlocked()) return true;
+        if (activeStore) lock('account-switch');
+        activeIdentity = normalized;
+        activeStore = window.FamilyCenterSecureOffline.createSecureOfflineStore({
+            identity: normalized
+        });
+        bindLifecycle();
+        return promptUnlock();
+    }
+
+    async function ensureUnlocked() {
+        if (!activeStore) throw new Error('Сначала подтвердите аккаунт для офлайн-хранилища.');
+        if (!activeStore.isUnlocked()) await promptUnlock();
+        if (!activeStore.isUnlocked()) throw new Error('Локальные данные заблокированы.');
+        startIdleTimer();
+        return activeStore;
+    }
+
+    function getStore() {
+        return ensureUnlocked();
+    }
+
+    function getIdentity() {
+        return activeIdentity ? { ...activeIdentity } : null;
+    }
+
+    const api = Object.freeze({
+        initialize, ensureUnlocked, getStore, getIdentity,
+        lock, isUnlocked: () => !!activeStore?.isUnlocked()
+    });
+    if (typeof module !== 'undefined' && module.exports) module.exports = api;
+    window.FamilyCenterSecureSession = api;
+})();
