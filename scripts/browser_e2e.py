@@ -301,9 +301,11 @@ def run_desktop(browser, base_url: str) -> None:
     queue_page = context.new_page()
     queue_page.add_init_script("""(() => {
         window.__offlineMutationCalls = [];
+        window.__offlineSnapshotCalls = 0;
         const originalFetch = window.fetch.bind(window);
         window.fetch = (input, init) => {
             const url = typeof input === 'string' ? input : (input?.url || '');
+            if (url.includes('/api/offline/tasks')) window.__offlineSnapshotCalls += 1;
             const method = String(init?.method || (input instanceof Request ? input.method : 'GET')).toUpperCase();
             if (method === 'POST' && (
                 url.includes('/api/offline/task-state') ||
@@ -342,6 +344,7 @@ def run_desktop(browser, base_url: str) -> None:
         db.close();
     }""")
     queue_page.reload(wait_until="domcontentloaded")
+    queue_page.wait_for_function("() => (window.__offlineSnapshotCalls || 0) >= 3", timeout=10000)
     queue_page.wait_for_function(
         "() => document.querySelector('#offline-sync-status')?.textContent.includes('синхронизированы')",
         timeout=10000,
