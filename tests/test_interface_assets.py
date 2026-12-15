@@ -24,6 +24,11 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn(f'src="{script_url}"', offline_html)
         self.assertIn(f"'{script_url}'", service_worker)
         self.assertIn("family-center-shell-v19", service_worker)
+        # Shared cookies can change in another tab while this page remains bound
+        # to its original rendered identity. Never persist a mismatched snapshot.
+        self.assertIn("const expectedIdentity = identity ? { ...identity } : null;", offline_bundle)
+        self.assertIn("Number(snapshot.user_id) !== Number(expectedIdentity.user_id)", offline_bundle)
+        self.assertIn("Данные другого аккаунта не были показаны", offline_bundle)
         page_template = (root / "templates" / "index.html").read_text(encoding="utf-8")
         self.assertIn(f'src="{script_url}"', page_template)
         push_script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
