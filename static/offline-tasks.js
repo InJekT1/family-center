@@ -1048,8 +1048,16 @@
                 const operations = (await pendingOperations()).sort((left, right) =>
                     String(left.created_at || '').localeCompare(String(right.created_at || '')) ||
                     String(left.action_id || '').localeCompare(String(right.action_id || '')));
+                let shoppingQueuePaused = false;
                 for (const operation of operations) {
                     if (!identity || operation.user_id !== identity.user_id || operation.family_id !== identity.family_id) continue;
+                    if (operation.kind === 'shopping_operation') {
+                        // A rejected earlier shopping change may be a prerequisite for later
+                        // operations (for example store creation before adding its products).
+                        // Keep the remaining shopping queue intact until the user resolves it.
+                        if (operation.status === 'blocked') { shoppingQueuePaused = true; continue; }
+                        if (shoppingQueuePaused) continue;
+                    }
                     if (operation.status === 'blocked') continue;
                     if (operation.kind === 'shopping_operation') {
                         const response = await fetch('/api/offline/shopping/operation', {
@@ -1073,6 +1081,7 @@
                                 operation.server_state = failure.current_state || null;
                             } catch (_) { operation.error_code = 'server_rejected'; }
                             await tx(QUEUE, 'readwrite', store => store.put(operation));
+                            shoppingQueuePaused = true;
                             continue;
                         }
                         if (!response.ok) throw new Error('Не удалось синхронизировать изменение покупок.');
