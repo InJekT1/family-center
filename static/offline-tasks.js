@@ -209,12 +209,13 @@
     async function enqueue(taskId, desired) {
         const snap = await currentSnapshot();
         if (!snap || !snap.tasks.some(task => task.id === taskId)) throw new Error('Задача отсутствует в сохранённом списке. Подключитесь к интернету.');
+        const task = snap.tasks.find(item => item.id === taskId);
         const operation = {
             action_id: makeId(), user_id: snap.user_id, family_id: snap.family_id,
-            task_item_id: taskId, is_done: desired, created_at: new Date().toISOString()
+            task_item_id: taskId, base_is_done: !!task.is_done,
+            is_done: desired, created_at: new Date().toISOString()
         };
         await tx(QUEUE, 'readwrite', store => store.put(operation));
-        const task = snap.tasks.find(item => item.id === taskId);
         task.is_done = desired;
         task.completed_at = desired ? operation.created_at : null;
         await saveSnapshot(snap);
@@ -521,6 +522,7 @@
                             action_id: operation.action_id,
                             task_item_id: operation.task_item_id,
                             is_done: operation.is_done,
+                            base_is_done: operation.base_is_done,
                             expected_user_id: operation.user_id,
                             expected_family_id: operation.family_id
                         })
