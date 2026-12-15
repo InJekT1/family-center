@@ -3353,6 +3353,29 @@ async def apply_offline_shopping_operation(request: Request, db: Session = Depen
             result = {}
         return JSONResponse({"status": "already_applied", **result}, headers=headers)
 
+    # Serialize mutations within one family on databases that support row-level locks.
+    # This closes the read-check-write race for edits from different devices.
+    family = db.query(models.Family).filter(
+        models.Family.id == user.family_id,
+    ).with_for_update().first()
+    if not family:
+        return JSONResponse({"error": "family_required"}, status_code=403, headers=headers)
+
+    # Another request may have committed the same idempotency key while this request
+    # waited for the family lock. Return its recorded result instead of repeating work.
+    previous = db.query(models.OfflineShoppingOperation).filter(
+        models.OfflineShoppingOperation.family_id == user.family_id,
+        models.OfflineShoppingOperation.operation_key == operation_key,
+    ).first()
+    if previous:
+        if previous.user_id != user.id or previous.payload_hash != payload_hash:
+            return JSONResponse({"error": "operation_key_conflict"}, status_code=409, headers=headers)
+        try:
+            result = json.loads(previous.result_json or "{}")
+        except Exception:
+            result = {}
+        return JSONResponse({"status": "already_applied", **result}, headers=headers)
+
     if operation_type == "add":
         name = " ".join(str(payload.get("name") or "").split())
         store_name = " ".join(str(payload.get("store_name") or "Любой").split()) or "Любой"
