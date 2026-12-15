@@ -2885,9 +2885,12 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(db.query(models.DatedMealPlan).filter_by(id=foreign_id).count(), 1)
 
     def test_dated_mealplan_edit_updates_owned_plan(self):
+        current_week_start = realtime.now_msk().date() - timedelta(days=realtime.now_msk().date().weekday())
+        old_date = (current_week_start + timedelta(days=1)).strftime("%Y-%m-%d")
+        new_date = (current_week_start + timedelta(days=3)).strftime("%Y-%m-%d")
         with self.TestSessionLocal() as db:
             plan = models.DatedMealPlan(
-                family_id=self.family_a_id, plan_date="2099-01-02",
+                family_id=self.family_a_id, plan_date=old_date,
                 meal_type="dinner", custom_title="Old dinner",
             )
             db.add(plan)
@@ -2897,7 +2900,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         response = self.client.post(
             "/mealplan/date/set",
             data={
-                "plan_id": str(plan_id), "plan_date": "2099-01-04",
+                "plan_id": str(plan_id), "plan_date": new_date,
                 "meal_type": "lunch", "recipe_id": "0",
                 "custom_title": "Updated lunch",
             },
@@ -2906,22 +2909,26 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 303)
         with self.TestSessionLocal() as db:
             updated = db.query(models.DatedMealPlan).filter_by(id=plan_id).one()
-            self.assertEqual(updated.plan_date, "2099-01-04")
+            self.assertEqual(updated.plan_date, new_date)
             self.assertEqual(updated.meal_type, "lunch")
             self.assertEqual(updated.custom_title, "Updated lunch")
 
     def test_dated_mealplan_edit_rejects_foreign_plan_and_occupied_slot(self):
+        current_week_start = realtime.now_msk().date() - timedelta(days=realtime.now_msk().date().weekday())
+        own_date = (current_week_start + timedelta(days=1)).strftime("%Y-%m-%d")
+        occupied_date = (current_week_start + timedelta(days=2)).strftime("%Y-%m-%d")
+        foreign_date = (current_week_start + timedelta(days=3)).strftime("%Y-%m-%d")
         with self.TestSessionLocal() as db:
             own = models.DatedMealPlan(
-                family_id=self.family_a_id, plan_date="2099-01-02",
+                family_id=self.family_a_id, plan_date=own_date,
                 meal_type="dinner", custom_title="Own",
             )
             occupied = models.DatedMealPlan(
-                family_id=self.family_a_id, plan_date="2099-01-03",
+                family_id=self.family_a_id, plan_date=occupied_date,
                 meal_type="lunch", custom_title="Occupied",
             )
             foreign = models.DatedMealPlan(
-                family_id=self.family_b_id, plan_date="2099-01-04",
+                family_id=self.family_b_id, plan_date=foreign_date,
                 meal_type="dinner", custom_title="Foreign",
             )
             db.add_all([own, occupied, foreign])
@@ -2931,7 +2938,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.client.post(
             "/mealplan/date/set",
             data={
-                "plan_id": str(own_id), "plan_date": "2099-01-03",
+                "plan_id": str(own_id), "plan_date": occupied_date,
                 "meal_type": "lunch", "recipe_id": "0", "custom_title": "Overwrite",
             },
             follow_redirects=False,
@@ -2939,7 +2946,8 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.client.post(
             "/mealplan/date/set",
             data={
-                "plan_id": str(foreign_id), "plan_date": "2099-01-05",
+                "plan_id": str(foreign_id),
+                "plan_date": (current_week_start + timedelta(days=4)).strftime("%Y-%m-%d"),
                 "meal_type": "dinner", "recipe_id": "0", "custom_title": "Hijack",
             },
             follow_redirects=False,
@@ -2948,7 +2956,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(db.query(models.DatedMealPlan).filter_by(id=own_id).one().custom_title, "Own")
             self.assertEqual(db.query(models.DatedMealPlan).filter_by(id=foreign_id).one().custom_title, "Foreign")
             self.assertEqual(db.query(models.DatedMealPlan).filter_by(
-                family_id=self.family_a_id, plan_date="2099-01-03", meal_type="lunch"
+                family_id=self.family_a_id, plan_date=occupied_date, meal_type="lunch"
             ).one().custom_title, "Occupied")
 
     def test_weekly_mealplan_move_preserves_source_when_target_is_occupied(self):
@@ -3486,7 +3494,9 @@ class RouteAuthorizationTests(unittest.TestCase):
             response.text,
         )
 
-    def test_mealplan_cart_includes_future_dated_recipes_and_deduplicates_ingredients(self):
+    def test_mealplan_cart_includes_current_week_dated_recipes_and_deduplicates_ingredients(self):
+        current_week_start = realtime.now_msk().date() - timedelta(days=realtime.now_msk().date().weekday())
+        dated_day = (current_week_start + timedelta(days=4)).strftime("%Y-%m-%d")
         with self.TestSessionLocal() as db:
             weekly_recipe = models.Recipe(
                 family_id=self.family_a_id, owner_id=self.user_a_id,
@@ -3505,7 +3515,7 @@ class RouteAuthorizationTests(unittest.TestCase):
                 meal_type="dinner", recipe_id=weekly_recipe.id,
             ))
             db.add(models.DatedMealPlan(
-                family_id=self.family_a_id, plan_date="2099-01-01",
+                family_id=self.family_a_id, plan_date=dated_day,
                 meal_type="dinner", recipe_id=dated_recipe.id,
             ))
             db.commit()
