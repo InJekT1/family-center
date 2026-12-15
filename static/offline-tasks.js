@@ -16,9 +16,23 @@
     let dbPromise = null;
     let lockDbPromise = null;
     let syncRunning = false;
+    let persistenceRequested = false;
+
+    function requestPersistentStorage() {
+        if (persistenceRequested) return;
+        persistenceRequested = true;
+        try {
+            const storage = navigator.storage;
+            if (storage && typeof storage.persist === 'function') {
+                // Best-effort only: browsers may decline persistent storage, but offline work remains usable.
+                Promise.resolve(storage.persist()).catch(() => false);
+            }
+        } catch (_) { /* Storage persistence is an optional browser capability. */ }
+    }
 
     function openDb() {
         if (dbPromise) return dbPromise;
+        requestPersistentStorage();
         dbPromise = new Promise((resolve, reject) => {
             if (!('indexedDB' in window)) return reject(new Error('Локальное хранилище недоступно'));
             const request = indexedDB.open(DB_NAME, DB_VERSION);
