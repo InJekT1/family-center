@@ -20,10 +20,10 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("if (!isOfflinePage && (!document.body?.dataset.userId || !document.body?.dataset.familyId)) return;", offline_bundle)
         offline_html = (root / "static" / "offline.html").read_text(encoding="utf-8")
         service_worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
-        script_url = "/static/offline-tasks.js?v=14"
+        script_url = "/static/offline-tasks.js?v=15"
         self.assertIn(f'src="{script_url}"', offline_html)
         self.assertIn(f"'{script_url}'", service_worker)
-        self.assertIn("family-center-shell-v19", service_worker)
+        self.assertIn("family-center-shell-v20", service_worker)
         # Shared cookies can change in another tab while this page remains bound
         # to its original rendered identity. Never persist a mismatched snapshot.
         self.assertIn("const expectedIdentity = identity ? { ...identity } : null;", offline_bundle)
@@ -32,7 +32,7 @@ class InterfaceAssetTests(unittest.TestCase):
         page_template = (root / "templates" / "index.html").read_text(encoding="utf-8")
         self.assertIn(f'src="{script_url}"', page_template)
         push_script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
-        self.assertIn('navigator.serviceWorker.register("/sw.js?v=19")', push_script)
+        self.assertIn('navigator.serviceWorker.register("/sw.js?v=20")', push_script)
     @classmethod
     def setUpClass(cls):
         cls.client = TestClient(app)
@@ -231,7 +231,7 @@ class InterfaceAssetTests(unittest.TestCase):
         health_script = (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
         self.assertIn("requestPushPermission()", settings)
         self.assertIn("Настроить уведомления на этом устройстве", settings)
-        self.assertIn("navigator.serviceWorker.register('/sw.js?v=19')", health_script)
+        self.assertIn("navigator.serviceWorker.register('/sw.js?v=20')", health_script)
         self.assertIn("reg.pushManager.getSubscription()", core)
         self.assertIn("/api/push/subscribe", core)
         self.assertNotIn("setInterval(() => {", core)
@@ -253,7 +253,7 @@ class InterfaceAssetTests(unittest.TestCase):
         worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
         client = (root / "static" / "offline-tasks.js").read_text(encoding="utf-8")
         offline = (root / "static" / "offline.html").read_text(encoding="utf-8")
-        self.assertIn("/static/offline-tasks.js?v=14", index)
+        self.assertIn("/static/offline-tasks.js?v=15", index)
         self.assertIn("/static/offline.html", worker)
         self.assertIn("cache.match('/static/offline.html')", worker)
         self.assertIn("/api/offline/tasks", client)
@@ -307,8 +307,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("allPending.filter(item => item.user_id === identity.user_id && item.family_id === identity.family_id)", client)
         self.assertIn("queue.delete(operation.action_id)", client)
         self.assertIn("snapshots.delete(snapshotKey(departingIdentity.user_id, departingIdentity.family_id))", client)
-        self.assertIn("family-center-shell-v19", worker)
-        self.assertIn("/static/offline-tasks.js?v=14", worker)
+        self.assertIn("family-center-shell-v20", worker)
+        self.assertIn("/static/offline-tasks.js?v=15", worker)
         self.assertIn("if (!navigator.onLine)", client)
         self.assertIn("window.confirm(", client)
         self.assertIn("pendingOperations()", client)
@@ -710,7 +710,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertNotIn("maximum-scale=1.0", viewport)
         self.assertIn("family-center-ui.css?v=6", index)
         self.assertIn("family-center-ui.css?v=6", service_worker)
-        self.assertIn("family-center-shell-v19", service_worker)
+        self.assertIn("family-center-shell-v20", service_worker)
         self.assertNotIn("z-index: 140 !important", css)
         self.assertIn("z-index: 110 !important", css)
 
@@ -755,7 +755,7 @@ class InterfaceAssetTests(unittest.TestCase):
 
         self.assertIn("await cache.addAll(REQUIRED_OFFLINE_ASSETS)", worker)
         self.assertIn("'/static/offline.html'", worker)
-        self.assertIn("'/static/offline-tasks.js?v=14'", worker)
+        self.assertIn("'/static/offline-tasks.js?v=15'", worker)
         self.assertIn("navigator.storage", offline_script)
         self.assertIn("storage.persist()", offline_script)
         self.assertIn("Promise.resolve(storage.persist()).catch(() => false)", offline_script)
@@ -765,7 +765,7 @@ class InterfaceAssetTests(unittest.TestCase):
 
         root = Path(__file__).resolve().parents[1]
         script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
-        self.assertIn('navigator.serviceWorker.register("/sw.js?v=19")', script)
+        self.assertIn('navigator.serviceWorker.register("/sw.js?v=20")', script)
         self.assertIn('document.querySelector(\'input[name="push_enabled"]\')', script)
         self.assertIn("pushToggle.checked = true", script)
 
