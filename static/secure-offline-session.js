@@ -133,7 +133,7 @@
     async function promptUnlock() {
         if (!activeStore) throw new Error('Защищённое хранилище не инициализировано.');
         if (activeStore.isUnlocked()) return true;
-        const setup = !(await activeStore.hasProfile());
+        let setup = !(await activeStore.hasProfile());
         let lastError = '';
         while (true) {
             const pin = await askForPin(setup, lastError);
@@ -157,7 +157,9 @@
             } catch (error) {
                 lastError = error?.message || 'Не удалось разблокировать локальные данные.';
                 if (setup && await activeStore.hasProfile()) {
-                    // Profile creation committed; the next attempt must authenticate.
+                    // Profile creation committed; migration failed. Require authentication
+                    // before retrying instead of leaving a half-initialized session unlocked.
+                    activeStore.lock();
                     setup = false;
                 }
             }
@@ -180,6 +182,9 @@
     function announce(type) {
         if (channel) {
             try { channel.postMessage({ type, at: Date.now() }); } catch (_) {}
+        }
+        if (type === 'lock') {
+            try { localStorage.setItem('fc_local_security_lock', String(Date.now())); } catch (_) {}
         }
     }
 
