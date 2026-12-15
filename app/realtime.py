@@ -201,6 +201,8 @@ def run_auto_migrations(target_engine=engine, create_backup=True):
         "CREATE INDEX IF NOT EXISTS ix_car_logs_family_created ON car_logs (family_id, created_at)",
         "CREATE INDEX IF NOT EXISTS ix_active_treatments_family_active_dose ON active_treatments (family_id, is_active, next_dose_at)",
         "CREATE INDEX IF NOT EXISTS ix_doctor_appointments_family_completed_visit ON doctor_appointments (family_id, is_completed, visit_at)",
+        "CREATE INDEX IF NOT EXISTS ix_active_treatments_patient_user ON active_treatments (patient_user_id)",
+        "CREATE INDEX IF NOT EXISTS ix_doctor_appointments_patient_user ON doctor_appointments (patient_user_id)",
         "CREATE INDEX IF NOT EXISTS ix_purchase_receipts_family_archive_created ON purchase_receipts (family_id, is_archived, created_at)",
         "CREATE INDEX IF NOT EXISTS ix_weekly_meal_plan_family_day_type ON weekly_meal_plan (family_id, day_index, meal_type)",
         "CREATE INDEX IF NOT EXISTS ix_dated_meal_plans_family_date ON dated_meal_plans (family_id, plan_date)",
