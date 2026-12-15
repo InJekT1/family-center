@@ -933,3 +933,55 @@
                 alert("Не удалось отключить уведомления: " + (error.message || error));
             }
         }
+
+        async function loadPushDevices() {
+            const box = document.getElementById('push-devices-list');
+            if (!box) return;
+            box.textContent = 'Загружаем список устройств…';
+            try {
+                const response = await fetch('/api/push/devices', { credentials: 'same-origin' });
+                const data = await response.json();
+                if (!response.ok || data.status !== 'ok') throw new Error(data.message || 'Не удалось загрузить устройства.');
+                box.replaceChildren();
+                if (!data.devices.length) {
+                    box.textContent = 'Подключённых устройств пока нет.';
+                    return;
+                }
+                data.devices.forEach(device => {
+                    const row = document.createElement('div');
+                    row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--border);';
+                    const info = document.createElement('div');
+                    info.style.minWidth = '0';
+                    const label = document.createElement('div');
+                    label.style.fontWeight = '600';
+                    label.textContent = device.label || 'Устройство';
+                    const meta = document.createElement('div');
+                    meta.style.cssText = 'font-size:11px;color:var(--muted);overflow-wrap:anywhere;';
+                    meta.textContent = [device.provider, device.last_seen_at ? 'Последняя активность: ' + new Date(device.last_seen_at).toLocaleString() : 'Дата активности неизвестна'].filter(Boolean).join(' · ');
+                    info.append(label, meta);
+                    const remove = document.createElement('button');
+                    remove.type = 'button';
+                    remove.className = 'danger-soft small';
+                    remove.textContent = 'Удалить';
+                    remove.setAttribute('aria-label', 'Отключить устройство: ' + (device.label || 'устройство'));
+                    remove.addEventListener('click', async () => {
+                        if (!confirm('Отключить это устройство от Push-уведомлений?')) return;
+                        remove.disabled = true;
+                        try {
+                            const result = await fetch('/api/push/devices/' + encodeURIComponent(device.id) + '/remove', { method: 'POST', credentials: 'same-origin' });
+                            const payload = await result.json();
+                            if (!result.ok || payload.status !== 'ok' || payload.removed !== 1) throw new Error(payload.message || 'Устройство не удалено.');
+                            await loadPushDevices();
+                        } catch (error) {
+                            alert(error.message || 'Не удалось отключить устройство.');
+                            remove.disabled = false;
+                        }
+                    });
+                    row.append(info, remove);
+                    box.appendChild(row);
+                });
+            } catch (error) {
+                box.textContent = error.message || 'Ошибка загрузки списка устройств.';
+            }
+        }
+
