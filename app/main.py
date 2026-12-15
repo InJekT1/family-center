@@ -264,7 +264,11 @@ async def enforce_module_permissions(request: Request, call_next):
     # browser Origin as defense in depth for every state-changing HTTP request.
     if request.method.upper() in {"POST", "PUT", "PATCH", "DELETE"}:
         origin = request.headers.get("origin")
-        if origin and not _is_same_origin_websocket(origin, request.headers.get("host")):
+        origin_scheme = urlsplit(origin).scheme.lower() if origin else ""
+        if origin and (
+            origin_scheme != request.url.scheme.lower()
+            or not _is_same_origin_websocket(origin, request.headers.get("host"))
+        ):
             return JSONResponse(
                 {"error": "cross_origin_request_rejected"},
                 status_code=403,
