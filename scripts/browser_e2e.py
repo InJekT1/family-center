@@ -950,8 +950,13 @@ def run_mealplan_e2e(browser, base_url: str) -> None:
     login(page, base_url)
 
     def open_weekly_menu():
-        # Re-check the local vault immediately before navigation: on mobile,
-        # a visibility transition can legitimately lock the session after login.
+        # A form POST performs a full server redirect. Wait for deferred security
+        # bundles on the destination document before asking the vault to unlock.
+        page.wait_for_load_state("load", timeout=15000)
+        if page.locator('form[action="/login"]').count():
+            raise AssertionError(
+                f"Meal planner redirect lost the authenticated session: url={page.url}"
+            )
         unlock_local_vault(page)
         page.locator("#nav-shopping").click()
         assert_active_section(page, "shopping")
@@ -986,7 +991,7 @@ def run_mealplan_e2e(browser, base_url: str) -> None:
         })""")
         raise AssertionError(f"Meal editor did not open: {state}; browser errors: {page_errors}") from error
     page.locator("#mc-custom").fill("Тестовый семейный завтрак")
-    with page.expect_navigation(wait_until="domcontentloaded"):
+    with page.expect_navigation(wait_until="load"):
         page.locator("#sheet-meal-cell form button[type='submit']").first.click()
 
     open_weekly_menu()
@@ -1003,7 +1008,7 @@ def run_mealplan_e2e(browser, base_url: str) -> None:
         return date.toISOString().slice(0, 10);
     }""")
     page.locator("#md-target-date").fill(target_date)
-    with page.expect_navigation(wait_until="domcontentloaded"):
+    with page.expect_navigation(wait_until="load"):
         page.locator("#mealplan-move-date-form button[type='submit']").click()
 
     open_weekly_menu()
