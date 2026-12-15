@@ -6443,7 +6443,6 @@ class RouteAuthorizationTests(unittest.TestCase):
         operation_key = str(uuid.uuid4())
         payload = {
             "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
-            "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
             "operation_key": operation_key, "type": "income", "category": "Премия",
             "amount": 12500.50, "comment": "Разовая выплата", "is_personal": False,
         }
@@ -6486,7 +6485,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             with self.subTest(amount=amount):
                 response = self.client.post("/api/offline/budget/transaction", json={
                     "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
-            "operation_key": str(uuid.uuid4()), "type": "expense",
+                    "operation_key": str(uuid.uuid4()), "type": "expense",
                     "category": "Покупки", "amount": amount, "is_personal": False,
                 })
                 self.assertEqual(response.status_code, 400)
