@@ -26,6 +26,17 @@
         return { user_id: userId, family_id: familyId };
     }
 
+    function assertLegacyOwnership(snapshots, queue) {
+        for (const row of [...snapshots, ...queue]) {
+            const userId = Number(row?.user_id);
+            const familyId = Number(row?.family_id);
+            if (!Number.isSafeInteger(userId) || userId <= 0 ||
+                !Number.isSafeInteger(familyId) || familyId <= 0) {
+                throw new Error('Legacy offline record has no reliable profile owner; automatic migration is blocked.');
+            }
+        }
+    }
+
     function requestResult(request) {
         return new Promise((resolve, reject) => {
             request.onsuccess = () => resolve(request.result);
@@ -156,6 +167,7 @@
                         requestResult(tx.objectStore('queue').getAll()),
                         done
                     ]);
+                    assertLegacyOwnership(snapshots, queue);
                     return {
                         snapshots: snapshots.filter(row => Number(row.user_id) === identity.user_id && Number(row.family_id) === identity.family_id),
                         queue: queue.filter(row => Number(row.user_id) === identity.user_id && Number(row.family_id) === identity.family_id)
@@ -174,6 +186,16 @@
                 const db = await openDatabase(LEGACY_DB_NAME, LEGACY_DB_VERSION);
                 try {
                     if (!STORES.every(name => db.objectStoreNames.contains(name))) return;
+                    // Validate every row before deleting only this profile. Unknown-owner
+                    // plaintext must never be silently abandoned or attributed to a user.
+                    const readTx = db.transaction(STORES, 'readonly');
+                    const readDone = transactionDone(readTx);
+                    const [snapshots, queue] = await Promise.all([
+                        requestResult(readTx.objectStore('snapshots').getAll()),
+                        requestResult(readTx.objectStore('queue').getAll()),
+                        readDone
+                    ]);
+                    assertLegacyOwnership(snapshots, queue);
                     const tx = db.transaction(STORES, 'readwrite');
                     for (const storeName of STORES) {
                         const store = tx.objectStore(storeName);
