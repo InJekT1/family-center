@@ -287,6 +287,21 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertNotIn("staleKeys", client)
         self.assertIn("offline-task-list", offline)
 
+    def test_account_sync_scripts_wait_until_a_family_session_exists(self):
+        root = Path(__file__).resolve().parents[1]
+        english_sync = (root / "static" / "english_sync.js").read_text(encoding="utf-8")
+        offline_tasks = (root / "static" / "offline-tasks.js").read_text(encoding="utf-8")
+        self.assertIn("if (!document.body?.dataset.userId || !document.body?.dataset.familyId) return;", english_sync)
+        self.assertIn("if (!document.body?.dataset.userId || !document.body?.dataset.familyId) return;", offline_tasks)
+
+    def test_browser_e2e_captures_script_error_source_locations(self):
+        root = Path(__file__).resolve().parents[1]
+        browser_test = (root / "scripts" / "browser_e2e.py").read_text(encoding="utf-8")
+        self.assertIn("window.__browserWindowErrors", browser_test)
+        self.assertIn("event.filename", browser_test)
+        self.assertIn("event.lineno", browser_test)
+        self.assertIn("window error:", browser_test)
+
     def test_application_shell_loads_new_interface_assets(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
