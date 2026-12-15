@@ -7764,7 +7764,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             data={
                 "mode": "list",
                 "title": "Подготовка к поездке",
-                "tasks_text": "Проверить документы\\nСобрать вещи",
+                "tasks_text": "Проверить документы\nСобрать вещи",
                 "is_shared": "on",
             },
             follow_redirects=False,
