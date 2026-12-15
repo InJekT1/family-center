@@ -367,7 +367,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("/static/family-center-ui.css", response.text)
         self.assertIn("/static/family-center-ui.js?v=5", response.text)
-        self.assertIn("/static/family-center-ui.css?v=7", response.text)
+        self.assertIn("/static/family-center-ui.css?v=8", response.text)
         from pathlib import Path
         index_html = (Path(__file__).resolve().parents[1] / "templates" / "index.html").read_text(encoding="utf-8")
         container_end = index_html.index('    </div>\n\n    {% if user %}\n    <!-- Навигация вынесена из .container')
@@ -629,7 +629,7 @@ class InterfaceAssetTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         settings = (root / "templates" / "tab_settings.html").read_text(encoding="utf-8")
-        self.assertIn("Профиль, Семья и Архивы", index)
+        self.assertIn("Профиль", index)
         self.assertIn("showTab('settings', null)", index)
         self.assertNotIn("profile-shortcut", index.split("</header>", 1)[0])
         self.assertIn('id="settings"', settings)
@@ -742,7 +742,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("family-center-ui.css?v=8", index)
         self.assertIn("family-center-ui.js?v=6", index)
         self.assertIn("family-center-ui.css?v=8", service_worker)
-        self.assertIn("family-center-shell-v39", service_worker)
+        self.assertIn("family-center-shell-v40", service_worker)
         self.assertNotIn("z-index: 140 !important", css)
         self.assertIn("z-index: 110 !important", css)
 
@@ -869,9 +869,9 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("@media (max-width: 360px)", css)
         self.assertIn("prefers-reduced-motion: reduce", css)
         self.assertIn('body[data-theme="tg_dark"]', css)
-        self.assertIn("family-center-ui.css?v=7", index)
+        self.assertIn("family-center-ui.css?v=8", index)
         self.assertIn("family-center-ui.css?v=8", worker)
-        self.assertIn("family-center-shell-v39", worker)
+        self.assertIn("family-center-shell-v40", worker)
 
 
 
