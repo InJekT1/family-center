@@ -3592,7 +3592,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             dated_recipe = models.Recipe(
                 family_id=self.family_a_id, owner_id=self.user_a_id,
                 category="Dinner", title="Dated dinner",
-                ingredients=" яйца \n Масло, Сыр ", instructions="", is_shared=True,
+                ingredients="Яйца, яйца \n Масло, Сыр", instructions="", is_shared=True,
             )
             db.add_all([weekly_recipe, dated_recipe])
             db.flush()
