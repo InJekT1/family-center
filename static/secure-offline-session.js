@@ -114,6 +114,9 @@
                 if (settled) return;
                 settled = true;
                 try { ui.dialog.close(); } catch (_) {}
+                // Clear password fields before detaching the dialog from the document.
+                ui.first.value = '';
+                if (ui.confirmation) ui.confirmation.value = '';
                 ui.dialog.remove();
                 if (activePinDialog === ui) activePinDialog = null;
                 if (value) resolve(value);
