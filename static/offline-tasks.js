@@ -177,6 +177,7 @@
                 generated_at: snapshot.generated_at || existing?.generated_at || new Date().toISOString(),
                 tasks,
                 calendar_reminders: Array.isArray(snapshot.calendar_reminders) ? snapshot.calendar_reminders : [],
+                shopping: existing?.shopping || null,
                 budget: existing?.budget || null
             });
         });
@@ -205,6 +206,39 @@
         }
         await saveSnapshot(snapshot, expectedIdentity);
         return snapshot;
+    }
+    async function refreshShoppingSnapshot() {
+        const expectedIdentity = identity ? { ...identity } : null;
+        if (!expectedIdentity) throw new Error('Не удалось определить аккаунт для сохранения покупок.');
+        const expectedKey = snapshotKey(expectedIdentity.user_id, expectedIdentity.family_id);
+        const response = await fetch('/api/offline/shopping', {
+            credentials: 'same-origin', cache: 'no-store',
+            headers: { 'Accept': 'application/json' }
+        });
+        if (response.status === 401) throw new Error('Сеанс завершён. Список покупок не обновлён.');
+        if (response.status === 403) return null;
+        if (!response.ok) throw new Error('Не удалось обновить сохранённый список покупок.');
+        const shopping = await response.json();
+        if (Number(shopping.user_id) !== Number(expectedIdentity.user_id) ||
+            Number(shopping.family_id) !== Number(expectedIdentity.family_id)) {
+            throw new Error('Список покупок относится к другому аккаунту. Данные не сохранены.');
+        }
+        if (!identity || Number(identity.user_id) !== Number(expectedIdentity.user_id) ||
+            Number(identity.family_id) !== Number(expectedIdentity.family_id)) {
+            throw new Error('Аккаунт изменился во время обновления покупок. Повторите загрузку.');
+        }
+        const saved = await tx(SNAPSHOTS, 'readonly', store => store.get(expectedKey));
+        if (!saved) throw new Error('Сначала сохраните офлайн-данные приложения.');
+        saved.shopping = shopping;
+        saved.shopping_saved_at = new Date().toISOString();
+        await tx(SNAPSHOTS, 'readwrite', store => {
+            if (!identity || Number(identity.user_id) !== Number(expectedIdentity.user_id) ||
+                Number(identity.family_id) !== Number(expectedIdentity.family_id)) {
+                throw new Error('Аккаунт изменился перед сохранением покупок. Снимок не записан.');
+            }
+            return store.put(saved);
+        });
+        return shopping;
     }
     async function refreshBudgetSnapshot() {
         // Pin the owner before the request: another tab can replace the shared session cookie.
@@ -303,6 +337,49 @@
             renderBudgetSnapshot(budget);
         }
         return operation;
+    }
+    function renderShoppingSnapshot(shopping) {
+        const section = document.getElementById('offline-shopping-cache-view');
+        const storesNode = document.getElementById('offline-shopping-stores');
+        const itemsNode = document.getElementById('offline-shopping-items');
+        if (!section || !storesNode || !itemsNode) return;
+        section.hidden = !shopping;
+        storesNode.replaceChildren();
+        itemsNode.replaceChildren();
+        if (!shopping) return;
+        const stores = Array.isArray(shopping.stores) ? shopping.stores : [];
+        const items = Array.isArray(shopping.items) ? shopping.items : [];
+        const storeLabel = document.createElement('p');
+        storeLabel.textContent = stores.length ? 'Магазины: ' + stores.map(item => item.name).join(' · ') : 'Дополнительные магазины не созданы.';
+        storesNode.appendChild(storeLabel);
+        const active = items.filter(item => !item.is_bought);
+        const bought = items.filter(item => item.is_bought);
+        const summary = document.createElement('p');
+        summary.textContent = 'В списке: ' + active.length + ' · Куплено: ' + bought.length;
+        itemsNode.appendChild(summary);
+        for (const item of items) {
+            const row = document.createElement('article');
+            row.className = 'offline-task';
+            const details = document.createElement('span');
+            const title = document.createElement('strong');
+            title.textContent = item.name || 'Товар';
+            if (item.is_bought) title.className = 'done';
+            const meta = document.createElement('small');
+            const parts = [item.store_name || 'Любой', item.weight || ''].filter(Boolean);
+            if (item.is_base_basket) parts.push('Базовая корзина');
+            if (item.is_bought) parts.push('Куплено');
+            meta.textContent = parts.join(' · ');
+            details.append(title, document.createElement('br'), meta);
+            const price = document.createElement('b');
+            const knownPrice = Number(item.last_price || item.actual_price || 0);
+            price.textContent = knownPrice > 0 ? knownPrice.toLocaleString('ru-RU') + ' ₽' :
+                (Number(item.max_price || 0) > 0 ? 'до ' + Number(item.max_price).toLocaleString('ru-RU') + ' ₽' : '');
+            row.append(details, price);
+            itemsNode.appendChild(row);
+        }
+        const savedAt = document.createElement('small');
+        savedAt.textContent = shopping.generated_at ? 'Снимок списка: ' + new Date(shopping.generated_at).toLocaleString('ru-RU') : 'Сохранённый список покупок';
+        storesNode.appendChild(savedAt);
     }
     function renderBudgetSnapshot(budget) {
         const cacheView = document.getElementById('offline-budget-cache-view');
@@ -714,6 +791,7 @@
                 if (navigator.onLine) {
                     await refreshSnapshot();
                     try { renderBudgetSnapshot(await refreshBudgetSnapshot()); } catch (_) { /* Keep last saved budget. */ }
+                try { await refreshShoppingSnapshot(); } catch (_) { /* Keep the last safe shopping snapshot. */ }
                     await updateQueueStatus();
                 }
             });
@@ -790,6 +868,7 @@
             if (navigator.onLine) {
                 await refreshSnapshot();
                 try { renderBudgetSnapshot(await refreshBudgetSnapshot()); } catch (_) { /* Budget may not be enabled. */ }
+                try { await refreshShoppingSnapshot(); } catch (_) { /* Shopping may not be enabled. */ }
             } else {
                 const saved = await currentSnapshot();
                 if (saved) {
@@ -830,6 +909,7 @@
         identity = { user_id: snap.user_id, family_id: snap.family_id };
         try { localStorage.setItem('fc_offline_identity', JSON.stringify(identity)); } catch (_) {}
         if (snap.budget) renderBudgetSnapshot(snap.budget);
+        renderShoppingSnapshot(snap.shopping);
         const stamp = document.getElementById('offline-saved-at');
         if (stamp) stamp.textContent = 'Сохранено: ' + new Date(snap.generated_at).toLocaleString('ru-RU');
         list.replaceChildren();
