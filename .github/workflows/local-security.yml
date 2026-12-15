@@ -21,5 +21,5 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Run WebCrypto vault tests
-        run: node --test tests/test_local_security.js
+      - name: Run WebCrypto vault and encrypted repository tests
+        run: node --test tests/test_local_security.js tests/test_secure_offline_store.js
