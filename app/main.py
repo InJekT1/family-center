@@ -2841,7 +2841,7 @@ def edit_recipe(recipe_id: int, request: Request, category: str = Form(""), titl
 @app.post("/recipe/to_cart_selected")
 def recipe_to_cart_selected(request: Request, selected_items: list[str] = Form([]), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if not user or not user.show_recipes:
+    if not user or not user.show_recipes or not user.show_shopping:
         return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if user and selected_items:
         existing = db.query(models.ShoppingItem).filter(
