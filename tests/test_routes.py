@@ -7650,6 +7650,53 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertFalse(user.show_budget)
 
 
+    def test_task_list_and_shopping_item_are_saved_without_partial_records(self):
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.show_tasks = True
+            user.show_shopping = True
+            db.commit()
+
+        task_response = self.client.post(
+            "/task/create_smart",
+            data={
+                "mode": "list",
+                "title": "Подготовка к поездке",
+                "tasks_text": "Проверить документы\\nСобрать вещи",
+                "is_shared": "on",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(task_response.status_code, 303)
+        self.assertEqual(task_response.headers["location"], "/?tab=tasks")
+
+        with self.TestSessionLocal() as db:
+            task_list = db.query(models.TaskList).filter_by(
+                family_id=self.family_a_id,
+                title="Подготовка к поездке",
+            ).one()
+            items = db.query(models.TaskItem).filter_by(
+                list_id=task_list.id,
+                family_id=self.family_a_id,
+            ).order_by(models.TaskItem.id).all()
+            self.assertEqual([item.title for item in items], [
+                "Проверить документы", "Собрать вещи"
+            ])
+
+        shopping_response = self.client.post(
+            "/shopping/add",
+            data={"name": "Молоко", "store_name": "Любой", "weight": "1 л"},
+            follow_redirects=False,
+        )
+        self.assertEqual(shopping_response.status_code, 303)
+        self.assertEqual(shopping_response.headers["location"], "/?tab=shopping")
+        with self.TestSessionLocal() as db:
+            item = db.query(models.ShoppingItem).filter_by(
+                family_id=self.family_a_id, name="Молоко"
+            ).one()
+            self.assertEqual(item.weight, "1 л")
+
+
 class FrontendContractTests(unittest.TestCase):
     def test_chat_template_handlers_are_defined(self):
         templates_dir = Path("templates")
