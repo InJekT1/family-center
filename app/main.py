@@ -779,7 +779,10 @@ def ensure_default_chat_rooms(family_id: int, user_id: int, db: Session):
 
     two_hours_ago = realtime.now_msk() - timedelta(hours=2)
     for m in db.query(models.ChatMessage).join(models.ChatRoom).filter(
+        models.ChatRoom.family_id == family_id,
+        models.ChatRoom.owner_id == user_id,
         models.ChatRoom.chat_type == "assistant",
+        models.ChatMessage.family_id == family_id,
         models.ChatMessage.created_at < two_hours_ago,
         models.ChatMessage.deleted_at == None
     ).all():
