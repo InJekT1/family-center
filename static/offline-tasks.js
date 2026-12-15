@@ -409,23 +409,90 @@
             setStatus(navigator.onLine ? 'Задачи и изменения синхронизированы.' : 'Офлайн: изменения сохраняются на устройстве.');
         }
         const statusNode = document.getElementById(STATUS_ID);
-        if (!statusNode) return;
-        const oldButton = document.getElementById('offline-clear-conflicts');
-        if (oldButton) oldButton.remove();
-        if (blocked.length) {
-            const button = document.createElement('button');
-            button.id = 'offline-clear-conflicts';
-            button.type = 'button';
-            button.textContent = 'Удалить конфликтующие изменения';
-            button.addEventListener('click', async () => {
-                if (!window.confirm('Удалить локальные изменения, которые сервер отклонил? Они не будут применены.')) return;
-                for (const operation of blocked) {
+        const oldPanel = document.getElementById('offline-conflict-panel');
+        if (oldPanel) oldPanel.remove();
+        if (!statusNode || !blocked.length) return;
+
+        const panel = document.createElement('section');
+        panel.id = 'offline-conflict-panel';
+        panel.setAttribute('aria-label', 'Изменения, требующие проверки');
+        const heading = document.createElement('h3');
+        heading.textContent = 'Нужно ваше решение';
+        panel.appendChild(heading);
+
+        for (const operation of blocked) {
+            const card = document.createElement('article');
+            card.className = 'offline-task';
+            const title = document.createElement('strong');
+            title.textContent = operation.kind === 'budget_transaction'
+                ? 'Финансовая операция'
+                : 'Изменение задачи';
+            const description = document.createElement('p');
+            if (operation.kind === 'budget_transaction') {
+                const currentPeriod = operation.server_state?.current_period_label;
+                description.textContent = currentPeriod
+                    ? 'Период бюджета изменился. Операция не отправлена. Текущий период: ' + currentPeriod + '.'
+                    : 'Сервер отклонил операцию. Она не будет отправлена повторно автоматически.';
+            } else if (operation.server_state && operation.error_code === 'task_state_conflict') {
+                description.textContent = 'Задача на сервере сейчас: ' +
+                    (operation.server_state.current_is_done ? 'выполнена' : 'не выполнена') +
+                    '. Локальное изменение: ' + (operation.is_done ? 'выполнить' : 'вернуть в работу') + '.';
+            } else {
+                description.textContent = 'Сервер отклонил изменение. Проверьте актуальные данные перед повтором.';
+            }
+            card.append(title, description);
+
+            if (operation.kind !== 'budget_transaction' &&
+                operation.error_code === 'task_state_conflict' &&
+                operation.server_state &&
+                typeof operation.server_state.current_is_done === 'boolean' &&
+                typeof operation.server_state.current_updated_at === 'string') {
+                const retry = document.createElement('button');
+                retry.type = 'button';
+                retry.textContent = 'Повторить моё изменение';
+                retry.addEventListener('click', async () => {
+                    retry.disabled = true;
+                    try {
+                        // Explicit user choice rebases this un-applied operation onto the
+                        // exact server revision returned with the conflict.
+                        operation.action_id = makeId();
+                        operation.base_is_done = operation.server_state.current_is_done;
+                        operation.base_updated_at = operation.server_state.current_updated_at;
+                        operation.status = 'pending';
+                        delete operation.error_code;
+                        delete operation.error_status;
+                        delete operation.server_state;
+                        await tx(QUEUE, 'readwrite', store => store.put(operation));
+                        await updateQueueStatus();
+                        if (navigator.onLine) syncQueue();
+                    } catch (error) {
+                        setStatus(error.message || 'Не удалось подготовить повторную отправку.');
+                        retry.disabled = false;
+                    }
+                });
+                card.appendChild(retry);
+            }
+
+            const discard = document.createElement('button');
+            discard.type = 'button';
+            discard.textContent = 'Принять серверное состояние и удалить локальное изменение';
+            discard.addEventListener('click', async () => {
+                discard.disabled = true;
+                try {
                     await tx(QUEUE, 'readwrite', store => store.delete(operation.action_id));
+                    await updateQueueStatus();
+                    if (navigator.onLine && operation.kind !== 'budget_transaction') {
+                        try { await refreshSnapshot(); } catch (_) { /* Keep the last safe snapshot. */ }
+                    }
+                } catch (error) {
+                    setStatus(error.message || 'Не удалось удалить локальное изменение.');
+                    discard.disabled = false;
                 }
-                await updateQueueStatus();
             });
-            statusNode.after(button);
+            card.appendChild(discard);
+            panel.appendChild(card);
         }
+        statusNode.after(panel);
     }
     async function isIdentityMismatch(response) {
         if (response.status !== 409) return false;
@@ -585,6 +652,14 @@
                         if (response.status === 400 || response.status === 409 || response.status === 403 || response.status === 422) {
                             operation.status = 'blocked';
                             operation.error_status = response.status;
+                            try {
+                                const failure = await response.clone().json();
+                                operation.error_code = failure.error || 'server_rejected';
+                                operation.server_state = {
+                                    current_period_label: failure.current_period_label || null,
+                                    expected_period_label: failure.expected_period_label || null
+                                };
+                            } catch (_) { operation.error_code = 'server_rejected'; }
                             await tx(QUEUE, 'readwrite', store => store.put(operation));
                             continue;
                         }
@@ -612,6 +687,14 @@
                     if (response.status === 409 || response.status === 404 || response.status === 403) {
                         operation.status = 'blocked';
                         operation.error_status = response.status;
+                        try {
+                            const failure = await response.clone().json();
+                            operation.error_code = failure.error || 'server_rejected';
+                            operation.server_state = {
+                                current_is_done: failure.current_is_done,
+                                current_updated_at: failure.current_updated_at || null
+                            };
+                        } catch (_) { operation.error_code = 'server_rejected'; }
                         await tx(QUEUE, 'readwrite', store => store.put(operation));
                         continue;
                     }
