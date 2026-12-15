@@ -72,7 +72,7 @@
       copy.className = 'fc-section-copy';
       const eyebrow = document.createElement('div');
       eyebrow.className = 'fc-section-eyebrow';
-      eyebrow.textContent = 'Семейный центр';
+      eyebrow.textContent = meta.eyebrow;
       const title = document.createElement('h1');
       title.className = 'fc-section-title';
       title.textContent = meta.title;
