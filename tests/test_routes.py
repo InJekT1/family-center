@@ -6474,6 +6474,59 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(denied_write.status_code, 403)
 
 
+    def test_offline_budget_rejects_amounts_below_one_kopeck(self):
+        import uuid
+        with self.TestSessionLocal() as db:
+            db.add(models.Category(family_id=self.family_a_id, t_type="expense", name="Покупки"))
+            db.commit()
+        for amount in (0, 0.001, -1, True):
+            with self.subTest(amount=amount):
+                response = self.client.post("/api/offline/budget/transaction", json={
+                    "operation_key": str(uuid.uuid4()), "type": "expense",
+                    "category": "Покупки", "amount": amount, "is_personal": False,
+                })
+                self.assertEqual(response.status_code, 400)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id, category="Покупки",
+            ).count(), 0)
+            self.assertEqual(db.query(models.BudgetOperation).filter_by(
+                family_id=self.family_a_id, operation_type="offline_transaction_add",
+            ).count(), 0)
+
+    def test_offline_personal_income_does_not_invalidate_shared_income_confirmation(self):
+        import uuid
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            period_label = family.current_period or "10.12.2026 – 09.01.2027"
+            family.current_period = period_label
+            db.add(models.Category(family_id=self.family_a_id, t_type="income", name="Личный доход"))
+            db.add(models.BudgetIncomeConfirmation(
+                family_id=self.family_a_id, user_id=user.id,
+                period_label=period_label, status="complete",
+            ))
+            db.commit()
+        response = self.client.post("/api/offline/budget/transaction", json={
+            "operation_key": str(uuid.uuid4()), "type": "income",
+            "category": "Личный доход", "amount": 100.25,
+            "comment": "Личное поступление", "is_personal": True,
+        })
+        self.assertEqual(response.status_code, 200)
+        with self.TestSessionLocal() as db:
+            confirmation = db.query(models.BudgetIncomeConfirmation).filter_by(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                period_label=period_label,
+            ).one()
+            transaction = db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id, category="Личный доход",
+            ).one()
+            self.assertEqual(confirmation.status, "complete")
+            self.assertTrue(transaction.is_personal)
+            self.assertFalse(transaction.is_salary_contribution)
+            self.assertEqual(transaction.amount, 100.25)
+
+
 class FrontendContractTests(unittest.TestCase):
     def test_chat_template_handlers_are_defined(self):
         templates_dir = Path("templates")
