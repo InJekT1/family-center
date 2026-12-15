@@ -7,7 +7,7 @@
         const productCatalog = [{% if catalog %}{% for p in catalog %}{{ p.name | tojson | safe }},{% endfor %}{% endif %}];
         const allShopItems = {
             {% if shopping_active %}{% for it in shopping_active %}
-            {{ it.id }}: { id: {{ it.id }}, name: {{ it.name | tojson | safe }}, store: {{ it.store_name | tojson | safe }}, price: {{ it.max_price | tojson | safe }}, actualPrice: {{ it.actual_price | tojson | safe }}, weight: {{ (it.weight or '') | tojson | safe }}, url: {{ (it.product_url or '') | tojson | safe }} },
+            {{ it.id }}: { id: {{ it.id }}, name: {{ it.name | tojson | safe }}, store: {{ it.store_name | tojson | safe }}, price: {{ it.max_price | tojson | safe }}, actualPrice: {{ it.actual_price | tojson | safe }}, weight: {{ (it.weight or '') | tojson | safe }}, url: {{ (it.product_url or '') | tojson | safe }}, isBought: {{ 'true' if it.is_bought else 'false' }} },
             {% endfor %}{% endif %}
         };
         const allRecipes = {
