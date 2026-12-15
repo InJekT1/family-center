@@ -763,6 +763,18 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("pushToggle.checked = true", script)
 
 
+    def test_push_category_controls_and_notification_deduplication_contract(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        settings = (root / "templates" / "tab_settings.html").read_text(encoding="utf-8")
+        worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
+        for field in ("notify_tasks", "notify_health", "notify_birthdays", "notify_chat"):
+            self.assertIn(f'name="{field}"', settings)
+        self.assertIn("renotify: false", worker)
+        self.assertIn("tag,", worker)
+        self.assertIn("parsed.origin === self.location.origin", worker)
+
     def test_notification_click_cannot_navigate_outside_the_app_origin(self):
         from pathlib import Path
 
