@@ -82,19 +82,21 @@
         // Never guess which account owns local data on a shared device.
         return null;
     }
-    async function saveSnapshot(snapshot) {
+    async function saveSnapshot(snapshot, expectedIdentity = identity) {
         if (!snapshot || !snapshot.user_id || !snapshot.family_id || !Array.isArray(snapshot.tasks)) return;
-        const nextIdentity = { user_id: snapshot.user_id, family_id: snapshot.family_id };
-        // Preserve snapshots and queued work belonging to other accounts.
+        const nextIdentity = { user_id: Number(snapshot.user_id), family_id: Number(snapshot.family_id) };
+        if (expectedIdentity && (
+            Number(expectedIdentity.user_id) !== nextIdentity.user_id ||
+            Number(expectedIdentity.family_id) !== nextIdentity.family_id
+        )) {
+            throw new Error('Сеанс аккаунта изменился. Данные другого аккаунта не были сохранены.');
+        }
+        // Keep every asynchronous read/write scoped to the identity that initiated this refresh.
         const existing = await tx(SNAPSHOTS, 'readonly', store => store.get(snapshotKey(nextIdentity.user_id, nextIdentity.family_id)));
-        identity = nextIdentity;
-        try { localStorage.setItem('fc_offline_identity', JSON.stringify(identity)); } catch (_) {}
-        // Reapply this account's pending task changes over the latest server snapshot.
-        // A refresh must not visually undo an offline checkbox change while its request is retrying.
         const queued = await tx(QUEUE, 'readonly', store => store.getAll());
         const pendingTaskChanges = queued
-            .filter(item => item.user_id === identity.user_id &&
-                item.family_id === identity.family_id &&
+            .filter(item => Number(item.user_id) === nextIdentity.user_id &&
+                Number(item.family_id) === nextIdentity.family_id &&
                 item.kind !== 'budget_transaction' && item.status !== 'blocked')
             .sort((left, right) => String(left.created_at || '').localeCompare(String(right.created_at || '')));
         const tasks = snapshot.tasks.map(task => ({ ...task }));
@@ -105,16 +107,28 @@
                 task.completed_at = operation.is_done ? operation.created_at : null;
             }
         }
+        // A second tab or an overlapping refresh may have changed this page's active identity.
+        if (expectedIdentity && (!identity ||
+            Number(identity.user_id) !== Number(expectedIdentity.user_id) ||
+            Number(identity.family_id) !== Number(expectedIdentity.family_id))) {
+            throw new Error('Аккаунт изменился во время обновления. Повторите загрузку страницы.');
+        }
         await tx(SNAPSHOTS, 'readwrite', store => store.put({
-            key: snapshotKey(identity.user_id, identity.family_id),
-            user_id: identity.user_id, family_id: identity.family_id,
+            key: snapshotKey(nextIdentity.user_id, nextIdentity.family_id),
+            user_id: nextIdentity.user_id, family_id: nextIdentity.family_id,
             generated_at: snapshot.generated_at || existing?.generated_at || new Date().toISOString(),
             tasks,
             calendar_reminders: Array.isArray(snapshot.calendar_reminders) ? snapshot.calendar_reminders : [],
             budget: existing?.budget || null
         }));
+        identity = nextIdentity;
+        try { localStorage.setItem('fc_offline_identity', JSON.stringify(identity)); } catch (_) {}
     }
     async function refreshSnapshot() {
+        // The rendered page is bound to the identity that authenticated its HTML.
+        // Cookies are shared across tabs, so another tab may log in as a different user
+        // while this request is in flight. Never accept that response into this page.
+        const expectedIdentity = identity ? { ...identity } : null;
         const response = await fetch('/api/offline/tasks', {
             credentials: 'same-origin', cache: 'no-store',
             headers: { 'Accept': 'application/json' }
@@ -124,7 +138,13 @@
         }
         if (!response.ok) throw new Error('Не удалось обновить сохранённые задачи');
         const snapshot = await response.json();
-        await saveSnapshot(snapshot);
+        if (expectedIdentity && (
+            Number(snapshot.user_id) !== Number(expectedIdentity.user_id) ||
+            Number(snapshot.family_id) !== Number(expectedIdentity.family_id)
+        )) {
+            throw new Error('Сеанс аккаунта изменился. Обновите страницу; данные другого аккаунта не были показаны.');
+        }
+        await saveSnapshot(snapshot, expectedIdentity);
         return snapshot;
     }
     async function refreshBudgetSnapshot() {
