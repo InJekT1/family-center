@@ -22,7 +22,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("Вернитесь в приложение, чтобы открыть защищённые офлайн-данные.", offline_bundle)
         offline_html = (root / "static" / "offline.html").read_text(encoding="utf-8")
         self.assertIn("secure-offline-store.js?v=5", offline_html)
-        self.assertIn("secure-offline-session.js?v=8", offline_html)
+        self.assertIn("secure-offline-session.js?v=9", offline_html)
         self.assertIn("secure-offline-bridge.js?v=1", offline_html)
         self.assertIn('id="offline-private-content" hidden', offline_html)
         self.assertIn('id="offline-change-pin" hidden', offline_html)
