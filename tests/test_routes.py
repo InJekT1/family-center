@@ -3178,7 +3178,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             db.commit()
             item_id, private_id = item.id, private.id
         action_id = str(uuid.uuid4())
-        payload = {"action_id": action_id, "task_item_id": item_id, "is_done": True}
+        payload = {"action_id": action_id, "task_item_id": item_id, "is_done": True, "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id}
         first = self.client.post("/api/offline/task-state", json=payload)
         second = self.client.post("/api/offline/task-state", json=payload)
         self.assertEqual(first.status_code, 200)
@@ -3189,7 +3189,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertTrue(db.query(models.TaskItem).filter_by(id=item_id).one().is_done)
             self.assertEqual(db.query(models.OfflineTaskOperation).filter_by(action_id=action_id).count(), 1)
         denied = self.client.post("/api/offline/task-state", json={
-            "action_id": str(uuid.uuid4()), "task_item_id": private_id, "is_done": True,
+            "action_id": str(uuid.uuid4()), "task_item_id": private_id, "is_done": True, "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
         })
         self.assertEqual(denied.status_code, 404)
 
@@ -3200,7 +3200,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(denied.headers.get("cache-control"), "no-store, private")
         self.client.cookies.set("user_id", make_session_cookie(self.user_a_id))
         invalid = self.client.post("/api/offline/task-state", json={
-            "action_id": "not-a-uuid", "task_item_id": 1, "is_done": True,
+            "action_id": "not-a-uuid", "task_item_id": 1, "is_done": True, "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
         })
         self.assertEqual(invalid.status_code, 400)
 
@@ -6442,6 +6442,8 @@ class RouteAuthorizationTests(unittest.TestCase):
             db.commit()
         operation_key = str(uuid.uuid4())
         payload = {
+            "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
+            "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
             "operation_key": operation_key, "type": "income", "category": "Премия",
             "amount": 12500.50, "comment": "Разовая выплата", "is_personal": False,
         }
@@ -6468,6 +6470,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         denied = self.client.get("/api/offline/budget")
         self.assertEqual(denied.status_code, 403)
         denied_write = self.client.post("/api/offline/budget/transaction", json={
+            "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
             "operation_key": str(uuid.uuid4()), "type": "expense", "category": "Nope",
             "amount": 10, "is_personal": False,
         })
@@ -6482,7 +6485,8 @@ class RouteAuthorizationTests(unittest.TestCase):
         for amount in (0, 0.001, -1, True):
             with self.subTest(amount=amount):
                 response = self.client.post("/api/offline/budget/transaction", json={
-                    "operation_key": str(uuid.uuid4()), "type": "expense",
+                    "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
+            "operation_key": str(uuid.uuid4()), "type": "expense",
                     "category": "Покупки", "amount": amount, "is_personal": False,
                 })
                 self.assertEqual(response.status_code, 400)
@@ -6508,6 +6512,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             ))
             db.commit()
         response = self.client.post("/api/offline/budget/transaction", json={
+            "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
             "operation_key": str(uuid.uuid4()), "type": "income",
             "category": "Личный доход", "amount": 100.25,
             "comment": "Личное поступление", "is_personal": True,
@@ -6538,7 +6543,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             db.commit()
             item_id = item.id
         action_id = str(uuid.uuid4())
-        payload = {"action_id": action_id, "task_item_id": item_id, "is_done": True}
+        payload = {"action_id": action_id, "task_item_id": item_id, "is_done": True, "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id}
         applied = self.client.post("/api/offline/task-state", json=payload)
         self.assertEqual(applied.status_code, 200)
         self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
@@ -6564,7 +6569,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
         replay = self.client.post("/api/offline/budget/transaction", json=payload)
         self.assertEqual(replay.status_code, 409)
-        self.assertEqual(replay.json()["error"], "operation_key_conflict")
+        self.assertEqual(replay.json()["error"], "identity_mismatch")
         with self.TestSessionLocal() as db:
             self.assertEqual(db.query(models.BudgetOperation).filter_by(
                 family_id=self.family_a_id, operation_key=operation_key,
