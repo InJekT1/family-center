@@ -52,44 +52,13 @@
         return session.getStore();
     }
 
+    let secureBridge = null;
     async function tx(store, mode, action) {
-        if (![SNAPSHOTS, QUEUE].includes(store)) throw new Error('Недопустимое локальное хранилище.');
-        const repository = await secureStore();
-        const reads = [];
-        const puts = [];
-        const deletes = [];
-        const objectStore = {
-            get(key) {
-                const request = { result: undefined };
-                reads.push(repository.get(store, String(key)).then(value => { request.result = value; }));
-                return request;
-            },
-            getAll() {
-                const request = { result: undefined };
-                reads.push(repository.list(store).then(value => { request.result = value; }));
-                return request;
-            },
-            put(value) {
-                if (mode !== 'readwrite') throw new Error('Хранилище открыто только для чтения.');
-                const key = store === SNAPSHOTS ? value?.key : value?.action_id;
-                if (key === undefined || key === null) throw new Error('У записи отсутствует ключ.');
-                puts.push({ key: String(key), value });
-                return { result: undefined };
-            },
-            delete(key) {
-                if (mode !== 'readwrite') throw new Error('Хранилище открыто только для чтения.');
-                deletes.push(String(key));
-                return { result: undefined };
-            }
-        };
-        const result = action(objectStore);
-        await Promise.all(reads);
-        if (puts.length && deletes.length) {
-            throw new Error('Смешанная запись и очистка в одной операции не поддерживается.');
+        if (!window.FamilyCenterSecureBridge) throw new Error('Модуль защищённого хранилища не загружен.');
+        if (!secureBridge) {
+            secureBridge = window.FamilyCenterSecureBridge.createEncryptedTransactionBridge(secureStore);
         }
-        if (puts.length) await repository.putMany(store, puts);
-        if (deletes.length) await repository.deleteMany(store, deletes);
-        return result && result.result !== undefined ? result.result : result;
+        return secureBridge.transaction(store, mode, action);
     }
 
     function snapshotKey(userId, familyId) { return String(userId) + ':' + String(familyId); }
