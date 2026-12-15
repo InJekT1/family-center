@@ -8,7 +8,17 @@
         Недостаточно свободных средств в общем бюджете для такого пополнения.
     </div>
     {% endif %}
-    <!-- Два резервных мини-счёта: «Продукты» и «Быт / Дети» -->
+    <div class="fc-shopping-tabs" role="tablist" aria-label="Разделы покупок">
+        <button type="button" class="fc-shopping-tab active" role="tab" aria-selected="true" aria-controls="shopping-view-list" data-shopping-tab="list" onclick="switchShoppingView('list')">🛒 Список</button>
+        <button type="button" class="fc-shopping-tab" role="tab" aria-selected="false" aria-controls="shopping-view-history" data-shopping-tab="history" onclick="switchShoppingView('history')">🧾 История</button>
+        {% if user.show_recipes %}
+        <button type="button" class="fc-shopping-tab" role="tab" aria-selected="false" aria-controls="shopping-view-mealplan" data-shopping-tab="mealplan" onclick="switchShoppingView('mealplan')">🗓 Меню</button>
+        <button type="button" class="fc-shopping-tab" role="tab" aria-selected="false" aria-controls="shopping-view-recipes" data-shopping-tab="recipes" onclick="switchShoppingView('recipes')">🍳 Рецепты</button>
+        {% endif %}
+    </div>
+    <div id="shopping-view-list" class="fc-shopping-view active" data-shopping-view="list">
+    <!-- Бюджет покупок скрыт в компактном раскрывающемся блоке -->
+    <details class="fc-shopping-funds"><summary><span>💳 Лимиты и фонды</span><span class="fc-shopping-muted">Показать остатки</span></summary>
     <div class="grid-2" style="margin-bottom: 12px;">
         {% set food_rem = family.food_fund_budget - family.food_fund_spent %}
         {% set food_pct = (family.food_fund_spent / family.food_fund_budget * 100) | round if family.food_fund_budget > 0 else 0 %}
@@ -34,32 +44,27 @@
             <div class="progress-bg" style="height: 6px;"><div class="progress-fill" style="width: {{ house_pct if house_pct <= 100 else 100 }}%; background: {{ 'var(--danger)' if house_rem < 0 else 'var(--success)' }};"></div></div>
         </div>
     </div>
+    </details>
 
-    <!-- Добавление товара + Голосовой ввод -->
-    <div class="card">
-        <div class="row" style="margin-bottom: 10px;">
-            <h3 style="margin: 0;">🛒 Добавить в покупки</h3>
-            <div class="row" style="gap: 4px;">
-                <button type="button" class="secondary small" onclick="startVoiceDictation('shopping')">🎤 Голосом</button>
-                <button type="button" class="secondary small" onclick="openSheet('sheet-stores')">Магазины 🏪</button>
-            </div>
-        </div>
-        <form action="/shopping/add" method="post">
-            <input type="text" name="name" id="prod-search-input" oninput="filterProducts(this.value, 'prod-suggestions', 'prod-search-input')" placeholder="Товар или список через запятую..." autocomplete="off" autocorrect="off" spellcheck="false" required>
+    <section class="fc-shopping-add card" aria-label="Добавить товар">
+        <form action="/shopping/add" method="post" class="fc-shopping-quick-form">
+            <label class="sr-only" for="prod-search-input">Название товара</label>
+            <input type="text" name="name" id="prod-search-input" oninput="filterProducts(this.value, 'prod-suggestions', 'prod-search-input')" placeholder="Что нужно купить?" autocomplete="off" autocorrect="off" spellcheck="false" required>
+            <button type="submit" aria-label="Добавить товар">+</button>
             <div id="prod-suggestions" class="autocomplete-list" style="display: none;"></div>
-
-            <select name="store_name">
-                <option value="Любой">🏪 Любой магазин</option>
-                {% for s in stores %}<option value="{{ s.name }}">{{ s.name }}</option>{% endfor %}
-            </select>
-            <div class="grid-2" style="margin-bottom: 8px;">
-                <input type="text" name="weight" placeholder="Вес / кол-во (1 кг, 2 шт)" style="margin: 0;">
-                <input type="number" step="0.01" name="max_price" placeholder="Лимит цены ₽" style="margin: 0;">
-            </div>
-            <input type="url" name="product_url" placeholder="🔗 Ссылка на товар в магазине (необязательно)">
-            <button type="submit">+ В список покупок</button>
+            <details class="fc-shopping-advanced">
+                <summary>Дополнительно <span>Магазин, количество, цена и ссылка</span></summary>
+                <select name="store_name"><option value="Любой">🏪 Любой магазин</option>{% for s in stores %}<option value="{{ s.name }}">{{ s.name }}</option>{% endfor %}</select>
+                <div class="grid-2"><input type="text" name="weight" placeholder="Вес / количество (1 кг, 2 шт)" style="margin: 0;"><input type="number" step="0.01" name="max_price" placeholder="Лимит цены ₽" style="margin: 0;"></div>
+                <input type="url" name="product_url" placeholder="Ссылка на товар (необязательно)">
+            </details>
         </form>
-    </div>
+        <div class="fc-shopping-quick-actions">
+            <button type="button" class="secondary small" onclick="startVoiceDictation('shopping')">🎤 Голосом</button>
+            <button type="button" class="secondary small" onclick="openSheet('sheet-stores')">🏪 Магазины</button>
+            <button type="button" class="secondary small" onclick="openSheet('sheet-base-basket')">📦 База ({{ shopping_base | length }})</button>
+        </div>
+    </section>
 
     <div class="card">
         <div class="row" style="margin-bottom: 10px;">
@@ -115,6 +120,8 @@
         </form>
         {% endif %}
     </div>
+    </div>
+    <div id="shopping-view-history" class="fc-shopping-view" data-shopping-view="history">
     <!-- Иерархия истории покупок: День -> Магазин -> Товары с ценами -->
     <div class="card">
         <details>
@@ -150,16 +157,12 @@
         </details>
     </div>
 
+    </div>
     <!-- КНИГА РЕЦЕПТОВ И ПЛАНИРОВЩИК «МЕНЮ НА НЕДЕЛЮ» -->
     {% if user.show_recipes %}
+    <div id="shopping-view-recipes" class="fc-shopping-view" data-shopping-view="recipes">
     <div class="card">
-        <div class="row" style="margin-bottom: 10px;">
-            <div style="display: flex; background: rgba(148,163,184,0.18); border-radius: 12px; padding: 3px; flex: 1;">
-                <button type="button" id="btn-sub-recipes" onclick="switchRecipeSubTab('recipes')" style="flex: 1; height: 32px; font-size: 12px;">🍳 Рецепты</button>
-                <button type="button" id="btn-sub-mealplan" onclick="switchRecipeSubTab('mealplan')" class="secondary" style="flex: 1; height: 32px; font-size: 12px; background: transparent;">🗓 Меню на неделю</button>
-            </div>
-            <button type="button" class="small" style="height: 36px;" onclick="openSheet('sheet-recipe')">+ Рецепт</button>
-        </div>
+        <div class="row fc-shopping-panel-heading"><div><h2>Книга рецептов</h2><p>Быстрый поиск блюд и ингредиентов</p></div><button type="button" class="small" onclick="openSheet('sheet-recipe')">+ Рецепт</button></div>
 
         <!-- Подвкладка 1: Книга рецептов (поиск + алфавитная сортировка + категории) -->
         <div id="subtab-recipes">
@@ -198,6 +201,11 @@
             {% endfor %}
         </div>
 
+        </div>
+    </div>
+    <div id="shopping-view-mealplan" class="fc-shopping-view" data-shopping-view="mealplan">
+    <div class="card">
+        <div class="fc-shopping-panel-heading"><div><h2>Меню на неделю</h2><p>Планирование блюд и список ингредиентов</p></div></div>
         <!-- Подвкладка 2: Меню на неделю (Пн-Вс) + Автосбор корзины -->
         <div id="subtab-mealplan" style="display: none;">
             <div style="border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:12px;">
@@ -338,6 +346,7 @@
             {% endif %}
             <button type="button" class="success" style="margin-top: 8px;" onclick="openSheet('sheet-mealplan-cart')">🛒 Собрать корзину на неделю</button>
         </div>
+    </div>
     </div>
     {% endif %}
 </div>
