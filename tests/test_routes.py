@@ -6527,6 +6527,78 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(transaction.amount, 100.25)
 
 
+    def test_offline_task_receipt_cannot_be_replayed_by_another_family_member(self):
+        import uuid
+        with self.TestSessionLocal() as db:
+            item = models.TaskItem(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Shared offline task", is_shared=True, is_done=False,
+            )
+            db.add(item)
+            db.commit()
+            item_id = item.id
+        action_id = str(uuid.uuid4())
+        payload = {"action_id": action_id, "task_item_id": item_id, "is_done": True}
+        applied = self.client.post("/api/offline/task-state", json=payload)
+        self.assertEqual(applied.status_code, 200)
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        replay = self.client.post("/api/offline/task-state", json=payload)
+        self.assertEqual(replay.status_code, 409)
+        self.assertEqual(replay.json()["error"], "action_id_conflict")
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.OfflineTaskOperation).filter_by(action_id=action_id).count(), 1)
+            self.assertTrue(db.query(models.TaskItem).filter_by(id=item_id).one().is_done)
+
+    def test_offline_budget_receipt_cannot_be_replayed_by_another_family_member(self):
+        import uuid
+        with self.TestSessionLocal() as db:
+            db.add(models.Category(family_id=self.family_a_id, t_type="income", name="Премия"))
+            db.commit()
+        operation_key = str(uuid.uuid4())
+        payload = {
+            "operation_key": operation_key, "type": "income", "category": "Премия",
+            "amount": 500, "comment": "Одна выплата", "is_personal": False,
+        }
+        applied = self.client.post("/api/offline/budget/transaction", json=payload)
+        self.assertEqual(applied.status_code, 200)
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        replay = self.client.post("/api/offline/budget/transaction", json=payload)
+        self.assertEqual(replay.status_code, 409)
+        self.assertEqual(replay.json()["error"], "operation_key_conflict")
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.BudgetOperation).filter_by(
+                family_id=self.family_a_id, operation_key=operation_key,
+            ).count(), 1)
+            self.assertEqual(db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id, category="Премия",
+            ).count(), 1)
+
+    def test_push_subscription_moves_between_families_on_account_switch(self):
+        endpoint = "https://fcm.googleapis.com/subscription/family-switch"
+        with self.TestSessionLocal() as db:
+            db.add(models.PushSubscription(
+                user_id=self.user_a_id, endpoint=endpoint,
+                p256dh="old_public_key_123456", auth="old_auth_key_123456",
+            ))
+            db.commit()
+        self.client.cookies.set("user_id", make_session_cookie(self.user_foreign_id))
+        response = self.client.post("/api/push/subscribe", json={
+            "endpoint": endpoint,
+            "keys": {"p256dh": "new_public_key_123456", "auth": "new_auth_key_123456"},
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json().get("status"), "ok")
+        with self.TestSessionLocal() as db:
+            subscription = db.query(models.PushSubscription).filter_by(endpoint=endpoint).one()
+            self.assertEqual(subscription.user_id, self.user_foreign_id)
+            self.assertEqual(
+                db.query(models.PushSubscription).join(models.User).filter(
+                    models.User.family_id == self.family_a_id,
+                    models.PushSubscription.endpoint == endpoint,
+                ).count(), 0,
+            )
+
+
 class FrontendContractTests(unittest.TestCase):
     def test_chat_template_handlers_are_defined(self):
         templates_dir = Path("templates")
