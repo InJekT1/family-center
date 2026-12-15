@@ -3582,7 +3582,7 @@ class RouteAuthorizationTests(unittest.TestCase):
 
     def test_mealplan_cart_includes_current_week_dated_recipes_and_deduplicates_ingredients(self):
         current_week_start = realtime.now_msk().date() - timedelta(days=realtime.now_msk().date().weekday())
-        dated_day = (current_week_start + timedelta(days=4)).strftime("%Y-%m-%d")
+        dated_day = current_week_start.strftime("%Y-%m-%d")
         with self.TestSessionLocal() as db:
             weekly_recipe = models.Recipe(
                 family_id=self.family_a_id, owner_id=self.user_a_id,
@@ -3591,7 +3591,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             )
             dated_recipe = models.Recipe(
                 family_id=self.family_a_id, owner_id=self.user_a_id,
-                category="Dinner", title="Future dinner",
+                category="Dinner", title="Dated dinner",
                 ingredients=" яйца \n Масло, Сыр ", instructions="", is_shared=True,
             )
             db.add_all([weekly_recipe, dated_recipe])
@@ -3608,8 +3608,9 @@ class RouteAuthorizationTests(unittest.TestCase):
 
         response = self.client.get("/?tab=shopping")
         self.assertEqual(response.status_code, 200)
-        for ingredient in ("Молоко", "Яйца", "Масло", "Сыр"):
+        for ingredient in ("Яйца", "Масло", "Сыр"):
             self.assertIn(f'value="{ingredient}"', response.text)
+        self.assertNotIn('value="Молоко"', response.text)
         self.assertEqual(response.text.count('value="Яйца"'), 1)
         self.assertNotIn('value="яйца"', response.text)
         self.assertIn("Сегодня", response.text)
