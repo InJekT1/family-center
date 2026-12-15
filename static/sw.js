@@ -1,10 +1,10 @@
-const CACHE_VERSION = 'family-center-shell-v69';
+const CACHE_VERSION = 'family-center-shell-v70';
 const REQUIRED_OFFLINE_ASSETS = [
     '/static/family-center-inline.css?v=4',
     '/static/family-center-ui.css?v=19',
     '/static/offline.html',
-    '/static/local-security.js?v=1',
-    '/static/secure-offline-store.js?v=5',
+    '/static/local-security.js?v=2',
+    '/static/secure-offline-store.js?v=6',
     '/static/secure-offline-session.js?v=10',
     '/static/secure-offline-bridge.js?v=1',
     '/static/offline-tasks.js?v=39'
@@ -18,8 +18,8 @@ const SHELL_ASSETS = [
     '/static/icon-512.png',
     '/static/apple-touch-icon.png',
     '/static/offline.html',
-    '/static/local-security.js?v=1',
-    '/static/secure-offline-store.js?v=5',
+    '/static/local-security.js?v=2',
+    '/static/secure-offline-store.js?v=6',
     '/static/secure-offline-session.js?v=10',
     '/static/offline-tasks.js?v=39',
     '/static/secure-offline-bridge.js?v=1'
