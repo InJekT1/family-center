@@ -2646,80 +2646,112 @@ def toggle_bank_share(bank_id: int, request: Request, db: Session = Depends(data
     return RedirectResponse(url="/?tab=budget", status_code=303)
 
 # --- МОДУЛЬ 2: ПОКУПКИ, РЕЦЕПТЫ И ИНТЕГРАЦИЯ С ПОМОЩНИКОМ ---
+def _normalize_shopping_store(db: Session, family_id: int, store_name: str) -> str:
+    """Accept only the default store or a store owned by the current family."""
+    clean_name = (store_name or "Любой").strip()
+    if not clean_name or clean_name.casefold() == "любой":
+        return "Любой"
+    store = db.query(models.Store).filter(
+        models.Store.family_id == family_id,
+        models.Store.name.ilike(clean_name),
+    ).first()
+    return store.name if store else "Любой"
+
+
 @app.post("/store/add")
 def add_store(request: Request, name: str = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if not user or not user.show_shopping:
         return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
-    if user and name.strip():
-        db.add(models.Store(family_id=user.family_id, name=name.strip()))
-        db.commit()
+    clean_name = " ".join((name or "").split())
+    if clean_name and len(clean_name) <= 80:
+        exists = db.query(models.Store).filter(
+            models.Store.family_id == user.family_id,
+            models.Store.name.ilike(clean_name),
+        ).first()
+        if not exists:
+            db.add(models.Store(family_id=user.family_id, name=clean_name))
+            db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
+
 
 @app.post("/store/delete/{store_id}")
 def delete_store(store_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if not user or not user.show_shopping:
         return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
-    st = db.query(models.Store).filter(models.Store.id == store_id, models.Store.family_id == user.family_id).first()
+    st = db.query(models.Store).filter(
+        models.Store.id == store_id, models.Store.family_id == user.family_id,
+    ).first()
     if st:
+        db.query(models.ShoppingItem).filter(
+            models.ShoppingItem.family_id == user.family_id,
+            models.ShoppingItem.store_name == st.name,
+        ).update({models.ShoppingItem.store_name: "Любой"}, synchronize_session=False)
         db.delete(st)
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
+
 
 @app.post("/shopping/add")
 def add_shopping(request: Request, name: str = Form(...), store_name: str = Form("Любой"), weight: str = Form(""), max_price: float = Form(0.0), product_url: str = Form(""), is_base: str = Form(None), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if not user or not user.show_shopping:
         return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
-    if user and name.strip() and math.isfinite(max_price) and max_price >= 0:
-        clean_name = name.strip()
-        exists = db.query(models.ProductCatalog).filter(models.ProductCatalog.family_id == user.family_id, models.ProductCatalog.name.ilike(clean_name)).first()
+    clean_name = " ".join((name or "").split())
+    if clean_name and len(clean_name) <= 200 and math.isfinite(max_price) and 0 <= max_price <= 10000000:
+        clean_store = _normalize_shopping_store(db, user.family_id, store_name)
+        exists = db.query(models.ProductCatalog).filter(
+            models.ProductCatalog.family_id == user.family_id,
+            models.ProductCatalog.name.ilike(clean_name),
+        ).first()
         if not exists:
-            db.add(models.ProductCatalog(family_id=user.family_id, name=clean_name.capitalize()))
-        db.add(models.ShoppingItem(family_id=user.family_id, name=clean_name, store_name=store_name, weight=weight.strip(), max_price=max_price, product_url=safe_external_url(product_url), is_base_basket=(is_base == "on")))
+            db.add(models.ProductCatalog(family_id=user.family_id, name=clean_name))
+        db.add(models.ShoppingItem(
+            family_id=user.family_id, name=clean_name, store_name=clean_store,
+            weight=(weight or "").strip()[:100], max_price=max_price,
+            product_url=safe_external_url(product_url), is_base_basket=(is_base == "on"),
+        ))
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
+
 
 @app.post("/shopping/update/{item_id}")
 def update_shopping_item(item_id: int, request: Request, name: str = Form(...), store_name: str = Form("Любой"), weight: str = Form(""), max_price: float = Form(0.0), actual_price: float = Form(0.0), product_url: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if not user or not user.show_shopping:
         return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
-    item = db.query(models.ShoppingItem).filter(models.ShoppingItem.id == item_id, models.ShoppingItem.family_id == user.family_id).first()
-    if item and name.strip() and math.isfinite(max_price) and max_price >= 0 and math.isfinite(actual_price) and actual_price >= 0:
-        item.name = name.strip()
-        item.store_name = store_name
+    item = db.query(models.ShoppingItem).filter(
+        models.ShoppingItem.id == item_id, models.ShoppingItem.family_id == user.family_id,
+    ).first()
+    clean_name = " ".join((name or "").split())
+    if item and clean_name and len(clean_name) <= 200 and math.isfinite(max_price) and 0 <= max_price <= 10000000 and math.isfinite(actual_price) and 0 <= actual_price <= 10000000:
+        item.name = clean_name
+        item.store_name = _normalize_shopping_store(db, user.family_id, store_name)
         if actual_price > 0:
-            item.price_weight = weight.strip()
+            item.price_weight = (weight or "").strip()[:100]
         elif not getattr(item, "price_weight", "") and (item.last_price or 0) > 0:
             item.price_weight = item.weight or "?"
-        item.weight = weight.strip()
+        item.weight = (weight or "").strip()[:100]
         item.max_price = max_price
         item.actual_price = actual_price
         item.product_url = safe_external_url(product_url)
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
+
 @app.post("/shopping/toggle/{item_id}")
 async def toggle_shopping(item_id: int, request: Request, actual_spent: float = Form(0.0), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if not user or not user.show_shopping:
         return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
     _lock_family_budget(db, user.family_id)
     item = db.query(models.ShoppingItem).filter(
         models.ShoppingItem.id == item_id,
         models.ShoppingItem.family_id == user.family_id,
         models.ShoppingItem.is_base_basket == False,
     ).first()
-    # Confirm a purchase exactly once; repeated POSTs must not uncheck it or
-    # create another budget expense.
+    # Purchase confirmation is one-way: retries cannot undo a purchase.
     if item and math.isfinite(actual_spent) and 0 <= actual_spent <= 10000000 and not item.is_bought:
         item.is_bought = True
         item.bought_at = realtime.now_msk()
@@ -2765,49 +2797,90 @@ async def toggle_shopping(item_id: int, request: Request, actual_spent: float = 
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
+
+@app.post("/shopping/restore/{item_id}")
+def restore_shopping_item(item_id: int, request: Request, db: Session = Depends(database.get_db)):
+    user = get_current_user(request, db)
+    if not user or not user.show_shopping:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
+    item = db.query(models.ShoppingItem).filter(
+        models.ShoppingItem.id == item_id,
+        models.ShoppingItem.family_id == user.family_id,
+        models.ShoppingItem.is_base_basket == False,
+        models.ShoppingItem.is_bought == True,
+    ).first()
+    if item:
+        item.is_bought = False
+        item.bought_at = None
+        db.commit()
+    return RedirectResponse(url="/?tab=shopping", status_code=303)
+
+
 @app.post("/shopping/delete_batch")
 async def delete_shopping_batch(request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if not user or not user.show_shopping:
         return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
     form = await request.form()
     ids = list({int(x) for x in (form.get("selected_item_ids", "") or "").split(",") if x.strip().isdigit()})
     if ids:
         db.query(models.ShoppingItem).filter(
             models.ShoppingItem.family_id == user.family_id,
             models.ShoppingItem.is_base_basket == False,
-            models.ShoppingItem.is_bought == True,
             models.ShoppingItem.id.in_(ids)
         ).delete(synchronize_session=False)
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
+
 
 @app.post("/shopping/delete/{item_id}")
 def delete_shopping(item_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if not user or not user.show_shopping:
         return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
-    item = db.query(models.ShoppingItem).filter(models.ShoppingItem.id == item_id, models.ShoppingItem.family_id == user.family_id).first()
+    item = db.query(models.ShoppingItem).filter(
+        models.ShoppingItem.id == item_id, models.ShoppingItem.family_id == user.family_id,
+    ).first()
     if item:
         db.delete(item)
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
+
 
 @app.post("/shopping/load_base")
 def load_base_basket(request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if not user or not user.show_shopping:
         return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
-    if user:
-        base_items = db.query(models.ShoppingItem).filter(models.ShoppingItem.family_id == user.family_id, models.ShoppingItem.is_base_basket == True).all()
-        for b in base_items:
-            db.add(models.ShoppingItem(family_id=user.family_id, name=b.name, store_name=b.store_name, max_price=b.max_price, product_url=b.product_url, is_base_basket=False))
+    base_items = db.query(models.ShoppingItem).filter(
+        models.ShoppingItem.family_id == user.family_id,
+        models.ShoppingItem.is_base_basket == True,
+    ).all()
+    active_items = db.query(models.ShoppingItem).filter(
+        models.ShoppingItem.family_id == user.family_id,
+        models.ShoppingItem.is_base_basket == False,
+        models.ShoppingItem.is_bought == False,
+    ).all()
+    active_keys = {
+        ((item.name or "").strip().casefold(), (item.store_name or "Любой").strip().casefold())
+        for item in active_items
+    }
+    added = 0
+    for base in base_items:
+        key = ((base.name or "").strip().casefold(), (base.store_name or "Любой").strip().casefold())
+        if not key[0] or key in active_keys:
+            continue
+        db.add(models.ShoppingItem(
+            family_id=user.family_id, name=base.name, store_name=base.store_name or "Любой",
+            weight=base.weight or "", max_price=base.max_price or 0,
+            product_url=base.product_url or "", is_base_basket=False,
+        ))
+        active_keys.add(key)
+        added += 1
+    if added:
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
+
 
 @app.post("/shopping/send_to")
 async def send_shopping_list(request: Request, db: Session = Depends(database.get_db)):
