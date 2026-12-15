@@ -28,12 +28,6 @@ button{font:inherit;padding:10px 16px;border-radius:10px}
 <script src="/static/offline-tasks.js?v=17" defer></script>
 </head>
 <body>
-<section id="offline-access-gate" aria-labelledby="offline-access-title">
-<h1 id="offline-access-title">Локальные данные Family Center</h1>
-<p>На устройстве сохранены задачи, напоминания и финансовые сведения. Открывайте их только если это ваш аккаунт и вы находитесь на доверенном устройстве.</p>
-<button id="offline-reveal-button" type="button" aria-controls="offline-private-content" aria-expanded="false">Показать сохранённые данные</button>
-</section>
-<main id="offline-private-content" hidden>
 <p>FAMILY CENTER · ОФЛАЙН-РЕЖИМ</p>
 <h1>Сохранённые задачи</h1>
 <section id="offline-access-gate" role="group" aria-labelledby="offline-access-title">
@@ -63,18 +57,5 @@ button{font:inherit;padding:10px 16px;border-radius:10px}
 <p id="offline-sync-status" role="status" aria-live="polite">Проверяю локальные данные…</p>
 <button type="button" onclick="location.reload()">Обновить</button>
 <a href="/">Вернуться в приложение</a>
-</main>
-<script>
-(() => {
-    const gate = document.getElementById('offline-access-gate');
-    const content = document.getElementById('offline-private-content');
-    const button = document.getElementById('offline-reveal-button');
-    if (!gate || !content || !button) return;
-    button.addEventListener('click', () => {
-        content.hidden = false;
-        button.setAttribute('aria-expanded', 'true');
-    });
-})();
-</script>
 </body>
 </html>
