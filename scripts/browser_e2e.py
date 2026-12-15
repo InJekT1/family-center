@@ -1109,6 +1109,19 @@ def run_optional_pin_e2e(browser, base_url: str) -> None:
     enter_pin_on_keypad(dialog, "5678")
     enter_pin_on_keypad(dialog, "5678", confirmation=True)
     dialog.locator('button[type="submit"]').click()
+    page.evaluate("() => window.FamilyCenterSecureSession.lock('e2e-cancel-pin')")
+    page.evaluate("""() => {
+        window.__cancelledPinAttempt = window.FamilyCenterSecureSession.ensureUnlocked().catch(() => null);
+    }""")
+    dialog = page.locator("dialog[open]").first
+    dialog.wait_for(state="visible", timeout=5000)
+    dialog.locator("button").filter(has_text="Отмена").click()
+    page.wait_for_function("() => !window.FamilyCenterSecureSession.isUnlocked()", timeout=5000)
+    page.evaluate("""() => {
+        window.__suppressedPinAttempt = window.FamilyCenterSecureSession.ensureUnlocked().catch(() => null);
+    }""")
+    page.wait_for_timeout(150)
+    assert page.locator("dialog[open]").count() == 0, "Cancelling PIN must suppress automatic re-prompts"
     toggle.click()
     dialog = page.locator("dialog[open]").first
     dialog.wait_for(state="visible", timeout=5000)
