@@ -27,7 +27,11 @@ def unlock_local_vault(page) -> None:
         "() => !!document.querySelector('dialog[open]') || window.FamilyCenterSecureSession?.isUnlocked() === true",
         timeout=15000,
     )
-    dialog = page.locator("dialog[open]")
+    dialogs = page.locator("dialog[open]")
+    assert dialogs.count() <= 1, "Multiple local-vault PIN dialogs were opened for one session"
+    if dialogs.count() == 0:
+        return
+    dialog = dialogs.first
     if not dialog.is_visible():
         return
     inputs = dialog.locator("input")
