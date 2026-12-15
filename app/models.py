@@ -415,6 +415,17 @@ class StorageItem(Base):
     category = Column(String, default="Сезонное")
     location = Column(String)
 
+class UserNotificationPreference(Base):
+    """Per-user push categories; absent rows preserve historical all-enabled behavior."""
+    __tablename__ = "user_notification_preferences"
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, unique=True, index=True)
+    tasks_enabled = Column(Boolean, nullable=False, default=True)
+    health_enabled = Column(Boolean, nullable=False, default=True)
+    birthdays_enabled = Column(Boolean, nullable=False, default=True)
+    chat_enabled = Column(Boolean, nullable=False, default=True)
+
+
 class PushSubscription(Base):
     """Подписки iOS/Android на системные Web Push уведомления"""
     __tablename__ = "push_subscriptions"
@@ -434,6 +445,7 @@ class ScheduledPushDelivery(Base):
     title = Column(String(180), nullable=False)
     body = Column(String(500), nullable=False)
     url = Column(String(500), nullable=False, default="/")
+    category = Column(String(24), nullable=False, default="general")
     status = Column(String(16), nullable=False, default="pending", index=True)
     attempts = Column(Integer, nullable=False, default=0)
     next_attempt_at = Column(DateTime, nullable=False, default=datetime.now, index=True)
