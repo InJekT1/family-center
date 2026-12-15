@@ -7455,6 +7455,105 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertIsNotNone(sent.sent_at)
 
 
+    def test_joining_another_family_resets_old_family_role_and_module_grants(self):
+        module_flags = (
+            "show_budget", "show_shopping", "show_tasks", "show_auto",
+            "show_english", "show_chat", "show_health", "show_recipes",
+            "show_bdays", "show_storage", "show_statuses",
+        )
+        with self.TestSessionLocal() as db:
+            family_a = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family_b = db.query(models.Family).filter_by(id=self.family_b_id).one()
+            family_a.invite_code = "FAMILY-A"
+            family_b.invite_code = "FAMILY-B"
+            old_category = models.Category(
+                family_id=self.family_a_id, t_type="expense", name="Old family private category",
+            )
+            db.add(old_category)
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.is_admin = True
+            user.role = "relative"
+            user.theme = "graphite"
+            user.salary_day = 15
+            user.weather_city = "Mytishchi"
+            for flag in module_flags:
+                setattr(user, flag, False)
+            db.commit()
+            old_category_id = old_category.id
+
+        response = self.client.post(
+            "/profile/join_family", data={"invite_code": "family-b"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            self.assertEqual(user.family_id, self.family_b_id)
+            self.assertFalse(user.is_admin)
+            self.assertEqual(user.role, "close_circle")
+            self.assertTrue(all(getattr(user, flag) for flag in module_flags))
+            # Personal profile preferences are not family-scoped.
+            self.assertEqual(user.theme, "graphite")
+            self.assertEqual(user.salary_day, 15)
+            self.assertEqual(user.weather_city, "Mytishchi")
+            old_category = db.query(models.Category).filter_by(id=old_category_id).one()
+            self.assertEqual(old_category.family_id, self.family_a_id)
+            self.assertEqual(old_category.name, "Old family private category")
+
+        # A stale object ID from the previous family cannot be used after switching.
+        self.client.post(
+            f"/category/edit/{old_category_id}", data={"name": "Cross-family overwrite"},
+            follow_redirects=False,
+        )
+        with self.TestSessionLocal() as db:
+            old_category = db.query(models.Category).filter_by(id=old_category_id).one()
+            self.assertEqual(old_category.name, "Old family private category")
+
+    def test_rejoining_current_family_does_not_demote_administrator_or_reset_access(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.invite_code = "FAMILY-A"
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.is_admin = True
+            user.role = "relative"
+            user.show_budget = False
+            db.commit()
+
+        response = self.client.post(
+            "/profile/join_family", data={"invite_code": "family-a"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            self.assertEqual(user.family_id, self.family_a_id)
+            self.assertTrue(user.is_admin)
+            self.assertEqual(user.role, "relative")
+            self.assertFalse(user.show_budget)
+
+    def test_invalid_family_invite_does_not_change_membership_or_permissions(self):
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.is_admin = True
+            user.role = "relative"
+            user.show_budget = False
+            db.commit()
+
+        response = self.client.post(
+            "/profile/join_family", data={"invite_code": "NOT-A-REAL-FAMILY"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("err=", response.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            self.assertEqual(user.family_id, self.family_a_id)
+            self.assertTrue(user.is_admin)
+            self.assertEqual(user.role, "relative")
+            self.assertFalse(user.show_budget)
+
+
 class FrontendContractTests(unittest.TestCase):
     def test_chat_template_handlers_are_defined(self):
         templates_dir = Path("templates")
