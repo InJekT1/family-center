@@ -558,25 +558,15 @@ def run_mobile(browser, base_url: str) -> None:
     offline_checkbox = offline_page.locator("#offline-task-list input[type=checkbox]")
     offline_checkbox.check()
     offline_page.wait_for_function("""async () => {
-        const db = await new Promise((resolve, reject) => {
-            const request = indexedDB.open('family-center-offline-v1', 1);
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () => reject(request.error);
-        });
-        const read = (storeName, key) => new Promise((resolve, reject) => {
-            const request = db.transaction(storeName, 'readonly').objectStore(storeName);
-            const result = key === undefined ? request.getAll() : request.get(key);
-            result.onsuccess = () => resolve(result.result);
-            result.onerror = () => reject(result.error);
-        });
+        const store = await window.FamilyCenterSecureSession.getStore();
         const [queue, snapshot] = await Promise.all([
-            read('queue'),
-            read('snapshots', '1:1')
+            store.list('queue'), store.get('snapshots', '1:1')
         ]);
-        db.close();
         return queue.some(item => item.user_id === 1 && item.family_id === 1 &&
-            item.task_item_id === 7001 && item.is_done === true) &&
-            snapshot?.tasks?.some(task => task.id === 7001 && task.is_done === true);
+            item.kind === 'budget_transaction' && item.payload?.category === 'Продукты' &&
+            item.payload?.amount === 125.5 && item.status === 'pending') &&
+            snapshot?.budget?.totals?.expense === 125.5 &&
+            snapshot?.budget?.transactions?.some(item => item.pending && item.comment === 'E2E offline expense');
     }""", timeout=5000)
     offline_checkbox.uncheck()
     offline_page.wait_for_function("""async () => {
@@ -651,17 +641,8 @@ def run_mobile(browser, base_url: str) -> None:
     )
     offline_page.locator("#offline-budget-cache-view").wait_for(state="visible", timeout=5000)
     persisted_queue = offline_page.evaluate("""async () => {
-        const db = await new Promise((resolve, reject) => {
-            const request = indexedDB.open('family-center-offline-v1', 1);
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () => reject(request.error);
-        });
-        const queue = await new Promise((resolve, reject) => {
-            const request = db.transaction('queue', 'readonly').objectStore('queue').getAll();
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () => reject(request.error);
-        });
-        db.close();
+        const store = await window.FamilyCenterSecureSession.getStore();
+        const queue = await store.list('queue');
         return queue.map(item => ({ kind: item.kind || 'task', user_id: item.user_id, family_id: item.family_id }));
     }""")
     assert len(persisted_queue) == 4 and all(
@@ -764,17 +745,8 @@ def run_mobile(browser, base_url: str) -> None:
     }""", timeout=8000)
     status_text = parallel_offline_page.locator("#offline-sync-status").inner_text()
     queue_state = offline_page.evaluate("""async () => {
-        const db = await new Promise((resolve, reject) => {
-            const request = indexedDB.open('family-center-offline-v1', 1);
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () => reject(request.error);
-        });
-        const queue = await new Promise((resolve, reject) => {
-            const request = db.transaction('queue', 'readonly').objectStore('queue').getAll();
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () => reject(request.error);
-        });
-        db.close();
+        const store = await window.FamilyCenterSecureSession.getStore();
+        const queue = await store.list('queue');
         return queue.map(item => ({ kind: item.kind || 'task', status: item.status || 'pending' }));
     }""")
     assert sync_calls == {"tasks": 2, "task_state": 3, "budget": 1, "budget_transaction": 1}, (
@@ -793,17 +765,8 @@ def run_mobile(browser, base_url: str) -> None:
         return status.includes('Аккаунт изменился во время синхронизации');
     }""", timeout=8000)
     retryable_queue = offline_page.evaluate("""async () => {
-        const db = await new Promise((resolve, reject) => {
-            const request = indexedDB.open('family-center-offline-v1', 1);
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () => reject(request.error);
-        });
-        const queue = await new Promise((resolve, reject) => {
-            const request = db.transaction('queue', 'readonly').objectStore('queue').getAll();
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () => reject(request.error);
-        });
-        db.close();
+        const store = await window.FamilyCenterSecureSession.getStore();
+        const queue = await store.list('queue');
         return queue.map(item => ({ status: item.status || 'pending', user_id: item.user_id,
                                     family_id: item.family_id, is_done: item.is_done }));
     }""")
