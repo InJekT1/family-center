@@ -305,14 +305,10 @@
             {% set days_ru = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'] %}
             {% set meals_ru = [('breakfast', '🌅 Завтрак'), ('lunch', '🍲 Обед'), ('dinner', '🌙 Ужин')] %}
             {% for d_idx in range(7) %}
+            {% set day_filled = namespace(count=0) %}
+            {% for m_key, m_label in meals_ru %}{% if weekly_plan_map.get((d_idx, m_key), "") %}{% set day_filled.count = day_filled.count + 1 %}{% endif %}{% endfor %}
             <details class="fc-meal-day" {% if weekly_day_dates[d_idx] == meal_today %}open{% endif %}>
-                <summary class="fc-meal-day-summary">
-                    <span>{{ days_ru[d_idx] }}</span>
-                    <span style="display:flex;align-items:center;gap:6px;">
-                        <span style="font-size:12px;font-weight:600;color:var(--muted);">{{ weekly_day_dates[d_idx] | date_ru }}</span>
-                        {% if weekly_day_dates[d_idx] == meal_today %}<span style="font-size:10px;font-weight:700;color:var(--success);border:1px solid var(--success);border-radius:20px;padding:2px 7px;">Сегодня</span>{% endif %}
-                    </span>
-                </summary>
+                <summary class="fc-meal-day-summary"><span>{{ days_ru[d_idx] }}{% if weekly_day_dates[d_idx] == meal_today %} · Сегодня{% endif %}</span><span>{{ weekly_day_dates[d_idx] | date_ru }} · {{ day_filled.count }}/3</span></summary>
                 {% for m_key, m_label in meals_ru %}
                 {% set cell_text = weekly_plan_map.get((d_idx, m_key), '') %}
                 <div class="row" style="padding: 4px 0; border-bottom: 1px dashed var(--border); font-size: 13px; cursor: pointer;" onclick="openMealCellModal({{ d_idx }}, '{{ m_key }}', '{{ days_ru[d_idx] }} — {{ m_label }}', {{ cell_text | tojson }})">
@@ -320,7 +316,6 @@
                     <span style="font-weight: 600;">{{ cell_text if cell_text else '+ Выбрать блюдо' }}</span>
                 </div>
                 {% endfor %}
-                </div>
             </details>
             {% endfor %}
 
