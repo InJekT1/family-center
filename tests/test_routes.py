@@ -6678,6 +6678,63 @@ class RouteAuthorizationTests(unittest.TestCase):
                 user_id=self.user_b_id, endpoint=endpoint,
             ).count(), 1)
 
+    def test_push_device_list_is_private_and_does_not_expose_subscription_secrets(self):
+        with self.TestSessionLocal() as db:
+            db.add_all([
+                models.PushSubscription(
+                    user_id=self.user_a_id, endpoint="https://fcm.googleapis.com/private/device-a",
+                    p256dh="secret_public_key_a", auth="secret_auth_a",
+                    user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1",
+                ),
+                models.PushSubscription(
+                    user_id=self.user_b_id, endpoint="https://fcm.googleapis.com/private/device-b",
+                    p256dh="secret_public_key_b", auth="secret_auth_b",
+                ),
+            ])
+            db.commit()
+        response = self.client.get("/api/push/devices")
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(len(payload["devices"]), 1)
+        self.assertEqual(payload["devices"][0]["label"], "Apple · iPhone/iPad")
+        serialized = response.text
+        self.assertNotIn("private/device-a", serialized)
+        self.assertNotIn("secret_public_key_a", serialized)
+        self.assertNotIn("secret_auth_a", serialized)
+        self.assertNotIn("device-b", serialized)
+
+    def test_push_device_removal_is_scoped_to_current_user_and_single_device(self):
+        with self.TestSessionLocal() as db:
+            own = models.PushSubscription(
+                user_id=self.user_a_id, endpoint="https://fcm.googleapis.com/device/own",
+                p256dh="public_key_for_own_device", auth="auth_key_for_own_device",
+            )
+            other = models.PushSubscription(
+                user_id=self.user_a_id, endpoint="https://fcm.googleapis.com/device/other",
+                p256dh="public_key_for_other_device", auth="auth_key_for_other_device",
+            )
+            foreign = models.PushSubscription(
+                user_id=self.user_b_id, endpoint="https://fcm.googleapis.com/device/foreign",
+                p256dh="public_key_for_foreign_device", auth="auth_key_for_foreign_device",
+            )
+            db.add_all([own, other, foreign])
+            db.commit()
+            own_id, foreign_id = own.id, foreign.id
+        response = self.client.post(f"/api/push/devices/{own_id}/remove")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "ok", "removed": 1})
+        foreign_attempt = self.client.post(f"/api/push/devices/{foreign_id}/remove")
+        self.assertEqual(foreign_attempt.json(), {"status": "ok", "removed": 0})
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.PushSubscription).filter_by(user_id=self.user_a_id).count(), 1)
+            self.assertEqual(db.query(models.PushSubscription).filter_by(id=foreign_id).count(), 1)
+            self.assertTrue(db.query(models.User).filter_by(id=self.user_a_id).one().push_enabled)
+
+    def test_push_device_list_requires_authentication(self):
+        self.client.cookies.clear()
+        response = self.client.get("/api/push/devices")
+        self.assertEqual(response.status_code, 401)
+
     def test_push_unsubscribe_rejects_untrusted_endpoint(self):
         response = self.client.post("/api/push/unsubscribe", json={
             "endpoint": "https://attacker.example/collect",
