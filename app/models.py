@@ -354,6 +354,7 @@ class ActiveTreatmentCourse(Base):
     __tablename__ = "active_treatments"
     id = Column(Integer, primary_key=True, index=True)
     family_id = Column(Integer, ForeignKey("families.id"))
+    created_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
     patient_name = Column(String)
     medicine_name = Column(String)
     dosage = Column(String)
@@ -368,6 +369,7 @@ class DoctorAppointment(Base):
     __tablename__ = "doctor_appointments"
     id = Column(Integer, primary_key=True, index=True)
     family_id = Column(Integer, ForeignKey("families.id"))
+    created_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
     patient_name = Column(String)
     specialty = Column(String)
     clinic_place = Column(String, default="")
