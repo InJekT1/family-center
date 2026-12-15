@@ -3330,7 +3330,7 @@ async def apply_offline_shopping_operation(request: Request, db: Session = Depen
         return JSONResponse({"error": "identity_mismatch"}, status_code=409, headers=headers)
 
     operation_type = str(payload.get("type") or "").strip()
-    if operation_type not in {"add", "update", "delete", "set_bought"}:
+    if operation_type not in {"add", "update", "delete", "set_bought", "store_add", "store_rename", "store_delete", "load_base"}:
         return JSONResponse({"error": "unsupported_shopping_operation"}, status_code=400, headers=headers)
     canonical_payload = {key: value for key, value in payload.items() if key != "operation_key"}
     try:
@@ -3372,6 +3372,84 @@ async def apply_offline_shopping_operation(request: Request, db: Session = Depen
             is_base_basket=False, is_bought=False,
         )
         db.add(item)
+    elif operation_type == "store_add":
+        store_name = " ".join(str(payload.get("name") or "").split())
+        if not store_name or len(store_name) > 80:
+            return JSONResponse({"error": "invalid_store_name"}, status_code=400, headers=headers)
+        existing = db.query(models.Store).filter(models.Store.family_id == user.family_id).all()
+        normalized = store_name.casefold()
+        if any(" ".join((candidate.name or "").split()).casefold() == normalized for candidate in existing):
+            return JSONResponse({"error": "store_name_exists"}, status_code=409, headers=headers)
+        store = models.Store(family_id=user.family_id, name=store_name)
+        db.add(store)
+    elif operation_type in {"store_rename", "store_delete"}:
+        try:
+            store_id = int(payload.get("store_id"))
+        except (TypeError, ValueError):
+            return JSONResponse({"error": "invalid_store_id"}, status_code=400, headers=headers)
+        store = db.query(models.Store).filter(
+            models.Store.id == store_id, models.Store.family_id == user.family_id,
+        ).first()
+        if not store:
+            return JSONResponse({"error": "shopping_store_not_found"}, status_code=404, headers=headers)
+        base_state = payload.get("base_state")
+        current_state = {"name": store.name or ""}
+        if not isinstance(base_state, dict):
+            return JSONResponse({"error": "missing_base_state"}, status_code=400, headers=headers)
+        if base_state != current_state:
+            return JSONResponse({
+                "error": "shopping_store_conflict", "store_id": store.id,
+                "current_state": current_state,
+            }, status_code=409, headers=headers)
+        if operation_type == "store_rename":
+            store_name = " ".join(str(payload.get("name") or "").split())
+            if not store_name or len(store_name) > 80:
+                return JSONResponse({"error": "invalid_store_name"}, status_code=400, headers=headers)
+            existing = db.query(models.Store).filter(
+                models.Store.family_id == user.family_id, models.Store.id != store.id,
+            ).all()
+            normalized = store_name.casefold()
+            if any(" ".join((candidate.name or "").split()).casefold() == normalized for candidate in existing):
+                return JSONResponse({"error": "store_name_exists"}, status_code=409, headers=headers)
+            old_name = " ".join((store.name or "").split()).casefold()
+            store.name = store_name
+            for linked_item in db.query(models.ShoppingItem).filter(
+                models.ShoppingItem.family_id == user.family_id,
+            ).all():
+                if " ".join((linked_item.store_name or "").split()).casefold() == old_name:
+                    linked_item.store_name = store_name
+        else:
+            old_name = " ".join((store.name or "").split()).casefold()
+            for linked_item in db.query(models.ShoppingItem).filter(
+                models.ShoppingItem.family_id == user.family_id,
+            ).all():
+                if " ".join((linked_item.store_name or "").split()).casefold() == old_name:
+                    linked_item.store_name = "Любой"
+            db.delete(store)
+    elif operation_type == "load_base":
+        base_items = db.query(models.ShoppingItem).filter(
+            models.ShoppingItem.family_id == user.family_id,
+            models.ShoppingItem.is_base_basket == True,
+        ).all()
+        active_items = db.query(models.ShoppingItem).filter(
+            models.ShoppingItem.family_id == user.family_id,
+            models.ShoppingItem.is_base_basket == False,
+            models.ShoppingItem.is_bought == False,
+        ).all()
+        active_keys = {_shopping_identity(item.name, item.store_name) for item in active_items}
+        added_items = []
+        for base in base_items:
+            key = _shopping_identity(base.name, base.store_name)
+            if not key[0] or key in active_keys:
+                continue
+            new_item = models.ShoppingItem(
+                family_id=user.family_id, name=base.name, store_name=base.store_name or "Любой",
+                weight=base.weight or "", max_price=base.max_price or 0,
+                product_url=safe_external_url(base.product_url), is_base_basket=False,
+            )
+            db.add(new_item)
+            added_items.append(new_item)
+            active_keys.add(key)
     else:
         try:
             item_id = int(payload.get("item_id"))
@@ -3440,9 +3518,14 @@ async def apply_offline_shopping_operation(request: Request, db: Session = Depen
                 item.actual_price = 0.0
                 # Preserve last_price and price_weight as historical reference data.
 
-    if operation_type == "add":
+    if operation_type in {"add", "store_add", "load_base"}:
         db.flush()
-    result = {"item_id": item.id if operation_type != "delete" else int(payload["item_id"])}
+    if operation_type in {"add", "update", "delete", "set_bought"}:
+        result = {"item_id": item.id if operation_type != "delete" else int(payload["item_id"])}
+    elif operation_type in {"store_add", "store_rename", "store_delete"}:
+        result = {"store_id": store.id if operation_type != "store_delete" else int(payload["store_id"])}
+    else:
+        result = {"added_item_ids": [entry.id for entry in added_items], "added_count": len(added_items)}
     ledger = models.OfflineShoppingOperation(
         family_id=user.family_id, user_id=user.id, operation_key=operation_key,
         payload_hash=payload_hash, operation_type=operation_type,
