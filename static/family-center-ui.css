@@ -895,3 +895,38 @@ textarea:disabled {
   outline: 3px solid var(--primary);
   outline-offset: -3px;
 }
+
+/* Shopping: task-first mobile layout with four focused views. */
+#shopping .fc-shopping-tabs{position:sticky;top:calc(54px + env(safe-area-inset-top));z-index:20;display:flex;gap:5px;margin:-2px 0 4px;padding:5px;overflow-x:auto;overscroll-behavior-x:contain;border:1px solid var(--border);border-radius:15px;background:color-mix(in srgb,var(--card) 94%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);scrollbar-width:none}
+#shopping .fc-shopping-tabs::-webkit-scrollbar{display:none}
+#shopping .fc-shopping-tab{flex:1 0 auto;width:auto;min-width:76px;min-height:39px;padding:0 12px;border-radius:11px;background:transparent;color:var(--muted);font-size:12px;font-weight:750;white-space:nowrap}
+#shopping .fc-shopping-tab.active{background:var(--primary);color:#fff;box-shadow:0 3px 10px color-mix(in srgb,var(--primary) 22%,transparent)}
+#shopping .fc-shopping-view[hidden]{display:none!important}
+#shopping .fc-shopping-view{min-width:0}
+#shopping .fc-shopping-add{padding:12px!important}
+#shopping .fc-shopping-quick-form{display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:8px;align-items:start;margin:0}
+#shopping .fc-shopping-quick-form>input[name="name"]{min-width:0;height:48px;margin:0;font-size:16px;border-radius:13px!important}
+#shopping .fc-shopping-quick-form>button[type="submit"]{width:48px;min-height:48px;height:48px;padding:0;border-radius:13px;font-size:25px}
+#shopping .fc-shopping-quick-form #prod-suggestions{grid-column:1/-1;grid-row:2;width:100%;margin-top:-7px}
+#shopping .fc-shopping-advanced{grid-column:1/-1;min-width:0;margin-top:1px;padding:0 2px}
+#shopping .fc-shopping-advanced>summary{min-height:34px;display:flex;align-items:center;gap:7px;color:var(--primary);font-size:12px;font-weight:750;cursor:pointer}
+#shopping .fc-shopping-advanced>summary span{color:var(--muted);font-size:10px;font-weight:500}
+#shopping .fc-shopping-advanced[open]{padding-top:8px}
+#shopping .fc-shopping-advanced select,#shopping .fc-shopping-advanced input{margin-bottom:8px}
+#shopping .fc-shopping-quick-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#shopping .fc-shopping-quick-actions button{min-height:34px}
+#shopping .fc-shopping-funds{margin-bottom:10px;padding:0 12px;border:1px solid var(--border);border-radius:14px;background:color-mix(in srgb,var(--card) 88%,var(--bg))}
+#shopping .fc-shopping-funds>summary{min-height:43px;display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--text);font-size:12px;font-weight:750;cursor:pointer}
+#shopping .fc-shopping-muted{color:var(--muted);font-size:10px;font-weight:500}
+#shopping .fc-shopping-funds[open]{padding-bottom:10px}
+#shopping .fc-shopping-funds .grid-2{gap:8px}
+#shopping .fc-shopping-funds .card{box-shadow:none}
+#shopping .fc-shopping-panel-heading{align-items:center;margin-bottom:12px}
+#shopping .fc-shopping-panel-heading h2{margin:0;font-size:17px}
+#shopping .fc-shopping-panel-heading p{margin:3px 0 0;color:var(--muted);font-size:11px}
+#shopping .fc-shopping-panel-heading button{flex:0 0 auto}
+#shopping .shop-check-row{min-height:54px;padding-block:9px!important}
+#shopping .shop-check-row input[type="checkbox"]{width:22px;height:22px;min-height:22px;accent-color:var(--primary)}
+#shopping .fc-shopping-view>.card{min-width:0}
+@media(max-width:480px){#shopping .fc-shopping-tabs{margin-inline:-1px}#shopping .fc-shopping-tab{padding-inline:10px;font-size:11px}#shopping .fc-shopping-panel-heading h2{font-size:16px}}
+@media(min-width:900px){#shopping .fc-shopping-tabs{position:static;max-width:560px;margin-bottom:8px}#shopping .fc-shopping-tab{flex:0 0 auto;min-width:110px}#shopping .fc-shopping-view>.card{max-width:1100px}}
