@@ -949,6 +949,9 @@ def run_mealplan_e2e(browser, base_url: str) -> None:
     login(page, base_url)
 
     def open_weekly_menu():
+        # Re-check the local vault immediately before navigation: on mobile,
+        # a visibility transition can legitimately lock the session after login.
+        unlock_local_vault(page)
         page.locator("#nav-shopping").click()
         assert_active_section(page, "shopping")
         tab = page.locator('#shopping [data-shopping-tab="mealplan"]')
