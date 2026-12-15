@@ -11,6 +11,14 @@
     let channel = null;
     let idleTimer = null;
     let initialized = false;
+    let sessionGeneration = 0;
+
+    function assertCurrentSession(store, identity, generation) {
+        if (generation !== sessionGeneration || store !== activeStore ||
+            !sameIdentity(identity, activeIdentity)) {
+            throw new Error('Аккаунт изменился во время операции. Повторите действие.');
+        }
+    }
 
     function sameIdentity(left, right) {
         return !!left && !!right &&
@@ -132,31 +140,41 @@
 
     async function promptUnlock() {
         if (!activeStore) throw new Error('Защищённое хранилище не инициализировано.');
-        if (activeStore.isUnlocked()) return true;
-        let setup = !(await activeStore.hasProfile());
+        const store = activeStore;
+        const identity = { ...activeIdentity };
+        const generation = sessionGeneration;
+        if (store.isUnlocked()) return true;
+        let setup = !(await store.hasProfile());
+        assertCurrentSession(store, identity, generation);
         let lastError = '';
         while (true) {
             const pin = await askForPin(setup, lastError);
+            assertCurrentSession(store, identity, generation);
             if (document.hidden) {
-                activeStore.lock();
+                store.lock();
                 throw new Error('Вернитесь в приложение, чтобы разблокировать локальные данные.');
             }
             try {
                 if (setup) {
-                    await activeStore.createProfile(pin);
-                    const migration = await activeStore.migrateLegacy();
+                    await store.createProfile(pin);
+                    assertCurrentSession(store, identity, generation);
+                    const migration = await store.migrateLegacy();
+                    assertCurrentSession(store, identity, generation);
                     if (migration.legacyCleanupPending) {
                         throw new Error('Старая незашифрованная копия ещё не очищена. Закройте другие вкладки Family Center и повторите разблокировку.');
                     }
                     status('Защита офлайн-данных включена.');
                 } else {
-                    await activeStore.unlock(pin);
-                    const migration = await activeStore.migrateLegacy();
+                    await store.unlock(pin);
+                    assertCurrentSession(store, identity, generation);
+                    const migration = await store.migrateLegacy();
+                    assertCurrentSession(store, identity, generation);
                     if (migration.legacyCleanupPending) {
                         throw new Error('Старая незашифрованная копия ещё не очищена. Закройте другие вкладки Family Center и повторите разблокировку.');
                     }
                     status('Локальные данные разблокированы.');
                 }
+                assertCurrentSession(store, identity, generation);
                 startIdleTimer();
                 const changePinButton = document.getElementById('offline-change-pin');
                 if (changePinButton) changePinButton.hidden = false;
@@ -166,8 +184,12 @@
                 lastError = error?.message || 'Не удалось разблокировать локальные данные.';
                 // Any failure after PIN validation (including migration/cleanup) must
                 // leave no usable key in memory. A committed new profile now requires PIN.
-                if (activeStore.isUnlocked()) activeStore.lock();
-                if (setup && await activeStore.hasProfile()) setup = false;
+                if (store.isUnlocked()) store.lock();
+                assertCurrentSession(store, identity, generation);
+                if (setup && await store.hasProfile()) {
+                    assertCurrentSession(store, identity, generation);
+                    setup = false;
+                }
             }
         }
     }
@@ -203,6 +225,7 @@
     }
 
     function lock(reason = 'manual', broadcast = true) {
+        sessionGeneration += 1;
         clearIdleTimer();
         if (activeStore) activeStore.lock();
         if (broadcast) announce('lock');
@@ -246,10 +269,16 @@
     }
 
     async function changePin() {
-        if (!activeStore?.isUnlocked()) throw new Error('Сначала разблокируйте локальные данные.');
+        const store = activeStore;
+        const identity = activeIdentity ? { ...activeIdentity } : null;
+        const generation = sessionGeneration;
+        if (!store?.isUnlocked()) throw new Error('Сначала разблокируйте локальные данные.');
         const oldPin = await askForPin(false);
+        assertCurrentSession(store, identity, generation);
         const newPin = await askForPin(true);
-        await activeStore.changePin(oldPin, newPin);
+        assertCurrentSession(store, identity, generation);
+        await store.changePin(oldPin, newPin);
+        assertCurrentSession(store, identity, generation);
         status('PIN локального хранилища изменён.');
     }
 
@@ -307,6 +336,7 @@
         const normalized = normalizeIdentity(identity);
         if (sameIdentity(activeIdentity, normalized) && activeStore?.isUnlocked()) return true;
         if (activeStore) lock('account-switch');
+        sessionGeneration += 1;
         activeIdentity = normalized;
         activeStore = window.FamilyCenterSecureOffline.createSecureOfflineStore({
             identity: normalized
@@ -320,10 +350,14 @@
 
     async function ensureUnlocked() {
         if (!activeStore) throw new Error('Сначала подтвердите аккаунт для офлайн-хранилища.');
-        if (!activeStore.isUnlocked()) await promptUnlock();
-        if (!activeStore.isUnlocked()) throw new Error('Локальные данные заблокированы.');
+        const store = activeStore;
+        const identity = { ...activeIdentity };
+        const generation = sessionGeneration;
+        if (!store.isUnlocked()) await promptUnlock();
+        assertCurrentSession(store, identity, generation);
+        if (!store.isUnlocked()) throw new Error('Локальные данные заблокированы.');
         startIdleTimer();
-        return activeStore;
+        return store;
     }
 
     function getStore() {
