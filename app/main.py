@@ -2721,15 +2721,13 @@ def update_store(store_id: int, request: Request, name: str = Form(...), db: Ses
             for candidate in existing_stores
         )
         if not duplicate:
-            old_name = store.name
+            old_name = " ".join((store.name or "").split()).casefold()
             store.name = clean_name
-            db.query(models.ShoppingItem).filter(
+            for item in db.query(models.ShoppingItem).filter(
                 models.ShoppingItem.family_id == user.family_id,
-                models.ShoppingItem.store_name == old_name,
-            ).update(
-                {models.ShoppingItem.store_name: clean_name},
-                synchronize_session=False,
-            )
+            ).all():
+                if " ".join((item.store_name or "").split()).casefold() == old_name:
+                    item.store_name = clean_name
             db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
@@ -2743,10 +2741,12 @@ def delete_store(store_id: int, request: Request, db: Session = Depends(database
         models.Store.id == store_id, models.Store.family_id == user.family_id,
     ).first()
     if st:
-        db.query(models.ShoppingItem).filter(
+        normalized_store = " ".join((st.name or "").split()).casefold()
+        for item in db.query(models.ShoppingItem).filter(
             models.ShoppingItem.family_id == user.family_id,
-            models.ShoppingItem.store_name == st.name,
-        ).update({models.ShoppingItem.store_name: "Любой"}, synchronize_session=False)
+        ).all():
+            if " ".join((item.store_name or "").split()).casefold() == normalized_store:
+                item.store_name = "Любой"
         db.delete(st)
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
