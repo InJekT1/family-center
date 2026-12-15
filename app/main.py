@@ -2604,6 +2604,8 @@ def toggle_bank_share(bank_id: int, request: Request, db: Session = Depends(data
 @app.post("/store/add")
 def add_store(request: Request, name: str = Form(...), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_shopping:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if user and name.strip():
         db.add(models.Store(family_id=user.family_id, name=name.strip()))
         db.commit()
@@ -2612,6 +2614,8 @@ def add_store(request: Request, name: str = Form(...), db: Session = Depends(dat
 @app.post("/store/delete/{store_id}")
 def delete_store(store_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_shopping:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     st = db.query(models.Store).filter(models.Store.id == store_id, models.Store.family_id == user.family_id).first()
@@ -2623,6 +2627,8 @@ def delete_store(store_id: int, request: Request, db: Session = Depends(database
 @app.post("/shopping/add")
 def add_shopping(request: Request, name: str = Form(...), store_name: str = Form("Любой"), weight: str = Form(""), max_price: float = Form(0.0), product_url: str = Form(""), is_base: str = Form(None), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_shopping:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if user and name.strip() and math.isfinite(max_price) and max_price >= 0:
         clean_name = name.strip()
         exists = db.query(models.ProductCatalog).filter(models.ProductCatalog.family_id == user.family_id, models.ProductCatalog.name.ilike(clean_name)).first()
@@ -2635,6 +2641,8 @@ def add_shopping(request: Request, name: str = Form(...), store_name: str = Form
 @app.post("/shopping/update/{item_id}")
 def update_shopping_item(item_id: int, request: Request, name: str = Form(...), store_name: str = Form("Любой"), weight: str = Form(""), max_price: float = Form(0.0), actual_price: float = Form(0.0), product_url: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_shopping:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     item = db.query(models.ShoppingItem).filter(models.ShoppingItem.id == item_id, models.ShoppingItem.family_id == user.family_id).first()
@@ -2655,6 +2663,8 @@ def update_shopping_item(item_id: int, request: Request, name: str = Form(...), 
 @app.post("/shopping/toggle/{item_id}")
 async def toggle_shopping(item_id: int, request: Request, actual_spent: float = Form(0.0), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_shopping:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     _lock_family_budget(db, user.family_id)
@@ -2713,6 +2723,8 @@ async def toggle_shopping(item_id: int, request: Request, actual_spent: float = 
 @app.post("/shopping/delete_batch")
 async def delete_shopping_batch(request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_shopping:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     form = await request.form()
@@ -2730,6 +2742,8 @@ async def delete_shopping_batch(request: Request, db: Session = Depends(database
 @app.post("/shopping/delete/{item_id}")
 def delete_shopping(item_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_shopping:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     item = db.query(models.ShoppingItem).filter(models.ShoppingItem.id == item_id, models.ShoppingItem.family_id == user.family_id).first()
@@ -2741,6 +2755,8 @@ def delete_shopping(item_id: int, request: Request, db: Session = Depends(databa
 @app.post("/shopping/load_base")
 def load_base_basket(request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_shopping:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if user:
         base_items = db.query(models.ShoppingItem).filter(models.ShoppingItem.family_id == user.family_id, models.ShoppingItem.is_base_basket == True).all()
         for b in base_items:
@@ -2751,6 +2767,8 @@ def load_base_basket(request: Request, db: Session = Depends(database.get_db)):
 @app.post("/shopping/send_to")
 async def send_shopping_list(request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_shopping or not user.show_chat:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     assistant_room = None
     if user:
         items = db.query(models.ShoppingItem).filter(models.ShoppingItem.family_id == user.family_id, models.ShoppingItem.is_base_basket == False, models.ShoppingItem.is_bought == False).all()
@@ -4181,6 +4199,8 @@ def delete_status_button(btn_id: int, request: Request, db: Session = Depends(da
 @app.post("/shopping/fund/topup")
 async def topup_shopping_fund(request: Request, fund_type: str = Form("food"), amount: float = Form(...), deduct_budget: str = Form(None), operation_key: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_shopping:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if user and math.isfinite(amount) and amount > 0 and fund_type in ("food", "household"):
         _lock_family_budget(db, user.family_id)
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
@@ -4233,6 +4253,8 @@ def transfer_shopping_fund_rem(
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
+    if not user or not user.show_shopping:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if user and fund_type in ("food", "household"):
         _lock_family_budget(db, user.family_id)
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
@@ -4297,6 +4319,8 @@ def close_shopping_receipt(
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
+    if not user or not user.show_shopping:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if user and math.isfinite(receipt_total) and receipt_total > 0 and fund_type in ("food", "household"):
         _lock_family_budget(db, user.family_id)
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
@@ -5035,6 +5059,8 @@ def delete_storage_item(item_id: int, request: Request, db: Session = Depends(da
 @app.post("/shopping/import_from_chat/{msg_id}")
 def import_list_from_chat(msg_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_shopping or not user.show_chat:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     msg = db.query(models.ChatMessage).filter(models.ChatMessage.id == msg_id, models.ChatMessage.family_id == user.family_id).first()
