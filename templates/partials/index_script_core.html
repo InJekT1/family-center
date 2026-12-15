@@ -216,7 +216,9 @@
             const titleElement = document.getElementById('mc-title');
             const recipeSelect = document.getElementById('mc-rec-select');
             const customInput = document.getElementById('mc-custom');
-            if (!dayInput || !mealInput || !titleElement || !recipeSelect || !customInput) {
+            const searchInput = document.getElementById('mc-recipe-search');
+            const recipeList = document.getElementById('mc-recipe-list');
+            if (!dayInput || !mealInput || !titleElement || !recipeSelect || !customInput || !recipeList) {
                 console.error('Не найдены элементы окна выбора блюда.');
                 return;
             }
@@ -225,6 +227,7 @@
             mealInput.value = mealType;
             titleElement.textContent = '🗓 ' + title;
             recipeSelect.value = '0';
+            customInput.value = '';
 
             const currentTitle = String(currentVal || '').trim();
             const matchedRecipe = Array.from(recipeSelect.options).find(option =>
@@ -232,11 +235,50 @@
             );
             if (matchedRecipe) {
                 recipeSelect.value = matchedRecipe.value;
-                customInput.value = '';
-            } else {
+            } else if (currentTitle) {
                 customInput.value = currentTitle;
             }
+
+            if (searchInput) searchInput.value = '';
+            filterMealRecipes();
+            document.querySelectorAll('#mc-recipe-list [data-recipe-option]').forEach(option => {
+                const selected = matchedRecipe && option.dataset.recipeId === matchedRecipe.value;
+                option.setAttribute('aria-selected', selected ? 'true' : 'false');
+            });
             openSheet('sheet-meal-cell');
+        }
+
+        function selectMealRecipe(recipeId, title) {
+            const recipeSelect = document.getElementById('mc-rec-select');
+            const customInput = document.getElementById('mc-custom');
+            if (!recipeSelect || !customInput) return;
+            recipeSelect.value = String(recipeId);
+            customInput.value = '';
+            document.querySelectorAll('#mc-recipe-list [data-recipe-option]').forEach(option => {
+                const selected = option.dataset.recipeId === String(recipeId);
+                option.setAttribute('aria-selected', selected ? 'true' : 'false');
+                option.classList.toggle('primary', selected);
+                option.classList.toggle('secondary', !selected);
+            });
+            const searchInput = document.getElementById('mc-recipe-search');
+            if (searchInput) searchInput.value = '';
+            filterMealRecipes();
+        }
+
+        function filterMealRecipes() {
+            const searchInput = document.getElementById('mc-recipe-search');
+            const recipeList = document.getElementById('mc-recipe-list');
+            if (!recipeList) return;
+            const query = (searchInput?.value || '').trim().toLocaleLowerCase('ru');
+            let visible = 0;
+            recipeList.querySelectorAll('[data-recipe-option]').forEach(option => {
+                const haystack = (option.dataset.recipeSearch || option.textContent || '').toLocaleLowerCase('ru');
+                const matches = !query || haystack.includes(query);
+                option.hidden = !matches;
+                if (matches) visible++;
+            });
+            const empty = document.getElementById('mc-recipe-empty');
+            if (empty) empty.style.display = visible ? 'none' : 'block';
         }
 
         function updateMealplanCartSummary() {
