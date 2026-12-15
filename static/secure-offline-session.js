@@ -158,6 +158,8 @@
                     status('Локальные данные разблокированы.');
                 }
                 startIdleTimer();
+                const changePinButton = document.getElementById('offline-change-pin');
+                if (changePinButton) changePinButton.hidden = false;
                 announce('unlocked');
                 return true;
             } catch (error) {
@@ -210,6 +212,8 @@
         const accessGate = document.getElementById('offline-access-gate');
         const taskList = document.getElementById('offline-task-list');
         const budgetView = document.getElementById('offline-budget-cache-view');
+        const changePinButton = document.getElementById('offline-change-pin');
+        if (changePinButton) changePinButton.hidden = true;
         if (offlineContent) offlineContent.hidden = true;
         if (initialGate) initialGate.hidden = false;
         if (revealButton) revealButton.setAttribute('aria-expanded', 'false');
@@ -241,6 +245,14 @@
             : 'Локальные данные заблокированы. Для просмотра потребуется PIN.');
     }
 
+    async function changePin() {
+        if (!activeStore?.isUnlocked()) throw new Error('Сначала разблокируйте локальные данные.');
+        const oldPin = await askForPin(false);
+        const newPin = await askForPin(true);
+        await activeStore.changePin(oldPin, newPin);
+        status('PIN локального хранилища изменён.');
+    }
+
     function bindLifecycle() {
         if (initialized) return;
         initialized = true;
@@ -253,6 +265,16 @@
                     !sameIdentity(activeIdentity, event.data.identity)) {
                     lock('account-switch', false);
                 }
+            });
+        }
+        const changePinButton = document.getElementById('offline-change-pin');
+        if (changePinButton) {
+            changePinButton.addEventListener('click', async () => {
+                changePinButton.disabled = true;
+                try { await changePin(); }
+                catch (error) {
+                    if (error?.message) status(error.message);
+                } finally { changePinButton.disabled = false; }
             });
         }
         const activity = () => {
