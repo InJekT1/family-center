@@ -5263,6 +5263,7 @@ def edit_doctor_visit(
         except (TypeError, ValueError):
             return RedirectResponse(url="/?tab=health", status_code=303)
         v.patient_name = patient_name.strip()
+        v.patient_user_id = resolve_health_patient_id(db, user.family_id, patient_name)
         v.specialty = specialty.strip()
         v.clinic_place = clinic_place.strip()
         v.visit_at = visit_at
