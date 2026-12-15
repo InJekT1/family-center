@@ -289,7 +289,7 @@ def run_mobile(browser, base_url: str) -> None:
     offline_page = context.new_page()
     offline_page_errors: list[str] = []
     offline_page.on("pageerror", lambda error: offline_page_errors.append(str(error)))
-    offline_page.goto(base_url + "/static/offline.html", wait_until="domcontentloaded")
+    offline_page.goto(base_url + "/static/manifest.json", wait_until="domcontentloaded")
     offline_page.evaluate("""async () => {
         const db = await new Promise((resolve, reject) => {
             const request = indexedDB.open('family-center-offline-v1', 1);
@@ -315,7 +315,7 @@ def run_mobile(browser, base_url: str) -> None:
         });
         db.close();
     }""")
-    offline_page.reload(wait_until="domcontentloaded")
+    offline_page.goto(base_url + "/static/offline.html", wait_until="domcontentloaded")
     offline_page.get_by_text("E2E offline task", exact=True).wait_for(state="visible", timeout=5000)
     assert not offline_page_errors, "Offline shell JavaScript errors: " + " | ".join(offline_page_errors)
 
