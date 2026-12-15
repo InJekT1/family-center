@@ -82,6 +82,11 @@ button{font:inherit;padding:10px 16px;border-radius:10px}
 <label>Ссылка на товар<input name="product_url" type="url" maxlength="2048" placeholder="https://..."></label>
 <button type="submit">Добавить товар</button>
 </form>
+<form id="offline-shopping-store-form" class="offline-shopping-form">
+<label>Новый магазин<input name="name" maxlength="80" required placeholder="Название магазина"></label>
+<button type="submit">Добавить магазин</button>
+</form>
+<button type="button" id="offline-shopping-load-base">Добавить базовую корзину в список</button>
 <div id="offline-shopping-stores"></div>
 <div id="offline-shopping-items"></div>
 </section>
