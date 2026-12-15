@@ -731,6 +731,52 @@ def run_mobile(browser, base_url: str) -> None:
     }""", {"identity": own_identity, "pin": previous_pin})
     assert rejected_old_pin, "The old PIN still unlocked the vault after PIN rotation"
     LOCAL_PIN = rotated_pin
+
+    # Exercise the user-facing PIN preference in the authenticated app settings.
+    open_more_section(page, "Настройки", "settings")
+    page.evaluate("""() => {
+        window.__pinSettingsInit = window.FamilyCenterSecureSession.initialize({user_id: 1, family_id: 1});
+    }""")
+    unlock_local_vault(page)
+    page.locator("#offline-security-manage").click()
+    page.locator("#offline-security-toggle-pin").wait_for(state="visible", timeout=5000)
+    assert page.locator("#offline-security-toggle-pin").inner_text() == "Отключить PIN"
+
+    page.locator("#offline-security-toggle-pin").click()
+    disable_dialog = page.locator("dialog[open]").first
+    disable_dialog.wait_for(state="visible", timeout=5000)
+    enter_pin_on_keypad(disable_dialog, LOCAL_PIN)
+    disable_dialog.locator('button[type="submit"]').click()
+    page.wait_for_function(
+        "() => document.getElementById('offline-security-settings-status')?.textContent.includes('PIN отключён')",
+        timeout=10000,
+    )
+
+    # With PIN disabled, returning after a lock must unlock locally without another prompt.
+    page.evaluate("() => window.FamilyCenterSecureSession.lock('e2e-pin-disabled')")
+    page.evaluate("""() => {
+        window.__pinlessUnlock = window.FamilyCenterSecureSession.ensureUnlocked();
+    }""")
+    page.wait_for_function(
+        "() => window.FamilyCenterSecureSession?.isUnlocked() === true",
+        timeout=10000,
+    )
+    assert page.locator("dialog[open]").count() == 0, "PIN-disabled mode unexpectedly displayed a PIN prompt"
+
+    page.locator("#offline-security-toggle-pin").click()
+    enable_dialog = page.locator("dialog[open]").first
+    enable_dialog.wait_for(state="visible", timeout=5000)
+    new_settings_pin = "852741"
+    enter_pin_on_keypad(enable_dialog, new_settings_pin)
+    enter_pin_on_keypad(enable_dialog, new_settings_pin, confirmation=True)
+    enable_dialog.locator('button[type="submit"]').click()
+    page.wait_for_function(
+        "() => document.getElementById('offline-security-settings-status')?.textContent.includes('PIN включён')",
+        timeout=10000,
+    )
+    LOCAL_PIN = new_settings_pin
+    # The other tab was locked by the shared lock notification; verify it reopens with the new PIN.
+    unlock_local_vault(offline_page)
     secure_profile_read(offline_page, own_identity, "snapshots")
     offline_checkbox = offline_page.locator("#offline-task-list input[type=checkbox]")
     offline_checkbox.check()
