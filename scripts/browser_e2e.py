@@ -390,7 +390,71 @@ def run_mobile(browser, base_url: str) -> None:
             snapshot?.budget?.totals?.expense === 125.5 &&
             snapshot?.budget?.transactions?.some(item => item.pending && item.comment === 'E2E offline expense');
     }""", timeout=5000)
-    assert not offline_page_errors, "Offline shell JavaScript errors: " + " | ".join(offline_page_errors)
+    sync_calls = {"tasks": 0, "task_state": 0, "budget": 0, "budget_transaction": 0}
+
+    def serve_offline_tasks(route):
+        sync_calls["tasks"] += 1
+        route.fulfill(status=200, json={
+            "user_id": 1, "family_id": 1, "generated_at": "2026-12-15T12:00:00",
+            "calendar_reminders": [],
+            "tasks": [{"id": 7001, "title": "E2E offline task", "is_done": True,
+                       "time_slot": "08:30", "due_date": ""}]
+        })
+
+    def serve_offline_budget(route):
+        sync_calls["budget"] += 1
+        route.fulfill(status=200, json={
+            "user_id": 1, "family_id": 1, "generated_at": "2026-12-15T12:00:00",
+            "period_label": "10.12.2026 – 09.01.2027", "budget_mode": "shared",
+            "transactions": [{"id": 9001, "user_id": 1, "author_name": "User",
+                              "type": "expense", "category": "Продукты",
+                              "comment": "E2E offline expense", "amount": 125.5,
+                              "is_personal": False}],
+            "categories": [{"id": 1, "type": "expense", "name": "Продукты"},
+                           {"id": 2, "type": "income", "name": "Зарплата"}],
+            "mandatory_payments": [],
+            "totals": {"income": 0, "expense": 125.5, "balance": -125.5}
+        })
+
+    def accept_task_sync(route):
+        sync_calls["task_state"] += 1
+        payload = route.request.post_data_json
+        assert payload["task_item_id"] == 7001 and payload["is_done"] is True
+        route.fulfill(status=200, json={"status": "applied", "action_id": payload["action_id"]})
+
+    def accept_budget_sync(route):
+        sync_calls["budget_transaction"] += 1
+        payload = route.request.post_data_json
+        assert payload["category"] == "Продукты" and payload["amount"] == 125.5
+        route.fulfill(status=200, json={"status": "applied", "operation_key": payload["operation_key"]})
+
+    offline_page.route("**/api/offline/tasks", serve_offline_tasks)
+    offline_page.route(lambda url: url.endswith("/api/offline/budget?b_mode=shared"), serve_offline_budget)
+    offline_page.route("**/api/offline/task-state", accept_task_sync)
+    offline_page.route("**/api/offline/budget/transaction", accept_budget_sync)
+    offline_page.evaluate("""() => {
+        Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
+        window.dispatchEvent(new Event('online'));
+    }""")
+    offline_page.wait_for_function("""async () => {
+        const db = await new Promise((resolve, reject) => {
+            const request = indexedDB.open('family-center-offline-v1', 1);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        const queue = await new Promise((resolve, reject) => {
+            const request = db.transaction('queue', 'readonly').objectStore('queue').getAll();
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        db.close();
+        return queue.length === 0;
+    }""", timeout=8000)
+    assert sync_calls == {"tasks": 2, "task_state": 1, "budget": 1, "budget_transaction": 1}, (
+        "Reconnect should refresh the account snapshot, apply each queued operation once, "
+        f"and refresh budget; got {sync_calls}"
+    )
+    assert not offline_page_errors, "Offline/reconnect JavaScript errors: " + " | ".join(offline_page_errors)
 
     window_errors = page.evaluate("() => window.__browserWindowErrors || []")
     syntax_errors = collect_script_syntax_errors(page)
