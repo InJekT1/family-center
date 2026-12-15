@@ -3258,6 +3258,30 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn("Shared task", titles)
         self.assertNotIn("Private task", titles)
 
+    def test_offline_tasks_api_respects_disabled_module_for_read_and_write(self):
+        import uuid
+        with self.TestSessionLocal() as db:
+            item = models.TaskItem(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Hidden module task", is_shared=True, is_done=False,
+            )
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.show_tasks = False
+            db.add(item)
+            db.commit()
+            item_id = item.id
+        snapshot = self.client.get("/api/offline/tasks")
+        self.assertEqual(snapshot.status_code, 403)
+        self.assertEqual(snapshot.json()["error"], "tasks_forbidden")
+        mutation = self.client.post("/api/offline/task-state", json={
+            "action_id": str(uuid.uuid4()), "task_item_id": item_id, "is_done": True,
+            "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
+        })
+        self.assertEqual(mutation.status_code, 403)
+        with self.TestSessionLocal() as db:
+            self.assertFalse(db.query(models.TaskItem).filter_by(id=item_id).one().is_done)
+            self.assertEqual(db.query(models.OfflineTaskOperation).count(), 0)
+
     def test_offline_snapshot_includes_safe_task_schedule_metadata(self):
         with self.TestSessionLocal() as db:
             task_list = models.TaskList(
