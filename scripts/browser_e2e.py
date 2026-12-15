@@ -688,6 +688,7 @@ def run_mobile(browser, base_url: str) -> None:
         payload = route.request.post_data_json
         assert payload["task_item_id"] == 7001
         assert payload["expected_user_id"] == 1 and payload["expected_family_id"] == 1
+        assert isinstance(payload.get("base_is_done"), bool), "Task sync must include the state it was based on"
         if reject_identity_sync["enabled"]:
             route.fulfill(status=409, json={"error": "identity_mismatch"})
             return
@@ -698,6 +699,7 @@ def run_mobile(browser, base_url: str) -> None:
         sync_calls["budget_transaction"] += 1
         payload = route.request.post_data_json
         assert payload["category"] == "Продукты" and payload["amount"] == 125.5
+        assert payload["expected_period_label"] == "10.12.2026 – 09.01.2027"
         assert payload["expected_user_id"] == 1 and payload["expected_family_id"] == 1
         route.fulfill(status=200, json={"status": "applied", "operation_key": payload["operation_key"]})
 
