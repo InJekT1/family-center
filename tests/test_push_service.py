@@ -33,5 +33,23 @@ class VapidKeyPersistenceTests(unittest.TestCase):
                 self.assertEqual(json.load(handle), {"private_key": "broken", "public_key": "broken"})
 
 
+    def test_push_endpoint_allowlist_rejects_lookalike_hosts_and_plain_http(self):
+        self.assertTrue(push_service.is_trusted_push_endpoint(
+            "https://web.push.apple.com/device/token"
+        ))
+        self.assertTrue(push_service.is_trusted_push_endpoint(
+            "https://fcm.googleapis.com/fcm/send/token"
+        ))
+        self.assertFalse(push_service.is_trusted_push_endpoint(
+            "https://web.push.apple.com.attacker.example/device/token"
+        ))
+        self.assertFalse(push_service.is_trusted_push_endpoint(
+            "http://fcm.googleapis.com/fcm/send/token"
+        ))
+        self.assertFalse(push_service.is_trusted_push_endpoint(
+            "https://user:pass@fcm.googleapis.com/fcm/send/token"
+        ))
+
+
 if __name__ == "__main__":
     unittest.main()
