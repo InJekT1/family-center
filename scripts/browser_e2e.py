@@ -270,7 +270,7 @@ def run_mobile(browser, base_url: str) -> None:
     nav = page.locator(".bottom-nav")
     assert nav.is_visible(), "Bottom navigation is not visible on mobile"
     nav_box = nav.bounding_box()
-    assert nav_box and nav_box["bottom"] <= 844, f"Bottom navigation is outside viewport: {nav_box}"
+    assert nav_box and nav_box["y"] + nav_box["height"] <= 844, f"Bottom navigation is outside viewport: {nav_box}"
 
     overflow = page.evaluate(
         "() => ({viewport: document.documentElement.clientWidth, content: document.documentElement.scrollWidth})"
