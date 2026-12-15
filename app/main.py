@@ -351,6 +351,14 @@ def can_access_health_record(record, user) -> bool:
     return bool(patient_name and display_name and patient_name == display_name)
 
 
+def can_manage_health_record(record, user) -> bool:
+    """Only the author (or any family member for legacy shared records) may change a health record."""
+    if not record or not user or record.family_id != user.family_id:
+        return False
+    creator_id = getattr(record, "created_by_user_id", None)
+    return creator_id is None or creator_id == user.id
+
+
 def can_access_chat_room(room, user) -> bool:
     if not room or room.family_id != user.family_id:
         return False
@@ -4755,7 +4763,7 @@ def give_treatment_dose(tr_id: int, request: Request, temp: str = Form(""), retu
     if not user:
         return RedirectResponse(url="/", status_code=303)
     tr = db.query(models.ActiveTreatmentCourse).filter(models.ActiveTreatmentCourse.id == tr_id, models.ActiveTreatmentCourse.family_id == user.family_id).first()
-    if user and tr and can_access_health_record(tr, user) and tr.is_active:
+    if user and tr and can_manage_health_record(tr, user) and tr.is_active:
         tr.next_dose_at = realtime.now_msk() + timedelta(hours=tr.interval_hours)
         if temp.strip():
             tr.last_temp = temp.strip()
@@ -4769,7 +4777,7 @@ def stop_treatment_course(tr_id: int, request: Request, db: Session = Depends(da
     if not user:
         return RedirectResponse(url="/", status_code=303)
     tr = db.query(models.ActiveTreatmentCourse).filter(models.ActiveTreatmentCourse.id == tr_id, models.ActiveTreatmentCourse.family_id == user.family_id).first()
-    if tr and can_access_health_record(tr, user):
+    if tr and can_manage_health_record(tr, user):
         tr.is_active = False
         db.commit()
     return RedirectResponse(url="/?tab=health", status_code=303)
@@ -4834,7 +4842,7 @@ def complete_doctor_visit(visit_id: int, request: Request, doctor_recommendation
     if not user:
         return RedirectResponse(url="/", status_code=303)
     v = db.query(models.DoctorAppointment).filter(models.DoctorAppointment.id == visit_id, models.DoctorAppointment.family_id == user.family_id).first()
-    if v and can_access_health_record(v, user) and not v.is_completed:
+    if v and can_manage_health_record(v, user) and not v.is_completed:
         try:
             visit_dt = datetime.strptime(v.visit_at, "%Y-%m-%dT%H:%M")
         except (TypeError, ValueError):
@@ -5230,7 +5238,7 @@ def edit_doctor_visit(
         models.DoctorAppointment.id == visit_id,
         models.DoctorAppointment.family_id == user.family_id
     ).first()
-    if v and can_access_health_record(v, user) and patient_name.strip() and specialty.strip() and visit_at:
+    if v and can_manage_health_record(v, user) and patient_name.strip() and specialty.strip() and visit_at:
         try:
             datetime.strptime(visit_at, "%Y-%m-%dT%H:%M")
         except (TypeError, ValueError):
@@ -5252,7 +5260,7 @@ def delete_doctor_visit(visit_id: int, request: Request, db: Session = Depends(d
         models.DoctorAppointment.id == visit_id,
         models.DoctorAppointment.family_id == user.family_id
     ).first()
-    if v and can_access_health_record(v, user):
+    if v and can_manage_health_record(v, user):
         db.delete(v)
         db.commit()
     return RedirectResponse(url="/?tab=health", status_code=303)
