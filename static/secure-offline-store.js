@@ -45,13 +45,21 @@
         return new Promise((resolve, reject) => {
             const request = version ? indexedDB.open(name, version) : indexedDB.open(name);
             request.onupgradeneeded = () => { if (upgrade) upgrade(request.result); };
+            let blocked = false;
             request.onsuccess = () => {
                 const db = request.result;
                 db.onversionchange = () => db.close();
+                if (blocked) {
+                    db.close();
+                    return;
+                }
                 resolve(db);
             };
             request.onerror = () => reject(request.error || new Error('Unable to open local database.'));
-            request.onblocked = () => reject(new Error('Close other Family Center tabs to update local storage.'));
+            request.onblocked = () => {
+                blocked = true;
+                reject(new Error('Close other Family Center tabs to update local storage.'));
+            };
         });
     }
 
@@ -71,16 +79,18 @@
             const db = await secureDb();
             const tx = db.transaction(storeName, 'readonly');
             const done = transactionDone(tx);
-            const result = await requestResult(tx.objectStore(storeName).get(key));
-            await done;
+            const [result] = await Promise.all([
+                requestResult(tx.objectStore(storeName).get(key)), done
+            ]);
             return result || null;
         }
         async function readAll(storeName) {
             const db = await secureDb();
             const tx = db.transaction(storeName, 'readonly');
             const done = transactionDone(tx);
-            const result = await requestResult(tx.objectStore(storeName).getAll());
-            await done;
+            const [result] = await Promise.all([
+                requestResult(tx.objectStore(storeName).getAll()), done
+            ]);
             return result || [];
         }
         async function writeOne(storeName, value) {
@@ -143,9 +153,9 @@
                     const done = transactionDone(tx);
                     const [snapshots, queue] = await Promise.all([
                         requestResult(tx.objectStore('snapshots').getAll()),
-                        requestResult(tx.objectStore('queue').getAll())
+                        requestResult(tx.objectStore('queue').getAll()),
+                        done
                     ]);
-                    await done;
                     return {
                         snapshots: snapshots.filter(row => Number(row.user_id) === identity.user_id && Number(row.family_id) === identity.family_id),
                         queue: queue.filter(row => Number(row.user_id) === identity.user_id && Number(row.family_id) === identity.family_id)
