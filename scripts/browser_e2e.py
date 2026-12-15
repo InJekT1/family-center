@@ -559,8 +559,12 @@ def run_mobile(browser, base_url: str) -> None:
     offline_checkbox.check()
     offline_page.wait_for_function("""async () => {
         const store = await window.FamilyCenterSecureSession.getStore();
-        const queue = await store.list('queue');
-        return queue.filter(item => item.user_id === 1 && item.task_item_id === 7001).length === 3;
+        const [queue, snapshot] = await Promise.all([
+            store.list('queue'), store.get('snapshots', '1:1')
+        ]);
+        return queue.some(item => item.user_id === 1 && item.family_id === 1 &&
+            item.task_item_id === 7001 && item.is_done === true) &&
+            snapshot?.tasks?.some(task => task.id === 7001 && task.is_done === true);
     }""", timeout=5000)
     offline_checkbox.uncheck()
     offline_page.wait_for_function("""async () => {
@@ -570,17 +574,8 @@ def run_mobile(browser, base_url: str) -> None:
     }""", timeout=5000)
     offline_checkbox.check()
     offline_page.wait_for_function("""async () => {
-        const db = await new Promise((resolve, reject) => {
-            const request = indexedDB.open('family-center-offline-v1', 1);
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () => reject(request.error);
-        });
-        const queue = await new Promise((resolve, reject) => {
-            const request = db.transaction('queue', 'readonly').objectStore('queue').getAll();
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () => reject(request.error);
-        });
-        db.close();
+        const store = await window.FamilyCenterSecureSession.getStore();
+        const queue = await store.list('queue');
         return queue.filter(item => item.user_id === 1 && item.task_item_id === 7001).length === 3;
     }""", timeout=5000)
     assert offline_checkbox.is_checked(), "Offline task checkbox did not stay checked"
