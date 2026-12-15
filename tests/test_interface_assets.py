@@ -37,17 +37,17 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("assertCurrentSession(store, identity, generation)", session_script)
         self.assertIn("activePinDialog.cancel.click()", session_script)
         service_worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
-        script_url = "/static/offline-tasks.js?v=30"
+        script_url = "/static/offline-tasks.js?v=31"
         self.assertIn(f'src="{script_url}"', offline_html)
         self.assertIn(f"'{script_url}'", service_worker)
-        self.assertIn("family-center-shell-v59", service_worker)
+        self.assertIn("family-center-shell-v60", service_worker)
         # Shared cookies can change in another tab while this page remains bound
         # to its original rendered identity. Never persist a mismatched snapshot.
         self.assertIn("const expectedIdentity = identity ? { ...identity } : null;", offline_bundle)
         self.assertIn("Number(snapshot.user_id) !== Number(expectedIdentity.user_id)", offline_bundle)
         self.assertIn("данные другого аккаунта не были показаны", offline_bundle)
         page_template = (root / "templates" / "index.html").read_text(encoding="utf-8")
-        self.assertIn('src="/static/offline-tasks.js?v=30"', page_template)
+        self.assertIn('src="/static/offline-tasks.js?v=31"', page_template)
         push_script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
         self.assertIn('navigator.serviceWorker.register("/sw.js?v=22")', push_script)
     @classmethod
@@ -270,7 +270,7 @@ class InterfaceAssetTests(unittest.TestCase):
         worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
         client = (root / "static" / "offline-tasks.js").read_text(encoding="utf-8")
         offline = (root / "static" / "offline.html").read_text(encoding="utf-8")
-        self.assertIn("/static/offline-tasks.js?v=30", index)
+        self.assertIn("/static/offline-tasks.js?v=31", index)
         self.assertIn("/static/offline.html", worker)
         self.assertIn("cache.match('/static/offline.html')", worker)
         self.assertIn("if (url.pathname === '/static/offline.html')", worker)
@@ -336,9 +336,9 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("store.delete(operation.action_id)", client)
         self.assertIn("await repository.deleteProfile()", client)
         self.assertIn("await secureStore()", client)
-        self.assertIn("family-center-shell-v59", worker)
+        self.assertIn("family-center-shell-v60", worker)
         self.assertIn("family-center-ui.js?v=9", worker)
-        self.assertIn("/static/offline-tasks.js?v=30", worker)
+        self.assertIn("/static/offline-tasks.js?v=31", worker)
         self.assertIn("if (!navigator.onLine)", client)
         self.assertIn("window.confirm(", client)
         self.assertIn("pendingOperations()", client)
@@ -742,7 +742,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("family-center-ui.css?v=19", index)
         self.assertIn("family-center-ui.js?v=9", index)
         self.assertIn("family-center-ui.css?v=19", service_worker)
-        self.assertIn("family-center-shell-v59", service_worker)
+        self.assertIn("family-center-shell-v60", service_worker)
         self.assertNotIn("z-index: 140 !important", css)
         self.assertIn("z-index: 110 !important", css)
 
@@ -787,7 +787,7 @@ class InterfaceAssetTests(unittest.TestCase):
 
         self.assertIn("await cache.addAll(REQUIRED_OFFLINE_ASSETS)", worker)
         self.assertIn("'/static/offline.html'", worker)
-        self.assertIn("'/static/offline-tasks.js?v=30'", worker)
+        self.assertIn("'/static/offline-tasks.js?v=31'", worker)
         self.assertIn("navigator.storage", offline_script)
         self.assertIn("storage.persist()", offline_script)
         self.assertIn("Promise.resolve(storage.persist()).catch(() => false)", offline_script)
@@ -871,7 +871,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('body[data-theme="tg_dark"]', css)
         self.assertIn("family-center-ui.css?v=19", index)
         self.assertIn("family-center-ui.css?v=19", worker)
-        self.assertIn("family-center-shell-v59", worker)
+        self.assertIn("family-center-shell-v60", worker)
 
 
 
@@ -952,7 +952,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("family-center-ui.css?v=19", index)
         self.assertIn("family-center-ui.css?v=19", worker)
         self.assertNotIn("family-center-ui.css?v=11", worker)
-        self.assertIn("family-center-shell-v59", worker)
+        self.assertIn("family-center-shell-v60", worker)
 
 
     def test_shopping_inner_navigation_keeps_no_javascript_fallback(self):
@@ -986,7 +986,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("family-center-ui.js?v=9", index)
         self.assertIn("family-center-ui.css?v=19", worker)
         self.assertIn("family-center-ui.js?v=9", worker)
-        self.assertIn("family-center-shell-v59", worker)
+        self.assertIn("family-center-shell-v60", worker)
 
     def test_primary_navigation_uses_progressive_links_without_javascript(self):
         root = Path(__file__).resolve().parents[1]
@@ -1081,7 +1081,7 @@ class InterfaceAssetTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         client = (root / "static" / "offline-tasks.js").read_text(encoding="utf-8")
         page = (root / "static" / "offline.html").read_text(encoding="utf-8")
-        self.assertIn("offline-tasks.js?v=30", page)
+        self.assertIn("offline-tasks.js?v=31", page)
         api = (root / "app" / "main.py").read_text(encoding="utf-8")
         self.assertIn("kind: 'shopping_operation'", client)
         self.assertIn("async function settleShoppingOperation(operation, result)", client)
@@ -1116,6 +1116,9 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("let shoppingQueuePaused = false", client)
         self.assertIn("shoppingQueuePaused = true", client)
         self.assertIn("if (shoppingQueuePaused) continue", client)
+        self.assertIn("const remainingShopping = (await pendingOperations()).some(entry =>", client)
+        self.assertIn("if (!remainingShopping)", client)
+        self.assertIn("if (navigator.onLine) syncQueue()", client)
 
 if __name__ == "__main__":
     unittest.main()
