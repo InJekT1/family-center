@@ -34,6 +34,48 @@ class DatabaseMigrationSafetyTests(unittest.TestCase):
             finally:
                 test_engine.dispose()
 
+    def test_health_record_author_columns_migrate_without_losing_legacy_rows(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database_path = Path(temp_dir) / "health-migration.db"
+            test_engine = create_engine(f"sqlite:///{database_path}")
+            try:
+                models.Base.metadata.create_all(bind=test_engine)
+                TestSession = sessionmaker(bind=test_engine)
+                with TestSession() as db:
+                    family = models.Family(name="Health migration", invite_code="health-migration")
+                    db.add(family)
+                    db.flush()
+                    treatment = models.ActiveTreatmentCourse(
+                        family_id=family.id, patient_name="Legacy patient",
+                        medicine_name="Legacy medicine", dosage="1",
+                        interval_hours=8,
+                    )
+                    visit = models.DoctorAppointment(
+                        family_id=family.id, patient_name="Legacy patient",
+                        specialty="Legacy specialty", visit_at="2026-12-20T10:00",
+                    )
+                    db.add_all([treatment, visit])
+                    db.commit()
+                    treatment_id, visit_id = treatment.id, visit.id
+
+                with test_engine.begin() as conn:
+                    conn.exec_driver_sql("ALTER TABLE active_treatments DROP COLUMN created_by_user_id")
+                    conn.exec_driver_sql("ALTER TABLE doctor_appointments DROP COLUMN created_by_user_id")
+
+                run_auto_migrations(target_engine=test_engine, create_backup=False)
+                inspector = inspect(test_engine)
+                self.assertIn("created_by_user_id", {c["name"] for c in inspector.get_columns("active_treatments")})
+                self.assertIn("created_by_user_id", {c["name"] for c in inspector.get_columns("doctor_appointments")})
+                with TestSession() as db:
+                    saved_treatment = db.query(models.ActiveTreatmentCourse).filter_by(id=treatment_id).one()
+                    saved_visit = db.query(models.DoctorAppointment).filter_by(id=visit_id).one()
+                    self.assertEqual(saved_treatment.medicine_name, "Legacy medicine")
+                    self.assertEqual(saved_visit.specialty, "Legacy specialty")
+                    self.assertIsNone(saved_treatment.created_by_user_id)
+                    self.assertIsNone(saved_visit.created_by_user_id)
+            finally:
+                test_engine.dispose()
+
     def test_daily_backup_is_verified_and_retention_keeps_newest(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             database_path = Path(temp_dir) / "family.db"
