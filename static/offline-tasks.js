@@ -260,7 +260,10 @@
         return tx(QUEUE, 'readonly', store => store.getAll());
     }
     async function updateQueueStatus() {
-        const operations = await pendingOperations();
+        const allOperations = await pendingOperations();
+        const operations = identity
+            ? allOperations.filter(item => item.user_id === identity.user_id && item.family_id === identity.family_id)
+            : [];
         const blocked = operations.filter(item => item.status === 'blocked');
         const waiting = operations.length - blocked.length;
         if (blocked.length) {
@@ -389,14 +392,33 @@
         }
     }
     async function clearLocalData() {
-        if (!('indexedDB' in window)) return;
-        if (dbPromise) { try { (await dbPromise).close(); } catch (_) {} dbPromise = null; }
-        await new Promise(resolve => {
-            const request = indexedDB.deleteDatabase(DB_NAME);
-            request.onsuccess = request.onerror = request.onblocked = () => resolve();
+        if (!('indexedDB' in window) || !identity) return;
+        const departingIdentity = { user_id: identity.user_id, family_id: identity.family_id };
+        const db = await openDb();
+        await new Promise((resolve, reject) => {
+            const transaction = db.transaction([SNAPSHOTS, QUEUE], 'readwrite');
+            const snapshots = transaction.objectStore(SNAPSHOTS);
+            const queue = transaction.objectStore(QUEUE);
+            snapshots.delete(snapshotKey(departingIdentity.user_id, departingIdentity.family_id));
+            const request = queue.getAll();
+            request.onsuccess = () => {
+                for (const operation of request.result || []) {
+                    if (operation.user_id === departingIdentity.user_id && operation.family_id === departingIdentity.family_id) {
+                        queue.delete(operation.action_id);
+                    }
+                }
+            };
+            transaction.oncomplete = resolve;
+            transaction.onerror = () => reject(transaction.error || new Error('Не удалось очистить локальные данные аккаунта'));
+            transaction.onabort = () => reject(transaction.error || new Error('Очистка локальных данных отменена'));
         });
         identity = null;
-        try { localStorage.removeItem('fc_offline_identity'); } catch (_) {}
+        try {
+            const savedIdentity = JSON.parse(localStorage.getItem('fc_offline_identity') || 'null');
+            if (savedIdentity && savedIdentity.user_id === departingIdentity.user_id && savedIdentity.family_id === departingIdentity.family_id) {
+                localStorage.removeItem('fc_offline_identity');
+            }
+        } catch (_) {}
     }
     async function initMainPage() {
         try {
@@ -504,9 +526,12 @@
                     window.alert('Для безопасного выхода подключитесь к интернету. Локальные данные и несинхронизированные изменения сохранены.');
                     return;
                 }
-                const pending = await pendingOperations();
+                const allPending = await pendingOperations();
+                const pending = identity
+                    ? allPending.filter(item => item.user_id === identity.user_id && item.family_id === identity.family_id)
+                    : [];
                 if (pending.length && !window.confirm(
-                    'Остались несинхронизированные или отклонённые изменения (' + pending.length + '). Если выйти сейчас, они будут удалены с этого устройства. Продолжить выход?'
+                    'У этого аккаунта остались несинхронизированные или отклонённые изменения (' + pending.length + '). При выходе локальные данные только этого аккаунта будут удалены; данные других аккаунтов останутся. Продолжить выход?'
                 )) return;
                 await clearLocalData();
                 HTMLFormElement.prototype.submit.call(form);
