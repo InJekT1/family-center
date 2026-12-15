@@ -1538,9 +1538,15 @@ def home(
                 selected_week_plan_map[(day_index, meal_type)] = weekly_plan_map.get((day_index, meal_type), "")
 
     # Состав корзины рассчитывается только для выбранной недели.
+    # План на конкретную дату заменяет недельный шаблон в том же слоте.
+    overridden_week_slots = set(dated_week_map) if is_current_meal_week else set()
     if is_current_meal_week:
         for mr in meal_rows:
-            if mr.recipe_id and mr.recipe_id in rec_map:
+            slot = (mr.day_index, mr.meal_type)
+            if (
+                slot not in overridden_week_slots
+                and mr.recipe_id and mr.recipe_id in rec_map
+            ):
                 recipe_ingredient_sources.append(rec_map[mr.recipe_id].ingredients or "")
     for entry in dated_week_map.values():
         if entry["recipe"]:
