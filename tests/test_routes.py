@@ -1078,6 +1078,8 @@ class RouteAuthorizationTests(unittest.TestCase):
             ("/shopping/fund/transfer_rem", {"fund_type": "food", "target_bank_id": 0}),
             ("/shopping/close_receipt", {"fund_type": "food", "receipt_total": 25, "selected_item_ids": str(ids["bought"])}),
             (f"/shopping/import_from_chat/{ids['message']}", {}),
+            (f"/chat/forward_list/{ids['message']}", {"target_user_id": self.user_b_id}),
+            ("/recipe/to_cart_selected", {"selected_items": ["Bread"]}),
         ]
         for endpoint, data in requests:
             with self.subTest(endpoint=endpoint):
