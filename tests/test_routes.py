@@ -1550,6 +1550,43 @@ class RouteAuthorizationTests(unittest.TestCase):
         response = self.client.get("/?tab=health")
         self.assertIn("Legacy medicine", response.text)
 
+    def test_health_pushes_target_author_and_named_patient_without_sensitive_payload(self):
+        fixed_now = datetime(2026, 12, 15, 10, 30, 0)
+        with self.TestSessionLocal() as db:
+            db.add(models.ActiveTreatmentCourse(
+                family_id=self.family_a_id, created_by_user_id=self.user_a_id,
+                patient_name="User B", medicine_name="Confidential medicine",
+                dosage="Confidential dosage", interval_hours=8,
+                next_dose_at=fixed_now,
+            ))
+            db.add(models.DoctorAppointment(
+                family_id=self.family_a_id, created_by_user_id=self.user_a_id,
+                patient_name="User B", specialty="Confidential specialty",
+                visit_at=fixed_now.strftime("%Y-%m-%dT%H:%M"),
+            ))
+            db.commit()
+
+        queued = []
+        def capture_queue(db, event_key, user_ids, title, body, url, category="general"):
+            queued.append({
+                "event_key": event_key, "user_ids": list(user_ids),
+                "title": title, "body": body, "category": category,
+            })
+
+        with patch.object(main_module.realtime, "now_msk", return_value=fixed_now), patch.object(
+            main_module, "_queue_scheduled_push", side_effect=capture_queue
+        ):
+            main_module._run_scheduled_push_tick()
+
+        health_pushes = [item for item in queued if item["category"] == "health"]
+        self.assertEqual(len(health_pushes), 2)
+        for item in health_pushes:
+            self.assertEqual(set(item["user_ids"]), {self.user_a_id, self.user_b_id})
+            self.assertNotIn("Confidential", item["title"])
+            self.assertNotIn("Confidential", item["body"])
+            self.assertNotIn("User B", item["title"])
+            self.assertNotIn("User B", item["body"])
+
     def test_treatment_rejects_non_positive_interval(self):
         response = self.client.post(
             "/health/treatment/add",
