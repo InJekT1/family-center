@@ -13,6 +13,13 @@ from app.main import app, _aggregate_recipe_ingredients, _estimate_recipe_ingred
 
 
 class InterfaceAssetTests(unittest.TestCase):
+    def test_offline_page_uses_the_precached_offline_bundle(self):
+        root = Path(__file__).resolve().parents[1]
+        offline_html = (root / "static" / "offline.html").read_text(encoding="utf-8")
+        service_worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
+        script_url = "/static/offline-tasks.js?v=9"
+        self.assertIn(f'src="{script_url}"', offline_html)
+        self.assertIn(f"'{script_url}'", service_worker)
     @classmethod
     def setUpClass(cls):
         cls.client = TestClient(app)
