@@ -108,7 +108,7 @@ def get_vapid_keys() -> dict:
             pass
 
 
-def _deliver_to_subscriptions(subs: list, title: str, body: str, url: str, db: Session):
+def _deliver_to_subscriptions(subs: list, title: str, body: str, url: str, db: Session, category="general", tag=None):
     """Deliver to subscriptions and return user IDs with at least one successful endpoint."""
     delivered_user_ids = set()
     if not subs:
@@ -125,11 +125,20 @@ def _deliver_to_subscriptions(subs: list, title: str, body: str, url: str, db: S
         return delivered_user_ids
     keys = get_vapid_keys()
     now_dt = realtime.now_msk()
-    payload = json.dumps({"title": title, "body": body, "url": url}, ensure_ascii=False)
+    payload = json.dumps({"title": title, "body": body, "url": url, "tag": tag or ""}, ensure_ascii=False)
     for sub in trusted_subscriptions:
         usr = db.query(models.User).filter(models.User.id == sub.user_id).first()
         if not usr or usr.push_enabled is False:
             continue
+        category_fields = {
+            "tasks": "tasks_enabled", "health": "health_enabled",
+            "birthdays": "birthdays_enabled", "chat": "chat_enabled",
+        }
+        preference_field = category_fields.get(category)
+        if preference_field:
+            preference = db.query(models.UserNotificationPreference).filter_by(user_id=usr.id).first()
+            if preference and not getattr(preference, preference_field, True):
+                continue
         if usr.mute_until and usr.mute_until > now_dt:
             continue
         try:
@@ -153,15 +162,15 @@ def _deliver_to_subscriptions(subs: list, title: str, body: str, url: str, db: S
     return delivered_user_ids
 
 
-def send_push_to_family(family_id: int, exclude_user_id: int, title: str, body: str, url: str, db: Session):
+def send_push_to_family(family_id: int, exclude_user_id: int, title: str, body: str, url: str, db: Session, category="general", tag=None):
     q = db.query(models.PushSubscription).join(models.User).filter(models.User.family_id == family_id)
     if exclude_user_id:
         q = q.filter(models.PushSubscription.user_id != exclude_user_id)
-    return _deliver_to_subscriptions(q.all(), title, body, url, db)
+    return _deliver_to_subscriptions(q.all(), title, body, url, db, category=category, tag=tag)
 
 
-def send_push_to_users(user_ids: list, title: str, body: str, url: str, db: Session):
+def send_push_to_users(user_ids: list, title: str, body: str, url: str, db: Session, category="general", tag=None):
     if not user_ids:
         return
     subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id.in_(user_ids)).all()
-    return _deliver_to_subscriptions(subs, title, body, url, db)
+    return _deliver_to_subscriptions(subs, title, body, url, db, category=category, tag=tag)
