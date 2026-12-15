@@ -201,6 +201,32 @@ def open_more_section(page, button_text: str, section_id: str) -> None:
     assert page.locator("#nav-more").get_attribute("aria-expanded") == "false"
 
 
+
+def run_no_javascript_navigation(browser, base_url: str) -> None:
+    """Ensure primary navigation still works when the app bundle cannot execute."""
+    context = browser.new_context(
+        viewport={"width": 390, "height": 844},
+        java_script_enabled=False,
+    )
+    page = context.new_page()
+    page.goto(base_url, wait_until="domcontentloaded", timeout=15000)
+    page.locator('form[action="/login"] input[name="username"]').fill(USERNAME)
+    page.locator('form[action="/login"] input[name="password"]').fill(PASSWORD)
+    page.locator('form[action="/login"] button[type="submit"]').click()
+    page.locator("#today.section.active").wait_for(state="visible", timeout=10000)
+
+    for tab_id in ("shopping", "tasks", "chat", "today"):
+        link = page.locator(f"#nav-{tab_id}")
+        link.wait_for(state="visible", timeout=5000)
+        assert link.get_attribute("href") == f"/?tab={tab_id}"
+        link.click()
+        page.locator(f"#{tab_id}.section.active").wait_for(state="visible", timeout=10000)
+        assert page.locator(".section.active").count() == 1
+
+    context.close()
+    print("PASS no-JavaScript: primary navigation links open all core sections")
+
+
 def run_desktop(browser, base_url: str) -> None:
     context = browser.new_context(viewport={"width": 1440, "height": 1000})
     page = context.new_page()
@@ -900,6 +926,7 @@ def main() -> None:
                 try:
                     run_desktop(browser, base_url)
                     run_mobile(browser, base_url)
+                    run_no_javascript_navigation(browser, base_url)
                 finally:
                     browser.close()
         except Exception:
