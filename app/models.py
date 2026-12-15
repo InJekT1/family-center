@@ -434,6 +434,9 @@ class PushSubscription(Base):
     endpoint = Column(String)
     p256dh = Column(String)
     auth = Column(String)
+    user_agent = Column(String(500), nullable=False, default="")
+    created_at = Column(DateTime, nullable=True, default=datetime.now)
+    last_seen_at = Column(DateTime, nullable=True, default=datetime.now)
 
 
 class ScheduledPushDelivery(Base):
