@@ -879,6 +879,7 @@
                     alert("Разрешите уведомления для Family Center в настройках устройства.");
                     return;
                 }
+                await navigator.serviceWorker.register("/sw.js");
                 const reg = await navigator.serviceWorker.ready;
                 const keyRes = await fetch("/api/push/vapid_public_key", { credentials: "same-origin" });
                 if (!keyRes.ok) throw new Error("Не удалось получить ключ уведомлений");
@@ -893,7 +894,9 @@
                 });
                 const result = await saved.json();
                 if (!saved.ok || result.status !== "ok") throw new Error(result.message || "Сервер не сохранил подписку");
-                alert("✔ Уведомления настроены на этом устройстве. Проверьте, что они разрешены и в системных настройках телефона.");
+                const pushToggle = document.querySelector('input[name="push_enabled"]');
+                if (pushToggle) pushToggle.checked = true;
+                alert("✔ Уведомления настроены и включены для этого аккаунта на данном устройстве. Проверьте, что они разрешены и в системных настройках телефона.");
             } catch (err) {
                 console.error("[Family Center] Push setup failed", err);
                 alert("Не удалось включить уведомления: " + (err.message || err));
