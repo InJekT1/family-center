@@ -420,12 +420,14 @@ def run_mobile(browser, base_url: str) -> None:
         sync_calls["task_state"] += 1
         payload = route.request.post_data_json
         assert payload["task_item_id"] == 7001 and payload["is_done"] is True
+        assert payload["expected_user_id"] == 1 and payload["expected_family_id"] == 1
         route.fulfill(status=200, json={"status": "applied", "action_id": payload["action_id"]})
 
     def accept_budget_sync(route):
         sync_calls["budget_transaction"] += 1
         payload = route.request.post_data_json
         assert payload["category"] == "Продукты" and payload["amount"] == 125.5
+        assert payload["expected_user_id"] == 1 and payload["expected_family_id"] == 1
         route.fulfill(status=200, json={"status": "applied", "operation_key": payload["operation_key"]})
 
     offline_page.route("**/api/offline/tasks", serve_offline_tasks)
