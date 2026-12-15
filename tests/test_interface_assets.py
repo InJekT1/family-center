@@ -24,6 +24,10 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn(f'src="{script_url}"', offline_html)
         self.assertIn(f"'{script_url}'", service_worker)
         self.assertIn("family-center-shell-v13", service_worker)
+        page_template = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        self.assertIn(f'src="{script_url}"', page_template)
+        push_script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        self.assertIn('navigator.serviceWorker.register("/sw.js?v=13")', push_script)
     @classmethod
     def setUpClass(cls):
         cls.client = TestClient(app)
