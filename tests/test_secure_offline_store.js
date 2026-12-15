@@ -122,3 +122,29 @@ test('migration leaves legacy data intact if encrypted commit fails', async () =
     assert.equal(legacy.snapshots.length, 1);
     assert.equal(legacy.snapshots[0].tasks[0].title, 'Keep me');
 });
+
+
+test('failed unlock clears any previously held in-memory key', async () => {
+    const adapter = memoryAdapter();
+    const store = createSecureOfflineStore({ adapter, crypto, identity });
+    await store.createProfile('482915', fast);
+    assert.equal(store.isUnlocked(), true);
+    await assert.rejects(() => store.unlock('000000'), /Unable to unlock/);
+    assert.equal(store.isUnlocked(), false);
+    await assert.rejects(() => store.get('snapshots', '41:9'), /locked/i);
+});
+
+test('legacy cleanup failure keeps verified encrypted copy and reports pending cleanup', async () => {
+    const legacy = {
+        snapshots: [{ key: '41:9', user_id: 41, family_id: 9, tasks: [{ title: 'Verified task' }] }],
+        queue: []
+    };
+    const adapter = memoryAdapter(legacy);
+    adapter.removeLegacyProfile = async () => { throw new Error('simulated cleanup failure'); };
+    const store = createSecureOfflineStore({ adapter, crypto, identity });
+    await store.createProfile('482915', fast);
+    const result = await store.migrateLegacy();
+    assert.equal(result.legacyCleanupPending, true);
+    assert.equal((await store.get('snapshots', '41:9')).tasks[0].title, 'Verified task');
+    assert.equal(legacy.snapshots.length, 1);
+});
