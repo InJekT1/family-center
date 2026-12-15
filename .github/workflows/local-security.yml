@@ -21,5 +21,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Run WebCrypto vault and encrypted repository tests
-        run: node --test tests/test_local_security.js tests/test_secure_offline_store.js
+      - name: Check offline security JavaScript syntax
+        run: node --check static/local-security.js && node --check static/secure-offline-store.js && node --check static/secure-offline-session.js && node --check static/secure-offline-bridge.js && node --check static/offline-tasks.js
+      - name: Run WebCrypto vault, repository, and bridge tests
+        run: node --test tests/test_local_security.js tests/test_secure_offline_store.js tests/test_secure_offline_bridge.js
