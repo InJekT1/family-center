@@ -921,6 +921,69 @@ class RouteAuthorizationTests(unittest.TestCase):
             finally:
                 main_module.VOICE_UPLOAD_DIR = original_upload_dir
 
+    def test_all_health_mutations_are_blocked_when_health_module_is_disabled(self):
+        visit_at = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M")
+        next_dose_at = datetime.now() + timedelta(hours=8)
+        with self.TestSessionLocal() as db:
+            actor = db.query(models.User).filter(models.User.id == self.user_a_id).one()
+            actor.show_health = False
+            treatment = models.ActiveTreatmentCourse(
+                family_id=self.family_a_id, created_by_user_id=self.user_a_id,
+                patient_user_id=self.user_a_id, patient_name="User A",
+                medicine_name="Original medicine", dosage="1 tablet",
+                interval_hours=8, next_dose_at=next_dose_at, is_active=True,
+            )
+            medicine = models.MedicineCabinetItem(
+                family_id=self.family_a_id, name="Original cabinet item",
+                category="Прочее", expiry_date="2027-01", quantity_note="1 pack",
+            )
+            visit = models.DoctorAppointment(
+                family_id=self.family_a_id, created_by_user_id=self.user_a_id,
+                patient_user_id=self.user_a_id, patient_name="User A",
+                specialty="Therapist", visit_at=visit_at,
+                clinic_place="Original clinic", notes="Original notes",
+            )
+            db.add_all([treatment, medicine, visit])
+            db.commit()
+            treatment_id, medicine_id, visit_id = treatment.id, medicine.id, visit.id
+
+        requests = [
+            ("/health/treatment/add", {"patient_name": "User A", "medicine_name": "New medicine", "dosage": "1 tablet"}),
+            (f"/health/treatment/dose/{treatment_id}", {"temp": "37.2"}),
+            (f"/health/treatment/stop/{treatment_id}", {}),
+            ("/health/med/add", {"name": "New cabinet item"}),
+            (f"/health/med/to_shop/{medicine_id}", {}),
+            (f"/health/med/edit/{medicine_id}", {"name": "Tampered medicine"}),
+            (f"/health/med/delete/{medicine_id}", {}),
+            ("/health/visit/add", {"patient_name": "User A", "specialty": "Cardiologist", "visit_at": visit_at}),
+            (f"/health/visit/complete/{visit_id}", {"doctor_recommendations": "Tampered recommendations"}),
+            (f"/health/visit/edit/{visit_id}", {"patient_name": "User A", "specialty": "Tampered specialty", "visit_at": visit_at}),
+            (f"/health/visit/delete/{visit_id}", {}),
+            ("/health/checkup/done", {"member_id": str(self.user_a_id), "checkup_code": "TEST-003"}),
+        ]
+        for endpoint, data in requests:
+            with self.subTest(endpoint=endpoint):
+                response = self.client.post(endpoint, data=data, follow_redirects=False)
+                self.assertEqual(response.status_code, 303)
+                self.assertIn("health_access_disabled", response.headers.get("location", ""))
+
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.ActiveTreatmentCourse).count(), 1)
+            saved_treatment = db.query(models.ActiveTreatmentCourse).filter_by(id=treatment_id).one()
+            self.assertTrue(saved_treatment.is_active)
+            self.assertEqual(saved_treatment.next_dose_at, next_dose_at)
+            self.assertEqual(saved_treatment.last_temp, "")
+            self.assertEqual(db.query(models.MedicineCabinetItem).count(), 1)
+            saved_medicine = db.query(models.MedicineCabinetItem).filter_by(id=medicine_id).one()
+            self.assertEqual(saved_medicine.name, "Original cabinet item")
+            self.assertEqual(db.query(models.DoctorAppointment).count(), 1)
+            saved_visit = db.query(models.DoctorAppointment).filter_by(id=visit_id).one()
+            self.assertEqual(saved_visit.specialty, "Therapist")
+            self.assertEqual(saved_visit.notes, "Original notes")
+            self.assertFalse(saved_visit.is_completed)
+            self.assertEqual(db.query(models.CheckupHistory).count(), 0)
+            self.assertEqual(db.query(models.ShoppingItem).count(), 0)
+
     def test_checkup_is_blocked_when_health_module_is_disabled(self):
         with self.TestSessionLocal() as db:
             actor = db.query(models.User).filter(models.User.id == self.user_a_id).one()
