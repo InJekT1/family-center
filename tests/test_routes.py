@@ -691,6 +691,39 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(expense_total, 12500)
             self.assertEqual(income_total - expense_total, 87500)
 
+    def test_add_transaction_rejects_overlong_category_and_comment(self):
+        too_long_category = self.client.post(
+            "/transaction/add",
+            data={
+                "t_type": "expense",
+                "category": "К" * 121,
+                "amount": "100",
+                "operation_key": "long-category-rejected",
+            },
+            follow_redirects=False,
+        )
+        too_long_comment = self.client.post(
+            "/transaction/add",
+            data={
+                "t_type": "expense",
+                "category": "Покупки",
+                "amount": "100",
+                "comment": "К" * 501,
+                "operation_key": "long-comment-rejected",
+            },
+            follow_redirects=False,
+        )
+
+        self.assertEqual(too_long_category.status_code, 303)
+        self.assertIn("err=invalid_transaction", too_long_category.headers.get("location", ""))
+        self.assertEqual(too_long_comment.status_code, 303)
+        self.assertIn("err=invalid_transaction", too_long_comment.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.Transaction).filter_by(family_id=self.family_a_id).count(),
+                0,
+            )
+
     def test_any_shared_income_add_edit_delete_invalidates_completion(self):
         period = "10.11.2026 – 09.12.2026"
         with self.TestSessionLocal() as db:
