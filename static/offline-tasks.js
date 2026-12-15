@@ -686,6 +686,23 @@
                     }
                 });
                 card.append(retryShopping, discardShopping);
+            } else if (operation.kind === 'shopping_operation') {
+                const discardRejected = document.createElement('button');
+                discardRejected.type = 'button';
+                discardRejected.textContent = 'Удалить локальную операцию';
+                discardRejected.addEventListener('click', async () => {
+                    discardRejected.disabled = true;
+                    try {
+                        await tx(QUEUE, 'readwrite', store => store.delete(operation.action_id));
+                        const fresh = await refreshShoppingSnapshot();
+                        if (isOfflinePage) renderShoppingSnapshot(fresh);
+                        await updateQueueStatus();
+                    } catch (error) {
+                        setStatus(error.message || 'Не удалось удалить локальную операцию.');
+                        discardRejected.disabled = false;
+                    }
+                });
+                card.appendChild(discardRejected);
             }
 
             if (operation.kind !== 'budget_transaction' &&
