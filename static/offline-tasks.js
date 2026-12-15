@@ -148,18 +148,32 @@
         return snapshot;
     }
     async function refreshBudgetSnapshot() {
+        // Pin the owner before the request: another tab can replace the shared session cookie.
+        const expectedIdentity = identity ? { ...identity } : null;
+        if (!expectedIdentity) throw new Error('Не удалось определить аккаунт для сохранения бюджета.');
+        const expectedKey = snapshotKey(expectedIdentity.user_id, expectedIdentity.family_id);
         const budgetMode = document.body.dataset.budgetMode === 'personal' ? 'personal' : 'shared';
         const response = await fetch('/api/offline/budget?b_mode=' + budgetMode, {
             credentials: 'same-origin', cache: 'no-store',
             headers: { 'Accept': 'application/json' }
         });
+        if (response.status === 401) throw new Error('Сеанс завершён. Бюджет не обновлён.');
         if (!response.ok) throw new Error(response.status === 403 ? 'Нет доступа к семейному бюджету.' : 'Не удалось обновить сохранённый бюджет.');
         const budget = await response.json();
-        if (!identity || budget.user_id !== identity.user_id || budget.family_id !== identity.family_id) {
-            throw new Error('Снимок бюджета относится к другому аккаунту.');
+        if (Number(budget.user_id) !== Number(expectedIdentity.user_id) ||
+            Number(budget.family_id) !== Number(expectedIdentity.family_id)) {
+            throw new Error('Снимок бюджета относится к другому аккаунту. Данные не сохранены.');
         }
-        const saved = await tx(SNAPSHOTS, 'readonly', store => store.get(snapshotKey(identity.user_id, identity.family_id)));
+        if (!identity || Number(identity.user_id) !== Number(expectedIdentity.user_id) ||
+            Number(identity.family_id) !== Number(expectedIdentity.family_id)) {
+            throw new Error('Аккаунт изменился во время обновления бюджета. Повторите загрузку страницы.');
+        }
+        const saved = await tx(SNAPSHOTS, 'readonly', store => store.get(expectedKey));
         if (!saved) throw new Error('Сначала сохраните офлайн-данные приложения.');
+        if (!identity || Number(identity.user_id) !== Number(expectedIdentity.user_id) ||
+            Number(identity.family_id) !== Number(expectedIdentity.family_id)) {
+            throw new Error('Аккаунт изменился во время обновления бюджета. Бюджет не сохранён.');
+        }
         saved.budget = budget;
         saved.budget_saved_at = new Date().toISOString();
         await tx(SNAPSHOTS, 'readwrite', store => store.put(saved));
