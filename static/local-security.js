@@ -55,8 +55,8 @@
     }
 
     function validatePin(pin) {
-        if (typeof pin !== 'string' || pin.length < 6 || pin.length > 128) {
-            throw new Error('PIN/passphrase must contain at least 6 characters.');
+        if (typeof pin !== 'string' || pin.length < 4 || pin.length > 128) {
+            throw new Error('PIN/passphrase must contain at least 4 characters.');
         }
         return pin;
     }
