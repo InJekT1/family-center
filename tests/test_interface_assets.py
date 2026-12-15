@@ -940,5 +940,19 @@ class InterfaceAssetTests(unittest.TestCase):
 
 
 
+
+    def test_accessibility_guardrails_cover_reduced_motion_and_forced_colors(self):
+        root = Path(__file__).resolve().parents[1]
+        css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
+        self.assertIn("@media (prefers-reduced-motion: reduce)", css)
+        self.assertIn("@media (forced-colors: active)", css)
+        self.assertIn("button:disabled", css)
+        self.assertIn("family-center-ui.css?v=11", index)
+        self.assertIn("family-center-ui.css?v=11", worker)
+        self.assertNotIn("family-center-ui.css?v=10", worker)
+        self.assertIn("family-center-shell-v44", worker)
+
 if __name__ == "__main__":
     unittest.main()
