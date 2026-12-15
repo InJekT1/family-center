@@ -1,5 +1,7 @@
 /* Family Center local security session.
- * The PIN and CryptoKey are never persisted or broadcast. Only lock notifications cross tabs.
+ * User PIN values and the vault data key are never persisted or broadcast.
+ * In no-PIN mode, a separate non-extractable device wrapping key and encrypted
+ * random device secret are stored in IndexedDB. Only lock notifications cross tabs.
  */
 (() => {
     'use strict';
