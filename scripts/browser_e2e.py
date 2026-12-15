@@ -43,6 +43,26 @@ def unlock_local_vault(page) -> None:
     page.wait_for_function("() => window.FamilyCenterSecureSession?.isUnlocked() === true", timeout=15000)
 
 
+
+def rotate_local_pin(page, old_pin: str, new_pin: str) -> None:
+    page.locator("#offline-change-pin").wait_for(state="visible", timeout=5000)
+    page.locator("#offline-change-pin").click()
+    dialog = page.locator("dialog[open]").first
+    dialog.wait_for(state="visible", timeout=5000)
+    dialog.locator("input").nth(0).fill(old_pin)
+    dialog.locator('button[type="submit"]').click()
+    next_dialog = page.locator("dialog[open]").first
+    next_dialog.wait_for(state="visible", timeout=5000)
+    fields = next_dialog.locator("input")
+    fields.nth(0).fill(new_pin)
+    fields.nth(1).fill(new_pin)
+    next_dialog.locator('button[type="submit"]').click()
+    page.wait_for_function(
+        "() => document.querySelector('#offline-sync-status')?.textContent.includes('PIN локального хранилища изменён')",
+        timeout=10000,
+    )
+
+
 def secure_profile_read(page, identity: dict[str, int], store_name: str) -> list[dict]:
     return page.evaluate("""async ({identity, storeName, pin}) => {
         const store = window.FamilyCenterSecureOffline.createSecureOfflineStore({identity});
@@ -570,6 +590,20 @@ def run_mobile(browser, base_url: str) -> None:
     assert offline_page.locator("#offline-task-list").is_hidden(), "Private offline content remained visible after lock"
     offline_page.evaluate("() => { window.__testHidden = false; }")
     reveal_offline_data(offline_page)
+    previous_pin = LOCAL_PIN
+    rotated_pin = "BrowserTestVault!2026#2"
+    rotate_local_pin(offline_page, previous_pin, rotated_pin)
+    rejected_old_pin = offline_page.evaluate("""async ({identity, pin}) => {
+        const store = window.FamilyCenterSecureOffline.createSecureOfflineStore({identity});
+        try {
+            await store.unlock(pin);
+            store.lock();
+            return false;
+        } catch (_) { return true; }
+    }""", {"identity": own_identity, "pin": previous_pin})
+    assert rejected_old_pin, "The old PIN still unlocked the vault after PIN rotation"
+    LOCAL_PIN = rotated_pin
+    secure_profile_read(offline_page, own_identity, "snapshots")
     offline_checkbox = offline_page.locator("#offline-task-list input[type=checkbox]")
     offline_checkbox.check()
     offline_page.wait_for_function("""async () => {
