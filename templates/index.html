@@ -11,7 +11,7 @@
     <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" />
     <title>Семейный Помощник</title>
     <link rel="stylesheet" href="/static/family-center-inline.css?v=4" />
-    <link rel="stylesheet" href="/static/family-center-ui.css?v=11" />
+    <link rel="stylesheet" href="/static/family-center-ui.css?v=12" />
 </head>
 
 <body data-theme="{{ user.theme if user and user.theme else 'light' }}" data-user-id="{{ user.id if user else '' }}" data-family-id="{{ user.family_id if user and user.family_id else '' }}" data-budget-mode="{{ b_mode if b_mode == 'personal' else 'shared' }}">
@@ -146,19 +146,22 @@ padding: 12px;
     {% if user %}
     <!-- Навигация вынесена из .container: fixed-позиционирование не зависит от активной вкладки и её содержимого. -->
     <nav class="bottom-nav" aria-label="Основная навигация">
-        <button id="nav-today" class="nav-item {{ 'active' if active_tab == 'today' else '' }}"
-            onclick="showTab('today', this)">
+        <a id="nav-today" class="nav-item {{ 'active' if active_tab == 'today' else '' }}" href="/?tab=today"
+            onclick="if (window.showTab) { event.preventDefault(); window.showTab('today', this); }">
             <span class="icon" aria-hidden="true">🏠</span>Главная
-        </button>
-        {% if user.show_shopping %}<button id="nav-shopping"
-            class="nav-item {{ 'active' if active_tab == 'shopping' else '' }}" onclick="showTab('shopping', this)">
-            <span class="icon" aria-hidden="true">🛒</span>Покупки</button>{% endif %}
-        {% if user.show_tasks or has_assigned_tasks %}<button id="nav-tasks"
-            class="nav-item {{ 'active' if active_tab == 'tasks' else '' }}" onclick="showTab('tasks', this)">
-            <span class="icon" aria-hidden="true">📅</span>Дела</button>{% endif %}
-        {% if user.show_chat %}<button id="nav-chat"
-            class="nav-item {{ 'active' if active_tab == 'chat' else '' }}" onclick="showTab('chat', this)">
-            <span class="icon" aria-hidden="true">💬</span>Чат{% if total_unread_chat > 0 %}<span class="nav-badge">{{ total_unread_chat }}</span>{% endif %}</button>{% endif %}
+        </a>
+        {% if user.show_shopping %}<a id="nav-shopping"
+            class="nav-item {{ 'active' if active_tab == 'shopping' else '' }}" href="/?tab=shopping"
+            onclick="if (window.showTab) { event.preventDefault(); window.showTab('shopping', this); }">
+            <span class="icon" aria-hidden="true">🛒</span>Покупки</a>{% endif %}
+        {% if user.show_tasks or has_assigned_tasks %}<a id="nav-tasks"
+            class="nav-item {{ 'active' if active_tab == 'tasks' else '' }}" href="/?tab=tasks"
+            onclick="if (window.showTab) { event.preventDefault(); window.showTab('tasks', this); }">
+            <span class="icon" aria-hidden="true">📅</span>Дела</a>{% endif %}
+        {% if user.show_chat %}<a id="nav-chat"
+            class="nav-item {{ 'active' if active_tab == 'chat' else '' }}" href="/?tab=chat"
+            onclick="if (window.showTab) { event.preventDefault(); window.showTab('chat', this); }">
+            <span class="icon" aria-hidden="true">💬</span>Чат{% if total_unread_chat > 0 %}<span class="nav-badge">{{ total_unread_chat }}</span>{% endif %}</a>{% endif %}
         <button id="nav-more"
             class="nav-item {{ 'active' if active_tab in ['budget', 'auto', 'english', 'health', 'storage', 'profile', 'settings'] else '' }}"
             aria-haspopup="dialog" aria-controls="sheet-more-menu" aria-expanded="false" onclick="openSheet('sheet-more-menu')">
