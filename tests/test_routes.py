@@ -1108,6 +1108,71 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(db.query(models.FamilyStatusLog).count(), 0)
             self.assertEqual(db.query(models.CarLog).count(), 0)
 
+    def test_shopping_purchase_is_idempotent_and_family_scoped(self):
+        with self.TestSessionLocal() as db:
+            own_item = models.ShoppingItem(
+                family_id=self.family_a_id,
+                name="Milk",
+                is_base_basket=False,
+                is_bought=False,
+            )
+            foreign_item = models.ShoppingItem(
+                family_id=self.family_b_id,
+                name="Foreign item",
+                is_base_basket=False,
+                is_bought=False,
+            )
+            db.add_all([own_item, foreign_item])
+            db.commit()
+            own_id, foreign_id = own_item.id, foreign_item.id
+
+        # A family member cannot mark or delete another family's shopping item.
+        foreign_toggle = self.client.post(
+            f"/shopping/toggle/{foreign_id}",
+            data={"actual_spent": "75"},
+            follow_redirects=False,
+        )
+        foreign_delete = self.client.post(
+            f"/shopping/delete/{foreign_id}",
+            follow_redirects=False,
+        )
+        self.assertEqual(foreign_toggle.status_code, 303)
+        self.assertEqual(foreign_delete.status_code, 303)
+
+        # A retry after a successful purchase must not create another expense
+        # or replace the amount recorded by the first request.
+        first = self.client.post(
+            f"/shopping/toggle/{own_id}",
+            data={"actual_spent": "75"},
+            follow_redirects=False,
+        )
+        retry = self.client.post(
+            f"/shopping/toggle/{own_id}",
+            data={"actual_spent": "125"},
+            follow_redirects=False,
+        )
+        self.assertEqual(first.status_code, 303)
+        self.assertEqual(retry.status_code, 303)
+
+        with self.TestSessionLocal() as db:
+            own_saved = db.query(models.ShoppingItem).filter_by(id=own_id).one()
+            foreign_saved = db.query(models.ShoppingItem).filter_by(id=foreign_id).one()
+            self.assertTrue(own_saved.is_bought)
+            self.assertEqual(own_saved.actual_price, 75)
+            self.assertFalse(foreign_saved.is_bought)
+            self.assertEqual(foreign_saved.name, "Foreign item")
+            expenses = db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id,
+                type="expense",
+                category="Продукты",
+            ).all()
+            self.assertEqual(len(expenses), 1)
+            self.assertEqual(expenses[0].amount, 75)
+            self.assertEqual(
+                db.query(models.Transaction).filter_by(family_id=self.family_b_id).count(),
+                0,
+            )
+
     def test_shopping_module_blocks_direct_cart_store_and_fund_mutations(self):
         with self.TestSessionLocal() as db:
             actor = db.query(models.User).filter_by(id=self.user_a_id).one()
