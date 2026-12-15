@@ -366,7 +366,7 @@ class InterfaceAssetTests(unittest.TestCase):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
         self.assertIn("/static/family-center-ui.css", response.text)
-        self.assertIn("/static/family-center-ui.js?v=5", response.text)
+        self.assertIn("/static/family-center-ui.js?v=6", response.text)
         self.assertIn("/static/family-center-ui.css?v=8", response.text)
         from pathlib import Path
         index_html = (Path(__file__).resolve().parents[1] / "templates" / "index.html").read_text(encoding="utf-8")
@@ -757,8 +757,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('aria-haspopup="dialog" aria-controls="sheet-more-menu"', index)
         self.assertIn('aria-expanded="false"', index)
         self.assertIn("trigger.setAttribute('aria-expanded', String(isOpen))", js)
-        self.assertIn('family-center-ui.js?v=5', index)
-        self.assertIn('family-center-ui.js?v=5', service_worker)
+        self.assertIn('family-center-ui.js?v=6', index)
+        self.assertIn('family-center-ui.js?v=6', service_worker)
         for emoji in ("🏠", "🛒", "📅", "💬", "☰"):
             self.assertIn(f'<span class="icon" aria-hidden="true">{emoji}</span>', index)
 
@@ -891,6 +891,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('name="salary_day"', profile)
         self.assertIn('name="new_password"', profile)
         self.assertIn('action="/settings/preferences"', settings)
+        self.assertNotIn('action="/profile/update"', settings)
         self.assertIn('name="theme"', settings)
         self.assertIn('name="weather_city"', settings)
         self.assertIn('action="/profile/join_family"', profile)
