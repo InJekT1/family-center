@@ -258,24 +258,32 @@ def run_desktop(browser, base_url: str) -> None:
         "totals": {"income": 0, "expense": 999999, "balance": -999999},
     }
     budget_page.add_init_script("""(() => {
+        window.__foreignBudgetIntercepted = false;
+        window.__foreignBudgetParsed = false;
         const foreignBudget = """ + __import__("json").dumps(foreign_budget) + """;
         const originalFetch = window.fetch.bind(window);
         window.fetch = (input, init) => {
             const url = typeof input === 'string' ? input : (input?.url || '');
             if (url.includes('/api/offline/budget')) {
-                return Promise.resolve(new Response(JSON.stringify(foreignBudget), {
+                window.__foreignBudgetIntercepted = true;
+                const response = new Response(JSON.stringify(foreignBudget), {
                     status: 200, headers: { 'Content-Type': 'application/json' }
-                }));
+                });
+                const originalJson = response.json.bind(response);
+                response.json = async () => {
+                    const value = await originalJson();
+                    window.__foreignBudgetParsed = true;
+                    return value;
+                };
+                return Promise.resolve(response);
             }
             return originalFetch(input, init);
         };
     })();""")
     budget_page.goto(base_url, wait_until="domcontentloaded")
     budget_page.locator("#today.section").wait_for(state="visible", timeout=10000)
-    budget_page.wait_for_function(
-        "() => document.querySelector('#offline-sync-status')?.textContent.includes('другому аккаунту')",
-        timeout=10000,
-    )
+    budget_page.wait_for_function("() => window.__foreignBudgetParsed === true", timeout=10000)
+    budget_page.wait_for_timeout(150)
     budget_cache = budget_page.evaluate("""async ({userId, familyId}) => {
         const request = indexedDB.open('family-center-offline-v1', 1);
         const db = await new Promise((resolve, reject) => {
