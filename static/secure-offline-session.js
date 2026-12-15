@@ -393,6 +393,7 @@
             await store.changePin(oldPin, newPin);
         }
         assertCurrentSession(store, identity, generation);
+        announce('lock');
         status('PIN-код обновлён.');
         await refreshSecuritySettings();
     }
@@ -414,6 +415,7 @@
             status('PIN включён.');
         }
         assertCurrentSession(store, identity, generation);
+        announce('lock');
         await refreshSecuritySettings();
     }
 
