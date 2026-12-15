@@ -1036,8 +1036,33 @@ def run_mealplan_e2e(browser, base_url: str) -> None:
         return date.toISOString().slice(0, 10);
     }""")
     page.locator("#md-target-date").fill(target_date)
-    with page.expect_navigation(wait_until="load"):
+    source_fields = page.locator("#mealplan-move-date-form").evaluate("""form => ({
+        sourceDay: form.elements.source_day?.value,
+        sourceMeal: form.elements.source_meal?.value,
+        targetDate: form.elements.target_date?.value
+    })""")
+    assert source_fields == {"sourceDay": "0", "sourceMeal": "breakfast", "targetDate": target_date}, (
+        f"Move-to-date form must submit all required values: {source_fields!r}"
+    )
+    with page.expect_response(
+        lambda response: response.request.method == "POST"
+        and response.url.endswith("/mealplan/move_to_date")
+    ) as move_response_info:
         page.locator("#mealplan-move-date-form button[type='submit']").click()
+    move_response = move_response_info.value
+    if move_response.status != 303:
+        try:
+            response_body = move_response.text()
+        except Exception:
+            response_body = "<response body unavailable>"
+        raise AssertionError(
+            f"Move-to-date endpoint must redirect with HTTP 303; "
+            f"got {move_response.status}: {response_body[:1200]}"
+        )
+    redirect_location = move_response.headers.get("location")
+    assert redirect_location, "Move-to-date endpoint returned 303 without a Location header"
+    destination = redirect_location if redirect_location.startswith("http") else base_url + redirect_location
+    page.goto(destination, wait_until="load")
 
     open_weekly_menu()
     saturday = open_day(5)
