@@ -85,12 +85,13 @@
             input.setAttribute('aria-label', labelText);
             input.style.cssText = 'position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;';
             const dots = document.createElement('div');
-            dots.style.cssText = 'display:flex;justify-content:center;gap:10px;min-height:22px;';
+            dots.style.cssText = 'display:flex;justify-content:center;gap:12px;min-height:22px;';
             const update = () => {
                 dots.replaceChildren();
-                for (let i = 0; i < 12; i++) {
+                const dotCount = Math.max(4, Math.min(12, input.value.length || 6));
+                for (let i = 0; i < dotCount; i++) {
                     const dot = document.createElement('span');
-                    dot.style.cssText = 'width:11px;height:11px;border-radius:50%;border:1.5px solid #9ca3af;background:' + (i < input.value.length ? 'currentColor' : 'transparent') + ';';
+                    dot.style.cssText = 'width:10px;height:10px;border-radius:50%;border:1.5px solid #9ca3af;background:' + (i < input.value.length ? 'currentColor' : 'transparent') + ';';
                     dots.appendChild(dot);
                 }
             };
@@ -108,25 +109,30 @@
         if (setup) confirmation = createField('Повторите PIN');
         let activeInput = first;
         const keypad = document.createElement('div');
-        keypad.style.cssText = 'display:grid;grid-template-columns:repeat(3,68px);gap:9px;justify-content:center;margin:8px auto 4px;';
+        keypad.style.cssText = 'display:grid;grid-template-columns:repeat(3,64px);gap:12px;justify-content:center;margin:10px auto 8px;';
         const addKey = (label, value, accessible) => {
             const button = document.createElement('button');
             button.type = 'button';
             button.textContent = label;
             if (accessible) button.setAttribute('aria-label', accessible);
-            button.style.cssText = 'width:68px;height:54px;border:1px solid #8883;border-radius:15px;background:color-mix(in srgb, CanvasText 5%, Canvas);color:CanvasText;font-size:23px;font-weight:600;';
-            button.addEventListener('click', () => {
-                if (value === 'submit') { submit.click(); return; }
-                if (value === 'backspace') activeInput.value = activeInput.value.slice(0, -1);
-                else if (activeInput.value.length < 12) activeInput.value += value;
-                activeInput.dispatchEvent(new Event('input', { bubbles: true }));
-            });
+            button.style.cssText = 'width:64px;height:64px;border:1px solid #8884;border-radius:50%;background:color-mix(in srgb, CanvasText 5%, Canvas);color:CanvasText;font-size:25px;font-weight:500;display:grid;place-items:center;padding:0;';
+            if (value === 'empty') {
+                button.disabled = true;
+                button.tabIndex = -1;
+                button.style.visibility = 'hidden';
+            } else {
+                button.addEventListener('click', () => {
+                    if (value === 'backspace') activeInput.value = activeInput.value.slice(0, -1);
+                    else if (activeInput.value.length < 12) activeInput.value += value;
+                    activeInput.dispatchEvent(new Event('input', { bubbles: true }));
+                });
+            }
             keypad.appendChild(button);
         };
         ['1','2','3','4','5','6','7','8','9'].forEach(value => addKey(value, value));
-        addKey('⌫', 'backspace', 'Удалить последнюю цифру');
+        addKey('', 'empty');
         addKey('0', '0');
-        addKey('↵', 'submit', 'Готово');
+        addKey('⌫', 'backspace', 'Удалить последнюю цифру');
 
         let legacyMode = false;
         let legacyInput = null;
