@@ -148,3 +148,44 @@ test('legacy cleanup failure keeps verified encrypted copy and reports pending c
     assert.equal((await store.get('snapshots', '41:9')).tasks[0].title, 'Verified task');
     assert.equal(legacy.snapshots.length, 1);
 });
+
+
+test('batch writes and deletes preserve atomic repository semantics', async () => {
+    const adapter = memoryAdapter();
+    const store = createSecureOfflineStore({ adapter, crypto, identity });
+    await store.createProfile('482915', fast);
+    await store.putMany('queue', [
+        { key: 'a1', value: { action_id: 'a1', user_id: 41, family_id: 9, status: 'pending' } },
+        { key: 'a2', value: { action_id: 'a2', user_id: 41, family_id: 9, status: 'blocked' } }
+    ]);
+    assert.deepEqual((await store.list('queue')).map(x => x.action_id).sort(), ['a1', 'a2']);
+    await store.deleteMany('queue', ['a1', 'a2']);
+    assert.deepEqual(await store.list('queue'), []);
+});
+
+test('completed migration never overwrites newer encrypted data from stale legacy copies', async () => {
+    const legacy = {
+        snapshots: [{ key: '41:9', user_id: 41, family_id: 9, tasks: [{ title: 'Old legacy version' }] }],
+        queue: []
+    };
+    const adapter = memoryAdapter(legacy);
+    const store = createSecureOfflineStore({ adapter, crypto, identity });
+    await store.createProfile('482915', fast);
+    await store.migrateLegacy();
+    await store.put('snapshots', '41:9', { key: '41:9', user_id: 41, family_id: 9, tasks: [{ title: 'New encrypted version' }] });
+    const retry = await store.migrateLegacy();
+    assert.equal(retry.migrated, false);
+    assert.equal((await store.get('snapshots', '41:9')).tasks[0].title, 'New encrypted version');
+    assert.equal(legacy.snapshots.length, 1);
+});
+
+test('profile deletion removes only its encrypted records and vault metadata', async () => {
+    const adapter = memoryAdapter();
+    const store = createSecureOfflineStore({ adapter, crypto, identity });
+    await store.createProfile('482915', fast);
+    await store.put('snapshots', '41:9', { key: '41:9', user_id: 41, family_id: 9, tasks: [] });
+    await store.deleteProfile();
+    assert.equal(adapter.meta.has('41:9'), false);
+    assert.equal(adapter.stores.snapshots.size, 0);
+    assert.equal(store.isUnlocked(), false);
+});
