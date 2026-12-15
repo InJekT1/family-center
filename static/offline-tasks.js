@@ -39,15 +39,29 @@
             } catch (_) { /* Ignore malformed local identity hints. */ }
         }
         if (!identity) throw new Error('Не удалось определить аккаунт для защищённого офлайн-хранилища.');
+        if (document.hidden) throw new Error('Вернитесь в приложение, чтобы открыть защищённые офлайн-данные.');
+        const expected = { user_id: Number(identity.user_id), family_id: Number(identity.family_id) };
         const session = window.FamilyCenterSecureSession;
         if (!session) throw new Error('Модуль защиты офлайн-данных не загружен.');
         const activeIdentity = session.getIdentity();
         if (!activeIdentity ||
-            Number(activeIdentity.user_id) !== Number(identity.user_id) ||
-            Number(activeIdentity.family_id) !== Number(identity.family_id)) {
-            await session.initialize(identity);
+            Number(activeIdentity.user_id) !== expected.user_id ||
+            Number(activeIdentity.family_id) !== expected.family_id) {
+            await session.initialize(expected);
         } else if (!session.isUnlocked()) {
             await session.ensureUnlocked();
+        }
+        // PIN dialogs and IndexedDB opens are asynchronous. Never let a completed
+        // old-account unlock authorize a later operation after this page changed identity.
+        if (!identity || Number(identity.user_id) !== expected.user_id ||
+            Number(identity.family_id) !== expected.family_id) {
+            session.lock('account-switch');
+            throw new Error('Аккаунт изменился во время разблокировки. Повторите действие.');
+        }
+        const current = session.getIdentity();
+        if (!current || Number(current.user_id) !== expected.user_id ||
+            Number(current.family_id) !== expected.family_id || !session.isUnlocked()) {
+            throw new Error('Защищённое хранилище заблокировано или относится к другому аккаунту.');
         }
         return session.getStore();
     }
@@ -597,7 +611,8 @@
         setStatus((reason ? reason + ' ' : 'Сервер временно недоступен. ') + 'Повторная попытка через ' + Math.ceil(delay / 1000) + ' сек. Изменения сохранены на устройстве.');
     }
     async function syncQueue() {
-        if (syncRunning || !navigator.onLine) return;
+        // Never prompt for a PIN or replay private operations from a backgrounded tab.
+        if (syncRunning || !navigator.onLine || document.hidden) return;
         if (Date.now() < retryNotBefore) {
             if (retryTimer === null) {
                 retryTimer = window.setTimeout(() => {
@@ -925,7 +940,7 @@
             setStatus('Нет интернета. Бюджет и новые операции доступны из локальной копии.');
         } catch (_) { setStatus('Нет интернета.'); }
     });
-    window.addEventListener('pageshow', () => { if (navigator.onLine) syncQueue(); });
+    window.addEventListener('pageshow', () => { if (!document.hidden && navigator.onLine) syncQueue(); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden && navigator.onLine) syncQueue(); });
 
     if (document.getElementById('offline-task-list')) {
