@@ -94,6 +94,28 @@
         // Keep every asynchronous read/write scoped to the identity that initiated this refresh.
         const existing = await tx(SNAPSHOTS, 'readonly', store => store.get(snapshotKey(nextIdentity.user_id, nextIdentity.family_id)));
         const queued = await tx(QUEUE, 'readonly', store => store.getAll());
+        // Upgrade legacy financial queue entries before refreshBudgetSnapshot can replace
+        // the cached period with today's period. If the original period is unavailable,
+        // block the entry instead of guessing and posting it into the wrong month.
+        const legacyBudgetOperations = queued.filter(item =>
+            Number(item.user_id) === nextIdentity.user_id &&
+            Number(item.family_id) === nextIdentity.family_id &&
+            item.kind === 'budget_transaction' && !item.period_label &&
+            item.status !== 'blocked'
+        );
+        if (legacyBudgetOperations.length) {
+            await tx(QUEUE, 'readwrite', store => {
+                for (const operation of legacyBudgetOperations) {
+                    if (existing?.budget?.period_label) {
+                        operation.period_label = existing.budget.period_label;
+                    } else {
+                        operation.status = 'blocked';
+                        operation.error_code = 'missing_original_budget_period';
+                    }
+                    store.put(operation);
+                }
+            });
+        }
         const pendingTaskChanges = queued
             .filter(item => Number(item.user_id) === nextIdentity.user_id &&
                 Number(item.family_id) === nextIdentity.family_id &&
