@@ -1080,6 +1080,7 @@ class InterfaceAssetTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         client = (root / "static" / "offline-tasks.js").read_text(encoding="utf-8")
         page = (root / "static" / "offline.html").read_text(encoding="utf-8")
+        self.assertIn("offline-tasks.js?v=28", page)
         api = (root / "app" / "main.py").read_text(encoding="utf-8")
         self.assertIn("kind: 'shopping_operation'", client)
         self.assertIn("async function settleShoppingOperation(operation, result)", client)
