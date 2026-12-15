@@ -336,7 +336,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("store.delete(operation.action_id)", client)
         self.assertIn("await repository.deleteProfile()", client)
         self.assertIn("await secureStore()", client)
-        self.assertIn("family-center-shell-v46", worker)
+        self.assertIn("family-center-shell-v47", worker)
         self.assertIn("family-center-ui.js?v=9", worker)
         self.assertIn("/static/offline-tasks.js?v=24", worker)
         self.assertIn("if (!navigator.onLine)", client)
@@ -742,7 +742,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("family-center-ui.css?v=14", index)
         self.assertIn("family-center-ui.js?v=9", index)
         self.assertIn("family-center-ui.css?v=14", service_worker)
-        self.assertIn("family-center-shell-v46", service_worker)
+        self.assertIn("family-center-shell-v47", service_worker)
         self.assertNotIn("z-index: 140 !important", css)
         self.assertIn("z-index: 110 !important", css)
 
@@ -871,7 +871,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('body[data-theme="tg_dark"]', css)
         self.assertIn("family-center-ui.css?v=14", index)
         self.assertIn("family-center-ui.css?v=14", worker)
-        self.assertIn("family-center-shell-v46", worker)
+        self.assertIn("family-center-shell-v47", worker)
 
 
 
@@ -952,7 +952,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("family-center-ui.css?v=14", index)
         self.assertIn("family-center-ui.css?v=14", worker)
         self.assertNotIn("family-center-ui.css?v=11", worker)
-        self.assertIn("family-center-shell-v46", worker)
+        self.assertIn("family-center-shell-v47", worker)
 
 
     def test_shopping_inner_navigation_keeps_no_javascript_fallback(self):
@@ -986,7 +986,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("family-center-ui.js?v=9", index)
         self.assertIn("family-center-ui.css?v=14", worker)
         self.assertIn("family-center-ui.js?v=9", worker)
-        self.assertIn("family-center-shell-v46", worker)
+        self.assertIn("family-center-shell-v47", worker)
 
     def test_primary_navigation_uses_progressive_links_without_javascript(self):
         root = Path(__file__).resolve().parents[1]
