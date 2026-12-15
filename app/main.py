@@ -265,8 +265,12 @@ async def enforce_module_permissions(request: Request, call_next):
     if request.method.upper() in {"POST", "PUT", "PATCH", "DELETE"}:
         origin = request.headers.get("origin")
         origin_scheme = urlsplit(origin).scheme.lower() if origin else ""
+        external_scheme = _external_origin_scheme(
+            request.scope.get("scheme"),
+            request.headers.get("x-forwarded-proto"),
+        )
         if origin and (
-            origin_scheme != request.url.scheme.lower()
+            origin_scheme != external_scheme
             or not _is_same_origin_websocket(origin, request.headers.get("host"))
         ):
             return JSONResponse(
@@ -807,6 +811,24 @@ def ensure_default_chat_rooms(family_id: int, user_id: int, db: Session):
 
     db.commit()
 
+def _external_origin_scheme(scope_scheme: str | None, forwarded_proto: str | None = None) -> str:
+    """Resolve the browser-facing scheme when TLS terminates at the platform proxy.
+
+    The Origin host is still checked independently against the request Host.
+    Only standard HTTP schemes are accepted; comma-separated proxy chains use
+    the first (client-facing) forwarded-proto value.
+    """
+    forwarded = (forwarded_proto or "").split(",", 1)[0].strip().lower()
+    if forwarded in ("http", "https"):
+        return forwarded
+    scheme = (scope_scheme or "").strip().lower()
+    if scheme in ("https", "wss"):
+        return "https"
+    if scheme in ("http", "ws"):
+        return "http"
+    return ""
+
+
 def _is_same_origin_websocket(origin: str | None, host: str | None) -> bool:
     """Reject browser WebSocket handshakes initiated by another origin."""
     if not origin or not host:
@@ -830,7 +852,10 @@ def _is_same_origin_websocket(origin: str | None, host: str | None) -> bool:
 @app.websocket("/ws/{family_id}/{user_id}")
 async def websocket_endpoint(websocket: WebSocket, family_id: int, user_id: int):
     origin = websocket.headers.get("origin")
-    expected_origin_scheme = "https" if websocket.url.scheme in ("wss", "https") else "http"
+    expected_origin_scheme = _external_origin_scheme(
+        websocket.scope.get("scheme"),
+        websocket.headers.get("x-forwarded-proto"),
+    )
     if (
         not origin
         or urlsplit(origin).scheme.lower() != expected_origin_scheme
