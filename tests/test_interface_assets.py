@@ -20,14 +20,14 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("if (!isOfflinePage && (!document.body?.dataset.userId || !document.body?.dataset.familyId)) return;", offline_bundle)
         offline_html = (root / "static" / "offline.html").read_text(encoding="utf-8")
         service_worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
-        script_url = "/static/offline-tasks.js?v=11"
+        script_url = "/static/offline-tasks.js?v=12"
         self.assertIn(f'src="{script_url}"', offline_html)
         self.assertIn(f"'{script_url}'", service_worker)
-        self.assertIn("family-center-shell-v14", service_worker)
+        self.assertIn("family-center-shell-v15", service_worker)
         page_template = (root / "templates" / "index.html").read_text(encoding="utf-8")
         self.assertIn(f'src="{script_url}"', page_template)
         push_script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
-        self.assertIn('navigator.serviceWorker.register("/sw.js?v=14")', push_script)
+        self.assertIn('navigator.serviceWorker.register("/sw.js?v=15")', push_script)
     @classmethod
     def setUpClass(cls):
         cls.client = TestClient(app)
@@ -226,7 +226,7 @@ class InterfaceAssetTests(unittest.TestCase):
         health_script = (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
         self.assertIn("requestPushPermission()", settings)
         self.assertIn("Настроить уведомления на этом устройстве", settings)
-        self.assertIn("navigator.serviceWorker.register('/sw.js?v=14')", health_script)
+        self.assertIn("navigator.serviceWorker.register('/sw.js?v=15')", health_script)
         self.assertIn("reg.pushManager.getSubscription()", core)
         self.assertIn("/api/push/subscribe", core)
         self.assertNotIn("setInterval(() => {", core)
@@ -248,7 +248,7 @@ class InterfaceAssetTests(unittest.TestCase):
         worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
         client = (root / "static" / "offline-tasks.js").read_text(encoding="utf-8")
         offline = (root / "static" / "offline.html").read_text(encoding="utf-8")
-        self.assertIn("/static/offline-tasks.js?v=11", index)
+        self.assertIn("/static/offline-tasks.js?v=12", index)
         self.assertIn("/static/offline.html", worker)
         self.assertIn("cache.match('/static/offline.html')", worker)
         self.assertIn("/api/offline/tasks", client)
@@ -267,6 +267,9 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("task.is_done = !!operation.is_done", client)
         self.assertIn("task.completed_at = operation.is_done ? operation.created_at : null", client)
         self.assertIn("status === 'blocked'", client)
+        self.assertIn("async function isIdentityMismatch(response)", client)
+        self.assertIn("payload?.error === 'identity_mismatch'", client)
+        self.assertIn("Аккаунт изменился во время синхронизации", client)
         self.assertIn("offline-clear-conflicts", client)
         self.assertIn("list_title", client)
         self.assertIn("Напоминания", client)
@@ -293,8 +296,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("allPending.filter(item => item.user_id === identity.user_id && item.family_id === identity.family_id)", client)
         self.assertIn("queue.delete(operation.action_id)", client)
         self.assertIn("snapshots.delete(snapshotKey(departingIdentity.user_id, departingIdentity.family_id))", client)
-        self.assertIn("family-center-shell-v14", worker)
-        self.assertIn("/static/offline-tasks.js?v=11", worker)
+        self.assertIn("family-center-shell-v15", worker)
+        self.assertIn("/static/offline-tasks.js?v=12", worker)
         self.assertIn("if (!navigator.onLine)", client)
         self.assertIn("window.confirm(", client)
         self.assertIn("pendingOperations()", client)
@@ -696,7 +699,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertNotIn("maximum-scale=1.0", viewport)
         self.assertIn("family-center-ui.css?v=6", index)
         self.assertIn("family-center-ui.css?v=6", service_worker)
-        self.assertIn("family-center-shell-v14", service_worker)
+        self.assertIn("family-center-shell-v15", service_worker)
         self.assertNotIn("z-index: 140 !important", css)
         self.assertIn("z-index: 110 !important", css)
 
@@ -721,7 +724,7 @@ class InterfaceAssetTests(unittest.TestCase):
 
         root = Path(__file__).resolve().parents[1]
         script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
-        self.assertIn('navigator.serviceWorker.register("/sw.js?v=14")', script)
+        self.assertIn('navigator.serviceWorker.register("/sw.js?v=15")', script)
         self.assertIn('document.querySelector(\'input[name="push_enabled"]\')', script)
         self.assertIn("pushToggle.checked = true", script)
 
