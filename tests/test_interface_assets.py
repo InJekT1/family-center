@@ -647,7 +647,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertNotIn("maximum-scale=1.0", viewport)
         self.assertIn("family-center-ui.css?v=6", index)
         self.assertIn("family-center-ui.css?v=6", service_worker)
-        self.assertIn("family-center-shell-v9", service_worker)
+        self.assertIn("family-center-shell-v10", service_worker)
         self.assertNotIn("z-index: 140 !important", css)
         self.assertIn("z-index: 110 !important", css)
 
@@ -666,6 +666,16 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('family-center-ui.js?v=5', service_worker)
         for emoji in ("🏠", "🛒", "📅", "💬", "☰"):
             self.assertIn(f'<span class="icon" aria-hidden="true">{emoji}</span>', index)
+
+    def test_notification_click_cannot_navigate_outside_the_app_origin(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        service_worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
+        self.assertIn("requestedUrl.origin === self.location.origin", service_worker)
+        self.assertIn("let targetUrl = self.location.origin + '/'", service_worker)
+        self.assertIn("requestedUrl.href", service_worker)
+
 
 if __name__ == "__main__":
     unittest.main()
