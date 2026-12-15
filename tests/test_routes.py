@@ -3735,7 +3735,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             follow_redirects=False,
         )
         self.assertEqual(response.status_code, 303)
-        self.assertEqual(response.headers.get("location"), "/?tab=today")
+        self.assertEqual(response.headers.get("location"), "/?tab=today", self.family_a_id)
         with self.TestSessionLocal() as db:
             item = db.query(models.TaskItem).filter_by(id=item_id).one()
             self.assertTrue(item.is_done)
@@ -3916,13 +3916,13 @@ class RouteAuthorizationTests(unittest.TestCase):
             # Fix the clock before queue creation so the item is due at dispatch time.
             main_module.realtime.now_msk = lambda: fixed_now
             with self.TestSessionLocal() as db:
-                main_module._queue_scheduled_push(db, "test-event-unique", [self.user_a_id], "Reminder", "Body", "/?tab=today")
-                main_module._queue_scheduled_push(db, "test-event-unique", [self.user_a_id], "Reminder", "Body", "/?tab=today")
-                rows = db.query(models.ScheduledPushDelivery).filter_by(event_key="test-event-unique").all()
+                main_module._queue_scheduled_push(db, "test-event-unique", [self.user_a_id], "Reminder", "Body", "/?tab=today", self.family_a_id)
+                main_module._queue_scheduled_push(db, "test-event-unique", [self.user_a_id], "Reminder", "Body", "/?tab=today", self.family_a_id)
+                rows = db.query(models.ScheduledPushDelivery).filter_by(event_key=f"f{self.family_a_id}_test-event-unique").all()
                 self.assertEqual(len(rows), 1)
                 self.assertEqual(rows[0].status, "pending")
                 main_module._dispatch_scheduled_pushes(db)
-                row = db.query(models.ScheduledPushDelivery).filter_by(event_key="test-event-unique").one()
+                row = db.query(models.ScheduledPushDelivery).filter_by(event_key=f"f{self.family_a_id}_test-event-unique").one()
                 self.assertEqual(row.status, "pending")
                 self.assertEqual(row.attempts, 1)
                 self.assertGreater(row.next_attempt_at, fixed_now)
@@ -3949,7 +3949,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             main_module.realtime.now_msk = lambda: fixed_now
             with self.TestSessionLocal() as db:
                 db.add(models.ScheduledPushDelivery(
-                    event_key="expired-lease-event", user_id=self.user_a_id,
+                    event_key="f%d_expired-lease-event" % self.family_a_id, user_id=self.user_a_id, family_id=self.family_a_id,
                     title="Reminder", body="Body", url="/",
                     status="sending", attempts=0,
                     next_attempt_at=fixed_now - timedelta(seconds=1),
@@ -3976,9 +3976,9 @@ class RouteAuthorizationTests(unittest.TestCase):
             main_module.push_service = SuccessfulPush()
             main_module.realtime.now_msk = lambda: datetime(2026, 12, 15, 12, 0)
             with self.TestSessionLocal() as db:
-                main_module._queue_scheduled_push(db, "test-success-event", [self.user_a_id], "Reminder", "Body", "/")
+                main_module._queue_scheduled_push(db, "test-success-event", [self.user_a_id], "Reminder", "Body", "/", self.family_a_id)
                 main_module._dispatch_scheduled_pushes(db)
-                row = db.query(models.ScheduledPushDelivery).filter_by(event_key="test-success-event").one()
+                row = db.query(models.ScheduledPushDelivery).filter_by(event_key=f"f{self.family_a_id}_test-success-event").one()
                 self.assertEqual(row.status, "sent")
                 self.assertIsNotNone(row.sent_at)
                 self.assertEqual(row.attempts, 0)
@@ -4480,7 +4480,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             follow_redirects=False,
         )
         self.assertEqual(response.status_code, 303)
-        self.assertEqual(response.headers.get("location"), "/?tab=today")
+        self.assertEqual(response.headers.get("location"), "/?tab=today", self.family_a_id)
         with self.TestSessionLocal() as db:
             course = db.query(models.ActiveTreatmentCourse).filter_by(id=course_id).one()
             self.assertGreater(course.next_dose_at, main_module.realtime.now_msk())
@@ -7370,7 +7370,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         with self.TestSessionLocal() as db:
             db.add(models.UserNotificationPreference(user_id=self.user_a_id, tasks_enabled=False))
             delivery = models.ScheduledPushDelivery(
-                event_key="disabled_tasks_category", user_id=self.user_a_id,
+                event_key="f%d_disabled_tasks_category" % self.family_a_id, user_id=self.user_a_id, family_id=self.family_a_id,
                 title="Tasks", body="Disabled category", url="/?tab=tasks",
                 category="tasks", status="pending",
                 next_attempt_at=now_dt - timedelta(minutes=1),
@@ -7390,7 +7390,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             user = db.query(models.User).filter_by(id=self.user_a_id).one()
             user.mute_until = now_dt + timedelta(hours=2)
             delivery = models.ScheduledPushDelivery(
-                event_key="quiet_hours_defer", user_id=self.user_a_id,
+                event_key="f%d_quiet_hours_defer" % self.family_a_id, user_id=self.user_a_id, family_id=self.family_a_id,
                 title="Reminder", body="After quiet hours", url="/",
                 category="health", status="pending",
                 next_attempt_at=now_dt - timedelta(minutes=1),
@@ -7411,11 +7411,11 @@ class RouteAuthorizationTests(unittest.TestCase):
         with self.TestSessionLocal() as db:
             main_module._queue_scheduled_push(
                 db, event_key, [self.user_a_id, self.user_b_id],
-                "Reminder", "Scheduled test", "/?tab=tasks",
+                "Reminder", "Scheduled test", "/?tab=tasks", self.family_a_id,
             )
             main_module._queue_scheduled_push(
                 db, event_key, [self.user_a_id, self.user_b_id],
-                "Reminder", "Scheduled test", "/?tab=tasks",
+                "Reminder", "Scheduled test", "/?tab=tasks", self.family_a_id,
             )
             rows = db.query(models.ScheduledPushDelivery).filter_by(event_key=event_key).all()
             self.assertEqual(len(rows), 2)
@@ -7426,7 +7426,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         now_dt = main_module.realtime.now_msk()
         with self.TestSessionLocal() as db:
             delivery = models.ScheduledPushDelivery(
-                event_key="expired-lease-test", user_id=self.user_a_id,
+                event_key="f%d_expired-lease-test" % self.family_a_id, user_id=self.user_a_id, family_id=self.family_a_id,
                 title="Reminder", body="Retry", url="/?tab=tasks",
                 status="sending", attempts=0,
                 next_attempt_at=now_dt - timedelta(minutes=10),
@@ -7454,6 +7454,55 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(sent.attempts, 1)
             self.assertIsNotNone(sent.sent_at)
 
+
+    def test_scheduled_push_from_previous_family_is_skipped_after_membership_switch(self):
+        class PushRecorder:
+            def __init__(self):
+                self.calls = 0
+            def send_push_to_users(self, user_ids, title, body, url, db, **kwargs):
+                self.calls += 1
+                return set(user_ids)
+
+        original_push = main_module.push_service
+        original_now = main_module.realtime.now_msk
+        from datetime import datetime
+        recorder = PushRecorder()
+        try:
+            main_module.push_service = recorder
+            main_module.realtime.now_msk = lambda: datetime(2026, 12, 15, 12, 0)
+            with self.TestSessionLocal() as db:
+                db.add(models.ScheduledPushDelivery(
+                    event_key="f%d_stale-family-reminder" % self.family_a_id,
+                    user_id=self.user_a_id, family_id=self.family_a_id,
+                    title="Old family", body="Must not be delivered", url="/",
+                    status="pending", next_attempt_at=datetime(2026, 12, 15, 11, 59),
+                ))
+                user = db.query(models.User).filter_by(id=self.user_a_id).one()
+                user.family_id = self.family_b_id
+                db.commit()
+
+                main_module._dispatch_scheduled_pushes(db)
+                stale = db.query(models.ScheduledPushDelivery).filter_by(
+                    event_key="f%d_stale-family-reminder" % self.family_a_id,
+                ).one()
+                self.assertEqual(stale.status, "skipped")
+                self.assertEqual(recorder.calls, 0)
+        finally:
+            main_module.push_service = original_push
+            main_module.realtime.now_msk = original_now
+
+    def test_scheduled_push_queue_rejects_recipients_outside_source_family(self):
+        with self.TestSessionLocal() as db:
+            main_module._queue_scheduled_push(
+                db, "wrong-family-target", [self.user_foreign_id],
+                "Reminder", "Must not enqueue", "/", self.family_a_id,
+            )
+            self.assertEqual(
+                db.query(models.ScheduledPushDelivery).filter(
+                    models.ScheduledPushDelivery.user_id == self.user_foreign_id,
+                ).count(),
+                0,
+            )
 
     def test_joining_another_family_resets_old_family_role_and_module_grants(self):
         module_flags = (
