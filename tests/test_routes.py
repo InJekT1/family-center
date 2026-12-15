@@ -6561,6 +6561,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             db.commit()
         operation_key = str(uuid.uuid4())
         payload = {
+            "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
             "operation_key": operation_key, "type": "income", "category": "Премия",
             "amount": 500, "comment": "Одна выплата", "is_personal": False,
         }
