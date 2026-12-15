@@ -225,6 +225,12 @@
 
             dayInput.value = String(dayIdx);
             mealInput.value = mealType;
+            const moveDateDay = document.getElementById('md-source-day');
+            const moveDateMeal = document.getElementById('md-source-meal');
+            const moveDateInput = document.getElementById('md-target-date');
+            if (moveDateDay) moveDateDay.value = String(dayIdx);
+            if (moveDateMeal) moveDateMeal.value = mealType;
+            if (moveDateInput) moveDateInput.value = '';
             titleElement.textContent = '🗓 ' + title;
             recipeSelect.value = '0';
             customInput.value = '';
