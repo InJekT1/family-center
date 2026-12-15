@@ -291,7 +291,7 @@ class OfflineBudgetSyncTests(unittest.TestCase):
                 family_id=self.family_a_id, is_base_basket=False,
             ).all()
             self.assertEqual(len(family_items), 2)
-            self.assertEqual({item.name.strip() for item in family_items}, {"ХЛЕБ", "Молоко"})
+            self.assertEqual({item.name.strip() for item in family_items}, {"Хлеб", "Молоко"})
             self.assertEqual(db.query(models.ShoppingItem).filter_by(family_id=self.family_b_id).count(), 1)
 
     def test_offline_shopping_rejects_identity_mismatch_and_disabled_module(self):
