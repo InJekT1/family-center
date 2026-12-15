@@ -293,3 +293,41 @@ test('cleanup retry rejects changed legacy content with unchanged row counts', a
     assert.equal(legacy.snapshots.length, 1);
     assert.equal((await store.get('snapshots', '41:9')).tasks[0].title, 'Original');
 });
+
+
+test('optional device PIN preserves encrypted data and can be enabled again', async () => {
+    const adapter = memoryAdapter();
+    const store = createSecureOfflineStore({ adapter, crypto, identity });
+    await store.createProfile('482915', fast);
+    const snapshot = { key: '41:9', user_id: 41, family_id: 9, tasks: [{ title: 'Still encrypted' }] };
+    await store.put('snapshots', '41:9', snapshot);
+    assert.equal(await store.pinRequired(), true);
+
+    await store.disablePin('482915');
+    assert.equal(await store.pinRequired(), false);
+    store.lock();
+    await store.unlockWithoutPin();
+    assert.deepEqual(await store.get('snapshots', '41:9'), snapshot);
+
+    await store.enablePin('739184');
+    assert.equal(await store.pinRequired(), true);
+    store.lock();
+    await store.unlock('739184');
+    assert.deepEqual(await store.get('snapshots', '41:9'), snapshot);
+});
+
+test('a profile can be created without PIN and later protected with a numeric PIN', async () => {
+    const adapter = memoryAdapter();
+    const store = createSecureOfflineStore({ adapter, crypto, identity });
+    await store.createProfileWithoutPin(fast);
+    assert.equal(await store.pinRequired(), false);
+    await store.put('snapshots', '41:9', { key: '41:9', user_id: 41, family_id: 9, tasks: [{ title: 'Optional PIN' }] });
+    store.lock();
+    await store.unlockWithoutPin();
+    assert.equal((await store.get('snapshots', '41:9')).tasks[0].title, 'Optional PIN');
+    await store.enablePin('1234');
+    store.lock();
+    await assert.rejects(() => store.unlock('0000'));
+    await store.unlock('1234');
+    assert.equal((await store.get('snapshots', '41:9')).tasks[0].title, 'Optional PIN');
+});
