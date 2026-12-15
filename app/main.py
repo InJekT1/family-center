@@ -1145,7 +1145,7 @@ def home(
     # important for old bookmarks and service-worker-restored URLs after navigation changes.
     allowed_tabs = {
         "today", "shopping", "budget", "tasks", "chat",
-        "auto", "english", "health", "storage", "settings",
+        "auto", "english", "health", "storage", "profile", "settings",
     }
     if tab not in allowed_tabs:
         tab = "today"
@@ -1936,43 +1936,45 @@ def update_profile(
     birth_date: str = Form(""),
     gender: str = Form("M"),
     new_password: str = Form(""),
-    theme: str = Form("light"),
+    theme: str = Form(None),
     salary_day: str = Form(""),
-    weather_city: str = Form(""),
+    weather_city: str = Form(None),
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
     if user:
         allowed_themes = {"light", "tg_dark", "emerald", "royal", "sand", "lavender", "graphite", "peach"}
         if len(display_name.strip()) > 60:
-            return RedirectResponse(url="/?tab=settings&err=Имя%20не%20должно%20превышать%2060%20символов", status_code=303)
-        if len(weather_city.strip()) > 100:
+            return RedirectResponse(url="/?tab=profile&err=Имя%20не%20должно%20превышать%2060%20символов", status_code=303)
+        if weather_city is not None and len(weather_city.strip()) > 100:
             return RedirectResponse(url="/?tab=settings&err=Название%20города%20не%20должно%20превышать%20100%20символов", status_code=303)
         if birth_date.strip():
             try:
                 datetime.strptime(birth_date, "%Y-%m-%d")
             except (TypeError, ValueError):
-                return RedirectResponse(url="/?tab=settings&err=Некорректная%20дата%20рождения", status_code=303)
+                return RedirectResponse(url="/?tab=profile&err=Некорректная%20дата%20рождения", status_code=303)
         salary_day_value = None
         if salary_day.strip():
             try:
                 salary_day_value = int(salary_day)
             except (TypeError, ValueError):
-                return RedirectResponse(url="/?tab=settings&err=Некорректный%20день%20зарплаты", status_code=303)
+                return RedirectResponse(url="/?tab=profile&err=Некорректный%20день%20зарплаты", status_code=303)
             if not 1 <= salary_day_value <= 31:
-                return RedirectResponse(url="/?tab=settings&err=День%20зарплаты%20должен%20быть%20от%201%20до%2031", status_code=303)
+                return RedirectResponse(url="/?tab=profile&err=День%20зарплаты%20должен%20быть%20от%201%20до%2031", status_code=303)
         if new_password.strip():
             pw_err = check_password_errors(new_password.strip())
             if pw_err:
-                return RedirectResponse(url=f"/?tab=settings&err={quote(pw_err)}", status_code=303)
+                return RedirectResponse(url=f"/?tab=profile&err={quote(pw_err)}", status_code=303)
             user.hashed_password = pwd_context.hash(new_password.strip())
         if display_name.strip():
             user.display_name = display_name.strip()
         user.birth_date = birth_date.strip()
         user.gender = gender if gender in ("M", "F") else "M"
-        user.theme = theme if theme in allowed_themes else "light"
+        if theme is not None:
+            user.theme = theme if theme in allowed_themes else "light"
         user.salary_day = salary_day_value
-        user.weather_city = weather_city.strip()
+        if weather_city is not None:
+            user.weather_city = weather_city.strip()
 
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
         if family:
@@ -1995,7 +1997,26 @@ def update_profile(
                     if required_end > period_end:
                         family.current_period = f"{period_start.strftime('%d.%m.%Y')} – {required_end.strftime('%d.%m.%Y')}"
         db.commit()
-    return RedirectResponse(url=f"/?tab=settings&ok_msg={quote('Профиль сохранён!')}", status_code=303)
+    return RedirectResponse(url=f"/?tab=profile&ok_msg={quote('Профиль сохранён!')}", status_code=303)
+
+
+@app.post("/settings/preferences")
+def update_app_preferences(
+    request: Request,
+    theme: str = Form("light"),
+    weather_city: str = Form(""),
+    db: Session = Depends(database.get_db)
+):
+    user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    allowed_themes = {"light", "tg_dark", "emerald", "royal", "sand", "lavender", "graphite", "peach"}
+    if len(weather_city.strip()) > 100:
+        return RedirectResponse(url="/?tab=settings&err=Название%20города%20не%20должно%20превышать%20100%20символов", status_code=303)
+    user.theme = theme if theme in allowed_themes else "light"
+    user.weather_city = weather_city.strip()
+    db.commit()
+    return RedirectResponse(url=f"/?tab=settings&ok_msg={quote('Настройки приложения сохранены!')}", status_code=303)
 
 @app.post("/profile/notifications")
 def update_notifications(
