@@ -459,7 +459,8 @@ def run_desktop(browser, base_url: str) -> None:
         ("Авто", "auto"),
         ("Английский", "english"),
         ("Хранение вещей", "storage"),
-        ("Профиль, Семья и Архивы", "settings"),
+        ("Профиль", "profile"),
+        ("Настройки", "settings"),
     ):
         open_more_section(page, label, section)
 
