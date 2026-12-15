@@ -21,8 +21,8 @@ const SHELL_ASSETS = [
     '/static/local-security.js?v=1',
     '/static/secure-offline-store.js?v=2',
     '/static/secure-offline-session.js?v=1',
-    '/static/offline-tasks.js?v=21'
-    '/static/secure-offline-bridge.js?v=1',
+    '/static/offline-tasks.js?v=21',
+    '/static/secure-offline-bridge.js?v=1'
 ];
 
 self.addEventListener('install', (event) => {
