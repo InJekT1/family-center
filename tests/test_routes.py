@@ -2913,6 +2913,70 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(updated.meal_type, "lunch")
             self.assertEqual(updated.custom_title, "Updated lunch")
 
+    def test_weekly_meal_can_be_moved_to_a_specific_date(self):
+        target_date = (
+            realtime.now_msk().date()
+            - timedelta(days=realtime.now_msk().date().weekday())
+            + timedelta(days=5)
+        ).strftime("%Y-%m-%d")
+        with self.TestSessionLocal() as db:
+            recipe = models.Recipe(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                category="Dinner", title="Moveable dinner",
+                ingredients="Rice, Chicken", instructions="", is_shared=True,
+            )
+            db.add(recipe)
+            db.flush()
+            source = models.WeeklyMealPlan(
+                family_id=self.family_a_id, day_index=2,
+                meal_type="dinner", recipe_id=recipe.id,
+            )
+            db.add(source)
+            db.commit()
+            source_id, recipe_id = source.id, recipe.id
+
+        response = self.client.post(
+            "/mealplan/move_to_date",
+            data={"source_day": "2", "source_meal": "dinner", "target_date": target_date},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("meal_week=", response.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.WeeklyMealPlan).filter_by(id=source_id).count(), 0)
+            moved = db.query(models.DatedMealPlan).filter_by(
+                family_id=self.family_a_id, plan_date=target_date, meal_type="dinner"
+            ).one()
+            self.assertEqual(moved.recipe_id, recipe_id)
+
+    def test_weekly_meal_move_to_occupied_date_keeps_both_records_unchanged(self):
+        current_week_start = realtime.now_msk().date() - timedelta(days=realtime.now_msk().date().weekday())
+        target_date = (current_week_start + timedelta(days=5)).strftime("%Y-%m-%d")
+        with self.TestSessionLocal() as db:
+            source = models.WeeklyMealPlan(
+                family_id=self.family_a_id, day_index=1,
+                meal_type="lunch", custom_title="Source lunch",
+            )
+            occupied = models.DatedMealPlan(
+                family_id=self.family_a_id, plan_date=target_date,
+                meal_type="lunch", custom_title="Existing lunch",
+            )
+            db.add_all([source, occupied])
+            db.commit()
+            source_id, occupied_id = source.id, occupied.id
+
+        self.client.post(
+            "/mealplan/move_to_date",
+            data={"source_day": "1", "source_meal": "lunch", "target_date": target_date},
+            follow_redirects=False,
+        )
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.WeeklyMealPlan).filter_by(id=source_id).one().custom_title, "Source lunch")
+            self.assertEqual(db.query(models.DatedMealPlan).filter_by(id=occupied_id).one().custom_title, "Existing lunch")
+            self.assertEqual(db.query(models.DatedMealPlan).filter_by(
+                family_id=self.family_a_id, plan_date=target_date, meal_type="lunch"
+            ).count(), 1)
+
     def test_dated_mealplan_rejects_dates_outside_visible_horizon(self):
         current_week_start = realtime.now_msk().date() - timedelta(days=realtime.now_msk().date().weekday())
         invalid_dates = [
