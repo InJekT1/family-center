@@ -1124,6 +1124,37 @@ class RouteAuthorizationTests(unittest.TestCase):
             actor = db.query(models.User).filter(models.User.id == self.user_a_id).one()
             self.assertEqual(actor.display_name, "Same Origin Update")
 
+    def test_opening_one_account_only_cleans_its_own_assistant_history(self):
+        old_time = datetime.now() - timedelta(hours=3)
+        with self.TestSessionLocal() as db:
+            rooms = [
+                models.ChatRoom(family_id=self.family_a_id, owner_id=self.user_a_id, title="A assistant", chat_type="assistant"),
+                models.ChatRoom(family_id=self.family_a_id, owner_id=self.user_b_id, title="B assistant", chat_type="assistant"),
+                models.ChatRoom(family_id=self.family_b_id, owner_id=self.user_foreign_id, title="Foreign assistant", chat_type="assistant"),
+            ]
+            db.add_all(rooms)
+            db.flush()
+            messages = [
+                models.ChatMessage(
+                    room_id=room.id, family_id=room.family_id, sender_id=owner_id,
+                    sender_name="Assistant", text=f"Old private history {index}",
+                    created_at=old_time,
+                )
+                for index, (room, owner_id) in enumerate(zip(
+                    rooms, [self.user_a_id, self.user_b_id, self.user_foreign_id]
+                ))
+            ]
+            db.add_all(messages)
+            db.commit()
+            message_ids = [message.id for message in messages]
+
+            main_module.ensure_default_chat_rooms(self.family_a_id, self.user_a_id, db)
+
+            saved = [db.query(models.ChatMessage).filter_by(id=message_id).one() for message_id in message_ids]
+            self.assertIsNotNone(saved[0].deleted_at)
+            self.assertIsNone(saved[1].deleted_at)
+            self.assertIsNone(saved[2].deleted_at)
+
     def test_checkup_is_blocked_when_health_module_is_disabled(self):
         with self.TestSessionLocal() as db:
             actor = db.query(models.User).filter(models.User.id == self.user_a_id).one()
