@@ -846,7 +846,7 @@
         <form action="/mealplan/date/set" method="post" id="dated-meal-form">
             <input type="hidden" name="plan_id" id="dm-plan-id" value="0">
             <label style="font-size:12px;color:var(--muted);">Дата</label>
-            <input type="date" name="plan_date" id="dm-plan-date" max="{{ meal_max_date }}" required>
+            <input type="date" name="plan_date" id="dm-plan-date" min="{{ meal_min_date }}" max="{{ meal_max_date }}" required>
             <label style="font-size:12px;color:var(--muted);">Приём пищи</label>
             <select name="meal_type" id="dm-meal-type">
                 <option value="breakfast">🌅 Завтрак</option>
