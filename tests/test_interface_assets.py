@@ -1088,7 +1088,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("await settleShoppingOperation(operation, applied)", client)
         self.assertIn("/api/offline/shopping/operation", client)
         self.assertIn("shopping_item_conflict", client)
-        self.assertIn("Повторить моё изменение поверх актуального списка", client)
+        self.assertIn("Повторить изменение с учётом актуальных данных", client)
         self.assertIn("Отменить моё изменение", client)
         self.assertIn("addEditField('name', 'Название'", client)
         self.assertIn("failure.current_state && typeof failure.current_state === 'object'", client)
