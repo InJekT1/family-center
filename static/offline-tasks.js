@@ -590,7 +590,7 @@
         }
         return true;
     }
-    function scheduleSyncRetry() {
+    function scheduleSyncRetry(reason = '') {
         if (retryTimer !== null) window.clearTimeout(retryTimer);
         const delay = Math.min(300000, 5000 * (2 ** Math.min(retryAttempt, 6)));
         retryAttempt += 1;
@@ -599,7 +599,7 @@
             retryTimer = null;
             if (navigator.onLine) syncQueue();
         }, delay);
-        setStatus('Сервер временно недоступен. Повторная попытка через ' + Math.ceil(delay / 1000) + ' сек. Изменения сохранены на устройстве.');
+        setStatus((reason ? reason + ' ' : 'Сервер временно недоступен. ') + 'Повторная попытка через ' + Math.ceil(delay / 1000) + ' сек. Изменения сохранены на устройстве.');
     }
     async function syncQueue() {
         if (syncRunning || !navigator.onLine) return;
@@ -712,7 +712,7 @@
             retryNotBefore = 0;
         } catch (error) {
             setStatus(error.message || 'Нет связи. Изменения сохранены на устройстве.');
-            scheduleSyncRetry();
+            scheduleSyncRetry(error.message || 'Синхронизация временно недоступна.');
         } finally { syncRunning = false; }
     }
     function updateTaskRow(form, desired) {
