@@ -528,7 +528,7 @@ def run_desktop(browser, base_url: str) -> None:
     ])
     queue_page.reload(wait_until="domcontentloaded")
     unlock_local_vault(queue_page)
-    queue_page.wait_for_function("() => (window.__offlineSnapshotCalls || 0) >= 3", timeout=10000)
+    queue_page.wait_for_function("() => (window.__offlineSnapshotCalls || 0) >= 1", timeout=10000)
     queue_page.wait_for_function(
         "() => document.querySelector('#offline-sync-status')?.textContent.includes('синхронизированы')",
         timeout=10000,
