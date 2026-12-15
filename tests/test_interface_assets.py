@@ -634,10 +634,7 @@ class InterfaceAssetTests(unittest.TestCase):
         path = re.sub(r"\{\{.*?\}\}", "{param}", path)
         return re.sub(r"\{[^}]+\}", "{param}", path)
 
-if __name__ == "__main__":
-    unittest.main()
-
-    def test_mobile_viewport_allows_zoom_and_navigation_has_single_layer_priority(self):
+def test_mobile_viewport_allows_zoom_and_navigation_has_single_layer_priority(self):
         from pathlib import Path
 
         root = Path(__file__).resolve().parents[1]
@@ -650,7 +647,7 @@ if __name__ == "__main__":
         self.assertNotIn("maximum-scale=1.0", viewport)
         self.assertIn("family-center-ui.css?v=6", index)
         self.assertIn("family-center-ui.css?v=6", service_worker)
-        self.assertIn("family-center-shell-v8", service_worker)
+        self.assertIn("family-center-shell-v9", service_worker)
         self.assertNotIn("z-index: 140 !important", css)
         self.assertIn("z-index: 110 !important", css)
 
@@ -669,3 +666,6 @@ if __name__ == "__main__":
         self.assertIn('family-center-ui.js?v=5', service_worker)
         for emoji in ("🏠", "🛒", "📅", "💬", "☰"):
             self.assertIn(f'<span class="icon" aria-hidden="true">{emoji}</span>', index)
+
+if __name__ == "__main__":
+    unittest.main()
