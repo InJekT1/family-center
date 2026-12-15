@@ -296,6 +296,9 @@
         if (syncRunning || !navigator.onLine) return;
         syncRunning = true;
         try {
+            // Revalidate the active server session before sending queued work.
+            // Another account may have signed in from a different tab on this device.
+            await refreshSnapshot();
             const operations = await pendingOperations();
             for (const operation of operations) {
                 if (!identity || operation.user_id !== identity.user_id || operation.family_id !== identity.family_id) continue;
