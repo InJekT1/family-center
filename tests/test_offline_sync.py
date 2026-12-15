@@ -208,30 +208,47 @@ class OfflineBudgetSyncTests(unittest.TestCase):
             self.assertEqual(db.query(models.Transaction).count(), 0)
             self.assertEqual(db.query(models.BudgetOperation).count(), 0)
 
-    def test_stale_offline_task_update_returns_conflict_without_overwriting_newer_state(self):
-        item_id = self._create_task(is_done=True)
+    def test_stale_offline_task_update_conflicts_even_if_boolean_state_matches_old_value(self):
+        from datetime import datetime
+
+        original_revision = datetime(2026, 12, 15, 12, 0, 0)
+        newer_revision = datetime(2026, 12, 15, 12, 5, 0)
+        item_id = self._create_task(is_done=False, updated_at=original_revision)
+        with self.SessionLocal() as db:
+            item = db.query(models.TaskItem).filter_by(id=item_id).one()
+            # Another family member changed the task twice and returned it to the
+            # original boolean state. The revision still proves the offline copy is stale.
+            item.is_done = False
+            item.updated_at = newer_revision
+            db.commit()
+
         response = self.client.post("/api/offline/task-state", json={
             "action_id": str(uuid.uuid4()),
             "task_item_id": item_id,
             "base_is_done": False,
-            "is_done": False,
+            "base_updated_at": original_revision.isoformat(),
+            "is_done": True,
             "expected_user_id": self.user_a_id,
             "expected_family_id": self.family_a_id,
         })
 
         self.assertEqual(response.status_code, 409)
         self.assertEqual(response.json()["error"], "task_state_conflict")
-        self.assertTrue(response.json()["current_is_done"])
+        self.assertEqual(response.json()["current_updated_at"], newer_revision.isoformat())
         with self.SessionLocal() as db:
-            self.assertTrue(db.query(models.TaskItem).filter_by(id=item_id).one().is_done)
+            self.assertFalse(db.query(models.TaskItem).filter_by(id=item_id).one().is_done)
             self.assertEqual(db.query(models.OfflineTaskOperation).count(), 0)
 
-    def test_offline_task_update_succeeds_when_server_already_has_desired_state(self):
-        item_id = self._create_task(is_done=True)
+    def test_offline_task_update_succeeds_when_revision_is_unchanged(self):
+        from datetime import datetime
+
+        revision = datetime(2026, 12, 15, 12, 0, 0)
+        item_id = self._create_task(is_done=False, updated_at=revision)
         response = self.client.post("/api/offline/task-state", json={
             "action_id": str(uuid.uuid4()),
             "task_item_id": item_id,
             "base_is_done": False,
+            "base_updated_at": revision.isoformat(),
             "is_done": True,
             "expected_user_id": self.user_a_id,
             "expected_family_id": self.family_a_id,
@@ -240,10 +257,12 @@ class OfflineBudgetSyncTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "applied")
         with self.SessionLocal() as db:
-            self.assertTrue(db.query(models.TaskItem).filter_by(id=item_id).one().is_done)
+            saved = db.query(models.TaskItem).filter_by(id=item_id).one()
+            self.assertTrue(saved.is_done)
+            self.assertNotEqual(saved.updated_at, revision)
             self.assertEqual(db.query(models.OfflineTaskOperation).count(), 1)
 
-    def _create_task(self, is_done):
+    def _create_task(self, is_done, updated_at=None):
         with self.SessionLocal() as db:
             item = models.TaskItem(
                 family_id=self.family_a_id,
@@ -251,6 +270,7 @@ class OfflineBudgetSyncTests(unittest.TestCase):
                 title="Offline conflict task",
                 is_shared=True,
                 is_done=is_done,
+                updated_at=updated_at,
             )
             db.add(item)
             db.commit()
