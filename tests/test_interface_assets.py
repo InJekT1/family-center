@@ -31,6 +31,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("createProfileWithoutPin", session_script)
         self.assertIn("Продолжить без PIN", session_script)
         self.assertIn("PIN должен содержать от 4 до 12 цифр.", session_script)
+        self.assertIn("border-radius:50%", session_script)
+        self.assertIn("const dotCount = Math.max(4, Math.min(12, input.value.length || 6))", session_script)
         self.assertIn("document.hidden) return;", session_script)
         self.assertNotIn("if (document.hidden) lock('hidden')", session_script)
         self.assertIn('id="offline-security-settings"', (root / "templates" / "tab_settings.html").read_text(encoding="utf-8"))
