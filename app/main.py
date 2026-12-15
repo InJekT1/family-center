@@ -4978,6 +4978,10 @@ async def save_push_subscription(request: Request, db: Session = Depends(databas
                 user_id=user.id, endpoint=endpoint,
                 p256dh=p256dh, auth=auth
             ))
+        # Explicit device setup is an opt-in: save the subscription and enable
+        # server-side delivery together, so the profile toggle cannot silently
+        # leave a successfully configured device unable to receive notifications.
+        user.push_enabled = True
         db.commit()
     else:
         return {"status": "error", "message": "Недопустимый адрес или ключи push-подписки"}
