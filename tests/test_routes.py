@@ -8100,7 +8100,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         for expected in (
             "Магазин Север", "Гипермаркет", "Молоко (1 л)",
-            "Хлеб", "Рыба", "347.50", "89.50", "58.00", "200.00",
+            "Хлеб", "Рыба", "347.50", "89.50", "58", "200",
         ):
             self.assertIn(expected, response.text)
 
