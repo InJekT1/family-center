@@ -69,15 +69,17 @@
         async function readOne(storeName, key) {
             const db = await secureDb();
             const tx = db.transaction(storeName, 'readonly');
+            const done = transactionDone(tx);
             const result = await requestResult(tx.objectStore(storeName).get(key));
-            await transactionDone(tx);
+            await done;
             return result || null;
         }
         async function readAll(storeName) {
             const db = await secureDb();
             const tx = db.transaction(storeName, 'readonly');
+            const done = transactionDone(tx);
             const result = await requestResult(tx.objectStore(storeName).getAll());
-            await transactionDone(tx);
+            await done;
             return result || [];
         }
         async function writeOne(storeName, value) {
@@ -102,11 +104,12 @@
                 const db = await openDatabase(LEGACY_DB_NAME);
                 try {
                     const tx = db.transaction(STORES, 'readonly');
+                    const done = transactionDone(tx);
                     const [snapshots, queue] = await Promise.all([
                         requestResult(tx.objectStore('snapshots').getAll()),
                         requestResult(tx.objectStore('queue').getAll())
                     ]);
-                    await transactionDone(tx);
+                    await done;
                     return {
                         snapshots: snapshots.filter(row => Number(row.user_id) === identity.user_id && Number(row.family_id) === identity.family_id),
                         queue: queue.filter(row => Number(row.user_id) === identity.user_id && Number(row.family_id) === identity.family_id)
