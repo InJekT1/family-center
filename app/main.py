@@ -1674,6 +1674,7 @@ def home(
         request=request, name="index.html",
         context={
             "user": user, "family": family, "members": family_members, "active_tab": tab,
+            "notification_preferences": db.query(models.UserNotificationPreference).filter_by(user_id=user.id).first(),
             "b_mode": b_mode, "err": err, "ok_msg": ok_msg,
             "fund_error": fund_error, "fuel_error": fuel_error,
             "piggy_error": piggy_error,
@@ -1907,11 +1908,23 @@ def update_notifications(
     mute_time: str = Form(""),
     mute_hours: int = Form(0),
     mute_extra_minutes: int = Form(0),
+    notify_tasks: str = Form(None),
+    notify_health: str = Form(None),
+    notify_birthdays: str = Form(None),
+    notify_chat: str = Form(None),
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
     if user:
         user.push_enabled = (push_enabled == "on")
+        preferences = db.query(models.UserNotificationPreference).filter_by(user_id=user.id).first()
+        if not preferences:
+            preferences = models.UserNotificationPreference(user_id=user.id)
+            db.add(preferences)
+        preferences.tasks_enabled = (notify_tasks == "on")
+        preferences.health_enabled = (notify_health == "on")
+        preferences.birthdays_enabled = (notify_birthdays == "on")
+        preferences.chat_enabled = (notify_chat == "on")
         now_dt = realtime.now_msk()
         if mute_minutes > 0:
             user.mute_until = now_dt + timedelta(minutes=min(mute_minutes, 1440))
@@ -3425,7 +3438,7 @@ async def api_send_chat_message(request: Request, room_id: int = Form(...), text
     await realtime.manager.broadcast_to_users(user.family_id, recipient_ids, payload)
     if rm.chat_type == "group" and not rm.member_ids and push_service:
         push_targets = [uid for uid in recipient_ids if uid != user.id]
-        push_service.send_push_to_users(push_targets, f"💬 {user.display_name}", msg.text[:90], f"/?tab=chat&room_id={room_id}", db)
+        push_service.send_push_to_users(push_targets, f"💬 {user.display_name}", msg.text[:90], f"/?tab=chat&room_id={room_id}", db, category="chat")
     return {"status": "ok", "message": payload}
 
 @app.post("/api/chat/edit/{msg_id}")
@@ -3570,7 +3583,7 @@ async def api_send_chat_voice(request: Request, room_id: int = Form(...), durati
         if rm.chat_type == "group" and not rm.member_ids and push_service:
             # One notification per voice message; avoid duplicate generic + voice pushes.
             push_targets = [uid for uid in recipient_ids if uid != user.id]
-            push_service.send_push_to_users(push_targets, f"🎤 {user.display_name}", f"Голосовое сообщение ({duration} сек.)", f"/?tab=chat&room_id={room_id}", db)
+            push_service.send_push_to_users(push_targets, f"🎤 {user.display_name}", f"Голосовое сообщение ({duration} сек.)", f"/?tab=chat&room_id={room_id}", db, category="chat")
         return {"status": "ok", "message": payload}
     return {"status": "error"}
 
@@ -4009,7 +4022,7 @@ async def send_quick_status(request: Request, status_text: str = Form(...), db: 
         if push_service:
             push_service.send_push_to_users(
                 [uid for uid in status_targets if uid != user.id],
-                f"⚡ {user.display_name}", status_text.strip(), "/?tab=today", db
+                f"⚡ {user.display_name}", status_text.strip(), "/?tab=today", db, category="tasks"
             )
     return RedirectResponse(url="/?tab=today", status_code=303)
 
@@ -5178,7 +5191,20 @@ import asyncio as _asyncio
 
 logger = logging.getLogger(__name__)
 
-def _queue_scheduled_push(db, event_key, user_ids, title, body, url):
+def _push_category_enabled(db, user_id, category):
+    """Missing preference rows mean enabled, preserving existing users' behavior."""
+    field_by_category = {
+        "tasks": "tasks_enabled", "health": "health_enabled",
+        "birthdays": "birthdays_enabled", "chat": "chat_enabled",
+    }
+    field = field_by_category.get(category)
+    if not field:
+        return True
+    preference = db.query(models.UserNotificationPreference).filter_by(user_id=user_id).first()
+    return bool(getattr(preference, field, True)) if preference else True
+
+
+def _queue_scheduled_push(db, event_key, user_ids, title, body, url, category="general"):
     """Persist one scheduled reminder per recipient; unique keys make enqueue idempotent."""
     if not user_ids:
         return
@@ -5191,8 +5217,8 @@ def _queue_scheduled_push(db, event_key, user_ids, title, body, url):
         if user_id not in existing:
             db.add(models.ScheduledPushDelivery(
                 event_key=event_key, user_id=user_id, title=title[:180],
-                body=body[:500], url=url[:500], status="pending",
-                next_attempt_at=now_dt,
+                body=body[:500], url=url[:500], category=category,
+                status="pending", next_attempt_at=now_dt,
             ))
     try:
         db.commit()
@@ -5223,8 +5249,21 @@ def _dispatch_scheduled_pushes(db, limit=100):
         if not claimed:
             continue
         try:
+            recipient = db.query(models.User).filter_by(id=delivery.user_id).first()
+            if not recipient or recipient.push_enabled is False or not _push_category_enabled(db, delivery.user_id, delivery.category):
+                current = db.query(models.ScheduledPushDelivery).filter_by(id=delivery.id).one()
+                current.status = "skipped"
+                db.commit()
+                continue
+            if recipient.mute_until and recipient.mute_until > now_dt:
+                current = db.query(models.ScheduledPushDelivery).filter_by(id=delivery.id).one()
+                current.status = "pending"
+                current.next_attempt_at = recipient.mute_until
+                db.commit()
+                continue
             delivered = push_service.send_push_to_users(
-                [delivery.user_id], delivery.title, delivery.body, delivery.url, db
+                [delivery.user_id], delivery.title, delivery.body, delivery.url, db,
+                category=delivery.category, tag=delivery.event_key,
             ) if push_service else set()
             current = db.query(models.ScheduledPushDelivery).filter_by(id=delivery.id).one()
             if delivery.user_id in (delivered or set()):
@@ -5263,29 +5302,29 @@ def _run_scheduled_push_tick():
                 continue
             for c in db.query(models.CalendarReminder).filter(models.CalendarReminder.family_id == fam.id).all():
                 if (c.remind_at or "")[:16] == cur_min:
-                    targets = [u.id for u in members if u.show_tasks and can_user_see(c, u.id)]
-                    _queue_scheduled_push(db, f"cal_{c.id}_{cur_min}", targets, "⏰ Напоминание", c.title, "/?tab=tasks")
+                    targets = [u.id for u in members if u.show_tasks and can_user_see(c, u.id) and _push_category_enabled(db, u.id, "tasks")]
+                    _queue_scheduled_push(db, f"cal_{c.id}_{cur_min}", targets, "⏰ Напоминание", c.title, "/?tab=tasks", "tasks")
             for tl in db.query(models.TaskList).filter(models.TaskList.family_id == fam.id, models.TaskList.is_archived == False).all():
                 try: rems = json.loads(tl.reminders_json or "[]")
                 except Exception: rems = []
                 if any(str(r)[:16] == cur_min for r in rems):
-                    targets = [u.id for u in members if u.show_tasks and can_user_see(tl, u.id)]
-                    _queue_scheduled_push(db, f"tl_{tl.id}_{cur_min}", targets, "📋 Список задач", tl.title, "/?tab=tasks")
+                    targets = [u.id for u in members if u.show_tasks and can_user_see(tl, u.id) and _push_category_enabled(db, u.id, "tasks")]
+                    _queue_scheduled_push(db, f"tl_{tl.id}_{cur_min}", targets, "📋 Список задач", tl.title, "/?tab=tasks", "tasks")
             for tr in db.query(models.ActiveTreatmentCourse).filter(models.ActiveTreatmentCourse.family_id == fam.id, models.ActiveTreatmentCourse.is_active == True).all():
                 if tr.next_dose_at and tr.next_dose_at.strftime("%Y-%m-%dT%H:%M") == cur_min:
-                    targets = [member.id for member in members if member.show_health]
-                    _queue_scheduled_push(db, f"med_{tr.id}_{cur_min}", targets, f"💊 Приём лекарства: {tr.patient_name}", f"{tr.medicine_name} ({tr.dosage})", "/?tab=health")
+                    targets = [member.id for member in members if member.show_health and _push_category_enabled(db, member.id, "health")]
+                    _queue_scheduled_push(db, f"med_{tr.id}_{cur_min}", targets, f"💊 Приём лекарства: {tr.patient_name}", f"{tr.medicine_name} ({tr.dosage})", "/?tab=health", "health")
             for v in db.query(models.DoctorAppointment).filter(models.DoctorAppointment.family_id == fam.id, models.DoctorAppointment.is_completed == False).all():
                 v_str = (v.visit_at or "")[:16]
                 if v_str in (cur_min, in_60m):
                     prefix = "Через 1 час врач" if v_str == in_60m else "Время приёма у врача"
-                    targets = [member.id for member in members if member.show_health]
-                    _queue_scheduled_push(db, f"vis_{v.id}_{v_str}", targets, f"🩺 {prefix}", f"{v.patient_name} — {v.specialty}", "/?tab=health")
+                    targets = [member.id for member in members if member.show_health and _push_category_enabled(db, member.id, "health")]
+                    _queue_scheduled_push(db, f"vis_{v.id}_{v_str}", targets, f"🩺 {prefix}", f"{v.patient_name} — {v.specialty}", "/?tab=health", "health")
             if now_dt.strftime("%H:%M") == "09:00":
                 for b in db.query(models.Birthday).filter(models.Birthday.family_id == fam.id).all():
                     if (b.birth_date or "")[5:10] == today_mmdd:
-                        targets = [u.id for u in members if u.show_bdays and can_user_see(b, u.id)]
-                        _queue_scheduled_push(db, f"bday_{b.id}_{now_dt.strftime('%Y-%m-%d')}", targets, "🎂 День рождения сегодня!", b.person_name, "/?tab=tasks")
+                        targets = [u.id for u in members if u.show_bdays and can_user_see(b, u.id) and _push_category_enabled(db, u.id, "birthdays")]
+                        _queue_scheduled_push(db, f"bday_{b.id}_{now_dt.strftime('%Y-%m-%d')}", targets, "🎂 День рождения сегодня!", b.person_name, "/?tab=tasks", "birthdays")
         _dispatch_scheduled_pushes(db)
 async def _push_scheduler_loop():
     while True:
