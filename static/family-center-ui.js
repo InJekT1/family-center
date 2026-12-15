@@ -1,8 +1,8 @@
 /* Family Center navigation guard and accessibility helpers */
 (() => {
   'use strict';
-  const knownTabs = new Set(['today','shopping','budget','tasks','chat','auto','english','health','storage','settings']);
-  const moreTabs = new Set(['budget','auto','english','health','storage','settings']);
+  const knownTabs = new Set(['today','shopping','budget','tasks','chat','auto','english','health','storage','profile','settings']);
+  const moreTabs = new Set(['budget','auto','english','health','storage','profile','settings']);
   function activateTab(tabId, btnEl, writeUrl = true) {
     const requested = String(tabId || 'today');
     const targetId = knownTabs.has(requested) ? requested : 'today';
@@ -55,7 +55,8 @@
     english: { icon: '🇬🇧', title: 'Английский язык', description: 'Последовательное обучение, практика и отслеживание прогресса.' },
     health: { icon: '🩺', title: 'Здоровье семьи', description: 'Медицинские записи, назначения, визиты и напоминания.' },
     storage: { icon: '📦', title: 'Хранение вещей', description: 'Каталог вещей и мест хранения с быстрым поиском.' },
-    settings: { icon: '⚙️', title: 'Профиль и семья', description: 'Настройки аккаунта, семейные участники, доступы и архивы.' }
+    profile: { icon: '👤', title: 'Профиль', description: 'Личные данные, аккаунт и участие в семье.' },
+    settings: { icon: '⚙️', title: 'Настройки', description: 'Внешний вид, уведомления и параметры приложения.' }
   };
   function addSectionHeadings() {
     Object.entries(sectionMeta).forEach(([id, meta]) => {
