@@ -222,3 +222,27 @@ test('logout-style profile deletion also clears remaining plaintext legacy rows'
     assert.equal(legacy.queue.length, 0);
     assert.equal(adapter.meta.has('41:9'), false);
 });
+
+
+test('legacy cleanup is retried only after the committed migration batch is identified', async () => {
+    const legacy = {
+        snapshots: [{ key: '41:9', user_id: 41, family_id: 9, tasks: [{ title: 'Retry me' }] }],
+        queue: []
+    };
+    const adapter = memoryAdapter(legacy);
+    const originalCleanup = adapter.removeLegacyProfile.bind(adapter);
+    let failOnce = true;
+    adapter.removeLegacyProfile = async owner => {
+        if (failOnce) { failOnce = false; throw new Error('temporary blocked database'); }
+        return originalCleanup(owner);
+    };
+    const store = createSecureOfflineStore({ adapter, crypto, identity });
+    await store.createProfile('482915', fast);
+    const first = await store.migrateLegacy();
+    assert.equal(first.legacyCleanupPending, true);
+    assert.equal(legacy.snapshots.length, 1);
+    const second = await store.migrateLegacy();
+    assert.equal(second.legacyCleanupPending, false);
+    assert.equal(legacy.snapshots.length, 0);
+    assert.equal((await store.get('snapshots', '41:9')).tasks[0].title, 'Retry me');
+});
