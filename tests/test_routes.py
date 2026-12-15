@@ -921,6 +921,115 @@ class RouteAuthorizationTests(unittest.TestCase):
             finally:
                 main_module.VOICE_UPLOAD_DIR = original_upload_dir
 
+    def test_disabled_feature_modules_block_all_direct_mutation_routes(self):
+        plan_date = (datetime.now() + timedelta(days=2)).strftime("%Y-%m-%d")
+        visit_at = (datetime.now() + timedelta(days=2)).strftime("%Y-%m-%dT%H:%M")
+        with self.TestSessionLocal() as db:
+            actor = db.query(models.User).filter_by(id=self.user_a_id).one()
+            for flag in (
+                "show_auto", "show_bdays", "show_storage", "show_recipes",
+                "show_chat", "show_statuses",
+            ):
+                setattr(actor, flag, False)
+            car = models.CarProfile(
+                family_id=self.family_a_id, car_name="Original car",
+                current_mileage=12000, last_oil_mileage=10000,
+                maintenance_fund=100, fuel_budget_month=200, fuel_spent_month=50,
+            )
+            birthday = models.Birthday(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                person_name="Original birthday", birth_date="1990-01-01",
+                gift_ideas="Original gifts", is_shared=True,
+            )
+            storage = models.StorageItem(
+                family_id=self.family_a_id, title="Original box",
+                category="Сезонное", location="Closet",
+            )
+            recipe = models.Recipe(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                category="Супы", title="Original recipe",
+                ingredients="Water", instructions="Boil", is_shared=True,
+            )
+            weekly = models.WeeklyMealPlan(
+                family_id=self.family_a_id, day_index=0,
+                meal_type="breakfast", custom_title="Original meal",
+            )
+            dated = models.DatedMealPlan(
+                family_id=self.family_a_id, plan_date=plan_date,
+                meal_type="dinner", custom_title="Original dated meal",
+            )
+            room = models.ChatRoom(
+                family_id=self.family_a_id, title="Original room",
+                chat_type="direct",
+                member_ids=",".join(str(x) for x in sorted([self.user_a_id, self.user_b_id])),
+            )
+            db.add_all([car, birthday, storage, recipe, weekly, dated, room])
+            db.commit()
+            ids = {
+                "birthday": birthday.id, "storage": storage.id,
+                "recipe": recipe.id, "weekly": weekly.id,
+                "dated": dated.id, "room": room.id,
+            }
+
+        requests = [
+            ("/car/settings", {"car_name": "Tampered car", "current_mileage": 13000, "last_oil_mileage": 12000}),
+            ("/car/mileage", {"new_mileage": 13000}),
+            ("/car/fuel", {"price_per_liter": 50, "amount": 10, "new_mileage": 13000}),
+            ("/car/transfer_remainder", {}),
+            ("/car/maintenance", {"action_type": "deposit", "title": "Tampered deposit", "amount": 10}),
+            ("/bday/add", {"person_name": "New birthday", "birth_date": "1991-02-03"}),
+            (f"/bday/edit/{ids['birthday']}", {"person_name": "Tampered birthday", "birth_date": "1990-01-01"}),
+            (f"/bday/delete/{ids['birthday']}", {}),
+            (f"/bday/update_gifts/{ids['birthday']}", {"gift_ideas": "Tampered gifts"}),
+            ("/storage/add", {"title": "New box", "location": "Attic"}),
+            (f"/storage/edit/{ids['storage']}", {"title": "Tampered box", "location": "Attic"}),
+            (f"/storage/delete/{ids['storage']}", {}),
+            ("/recipe/add", {"category": "Супы", "title": "New recipe", "ingredients": "Water"}),
+            (f"/recipe/edit/{ids['recipe']}", {"category": "Супы", "title": "Tampered recipe", "ingredients": "Salt"}),
+            (f"/recipe/delete/{ids['recipe']}", {}),
+            ("/recipe/to_cart_selected", {"selected_items": ["Bread"]}),
+            ("/mealplan/set", {"day_index": 1, "meal_type": "lunch", "custom_title": "New meal"}),
+            ("/mealplan/move", {"source_day": 0, "source_meal": "breakfast", "target_day": 1, "target_meal": "lunch"}),
+            ("/mealplan/clear", {"day_index": 0, "meal_type": "breakfast"}),
+            (f"/mealplan/date/delete/{ids['dated']}", {}),
+            ("/mealplan/date/set", {"plan_date": plan_date, "meal_type": "dinner", "custom_title": "New dated meal"}),
+            ("/chat/room/create", {"chat_type": "direct", "target_user_id": self.user_b_id}),
+            (f"/chat/room/delete/{ids['room']}", {}),
+            ("/status/send", {"status_text": "Tampered status"}),
+            ("/status/button/add", {"label": "New status button"}),
+        ]
+        for endpoint, data in requests:
+            with self.subTest(endpoint=endpoint):
+                response = self.client.post(endpoint, data=data, follow_redirects=False)
+                self.assertEqual(response.status_code, 303)
+                self.assertIn("module_access_disabled", response.headers.get("location", ""))
+
+        with self.TestSessionLocal() as db:
+            saved_car = db.query(models.CarProfile).filter_by(family_id=self.family_a_id).one()
+            self.assertEqual(saved_car.car_name, "Original car")
+            self.assertEqual(saved_car.current_mileage, 12000)
+            self.assertEqual(saved_car.maintenance_fund, 100)
+            saved_birthday = db.query(models.Birthday).filter_by(id=ids["birthday"]).one()
+            self.assertEqual(saved_birthday.person_name, "Original birthday")
+            self.assertEqual(saved_birthday.gift_ideas, "Original gifts")
+            self.assertEqual(db.query(models.Birthday).count(), 1)
+            saved_storage = db.query(models.StorageItem).filter_by(id=ids["storage"]).one()
+            self.assertEqual(saved_storage.title, "Original box")
+            self.assertEqual(db.query(models.StorageItem).count(), 1)
+            saved_recipe = db.query(models.Recipe).filter_by(id=ids["recipe"]).one()
+            self.assertEqual(saved_recipe.title, "Original recipe")
+            self.assertEqual(db.query(models.Recipe).count(), 1)
+            saved_weekly = db.query(models.WeeklyMealPlan).filter_by(id=ids["weekly"]).one()
+            self.assertEqual(saved_weekly.custom_title, "Original meal")
+            self.assertEqual(db.query(models.WeeklyMealPlan).count(), 1)
+            saved_dated = db.query(models.DatedMealPlan).filter_by(id=ids["dated"]).one()
+            self.assertEqual(saved_dated.custom_title, "Original dated meal")
+            self.assertEqual(db.query(models.DatedMealPlan).count(), 1)
+            self.assertEqual(db.query(models.ChatRoom).count(), 1)
+            self.assertEqual(db.query(models.QuickStatusButton).count(), 0)
+            self.assertEqual(db.query(models.FamilyStatusLog).count(), 0)
+            self.assertEqual(db.query(models.CarLog).count(), 0)
+
     def test_all_health_mutations_are_blocked_when_health_module_is_disabled(self):
         visit_at = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M")
         next_dose_at = datetime.now() + timedelta(hours=8)
