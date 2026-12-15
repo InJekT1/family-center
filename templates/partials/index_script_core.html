@@ -1,3 +1,13 @@
+        function manageOfflinePinSettings(action) {
+            const session = window.FamilyCenterSecureSession;
+            if (!session) {
+                const status = document.getElementById('offline-security-settings-status');
+                if (status) status.textContent = 'Модуль локальной защиты ещё загружается. Повторите попытку.';
+                return;
+            }
+            return session.manageSettings(action);
+        }
+
         const currentUserId = {{ user.id if user else 0 }};
         const currentFamilyId = {{ family.id if family else 0 }};
         let activeTabName = {{ (active_tab or 'budget') | tojson | safe }};
