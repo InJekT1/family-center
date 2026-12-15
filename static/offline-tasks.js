@@ -1,5 +1,7 @@
 (() => {
     'use strict';
+    // This bundle is present on the login screen too; API calls require an authenticated family.
+    if (!document.body?.dataset.userId || !document.body?.dataset.familyId) return;
     const DB_NAME = 'family-center-offline-v1';
     const DB_VERSION = 1;
     const SNAPSHOTS = 'snapshots';
