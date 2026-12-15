@@ -174,6 +174,7 @@ def run_auto_migrations(target_engine=engine, create_backup=True):
         "ALTER TABLE users ADD COLUMN salary_day INTEGER",
         "ALTER TABLE users ADD COLUMN weather_city VARCHAR DEFAULT ''",
         "ALTER TABLE scheduled_push_deliveries ADD COLUMN category VARCHAR(24) DEFAULT 'general'",
+        "ALTER TABLE scheduled_push_deliveries ADD COLUMN family_id INTEGER",
         "ALTER TABLE push_subscriptions ADD COLUMN user_agent VARCHAR(500) DEFAULT ''",
         "ALTER TABLE push_subscriptions ADD COLUMN created_at DATETIME",
         "ALTER TABLE push_subscriptions ADD COLUMN last_registered_at DATETIME",
@@ -209,6 +210,7 @@ def run_auto_migrations(target_engine=engine, create_backup=True):
         "CREATE INDEX IF NOT EXISTS ix_medicine_cabinet_family_category ON medicine_cabinet (family_id, category)",
         "CREATE INDEX IF NOT EXISTS ix_checkup_history_family_code ON checkup_history (family_id, checkup_code)",
         "CREATE INDEX IF NOT EXISTS ix_storage_items_family_id_id ON storage_items (family_id, id DESC)",
+        "CREATE INDEX IF NOT EXISTS ix_scheduled_push_deliveries_family_id ON scheduled_push_deliveries (family_id)",
     ]
 
     inspector = inspect(target_engine)
