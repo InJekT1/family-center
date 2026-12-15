@@ -78,6 +78,14 @@ jobs:
       - name: Check standalone JavaScript syntax
         run: node --check static/english_course.js
 
+      - name: Check every application JavaScript asset
+        run: |
+          set -e
+          for file in static/*.js; do
+            echo "Checking $file"
+            node --check "$file"
+          done
+
       - name: Check inline JavaScript syntax
         run: |
           python - <<'PY'
