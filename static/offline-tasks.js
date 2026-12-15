@@ -130,7 +130,10 @@
                 }
             });
         }
-        const pendingTaskChanges = queued
+        // Re-read after the migration transaction: the first `queued` array
+        // still contains pre-migration statuses for legacy operations just blocked above.
+        const queueAfterMigration = await tx(QUEUE, 'readonly', store => store.getAll());
+        const pendingTaskChanges = queueAfterMigration
             .filter(item => Number(item.user_id) === nextIdentity.user_id &&
                 Number(item.family_id) === nextIdentity.family_id &&
                 item.kind !== 'budget_transaction' && item.status !== 'blocked')
