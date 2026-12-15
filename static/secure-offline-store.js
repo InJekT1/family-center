@@ -7,6 +7,7 @@
 
     const DB_NAME = 'family-center-offline-secure-v1';
     const DB_VERSION = 1;
+    const DEVICE_PIN_VERSION = 1;
     const LEGACY_DB_NAME = 'family-center-offline-v1';
     const LEGACY_DB_VERSION = 2;
     const STORES = ['snapshots', 'queue'];
@@ -245,6 +246,36 @@
             return crypto.decryptRecord(unlockedKey, vaultMetadata, storeName, recordKey, row.envelope);
         }
 
+        async function createDevicePinEnvelope(pin) {
+            const subtle = globalThis.crypto?.subtle;
+            if (!subtle) throw new Error('WebCrypto is required for local security.');
+            const key = await subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+            const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
+            const plaintext = new TextEncoder().encode(pin);
+            const ciphertext = await subtle.encrypt({ name: 'AES-GCM', iv }, key, plaintext);
+            plaintext.fill(0);
+            return { version: DEVICE_PIN_VERSION, key, iv, ciphertext };
+        }
+
+        async function readDevicePinEnvelope(envelope) {
+            if (!envelope || envelope.version !== DEVICE_PIN_VERSION || !envelope.key || !envelope.iv || !envelope.ciphertext) {
+                throw new Error('Автоматическая разблокировка на этом устройстве недоступна.');
+            }
+            try {
+                const plaintext = await globalThis.crypto.subtle.decrypt(
+                    { name: 'AES-GCM', iv: envelope.iv }, envelope.key, envelope.ciphertext
+                );
+                return new TextDecoder().decode(plaintext);
+            } catch (_) {
+                throw new Error('Не удалось открыть ключ устройства. Используйте PIN-код.');
+            }
+        }
+
+        function makeDevicePin() {
+            const bytes = globalThis.crypto.getRandomValues(new Uint8Array(32));
+            return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+        }
+
         return Object.freeze({
             identity: Object.freeze({ ...identity }),
             async hasProfile() {
@@ -255,12 +286,75 @@
                 const vault = await crypto.createVault(pin, context, cryptoOptions);
                 const meta = {
                     key, user_id: identity.user_id, family_id: identity.family_id,
-                    schemaVersion: 1, migrationState: 'ready', vault: vault.metadata
+                    schemaVersion: 1, migrationState: 'ready', vault: vault.metadata, pinRequired: true
                 };
                 await adapter.putMeta(meta);
                 unlockedKey = vault.key;
                 vaultMetadata = vault.metadata;
                 return { created: true };
+            },
+            async pinRequired() {
+                const meta = await adapter.getMeta(key);
+                return !meta || meta.pinRequired !== false;
+            },
+            async createProfileWithoutPin() {
+                if (await adapter.getMeta(key)) throw new Error('A local security profile already exists.');
+                const devicePin = makeDevicePin();
+                const vault = await crypto.createVault(devicePin, context);
+                const devicePinEnvelope = await createDevicePinEnvelope(devicePin);
+                const meta = {
+                    key, user_id: identity.user_id, family_id: identity.family_id,
+                    schemaVersion: 1, migrationState: 'ready', vault: vault.metadata,
+                    pinRequired: false, devicePinEnvelope
+                };
+                await adapter.putMeta(meta);
+                unlockedKey = vault.key;
+                vaultMetadata = vault.metadata;
+                return { created: true, pinRequired: false };
+            },
+            async unlockWithoutPin() {
+                unlockedKey = null;
+                vaultMetadata = null;
+                const meta = await adapter.getMeta(key);
+                if (!meta || meta.schemaVersion !== 1 || !meta.vault ||
+                    meta.pinRequired !== false || !meta.devicePinEnvelope) {
+                    throw new Error('Для этого профиля требуется PIN-код.');
+                }
+                if (Number(meta.user_id) !== identity.user_id || Number(meta.family_id) !== identity.family_id) {
+                    throw new Error('Local security profile belongs to another account.');
+                }
+                const devicePin = await readDevicePinEnvelope(meta.devicePinEnvelope);
+                try { unlockedKey = await crypto.unlockVault(devicePin, meta.vault, context); }
+                finally { /* devicePin is an ephemeral in-memory unlock secret */ }
+                vaultMetadata = meta.vault;
+                return { unlocked: true, pinRequired: false };
+            },
+            async disablePin(pin) {
+                const meta = await adapter.getMeta(key);
+                if (!meta || !meta.vault) throw new Error('Local security profile is missing.');
+                const devicePin = makeDevicePin();
+                const changed = await crypto.changePin(pin, devicePin, meta.vault, context);
+                const devicePinEnvelope = await createDevicePinEnvelope(devicePin);
+                const nextMeta = { ...meta, vault: changed.metadata, pinRequired: false, devicePinEnvelope };
+                await adapter.putMeta(nextMeta);
+                unlockedKey = changed.key;
+                vaultMetadata = changed.metadata;
+                return { pinRequired: false };
+            },
+            async enablePin(newPin) {
+                requireUnlocked();
+                const meta = await adapter.getMeta(key);
+                if (!meta || !meta.vault || meta.pinRequired !== false || !meta.devicePinEnvelope) {
+                    throw new Error('PIN уже включён или профиль недоступен.');
+                }
+                const devicePin = await readDevicePinEnvelope(meta.devicePinEnvelope);
+                const changed = await crypto.changePin(devicePin, newPin, meta.vault, context);
+                const nextMeta = { ...meta, vault: changed.metadata, pinRequired: true };
+                delete nextMeta.devicePinEnvelope;
+                await adapter.putMeta(nextMeta);
+                unlockedKey = changed.key;
+                vaultMetadata = changed.metadata;
+                return { pinRequired: true };
             },
             async unlock(pin) {
                 // A failed re-authentication must never leave a previously held key active.
@@ -271,6 +365,7 @@
                 if (Number(meta.user_id) !== identity.user_id || Number(meta.family_id) !== identity.family_id) {
                     throw new Error('Local security profile belongs to another account.');
                 }
+                if (meta.pinRequired === false) return this.unlockWithoutPin();
                 const nextKey = await crypto.unlockVault(pin, meta.vault, context);
                 unlockedKey = nextKey;
                 vaultMetadata = meta.vault;
@@ -286,7 +381,8 @@
                 const changed = await crypto.changePin(oldPin, newPin, vaultMetadata, context, cryptoOptions);
                 const meta = await adapter.getMeta(key);
                 if (!meta) throw new Error('Local security profile disappeared.');
-                const nextMeta = { ...meta, vault: changed.metadata };
+                const nextMeta = { ...meta, vault: changed.metadata, pinRequired: true };
+                delete nextMeta.devicePinEnvelope;
                 await adapter.putMeta(nextMeta);
                 unlockedKey = changed.key;
                 vaultMetadata = changed.metadata;
