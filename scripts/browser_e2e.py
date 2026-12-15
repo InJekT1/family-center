@@ -95,7 +95,7 @@ def run_desktop(browser, base_url: str) -> None:
     context = browser.new_context(viewport={"width": 1440, "height": 1000})
     page = context.new_page()
     page_errors: list[str] = []
-    page.on("pageerror", lambda error: page_errors.append(str(error)))
+    page.on("pageerror", lambda error: page_errors.append(str(error) + " | " + (error.stack or "")))
 
     login(page, base_url)
     for button_id, section in (
@@ -155,7 +155,7 @@ def run_mobile(browser, base_url: str) -> None:
     )
     page = context.new_page()
     page_errors: list[str] = []
-    page.on("pageerror", lambda error: page_errors.append(str(error)))
+    page.on("pageerror", lambda error: page_errors.append(str(error) + " | " + (error.stack or "")))
 
     login(page, base_url)
     nav = page.locator(".bottom-nav")
