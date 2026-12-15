@@ -792,8 +792,10 @@ async def websocket_endpoint(websocket: WebSocket, family_id: int, user_id: int)
             while True:
                 await websocket.receive_text()
         except WebSocketDisconnect:
-            realtime.manager.disconnect(family_id, websocket)
+            pass
     finally:
+        # Cleanup must run for normal closes and unexpected transport/runtime errors.
+        realtime.manager.disconnect(family_id, websocket)
         db.close()
 
 _WEATHER_CACHE = {}
