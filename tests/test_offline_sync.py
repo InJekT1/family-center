@@ -48,8 +48,8 @@ class OfflineBudgetSyncTests(unittest.TestCase):
         models.Base.metadata.drop_all(bind=self.engine)
         models.Base.metadata.create_all(bind=self.engine)
         with self.SessionLocal() as db:
-            family_a = models.Family(name="Offline Family A", invite_code="offline-a")
-            family_b = models.Family(name="Offline Family B", invite_code="offline-b")
+            family_a = models.Family(name="Offline Family A", invite_code="offline-a", current_period="Current")
+            family_b = models.Family(name="Offline Family B", invite_code="offline-b", current_period="Current")
             db.add_all([family_a, family_b])
             db.flush()
             self.family_a_id = family_a.id
@@ -96,6 +96,7 @@ class OfflineBudgetSyncTests(unittest.TestCase):
             "comment": "Offline purchase",
             "is_personal": False,
             "operation_key": operation_key or str(uuid.uuid4()),
+            "expected_period_label": "Current",
             "expected_user_id": self.user_a_id,
             "expected_family_id": self.family_a_id,
         }
@@ -133,6 +134,17 @@ class OfflineBudgetSyncTests(unittest.TestCase):
             rows = db.query(models.Transaction).all()
             self.assertEqual(len(rows), 1)
             self.assertEqual(float(rows[0].amount), 1250.50)
+
+    def test_offline_transaction_without_original_period_is_rejected(self):
+        payload = self.payload()
+        payload.pop("expected_period_label")
+        response = self.client.post("/api/offline/budget/transaction", json=payload)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["error"], "invalid_period_label")
+        with self.SessionLocal() as db:
+            self.assertEqual(db.query(models.Transaction).count(), 0)
+            self.assertEqual(db.query(models.BudgetOperation).count(), 0)
 
     def test_offline_transaction_from_previous_budget_period_is_blocked(self):
         with self.SessionLocal() as db:
