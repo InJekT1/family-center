@@ -42,6 +42,7 @@
 
     function status(message) {
         const node = document.getElementById('offline-sync-status') ||
+            document.getElementById('offline-security-settings-status') ||
             document.getElementById('offline-security-status');
         if (node) node.textContent = message;
     }
@@ -85,7 +86,7 @@
             dots.style.cssText = 'display:flex;justify-content:center;gap:10px;min-height:22px;';
             const update = () => {
                 dots.replaceChildren();
-                for (let i = 0; i < 8; i++) {
+                for (let i = 0; i < 12; i++) {
                     const dot = document.createElement('span');
                     dot.style.cssText = 'width:11px;height:11px;border-radius:50%;border:1.5px solid #9ca3af;background:' + (i < input.value.length ? 'currentColor' : 'transparent') + ';';
                     dots.appendChild(dot);
@@ -462,27 +463,6 @@
                 finally { changePinButton.disabled = false; }
             });
         }
-        const manageButton = document.getElementById('offline-security-manage');
-        const settingsChangeButton = document.getElementById('offline-security-change-pin');
-        const settingsToggleButton = document.getElementById('offline-security-toggle-pin');
-        if (manageButton) manageButton.addEventListener('click', async () => {
-            manageButton.disabled = true;
-            try { await manageSecuritySettings(); }
-            catch (error) { if (error?.message) status(error.message); }
-            finally { manageButton.disabled = false; }
-        });
-        if (settingsChangeButton) settingsChangeButton.addEventListener('click', async () => {
-            settingsChangeButton.disabled = true;
-            try { await manageSecuritySettings(); await changePin(); }
-            catch (error) { if (error?.message) status(error.message); }
-            finally { settingsChangeButton.disabled = false; }
-        });
-        if (settingsToggleButton) settingsToggleButton.addEventListener('click', async () => {
-            settingsToggleButton.disabled = true;
-            try { await manageSecuritySettings(); await togglePin(); }
-            catch (error) { if (error?.message) status(error.message); }
-            finally { settingsToggleButton.disabled = false; }
-        });
         const activity = () => {
             if (activeStore?.isUnlocked() && !document.hidden) startIdleTimer();
         };
@@ -568,6 +548,13 @@
     const api = Object.freeze({
         initialize, ensureUnlocked, getStore, getIdentity,
         lock, changePin, togglePin, manageSecuritySettings, refreshSecuritySettings,
+        async manageSettings(action) {
+            try {
+                await manageSecuritySettings();
+                if (action === 'change') await changePin();
+                else if (action === 'toggle') await togglePin();
+            } catch (error) { status(error?.message || 'Не удалось изменить настройки PIN.'); }
+        },
         isUnlocked: () => !!activeStore?.isUnlocked()
     });
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
