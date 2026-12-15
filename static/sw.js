@@ -17,7 +17,10 @@ const SHELL_ASSETS = [
     '/static/icon-512.png',
     '/static/apple-touch-icon.png',
     '/static/offline.html',
-    '/static/offline-tasks.js?v=20'
+    '/static/local-security.js?v=1',
+    '/static/secure-offline-store.js?v=2',
+    '/static/secure-offline-session.js?v=1',
+    '/static/offline-tasks.js?v=21'
 ];
 
 self.addEventListener('install', (event) => {
