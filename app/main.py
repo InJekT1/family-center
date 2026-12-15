@@ -3103,17 +3103,17 @@ async def apply_offline_task_state(request: Request, db: Session = Depends(datab
         return JSONResponse({"error": "invalid_action_id"}, status_code=400, headers=headers)
     if isinstance(task_id, bool) or not isinstance(task_id, int) or task_id <= 0 or not isinstance(desired, bool):
         return JSONResponse({"error": "invalid_payload"}, status_code=400, headers=headers)
-    existing = db.query(models.OfflineTaskOperation).filter_by(action_id=action_id).first()
-    if existing:
-        if existing.user_id != user.id or existing.family_id != user.family_id or existing.task_item_id != task_id or existing.desired_is_done != desired:
-            return JSONResponse({"error": "action_id_conflict"}, status_code=409, headers=headers)
-        return JSONResponse({"status": "already_applied", "action_id": action_id}, headers=headers)
     expected_user_id = payload.get("expected_user_id")
     expected_family_id = payload.get("expected_family_id")
     if (isinstance(expected_user_id, bool) or not isinstance(expected_user_id, int)
             or isinstance(expected_family_id, bool) or not isinstance(expected_family_id, int)
             or expected_user_id != user.id or expected_family_id != user.family_id):
         return JSONResponse({"error": "identity_mismatch"}, status_code=409, headers=headers)
+    existing = db.query(models.OfflineTaskOperation).filter_by(action_id=action_id).first()
+    if existing:
+        if existing.user_id != user.id or existing.family_id != user.family_id or existing.task_item_id != task_id or existing.desired_is_done != desired:
+            return JSONResponse({"error": "action_id_conflict"}, status_code=409, headers=headers)
+        return JSONResponse({"status": "already_applied", "action_id": action_id}, headers=headers)
     item = db.query(models.TaskItem).filter(
         models.TaskItem.id == task_id,
         models.TaskItem.family_id == user.family_id,
