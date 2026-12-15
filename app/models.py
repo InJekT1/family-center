@@ -436,7 +436,7 @@ class PushSubscription(Base):
     auth = Column(String)
     user_agent = Column(String(500), nullable=False, default="")
     created_at = Column(DateTime, nullable=True, default=datetime.now)
-    last_seen_at = Column(DateTime, nullable=True, default=datetime.now)
+    last_registered_at = Column(DateTime, nullable=True, default=datetime.now)
 
 
 class ScheduledPushDelivery(Base):
