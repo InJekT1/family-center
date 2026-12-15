@@ -885,8 +885,32 @@
                 if (!keyRes.ok) throw new Error("Не удалось получить ключ уведомлений");
                 const { public_key } = await keyRes.json();
                 if (!public_key) throw new Error("Сервер уведомлений пока не настроен");
+                const expectedApplicationKey = urlBase64ToUint8Array(public_key);
                 let sub = await reg.pushManager.getSubscription();
-                if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(public_key) });
+                if (sub) {
+                    const existingApplicationKey = sub.options && sub.options.applicationServerKey
+                        ? new Uint8Array(sub.options.applicationServerKey)
+                        : null;
+                    const keyMatches = existingApplicationKey
+                        && existingApplicationKey.length === expectedApplicationKey.length
+                        && existingApplicationKey.every((value, index) => value === expectedApplicationKey[index]);
+                    if (!keyMatches) {
+                        // A browser subscription is bound to the VAPID key used at creation.
+                        // Remove the old server record before rotating this device's subscription.
+                        const removed = await fetch("/api/push/unsubscribe", {
+                            method: "POST", credentials: "same-origin",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ endpoint: sub.endpoint })
+                        });
+                        const removedResult = await removed.json();
+                        if (!removed.ok || removedResult.status !== "ok") {
+                            throw new Error(removedResult.message || "Не удалось обновить старую подписку.");
+                        }
+                        if (!await sub.unsubscribe()) throw new Error("Браузер не подтвердил замену старой подписки.");
+                        sub = null;
+                    }
+                }
+                if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: expectedApplicationKey });
                 const saved = await fetch("/api/push/subscribe", {
                     method: "POST", credentials: "same-origin",
                     headers: { "Content-Type": "application/json" },
