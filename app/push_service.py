@@ -1,6 +1,7 @@
 import os
 import json
 import base64
+import tempfile
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives import serialization
 from pywebpush import webpush, WebPushException
@@ -87,23 +88,24 @@ def get_vapid_keys() -> dict:
         "private_key": base64.urlsafe_b64encode(priv_raw).decode("utf-8").rstrip("="),
         "public_key": base64.urlsafe_b64encode(pub_raw).decode("utf-8").rstrip("="),
     }
-    try:
-        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    except FileExistsError:
-        # Another worker won the first-start race; use its key pair, never our local one.
-        return _read_vapid_keys(path)
+    descriptor, temporary_path = tempfile.mkstemp(prefix=".vapid-keys-", dir=directory)
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
             json.dump(keys, handle)
             handle.flush()
             os.fsync(handle.fileno())
-    except Exception:
         try:
-            os.unlink(path)
+            # Publish the fully written file atomically without replacing a key
+            # another worker may have created at the same time.
+            os.link(temporary_path, path)
+        except FileExistsError:
+            pass
+        return _read_vapid_keys(path)
+    finally:
+        try:
+            os.unlink(temporary_path)
         except OSError:
             pass
-        raise
-    return keys
 
 
 def _deliver_to_subscriptions(subs: list, title: str, body: str, url: str, db: Session):
