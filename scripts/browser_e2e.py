@@ -309,7 +309,18 @@ def run_mobile(browser, base_url: str) -> None:
                 key: '1:1', user_id: 1, family_id: 1,
                 generated_at: new Date().toISOString(),
                 calendar_reminders: [],
-                tasks: [{ id: 7001, title: 'E2E offline task', is_done: false, time_slot: '08:30', due_date: '' }]
+                tasks: [{ id: 7001, title: 'E2E offline task', is_done: false, time_slot: '08:30', due_date: '' }],
+                budget: {
+                    budget_mode: 'shared',
+                    period_label: '10.12.2026 – 09.01.2027',
+                    transactions: [],
+                    categories: [
+                        { id: 1, type: 'expense', name: 'Продукты' },
+                        { id: 2, type: 'income', name: 'Зарплата' }
+                    ],
+                    mandatory_payments: [],
+                    totals: { income: 0, expense: 0, balance: 0 }
+                }
             });
             transaction.oncomplete = resolve;
             transaction.onerror = () => reject(transaction.error);
@@ -342,6 +353,35 @@ def run_mobile(browser, base_url: str) -> None:
             snapshot?.tasks?.some(task => task.id === 7001 && task.is_done === true);
     }""", timeout=5000)
     assert offline_checkbox.is_checked(), "Offline task checkbox did not stay checked"
+
+    offline_page.locator("#offline-budget-cache-view").wait_for(state="visible", timeout=5000)
+    offline_page.locator("#offline-budget-category").select_option(label="Продукты")
+    offline_page.locator('.offline-budget-form input[name="amount"]').fill("125.50")
+    offline_page.locator('.offline-budget-form input[name="comment"]').fill("E2E offline expense")
+    offline_page.locator('.offline-budget-form button[type="submit"]').click()
+    offline_page.wait_for_function("""async () => {
+        const db = await new Promise((resolve, reject) => {
+            const request = indexedDB.open('family-center-offline-v1', 1);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        const read = (storeName, key) => new Promise((resolve, reject) => {
+            const store = db.transaction(storeName, 'readonly').objectStore(storeName);
+            const request = key === undefined ? store.getAll() : store.get(key);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        const [queue, snapshot] = await Promise.all([
+            read('queue'),
+            read('snapshots', '1:1')
+        ]);
+        db.close();
+        return queue.some(item => item.user_id === 1 && item.family_id === 1 &&
+            item.kind === 'budget_transaction' && item.payload?.category === 'Продукты' &&
+            item.payload?.amount === 125.5 && item.status === 'pending') &&
+            snapshot?.budget?.totals?.expense === 125.5 &&
+            snapshot?.budget?.transactions?.some(item => item.pending && item.comment === 'E2E offline expense');
+    }""", timeout=5000)
     assert not offline_page_errors, "Offline shell JavaScript errors: " + " | ".join(offline_page_errors)
 
     window_errors = page.evaluate("() => window.__browserWindowErrors || []")
