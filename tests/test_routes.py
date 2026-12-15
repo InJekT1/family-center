@@ -3390,28 +3390,28 @@ class RouteAuthorizationTests(unittest.TestCase):
     def test_scheduled_push_queue_is_persistent_idempotent_and_retries_failed_delivery(self):
         from datetime import datetime
 
-        with self.TestSessionLocal() as db:
-            main_module._queue_scheduled_push(db, "test-event-unique", [self.user_a_id], "Reminder", "Body", "/?tab=today")
-            main_module._queue_scheduled_push(db, "test-event-unique", [self.user_a_id], "Reminder", "Body", "/?tab=today")
-            rows = db.query(models.ScheduledPushDelivery).filter_by(event_key="test-event-unique").all()
-            self.assertEqual(len(rows), 1)
-            self.assertEqual(rows[0].status, "pending")
-
         class FailedPush:
             def send_push_to_users(self, user_ids, title, body, url, db):
                 return set()
 
         original_push = main_module.push_service
         original_now = main_module.realtime.now_msk
+        fixed_now = datetime(2026, 12, 15, 12, 0)
         try:
             main_module.push_service = FailedPush()
-            main_module.realtime.now_msk = lambda: datetime(2026, 12, 15, 12, 0)
+            # Fix the clock before queue creation so the item is due at dispatch time.
+            main_module.realtime.now_msk = lambda: fixed_now
             with self.TestSessionLocal() as db:
+                main_module._queue_scheduled_push(db, "test-event-unique", [self.user_a_id], "Reminder", "Body", "/?tab=today")
+                main_module._queue_scheduled_push(db, "test-event-unique", [self.user_a_id], "Reminder", "Body", "/?tab=today")
+                rows = db.query(models.ScheduledPushDelivery).filter_by(event_key="test-event-unique").all()
+                self.assertEqual(len(rows), 1)
+                self.assertEqual(rows[0].status, "pending")
                 main_module._dispatch_scheduled_pushes(db)
                 row = db.query(models.ScheduledPushDelivery).filter_by(event_key="test-event-unique").one()
                 self.assertEqual(row.status, "pending")
                 self.assertEqual(row.attempts, 1)
-                self.assertGreater(row.next_attempt_at, datetime(2026, 12, 15, 12, 0))
+                self.assertGreater(row.next_attempt_at, fixed_now)
         finally:
             main_module.push_service = original_push
             main_module.realtime.now_msk = original_now
