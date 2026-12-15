@@ -1223,6 +1223,21 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("if recipe and plan_day in weekly_date_set:", main_source)
         self.assertIn("Дальние планы остаются в календаре и списке дат", main_source)
 
+    def test_weekly_meal_navigation_uses_date_plans_and_preserves_selected_week(self):
+        root = Path(__file__).resolve().parents[1]
+        main_source = (root / "app" / "main.py").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        self.assertIn('meal_week: str = ""', main_source)
+        self.assertIn('selected_week_start = min(max(requested_week_start, current_week_start), max_week_start)', main_source)
+        self.assertIn('dated_week_map[(day_index, plan.meal_type)]', main_source)
+        self.assertIn('if is_current_meal_week:', main_source)
+        self.assertIn('meal_week={{ next_meal_week.strftime', template)
+        self.assertIn('meal_week={{ previous_meal_week.strftime', template)
+        self.assertIn('selected_week_plan_map.get((d_idx, m_key)', template)
+        self.assertIn('editDatedMeal({{ dated_entry.obj.id }},', template)
+        self.assertIn('openDatedMealModal(\'{{ weekly_day_dates[d_idx].strftime', template)
+        self.assertIn('meal_week={return_week.strftime', main_source)
+
     def test_future_meal_plans_are_collapsed_and_have_quick_add_action(self):
         template = (Path(__file__).resolve().parents[1] / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
         mealplan_start = template.index('<div id="shopping-view-mealplan"')
