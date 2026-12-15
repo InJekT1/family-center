@@ -1222,6 +1222,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("if is_current_meal_week:", main_source)
         self.assertIn("for entry in dated_week_map.values():", main_source)
         self.assertIn('if entry["recipe"]:', main_source)
+        self.assertIn("overridden_week_slots = set(dated_week_map) if is_current_meal_week else set()", main_source)
+        self.assertIn("slot not in overridden_week_slots", main_source)
         self.assertNotIn("for entry in dated_meal_plans:", main_source)
 
     def test_weekly_meal_navigation_uses_date_plans_and_preserves_selected_week(self):
