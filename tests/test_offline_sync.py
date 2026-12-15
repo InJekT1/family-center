@@ -179,6 +179,54 @@ class OfflineBudgetSyncTests(unittest.TestCase):
             self.assertEqual(db.query(models.Transaction).count(), 0)
             self.assertEqual(db.query(models.BudgetOperation).count(), 0)
 
+    def test_stale_offline_task_update_returns_conflict_without_overwriting_newer_state(self):
+        item_id = self._create_task(is_done=True)
+        response = self.client.post("/api/offline/task-state", json={
+            "action_id": str(uuid.uuid4()),
+            "task_item_id": item_id,
+            "base_is_done": False,
+            "is_done": False,
+            "expected_user_id": self.user_a_id,
+            "expected_family_id": self.family_a_id,
+        })
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["error"], "task_state_conflict")
+        self.assertTrue(response.json()["current_is_done"])
+        with self.SessionLocal() as db:
+            self.assertTrue(db.query(models.TaskItem).filter_by(id=item_id).one().is_done)
+            self.assertEqual(db.query(models.OfflineTaskOperation).count(), 0)
+
+    def test_offline_task_update_succeeds_when_server_already_has_desired_state(self):
+        item_id = self._create_task(is_done=True)
+        response = self.client.post("/api/offline/task-state", json={
+            "action_id": str(uuid.uuid4()),
+            "task_item_id": item_id,
+            "base_is_done": False,
+            "is_done": True,
+            "expected_user_id": self.user_a_id,
+            "expected_family_id": self.family_a_id,
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "applied")
+        with self.SessionLocal() as db:
+            self.assertTrue(db.query(models.TaskItem).filter_by(id=item_id).one().is_done)
+            self.assertEqual(db.query(models.OfflineTaskOperation).count(), 1)
+
+    def _create_task(self, is_done):
+        with self.SessionLocal() as db:
+            item = models.TaskItem(
+                family_id=self.family_a_id,
+                owner_id=self.user_a_id,
+                title="Offline conflict task",
+                is_shared=True,
+                is_done=is_done,
+            )
+            db.add(item)
+            db.commit()
+            return item.id
+
     def test_budget_snapshot_separates_shared_and_personal_transactions(self):
         with self.SessionLocal() as db:
             db.add_all([
