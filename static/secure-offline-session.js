@@ -214,8 +214,28 @@
         if (initialGate) initialGate.hidden = false;
         if (revealButton) revealButton.setAttribute('aria-expanded', 'false');
         if (accessGate) accessGate.hidden = false;
-        if (taskList) taskList.hidden = true;
-        if (budgetView) budgetView.hidden = true;
+        if (taskList) {
+            taskList.replaceChildren();
+            taskList.hidden = true;
+        }
+        if (budgetView) {
+            budgetView.hidden = true;
+            const income = document.getElementById('offline-budget-income');
+            const expense = document.getElementById('offline-budget-expense');
+            const transactions = document.getElementById('offline-budget-transactions');
+            if (income) income.textContent = '0 ₽';
+            if (expense) expense.textContent = '0 ₽';
+            if (transactions) transactions.replaceChildren();
+            budgetView.querySelectorAll('input').forEach(input => {
+                if (input.type === 'checkbox') input.checked = false;
+                else input.value = '';
+            });
+        }
+        const savedAt = document.getElementById('offline-saved-at');
+        if (savedAt) {
+            savedAt.hidden = true;
+            savedAt.textContent = 'Показываются данные, сохранённые на этом устройстве при последнем подключении.';
+        }
         status(reason === 'idle'
             ? 'Локальные данные заблокированы после периода бездействия.'
             : 'Локальные данные заблокированы. Для просмотра потребуется PIN.');
