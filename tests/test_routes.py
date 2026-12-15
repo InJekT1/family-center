@@ -4161,6 +4161,34 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(course.last_temp, "")
 
 
+    def test_doctor_visit_edit_updates_explicit_patient_identity(self):
+        with self.TestSessionLocal() as db:
+            visit = models.DoctorAppointment(
+                family_id=self.family_a_id, created_by_user_id=self.user_a_id,
+                patient_user_id=self.user_a_id, patient_name="User A",
+                specialty="Therapist", visit_at="2026-12-20T10:00",
+            )
+            db.add(visit)
+            db.commit()
+            visit_id = visit.id
+
+        response = self.client.post(
+            f"/health/visit/edit/{visit_id}",
+            data={"patient_name": "User B", "specialty": "Therapist",
+                  "visit_at": "2026-12-20T11:00", "clinic_place": "Clinic",
+                  "notes": "Updated patient"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            visit = db.query(models.DoctorAppointment).filter_by(id=visit_id).one()
+            self.assertEqual(visit.patient_name, "User B")
+            self.assertEqual(visit.patient_user_id, self.user_b_id)
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        patient_view = self.client.get("/?tab=health")
+        self.assertIn("Updated patient", patient_view.text)
+
     def test_doctor_visit_edit_rejects_invalid_date(self):
         with self.TestSessionLocal() as db:
             visit = models.DoctorAppointment(
