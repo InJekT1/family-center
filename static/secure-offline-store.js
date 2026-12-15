@@ -8,6 +8,7 @@
     const DB_NAME = 'family-center-offline-secure-v1';
     const DB_VERSION = 1;
     const LEGACY_DB_NAME = 'family-center-offline-v1';
+    const LEGACY_DB_VERSION = 2;
     const STORES = ['snapshots', 'queue'];
     const META = 'meta';
 
@@ -135,7 +136,7 @@
                 await transactionDone(tx);
             },
             readLegacyProfile: async identity => {
-                const db = await openDatabase(LEGACY_DB_NAME);
+                const db = await openDatabase(LEGACY_DB_NAME, LEGACY_DB_VERSION);
                 try {
                     if (!STORES.every(name => db.objectStoreNames.contains(name))) return { snapshots: [], queue: [] };
                     const tx = db.transaction(STORES, 'readonly');
@@ -288,6 +289,11 @@
             async deleteProfile() {
                 requireUnlocked();
                 if (typeof adapter.deleteProfileData !== 'function') throw new Error('Profile deletion is unavailable.');
+                // Close out any stale plaintext copy first. If that cleanup fails,
+                // retain the encrypted profile and block logout rather than strand plaintext.
+                if (typeof adapter.removeLegacyProfile === 'function') {
+                    await adapter.removeLegacyProfile(identity);
+                }
                 await adapter.deleteProfileData(identity);
                 unlockedKey = null;
                 vaultMetadata = null;
