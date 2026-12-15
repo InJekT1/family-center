@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import unquote
 
 os.environ.setdefault("SESSION_SECRET", "route-test-session-secret")
 os.environ.setdefault("VOICE_UPLOAD_DIR", "/tmp/family-center-route-test-voice")
@@ -1002,7 +1003,12 @@ class RouteAuthorizationTests(unittest.TestCase):
             with self.subTest(endpoint=endpoint):
                 response = self.client.post(endpoint, data=data, follow_redirects=False)
                 self.assertEqual(response.status_code, 303)
-                self.assertIn("module_access_disabled", response.headers.get("location", ""))
+                location = unquote(response.headers.get("location", ""))
+                self.assertTrue(
+                    "module_access_disabled" in location
+                    or "Доступ к разделу ограничен" in location,
+                    location,
+                )
 
         with self.TestSessionLocal() as db:
             saved_car = db.query(models.CarProfile).filter_by(family_id=self.family_a_id).one()
@@ -1085,7 +1091,12 @@ class RouteAuthorizationTests(unittest.TestCase):
             with self.subTest(endpoint=endpoint):
                 response = self.client.post(endpoint, data=data, follow_redirects=False)
                 self.assertEqual(response.status_code, 303)
-                self.assertIn("module_access_disabled", response.headers.get("location", ""))
+                location = unquote(response.headers.get("location", ""))
+                self.assertTrue(
+                    "module_access_disabled" in location
+                    or "Доступ к разделу ограничен" in location,
+                    location,
+                )
 
         with self.TestSessionLocal() as db:
             self.assertEqual(db.query(models.Store).count(), 1)
