@@ -70,9 +70,29 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('push', (event) => {
-    let data = { title: 'Семейный Центр', body: 'Новое уведомление', url: '/' };
-    if (event.data) { try { data = { ...data, ...event.data.json() }; } catch (error) { data.body = event.data.text(); } }
-    event.waitUntil(self.registration.showNotification(data.title, { body: data.body, icon: '/static/icon-192.png', badge: '/static/icon-192.png', data: { url: data.url || '/' } }));
+    let data = { title: 'Семейный Центр', body: 'Новое уведомление', url: '/', tag: '' };
+    if (event.data) {
+        try {
+            const incoming = event.data.json();
+            if (incoming && typeof incoming === 'object') data = { ...data, ...incoming };
+        } catch (error) {
+            data.body = event.data.text();
+        }
+    }
+    let safeUrl = '/';
+    try {
+        const parsed = new URL(typeof data.url === 'string' ? data.url : '/', self.location.origin);
+        if (parsed.origin === self.location.origin) safeUrl = parsed.pathname + parsed.search + parsed.hash;
+    } catch (error) {
+        // Keep the safe app-home fallback.
+    }
+    const title = String(data.title || 'Семейный Центр').slice(0, 180);
+    const body = String(data.body || 'Новое уведомление').slice(0, 500);
+    const tag = typeof data.tag === 'string' ? data.tag.slice(0, 180) : '';
+    event.waitUntil(self.registration.showNotification(title, {
+        body, icon: '/static/icon-192.png', badge: '/static/icon-192.png',
+        tag, renotify: false, data: { url: safeUrl }
+    }));
 });
 
 self.addEventListener('notificationclick', (event) => {
