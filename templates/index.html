@@ -91,7 +91,7 @@ padding: 12px;
         %} {% include "tab_budget.html" %} {% include "tab_tasks.html" %} {%
         include "tab_chat.html" %} {% include "tab_auto.html" %} {% include
         "tab_english.html" %} {% include "tab_health.html" %} {% include
-        "tab_storage.html" %} {% include "tab_settings.html" %} {% include
+        "tab_storage.html" %} {% include "tab_profile.html" %} {% include "tab_settings.html" %} {% include
         "modals.html" %}
 
         <div id="sheet-more-menu" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-more-menu')">
@@ -133,17 +133,8 @@ padding: 12px;
                             showTab('storage', null);
                             ">
                         <span>📦</span><span style="font-size: 12px">Хранение вещей</span></button>{% endif %}
-                    <button type="button" style="
-                                height: 54px;
-                                flex-direction: column;
-                                gap: 2px;
-                                grid-column: span 2;
-                                " onclick="
-                                closeSheet('sheet-more-menu');
-                                showTab('settings', null);
-                                ">
-                        <span>⚙️</span><span style="font-size: 12px">Профиль, Семья и Архивы</span>
-                    </button>
+                    <button type="button" class="secondary fc-more-action" onclick="closeSheet('sheet-more-menu'); showTab('profile', null);"><span>👤</span><span style="font-size:12px">Профиль</span></button>
+<button type="button" class="secondary fc-more-action" onclick="closeSheet('sheet-more-menu'); showTab('settings', null);"><span>⚙️</span><span style="font-size:12px">Настройки</span></button>
                 </div>
             </div>
         </div>
@@ -168,7 +159,7 @@ padding: 12px;
             class="nav-item {{ 'active' if active_tab == 'chat' else '' }}" onclick="showTab('chat', this)">
             <span class="icon" aria-hidden="true">💬</span>Чат{% if total_unread_chat > 0 %}<span class="nav-badge">{{ total_unread_chat }}</span>{% endif %}</button>{% endif %}
         <button id="nav-more"
-            class="nav-item {{ 'active' if active_tab in ['budget', 'auto', 'english', 'health', 'storage', 'settings'] else '' }}"
+            class="nav-item {{ 'active' if active_tab in ['budget', 'auto', 'english', 'health', 'storage', 'profile', 'settings'] else '' }}"
             aria-haspopup="dialog" aria-controls="sheet-more-menu" aria-expanded="false" onclick="openSheet('sheet-more-menu')">
             <span class="icon" aria-hidden="true">☰</span>Ещё
         </button>
