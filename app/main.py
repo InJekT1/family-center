@@ -3193,10 +3193,9 @@ async def apply_offline_budget_transaction(request: Request, db: Session = Depen
     # A queued expense belongs to the period visible when it was entered offline.
     # Never silently move it into a newer period after the family closes the budget.
     expected_period_label = payload.get("expected_period_label")
-    if expected_period_label is not None:
-        if not isinstance(expected_period_label, str) or len(expected_period_label) > 120:
-            return JSONResponse({"error": "invalid_period_label"}, status_code=400, headers=headers)
-        if expected_period_label != period_label:
+    if not isinstance(expected_period_label, str) or not expected_period_label or len(expected_period_label) > 120:
+        return JSONResponse({"error": "invalid_period_label"}, status_code=400, headers=headers)
+    if expected_period_label != period_label:
             return JSONResponse({
                 "error": "budget_period_changed",
                 "expected_period_label": expected_period_label,
