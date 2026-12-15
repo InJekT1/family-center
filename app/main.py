@@ -1505,7 +1505,7 @@ def home(
     plans_until = max_week_start + timedelta(days=6)
     dated_meal_rows = db.query(models.DatedMealPlan).filter(
         models.DatedMealPlan.family_id == family.id,
-        models.DatedMealPlan.plan_date >= meal_today.strftime("%Y-%m-%d"),
+        models.DatedMealPlan.plan_date >= current_week_start.strftime("%Y-%m-%d"),
         models.DatedMealPlan.plan_date <= plans_until.strftime("%Y-%m-%d"),
     ).order_by(models.DatedMealPlan.plan_date, models.DatedMealPlan.meal_type).all()
     dated_meal_plans = []
