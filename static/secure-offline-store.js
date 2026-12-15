@@ -316,8 +316,10 @@
                 if (currentMeta?.migrationState === 'complete') {
                     // A previous migration committed successfully. Never overwrite newer
                     // encrypted records with a stale plaintext copy left by failed cleanup.
+                    const leftover = await adapter.readLegacyProfile(identity);
+                    const pending = leftover.snapshots.length > 0 || leftover.queue.length > 0;
                     return {
-                        migrated: false, legacyCleanupPending: true,
+                        migrated: false, legacyCleanupPending: pending,
                         counts: currentMeta.counts || { snapshots: 0, queue: 0 }
                     };
                 }
