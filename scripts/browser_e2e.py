@@ -529,10 +529,13 @@ def run_mobile(browser, base_url: str) -> None:
         db.close();
     }""")
     offline_page.goto(base_url + "/static/offline.html", wait_until="domcontentloaded")
+    offline_page.get_by_role("button", name="Показать сохранённые данные").click()
     parallel_offline_page = context.new_page()
     parallel_offline_page.add_init_script("Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });")
     parallel_offline_page.goto(base_url + "/static/manifest.json", wait_until="domcontentloaded")
     parallel_offline_page.goto(base_url + "/static/offline.html", wait_until="domcontentloaded")
+    parallel_offline_page.get_by_role("button", name="Показать сохранённые данные").click()
+    offline_page.get_by_role("button", name="Показать сохранённые данные").click()
     parallel_offline_page.get_by_text("E2E offline task", exact=True).wait_for(state="visible", timeout=5000)
     offline_page.get_by_text("E2E offline task", exact=True).wait_for(state="visible", timeout=5000)
     assert offline_page.get_by_text("E2E foreign account task", exact=True).count() == 0, "Offline page leaked another account snapshot"
@@ -625,6 +628,7 @@ def run_mobile(browser, base_url: str) -> None:
     offline_page = context.new_page()
     offline_page.add_init_script("Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });")
     offline_page.goto(base_url + "/static/offline.html", wait_until="domcontentloaded")
+    offline_page.get_by_role("button", name="Показать сохранённые данные").click()
     offline_page.get_by_text("E2E offline task", exact=True).wait_for(state="visible", timeout=5000)
     assert offline_page.locator("#offline-task-list input[type=checkbox]").is_checked(), (
         "Offline task state must survive closing and reopening the app window"
@@ -652,6 +656,8 @@ def run_mobile(browser, base_url: str) -> None:
     parallel_offline_page = context.new_page()
     parallel_offline_page.add_init_script("Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });")
     parallel_offline_page.goto(base_url + "/static/offline.html", wait_until="domcontentloaded")
+    parallel_offline_page.get_by_role("button", name="Показать сохранённые данные").click()
+    offline_page.get_by_role("button", name="Показать сохранённые данные").click()
     parallel_offline_page.get_by_text("E2E offline task", exact=True).wait_for(state="visible", timeout=5000)
     offline_checkbox = offline_page.locator("#offline-task-list input[type=checkbox]")
 
