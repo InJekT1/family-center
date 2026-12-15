@@ -1,0 +1,243 @@
+#!/usr/bin/env python3
+"""Real-browser smoke tests for Family Center (desktop + mobile Chromium)."""
+from __future__ import annotations
+
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+USERNAME = "browser-check"
+PASSWORD = "BrowserCheck123!"
+
+
+def free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+def wait_for_server(url: str, process: subprocess.Popen, timeout: float = 30) -> None:
+    deadline = time.monotonic() + timeout
+    last_error = None
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError(f"Uvicorn exited early with code {process.returncode}")
+        try:
+            with urllib.request.urlopen(url, timeout=1) as response:
+                if response.status == 200:
+                    return
+        except Exception as exc:  # server is still starting
+            last_error = exc
+        time.sleep(0.25)
+    raise RuntimeError(f"Application did not start: {last_error}")
+
+
+def seed_database(workdir: Path, env: dict[str, str]) -> None:
+    code = """
+from app import database, models
+from app.main import pwd_context
+db = database.SessionLocal()
+family = models.Family(name="Browser Test Family", invite_code="BROWSER1")
+db.add(family)
+db.flush()
+user = models.User(
+    username="browser-check",
+    display_name="Browser Check",
+    hashed_password=pwd_context.hash("BrowserCheck123!"),
+    family_id=family.id,
+    is_admin=True,
+)
+db.add(user)
+db.commit()
+db.close()
+"""
+    subprocess.run([sys.executable, "-c", code], cwd=workdir, env=env, check=True)
+
+
+def login(page, base_url: str) -> None:
+    page.goto(base_url, wait_until="networkidle")
+    assert page.locator('form[action="/login"]').is_visible(), "Login form did not render"
+    page.locator('form[action="/login"] input[name="username"]').fill(USERNAME)
+    page.locator('form[action="/login"] input[name="password"]').fill(PASSWORD)
+    page.locator('form[action="/login"] button[type="submit"]').click()
+    page.locator("#today.section").wait_for(state="visible", timeout=10000)
+    assert page.locator("#nav-today").get_attribute("aria-current") == "page"
+
+
+def assert_active_section(page, section_id: str) -> None:
+    page.locator(f"#{section_id}.section.active").wait_for(state="visible", timeout=5000)
+    assert page.locator(".section.active").count() == 1, (
+        f"Expected exactly one active section after navigating to {section_id}"
+    )
+
+
+def open_more_section(page, button_text: str, section_id: str) -> None:
+    page.locator("#nav-more").click()
+    dialog = page.locator("#sheet-more-menu")
+    dialog.wait_for(state="visible")
+    assert dialog.get_attribute("aria-hidden") == "false"
+    assert page.locator("#nav-more").get_attribute("aria-expanded") == "true"
+    dialog.get_by_role("button", name=button_text).click()
+    assert_active_section(page, section_id)
+    assert page.locator("#nav-more").get_attribute("aria-expanded") == "false"
+
+
+def run_desktop(browser, base_url: str) -> None:
+    context = browser.new_context(viewport={"width": 1440, "height": 1000})
+    page = context.new_page()
+    page_errors: list[str] = []
+    page.on("pageerror", lambda error: page_errors.append(str(error)))
+
+    login(page, base_url)
+    for button_id, section in (
+        ("nav-today", "today"),
+        ("nav-shopping", "shopping"),
+        ("nav-tasks", "tasks"),
+        ("nav-chat", "chat"),
+    ):
+        page.locator(f"#{button_id}").click()
+        assert_active_section(page, section)
+
+    # Dialog semantics, Escape handling, and focus restoration.
+    trigger = page.locator("#nav-more")
+    trigger.click()
+    dialog = page.locator("#sheet-more-menu")
+    dialog.wait_for(state="visible")
+    assert dialog.get_attribute("role") == "dialog"
+    assert dialog.get_attribute("aria-modal") == "true"
+    page.keyboard.press("Escape")
+    page.wait_for_function(
+        "() => document.querySelector('#sheet-more-menu').getAttribute('aria-hidden') === 'true'"
+    )
+    assert trigger.get_attribute("aria-expanded") == "false"
+
+    for label, section in (
+        ("Семейный бюджет", "budget"),
+        ("Аптечка и Врачи", "health"),
+        ("Авто", "auto"),
+        ("Английский", "english"),
+        ("Хранение вещей", "storage"),
+        ("Профиль, Семья и Архивы", "settings"),
+    ):
+        open_more_section(page, label, section)
+
+    # A deep link and browser history must restore the correct section.
+    page.goto(base_url + "/?tab=health", wait_until="networkidle")
+    assert_active_section(page, "health")
+    page.locator("#nav-tasks").click()
+    assert_active_section(page, "tasks")
+    page.go_back()
+    assert_active_section(page, "health")
+
+    # The app shell and PWA resources must be served successfully.
+    assert page.request.get(base_url + "/sw.js").status == 200
+    assert page.request.get(base_url + "/manifest.json").status == 200
+    assert not page_errors, "Browser JavaScript exceptions: " + " | ".join(page_errors)
+    context.close()
+    print("PASS desktop: login, 10 sections, modal accessibility, history, PWA assets")
+
+
+def run_mobile(browser, base_url: str) -> None:
+    context = browser.new_context(
+        viewport={"width": 390, "height": 844},
+        device_scale_factor=3,
+        is_mobile=True,
+        has_touch=True,
+    )
+    page = context.new_page()
+    page_errors: list[str] = []
+    page.on("pageerror", lambda error: page_errors.append(str(error)))
+
+    login(page, base_url)
+    nav = page.locator(".bottom-nav")
+    assert nav.is_visible(), "Bottom navigation is not visible on mobile"
+    nav_box = nav.bounding_box()
+    assert nav_box and nav_box["bottom"] <= 844, f"Bottom navigation is outside viewport: {nav_box}"
+
+    overflow = page.evaluate(
+        "() => ({viewport: document.documentElement.clientWidth, content: document.documentElement.scrollWidth})"
+    )
+    assert overflow["content"] <= overflow["viewport"] + 1, (
+        f"Unexpected horizontal page overflow on mobile: {overflow}"
+    )
+
+    page.locator("#nav-shopping").tap()
+    assert_active_section(page, "shopping")
+    open_more_section(page, "Семейный бюджет", "budget")
+    open_more_section(page, "Профиль, Семья и Архивы", "settings")
+
+    assert not page_errors, "Mobile browser JavaScript exceptions: " + " | ".join(page_errors)
+    context.close()
+    print("PASS mobile: 390x844 viewport, bottom navigation, no horizontal overflow, section switching")
+
+
+def main() -> None:
+    with tempfile.TemporaryDirectory(prefix="family-center-browser-") as temporary:
+        workdir = Path(temporary)
+        (workdir / "static").symlink_to(ROOT / "static", target_is_directory=True)
+        (workdir / "templates").symlink_to(ROOT / "templates", target_is_directory=True)
+        (workdir / "uploads").mkdir()
+        port = free_port()
+        env = os.environ.copy()
+        env.update(
+            {
+                "PYTHONPATH": str(ROOT),
+                "SESSION_SECRET": "browser-e2e-only-session-secret",
+                "VOICE_UPLOAD_DIR": str(workdir / "uploads"),
+                "PYTHONUNBUFFERED": "1",
+            }
+        )
+        seed_database(workdir, env)
+        server = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                "app.main:app",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                str(port),
+                "--log-level",
+                "warning",
+            ],
+            cwd=workdir,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+        base_url = f"http://localhost:{port}"
+        try:
+            wait_for_server(base_url, server)
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch()
+                try:
+                    run_desktop(browser, base_url)
+                    run_mobile(browser, base_url)
+                finally:
+                    browser.close()
+        except Exception:
+            if server.poll() is not None and server.stdout:
+                print(server.stdout.read(), file=sys.stderr)
+            raise
+        finally:
+            server.terminate()
+            try:
+                server.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                server.kill()
+                server.wait(timeout=5)
+
+
+if __name__ == "__main__":
+    main()
