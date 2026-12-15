@@ -1115,8 +1115,10 @@ def run_optional_pin_e2e(browser, base_url: str) -> None:
     }""", timeout=10000)
 
     change = page.locator("#offline-security-change-pin")
-    change.wait_for(state="visible", timeout=5000)
-    assert change.inner_text() == "Изменить PIN"
+    page.wait_for_function(
+        "() => document.getElementById('offline-security-change-pin')?.textContent.trim() === 'Изменить PIN' && !document.getElementById('offline-security-change-pin').hidden",
+        timeout=5000,
+    )
     change.click()
     dialog = page.locator("dialog[open]").first
     dialog.wait_for(state="visible", timeout=5000)
