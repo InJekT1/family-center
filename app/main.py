@@ -5462,7 +5462,9 @@ def set_dated_mealplan(
     row.recipe_id = recipe.id if recipe else None
     row.custom_title = custom_title.strip()
     db.commit()
-    return RedirectResponse(url="/?tab=shopping", status_code=303)
+    return_week = datetime.strptime(plan_date, "%Y-%m-%d").date()
+    return_week -= timedelta(days=return_week.weekday())
+    return RedirectResponse(url=f"/?tab=shopping&meal_week={return_week.strftime('%Y-%m-%d')}#subtab-mealplan", status_code=303)
 
 
 # --- АПТЕЧКА, ЗАПИСЬ К ВРАЧУ, ЧЕКАПЫ И СИСТЕМА ХРАНЕНИЯ ВЕЩЕЙ ---
