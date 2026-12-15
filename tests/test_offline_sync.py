@@ -191,6 +191,47 @@ class OfflineBudgetSyncTests(unittest.TestCase):
             self.assertEqual(db.query(models.ShoppingItem).filter_by(id=item_id).one().weight, "2 кг")
             self.assertEqual(db.query(models.OfflineShoppingOperation).count(), 0)
 
+    def test_offline_shopping_set_bought_is_replay_safe_and_does_not_create_budget_spend(self):
+        with self.SessionLocal() as db:
+            item = models.ShoppingItem(
+                family_id=self.family_a_id, name="Кофе", weight="250 г",
+                last_price=350, price_weight="250 г", actual_price=0,
+            )
+            db.add(item)
+            db.commit()
+            item_id = item.id
+            base_state = self._shopping_base_state(item)
+        payload = self._shopping_operation(
+            "set_bought", item_id=item_id, base_state=base_state, is_bought=True,
+        )
+        first = self.client.post("/api/offline/shopping/operation", json=payload)
+        retry = self.client.post("/api/offline/shopping/operation", json=payload)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(retry.json()["status"], "already_applied")
+        with self.SessionLocal() as db:
+            saved = db.query(models.ShoppingItem).filter_by(id=item_id).one()
+            self.assertTrue(saved.is_bought)
+            self.assertIsNotNone(saved.bought_at)
+            self.assertEqual(saved.last_price, 350)
+            self.assertEqual(saved.price_weight, "250 г")
+            self.assertEqual(db.query(models.Transaction).count(), 0)
+            self.assertEqual(db.query(models.PurchaseReceipt).count(), 0)
+
+    def test_offline_shopping_rejects_identity_mismatch_and_disabled_module(self):
+        payload = self._shopping_operation("add", name="Чай")
+        payload["expected_user_id"] = self.user_b_id
+        mismatch = self.client.post("/api/offline/shopping/operation", json=payload)
+        self.assertEqual(mismatch.status_code, 409)
+        self.assertEqual(mismatch.json()["error"], "identity_mismatch")
+        with self.SessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.show_shopping = False
+            db.commit()
+        denied = self.client.post("/api/offline/shopping/operation", json=self._shopping_operation("add", name="Чай"))
+        self.assertEqual(denied.status_code, 403)
+        with self.SessionLocal() as db:
+            self.assertEqual(db.query(models.ShoppingItem).count(), 0)
+
     def test_offline_shopping_cannot_mutate_foreign_family_or_spend_receipt_fund(self):
         with self.SessionLocal() as db:
             foreign = models.ShoppingItem(family_id=self.family_b_id, name="Чужой товар")
