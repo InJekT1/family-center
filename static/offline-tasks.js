@@ -17,6 +17,9 @@
     let lockDbPromise = null;
     let syncRunning = false;
     let persistenceRequested = false;
+    let retryTimer = null;
+    let retryAttempt = 0;
+    let retryNotBefore = 0;
 
     function requestPersistentStorage() {
         if (persistenceRequested) return;
@@ -520,8 +523,30 @@
         }
         return true;
     }
+    function scheduleSyncRetry() {
+        if (retryTimer !== null) window.clearTimeout(retryTimer);
+        const delay = Math.min(300000, 5000 * (2 ** Math.min(retryAttempt, 6)));
+        retryAttempt += 1;
+        retryNotBefore = Date.now() + delay;
+        retryTimer = window.setTimeout(() => {
+            retryTimer = null;
+            if (navigator.onLine) syncQueue();
+        }, delay);
+        setStatus('Сервер временно недоступен. Повторная попытка через ' + Math.ceil(delay / 1000) + ' сек. Изменения сохранены на устройстве.');
+    }
     async function syncQueue() {
         if (syncRunning || !navigator.onLine) return;
+        if (Date.now() < retryNotBefore) {
+            if (retryTimer === null) {
+                retryTimer = window.setTimeout(() => {
+                    retryTimer = null;
+                    if (navigator.onLine) syncQueue();
+                }, retryNotBefore - Date.now());
+            }
+            return;
+        }
+        if (retryTimer !== null) window.clearTimeout(retryTimer);
+        retryTimer = null;
         syncRunning = true;
         try {
             const acquired = await withSyncLock(async () => {
@@ -600,8 +625,11 @@
                 }
             });
             if (!acquired) return;
+            retryAttempt = 0;
+            retryNotBefore = 0;
         } catch (error) {
             setStatus(error.message || 'Нет связи. Изменения сохранены на устройстве.');
+            scheduleSyncRetry();
         } finally { syncRunning = false; }
     }
     function updateTaskRow(form, desired) {
