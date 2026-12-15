@@ -975,3 +975,12 @@ html.fc-shopping-js #shopping .fc-shopping-view:not(.active){display:none!import
 #shopping .fc-empty-recipes button{justify-self:center;}
 #shopping #recipe-search-inp,#shopping #recipe-category-filter{min-width:0;width:100%;}
 @media(max-width:480px){#shopping .fc-meal-day>summary{padding:11px 10px;}#shopping .fc-meal-day .row{gap:6px;}#shopping .fc-recipe-title{font-size:13px;}}
+
+#shopping .fc-meal-slot{display:grid;grid-template-columns:88px minmax(0,1fr) auto;align-items:center;gap:7px;width:100%;min-height:43px;padding:7px 3px;border:0;border-bottom:1px dashed var(--border);border-radius:0;background:transparent;text-align:left;color:var(--text);}
+#shopping .fc-meal-slot:last-child{border-bottom:0;}
+#shopping .fc-meal-slot-type{font-size:11px;color:var(--muted);font-weight:600;}
+#shopping .fc-meal-slot-value{font-size:12px;font-weight:650;overflow-wrap:anywhere;}
+#shopping .fc-meal-slot-value.is-empty{color:var(--primary);font-weight:600;}
+#shopping .fc-meal-slot-edit{font-size:10px;color:var(--muted);}
+#shopping .fc-meal-slot:focus-visible{outline:2px solid var(--primary);outline-offset:-2px;}
+@media(max-width:480px){#shopping .fc-meal-slot{grid-template-columns:78px minmax(0,1fr) auto;gap:5px;}}
