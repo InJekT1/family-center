@@ -277,7 +277,7 @@ async def enforce_module_permissions(request: Request, call_next):
     path = request.url.path
     module_rules = [
         (("/transaction", "/category", "/mandatory", "/piggy", "/budget"), "show_budget"),
-        (("/shopping",), "show_shopping"),
+        (("/shopping", "/store"), "show_shopping"),
         (("/recipe", "/mealplan"), "show_recipes"),
         (("/car",), "show_auto"),
         (("/english",), "show_english"),
