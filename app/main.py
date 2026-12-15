@@ -3257,6 +3257,9 @@ async def apply_offline_task_state(request: Request, db: Session = Depends(datab
         return JSONResponse({"error": "invalid_action_id"}, status_code=400, headers=headers)
     if isinstance(task_id, bool) or not isinstance(task_id, int) or task_id <= 0 or not isinstance(desired, bool):
         return JSONResponse({"error": "invalid_payload"}, status_code=400, headers=headers)
+    base_is_done = payload.get("base_is_done")
+    if base_is_done is not None and not isinstance(base_is_done, bool):
+        return JSONResponse({"error": "invalid_payload"}, status_code=400, headers=headers)
     expected_user_id = payload.get("expected_user_id")
     expected_family_id = payload.get("expected_family_id")
     if (isinstance(expected_user_id, bool) or not isinstance(expected_user_id, int)
@@ -3275,6 +3278,14 @@ async def apply_offline_task_state(request: Request, db: Session = Depends(datab
     ).first()
     if not item or not can_access_task_item(item, user, db):
         return JSONResponse({"error": "task_not_found_or_forbidden"}, status_code=404, headers=headers)
+    # New clients send the state they edited. If another family member changed it
+    # meanwhile, do not silently overwrite their work; the client marks this item
+    # as a conflict for explicit user review. Legacy queued actions remain supported.
+    if base_is_done is not None and bool(item.is_done) != base_is_done and bool(item.is_done) != desired:
+        return JSONResponse({
+            "error": "task_state_conflict",
+            "current_is_done": bool(item.is_done),
+        }, status_code=409, headers=headers)
     now_dt = realtime.now_msk()
     item.is_done = desired
     item.completed_at = now_dt if desired else None
