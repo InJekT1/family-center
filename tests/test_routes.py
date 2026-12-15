@@ -8202,7 +8202,8 @@ class RouteAuthorizationTests(unittest.TestCase):
                 if "овсяное" in " ".join((item.name or "").split()).casefold()
             ]
             self.assertEqual(len(normalized_catalog), 2)
-            self.assertEqual(len(set(normalized_catalog)), 2)
+            # Same normalized name is allowed once per family, never globally merged.
+            self.assertEqual(len(set(normalized_catalog)), 1)
 
 
     def test_purchase_saves_last_price_and_restore_keeps_price_history(self):
