@@ -950,3 +950,28 @@ html.fc-shopping-js #shopping .fc-shopping-view:not(.active){display:none!import
 #shopping .fc-shopping-list .shop-check-row>div[onclick] div:last-child{font-size:10px!important;}
 #shopping .fc-shopping-list .shop-check-row button{min-height:30px;height:30px;}
 @media(max-width:480px){#shopping .fc-shopping-workspace{padding:10px!important;}#shopping .fc-shopping-list details{padding:6px 8px!important;}#shopping .fc-shopping-list .shop-check-row{gap:5px;}#shopping .fc-shopping-list .shop-check-row button{padding-inline:6px!important;}}
+
+
+/* Compact weekly meal planner and recipe library */
+#shopping .fc-mealplan-content{display:block!important;}
+#shopping .fc-meal-calendar{margin:10px 0 12px;border:1px solid var(--border);border-radius:14px;background:var(--bg);overflow:hidden;}
+#shopping .fc-meal-calendar>summary{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 12px;font-size:13px;font-weight:700;cursor:pointer;list-style:none;}
+#shopping .fc-meal-calendar>summary::-webkit-details-marker,#shopping .fc-meal-day>summary::-webkit-details-marker{display:none;}
+#shopping .fc-meal-calendar>summary span{font-size:11px;font-weight:500;color:var(--muted);}
+#shopping .fc-meal-calendar-body{padding:0 10px 10px;}
+#shopping .fc-meal-day{margin:7px 0;border:1px solid var(--border);border-radius:13px;background:var(--card);overflow:hidden;}
+#shopping .fc-meal-day>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px;font-size:13px;font-weight:750;cursor:pointer;list-style:none;}
+#shopping .fc-meal-day[open]>summary{border-bottom:1px solid var(--border);color:var(--primary);}
+#shopping .fc-meal-day>summary span:last-child{font-size:11px;font-weight:600;color:var(--muted);}
+#shopping .fc-meal-day .row{min-height:42px;padding:7px 4px!important;border-bottom:1px dashed var(--border);font-size:12px!important;}
+#shopping .fc-meal-day .row:last-child{border-bottom:0;}
+#shopping .fc-recipe-title{display:block;width:100%;min-height:36px;padding:2px 0;border:0;background:transparent;text-align:left;color:var(--primary);font-size:14px;font-weight:750;}
+#shopping .fc-recipe-ingredients{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:0 0 7px;color:var(--muted);font-size:11px;line-height:1.45;overflow-wrap:anywhere;}
+#shopping .recipe-item-row{padding:8px 0!important;}
+#shopping .recipe-cat-box{padding:8px 10px!important;}
+#shopping .recipe-cat-box>summary{font-size:13px!important;}
+#shopping .fc-empty-recipes{display:grid;gap:7px;padding:16px 8px;text-align:center;color:var(--muted);font-size:12px;}
+#shopping .fc-empty-recipes b{color:var(--text);font-size:14px;}
+#shopping .fc-empty-recipes button{justify-self:center;}
+#shopping #recipe-search-inp,#shopping #recipe-category-filter{min-width:0;width:100%;}
+@media(max-width:480px){#shopping .fc-meal-day>summary{padding:11px 10px;}#shopping .fc-meal-day .row{gap:6px;}#shopping .fc-recipe-title{font-size:13px;}}
