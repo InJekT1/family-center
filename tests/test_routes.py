@@ -6415,6 +6415,67 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 403)
 
 
+    def test_visible_personal_piggy_bank_cannot_be_managed_or_funded_by_another_member(self):
+        with self.TestSessionLocal() as db:
+            bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_b_id,
+                name="User B private goal", current_amount=0,
+                target_amount=500, is_shared=False,
+                allowed_users=str(self.user_a_id),
+            )
+            income = models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                author_name="User A", type="income", category="Personal income",
+                amount=100, is_personal=True, is_archived=False,
+                period_label="current",
+            )
+            db.add_all([bank, income])
+            db.commit()
+            bank_id = bank.id
+
+        # User A can see this explicitly shared-with-them personal bank, but
+        # must not edit/delete it or route A's personal money into B's bank.
+        edit = self.client.post(
+            f"/piggy/edit/{bank_id}",
+            data={"name": "Hijacked goal", "target_amount": "900", "months_to_goal": "2"},
+            follow_redirects=False,
+        )
+        self.assertEqual(edit.status_code, 303)
+        delete = self.client.post(f"/piggy/delete/{bank_id}", follow_redirects=False)
+        self.assertEqual(delete.status_code, 303)
+        distribute = self.client.post(
+            "/piggy/distribute_custom",
+            data={
+                "b_mode": "personal",
+                f"amt_{bank_id}": "75",
+                "operation_key": "personal-bank-cross-owner-allocation",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(distribute.status_code, 303)
+        self.assertIn("bank_scope_mismatch", distribute.headers.get("location", ""))
+
+        with self.TestSessionLocal() as db:
+            saved = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            self.assertEqual(saved.owner_id, self.user_b_id)
+            self.assertEqual(saved.name, "User B private goal")
+            self.assertEqual(saved.target_amount, 500)
+            self.assertEqual(saved.current_amount, 0)
+            self.assertEqual(
+                db.query(models.PiggyBankOperation).filter_by(bank_id=bank_id).count(),
+                0,
+            )
+            saved_income = db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id, user_id=self.user_a_id, is_personal=True,
+            ).one()
+            self.assertEqual(saved_income.amount, 100)
+            self.assertEqual(
+                db.query(models.Transaction).filter_by(
+                    family_id=self.family_a_id, category="Накопления",
+                ).count(),
+                0,
+            )
+
     def test_budget_analytics_uses_only_visible_family_savings_and_transactions(self):
         with self.TestSessionLocal() as db:
             shared = models.PiggyBank(
