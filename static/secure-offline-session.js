@@ -355,7 +355,12 @@
 
     async function initialize(identity) {
         const normalized = normalizeIdentity(identity);
-        if (sameIdentity(activeIdentity, normalized) && activeStore?.isUnlocked()) return true;
+        if (sameIdentity(activeIdentity, normalized)) {
+            // Several entry points may initialize the same profile at once.
+            // Reuse the active store and the single in-flight PIN prompt.
+            if (activeStore?.isUnlocked()) return true;
+            return promptUnlock();
+        }
         if (activeStore) lock('account-switch');
         sessionGeneration += 1;
         activeIdentity = normalized;
