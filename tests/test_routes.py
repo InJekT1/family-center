@@ -8122,6 +8122,44 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn("Операции покупок", response.text)
 
 
+
+    def test_shopping_catalog_deduplicates_names_within_family_and_keeps_family_scope(self):
+        for name in ("Овсяное молоко", "  овсяное   молоко  "):
+            response = self.client.post(
+                "/shopping/add",
+                data={"name": name, "store_name": "Любой"},
+                follow_redirects=False,
+            )
+            self.assertEqual(response.status_code, 303)
+
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.ShoppingItem).filter(
+                    models.ShoppingItem.family_id == self.family_a_id,
+                    models.ShoppingItem.name.ilike("%овсяное%"),
+                ).count(),
+                2,
+            )
+            self.assertEqual(
+                db.query(models.ProductCatalog).filter(
+                    models.ProductCatalog.family_id == self.family_a_id,
+                    models.ProductCatalog.name.ilike("%овсяное%"),
+                ).count(),
+                1,
+            )
+            db.add(models.ProductCatalog(
+                family_id=self.family_b_id,
+                name="Овсяное молоко",
+            ))
+            db.commit()
+            self.assertEqual(
+                db.query(models.ProductCatalog).filter(
+                    models.ProductCatalog.name.ilike("%овсяное%"),
+                ).count(),
+                2,
+            )
+
+
     def test_purchase_saves_last_price_and_restore_keeps_price_history(self):
         with self.TestSessionLocal() as db:
             item = models.ShoppingItem(
