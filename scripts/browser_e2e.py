@@ -503,7 +503,8 @@ def run_mobile(browser, base_url: str) -> None:
                 key: '1:1', user_id: 1, family_id: 1,
                 generated_at: new Date().toISOString(),
                 calendar_reminders: [],
-                tasks: [{ id: 7001, title: 'E2E offline task', is_done: false, time_slot: '08:30', due_date: '' }],
+                tasks: [{ id: 7001, title: 'E2E offline task', is_done: false, time_slot: '08:30', due_date: '',
+                          updated_at: '2026-12-15T12:00:00' }],
                 budget: {
                     budget_mode: 'shared',
                     period_label: '10.12.2026 – 09.01.2027',
@@ -671,7 +672,8 @@ def run_mobile(browser, base_url: str) -> None:
             "user_id": 1, "family_id": 1, "generated_at": "2026-12-15T12:00:00",
             "calendar_reminders": [],
             "tasks": [{"id": 7001, "title": "E2E offline task", "is_done": True,
-                       "time_slot": "08:30", "due_date": ""}]
+                       "time_slot": "08:30", "due_date": "",
+                       "updated_at": "2026-12-15T12:00:00"}]
         })
 
     def serve_offline_budget(route):
@@ -695,6 +697,7 @@ def run_mobile(browser, base_url: str) -> None:
         assert payload["task_item_id"] == 7001
         assert payload["expected_user_id"] == 1 and payload["expected_family_id"] == 1
         assert isinstance(payload.get("base_is_done"), bool), "Task sync must include the state it was based on"
+        assert payload.get("base_updated_at") == "2026-12-15T12:00:00", "Task sync must include its base revision"
         if reject_identity_sync["enabled"]:
             route.fulfill(status=409, json={"error": "identity_mismatch"})
             return
