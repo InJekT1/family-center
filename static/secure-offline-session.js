@@ -192,6 +192,14 @@
         }
     }
 
+    function announceProfile() {
+        const message = { type: 'profile', identity: { ...activeIdentity }, at: Date.now() };
+        if (channel) {
+            try { channel.postMessage(message); } catch (_) {}
+        }
+        try { localStorage.setItem('fc_local_security_profile', JSON.stringify(message.identity)); } catch (_) {}
+    }
+
     function lock(reason = 'manual', broadcast = true) {
         clearIdleTimer();
         if (activeStore) activeStore.lock();
@@ -219,7 +227,12 @@
         if ('BroadcastChannel' in window) {
             channel = new BroadcastChannel(CHANNEL_NAME);
             channel.addEventListener('message', event => {
-                if (event.data?.type === 'lock') lock('remote', false);
+                if (event.data?.type === 'lock') {
+                    lock('remote', false);
+                } else if (event.data?.type === 'profile' && activeIdentity &&
+                    !sameIdentity(activeIdentity, event.data.identity)) {
+                    lock('account-switch', false);
+                }
             });
         }
         const activity = () => {
@@ -239,6 +252,12 @@
         });
         window.addEventListener('storage', event => {
             if (event.key === 'fc_local_security_lock') lock('remote', false);
+            if (event.key === 'fc_local_security_profile' && activeIdentity) {
+                try {
+                    const announced = JSON.parse(event.newValue || 'null');
+                    if (announced && !sameIdentity(activeIdentity, announced)) lock('account-switch', false);
+                } catch (_) { lock('account-switch', false); }
+            }
         });
     }
 
@@ -251,9 +270,9 @@
             identity: normalized
         });
         bindLifecycle();
-        // A newly initialized tab may represent a changed shared browser session.
-        // Lock all existing tabs before this profile can expose any local data.
-        announce('lock');
+        // Announce the selected profile, not the key. Other tabs lock only if
+        // the browser session has switched to a different account.
+        announceProfile();
         return promptUnlock();
     }
 
