@@ -1250,6 +1250,8 @@ class InterfaceAssetTests(unittest.TestCase):
         modal = (root / "templates" / "modals.html").read_text(encoding="utf-8")
         script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
         main_source = (root / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn('id="mealplan-move-controls"', modal)
+        self.assertIn("moveControls.hidden = !currentTitle", script)
         self.assertIn('id="mealplan-move-date-form"', modal)
         self.assertIn('action="/mealplan/move_to_date"', modal)
         self.assertIn('<summary style="cursor:pointer;font-size:12px;color:var(--muted);">Перенести на конкретную дату</summary>', modal)
