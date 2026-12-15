@@ -454,6 +454,12 @@ def run_mobile(browser, base_url: str) -> None:
         item["user_id"] == 1 and item["family_id"] == 1 for item in persisted_queue
     ), f"Offline queue must survive an app restart without leaking another account: {persisted_queue!r}"
 
+    # Reopen a second app window after the restart to exercise the shared-origin queue lock.
+    parallel_offline_page = context.new_page()
+    parallel_offline_page.add_init_script("Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });")
+    parallel_offline_page.goto(base_url + "/static/offline.html", wait_until="domcontentloaded")
+    parallel_offline_page.get_by_text("E2E offline task", exact=True).wait_for(state="visible", timeout=5000)
+
     sync_calls = {"tasks": 0, "task_state": 0, "budget": 0, "budget_transaction": 0}
     reject_identity_sync = {"enabled": False}
     task_sync_order = []
