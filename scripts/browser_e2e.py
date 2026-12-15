@@ -22,25 +22,33 @@ LOCAL_PIN = "BrowserTestVault!2026"
 
 
 def unlock_local_vault(page) -> None:
-    """Complete first-time PIN setup or unlock when the session needs it."""
+    """Proactively unlock the local vault, including after a visibility-triggered lock."""
+    page.evaluate("""() => {
+        const session = window.FamilyCenterSecureSession;
+        if (!session?.ensureUnlocked) return;
+        window.__fcUnlockPromise = session.ensureUnlocked().catch(error => {
+            window.__fcUnlockError = error?.message || String(error);
+        });
+    }""")
     page.wait_for_function(
-        "() => !!document.querySelector('dialog[open]') || window.FamilyCenterSecureSession?.isUnlocked() === true",
+        "() => !!document.querySelector('dialog[open]') || window.FamilyCenterSecureSession?.isUnlocked() === true || !!window.__fcUnlockError",
         timeout=15000,
     )
     dialogs = page.locator("dialog[open]")
     assert dialogs.count() <= 1, "Multiple local-vault PIN dialogs were opened for one session"
-    if dialogs.count() == 0:
-        return
-    dialog = dialogs.first
-    if not dialog.is_visible():
-        return
-    inputs = dialog.locator("input")
-    inputs.nth(0).fill(LOCAL_PIN)
-    if inputs.count() > 1:
-        inputs.nth(1).fill(LOCAL_PIN)
-    dialog.locator('button[type="submit"]').click()
-    dialog.wait_for(state="hidden", timeout=15000)
-    page.wait_for_function("() => window.FamilyCenterSecureSession?.isUnlocked() === true", timeout=15000)
+    if dialogs.count():
+        dialog = dialogs.first
+        if dialog.is_visible():
+            inputs = dialog.locator("input")
+            inputs.nth(0).fill(LOCAL_PIN)
+            if inputs.count() > 1:
+                inputs.nth(1).fill(LOCAL_PIN)
+            dialog.locator('button[type="submit"]').click()
+            dialog.wait_for(state="hidden", timeout=15000)
+    page.wait_for_function(
+        "() => window.FamilyCenterSecureSession?.isUnlocked() === true",
+        timeout=15000,
+    )
 
 
 
