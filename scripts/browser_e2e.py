@@ -1109,6 +1109,70 @@ def run_optional_pin_e2e(browser, base_url: str) -> None:
     print("PASS optional PIN: skip setup, enable, disable, and device auto-unlock")
 
 
+def run_legacy_pin_e2e(browser, base_url: str) -> None:
+    """Preserve old alphanumeric credentials and let users migrate them to a numeric PIN."""
+    global LOCAL_PIN
+    context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    page = context.new_page()
+    page_errors: list[str] = []
+    page.on("pageerror", lambda error: page_errors.append(str(error)))
+    page.goto(base_url, wait_until="domcontentloaded")
+    page.locator('form[action="/login"] input[name="username"]').fill(USERNAME)
+    page.locator('form[action="/login"] input[name="password"]').fill(PASSWORD)
+    page.locator('form[action="/login"] button[type="submit"]').click()
+    page.locator("#today.section").wait_for(state="visible", timeout=10000)
+    page.evaluate("""async () => {
+        const store = window.FamilyCenterSecureOffline.createSecureOfflineStore({
+            identity: {user_id: 1, family_id: 1}
+        });
+        await store.createProfile("LegacyVault!2026", {iterations: 100000});
+        store.lock();
+    }""")
+    page.evaluate("""() => {
+        window.__legacyInit = window.FamilyCenterSecureSession.initialize({
+            user_id: 1, family_id: 1
+        });
+    }""")
+    dialog = page.locator("dialog[open]").first
+    dialog.wait_for(state="visible", timeout=5000)
+    dialog.get_by_role("button", name="Старый пароль", exact=True).click()
+    dialog.locator('input[aria-label="Старый пароль"]').fill("LegacyVault!2026")
+    dialog.locator('button[type="submit"]').click()
+    page.wait_for_function(
+        "() => window.FamilyCenterSecureSession?.isUnlocked() === true",
+        timeout=10000,
+    )
+
+    open_more_section(page, "Настройки", "settings")
+    page.locator("#offline-security-manage").click()
+    page.locator("#offline-security-change-pin").click()
+    old_dialog = page.locator("dialog[open]").first
+    old_dialog.wait_for(state="visible", timeout=5000)
+    old_dialog.get_by_role("button", name="Старый пароль", exact=True).click()
+    old_dialog.locator('input[aria-label="Старый пароль"]').fill("LegacyVault!2026")
+    old_dialog.locator('button[type="submit"]').click()
+
+    new_dialog = page.locator("dialog[open]").first
+    new_dialog.wait_for(state="visible", timeout=5000)
+    new_pin = "123456"
+    enter_pin_on_keypad(new_dialog, new_pin)
+    enter_pin_on_keypad(new_dialog, new_pin, confirmation=True)
+    new_dialog.locator('button[type="submit"]').click()
+    page.wait_for_function(
+        "() => document.getElementById('offline-security-settings-status')?.textContent.includes('PIN включён')",
+        timeout=10000,
+    )
+    LOCAL_PIN = new_pin
+    page.evaluate("() => window.FamilyCenterSecureSession.lock('legacy-pin-migrated')")
+    unlock_local_vault(page)
+    assert page.evaluate("() => window.FamilyCenterSecureSession.isUnlocked()"), (
+        "Migrated numeric PIN did not unlock the legacy vault"
+    )
+    assert not page_errors, "Legacy PIN compatibility errors: " + " | ".join(page_errors)
+    context.close()
+    print("PASS legacy PIN: old alphanumeric credential unlock and numeric migration")
+
+
 def run_mealplan_e2e(browser, base_url: str) -> None:
     """Exercise weekly meal editing and moving a meal to a specific date in Chromium."""
     context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
@@ -1371,6 +1435,7 @@ def main() -> None:
                     # Run the PIN-specific scenario first so unrelated offline-queue
                     # regressions cannot prevent its browser coverage from executing.
                     run_optional_pin_e2e(browser, base_url)
+                    run_legacy_pin_e2e(browser, base_url)
                     run_desktop(browser, base_url)
                     run_mobile(browser, base_url)
                     run_mealplan_e2e(browser, base_url)
