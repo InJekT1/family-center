@@ -28,6 +28,21 @@ class InterfaceAssetTests(unittest.TestCase):
             dialogue_handler.index("if(resultShown)"),
         )
 
+    def test_english_dialogues_include_interactive_turn_taking_and_saved_roleplay_results(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_dialogues.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        self.assertIn("function roleplayChoices(dialogueIndex,turnIndex)", script)
+        self.assertIn("function renderRoleplay()", script)
+        self.assertIn("function answerRoleplay(choice,button)", script)
+        self.assertIn("function finishRoleplay()", script)
+        self.assertIn("roleplayBest:best", script)
+        self.assertIn("dialogue-roleplay-options", template)
+        self.assertIn("dialogue-roleplay-record", template)
+        self.assertIn("Ответь собеседнику", template)
+        self.assertIn("recognition.onresult=event=>{\\n        if(speechRecognition!==recognition)return;", script)
+        self.assertIn("current.onresult=null;current.onerror=null;current.onend=null", script)
+
     def test_english_listening_includes_dialogue_comprehension_for_a0_and_a1(self):
         root = Path(__file__).resolve().parents[1]
         listening = (root / "static" / "english_listening.js").read_text(encoding="utf-8")
