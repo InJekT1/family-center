@@ -2399,6 +2399,28 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertNotIn(f'action="/health/treatment/dose/{treatment_id}"', patient_page.text)
 
 
+    def test_health_patient_does_not_see_creator_only_visit_completion_action(self):
+        past_visit = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M")
+        with self.TestSessionLocal() as db:
+            visit = models.DoctorAppointment(
+                family_id=self.family_a_id, created_by_user_id=self.user_a_id,
+                patient_user_id=self.user_b_id, patient_name="User B",
+                specialty="Patient visit", visit_at=past_visit, is_completed=False,
+            )
+            db.add(visit)
+            db.commit()
+            visit_id = visit.id
+
+        creator_page = self.client.get("/?tab=health")
+        self.assertIn(f"openCompleteVisitModal({visit_id}", creator_page.text)
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        patient_page = self.client.get("/?tab=health")
+        self.assertIn("Patient visit", patient_page.text)
+        self.assertNotIn(f"openCompleteVisitModal({visit_id}", patient_page.text)
+        self.assertIn("Ожидает отметки автора записи", patient_page.text)
+
+
     def test_medicine_to_shopping_requires_shopping_module_access(self):
         with self.TestSessionLocal() as db:
             medicine = models.MedicineCabinetItem(
