@@ -57,8 +57,16 @@
     $('english-units-actions').appendChild(b);
   }
   function startQuiz(){
-    phase='quiz';const group=groupWords(active);
-    quiz=sessionWords().slice().sort(()=>Math.random()-.5).slice(0,Math.min(5,sessionWords().length));
+    phase='quiz';
+    const currentChunk=sessionWords();
+    quiz=currentChunk.slice();
+    // Keep every vocabulary checkpoint meaningful: a short final chunk is
+    // tested together with words from the immediately preceding chunk.
+    if(quiz.length<5&&chunkStart>0){
+      const reviewCount=Math.min(5-quiz.length,chunkStart);
+      quiz=groupWords(active).slice(chunkStart-reviewCount,chunkStart).concat(quiz);
+    }
+    quiz=quiz.sort(()=>Math.random()-.5).slice(0,5);
     quizIndex=0;score=0;question();
   }
   function question(){
