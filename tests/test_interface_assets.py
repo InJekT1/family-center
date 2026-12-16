@@ -76,6 +76,12 @@ class InterfaceAssetTests(unittest.TestCase):
             for line in words_section.splitlines() if line.strip().startswith("[")
         ]
         self.assertTrue(all(len(row) == 4 and all(field.strip() for field in row) for row in parsed_words))
+        self.assertEqual(
+            {row[3] for row in parsed_words},
+            {"Базовые слова", "Семья", "Дом", "Работа", "Покупки", "Еда",
+             "Числа", "Даты и время", "Каждый день", "Места и транспорт",
+             "Описание и общение"},
+        )
         self.assertIn("250 слов", read("english_path.js"))
         template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
         self.assertIn("250 слов", template)
@@ -85,6 +91,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertEqual(units.count("categories=['"), 1)
         self.assertEqual(units.count("'Базовые слова'"), 1)
         self.assertEqual(grammar.count("{title:'"), 12)
+        self.assertEqual(grammar.count("questions:["), 12)
         self.assertEqual(exams.count("['Грамматика'"), 12)
         self.assertIn("Is she at home?", exams)
         self.assertEqual(dialogues.count("{title:'"), 10)
