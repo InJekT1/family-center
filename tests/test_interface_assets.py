@@ -290,8 +290,10 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('id="mm-source-day"', modal)
         self.assertIn('name="target_day"', modal)
         self.assertIn('name="target_meal"', modal)
-        self.assertIn("mm-source-day').value = dayIdx", script)
-        self.assertIn("mm-target-day').value = String((Number(dayIdx) + 1) % 7)", script)
+        self.assertIn("['mm-source-day', 'mm-source-meal']", script)
+        self.assertIn("['md-source-day', 'md-source-meal']", script)
+        self.assertIn("targetDayInput.value = String((Number(dayIdx) + 1) % 7)", script)
+        self.assertIn("targetMealInput.value = mealType", script)
 
     def test_mealplan_cart_has_live_selection_summary_and_missing_only_controls(self):
         from pathlib import Path
