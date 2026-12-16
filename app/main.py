@@ -4693,6 +4693,7 @@ ENGLISH_COURSE_PROGRESS_KEYS = {
     "familyCenterEnglishCertificateName_v1",
     "familyCenterEnglishListeningA0_v1",
     "familyCenterEnglishListeningA1_v1",
+    "familyCenterEnglishGames_v1",
 }
 
 
