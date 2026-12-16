@@ -8,7 +8,7 @@
 
 Проверенные компоненты:
 - `static/offline-tasks.js`: IndexedDB `family-center-offline-v1`, object stores `snapshots` и `queue`; снимки задач/напоминаний и бюджета, очередь задач и финансовых операций.
-- `static/offline.html`: офлайн-страница показывает локальные сведения после простого нажатия кнопки; это не является аутентификацией.
+- `static/offline.html`: первая кнопка раскрывает только оболочку; приватные данные остаются скрытыми до прохождения отдельной проверки защищённого хранилища (PIN, если он включён). Само нажатие кнопки не является аутентификацией.
 - `static/sw.js`: кэширует статические ресурсы и офлайн-страницу; API-ответы не кэшируются. Это правило обязательно сохранить.
 - `templates/index.html`: серверный интерфейс аккаунта.
 - `app/main.py` / `app/models.py`: серверная авторизация и семейные аккаунты.
@@ -124,7 +124,7 @@ PWA не может гарантированно обеспечить одина
 - `static/local-security.js`: WebCrypto AES-256-GCM, случайный IV на каждую запись, PBKDF2-HMAC-SHA-256 (по умолчанию 600 000 итераций), обёртывание случайного DEK, AAD с привязкой к профилю/store/primary key, non-extractable CryptoKey.
 - `static/secure-offline-store.js`: отдельная IndexedDB `family-center-offline-secure-v1`; encrypted CRUD для `snapshots` и `queue`; атомарные batch put/delete; удаление профиля; миграция выбранного legacy-профиля.
 - `static/secure-offline-bridge.js`: совместимый с прежним callback API мост. Все чтения проходят через расшифрование после unlock; изменения накапливаются в памяти, шифруются и записываются batch-транзакцией. Смешанные put/delete в одном callback отклоняются.
-- `static/secure-offline-session.js`: PIN setup/unlock и смена PIN из разблокированного офлайн-экрана, блокировка после 5 минут бездействия, блокировка при `visibilitychange` hidden и `pagehide`, очистка DOM с задачами, бюджетными значениями и введёнными полями офлайн-формы при блокировке, координация блокировки через BroadcastChannel и storage-event fallback. PIN и CryptoKey между вкладками не передаются.
+- `static/secure-offline-session.js`: PIN setup/unlock и смена PIN из разблокированного офлайн-экрана, блокировка после 60 минут бездействия, блокировка при `visibilitychange` hidden и `pagehide`, очистка DOM с задачами, бюджетными значениями и введёнными полями офлайн-формы при блокировке, координация блокировки через BroadcastChannel и storage-event fallback. PIN и CryptoKey между вкладками не передаются.
 - Тот же session manager объединяет одновременные initialize/ensureUnlocked запросы одного профиля в один initialization promise и один PIN-диалог. Generation token отменяет устаревшие unlock/PIN-rotation операции при блокировке или смене аккаунта; активный диалог закрывается, а результат асинхронной операции проверяет исходную идентичность.
 - `static/offline-tasks.js`: операции snapshots и queue переведены с прямого доступа к legacy DB на encrypted bridge. Прямой IndexedDB доступ здесь оставлен только для отдельной lease-базы синхронизации, не содержащей приватные payload. Разблокировка и повтор синхронизации запрещены в background/hidden вкладке; после PIN-диалога повторно проверяется исходная идентичность страницы.
 - `templates/index.html`, `static/offline.html`, `static/sw.js`: загружены и включены в offline shell новые security modules. Service Worker по-прежнему не кэширует API или приватные страницы.
