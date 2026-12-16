@@ -1188,14 +1188,14 @@ def run_optional_pin_e2e(browser, base_url: str) -> None:
 def run_english_legacy_recovery_e2e(browser, base_url: str) -> None:
     """Verify legacy English progress is offered only when present and imports by consent."""
     context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
-    context.add_init_script("""() => {
+    context.add_init_script("""(() => {
         const key = 'familyCenterEnglishA0_v1';
         if (localStorage.getItem(key) === null) {
             Storage.prototype.setItem.call(localStorage, key, JSON.stringify({
                 legacyRecoveryE2E: 'owned-by-current-test-account'
             }));
         }
-    }""")
+    })();""")
     page = context.new_page()
     page_errors: list[str] = []
     page.on("pageerror", lambda error: page_errors.append(str(error)))
@@ -1203,6 +1203,7 @@ def run_english_legacy_recovery_e2e(browser, base_url: str) -> None:
     open_more_section(page, "Английский", "english")
     panel = page.locator("#english-legacy-recovery")
     panel.wait_for(state="visible", timeout=10000)
+    panel.locator("summary").click()
     assert panel.locator("summary").inner_text() == "Восстановить старый прогресс на этом устройстве"
     assert panel.locator("button").filter(has_text="Импортировать в этот аккаунт").count() == 1
     panel.locator("button").filter(has_text="Проверить старые данные").click()
