@@ -121,6 +121,25 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("split(/\\s+/)", script)
         self.assertIn("family-english-progress", script)
 
+    def test_english_vocabulary_has_adaptive_spaced_review_and_due_queue(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_units.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("familyCenterEnglishWordReview_v1", script)
+        self.assertIn("reviewIntervals=[1,3,7,14]", script)
+        self.assertIn("item.dueAt=Date.now()+reviewIntervals[step]*86400000", script)
+        self.assertIn("item.dueAt=Date.now()+10*60*1000", script)
+        self.assertIn("function startWordReview()", script)
+        self.assertIn("english-units-review-start", template)
+        self.assertIn("К повторению сейчас:", script)
+        self.assertIn("const wordDue=", daily)
+        self.assertIn("title:grammarDue?'Повторение грамматики':wordDue?'Повторение слов'", daily)
+        self.assertIn("target:grammarDue?'english-grammar-a1':wordDue?'english-units-review-start'", daily)
+        self.assertIn("english_units.js?v=7", index)
+        self.assertIn("english_daily.js?v=7", index)
+
     def test_english_grammar_a1_covers_present_past_and_future_tenses(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_grammar.js").read_text(encoding="utf-8")
