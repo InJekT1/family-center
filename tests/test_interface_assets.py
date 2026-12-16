@@ -2073,3 +2073,28 @@ class EnglishA2VocabularySpacedRepetitionTests(unittest.TestCase):
         self.assertIn("48-a2WordItems.length", daily)
         self.assertIn("english-a2-words-review-start", daily)
         self.assertIn("Повторение слов A2", daily)
+
+
+class EnglishA2GrammarWorkshopTests(unittest.TestCase):
+    def test_a2_grammar_workshop_has_thirty_questions_across_core_topics(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        start = script.index("const grammarWorkshop=[")
+        end = script.index("\n];", start)
+        bank = script[start:end]
+        self.assertEqual(bank.count("],\n["), 29)
+        for topic in ("more useful", "How ___ people", "mustn’t", "enjoys ___", "Have you ever", "since 2021", "If it", "enough", "who", "are checked", "used to"):
+            self.assertIn(topic, bank)
+        self.assertIn('id="english-a2-grammar-workshop"', template)
+
+    def test_a2_grammar_workshop_is_optional_and_records_mistakes(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        self.assertIn("function startGrammarWorkshop()", script)
+        self.assertIn("mode='grammar-workshop'", script)
+        self.assertIn("if(mode==='review'||mode==='grammar-workshop')", script)
+        self.assertIn("Практика завершена. Ошибки сохранены", script)
+        self.assertIn("mode==='review'&&ok", script)
+        self.assertIn("total:23", script)
+        self.assertIn("done()!==23", script)
