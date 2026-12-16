@@ -1192,6 +1192,17 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
     page_errors: list[str] = []
     page.on("pageerror", lambda error: page_errors.append(str(error)))
     login(page, base_url)
+    vocabulary = page.evaluate("""() => {
+        const words = window.FamilyEnglishVocabulary?.words || [];
+        return {
+            count: words.length,
+            unique: new Set(words.map(item => item.word.toLowerCase())).size,
+            complete: words.every(item => item.word && item.translation && item.hint && item.category)
+        };
+    }""")
+    assert vocabulary == {"count": 250, "unique": 250, "complete": True}, (
+        f"English vocabulary runtime data is incomplete: {vocabulary!r}"
+    )
 
     page.evaluate("""() => {
         const done = total => Object.fromEntries(
