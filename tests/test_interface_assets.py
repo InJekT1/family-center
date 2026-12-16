@@ -28,6 +28,14 @@ class InterfaceAssetTests(unittest.TestCase):
             dialogue_handler.index("if(resultShown)"),
         )
 
+    def test_english_vocabulary_final_chunks_keep_five_question_checkpoints(self):
+        root = Path(__file__).resolve().parents[1]
+        units = (root / "static" / "english_units.js").read_text(encoding="utf-8")
+        quiz_builder = units.split("function startQuiz(){", 1)[1].split("function question()", 1)[0]
+        self.assertIn("if(quiz.length<5&&chunkStart>0)", quiz_builder)
+        self.assertIn("groupWords(active).slice(chunkStart-reviewCount,chunkStart).concat(quiz)", quiz_builder)
+        self.assertIn("slice(0,5)", quiz_builder)
+
     def test_english_spaced_repetition_uses_local_calendar_dates(self):
         root = Path(__file__).resolve().parents[1]
         course = (root / "static" / "english_course.js").read_text(encoding="utf-8")
