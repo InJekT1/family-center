@@ -106,6 +106,27 @@
         <div id="english-units-actions" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"></div>
       </div>
     </section></details>
+<details class="english-module-panel" id="english-panel-english-games"><summary><span class="english-module-title">Игры</span><span class="english-module-subtitle">Слова, фразы и логика</span><span class="english-module-chevron" aria-hidden="true">⌄</span></summary><section class="card" id="english-games" style="margin-top:14px;">
+  <div style="font-size:11px;color:var(--primary);font-weight:800;">ИГРОВАЯ ПРАКТИКА</div>
+  <h3 style="margin:5px 0;">Игры для запоминания</h3>
+  <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">Короткие раунды помогают закрепить слова и простые фразы без зубрёжки.</p>
+  <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px;">
+    <button type="button" class="secondary small" id="english-game-mode-words" aria-pressed="true">Слова</button>
+    <button type="button" class="secondary small" id="english-game-mode-sentences" aria-pressed="false">Собери фразу</button>
+    <button type="button" class="secondary small" id="english-game-mode-code" aria-pressed="false">Английский + логика</button>
+  </div>
+  <div id="english-game-intro" style="font-size:13px;color:var(--muted);margin-bottom:10px;">Выбери правильный перевод английского слова. За каждый правильный ответ получай очко.</div>
+  <button type="button" class="primary" id="english-game-start" style="width:100%;">Начать игру</button>
+  <div id="english-game-stage" hidden style="margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:12px;">
+    <div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);"><span id="english-game-counter">Раунд 1 из 10</span><span id="english-game-score">0 очков</span></div>
+    <div id="english-game-prompt" style="font-size:19px;font-weight:800;text-align:center;margin:16px 0;"></div>
+    <div id="english-game-options" style="display:grid;gap:7px;"></div>
+    <div id="english-game-feedback" role="status" aria-live="polite" style="font-size:13px;margin-top:9px;"></div>
+    <button type="button" class="primary" id="english-game-next" hidden style="width:100%;margin-top:10px;">Дальше</button>
+  </div>
+  <div id="english-game-summary" hidden style="margin-top:12px;padding:12px;border-radius:10px;background:var(--bg-secondary,var(--border));"></div>
+  <div id="english-game-record" style="font-size:11px;color:var(--muted);margin-top:9px;"></div>
+</section></details>
 <details class="english-module-panel" id="english-panel-english-grammar-a1"><summary><span class="english-module-title">Грамматика</span><span class="english-module-subtitle">Правила и упражнения</span><span class="english-module-chevron" aria-hidden="true">⌄</span></summary><section class="card" id="english-grammar-a1" style="margin-top:14px;border:2px solid #7c3aed;">
       <h3>✍️ Этап 4. Грамматика A1</h3>
       <p style="font-size:13px;color:var(--muted);">От простых местоимений до первых вопросов. В каждом уроке — понятное правило, примеры с переводом, озвучивание и короткий тест.</p>
