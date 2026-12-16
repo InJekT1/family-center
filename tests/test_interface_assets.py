@@ -2310,6 +2310,7 @@ class EnglishA2PronunciationPracticeTests(unittest.TestCase):
         self.assertIn("localStorage.setItem(KEY", script)
         self.assertIn("ownToken!==token", script)
         self.assertIn("function stopRecognition()", script)
+        self.assertIn("window.speechSynthesis.cancel();current=queue[position]", script)
         self.assertIn("english-a2-pronunciation-close", template)
         self.assertIn("english_a2_pronunciation.js?v=1", index)
         self.assertNotIn("state.progress", script)
