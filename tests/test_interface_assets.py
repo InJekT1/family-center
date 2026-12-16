@@ -103,7 +103,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("english-micro-check-4", template)
         self.assertIn("english-micro-complete", template)
         self.assertIn("english-micro-answer", template)
-        self.assertIn("english_writing.js?v=3", (root / "templates" / "index.html").read_text(encoding="utf-8"))
+        self.assertIn("english_writing.js?v=4", (root / "templates" / "index.html").read_text(encoding="utf-8"))
         path_script = (root / "static" / "english_path.js").read_text(encoding="utf-8")
         self.assertIn("english-microtexts", path_script)
 
@@ -114,7 +114,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertEqual(len(ids), 6)
         self.assertEqual(len(ids), len(set(ids)))
         self.assertEqual(len(re.findall(r"model:'", script)), 6)
-        self.assertEqual(len(re.findall(r"phrases:\\[", script)), 6)
+        self.assertEqual(len(re.findall(r"phrases:\[", script)), 6)
         self.assertIn("split(/\\\\s+/)", script)
         self.assertIn("family-english-progress", script)
 
