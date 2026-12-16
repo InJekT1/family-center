@@ -2238,3 +2238,39 @@ class EnglishA2FreeRoleplayTests(unittest.TestCase):
         self.assertIn("else if(mode==='free-roleplay'){nextFreeRoleplay();}", script)
         self.assertIn("не влияет на обязательный экзамен A2", script)
         self.assertNotIn("state.progress['free-roleplay']", script)
+
+
+class EnglishA2BranchingConversationTests(unittest.TestCase):
+    def test_four_branching_scenarios_have_four_steps_and_three_choices_per_step(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2_branching.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        self.assertEqual(script.count("{ id:'"), 4)
+        self.assertEqual(script.count("choices:["), 16)
+        self.assertEqual(script.count("text:'"), 48)
+        self.assertEqual(script.count("next:null"), 4)
+        for scenario in ("В отеле: проблема с номером", "В поездке: опоздавший поезд", "У врача: уточнить лечение", "На работе: согласовать сроки"):
+            self.assertIn(scenario, script)
+        self.assertIn("english-a2-branching-list", template)
+        self.assertIn("english-a2-branching-stage", template)
+        self.assertIn("выбор ответа меняет", template.lower())
+
+    def test_branching_choices_change_the_next_turn_and_explain_the_response(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2_branching.js").read_text(encoding="utf-8")
+        self.assertIn("nodeId=choice.next", script)
+        self.assertIn("Собеседник отвечает:", script)
+        self.assertIn("choice.feedback", script)
+        self.assertIn("function renderNode()", script)
+        self.assertIn("function finish()", script)
+        self.assertIn("completedView", script)
+
+    def test_branching_progress_is_local_and_independent_from_a2_exam_gate(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2_branching.js").read_text(encoding="utf-8")
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("familyCenterEnglishA2Branching_v1", script)
+        self.assertIn("localStorage.setItem(KEY", script)
+        self.assertNotIn("state.progress", script)
+        self.assertNotIn("save(state)", script)
+        self.assertIn("english_a2_branching.js?v=1", index)
