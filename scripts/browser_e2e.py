@@ -1447,8 +1447,13 @@ def run_online_shopping_receipt_e2e(browser, base_url: str) -> None:
     page.locator('#shopping [data-shopping-tab="history"]').click()
     history = page.locator('#shopping [data-shopping-view="history"]')
     history.wait_for(state="visible", timeout=5000)
-    if not history.locator("details").first.evaluate("(element) => element.open"):
-        history.locator("details").first.locator("summary").click()
+    receipt_history = history.locator("details").first
+    if not receipt_history.evaluate("(element) => element.open"):
+        receipt_history.locator("summary").click()
+    receipt_entry = history.locator("details").nth(1)
+    receipt_entry.wait_for(state="attached", timeout=5000)
+    if not receipt_entry.evaluate("(element) => element.open"):
+        receipt_entry.locator("summary").click()
     assert item_name in history.inner_text(), "Closed receipt must appear in purchase history"
     assert page.locator(".shop-check-row").filter(has_text=item_name).count() == 0, (
         "Items included in a closed receipt must leave the active shopping list"
