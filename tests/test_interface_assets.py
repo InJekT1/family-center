@@ -1980,5 +1980,7 @@ class EnglishA2ListeningTests(unittest.TestCase):
         daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
         self.assertIn("done()!==23", script)
         self.assertIn("total:23", script)
+        path = (root / "static" / "english_path.js").read_text(encoding="utf-8")
+        self.assertIn("total:23", path)
         self.assertIn("Пройдено: 0 из 23 блоков", template)
         self.assertIn("a2Done===23", daily)
