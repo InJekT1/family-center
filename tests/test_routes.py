@@ -2100,6 +2100,20 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn(age_45.id, fgds_members)
 
 
+    def test_checkup_completion_is_idempotent_per_family_member_and_code(self):
+        payload = {"member_id": str(self.user_b_id), "checkup_code": "2026_404n_ther"}
+        first = self.client.post("/health/checkup/done", data=payload, follow_redirects=False)
+        repeated = self.client.post("/health/checkup/done", data=payload, follow_redirects=False)
+        self.assertEqual(first.status_code, 303)
+        self.assertEqual(repeated.status_code, 303)
+        with self.TestSessionLocal() as db:
+            records = db.query(models.CheckupHistory).filter_by(
+                family_id=self.family_a_id, member_id=self.user_b_id,
+                checkup_code="2026_404n_ther",
+            ).all()
+            self.assertEqual(len(records), 1)
+
+
     def test_new_health_records_are_private_to_creator_and_named_patient(self):
         with self.TestSessionLocal() as db:
             treatment = models.ActiveTreatmentCourse(
