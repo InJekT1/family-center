@@ -7567,7 +7567,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 401)
 
     def test_english_progress_is_saved_and_revision_conflicts_are_rejected(self):
-        payload = {"familyCenterEnglishA0_v1": {"completed": [1, 2, 3]}}
+        payload = {"familyCenterEnglishA0_v1": {"completed": [1, 2, 3]}, "familyCenterEnglishGames_v1": {"played": 3, "bestWords": 8}}
         first = self.client.get("/api/english/progress")
         self.assertEqual(first.status_code, 200)
         self.assertEqual(first.json()["revision"], 0)
