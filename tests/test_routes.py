@@ -7965,7 +7965,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         invalid_utf8_file = self.client.post(
             "/english/import",
             data={"level": "A1", "block_num": 1},
-            files={"words_file": ("invalid.txt", b"\\xff", "text/plain")},
+            files={"words_file": ("invalid.txt", b"\xff", "text/plain")},
             follow_redirects=False,
         )
         self.assertEqual(invalid_utf8_file.status_code, 303)
