@@ -6064,6 +6064,9 @@ async def complete_tasks_batch(request: Request, db: Session = Depends(database.
                     it.completed_by = user.display_name
             elif not it.is_done:
                 if action == "delete":
+                    db.query(models.OfflineTaskOperation).filter(
+                        models.OfflineTaskOperation.task_item_id == it.id
+                    ).delete(synchronize_session=False)
                     db.delete(it)
                 else:
                     undone_left += 1
