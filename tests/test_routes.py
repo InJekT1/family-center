@@ -3844,6 +3844,41 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(reminder.title, "Private reminder")
             self.assertEqual(reminder.remind_at, "2026-12-14T09:00")
 
+    def test_calendar_reminders_cannot_be_managed_when_tasks_module_is_disabled(self):
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.show_tasks = False
+            reminder = models.CalendarReminder(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Existing reminder", remind_at="2026-12-20T09:00",
+                repeat_interval="once", is_shared=True,
+            )
+            db.add(reminder)
+            db.commit()
+            reminder_id = reminder.id
+
+        requests = [
+            self.client.post("/cal/add", data={
+                "title": "Should not be created", "remind_at": "2026-12-21T09:00",
+                "repeat_interval": "once",
+            }, follow_redirects=False),
+            self.client.post(f"/cal/edit/{reminder_id}", data={
+                "title": "Changed", "remind_at": "2026-12-22T09:00",
+                "repeat_interval": "once",
+            }, follow_redirects=False),
+            self.client.post(f"/cal/done/{reminder_id}", follow_redirects=False),
+            self.client.post(f"/cal/delete/{reminder_id}", follow_redirects=False),
+        ]
+        for response in requests:
+            self.assertEqual(response.status_code, 303)
+            self.assertIn("module_access_disabled", response.headers["location"])
+
+        with self.TestSessionLocal() as db:
+            reminders = db.query(models.CalendarReminder).filter_by(family_id=self.family_a_id).all()
+            self.assertEqual(len(reminders), 1)
+            self.assertEqual(reminders[0].title, "Existing reminder")
+            self.assertEqual(reminders[0].remind_at, "2026-12-20T09:00")
+
     def test_calendar_rejects_invalid_date_and_repeat_interval(self):
         response = self.client.post(
             "/cal/add",
