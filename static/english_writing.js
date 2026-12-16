@@ -132,6 +132,24 @@
   $('english-writing-show')?.addEventListener('click',reveal);
   document.addEventListener('DOMContentLoaded',updateLevel);updateLevel();
 
+  const CONNECTORS={
+    a0:[
+      {id:'and-01',before:'I have a sister',after:'a brother.',answer:'and',choices:['and','but','because'],why:'And соединяет две похожие идеи: «и».',ru:'У меня есть сестра и брат.'},
+      {id:'and-02',before:'I like tea',after:'coffee.',answer:'and',choices:['and','but','then'],why:'And добавляет ещё один предмет или факт.',ru:'Мне нравится чай и кофе.'},
+      {id:'and-03',before:'Tom is my friend',after:'he is kind.',answer:'and',choices:['and','because','after that'],why:'And соединяет два сообщения о Томе.',ru:'Том мой друг, и он добрый.'},
+      {id:'but-01',before:'I like this house',after:'it is very small.',answer:'but',choices:['but','and','because'],why:'But показывает контраст: «но».',ru:'Мне нравится этот дом, но он очень маленький.'},
+      {id:'but-02',before:'She is tired',after:'she is happy.',answer:'but',choices:['and','but','then'],why:'But соединяет противоположные по смыслу идеи.',ru:'Она устала, но счастлива.'},
+      {id:'and-04',before:'We have a dog',after:'a cat.',answer:'and',choices:['because','and','but'],why:'And добавляет второго питомца.',ru:'У нас есть собака и кошка.'}
+    ],
+    a1:[
+      {id:'because-01',before:'I stayed at home',after:'it was raining.',answer:'because',choices:['because','but','then'],why:'Because вводит причину: «потому что».',ru:'Я остался дома, потому что шёл дождь.'},
+      {id:'because-02',before:'She is learning English',after:'she wants to travel.',answer:'because',choices:['and','because','after that'],why:'После because объясняется причина действия.',ru:'Она учит английский, потому что хочет путешествовать.'},
+      {id:'because-03',before:'We took a taxi',after:'the bus was late.',answer:'because',choices:['but','because','then'],why:'Because связывает действие и его причину.',ru:'Мы взяли такси, потому что автобус опоздал.'},
+      {id:'then-01',before:'First, I had breakfast.',after:'I went to work.',answer:'Then',choices:['Then','Because','But'],why:'Then показывает следующее действие: «затем».',ru:'Сначала я позавтракал. Затем пошёл на работу.'},
+      {id:'then-02',before:'I finished my homework.',after:'I watched a film.',answer:'Then',choices:['But','Then','Because'],why:'Then помогает расположить события по порядку.',ru:'Я закончил домашнюю работу. Затем посмотрел фильм.'},
+      {id:'after-01',before:'We had dinner.',after:'we went for a walk.',answer:'After that,',choices:['After that,','Because','But'],why:'After that означает «после этого» и начинает следующее предложение.',ru:'Мы поужинали. После этого пошли гулять.'}
+    ]
+  };
   const MICRO_KEY='familyCenterEnglishMicrotexts_v1';
   const readMicro=()=>{try{return JSON.parse(localStorage.getItem(MICRO_KEY)||'{}')||{};}catch(e){return {};}};
   const writeMicro=data=>{try{localStorage.setItem(MICRO_KEY,JSON.stringify(data));}catch(e){}};
@@ -187,5 +205,79 @@
   $('english-micro-example-button')?.addEventListener('click',()=>{const example=$('english-micro-example');example.hidden=!example.hidden;$('english-micro-example-button').textContent=example.hidden?'Показать пример текста':'Скрыть пример';});
   $('english-micro-complete')?.addEventListener('click',completeMicro);
   renderMicro();
-  window.FamilyEnglishWriting={microtextCount:()=>MICROTEXTS.a0.length+MICROTEXTS.a1.length,completedMicrotexts:()=>{const saved=readMicro();return ['a0','a1'].reduce((n,l)=>n+(saved[l]?.completed||[]).length,0);},completed:()=>Object.values(state).reduce((n,x)=>n+(x.attempts||0)+Object.values(x.modes||{}).reduce((m,v)=>m+(v.attempts||0),0),0)+['a0','a1'].reduce((n,l)=>n+(readMicro()[l]?.completed||[]).length,0),bankSize:()=>BANK.a0.length+BANK.a1.length,exerciseCount:()=>['a0','a1'].reduce((n,l)=>n+BANK[l].length+BUILD_BANK[l].length+FIX_BANK[l].length,0)+MICROTEXTS.a0.length+MICROTEXTS.a1.length,normalize,accepted:(id,value)=>{const item=[...BANK.a0,...BANK.a1].find(x=>x.id===id);return item?accepted(item,value):false;}};
+
+  const CONNECTOR_KEY='familyCenterEnglishConnectors_v1';
+  const readConnectors=()=>{try{return JSON.parse(localStorage.getItem(CONNECTOR_KEY)||'{}')||{};}catch(e){return {};}}
+  const writeConnectors=data=>{try{localStorage.setItem(CONNECTOR_KEY,JSON.stringify(data));}catch(e){}}
+  let connectorLevel='a0',connectorQueue=[],connectorIndex=0,connectorScore=0,connectorWrong=[],connectorAnswered=false,connectorReview=false;
+  function connectorProgress(){const data=readConnectors();return data[connectorLevel]||{best:0,last:0,attempts:0,mistakes:[]};}
+  function updateConnectorLevel(){
+    const data=readConnectors();
+    $('english-connectors-record').textContent=['a0','a1'].map(l=>l.toUpperCase()+': '+(data[l]?.attempts||0)+' занятий · лучший результат '+(data[l]?.best||0)+'%').join('  |  ');
+    ['a0','a1'].forEach(l=>{const b=$('english-connectors-level-'+l);if(b){b.className=l===connectorLevel?'primary small':'secondary small';b.setAttribute('aria-pressed',String(l===connectorLevel));}});
+  }
+  function renderConnector(){
+    const item=connectorQueue[connectorIndex];if(!item)return;
+    $('english-connectors-stage').hidden=false;$('english-connectors-summary').hidden=true;
+    $('english-connectors-progress').textContent='Задание '+(connectorIndex+1)+' из '+connectorQueue.length+' · '+connectorLevel.toUpperCase();
+    $('english-connectors-before').textContent=item.before;
+    $('english-connectors-after').textContent=item.after;
+    $('english-connectors-ru').textContent=item.ru;
+    $('english-connectors-feedback').textContent='';
+    $('english-connectors-feedback').hidden=true;
+    const select=$('english-connectors-choice');select.innerHTML='';
+    const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Выбери связующее слово…';select.appendChild(placeholder);
+    item.choices.forEach(choice=>{const option=document.createElement('option');option.value=choice;option.textContent=choice;select.appendChild(option);});
+    select.disabled=false;select.value='';connectorAnswered=false;
+    $('english-connectors-check').hidden=false;$('english-connectors-next').hidden=true;
+    $('english-connectors-next').textContent=connectorIndex===connectorQueue.length-1?'Завершить занятие':'Следующее →';
+  }
+  function startConnectors(review=false){
+    const bank=CONNECTORS[connectorLevel],saved=connectorProgress(),ids=review?saved.mistakes||[]:bank.map(x=>x.id);
+    connectorQueue=ids.map(id=>bank.find(x=>x.id===id)).filter(Boolean);
+    if(!connectorQueue.length){$('english-connectors-status').textContent='Пока нет ошибок для повторения. Сначала пройди обычное занятие.';return;}
+    connectorQueue=connectorQueue.sort(()=>Math.random()-.5).slice(0,review?connectorQueue.length:6);
+    connectorIndex=0;connectorScore=0;connectorWrong=[];connectorReview=review;
+    $('english-connectors-start').hidden=true;$('english-connectors-review').hidden=true;
+    renderConnector();
+  }
+  function checkConnector(){
+    if(connectorAnswered)return;
+    const item=connectorQueue[connectorIndex],value=$('english-connectors-choice').value;
+    if(!value){$('english-connectors-feedback').hidden=false;$('english-connectors-feedback').textContent='Сначала выбери связующее слово.';return;}
+    connectorAnswered=true;
+    const correct=value.toLowerCase()===item.answer.toLowerCase();
+    if(correct)connectorScore++;else connectorWrong.push(item.id);
+    $('english-connectors-choice').disabled=true;$('english-connectors-check').hidden=true;$('english-connectors-next').hidden=false;
+    $('english-connectors-feedback').hidden=false;
+    $('english-connectors-feedback').textContent=(correct?'Верно! ':'Пока неверно. Правильный ответ: '+item.answer+'. ')+item.why+' Перевод: '+item.ru;
+  }
+  function nextConnector(){
+    if(!connectorAnswered)return;
+    if(connectorIndex<connectorQueue.length-1){connectorIndex++;renderConnector();return;}
+    finishConnectors();
+  }
+  function finishConnectors(){
+    const total=connectorQueue.length,pct=Math.round(connectorScore/total*100),data=readConnectors(),previous=data[connectorLevel]||{best:0,attempts:0,mistakes:[]};
+    const remaining=Array.from(new Set([...(previous.mistakes||[]),...connectorWrong])).filter(id=>CONNECTORS[connectorLevel].some(x=>x.id===id));
+    const cleared=connectorQueue.filter(x=>!connectorWrong.includes(x.id)).map(x=>x.id);
+    data[connectorLevel]={best:Math.max(previous.best||0,pct),last:pct,attempts:(previous.attempts||0)+1,mistakes:remaining.filter(id=>!cleared.includes(id)),lastAt:new Date().toISOString()};
+    writeConnectors(data);updateConnectorLevel();
+    $('english-connectors-stage').hidden=true;$('english-connectors-summary').hidden=false;
+    $('english-connectors-summary-score').textContent=connectorScore+' из '+total+' · '+pct+'%';
+    $('english-connectors-summary-note').textContent=pct>=80?'Отлично! Ты умеешь связывать идеи.':'Повтори объяснения и попробуй ещё раз. Цель — 80%.';
+    $('english-connectors-start').hidden=false;$('english-connectors-review').hidden=!data[connectorLevel].mistakes.length;
+    $('english-connectors-review').textContent='Повторить ошибки ('+data[connectorLevel].mistakes.length+')';
+    $('english-connectors-status').textContent='Ошибок в очереди: '+data[connectorLevel].mistakes.length+'.';
+    window.FamilyEnglishStats?.record({type:'writing-connectors',title:'Связующие слова '+connectorLevel.toUpperCase(),score:connectorScore,total,passed:pct>=80});
+    window.dispatchEvent(new CustomEvent('family-english-progress'));
+  }
+  $('english-connectors-level-a0')?.addEventListener('click',()=>{connectorLevel='a0';$('english-connectors-stage').hidden=true;$('english-connectors-summary').hidden=true;$('english-connectors-start').hidden=false;$('english-connectors-review').hidden=true;updateConnectorLevel();});
+  $('english-connectors-level-a1')?.addEventListener('click',()=>{connectorLevel='a1';$('english-connectors-stage').hidden=true;$('english-connectors-summary').hidden=true;$('english-connectors-start').hidden=false;$('english-connectors-review').hidden=true;updateConnectorLevel();});
+  $('english-connectors-start')?.addEventListener('click',()=>startConnectors(false));
+  $('english-connectors-review')?.addEventListener('click',()=>startConnectors(true));
+  $('english-connectors-check')?.addEventListener('click',checkConnector);
+  $('english-connectors-next')?.addEventListener('click',nextConnector);
+  updateConnectorLevel();
+  window.FamilyEnglishWriting={connectorCount:()=>CONNECTORS.a0.length+CONNECTORS.a1.length,connectorProgress:()=>{const d=readConnectors();return ['a0','a1'].reduce((n,l)=>n+(d[l]?.attempts||0),0);},microtextCount:()=>MICROTEXTS.a0.length+MICROTEXTS.a1.length,completedMicrotexts:()=>{const saved=readMicro();return ['a0','a1'].reduce((n,l)=>n+(saved[l]?.completed||[]).length,0);},completed:()=>Object.values(state).reduce((n,x)=>n+(x.attempts||0)+Object.values(x.modes||{}).reduce((m,v)=>m+(v.attempts||0),0),0)+['a0','a1'].reduce((n,l)=>n+(readMicro()[l]?.completed||[]).length,0),bankSize:()=>BANK.a0.length+BANK.a1.length,exerciseCount:()=>['a0','a1'].reduce((n,l)=>n+BANK[l].length+BUILD_BANK[l].length+FIX_BANK[l].length,0)+MICROTEXTS.a0.length+MICROTEXTS.a1.length,normalize,accepted:(id,value)=>{const item=[...BANK.a0,...BANK.a1].find(x=>x.id===id);return item?accepted(item,value):false;}};
 })();
