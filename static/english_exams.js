@@ -47,7 +47,8 @@
       ['Грамматика','There ___ a book on the table.',['is','are','am','be'],'is','There is используется с одним предметом.'],
       ['Грамматика','She ___ swim very well.',['can','cans','is can','canning'],'can','После can основной глагол используется без окончания.'],
       ['Грамматика','The cat is ___ the table.',['under','between','behind of','at to'],'under','Under означает «под».'],
-      ['Грамматика','This is ___ brother.',['my','me','I','mine is'],'my','Перед существительным используем притяжательное my.']
+      ['Грамматика','This is ___ brother.',['my','me','I','mine is'],'my','Перед существительным используем притяжательное my.'],
+      ['Грамматика','Как спросить «Она дома?»',['Is she at home?','She is at home?','Does she at home?','Are she at home?'],'Is she at home?','В вопросе с to be ставим is перед подлежащим.']
     ]
   };
   const listeningBank={
@@ -99,7 +100,7 @@
     const p=progress(),box=$('english-exam-levels');if(!box)return;box.innerHTML='';
     const levels=[
       {id:'a0',name:'Экзамен A0 · Основы',ready:p.a0,detail:'Алфавит, звуки, чтение и первые фразы · 18 вопросов'},
-      {id:'a1',name:'Экзамен A1 · Начальный уровень',ready:p.a0&&p.passedA0&&p.a1,detail:'Словарь, грамматика, чтение и диалоги · 27 вопросов'}
+      {id:'a1',name:'Экзамен A1 · Начальный уровень',ready:p.a0&&p.passedA0&&p.a1,detail:'Словарь, грамматика, чтение и диалоги · 28 вопросов'}
     ];
     levels.forEach(item=>{
       const row=document.createElement('div');row.style.cssText='border:1px solid var(--border);border-radius:10px;padding:10px;display:grid;gap:7px;';
