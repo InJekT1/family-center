@@ -20,6 +20,7 @@ class User(Base):
     username = Column(String, unique=True, index=True)
     display_name = Column(String)
     hashed_password = Column(String)
+    session_version = Column(Integer, nullable=False, default=1, server_default="1")
     family_id = Column(Integer, ForeignKey("families.id"), nullable=True)
     is_admin = Column(Boolean, default=False)
     role = Column(String, default="close_circle") # close_circle или relative
