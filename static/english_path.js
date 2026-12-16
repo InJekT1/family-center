@@ -10,7 +10,7 @@
       {title:'2. Звуки и чтение',detail:'8 уроков • чтение и первые предложения',done:count(r,8,x=>x&&x.done),total:8,target:'english-reading-course'},
       {title:'3. Словарь A1',detail:'250 слов • 11 последовательных тем',done:count(u,11,x=>x&&x.done),total:11,target:'english-vocabulary-units'},
       {title:'4. Грамматика A1',detail:'12 уроков • предложения и вопросы',done:count(g,12,x=>x&&x.done),total:12,target:'english-grammar-a1'},
-      {title:'5. Диалоги и аудирование',detail:'6 ситуаций • понимание речи',done:count(d,6,x=>x&&x.done),total:6,target:'english-dialogues-a1'}
+      {title:'5. Диалоги и аудирование',detail:'10 ситуаций • понимание речи',done:count(d,10,x=>x&&x.done),total:10,target:'english-dialogues-a1'}
     ];
   }
   function render(){
