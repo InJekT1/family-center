@@ -811,8 +811,11 @@ def run_mobile(browser, base_url: str) -> None:
         timeout=10000,
     )
     LOCAL_PIN = new_settings_pin
-    # The other tab was locked by the shared lock notification; verify it reopens with the new PIN.
-    unlock_local_vault(offline_page)
+    # The other tab was locked by the shared lock notification. Reload its
+    # offline shell so it re-reads the newly rotated credential and renders the
+    # account snapshot again, just as a reopened offline PWA would.
+    offline_page.reload(wait_until="domcontentloaded")
+    reveal_offline_data(offline_page)
     secure_profile_read(offline_page, own_identity, "snapshots")
     offline_checkbox = offline_page.locator("#offline-task-list input[type=checkbox]")
     offline_checkbox.check()
