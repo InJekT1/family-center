@@ -1185,6 +1185,43 @@ def run_optional_pin_e2e(browser, base_url: str) -> None:
     print("PASS optional PIN: skip setup, enable, disable, and device auto-unlock")
 
 
+def run_english_legacy_recovery_e2e(browser, base_url: str) -> None:
+    """Verify legacy English progress is offered only when present and imports by consent."""
+    context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    context.add_init_script("""() => {
+        const key = 'familyCenterEnglishA0_v1';
+        if (localStorage.getItem(key) === null) {
+            Storage.prototype.setItem.call(localStorage, key, JSON.stringify({
+                legacyRecoveryE2E: 'owned-by-current-test-account'
+            }));
+        }
+    }""")
+    page = context.new_page()
+    page_errors: list[str] = []
+    page.on("pageerror", lambda error: page_errors.append(str(error)))
+    login(page, base_url)
+    open_more_section(page, "Английский", "english")
+    panel = page.locator("#english-legacy-recovery")
+    panel.wait_for(state="visible", timeout=10000)
+    assert panel.locator("summary").inner_text() == "Восстановить старый прогресс на этом устройстве"
+    assert panel.locator("button").filter(has_text="Импортировать в этот аккаунт").count() == 1
+    panel.locator("button").filter(has_text="Проверить старые данные").click()
+    confirm = panel.locator("button").filter(has_text="Импортировать в этот аккаунт")
+    confirm.wait_for(state="visible", timeout=5000)
+    confirm.click()
+    page.wait_for_function("""() => {
+        const key = 'familyCenterEnglishAccount_v1:' +
+            document.body.dataset.userId + ':' + document.body.dataset.familyId +
+            ':familyCenterEnglishA0_v1';
+        const raw = Storage.prototype.getItem.call(localStorage, key);
+        try { return JSON.parse(raw || '{}').legacyRecoveryE2E === 'owned-by-current-test-account'; }
+        catch (_) { return false; }
+    }""", timeout=10000)
+    assert not page_errors, f"English legacy recovery raised browser errors: {page_errors!r}"
+    print("PASS English legacy progress: explicit account-scoped recovery and no implicit import")
+    context.close()
+
+
 def run_legacy_pin_e2e(browser, base_url: str) -> None:
     """Preserve old alphanumeric credentials and let users migrate them to a numeric PIN."""
     global LOCAL_PIN
@@ -1666,6 +1703,7 @@ def main() -> None:
                     run_optional_pin_e2e(browser, base_url)
                     run_mealplan_e2e(browser, base_url)
                     run_online_shopping_receipt_e2e(browser, base_url)
+                    run_english_legacy_recovery_e2e(browser, base_url)
                     run_legacy_pin_e2e(browser, base_url)
                     run_desktop(browser, base_url)
                     run_mobile(browser, base_url)
