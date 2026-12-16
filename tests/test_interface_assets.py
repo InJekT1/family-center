@@ -2098,3 +2098,12 @@ class EnglishA2GrammarWorkshopTests(unittest.TestCase):
         self.assertIn("mode==='review'&&ok", script)
         self.assertIn("total:23", script)
         self.assertIn("done()!==23", script)
+
+
+class EnglishA2GrammarWorkshopDailyPlanTests(unittest.TestCase):
+    def test_daily_plan_offers_optional_a2_grammar_after_a1_gate(self):
+        root = Path(__file__).resolve().parents[1]
+        daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
+        self.assertIn("Смешанная грамматика A2", daily)
+        self.assertIn("english-a2-grammar-workshop", daily)
+        self.assertIn("a2ReviewAvailable", daily)
