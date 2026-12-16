@@ -1419,14 +1419,11 @@ def run_online_shopping_receipt_e2e(browser, base_url: str) -> None:
     item_id = row.locator("input.shop-item-cb").get_attribute("value")
     assert item_id and item_id.isdigit(), "New shopping item must have a stable item ID"
 
-    purchase_response = page.request.post(
-        f"{base_url}/shopping/toggle/{item_id}",
-        form={"actual_spent": "123.45"},
-        max_redirects=0,
-    )
-    assert purchase_response.status == 303, (
-        f"Purchase confirmation should redirect, got HTTP {purchase_response.status}"
-    )
+    page.evaluate("(id) => openBuyConfirmModal(id)", int(item_id))
+    buy_sheet = page.locator("#sheet-buy-confirm")
+    buy_sheet.wait_for(state="visible", timeout=5000)
+    with page.expect_navigation(wait_until="load"):
+        buy_sheet.locator("#bc-form button[type='submit']").click()
     page.reload(wait_until="load")
     unlock_local_vault(page)
     page.locator("#nav-shopping").click()
