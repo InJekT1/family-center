@@ -219,7 +219,27 @@
         <div id="dialogue-vocabulary" style="margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:10px;"></div>
         <button type="button" class="primary" id="dialogue-play" style="width:100%;margin:8px 0;">🔊 Прослушать диалог</button>
         <button type="button" class="secondary small" id="dialogue-transcript-toggle">Показать текст и перевод</button>
-        <div id="dialogue-speaking" style="margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:12px;">
+          <div id="dialogue-roleplay" style="margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg-secondary,var(--card));">
+          <b>💬 Ответь собеседнику</b>
+          <p style="font-size:12px;color:var(--muted);margin:5px 0 9px;">Прочитай или прослушай реплику. Выбери естественный ответ, затем произнеси его вслух.</p>
+          <div id="dialogue-roleplay-count" style="font-size:12px;color:var(--muted);"></div>
+          <div id="dialogue-roleplay-context" style="font-size:17px;font-weight:700;text-align:center;margin:10px 0;"></div>
+          <div id="dialogue-roleplay-context-ru" style="display:none;font-size:12px;color:var(--muted);text-align:center;"></div>
+          <div style="display:flex;justify-content:center;gap:7px;flex-wrap:wrap;margin:8px 0;">
+            <button type="button" class="secondary small" id="dialogue-roleplay-context-audio">🔊 Прослушать</button>
+            <button type="button" class="secondary small" id="dialogue-roleplay-context-translation">Показать перевод</button>
+          </div>
+          <div id="dialogue-roleplay-options" style="display:grid;gap:7px;"></div>
+          <div id="dialogue-roleplay-feedback" aria-live="polite" style="font-size:13px;font-weight:600;margin-top:8px;"></div>
+          <div id="dialogue-roleplay-translation" style="font-size:13px;color:var(--muted);margin-top:5px;"></div>
+          <div style="display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-top:8px;">
+            <button type="button" class="secondary small" id="dialogue-roleplay-audio">🔊 Образец ответа</button>
+            <button type="button" class="primary small" id="dialogue-roleplay-record">🎙 Произнести ответ</button>
+          </div>
+          <div id="dialogue-roleplay-speech" aria-live="polite" style="font-size:12px;color:var(--muted);text-align:center;margin-top:7px;"></div>
+          <button type="button" class="secondary small" id="dialogue-roleplay-next" style="display:none;width:100%;margin-top:10px;">Следующий ответ →</button>
+        </div>
+      <div id="dialogue-speaking" style="margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:12px;">
           <b>🎙 Разговорная практика</b>
           <div id="dialogue-speaking-count" style="font-size:12px;color:var(--muted);margin:7px 0;"></div>
           <div id="dialogue-speaking-prompt" style="font-size:19px;font-weight:700;margin:10px 0;text-align:center;"></div>
