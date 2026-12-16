@@ -49,6 +49,7 @@
     return questions.map((question,index)=>({...dialogue,...question,id:dialogue.id+'-q'+(index+1),dialogueId:dialogue.id,questionIndex:index+1}));
   }
   function expandDialogues(dialogues){return dialogues.flatMap(expandDialogue);}
+  function normalizeMistakes(saved){return saved.flatMap(item=>item.questionIndex?[item]:(item.lines?expandDialogue(item):[]));}
   let level='a0',items=[],index=0,score=0,answered=false,recognition=null,recognized=false,missed=[],reviewMode=false,playbackToken=0,playbackTimer=null;
   function speak(text,rate){return new Promise(resolve=>{
     if(!('speechSynthesis'in window)){ $('listening-speech-result').textContent='На устройстве нет встроенной озвучки. Можно прочитать фразу и повторить её самостоятельно.';resolve(false);return;}
@@ -92,7 +93,7 @@
   }
   function startReview(){
     const p=read(KEYS[level]);const saved=Array.isArray(p.mistakes)?p.mistakes:[];
-    if(!saved.length)return;items=saved.slice(0,8).flatMap(item=>item.questionIndex? [item]:expandDialogue(item));index=0;score=0;missed=[];reviewMode=true;stop();
+    if(!saved.length)return;items=normalizeMistakes(saved).slice(0,8);index=0;score=0;missed=[];reviewMode=true;stop();
     $('listening-summary').style.display='none';$('listening-stage').style.display='block';$('listening-lock').textContent='Повторение вопросов, в которых раньше были ошибки.';render();
   }
   function render(){
@@ -124,7 +125,7 @@
   }
   function finish(){
     stop();const key=KEYS[level],p=read(key),attempts=Array.isArray(p.attempts)?p.attempts:[];
-    const percent=Math.round(score/items.length*100);attempts.push({date:new Date().toISOString(),score,total:items.length,percent,review:reviewMode});const previous=Array.isArray(p.mistakes)?p.mistakes:[];const mistakes=[...previous.filter(x=>!items.some(i=>i.id===x.id)||missed.some(m=>m.id===x.id)),...missed.filter(m=>!previous.some(x=>x.id===m.id))];write(key,{done:true,best:Math.max(Number(p.best)||0,percent),attempts:attempts.slice(-30),mistakes:mistakes.slice(-40)});
+    const percent=Math.round(score/items.length*100);attempts.push({date:new Date().toISOString(),score,total:items.length,percent,review:reviewMode});const previous=normalizeMistakes(Array.isArray(p.mistakes)?p.mistakes:[]);const mistakes=[...previous.filter(x=>!items.some(i=>i.id===x.id)||missed.some(m=>m.id===x.id)),...missed.filter(m=>!previous.some(x=>x.id===m.id))];write(key,{done:true,best:Math.max(Number(p.best)||0,percent),attempts:attempts.slice(-30),mistakes:mistakes.slice(-40)});
     $('listening-stage').style.display='none';$('listening-summary').style.display='block';
     $('listening-summary').textContent=(reviewMode?'Повтор ошибок завершён: ':'Занятие завершено: ')+score+' из '+items.length+' ответов верно ('+percent+'%). '+(percent>=80?'Отличная работа!':'Повтори ошибки ещё раз — так материал лучше запомнится.');
     const retry=$('listening-review');if(retry){retry.style.display=missed.length?'block':'none';retry.textContent='Повторить ошибки ('+missed.length+')';}
