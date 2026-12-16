@@ -138,7 +138,28 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("title:grammarDue?'Повторение грамматики':wordDue?'Повторение слов'", daily)
         self.assertIn("target:grammarDue?'english-grammar-a1':wordDue?'english-units-review-start'", daily)
         self.assertIn("english_units.js?v=7", index)
-        self.assertIn("english_daily.js?v=7", index)
+        self.assertIn("english_daily.js?v=8", index)
+
+    def test_english_a2_course_has_gated_grammar_vocabulary_reading_dialogues_and_exam(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        path = (root / "static" / "english_path.js").read_text(encoding="utf-8")
+        daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        for topic in ("Сравнения", "Much, many", "Should, must", "Present Perfect", "First Conditional", "Who, which, where"):
+            self.assertIn(topic, script)
+        for bank in ("const grammar=", "const vocab=", "const reading=", "const dialogues=", "const exam="):
+            self.assertIn(bank, script)
+        self.assertIn("function ready()", script)
+        self.assertIn("familyCenterEnglishA2Exam_v1", script)
+        self.assertIn('id="english-a2-grammar-list"', template)
+        self.assertIn('id="english-a2-exam-start"', template)
+        self.assertIn("Уровень A2", path)
+        self.assertIn("Новый материал A2", daily)
+        self.assertIn("english_a2.js?v=1", index)
+        self.assertIn("english_path.js?v=6", index)
+        self.assertIn("english_daily.js?v=8", index)
 
     def test_english_grammar_a1_covers_present_past_and_future_tenses(self):
         root = Path(__file__).resolve().parents[1]
