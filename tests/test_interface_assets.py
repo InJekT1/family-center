@@ -2262,7 +2262,7 @@ class EnglishA2BranchingConversationTests(unittest.TestCase):
         self.assertIn("Собеседник отвечает:", script)
         self.assertIn("choice.feedback", script)
         self.assertIn("function shuffleChoices(items)", script)
-        self.assertIn("quality:index===0?2:index===2?1:0", script)
+        self.assertIn("quality:index===0?2:0", script)
         self.assertIn("score/(step*2)", script)
         self.assertIn("function renderNode()", script)
         self.assertIn("function finish()", script)
