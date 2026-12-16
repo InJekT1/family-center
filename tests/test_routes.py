@@ -2421,6 +2421,34 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn("Ожидает отметки автора записи", patient_page.text)
 
 
+    def test_medicine_cabinet_distinguishes_expired_from_upcoming_expiry(self):
+        current_month = realtime.now_msk().date().strftime("%Y-%m")
+        previous_month = (
+            realtime.now_msk().date().replace(day=1) - timedelta(days=1)
+        ).strftime("%Y-%m")
+        with self.TestSessionLocal() as db:
+            db.add_all([
+                models.MedicineCabinetItem(
+                    family_id=self.family_a_id, name="Expired test medicine",
+                    category="Прочее", expiry_date=previous_month,
+                ),
+                models.MedicineCabinetItem(
+                    family_id=self.family_a_id, name="Current month test medicine",
+                    category="Прочее", expiry_date=current_month,
+                ),
+            ])
+            db.commit()
+
+        response = self.client.get("/?tab=health")
+        self.assertEqual(response.status_code, 200)
+        expired_row = response.text.split("Expired test medicine", 1)[1][:300]
+        current_row = response.text.split("Current month test medicine", 1)[1][:300]
+        self.assertIn("⛔ Просрочено", expired_row)
+        self.assertNotIn("Скоро истекает", expired_row)
+        self.assertIn("⚠️ Скоро истекает", current_row)
+        self.assertNotIn("⛔ Просрочено", current_row)
+
+
     def test_medicine_to_shopping_requires_shopping_module_access(self):
         with self.TestSessionLocal() as db:
             medicine = models.MedicineCabinetItem(
