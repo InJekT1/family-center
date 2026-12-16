@@ -1492,6 +1492,53 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(car.planned_fuel_price, 70.0)
             self.assertEqual(car.fuel_budget_month, 12000.0)
 
+    def test_car_settings_reject_last_oil_mileage_above_current_mileage(self):
+        with self.TestSessionLocal() as db:
+            car = models.CarProfile(
+                family_id=self.family_a_id, car_name="Existing car",
+                current_mileage=50000, last_oil_mileage=48000,
+                planned_fuel_price=70.0, fuel_budget_month=12000.0,
+            )
+            db.add(car)
+            db.commit()
+
+        response = self.client.post("/car/settings", data={
+            "car_name": "Invalid mileage", "current_mileage": "51000",
+            "last_oil_mileage": "52000", "oil_interval": "7500",
+            "work_days": "15", "work_dist_roundtrip": "75",
+            "weekend_days": "15", "weekend_dist_per_day": "20",
+            "avg_consumption": "10", "planned_fuel_price": "70",
+            "buffer_percent": "10",
+        }, follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            saved = db.query(models.CarProfile).filter_by(family_id=self.family_a_id).one()
+            self.assertEqual(saved.current_mileage, 50000)
+            self.assertEqual(saved.last_oil_mileage, 48000)
+
+
+    def test_car_mileage_cannot_move_backwards_or_create_a_log(self):
+        with self.TestSessionLocal() as db:
+            car = models.CarProfile(
+                family_id=self.family_a_id, current_mileage=50000,
+                last_mileage_check=datetime(2026, 12, 1),
+            )
+            db.add(car)
+            db.commit()
+
+        response = self.client.post(
+            "/car/mileage", data={"new_mileage": "49999"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("mileage_error=lower_than_current", response.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            saved = db.query(models.CarProfile).filter_by(family_id=self.family_a_id).one()
+            self.assertEqual(saved.current_mileage, 50000)
+            self.assertEqual(saved.last_mileage_check, datetime(2026, 12, 1))
+            self.assertEqual(db.query(models.CarLog).filter_by(log_type="mileage").count(), 0)
+
+
     def test_car_maintenance_rejects_unknown_action_without_writing(self):
         with self.TestSessionLocal() as db:
             db.add(models.CarProfile(
