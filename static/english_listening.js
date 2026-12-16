@@ -41,9 +41,9 @@
   });}
   function stop(){if(recognition){try{recognition.abort();}catch(e){}recognition=null;}if('speechSynthesis'in window)speechSynthesis.cancel();}
   function allLessons(key,total){const p=read(key);for(let i=0;i<total;i++)if(!(p[i]&&p[i].done))return false;return true;}
-  function access(){const a0=allLessons('familyCenterEnglishA0_v1',7)&&allLessons('familyCenterEnglishReading_v1',8);const a1=a0&&allLessons('familyCenterEnglishUnitsA1_v1',11)&&allLessons('familyCenterEnglishGrammarA1_v1',12)&&allLessons('familyCenterEnglishDialogsA1_v1',10);return {a0,a1};}
+  function access(){const a0=allLessons('familyCenterEnglishA0_v1',7)&&allLessons('familyCenterEnglishReading_v1',12);const a1=a0&&allLessons('familyCenterEnglishUnitsA1_v1',11)&&allLessons('familyCenterEnglishGrammarA1_v1',12)&&allLessons('familyCenterEnglishDialogsA1_v1',10);return {a0,a1};}
   function selectLevel(next){
-    const p=access();if(next==='a0'&&!p.a0){$('listening-lock').textContent='Сначала заверши 7 уроков алфавита и 8 уроков чтения. Тренажёр откроется после них.';return;}
+    const p=access();if(next==='a0'&&!p.a0){$('listening-lock').textContent='Сначала заверши 7 уроков алфавита и 12 уроков чтения. Тренажёр откроется после них.';return;}
     if(next==='a1'&&!p.a1){$('listening-lock').textContent='Уровень A1 откроется после алфавита, чтения, 11 тем словаря, 12 уроков грамматики и 10 диалогов.';return;}
     level=next;items=banks[level].slice().sort(()=>Math.random()-.5).slice(0,8);index=0;score=0;stop();
     $('listening-summary').style.display='none';$('listening-stage').style.display='block';
@@ -111,6 +111,6 @@
   $('listening-next')?.addEventListener('click',()=>{stop();if(index===items.length-1){finish();return;}index++;render();});
   window.addEventListener('beforeunload',stop);
   window.addEventListener('family-english-progress',()=>{$('listening-level-a1').disabled=!access().a1;});
-  document.addEventListener('DOMContentLoaded',()=>{$('listening-level-a0').disabled=!access().a0;$('listening-level-a1').disabled=!access().a1;if(!access().a0)$('listening-lock').textContent='Сначала заверши 7 уроков алфавита и 8 уроков чтения.';});
+  document.addEventListener('DOMContentLoaded',()=>{$('listening-level-a0').disabled=!access().a0;$('listening-level-a1').disabled=!access().a1;if(!access().a0)$('listening-lock').textContent='Сначала заверши 7 уроков алфавита и 12 уроков чтения.';});
   $('listening-level-a0').disabled=!access().a0;$('listening-level-a1').disabled=!access().a1;
 })();
