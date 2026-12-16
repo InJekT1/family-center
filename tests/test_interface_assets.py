@@ -2172,3 +2172,14 @@ class EnglishA2RoleplayConversationTests(unittest.TestCase):
         self.assertIn("Дополнительная практика не меняет обязательный прогресс A2", finish)
         self.assertNotIn("state.progress", finish)
         self.assertNotIn("save(state)", finish)
+
+
+class EnglishA2RoleplayDailyPlanTests(unittest.TestCase):
+    def test_roleplay_mistakes_are_counted_in_a2_daily_review(self):
+        root = Path(__file__).resolve().parents[1]
+        daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        self.assertIn("familyCenterEnglishA2RoleplayMistakes_v1", daily)
+        self.assertIn("a2RoleplayMistakes.items.length", daily)
+        self.assertIn("renderRoleplayList();", script)
+        self.assertIn("english-a2-roleplay-list", script)
