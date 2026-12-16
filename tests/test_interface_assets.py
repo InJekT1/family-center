@@ -1968,6 +1968,22 @@ class EnglishA2ListeningTests(unittest.TestCase):
         self.assertIn("At half past one", script)
         self.assertIn("I booked a double room for two nights.", script)
 
+    def test_a2_listening_ids_dialogue_references_and_transcript_timing(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        questions = re.findall(r"\\{id:'(l\\d+)',dialogue:(\\d+),q:", script)
+        ids = [question_id for question_id, _ in questions]
+        self.assertEqual(len(ids), 18)
+        self.assertEqual(len(set(ids)), 18)
+        self.assertTrue({"l1", "l2", "l3", "l4", "l5", "l6"}.issubset(set(ids)))
+        self.assertEqual({int(dialogue_id) for _, dialogue_id in questions}, {0, 1, 2})
+        question_start = script.index("function listeningQuestion()")
+        answer_start = script.index("function checkListening(value)")
+        finish_start = script.index("function finishListening()")
+        self.assertIn("audioButton(audio)", script[question_start:answer_start])
+        self.assertNotIn("Текст диалога:", script[question_start:answer_start])
+        self.assertIn("Текст диалога:", script[answer_start:finish_start])
+
     def test_a2_listening_mistakes_are_persisted_and_reviewed(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
