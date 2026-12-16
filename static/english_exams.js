@@ -102,7 +102,7 @@
       const title=document.createElement('b');title.textContent=item.name;
       const detail=document.createElement('small');detail.style.cssText='color:var(--muted);';detail.textContent=item.detail;
       const state=document.createElement('small');state.style.cssText='color:var(--muted);';
-      state.textContent=item.ready?(item.id==='a1'?'Доступен: пройдены темы курса и зачтён A0':'Доступен: пройдены алфавит и чтение'):(item.id==='a0'?'Сначала заверши 7 уроков алфавита и 5 уроков чтения':'Для доступа нужны пройденные темы A1 и зачтённый экзамен A0');
+      state.textContent=item.ready?(item.id==='a1'?'Доступен: пройдены темы курса и зачтён A0':'Доступен: пройдены алфавит и чтение'):(item.id==='a0'?'Сначала заверши 7 уроков алфавита и 8 уроков чтения':'Для доступа нужны пройденные темы A1 и зачтённый экзамен A0');
       const btn=document.createElement('button');btn.type='button';btn.className='primary';btn.disabled=!item.ready;btn.textContent=item.ready?'Начать экзамен':'Пока закрыт';btn.onclick=()=>start(item.id);
       row.append(title,detail,state,btn);box.appendChild(row);
     });
