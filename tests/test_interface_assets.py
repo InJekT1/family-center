@@ -1971,7 +1971,7 @@ class EnglishA2ListeningTests(unittest.TestCase):
     def test_a2_listening_ids_dialogue_references_and_transcript_timing(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
-        questions = re.findall(r"\\{id:'(l\\d+)',dialogue:(\\d+),q:", script)
+        questions = re.findall(r"\{id:'(l\d+)',dialogue:(\d+),q:", script)
         ids = [question_id for question_id, _ in questions]
         self.assertEqual(len(ids), 18)
         self.assertEqual(len(set(ids)), 18)
