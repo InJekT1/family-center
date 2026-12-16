@@ -3730,6 +3730,13 @@ async def apply_offline_budget_transaction(request: Request, db: Session = Depen
     family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
     if not family:
         return JSONResponse({"error": "family_required"}, status_code=403, headers=headers)
+
+    # Serialize shared-ledger writes before reading the active period. A period
+    # close may otherwise win the lock after this request has read a stale label,
+    # causing an offline entry to be attached to the wrong budget period.
+    if not is_personal:
+        _lock_family_budget(db, user.family_id)
+        db.refresh(family)
     period_label = family.current_period or get_current_period_label(family.budget_close_day or 9)
     existing = db.query(models.BudgetOperation).filter_by(
         family_id=user.family_id, operation_key=operation_key,
@@ -3759,8 +3766,6 @@ async def apply_offline_budget_transaction(request: Request, db: Session = Depen
     if not category_exists:
         return JSONResponse({"error": "category_not_found"}, status_code=422, headers=headers)
 
-    if not is_personal:
-        _lock_family_budget(db, user.family_id)
     if not _claim_budget_operation(db, user.family_id, user.id, operation_key, "offline_transaction_add"):
         existing = db.query(models.BudgetOperation).filter_by(
             family_id=user.family_id, operation_key=operation_key,
