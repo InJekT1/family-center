@@ -1073,7 +1073,7 @@ def run_optional_pin_e2e(browser, base_url: str) -> None:
     context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     page = context.new_page()
     page_errors: list[str] = []
-    page.on("pageerror", lambda error: page_errors.append(str(error)))
+    page.on("pageerror", lambda error: page_errors.append(f"{error}\n{error.stack}"))
     login(
         page, base_url, skip_setup_pin=True,
         username=OPTIONAL_PIN_USERNAME, password=PASSWORD
