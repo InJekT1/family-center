@@ -1530,9 +1530,19 @@ def run_offline_shopping_e2e(browser, base_url: str) -> None:
             f"queued_operations={coffee_operations!r}"
         ) from error
     assert page.get_by_text("Йогурт", exact=True).count() == 0, "Deleted shopping item reappeared after restart"
-    assert page.locator("#offline-shopping-items article.offline-task").filter(
-        has_text="Овсянка"
-    ).count() == 2, "The base-basket template and exactly one active copy must survive offline restart"
+    oats_rows = page.locator("#offline-shopping-items article.offline-task").filter(has_text="Овсянка")
+    oats_snapshot = secure_profile_get(page, identity, "snapshots", "1:1") or {}
+    oats_saved = [
+        {"id": item.get("id"), "is_base_basket": item.get("is_base_basket"),
+         "is_bought": item.get("is_bought"), "pending": item.get("pending")}
+        for item in (oats_snapshot.get("shopping") or {}).get("items", [])
+        if item.get("name") == "Овсянка"
+    ]
+    assert oats_rows.count() == 2, (
+        "The base-basket template and exactly one active copy must survive offline restart: "
+        f"rendered_count={oats_rows.count()}, rendered_rows={oats_rows.all_inner_texts()!r}, "
+        f"saved_items={oats_saved!r}"
+    )
     assert len(secure_profile_read(page, identity, "queue")) == 6, (
         "Offline shopping queue must survive a full page restart"
     )
