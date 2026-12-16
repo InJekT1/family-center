@@ -2333,7 +2333,7 @@ class EnglishA2SoundDiscriminationTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_a2_sound_discrimination.js").read_text(encoding="utf-8")
         template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
-        self.assertEqual(script.count('id:"'), 12)
+        self.assertEqual(script.count('"id":"'), 12)
         self.assertIn("const questions=pairs.flatMap", script)
         self.assertIn("id:pair.id+'-a'", script)
         self.assertIn("id:pair.id+'-b'", script)
