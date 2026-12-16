@@ -49,8 +49,10 @@ class InterfaceAssetTests(unittest.TestCase):
         sync = read("english_sync.js")
 
         self.assertEqual(course.count("{title:'Урок "), 12)  # 7 alphabet + 5 reading
-        self.assertEqual(units.count("'"), units.count("'"))  # source is valid UTF-8 and readable
-        self.assertEqual(units.count("'"), units.count("'"))
+        words_section = course.split("const words = [", 1)[1].split("\\n  ];", 1)[0]
+        self.assertEqual(sum(line.strip().startswith("[") for line in words_section.splitlines()), 188)
+        self.assertEqual(units.count("categories=['"), 1)
+        self.assertEqual(units.count("'Базовые слова'"), 1)
         self.assertEqual(grammar.count("{title:'"), 8)
         self.assertEqual(dialogues.count("{title:'"), 6)
         for category in (
@@ -70,9 +72,9 @@ class InterfaceAssetTests(unittest.TestCase):
             self.assertIn(key, sync)
         self.assertIn("Экзамен A0", exams)
         self.assertIn("Экзамен A1", exams)
-        self.assertIn("minutes:4", daily)
-        self.assertIn("minutes:5", daily)
-        self.assertIn("minutes:3", daily)
+        self.assertEqual(daily.count("minutes:4"), 3)
+        self.assertEqual(daily.count("minutes:5"), 1)
+        self.assertEqual(daily.count("minutes:3"), 1)
 
     def test_gitignore_excludes_local_session_secret_and_sqlite_sidecars(self):
         root = Path(__file__).resolve().parents[1]
