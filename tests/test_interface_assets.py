@@ -97,6 +97,10 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertEqual(daily.count("minutes:4"), 3)
         self.assertEqual(daily.count("minutes:5"), 1)
         self.assertEqual(daily.count("minutes:3"), 1)
+        self.assertIn("courseComplete=s.every", daily)
+        self.assertIn("target:'english-final-exams'", daily)
+        self.assertIn("Практика диалогов", daily)
+        self.assertIn("Повторение перед экзаменом", daily)
 
     def test_gitignore_excludes_local_session_secret_and_sqlite_sidecars(self):
         root = Path(__file__).resolve().parents[1]
