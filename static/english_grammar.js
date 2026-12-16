@@ -48,8 +48,7 @@
       ['What означает:',['что / какой','где','когда'],'что / какой','What = что или какой.'],
       ['Who означает:',['кто','почему','как'],'кто','Who = кто.'],
       ['Как спросить «Как дела?»',['How are you?','Where are you?','What are you?'],'How are you?','How = как.'],
-      ['Выбери правильный порядок: «Когда она работает?»',['When does she work?','When she does work?','When do she works?'],'When does she work?','Does стоит перед подлежащим, основной глагол без -s.']]}
-
+      ['Выбери правильный порядок: «Когда она работает?»',['When does she work?','When she does work?','When do she works?'],'When does she work?','Does стоит перед подлежащим, основной глагол без -s.']]},
     {title:'9. There is / There are',goal:'Сказать, что где-то что-то есть.',theory:'There is используем с одним предметом: There is a book. There are — с несколькими: There are two books. Вопрос: Is there…? / Are there…? Отрицание: There is not / There are not.',examples:[['There is a table in the room.','В комнате есть стол.'],['There are two windows.','Есть два окна.'],['Is there a shop near here?','Здесь рядом есть магазин?']],audio:'There is a table. There are two windows. Is there a shop near here?',questions:[
       ['There ___ a cat in the garden.',['is','are','am'],'is','A cat — один предмет, используем is.'],
       ['There ___ three chairs.',['is','are','am'],'are','Three chairs — множественное число, используем are.'],
