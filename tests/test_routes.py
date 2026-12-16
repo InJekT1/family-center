@@ -2300,6 +2300,59 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertTrue(db.query(models.ActiveTreatmentCourse).filter_by(id=treatment_id).one().is_active)
             self.assertIsNotNone(db.query(models.DoctorAppointment).filter_by(id=visit_id).one_or_none())
 
+    def test_health_patient_cannot_mutate_creator_owned_treatment_or_visit(self):
+        past_visit = "2026-12-15T10:00"
+        with self.TestSessionLocal() as db:
+            treatment = models.ActiveTreatmentCourse(
+                family_id=self.family_a_id, created_by_user_id=self.user_a_id,
+                patient_user_id=self.user_b_id, patient_name="User B",
+                medicine_name="Private medicine", dosage="1 tablet",
+                interval_hours=8, next_dose_at=datetime(2026, 12, 16, 12, 0),
+                last_temp="36.6", is_active=True,
+            )
+            visit = models.DoctorAppointment(
+                family_id=self.family_a_id, created_by_user_id=self.user_a_id,
+                patient_user_id=self.user_b_id, patient_name="User B",
+                specialty="Therapist", visit_at=past_visit,
+                notes="Original notes", doctor_recommendations="Original plan",
+                is_completed=False,
+            )
+            db.add_all([treatment, visit])
+            db.commit()
+            treatment_id, visit_id = treatment.id, visit.id
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        responses = [
+            self.client.post(f"/health/treatment/dose/{treatment_id}",
+                             data={"temp": "39.0"}, follow_redirects=False),
+            self.client.post(f"/health/treatment/stop/{treatment_id}",
+                             follow_redirects=False),
+            self.client.post(f"/health/visit/edit/{visit_id}", data={
+                "patient_name": "User B", "specialty": "Changed",
+                "visit_at": "2026-12-20T11:00", "clinic_place": "Changed",
+                "notes": "Changed notes",
+            }, follow_redirects=False),
+            self.client.post(f"/health/visit/complete/{visit_id}",
+                             data={"doctor_recommendations": "Changed plan"},
+                             follow_redirects=False),
+            self.client.post(f"/health/visit/delete/{visit_id}",
+                             follow_redirects=False),
+        ]
+        self.assertTrue(all(response.status_code == 303 for response in responses))
+
+        with self.TestSessionLocal() as db:
+            treatment = db.query(models.ActiveTreatmentCourse).filter_by(id=treatment_id).one()
+            self.assertTrue(treatment.is_active)
+            self.assertEqual(treatment.next_dose_at, datetime(2026, 12, 16, 12, 0))
+            self.assertEqual(treatment.last_temp, "36.6")
+            visit = db.query(models.DoctorAppointment).filter_by(id=visit_id).one()
+            self.assertFalse(visit.is_completed)
+            self.assertEqual(visit.visit_at, past_visit)
+            self.assertEqual(visit.specialty, "Therapist")
+            self.assertEqual(visit.notes, "Original notes")
+            self.assertEqual(visit.doctor_recommendations, "Original plan")
+
+
     def test_today_treatment_confirmation_is_only_shown_to_course_creator(self):
         with self.TestSessionLocal() as db:
             treatment = models.ActiveTreatmentCourse(
