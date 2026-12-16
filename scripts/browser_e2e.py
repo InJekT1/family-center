@@ -1201,13 +1201,35 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
         );
         localStorage.setItem('familyCenterEnglishA0_v1', JSON.stringify(done(7)));
         localStorage.setItem('familyCenterEnglishReading_v1', JSON.stringify(done(5)));
-        localStorage.setItem('familyCenterEnglishUnitsA1_v1', JSON.stringify(done(11)));
+        const units = done(11);
+        units["7"] = {done: false, offset: 32};
+        localStorage.setItem('familyCenterEnglishUnitsA1_v1', JSON.stringify(units));
         localStorage.setItem('familyCenterEnglishGrammarA1_v1', JSON.stringify({}));
     }""")
     page.reload(wait_until="domcontentloaded")
     page.locator("#today.section.active").wait_for(state="visible", timeout=10000)
     unlock_local_vault(page)
     open_more_section(page, "Английский", "english")
+
+    # The final vocabulary chunk contains one new word; its quiz must include
+    # four previously studied words so the learner still gets five questions.
+    page.locator("#english-units-list button").nth(7).click()
+    assert page.locator("#english-units-status").inner_text() == "Слова 1 из 1"
+    page.locator("#english-units-actions button").filter(has_text="Показать перевод").click()
+    page.locator("#english-units-actions button").filter(has_text="Знаю").click()
+    assert page.locator("#english-units-status").inner_text() == "Проверка: вопрос 1 из 5"
+
+    page.evaluate("""() => {
+        const done = total => Object.fromEntries(
+            Array.from({length: total}, (_, index) => [String(index), {
+                done: true, score: 5, completedAt: new Date().toISOString()
+            }])
+        );
+        localStorage.setItem('familyCenterEnglishUnitsA1_v1', JSON.stringify(done(11)));
+    }""")
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
 
     page.locator("#grammar-list button").first.click()
     page.locator("#grammar-stage").wait_for(state="visible")
