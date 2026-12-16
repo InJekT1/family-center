@@ -68,7 +68,7 @@
   function playDialogue(){
     const d=items[index];if(!d||!d.lines)return;
     stop();let i=0;
-    const next=()=>{if(i>=d.lines.length)return;const [speaker,line]=d.lines[i++];$('listening-prompt').textContent=speaker+': '+line;
+    const next=()=>{if(i>=d.lines.length)return;const [speaker,line]=d.lines[i++];$('listening-prompt').textContent='Слушай внимательно… реплика '+i+' из '+d.lines.length;
       if(!('speechSynthesis'in window)){ $('listening-speech-result').textContent='Озвучка недоступна. Прочитай реплики самостоятельно.';return;}
       const u=new SpeechSynthesisUtterance(line);u.lang='en-US';u.rate=0.78;
       const voice=speechSynthesis.getVoices().find(v=>/^en(-|_)/i.test(v.lang));if(voice)u.voice=voice;
