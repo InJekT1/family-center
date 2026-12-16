@@ -2371,8 +2371,8 @@ class EnglishB1CompleteCourseTests(unittest.TestCase):
     def test_b1_has_twelve_grammar_lessons_and_one_hundred_twenty_vocabulary_items(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_b1.js").read_text(encoding="utf-8")
-        grammar = json.loads(re.search(r"const grammar=(\\[.*?\\]),themes=", script, re.S).group(1))
-        themes = json.loads(re.search(r",themes=(\\[.*?\\]),readings=", script, re.S).group(1))
+        grammar = json.loads(re.search(r"const grammar=(\[.*?\]),themes=", script, re.S).group(1))
+        themes = json.loads(re.search(r",themes=(\[.*?\]),readings=", script, re.S).group(1))
         self.assertEqual(len(grammar), 12)
         self.assertTrue(all(len(item["qs"]) == 5 for item in grammar))
         self.assertEqual(len(themes), 10)
@@ -2382,10 +2382,10 @@ class EnglishB1CompleteCourseTests(unittest.TestCase):
     def test_b1_has_eight_five_question_reading_and_listening_units(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_b1.js").read_text(encoding="utf-8")
-        readings = json.loads(re.search(r",readings=(\\[.*?\\]),listening=", script, re.S).group(1))
-        listening = json.loads(re.search(r",listening=(\\[.*?\\]),speaking=", script, re.S).group(1))
-        speaking = json.loads(re.search(r",speaking=(\\[.*?\\]),writing=", script, re.S).group(1))
-        writing = json.loads(re.search(r",writing=(\\[.*?\\]);", script, re.S).group(1))
+        readings = json.loads(re.search(r",readings=(\[.*?\]),listening=", script, re.S).group(1))
+        listening = json.loads(re.search(r",listening=(\[.*?\]),speaking=", script, re.S).group(1))
+        speaking = json.loads(re.search(r",speaking=(\[.*?\]),writing=", script, re.S).group(1))
+        writing = json.loads(re.search(r",writing=(\[.*?\]);", script, re.S).group(1))
         self.assertEqual(len(readings), 8)
         self.assertTrue(all(len(item["qs"]) == 5 and len(item["text"].split()) >= 100 for item in readings))
         self.assertEqual(len(listening), 8)
