@@ -1310,3 +1310,15 @@ class InterfaceAssetTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_storage_catalog_has_working_combined_search_and_category_filter(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates" / "tab_storage.html").read_text(encoding="utf-8")
+        script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        self.assertIn('id="storage-search"', template)
+        self.assertIn('id="storage-category-filter"', template)
+        self.assertIn('data-category="{{ (st.category or \'Прочее\') | lower }}"', template)
+        self.assertIn('function filterStorageItems()', script)
+        self.assertIn("row.dataset.search", script)
+        self.assertIn("row.dataset.category", script)
+        self.assertIn("storage-filter-empty", script)
