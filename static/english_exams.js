@@ -48,7 +48,13 @@
       ['Грамматика','She ___ swim very well.',['can','cans','is can','canning'],'can','После can основной глагол используется без окончания.'],
       ['Грамматика','The cat is ___ the table.',['under','between','behind of','at to'],'under','Under означает «под».'],
       ['Грамматика','This is ___ brother.',['my','me','I','mine is'],'my','Перед существительным используем притяжательное my.'],
-      ['Грамматика','Как спросить «Она дома?»',['Is she at home?','She is at home?','Does she at home?','Are she at home?'],'Is she at home?','В вопросе с to be ставим is перед подлежащим.']
+      ['Грамматика','Как спросить «Она дома?»',['Is she at home?','She is at home?','Does she at home?','Are she at home?'],'Is she at home?','В вопросе с to be ставим is перед подлежащим.'],
+      ['Грамматика','Look! The children ___ in the garden.',['are playing','play','plays','is playing'],'are playing','Look! показывает действие сейчас: are + playing.'],
+      ['Грамматика','I usually ___ coffee, but now I ___ tea.',['drink / am drinking','am drinking / drink','drinks / drinking','drink / drink'],'drink / am drinking','Привычка — Present Simple; действие сейчас — Present Continuous.'],
+      ['Грамматика','Yesterday she ___ at home.',['was','were','is','did'],'was','С she в прошедшем времени to be используем was.'],
+      ['Грамматика','___ you visit your friend yesterday?',['Did','Do','Were','Are'],'Did','Вопрос Past Simple: Did + подлежащее + начальная форма.'],
+      ['Грамматика','We ___ to the park last Sunday.',['went','goed','go','gone'],'went','Go — неправильный глагол, Past Simple — went.'],
+      ['Грамматика','I think I ___ help you.',['will','am will','will to','wills'],'will','После will ставим глагол без to и окончаний.']
     ]
   };
   const listeningBank={
@@ -87,7 +93,7 @@
   }
   function progress(){
     const a0=countDone('familyCenterEnglishA0_v1',7)&&countDone('familyCenterEnglishReading_v1',12)&&countDone('familyCenterEnglishFoundationsA0_v1',10);
-    const a1=countDone('familyCenterEnglishUnitsA1_v1',11)&&countDone('familyCenterEnglishGrammarA1_v1',12)&&countDone('familyCenterEnglishDialogsA1_v1',10);
+    const a1=countDone('familyCenterEnglishUnitsA1_v1',11)&&countDone('familyCenterEnglishGrammarA1_v1',18)&&countDone('familyCenterEnglishDialogsA1_v1',10);
     const state=read(KEY),passedA0=(state.a0||[]).some(x=>x.passed);
     return {a0,a1,passedA0};
   }
@@ -100,14 +106,14 @@
     const p=progress(),box=$('english-exam-levels');if(!box)return;box.innerHTML='';
     const levels=[
       {id:'a0',name:'Экзамен A0 · Основы',ready:p.a0,detail:'Алфавит, звуки, чтение и первые фразы · 18 вопросов'},
-      {id:'a1',name:'Экзамен A1 · Начальный уровень',ready:p.a0&&p.passedA0&&p.a1,detail:'Словарь, грамматика, чтение и диалоги · 28 вопросов'}
+      {id:'a1',name:'Экзамен A1 · Начальный уровень',ready:p.a0&&p.passedA0&&p.a1,detail:'Словарь, грамматика, чтение и диалоги · 34 вопроса'}
     ];
     levels.forEach(item=>{
       const row=document.createElement('div');row.style.cssText='border:1px solid var(--border);border-radius:10px;padding:10px;display:grid;gap:7px;';
       const title=document.createElement('b');title.textContent=item.name;
       const detail=document.createElement('small');detail.style.cssText='color:var(--muted);';detail.textContent=item.detail;
       const state=document.createElement('small');state.style.cssText='color:var(--muted);';
-      state.textContent=item.ready?(item.id==='a1'?'Доступен: пройдены темы курса и зачтён A0':'Доступен: пройдены алфавит, чтение и первые фразы'):(item.id==='a0'?'Сначала заверши алфавит, 12 уроков чтения и 10 уроков первых фраз':'Для доступа нужны пройденные темы A1 и зачтённый экзамен A0');
+      state.textContent=item.ready?(item.id==='a1'?'Доступен: пройдены темы курса и зачтён A0':'Доступен: пройдены алфавит, чтение и первые фразы'):(item.id==='a0'?'Сначала заверши алфавит, 12 уроков чтения и 10 уроков первых фраз':'Для доступа нужны пройденные темы A1 (включая 18 уроков грамматики) и зачтённый экзамен A0');
       const btn=document.createElement('button');btn.type='button';btn.className='primary';btn.disabled=!item.ready;btn.textContent=item.ready?'Начать экзамен':'Пока закрыт';btn.onclick=()=>start(item.id);
       row.append(title,detail,state,btn);box.appendChild(row);
     });
