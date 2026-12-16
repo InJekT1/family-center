@@ -7219,6 +7219,19 @@ class RouteAuthorizationTests(unittest.TestCase):
 
 
 
+    def test_profile_update_serializes_payday_changes_with_budget_period_lock(self):
+        with patch.object(main_module, "_lock_family_budget", wraps=main_module._lock_family_budget) as lock:
+            response = self.client.post(
+                "/profile/update",
+                data={
+                    "display_name": "User A", "birth_date": "", "gender": "M",
+                    "theme": "light", "salary_day": "12",
+                },
+                follow_redirects=False,
+            )
+        self.assertEqual(response.status_code, 303)
+        lock.assert_called_once_with(unittest.mock.ANY, self.family_a_id)
+
     def test_profile_salary_day_updates_shared_cycle_and_extends_current_period(self):
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
