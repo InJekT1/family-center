@@ -123,8 +123,9 @@
   function saveReview(){try{localStorage.setItem(REVIEW_KEY,JSON.stringify(reviewItems.slice(-120)));}catch(e){}renderReviewControls();window.dispatchEvent(new CustomEvent('family-english-progress'));}
   function renderReviewControls(){
     const count=$('grammar-review-count'),button=$('grammar-review-start'),mixed=$('grammar-mixed-start');
-    if(count)count.textContent='Ошибки для повторения: '+reviewItems.length;
-    if(button){button.textContent='Повторить ошибки ('+reviewItems.length+')';button.disabled=!reviewItems.length;}
+    const due=reviewItems.filter(item=>(item.dueAt||0)<=Date.now()).length;
+    if(count)count.textContent='К повторению сейчас: '+due+' · всего ошибок: '+reviewItems.length;
+    if(button){button.textContent='Повторить ошибки ('+due+')';button.disabled=!due;}
     if(mixed)mixed.disabled=!vocabularyDone();
   }
   function updateReview(id,q,ok){
@@ -225,7 +226,7 @@
     $('grammar-quiz').style.display='block';showQuestion();$('grammar-stage').scrollIntoView({behavior:'smooth',block:'start'});
   }
   function startReview(){
-    const due=reviewItems.slice().sort((a,b)=>(a.dueAt||0)-(b.dueAt||0)).slice(0,10);
+    const due=reviewItems.filter(item=>(item.dueAt||0)<=Date.now()).sort((a,b)=>(a.dueAt||0)-(b.dueAt||0)).slice(0,10);
     if(!due.length)return;
     startSession(due.map(x=>x.question),due.map(x=>x.id),'Повторение ошибок · грамматика','review');
   }
