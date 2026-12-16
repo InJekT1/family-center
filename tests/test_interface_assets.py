@@ -1327,9 +1327,6 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertNotIn('<details class="fc-meal-future-plans" open', mealplan)
         self.assertIn('id="dm-plan-date"', (Path(__file__).resolve().parents[1] / "templates" / "modals.html").read_text(encoding="utf-8"))
 
-if __name__ == "__main__":
-    unittest.main()
-
     def test_storage_catalog_has_working_combined_search_and_category_filter(self):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates" / "tab_storage.html").read_text(encoding="utf-8")
@@ -1341,3 +1338,7 @@ if __name__ == "__main__":
         self.assertIn("row.dataset.search", script)
         self.assertIn("row.dataset.category", script)
         self.assertIn("storage-filter-empty", script)
+
+
+if __name__ == "__main__":
+    unittest.main()
