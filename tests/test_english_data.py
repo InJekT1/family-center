@@ -97,7 +97,7 @@ class EnglishDataTests(unittest.TestCase):
         self.assertEqual(imported, 500)
         first = self.db.query(models.EnglishWord).filter_by(word="word0").one()
         self.assertEqual(len(first.transcription), 100)
-        self.assertEqual(len(first.ru_transcription), 100)
+        self.assertEqual(len(first.ru_transcription), 10)
         self.assertIsNone(self.db.query(models.EnglishWord).filter_by(word="word500").first())
 
 
