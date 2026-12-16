@@ -13,6 +13,30 @@ from app.main import app, _aggregate_recipe_ingredients, _estimate_recipe_ingred
 
 
 class InterfaceAssetTests(unittest.TestCase):
+    def test_english_failed_grammar_and_dialogue_assessments_can_be_retried(self):
+        root = Path(__file__).resolve().parents[1]
+        grammar = (root / "static" / "english_grammar.js").read_text(encoding="utf-8")
+        dialogues = (root / "static" / "english_dialogues.js").read_text(encoding="utf-8")
+        grammar_handler = grammar.split("$('grammar-next').addEventListener('click',()=>", 1)[1]
+        dialogue_handler = dialogues.split("$('dialogue-next').addEventListener('click',()=>", 1)[1]
+        self.assertLess(
+            grammar_handler.index("==='Повторить тест'"),
+            grammar_handler.index("if(resultShown)"),
+        )
+        self.assertLess(
+            dialogue_handler.index("==='Повторить вопросы'"),
+            dialogue_handler.index("if(resultShown)"),
+        )
+
+    def test_english_spaced_repetition_uses_local_calendar_dates(self):
+        root = Path(__file__).resolve().parents[1]
+        course = (root / "static" / "english_course.js").read_text(encoding="utf-8")
+        # UTC ISO dates can be yesterday/tomorrow relative to the learner's
+        # local calendar near midnight, shifting spaced-repetition intervals.
+        self.assertIn("const today=()=>localDate();", course)
+        self.assertIn("return localDate(d);", course)
+        self.assertNotIn("new Date().toISOString().slice(0,10)", course)
+
     def test_english_spaced_repetition_uses_local_calendar_dates(self):
         root = Path(__file__).resolve().parents[1]
         course = (root / "static" / "english_course.js").read_text(encoding="utf-8")
