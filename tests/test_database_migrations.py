@@ -120,6 +120,33 @@ class DatabaseMigrationSafetyTests(unittest.TestCase):
             finally:
                 test_engine.dispose()
 
+    def test_legacy_calendar_reminders_keep_original_recurrence_day(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database_path = Path(temp_dir) / "reminder-migration.db"
+            test_engine = create_engine(f"sqlite:///{database_path}")
+            try:
+                models.Base.metadata.create_all(bind=test_engine)
+                with test_engine.begin() as conn:
+                    conn.exec_driver_sql("ALTER TABLE calendar_reminders DROP COLUMN repeat_anchor_day")
+                    conn.exec_driver_sql(
+                        "INSERT INTO calendar_reminders "
+                        "(family_id, owner_id, title, remind_at, repeat_interval) "
+                        "VALUES (1, 1, 'Month end', '2027-01-31T09:00', 'monthly')"
+                    )
+
+                run_auto_migrations(target_engine=test_engine, create_backup=False)
+                columns = {column["name"] for column in inspect(test_engine).get_columns("calendar_reminders")}
+                self.assertIn("repeat_anchor_day", columns)
+                with test_engine.connect() as conn:
+                    self.assertEqual(
+                        conn.exec_driver_sql(
+                            "SELECT repeat_anchor_day FROM calendar_reminders WHERE title = 'Month end'"
+                        ).scalar_one(),
+                        31,
+                    )
+            finally:
+                test_engine.dispose()
+
     def test_daily_backup_is_verified_and_retention_keeps_newest(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             database_path = Path(temp_dir) / "family.db"
