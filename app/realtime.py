@@ -240,6 +240,12 @@ def run_auto_migrations(target_engine=engine, create_backup=True):
                 # Повторный запуск миграций штатен; остальные ошибки нельзя скрывать.
                 if "duplicate column name" not in str(exc).lower():
                     raise
+        # Preserve the originally selected day for reminders created before this field existed.
+        conn.execute(text(
+            "UPDATE calendar_reminders "
+            "SET repeat_anchor_day = CAST(substr(remind_at, 9, 2) AS INTEGER) "
+            "WHERE repeat_anchor_day IS NULL AND remind_at IS NOT NULL AND length(remind_at) >= 10"
+        ))
         for stmt in index_statements:
             conn.execute(text(stmt))
 
