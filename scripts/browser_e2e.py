@@ -1220,7 +1220,23 @@ def run_legacy_pin_e2e(browser, base_url: str) -> None:
     page.locator("#offline-security-change-pin").click()
     old_dialog = page.locator("dialog[open]").first
     old_dialog.wait_for(state="visible", timeout=5000)
-    old_dialog.get_by_role("button", name="Старый пароль", exact=True).click()
+    legacy_toggle = old_dialog.get_by_role("button", name="Старый пароль", exact=True)
+    if legacy_toggle.count() != 1:
+        details = old_dialog.evaluate("""dialog => ({
+            heading: dialog.querySelector('h2')?.textContent,
+            text: dialog.innerText,
+            buttons: [...dialog.querySelectorAll('button')].map(button => ({
+                text: button.textContent.trim(),
+                hidden: button.hidden,
+                disabled: button.disabled
+            })),
+            inputs: [...dialog.querySelectorAll('input')].map(input => ({
+                label: input.getAttribute('aria-label'),
+                hidden: input.hidden
+            }))
+        })""")
+        raise AssertionError(f"Legacy credential migration prompt is missing its old-password toggle: {details!r}")
+    legacy_toggle.click()
     old_dialog.locator('input[aria-label="Старый пароль"]').fill("LegacyVault!2026")
     old_dialog.locator('button[type="submit"]').click()
 
