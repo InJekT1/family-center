@@ -635,6 +635,9 @@ def _budget_close_state(db: Session, family):
         models.MandatoryPayment.family_id == family.id,
         models.MandatoryPayment.is_shared == True,
     ).order_by(models.MandatoryPayment.id).all()
+    income_confirmations = db.query(models.BudgetIncomeConfirmation).filter(
+        models.BudgetIncomeConfirmation.family_id == family.id,
+    ).order_by(models.BudgetIncomeConfirmation.id).all()
     transactions = db.query(models.Transaction).filter(
         models.Transaction.family_id == family.id,
         models.Transaction.is_personal == False,
@@ -663,6 +666,18 @@ def _budget_close_state(db: Session, family):
                 "default_amount": payment.default_amount,
             }
             for payment in mandatory
+        ],
+        # Confirmations for the newly opened period are also financial-cycle
+        # state. A later reopen must not silently retain them for a future retry.
+        "income_confirmations": [
+            {
+                "id": item.id,
+                "user_id": item.user_id,
+                "period_label": item.period_label,
+                "status": item.status,
+                "confirmed_at": item.confirmed_at.isoformat() if item.confirmed_at else None,
+            }
+            for item in income_confirmations
         ],
         "transactions": [
             {
@@ -2396,9 +2411,11 @@ def confirm_budget_income(request: Request, confirmation: str = Form(...), db: S
     user = get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/", status_code=303)
+    _lock_family_budget(db, user.family_id)
     family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
     if not family or confirmation not in ("complete", "no_income") or user.salary_day is None:
         return RedirectResponse(url="/?tab=budget&income_error=invalid", status_code=303)
+    db.refresh(family)
     period_label = family.current_period or get_current_period_label()
     record = db.query(models.BudgetIncomeConfirmation).filter(
         models.BudgetIncomeConfirmation.family_id == family.id,
