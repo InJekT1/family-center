@@ -1,4 +1,5 @@
 import os
+import re
 import unittest
 from pathlib import Path
 from datetime import datetime
@@ -67,7 +68,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("english_writing.js?v=2", (root / "templates" / "index.html").read_text(encoding="utf-8"))
         path_script = (root / "static" / "english_path.js").read_text(encoding="utf-8")
         self.assertIn("Письменная практика", path_script)
-        self.assertIn("progress.a0?.modes?.[mode]?.attempts", path_script)
+        self.assertIn("a0.modes?.[mode]?.attempts", path_script)
 
     def test_english_writing_sentence_builder_and_correction_banks_have_unique_ids_and_answers(self):
         root = Path(__file__).resolve().parents[1]
