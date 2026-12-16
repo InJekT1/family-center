@@ -5728,13 +5728,23 @@ def complete_checkup(request: Request, member_id: int = Form(...), checkup_code:
     if not user or not user.show_health:
         return RedirectResponse(url="/?tab=settings&err=health_access_disabled", status_code=303)
     if user and user.show_health:
+        clean_code = (checkup_code or "").strip()
         member = db.query(models.User).filter(
             models.User.id == member_id,
             models.User.family_id == user.family_id
         ).first()
-        if member:
-            db.add(models.CheckupHistory(family_id=user.family_id, member_id=member.id, checkup_code=checkup_code, completed_at=realtime.now_msk()))
-            db.commit()
+        if member and clean_code and len(clean_code) <= 120:
+            existing = db.query(models.CheckupHistory.id).filter(
+                models.CheckupHistory.family_id == user.family_id,
+                models.CheckupHistory.member_id == member.id,
+                models.CheckupHistory.checkup_code == clean_code,
+            ).first()
+            if not existing:
+                db.add(models.CheckupHistory(
+                    family_id=user.family_id, member_id=member.id,
+                    checkup_code=clean_code, completed_at=realtime.now_msk(),
+                ))
+                db.commit()
     return RedirectResponse(url="/?tab=health", status_code=303)
 
 STORAGE_CATEGORIES = {
