@@ -4385,6 +4385,10 @@ def update_car_settings(request: Request, car_name: str = Form(...), current_mil
     if not user:
         return RedirectResponse(url="/", status_code=303)
     car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
+    if car and current_mileage < car.current_mileage:
+        return RedirectResponse(
+            url="/?tab=auto&mileage_error=lower_than_current", status_code=303
+        )
     numeric_values = (work_dist_roundtrip, weekend_dist_per_day, avg_consumption, planned_fuel_price, buffer_percent)
     valid_settings = (
         all(math.isfinite(value) for value in numeric_values)
