@@ -9,7 +9,7 @@
       {title:'1. Алфавит',detail:'7 уроков • буквы и названия',done:count(a,7,x=>x&&x.done),total:7,target:'english-course'},
       {title:'2. Звуки и чтение',detail:'8 уроков • чтение и первые предложения',done:count(r,8,x=>x&&x.done),total:8,target:'english-reading-course'},
       {title:'3. Словарь A1',detail:'250 слов • 11 последовательных тем',done:count(u,11,x=>x&&x.done),total:11,target:'english-vocabulary-units'},
-      {title:'4. Грамматика A1',detail:'8 уроков • предложения и вопросы',done:count(g,8,x=>x&&x.done),total:8,target:'english-grammar-a1'},
+      {title:'4. Грамматика A1',detail:'12 уроков • предложения и вопросы',done:count(g,12,x=>x&&x.done),total:12,target:'english-grammar-a1'},
       {title:'5. Диалоги и аудирование',detail:'6 ситуаций • понимание речи',done:count(d,6,x=>x&&x.done),total:6,target:'english-dialogues-a1'}
     ];
   }
