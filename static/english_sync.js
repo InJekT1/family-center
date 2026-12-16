@@ -12,6 +12,34 @@
     'familyCenterEnglishCertificateName_v1',
     'familyCenterEnglishListeningA0_v1','familyCenterEnglishListeningA1_v1'
   ];
+  // Course scripts keep their familiar logical keys, but each account gets a
+  // separate localStorage namespace so switching family members cannot mix progress.
+  const expectedUserId=Number(document.body.dataset.userId);
+  const expectedFamilyId=Number(document.body.dataset.familyId);
+  const identity=String(expectedUserId)+':'+String(expectedFamilyId);
+  const scopedKey=key=>'familyCenterEnglishAccount_v1:'+identity+':'+key;
+  const originalGetItem=Storage.prototype.getItem;
+  const originalSetItem=Storage.prototype.setItem;
+  const originalRemoveItem=Storage.prototype.removeItem;
+  Storage.prototype.getItem=function(key){
+    const value=String(key);
+    return this===localStorage&&KEYS.includes(value)
+      ? originalGetItem.call(this,scopedKey(value))
+      : originalGetItem.call(this,key);
+  };
+  Storage.prototype.setItem=function(key,value){
+    const name=String(key);
+    const scoped=this===localStorage&&KEYS.includes(name);
+    const result=originalSetItem.call(this,scoped?scopedKey(name):key,value);
+    if(scoped)schedule();
+    return result;
+  };
+  Storage.prototype.removeItem=function(key){
+    const name=String(key);
+    return originalRemoveItem.call(
+      this,this===localStorage&&KEYS.includes(name)?scopedKey(name):key
+    );
+  };
   const status=document.getElementById('english-sync-status');
   let revision=0,ready=false,busy=false,timer=null,lastServerUpdated='',applyingRemote=false;
   const say=(message,good=false)=>{
@@ -52,15 +80,24 @@
     }finally{applyingRemote=false;}
   };
   const getServer=async()=>{
-    const response=await fetch(API,{credentials:'same-origin',headers:{'Accept':'application/json'}});
+    const response=await fetch(API,{credentials:'same-origin',cache:'no-store',headers:{'Accept':'application/json'}});
     if(!response.ok)throw new Error(response.status===401?'Войди в аккаунт, чтобы синхронизировать прогресс.':response.status===403?'Для аккаунта отключён доступ к английскому.':'Не удалось получить прогресс с сервера.');
-    return response.json();
+    const data=await response.json();
+    if(Number(data.user_id)!==expectedUserId||Number(data.family_id)!==expectedFamilyId)
+      throw new Error('Аккаунт изменился в другой вкладке. Обнови страницу перед синхронизацией.');
+    return data;
   };
   const putServer=async(progress,rev)=>{
-    const response=await fetch(API,{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({revision:rev,progress})});
+    const response=await fetch(API,{method:'PUT',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({
+      revision:rev,progress,expected_user_id:expectedUserId,expected_family_id:expectedFamilyId
+    })});
     const data=await response.json().catch(()=>({}));
+    if(response.status===409&&data.error==='identity_mismatch')
+      throw new Error('Аккаунт изменился в другой вкладке. Изменения сохранены локально; обнови страницу.');
     if(response.status===409)return {conflict:true,data};
     if(!response.ok)throw new Error(response.status===413?'Объём прогресса слишком велик для синхронизации.':'Не удалось сохранить прогресс на сервере.');
+    if(Number(data.user_id)!==expectedUserId||Number(data.family_id)!==expectedFamilyId)
+      throw new Error('Сервер вернул прогресс другого аккаунта. Синхронизация остановлена.');
     return {conflict:false,data};
   };
   async function syncNow(){
@@ -91,12 +128,7 @@
     finally{busy=false;}
   }
   function schedule(){if(!ready||applyingRemote)return;clearTimeout(timer);timer=setTimeout(()=>{timer=null;syncNow();},1200);}
-  const originalSetItem=Storage.prototype.setItem;
-  Storage.prototype.setItem=function(key,value){
-    const result=originalSetItem.call(this,key,value);
-    if(this===localStorage&&KEYS.includes(String(key)))schedule();
-    return result;
-  };
+
   async function poll(){
     if(!ready||busy||timer!==null)return;
     try{
@@ -110,7 +142,7 @@
       }
     }catch(e){/* Offline polling is intentionally silent. */}
   }
-  window.addEventListener('storage',event=>{if(KEYS.includes(event.key))schedule();});
+  window.addEventListener('storage',event=>{if(KEYS.some(key=>event.key===scopedKey(key)))schedule();});
   window.addEventListener('online',schedule);
   getServer().then(async server=>{
     const combined=merge(server.progress||{},localSnapshot());
