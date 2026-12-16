@@ -6931,6 +6931,13 @@ class RouteAuthorizationTests(unittest.TestCase):
         )
         self.assertEqual(adjust.status_code, 303)
 
+        page = self.client.get("/?tab=budget&b_mode=personal")
+        self.assertIn("User B private goal", page.text)
+        self.assertIn("Только просмотр", page.text)
+        self.assertNotIn(f"/piggy/adjust/{bank_id}", page.text)
+        self.assertNotIn(f"openEditPiggy({bank_id})", page.text)
+        self.assertNotIn(f"/piggy/delete/{bank_id}", page.text)
+
         with self.TestSessionLocal() as db:
             saved = db.query(models.PiggyBank).filter_by(id=bank_id).one()
             self.assertEqual(saved.owner_id, self.user_b_id)
