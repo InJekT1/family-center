@@ -8,3 +8,4 @@ venv/
 *.sqlite3
 uploads/
 backups/
+.family_session_secret
