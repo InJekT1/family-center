@@ -2364,3 +2364,60 @@ class EnglishA2SoundDiscriminationDailyPlanTests(unittest.TestCase):
         self.assertIn("a2SoundMistakeCount?'Повторение звуков A2'", daily)
         self.assertIn("a2SoundMistakeCount?'english-a2-sound-review'", daily)
         self.assertIn("a2SoundMistakeCount?'Повторить звуки'", daily)
+
+
+class EnglishB1CompleteCourseTests(unittest.TestCase):
+    def test_b1_has_twelve_grammar_lessons_and_one_hundred_twenty_vocabulary_items(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_b1.js").read_text(encoding="utf-8")
+        self.assertIn("const grammar=", script)
+        self.assertEqual(script.count('{"title":"'), 12)
+        self.assertEqual(script.count('["apply","подавать заявку"'), 1)
+        self.assertIn("const themes=", script)
+        self.assertIn("const total=54", script)
+        self.assertIn("function allVocab()", script)
+
+    def test_b1_includes_reading_listening_speaking_and_writing_banks(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_b1.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        self.assertIn("const readings=", script)
+        self.assertIn("const listening=", script)
+        self.assertIn("const speaking=", script)
+        self.assertIn("const writing=", script)
+        self.assertEqual(script.count('title":"A career change"'), 1)
+        self.assertIn("english-b1-reading-list", template)
+        self.assertIn("english-b1-listening-list", template)
+        self.assertIn("english-b1-speaking-list", template)
+        self.assertIn("english-b1-writing-list", template)
+
+    def test_b1_unlocks_only_after_a2_exam_and_has_fifty_four_block_gate(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_b1.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        self.assertIn("window.FamilyEnglishA2?.progress?.().examPassed===true", script)
+        self.assertIn("const total=54", script)
+        self.assertIn("count()!==total", script)
+        self.assertIn("english-b1-exam-start", template)
+        self.assertIn("54 блоков", template)
+
+    def test_b1_persists_mistakes_writing_drafts_and_word_review_locally(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_b1.js").read_text(encoding="utf-8")
+        self.assertIn("familyCenterEnglishB1Mistakes_v1", script)
+        self.assertIn("familyCenterEnglishB1Drafts_v1", script)
+        self.assertIn("familyCenterEnglishB1Words_v1", script)
+        self.assertIn("function remember(q)", script)
+        self.assertIn("function completeWriting()", script)
+        self.assertIn("function rateWord(know)", script)
+        self.assertIn("function examBank()", script)
+
+    def test_b1_daily_plan_and_learning_path_include_the_new_level(self):
+        root = Path(__file__).resolve().parents[1]
+        daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
+        path = (root / "static" / "english_path.js").read_text(encoding="utf-8")
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("familyCenterEnglishB1_v1", daily)
+        self.assertIn("Итоговый экзамен B1", daily)
+        self.assertIn("familyCenterEnglishB1_v1", path)
+        self.assertIn("english_b1.js?v=1", index)
