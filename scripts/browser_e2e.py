@@ -1504,9 +1504,30 @@ def run_offline_shopping_e2e(browser, base_url: str) -> None:
     reveal_offline_data(page)
     page.get_by_text("Яблоки зелёные", exact=True).wait_for(state="visible", timeout=5000)
     page.get_by_text("Овсяное молоко", exact=True).wait_for(state="visible", timeout=5000)
-    page.locator("#offline-shopping-items article.offline-task").filter(has_text="Кофе").get_by_text(
-        "Вернуть в список", exact=True
-    ).wait_for(state="visible", timeout=5000)
+    coffee_row = page.locator("#offline-shopping-items article.offline-task").filter(has_text="Кофе")
+    try:
+        coffee_row.get_by_text("Вернуть в список", exact=True).wait_for(state="visible", timeout=5000)
+    except Exception as error:
+        saved_snapshot = secure_profile_get(page, identity, "snapshots", "1:1") or {}
+        saved_coffee = next(
+            (item for item in (saved_snapshot.get("shopping") or {}).get("items", [])
+             if item.get("name") == "Кофе"),
+            None,
+        )
+        coffee_operations = [
+            {"type": row.get("payload", {}).get("type"),
+             "item_id": row.get("payload", {}).get("item_id"),
+             "is_bought": row.get("payload", {}).get("is_bought"),
+             "created_at": row.get("created_at")}
+            for row in secure_profile_read(page, identity, "queue")
+            if row.get("payload", {}).get("type") == "set_bought"
+        ]
+        rendered_coffee = coffee_row.inner_text() if coffee_row.count() else "<row missing>"
+        raise AssertionError(
+            "Bought state was not restored after offline restart: "
+            f"rendered={rendered_coffee!r}, snapshot={saved_coffee!r}, "
+            f"queued_operations={coffee_operations!r}"
+        ) from error
     assert page.get_by_text("Йогурт", exact=True).count() == 0, "Deleted shopping item reappeared after restart"
     assert page.locator("#offline-shopping-items article.offline-task").filter(
         has_text="Овсянка"
