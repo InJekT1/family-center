@@ -202,6 +202,7 @@ class CalendarReminder(Base):
     remind_at = Column(String)
     repeat_interval = Column(String, default="once")
     custom_next_date = Column(String, nullable=True)
+    repeat_anchor_day = Column(Integer, nullable=True)
     is_shared = Column(Boolean, default=True)
     allowed_users = Column(String, default="")
 
