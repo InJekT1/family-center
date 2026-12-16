@@ -1883,6 +1883,78 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(car.current_mileage, 10000)
             self.assertEqual(db.query(models.CarLog).filter_by(log_type="fuel").count(), 0)
 
+    def test_shopping_fund_and_receipt_paths_do_not_double_charge_shared_budget(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            db.add(models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                author_name="User A", type="income", category="Salary",
+                amount=1000, is_personal=False,
+                period_label=family.current_period, is_archived=False,
+            ))
+            db.commit()
+
+        # Food fund is deducted from the shared budget when topped up.
+        self.client.post("/shopping/fund/topup", data={
+            "fund_type": "food", "amount": "300", "deduct_budget": "on",
+            "operation_key": "combined-food-topup",
+        }, follow_redirects=False)
+        # Household fund is tracked separately; purchase confirmation records
+        # its expense because this top-up was not deducted from the ledger.
+        self.client.post("/shopping/fund/topup", data={
+            "fund_type": "household", "amount": "200",
+            "operation_key": "combined-household-topup",
+        }, follow_redirects=False)
+
+        with self.TestSessionLocal() as db:
+            food_item = models.ShoppingItem(
+                family_id=self.family_a_id, name="Milk", is_bought=False,
+            )
+            household_item = models.ShoppingItem(
+                family_id=self.family_a_id, name="Diapers", is_bought=False,
+            )
+            db.add_all([food_item, household_item])
+            db.commit()
+            food_id, household_id = food_item.id, household_item.id
+
+        self.client.post(
+            f"/shopping/toggle/{food_id}", data={"actual_spent": "0"},
+            follow_redirects=False,
+        )
+        self.client.post(
+            f"/shopping/toggle/{household_id}", data={"actual_spent": "80"},
+            follow_redirects=False,
+        )
+        self.client.post("/shopping/close_receipt", data={
+            "fund_type": "food", "receipt_total": "100",
+            "selected_item_ids": str(food_id),
+            "operation_key": "combined-food-receipt",
+        }, follow_redirects=False)
+        self.client.post("/shopping/close_receipt", data={
+            "fund_type": "household", "receipt_total": "80",
+            "selected_item_ids": str(household_id),
+            "operation_key": "combined-household-receipt",
+        }, follow_redirects=False)
+
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            expenses = db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id, type="expense", is_personal=False,
+            ).all()
+            self.assertEqual(family.food_fund_budget, 300)
+            self.assertEqual(family.food_fund_spent, 100)
+            self.assertEqual(family.household_fund_budget, 200)
+            self.assertEqual(family.household_fund_spent, 80)
+            self.assertEqual(
+                sorted((tx.comment, tx.amount) for tx in expenses),
+                [("Покупка: Diapers", 80), ("Пополнение фонда: Продукты", 300)],
+            )
+            self.assertEqual(sum(tx.amount for tx in expenses), 380)
+            self.assertEqual(db.query(models.PurchaseReceipt).filter_by(
+                family_id=self.family_a_id,
+            ).count(), 2)
+
     def test_receipt_rejects_total_above_available_food_fund(self):
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
