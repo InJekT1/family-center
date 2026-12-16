@@ -9555,72 +9555,6 @@ class RouteAuthorizationTests(unittest.TestCase):
                 0,
             )
 
-class FrontendContractTests(unittest.TestCase):
-    def test_chat_template_handlers_are_defined(self):
-        templates_dir = Path("templates")
-        index_html = (templates_dir / "index.html").read_text(encoding="utf-8") + "\n" + (templates_dir / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (templates_dir / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
-        chat_html = (templates_dir / "tab_chat.html").read_text(encoding="utf-8")
-        for handler in ("onChatActionBtnClick", "cancelOneTapVoice", "finishOneTapVoice"):
-            self.assertRegex(
-                index_html,
-                rf"(?:async\s+)?function\s+{handler}\s*\(",
-                msg=f"Chat handler {handler} must be implemented in index.html",
-            )
-            self.assertIn(handler, chat_html)
-
-    def test_chat_action_handler_is_async(self):
-        index_html = (Path("templates") / "index.html").read_text(encoding="utf-8") + "\n" + (Path("templates") / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (Path("templates") / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
-        self.assertIn(
-            "async function onChatActionBtnClick",
-            index_html,
-            msg="onChatActionBtnClick uses await and must be async",
-        )
-
-    def test_inline_event_handlers_resolve_to_declared_functions(self):
-        templates_dir = Path("templates")
-        index_html = (templates_dir / "index.html").read_text(encoding="utf-8") + "\n" + (templates_dir / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (templates_dir / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
-        ui_js = (Path("static") / "family-center-ui.js").read_text(encoding="utf-8")
-        index_html += "\n" + ui_js
-        declared = set(re.findall(r"(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(", index_html))
-        if "window.showTab = activateTab" in ui_js:
-            declared.add("showTab")
-        declared.update(re.findall(
-            r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>",
-            index_html,
-        ))
-        ignored = {
-            "if", "return", "confirm", "alert", "preventDefault", "stopPropagation",
-            "closest", "querySelector", "getElementById", "setTimeout", "clearTimeout",
-            "trim", "reload", "focus", "blur", "play", "pause", "append", "remove", "assign",
-        }
-        missing = set()
-        for template_path in templates_dir.glob("*.html"):
-            html = template_path.read_text(encoding="utf-8")
-            for attribute in re.findall(
-                r"\bon(?:click|change|input|submit|keydown|keyup|touchstart|touchmove|touchend|contextmenu|ended|error)=['\"]([^'\"]*)['\"]",
-                html,
-            ):
-                for name in re.findall(r"\b([A-Za-z_$][\w$]*)\s*\(", attribute):
-                    if name not in declared and name not in ignored:
-                        missing.add((template_path.name, name))
-        self.assertEqual(sorted(missing), [])
-
-    def test_css_custom_properties_are_defined_or_have_fallbacks(self):
-        templates_dir = Path("templates")
-        all_html = "\n".join(
-            path.read_text(encoding="utf-8") for path in templates_dir.glob("*.html")
-        )
-        index_html = (templates_dir / "index.html").read_text(encoding="utf-8") + "\n" + (templates_dir / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (templates_dir / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
-        css_source = (Path("static") / "family-center-inline.css").read_text(encoding="utf-8")
-        defined = set(re.findall(r"--([\w-]+)\s*:", css_source))
-        missing = []
-        for match in re.finditer(r"var\(--([\w-]+)(\s*,[^)]*)?\)", all_html):
-            name, fallback = match.groups()
-            if name not in defined and not fallback:
-                missing.append(name)
-        self.assertEqual(sorted(set(missing)), [])
-
-
     def test_legacy_signed_session_cookie_remains_valid_as_version_one(self):
         import hashlib
         import hmac
@@ -9702,6 +9636,73 @@ class FrontendContractTests(unittest.TestCase):
         })
         with self.TestSessionLocal() as db:
             self.assertIsNone(main_module.get_current_user(stale_request, db))
+
+
+class FrontendContractTests(unittest.TestCase):
+    def test_chat_template_handlers_are_defined(self):
+        templates_dir = Path("templates")
+        index_html = (templates_dir / "index.html").read_text(encoding="utf-8") + "\n" + (templates_dir / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (templates_dir / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+        chat_html = (templates_dir / "tab_chat.html").read_text(encoding="utf-8")
+        for handler in ("onChatActionBtnClick", "cancelOneTapVoice", "finishOneTapVoice"):
+            self.assertRegex(
+                index_html,
+                rf"(?:async\s+)?function\s+{handler}\s*\(",
+                msg=f"Chat handler {handler} must be implemented in index.html",
+            )
+            self.assertIn(handler, chat_html)
+
+    def test_chat_action_handler_is_async(self):
+        index_html = (Path("templates") / "index.html").read_text(encoding="utf-8") + "\n" + (Path("templates") / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (Path("templates") / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+        self.assertIn(
+            "async function onChatActionBtnClick",
+            index_html,
+            msg="onChatActionBtnClick uses await and must be async",
+        )
+
+    def test_inline_event_handlers_resolve_to_declared_functions(self):
+        templates_dir = Path("templates")
+        index_html = (templates_dir / "index.html").read_text(encoding="utf-8") + "\n" + (templates_dir / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (templates_dir / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+        ui_js = (Path("static") / "family-center-ui.js").read_text(encoding="utf-8")
+        index_html += "\n" + ui_js
+        declared = set(re.findall(r"(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(", index_html))
+        if "window.showTab = activateTab" in ui_js:
+            declared.add("showTab")
+        declared.update(re.findall(
+            r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>",
+            index_html,
+        ))
+        ignored = {
+            "if", "return", "confirm", "alert", "preventDefault", "stopPropagation",
+            "closest", "querySelector", "getElementById", "setTimeout", "clearTimeout",
+            "trim", "reload", "focus", "blur", "play", "pause", "append", "remove", "assign",
+        }
+        missing = set()
+        for template_path in templates_dir.glob("*.html"):
+            html = template_path.read_text(encoding="utf-8")
+            for attribute in re.findall(
+                r"\bon(?:click|change|input|submit|keydown|keyup|touchstart|touchmove|touchend|contextmenu|ended|error)=['\"]([^'\"]*)['\"]",
+                html,
+            ):
+                for name in re.findall(r"\b([A-Za-z_$][\w$]*)\s*\(", attribute):
+                    if name not in declared and name not in ignored:
+                        missing.add((template_path.name, name))
+        self.assertEqual(sorted(missing), [])
+
+    def test_css_custom_properties_are_defined_or_have_fallbacks(self):
+        templates_dir = Path("templates")
+        all_html = "\n".join(
+            path.read_text(encoding="utf-8") for path in templates_dir.glob("*.html")
+        )
+        index_html = (templates_dir / "index.html").read_text(encoding="utf-8") + "\n" + (templates_dir / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (templates_dir / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+        css_source = (Path("static") / "family-center-inline.css").read_text(encoding="utf-8")
+        defined = set(re.findall(r"--([\w-]+)\s*:", css_source))
+        missing = []
+        for match in re.finditer(r"var\(--([\w-]+)(\s*,[^)]*)?\)", all_html):
+            name, fallback = match.groups()
+            if name not in defined and not fallback:
+                missing.append(name)
+        self.assertEqual(sorted(set(missing)), [])
+
 
     def test_logout_is_post_only_and_clears_session_cookie(self):
         client = TestClient(app)
