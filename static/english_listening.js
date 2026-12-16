@@ -40,7 +40,7 @@
   function speak(text,rate){return new Promise(resolve=>{
     if(!('speechSynthesis'in window)){ $('listening-speech-result').textContent='На устройстве нет встроенной озвучки. Можно прочитать фразу и повторить её самостоятельно.';resolve(false);return;}
     speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=rate||0.82;
-    const voice=speechSynthesis.getVoices().find(v=>/^en(-|_)/i.test(v.lang));if(voice)u.voice=voice;
+    const voices=speechSynthesis.getVoices().filter(v=>/^en(-|_)/i.test(v.lang));const speakerIndex=Math.max(0,d.lines.findIndex(x=>x[0]===speaker));if(voices.length)u.voice=voices[speakerIndex%voices.length];
     u.onend=()=>resolve(true);u.onerror=()=>resolve(false);speechSynthesis.speak(u);
   });}
   function stop(){if(recognition){try{recognition.abort();}catch(e){}recognition=null;}if('speechSynthesis'in window)speechSynthesis.cancel();}
@@ -60,7 +60,7 @@
     stop();let i=0;
     const next=()=>{if(i>=d.lines.length)return;const [speaker,line]=d.lines[i++];$('listening-prompt').textContent='Слушай внимательно… реплика '+i+' из '+d.lines.length;
       if(!('speechSynthesis'in window)){ $('listening-speech-result').textContent='Озвучка недоступна. Прочитай реплики самостоятельно.';return;}
-      const u=new SpeechSynthesisUtterance(line);u.lang='en-US';u.rate=0.78;
+      const u=new SpeechSynthesisUtterance(line);u.lang='en-US';u.rate=Number($('listening-speed')?.value)||0.78;
       const voice=speechSynthesis.getVoices().find(v=>/^en(-|_)/i.test(v.lang));if(voice)u.voice=voice;
       u.onend=()=>setTimeout(next,350);u.onerror=()=>setTimeout(next,350);speechSynthesis.speak(u);
     };next();
