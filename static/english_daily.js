@@ -21,7 +21,7 @@
     const grammarReview=read('familyCenterEnglishGrammarReview_v1');
     const grammarDue=Array.isArray(grammarReview)?grammarReview.filter(item=>item&&Number(item.dueAt)<=Date.now()).length:0;
     const wordReview=read('familyCenterEnglishWordReview_v1');
-    const wordDue=Array.isArray(wordReview)?wordReview.filter(item=>item&&Number(item.dueAt)<=Date.now()).length:0;\n    const a2MistakeState=read('familyCenterEnglishA2Mistakes_v1');\n    const a2Mistakes=Array.isArray(a2MistakeState.items)?a2MistakeState.items.length:0;
+    const wordDue=Array.isArray(wordReview)?wordReview.filter(item=>item&&Number(item.dueAt)<=Date.now()).length:0;\n    const a2MistakeState=read('familyCenterEnglishA2Mistakes_v1');\n    const a2Mistakes=(Array.isArray(a2MistakeState.items)?a2MistakeState.items.length:0)+((Array.isArray(read('familyCenterEnglishA2WritingMistakes_v1').items)?read('familyCenterEnglishA2WritingMistakes_v1').items.length:0));
     const foundationsDone=s[2].done===s[2].total,vocabDone=s[3].done===s[3].total,grammarDone=s[4].done===s[4].total;
     const a1Exam=(read('familyCenterEnglishExams_v1').a1||[]).some(x=>x.passed);
     const a2State=read('familyCenterEnglishA2_v1'),a2Progress=a2State.progress||{};
@@ -29,7 +29,7 @@
     const a2ExamPassed=read('familyCenterEnglishA2Exam_v1').passed===true;
     const dialoguesDone=s[5].done===s[5].total,courseComplete=s.every(x=>x.done===x.total);
     const newTask=courseComplete&&a1Exam&&(!a2ExamPassed)
-      ?{title:a2Done===18?'Итоговый экзамен A2':'Новый материал A2',detail:a2Done===18?'Все учебные блоки A2 пройдены. Проверь знания на итоговом экзамене.':'Продолжи следующий урок уровня A2: грамматика, словарь, чтение или диалог.',target:'english-a2'}
+      ?{title:a2Done===20?'Итоговый экзамен A2':'Новый материал A2',detail:a2Done===18?'Все учебные блоки A2 пройдены. Проверь знания на итоговом экзамене.':'Продолжи следующий урок уровня A2: грамматика, словарь, чтение или диалог.',target:a2Mistakes?'english-a2-review-start':'english-a2'}
       :courseComplete
       ?{title:'Подготовка к экзамену',detail:'Повтори основные темы и пройди итоговую проверку A0 или A1.',target:'english-final-exams'}
       :{title:'Новый материал',detail:next.detail,target:next.target};
