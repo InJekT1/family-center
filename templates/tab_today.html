@@ -83,10 +83,12 @@
                     <div style="font-weight:700;">{{ tr.patient_name }} — {{ tr.medicine_name }}</div>
                     <div class="today-muted">Следующий приём: <b>{{ tr.next_dose_at.strftime('%H:%M') if tr.next_dose_at else 'сейчас' }}</b>{% if tr.last_temp %} · Температура {{ tr.last_temp }}°{% endif %}</div>
                 </div>
+                {% if tr.created_by_user_id is none or tr.created_by_user_id == user.id %}
                 <form action="/health/treatment/dose/{{ tr.id }}" method="post" style="margin:0;">
                     <input type="hidden" name="return_tab" value="today">
                     <button type="submit" class="success small" style="height:32px;">Дал(а)</button>
                 </form>
+                {% endif %}
             </div>
             {% endfor %}
         {% endif %}
