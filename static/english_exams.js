@@ -86,7 +86,7 @@
     speechRecognition.onend=()=>{speechRecognition=null;};try{speechRecognition.start();}catch(e){$('english-exam-speaking-result').textContent='Не удалось запустить микрофон. Повтори фразу самостоятельно.';speechRecognition=null;}
   }
   function progress(){
-    const a0=countDone('familyCenterEnglishA0_v1',7)&&countDone('familyCenterEnglishReading_v1',8);
+    const a0=countDone('familyCenterEnglishA0_v1',7)&&countDone('familyCenterEnglishReading_v1',8)&&countDone('familyCenterEnglishFoundationsA0_v1',10);
     const a1=countDone('familyCenterEnglishUnitsA1_v1',11)&&countDone('familyCenterEnglishGrammarA1_v1',12)&&countDone('familyCenterEnglishDialogsA1_v1',10);
     const state=read(KEY),passedA0=(state.a0||[]).some(x=>x.passed);
     return {a0,a1,passedA0};
@@ -107,7 +107,7 @@
       const title=document.createElement('b');title.textContent=item.name;
       const detail=document.createElement('small');detail.style.cssText='color:var(--muted);';detail.textContent=item.detail;
       const state=document.createElement('small');state.style.cssText='color:var(--muted);';
-      state.textContent=item.ready?(item.id==='a1'?'Доступен: пройдены темы курса и зачтён A0':'Доступен: пройдены алфавит и чтение'):(item.id==='a0'?'Сначала заверши 7 уроков алфавита и 8 уроков чтения':'Для доступа нужны пройденные темы A1 и зачтённый экзамен A0');
+      state.textContent=item.ready?(item.id==='a1'?'Доступен: пройдены темы курса и зачтён A0':'Доступен: пройдены алфавит, чтение и первые фразы'):(item.id==='a0'?'Сначала заверши алфавит, 8 уроков чтения и 10 уроков первых фраз':'Для доступа нужны пройденные темы A1 и зачтённый экзамен A0');
       const btn=document.createElement('button');btn.type='button';btn.className='primary';btn.disabled=!item.ready;btn.textContent=item.ready?'Начать экзамен':'Пока закрыт';btn.onclick=()=>start(item.id);
       row.append(title,detail,state,btn);box.appendChild(row);
     });
