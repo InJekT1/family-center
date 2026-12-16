@@ -52,7 +52,11 @@
                     {% if v.notes %}<div style="font-size: 12px; color: var(--muted);">📝 {{ v.notes }}</div>{% endif %}
                     <div class="row" style="margin-top: 8px; gap: 6px; flex-wrap: wrap;">
                         {% if is_due %}
-                        <button type="button" class="success small" style="height: 32px;" onclick='openCompleteVisitModal({{ v.id }}, {{ v.specialty | tojson }})'>✔ Приём прошёл</button>
+                            {% if v.created_by_user_id is none or v.created_by_user_id == user.id %}
+                            <button type="button" class="success small" style="height: 32px;" onclick='openCompleteVisitModal({{ v.id }}, {{ v.specialty | tojson }})'>✔ Приём прошёл</button>
+                            {% else %}
+                            <span class="small" style="font-size:12px;color:var(--muted);padding:0 6px;">Ожидает отметки автора записи</span>
+                            {% endif %}
                         {% else %}
                         <button type="button" class="small" style="height: 32px; background: #eab308; color: #1e293b;" onclick="alert('Время приёма ещё не наступило: {{ v.visit_at | date_ru }} в {{ v.visit_at[11:16] }}')">⏳ Ожидание приёма</button>
                         {% endif %}
