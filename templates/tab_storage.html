@@ -5,12 +5,21 @@
             <button type="button" class="small" onclick="openSheet('sheet-add-storage')">+ Вещь / Коробка</button>
         </div>
 
-        <input type="text" id="storage-search" oninput="filterStorageItems(this.value)" placeholder="🔍 Поиск вещи (например: зимний комбинезон, ёлка...)" style="margin-bottom: 10px;">
+        <div class="row" style="gap:8px; margin-bottom:10px;">
+            <input type="search" id="storage-search" oninput="filterStorageItems()" placeholder="Поиск по названию и месту" style="flex:1; min-width:0; margin:0;">
+            <select id="storage-category-filter" onchange="filterStorageItems()" aria-label="Категория хранения" style="width:auto; max-width:42%; margin:0;">
+                <option value="">Все категории</option>
+                {% for option in ["Сезонное", "Детское на вырост", "Документы / Техника", "Праздники / Декор", "Прочее"] %}
+                <option value="{{ option | lower }}">{{ option }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div id="storage-filter-empty" hidden style="font-size:13px;color:var(--muted);padding:10px 0;">Ничего не найдено. Измените запрос или категорию.</div>
 
         {% if not storage_items %}<div style="font-size: 13px; color: var(--muted);">Каталог пуст. Запишите, где лежат сезонные или детские вещи.</div>{% endif %}
         <div id="storage-list">
             {% for st in storage_items %}
-            <div class="storage-row" data-search="{{ ((st.title or '') ~ ' ' ~ (st.category or '') ~ ' ' ~ (st.location or '')) | lower }}" style="padding: 10px 0; border-bottom: 1px solid var(--border);">
+            <div class="storage-row" data-search="{{ ((st.title or '') ~ ' ' ~ (st.category or '') ~ ' ' ~ (st.location or '')) | lower }}" data-category="{{ (st.category or 'Прочее') | lower }}" style="padding: 10px 0; border-bottom: 1px solid var(--border);">
                 <div class="row">
                     <div style="flex: 1; min-width: 0;">
                         <div style="font-weight: 700; font-size: 15px; overflow-wrap: anywhere;">{{ st.title or 'Без названия' }} <span style="font-size: 11px; background: rgba(37,99,235,0.12); color: var(--primary); padding: 2px 7px; border-radius: 6px;">{{ st.category or 'Прочее' }}</span></div>
