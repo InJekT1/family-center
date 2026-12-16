@@ -1798,6 +1798,31 @@ class RouteAuthorizationTests(unittest.TestCase):
             item = db.query(models.StorageItem).filter_by(id=item_id).one()
             self.assertEqual((item.title, item.category, item.location), ("Box", "Прочее", "Closet"))
 
+    def test_storage_routes_are_blocked_when_module_is_disabled(self):
+        with self.TestSessionLocal() as db:
+            actor = db.query(models.User).filter_by(id=self.user_a_id).one()
+            actor.show_storage = False
+            item = models.StorageItem(
+                family_id=self.family_a_id, title="Protected box",
+                category="Прочее", location="Closet",
+            )
+            db.add(item)
+            db.commit()
+            item_id = item.id
+
+        self.client.post("/storage/add", data={
+            "title": "Unauthorized", "category": "Прочее", "location": "Attic",
+        }, follow_redirects=False)
+        self.client.post(f"/storage/edit/{item_id}", data={
+            "title": "Changed", "category": "Прочее", "location": "New place",
+        }, follow_redirects=False)
+        self.client.post(f"/storage/delete/{item_id}", follow_redirects=False)
+
+        with self.TestSessionLocal() as db:
+            items = db.query(models.StorageItem).filter_by(family_id=self.family_a_id).all()
+            self.assertEqual(len(items), 1)
+            self.assertEqual((items[0].title, items[0].location), ("Protected box", "Closet"))
+
     def test_piggy_adjustment_cannot_cross_personal_and_shared_budget_modes(self):
         with self.TestSessionLocal() as db:
             private_bank = models.PiggyBank(
