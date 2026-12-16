@@ -3323,6 +3323,12 @@ def delete_task_item(item_id: int, request: Request, db: Session = Depends(datab
         models.TaskItem.family_id == user.family_id,
     ).first()
     if item and can_access_task_item(item, user, db):
+        # Offline idempotency receipts reference the task via a foreign key.
+        # Remove those receipts with the task to avoid dangling references and
+        # allow normal deletion after one or more offline state synchronizations.
+        db.query(models.OfflineTaskOperation).filter(
+            models.OfflineTaskOperation.task_item_id == item.id
+        ).delete(synchronize_session=False)
         db.delete(item)
         db.commit()
     return RedirectResponse(url="/?tab=tasks", status_code=303)
