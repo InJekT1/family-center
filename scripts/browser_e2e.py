@@ -1327,6 +1327,9 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
     page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
     unlock_local_vault(page)
     assert page.locator("#english-exam-levels button").nth(1).is_enabled()
+    daily_plan = page.locator("#english-daily-tasks").inner_text()
+    assert "Подготовка к экзамену" in daily_plan
+    assert "Повторение перед экзаменом" in daily_plan
 
     assert not page_errors, f"English learning flow raised browser errors: {page_errors!r}"
     print("PASS English learning: sequential unlocks and retry after failed grammar/dialogue tests")
