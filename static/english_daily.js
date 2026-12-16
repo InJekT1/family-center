@@ -20,6 +20,8 @@
     const s=stages(),next=s.find(x=>x.done<x.total)||s[s.length-1];
     const grammarReview=read('familyCenterEnglishGrammarReview_v1');
     const grammarDue=Array.isArray(grammarReview)?grammarReview.filter(item=>item&&Number(item.dueAt)<=Date.now()).length:0;
+    const wordReview=read('familyCenterEnglishWordReview_v1');
+    const wordDue=Array.isArray(wordReview)?wordReview.filter(item=>item&&Number(item.dueAt)<=Date.now()).length:0;
     const foundationsDone=s[2].done===s[2].total,vocabDone=s[3].done===s[3].total,grammarDone=s[4].done===s[4].total;
     const dialoguesDone=s[5].done===s[5].total,courseComplete=s.every(x=>x.done===x.total);
     const newTask=courseComplete
@@ -35,7 +37,7 @@
           ?{title:'Практика диалогов',detail:'Пройди следующий диалог и ответь на вопросы по нему.',target:'english-dialogues-a1'}
           :{title:'Повторение перед экзаменом',detail:'Повтори сложные темы и подготовься к итоговой проверке.',target:'english-final-exams'};
     return [
-      {id:'warmup',minutes:4,title:grammarDue?'Повторение грамматики':'Повторение слов',detail:grammarDue?'Вернись к грамматическим вопросам, которые пора повторить.':'Повтори карточки слов, которые уже пора закрепить.',target:grammarDue?'english-grammar-a1':'english-vocabulary-review',action:grammarDue?'Повторить правила':'Открыть карточки'},
+      {id:'warmup',minutes:4,title:grammarDue?'Повторение грамматики':wordDue?'Повторение слов':'Повторение материала',detail:grammarDue?'Вернись к грамматическим вопросам, которые пора повторить.':wordDue?'Повтори слова, срок повторения которых уже наступил.':'Закрепи знакомые слова и фразы.',target:grammarDue?'english-grammar-a1':wordDue?'english-units-review-start':'english-vocabulary-units',action:grammarDue?'Повторить правила':wordDue?'Повторить слова':'Открыть словарь'},
       {id:'new',minutes:5,title:newTask.title,detail:newTask.detail,target:newTask.target,action:courseComplete?'Открыть экзамены':'Перейти к уроку'},
       {id:'rule',minutes:4,title:reinforcement.title,detail:reinforcement.detail,target:reinforcement.target,action:'Продолжить'},
       {id:'listen',minutes:4,title:'Аудирование и произношение',detail:'Послушай короткие фразы, проверь понимание и повтори их вслух.',target:'english-listening-lab',action:'Открыть тренажёр'},
@@ -80,4 +82,6 @@
   document.addEventListener('DOMContentLoaded',render);render();
   window.addEventListener('family-english-progress',render);
   window.addEventListener('storage',()=>{load();render();});
+  window.addEventListener('focus',render);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)render();});
 })();
