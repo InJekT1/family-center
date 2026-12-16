@@ -123,6 +123,7 @@
     });
     $('dialogue-roleplay-context-audio').onclick=()=>{stop();speak(context[0]);};
     $('dialogue-roleplay-context-translation').onclick=()=>{$('dialogue-roleplay-context-ru').style.display='block';};
+    $('dialogue-roleplay-next').onclick=()=>{stop();if($('dialogue-roleplay-next').textContent==='Повторить разговор'){roleplayIndex=0;roleplayScore=0;renderRoleplay();return;}if(roleplayIndex===1){finishRoleplay();return;}roleplayIndex++;renderRoleplay();};
   }
   function answerRoleplay(choice,button){
     if(roleplayAnswered)return;roleplayAnswered=true;
