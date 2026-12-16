@@ -21,7 +21,7 @@
     const grammarReview=read('familyCenterEnglishGrammarReview_v1');
     const grammarDue=Array.isArray(grammarReview)?grammarReview.filter(item=>item&&Number(item.dueAt)<=Date.now()).length:0;
     const wordReview=read('familyCenterEnglishWordReview_v1');
-    const wordDue=Array.isArray(wordReview)?wordReview.filter(item=>item&&Number(item.dueAt)<=Date.now()).length:0;
+    const wordDue=Array.isArray(wordReview)?wordReview.filter(item=>item&&Number(item.dueAt)<=Date.now()).length:0;\n    const a2MistakeState=read('familyCenterEnglishA2Mistakes_v1');\n    const a2Mistakes=Array.isArray(a2MistakeState.items)?a2MistakeState.items.length:0;
     const foundationsDone=s[2].done===s[2].total,vocabDone=s[3].done===s[3].total,grammarDone=s[4].done===s[4].total;
     const a1Exam=(read('familyCenterEnglishExams_v1').a1||[]).some(x=>x.passed);
     const a2State=read('familyCenterEnglishA2_v1'),a2Progress=a2State.progress||{};
@@ -43,7 +43,7 @@
           ?{title:'Практика диалогов',detail:'Пройди следующий диалог и ответь на вопросы по нему.',target:'english-dialogues-a1'}
           :{title:'Повторение перед экзаменом',detail:'Повтори сложные темы и подготовься к итоговой проверке.',target:'english-final-exams'};
     return [
-      {id:'warmup',minutes:4,title:grammarDue?'Повторение грамматики':wordDue?'Повторение слов':'Повторение материала',detail:grammarDue?'Вернись к грамматическим вопросам, которые пора повторить.':wordDue?'Повтори слова, срок повторения которых уже наступил.':'Закрепи знакомые слова и фразы.',target:grammarDue?'english-grammar-a1':wordDue?'english-units-review-start':'english-vocabulary-units',action:grammarDue?'Повторить правила':wordDue?'Повторить слова':'Открыть словарь'},
+      {id:'warmup',minutes:4,title:grammarDue?'Повторение грамматики':wordDue?'Повторение слов':a2Mistakes?'Работа над ошибками A2':'Повторение материала',detail:grammarDue?'Вернись к грамматическим вопросам, которые пора повторить.':wordDue?'Повтори слова, срок повторения которых уже наступил.':a2Mistakes?'Вернись к заданиям A2, в которых ошибался.':'Закрепи знакомые слова и фразы.',target:grammarDue?'english-grammar-a1':wordDue?'english-units-review-start':a2Mistakes?'english-a2-review-start':'english-vocabulary-units',action:grammarDue?'Повторить правила':wordDue?'Повторить слова':a2Mistakes?'Повторить ошибки':'Открыть словарь'},
       {id:'new',minutes:5,title:newTask.title,detail:newTask.detail,target:newTask.target,action:courseComplete?'Открыть экзамены':'Перейти к уроку'},
       {id:'rule',minutes:4,title:reinforcement.title,detail:reinforcement.detail,target:reinforcement.target,action:'Продолжить'},
       {id:'listen',minutes:4,title:'Аудирование и произношение',detail:'Послушай короткие фразы, проверь понимание и повтори их вслух.',target:'english-listening-lab',action:'Открыть тренажёр'},
