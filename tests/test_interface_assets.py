@@ -28,6 +28,33 @@ class InterfaceAssetTests(unittest.TestCase):
             dialogue_handler.index("if(resultShown)"),
         )
 
+    def test_english_writing_practice_has_free_text_a0_a1_and_persistent_error_review(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_writing.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        self.assertIn("a0:[", script)
+        self.assertIn("a1:[", script)
+        self.assertIn("function normalize(value)", script)
+        self.assertIn("function accepted(item,value)", script)
+        self.assertIn("function start(review)", script)
+        self.assertIn("function finish()", script)
+        self.assertIn("mistakes:remaining", script)
+        self.assertIn("type:'writing-test'", script)
+        self.assertIn("english-writing-answer", template)
+        self.assertIn("english-writing-review", template)
+        self.assertIn("Письменная практика", template)
+        self.assertIn("Начать занятие · 8 фраз", template)
+
+    def test_english_writing_answer_normalization_and_acceptance(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_writing.js").read_text(encoding="utf-8")
+        self.assertIn("replace(/[’‘]/g,\"'\")", script)
+        self.assertIn("replace(/[^a-z0-9']/g,' ')", script)
+        self.assertIn("item.answers.some(x=>normalize(x)===answer)", script)
+        self.assertIn("editDistance(answer,normalize(x))", script)
+        self.assertIn("I don’t know", script)
+        self.assertIn("I’m Anna", script)
+
     def test_english_dialogues_include_interactive_turn_taking_and_saved_roleplay_results(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_dialogues.js").read_text(encoding="utf-8")
