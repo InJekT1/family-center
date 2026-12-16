@@ -3879,6 +3879,68 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(reminders[0].title, "Existing reminder")
             self.assertEqual(reminders[0].remind_at, "2026-12-20T09:00")
 
+    def test_task_management_is_blocked_when_module_is_disabled_but_today_completion_remains_available(self):
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.show_tasks = False
+            task_list = models.TaskList(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Shared list", is_shared=True,
+            )
+            db.add(task_list)
+            db.flush()
+            item = models.TaskItem(
+                list_id=task_list.id, family_id=self.family_a_id,
+                owner_id=self.user_a_id, title="Shared task", is_shared=True,
+                is_done=False,
+            )
+            db.add(item)
+            db.commit()
+            list_id, item_id = task_list.id, item.id
+
+        management_requests = [
+            self.client.post(f"/tasklist/edit/{list_id}", data={
+                "title": "Changed list",
+            }, follow_redirects=False),
+            self.client.post(f"/taskitem/add/{list_id}", data={
+                "title": "Injected task",
+            }, follow_redirects=False),
+            self.client.post(f"/taskitem/edit/{item_id}", data={
+                "title": "Changed task",
+            }, follow_redirects=False),
+            self.client.post("/tasks/complete_batch", data={
+                "list_id": str(list_id), "done_ids": "",
+                "undone_action": "delete",
+            }, follow_redirects=False),
+        ]
+        for response in management_requests:
+            self.assertEqual(response.status_code, 303)
+            self.assertIn("module_access_disabled", response.headers["location"])
+
+        with self.TestSessionLocal() as db:
+            saved_list = db.query(models.TaskList).filter_by(id=list_id).one()
+            saved_item = db.query(models.TaskItem).filter_by(id=item_id).one()
+            self.assertEqual(saved_list.title, "Shared list")
+            self.assertEqual(saved_item.title, "Shared task")
+            self.assertEqual(
+                db.query(models.TaskItem).filter_by(
+                    family_id=self.family_a_id, list_id=list_id,
+                ).count(),
+                1,
+            )
+            self.assertFalse(saved_item.is_done)
+
+        # The Today dashboard must still allow a visible shared task to be completed.
+        today_response = self.client.post(
+            f"/taskitem/toggle/{item_id}",
+            data={"return_tab": "today"},
+            follow_redirects=False,
+        )
+        self.assertEqual(today_response.status_code, 303)
+        self.assertEqual(today_response.headers.get("location"), "/?tab=today")
+        with self.TestSessionLocal() as db:
+            self.assertTrue(db.query(models.TaskItem).filter_by(id=item_id).one().is_done)
+
     def test_calendar_rejects_invalid_date_and_repeat_interval(self):
         response = self.client.post(
             "/cal/add",
