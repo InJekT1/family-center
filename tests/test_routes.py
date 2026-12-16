@@ -4021,8 +4021,10 @@ class RouteAuthorizationTests(unittest.TestCase):
             follow_redirects=False,
         )
         self.client.post(f"/taskitem/toggle/{item_id}", follow_redirects=False)
+        self.client.post(f"/taskitem/delete/{item_id}", follow_redirects=False)
         with self.TestSessionLocal() as db:
-            item = db.query(models.TaskItem).filter_by(id=item_id).one()
+            item = db.query(models.TaskItem).filter_by(id=item_id).one_or_none()
+            self.assertIsNotNone(item)
             self.assertEqual(item.title, "Private task")
             self.assertFalse(item.is_done)
 
