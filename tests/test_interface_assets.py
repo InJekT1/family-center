@@ -206,18 +206,20 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("window.openMealCellModal = openMealCellModal", script)
         self.assertIn("openMealCellModal(", template)
 
-    def test_duplicate_meal_editor_handlers_stay_in_sync(self):
+    def test_secondary_script_reuses_canonical_meal_editor_helpers(self):
         root = Path(__file__).resolve().parents[1]
         core = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
         secondary = (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
-        core_handler = core.split("function openMealCellModal", 1)[1].split("function selectMealRecipe", 1)[0]
-        secondary_handler = secondary.split("function openMealCellModal", 1)[1].split("window.filterMealRecipes", 1)[0]
-        self.assertEqual(
-            core_handler.strip(),
-            secondary_handler.strip(),
-            "The secondary script must not override the meal editor with stale behavior",
-        )
-        self.assertIn("['md-source-day', 'md-source-meal']", secondary_handler)
+        self.assertIn("function openMealCellModal(", core)
+        self.assertIn("['md-source-day', 'md-source-meal']", core)
+        self.assertIn("function filterMealRecipes()", core)
+        self.assertIn("function selectMealRecipe(", core)
+        self.assertNotIn("function openMealCellModal(", secondary)
+        self.assertNotIn("function filterMealRecipes()", secondary)
+        self.assertNotIn("function selectMealRecipe(", secondary)
+        self.assertIn("window.filterMealRecipes = filterMealRecipes", secondary)
+        self.assertIn("window.selectMealRecipe = selectMealRecipe", secondary)
+        self.assertIn("window.openMealCellModal = openMealCellModal", secondary)
 
     def test_weekly_meal_recipe_picker_selects_and_filters_recipe_buttons(self):
         root = Path(__file__).resolve().parents[1]
