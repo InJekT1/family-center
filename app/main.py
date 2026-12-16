@@ -3320,8 +3320,6 @@ def offline_tasks_snapshot(request: Request, db: Session = Depends(database.get_
         return JSONResponse({"error": "authentication_required"}, status_code=401, headers=headers)
     if not user.family_id:
         return JSONResponse({"error": "family_required"}, status_code=403, headers=headers)
-    if not user.show_tasks:
-        return JSONResponse({"error": "tasks_forbidden"}, status_code=403, headers=headers)
     items = db.query(models.TaskItem).filter(
         models.TaskItem.family_id == user.family_id,
         models.TaskItem.is_archived == False,
