@@ -2459,3 +2459,15 @@ class EnglishB1CourseQualityTests(unittest.TestCase):
         self.assertIn("const total=54", script)
         self.assertIn("return shuffle(out).slice(0,40)", script)
         self.assertIn("count()===total", script)
+
+
+class EnglishB1CertificateTests(unittest.TestCase):
+    def test_a2_and_b1_certificates_require_their_own_passed_exam(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_certificates.js").read_text(encoding="utf-8")
+        self.assertIn("familyCenterEnglishA2Exam_v1", script)
+        self.assertIn("familyCenterEnglishB1Exam_v1", script)
+        self.assertIn("id:'a2'", script)
+        self.assertIn("id:'b1'", script)
+        self.assertIn("Средний уровень английского языка · B1", script)
+        self.assertIn("result.passed&&Number(result.percent)>=80", script)
