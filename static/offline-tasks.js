@@ -478,6 +478,14 @@
                         existingItem.pending = true;
                         changed = true;
                     }
+                    const restoredIndex = shopping.items.findIndex(item =>
+                        String(item.id) === localItemId ||
+                        String(item.offline_action_id || '') === String(operation.action_id));
+                    if (restoredIndex >= 0) {
+                        // Surface locally added items after reopening the offline page,
+                        // even when they are beyond the initial 50-row batch.
+                        shoppingVisibleLimit = Math.max(shoppingVisibleLimit, restoredIndex + 1);
+                    }
                     continue;
                 }
                 if (type === 'store_add') {
