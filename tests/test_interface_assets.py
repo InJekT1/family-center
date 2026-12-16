@@ -71,6 +71,9 @@ class InterfaceAssetTests(unittest.TestCase):
             for line in words_section.splitlines() if line.strip().startswith("[")
         ]
         self.assertEqual(len(vocabulary), len(set(vocabulary)))
+        word_rows = [line.strip() for line in words_section.splitlines() if line.strip().startswith("[")]
+        self.assertTrue(all(line.endswith(",") for line in word_rows[:-1]))
+        self.assertTrue(word_rows[-1].endswith("]"))
         self.assertEqual(units.count("categories=['"), 1)
         self.assertEqual(units.count("'Базовые слова'"), 1)
         self.assertEqual(grammar.count("{title:'"), 12)
