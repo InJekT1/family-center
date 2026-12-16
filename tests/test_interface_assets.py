@@ -71,6 +71,13 @@ class InterfaceAssetTests(unittest.TestCase):
             for line in words_section.splitlines() if line.strip().startswith("[")
         ]
         self.assertEqual(len(vocabulary), len(set(vocabulary)))
+        parsed_words = [
+            line.strip().rstrip(",")[2:-2].split('","')
+            for line in words_section.splitlines() if line.strip().startswith("[")
+        ]
+        self.assertTrue(all(len(row) == 4 and all(field.strip() for field in row) for row in parsed_words))
+        self.assertIn("250 слов", read("english_path.js"))
+        self.assertIn("250 слов", read("templates/tab_english.html"))
         word_rows = [line.strip() for line in words_section.splitlines() if line.strip().startswith("[")]
         self.assertTrue(all(line.endswith(",") for line in word_rows[:-1]))
         self.assertTrue(word_rows[-1].endswith("]"))
