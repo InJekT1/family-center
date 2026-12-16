@@ -72,7 +72,7 @@
       ['Как сказать «его машина»?',['his car','her car','our car'],'his car','His означает «его».'],
       ['Как сказать «их дом»?',['their house','our house','your house'],'their house','Their означает «их».'],
       ['Кому принадлежит “Anna’s bag”?',['Анне','Тому','Мне'],'Анне','Окончание ’s показывает принадлежность человеку.'],
-      ['Выбери правильное предложение:',['Her name is Kate.','She name is Kate.','Hers name is Kate.'],'Her name is Kate.','Перед существительным используем her.']]}
+      ['Выбери правильное предложение:',['Her name is Kate.','She name is Kate.','Hers name is Kate.'],'Her name is Kate.','Перед существительным используем her.']]},
 
     {title:'13. Present Continuous: действия сейчас',goal:'Рассказать, что происходит в данный момент.',theory:'Present Continuous описывает действие, которое происходит сейчас или в текущий период. Формула: am/is/are + глагол-ing. I am reading. She is working. They are playing. Часто встречаются now и at the moment. Не добавляй -ing к am/is/are без самого смыслового глагола.',examples:[['I am learning English now.','Я сейчас учу английский.'],['She is cooking dinner.','Она готовит ужин.'],['They are playing outside.','Они играют на улице.']],audio:'I am learning English now. She is cooking dinner. They are playing outside.',questions:[
       ['I ___ reading now.',['am','is','are'],'am','С I используем am.'],
