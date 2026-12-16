@@ -160,6 +160,16 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("grammar-review-start", template)
         self.assertIn("Повторить ошибки", template)
         self.assertIn("1, 3, 7 и 14 дней", template)
+        self.assertIn("К повторению сейчас:", script)
+        self.assertIn("filter(item=>(item.dueAt||0)<=Date.now())", script)
+
+    def test_english_daily_plan_prioritizes_grammar_review_when_questions_are_due(self):
+        root = Path(__file__).resolve().parents[1]
+        daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
+        self.assertIn("familyCenterEnglishGrammarReview_v1", daily)
+        self.assertIn("const grammarDue=", daily)
+        self.assertIn("title:grammarDue?'Повторение грамматики':'Повторение слов'", daily)
+        self.assertIn("target:grammarDue?'english-grammar-a1':'english-vocabulary-review'", daily)
 
     def test_english_grammar_has_mixed_present_past_and_future_tense_drill(self):
         root = Path(__file__).resolve().parents[1]
