@@ -73,6 +73,43 @@
       ['Как сказать «их дом»?',['their house','our house','your house'],'their house','Their означает «их».'],
       ['Кому принадлежит “Anna’s bag”?',['Анне','Тому','Мне'],'Анне','Окончание ’s показывает принадлежность человеку.'],
       ['Выбери правильное предложение:',['Her name is Kate.','She name is Kate.','Hers name is Kate.'],'Her name is Kate.','Перед существительным используем her.']]}
+
+    {title:'13. Present Continuous: действия сейчас',goal:'Рассказать, что происходит в данный момент.',theory:'Present Continuous описывает действие, которое происходит сейчас или в текущий период. Формула: am/is/are + глагол-ing. I am reading. She is working. They are playing. Часто встречаются now и at the moment. Не добавляй -ing к am/is/are без самого смыслового глагола.',examples:[['I am learning English now.','Я сейчас учу английский.'],['She is cooking dinner.','Она готовит ужин.'],['They are playing outside.','Они играют на улице.']],audio:'I am learning English now. She is cooking dinner. They are playing outside.',questions:[
+      ['I ___ reading now.',['am','is','are'],'am','С I используем am.'],
+      ['He is ___ TV.',['watching','watch','watches'],'watching','После is нужен глагол с окончанием -ing.'],
+      ['They ___ working at the moment.',['are','is','am'],'are','С they используем are.'],
+      ['Выбери правильное предложение:',['She is sleeping.','She sleeping.','She are sleeping.'],'She is sleeping.','Формула: is + sleeping.'],
+      ['Что означает “We are having dinner”?',['Мы сейчас ужинаем.','Мы обычно ужинаем.','Мы будем ужинать.'],'Мы сейчас ужинаем.','Present Continuous часто описывает действие в процессе.']]},
+    {title:'14. Present Simple или Present Continuous',goal:'Отличать привычку от действия сейчас.',theory:'Present Simple — привычки, расписания и факты: I work every day. Present Continuous — действие сейчас: I am working now. Подсказки: usually, every day, often — часто Present Simple; now, right now, at the moment — Present Continuous. Смысл предложения важнее одного слова-подсказки.',examples:[['I usually walk to work.','Я обычно хожу на работу пешком.'],['I am walking now.','Я сейчас иду пешком.'],['She works in a bank, but today she is working at home.','Она работает в банке, но сегодня работает из дома.']],audio:'I usually walk to work. I am walking now. She works in a bank, but today she is working at home.',questions:[
+      ['Every day: He ___ to work by bus.',['goes','is going','go'],'goes','Every day указывает на привычку: Present Simple.'],
+      ['Look! The baby ___.',['is sleeping','sleeps','sleep'],'is sleeping','Look! показывает, что действие происходит сейчас.'],
+      ['I usually ___ tea, but now I ___ coffee.',['drink / am drinking','am drinking / drink','drinks / drinking'],'drink / am drinking','Обычно — Present Simple; сейчас — Present Continuous.'],
+      ['Выбери предложение о привычке:',['We play tennis on Sundays.','We are playing tennis now.','We playing tennis.'],'We play tennis on Sundays.','On Sundays описывает регулярное действие.'],
+      ['Что означает “She is talking on the phone now”?',['Она сейчас разговаривает по телефону.','Она обычно разговаривает по телефону.','Она разговаривала по телефону.'],'Она сейчас разговаривает по телефону.','Is talking — действие в процессе сейчас.']]},
+    {title:'15. Past Simple: was / were',goal:'Говорить, каким или где кто-то был в прошлом.',theory:'Прошедшая форма to be: I/he/she/it was; you/we/they were. Отрицание: was not (wasn’t), were not (weren’t). Вопрос: Was/Were + подлежащее? Не используй did вместе с was/were.',examples:[['I was tired yesterday.','Вчера я устал.'],['They were at home.','Они были дома.'],['Were you busy?','Ты был занят?']],audio:'I was tired yesterday. They were at home. Were you busy?',questions:[
+      ['Yesterday I ___ at home.',['was','were','am'],'was','С I используем was.'],
+      ['We ___ happy yesterday.',['were','was','are'],'were','С we используем were.'],
+      ['Отрицание “he was not” — это:',['he wasn’t','he weren’t','he didn’t was'],'he wasn’t','Was not сокращается до wasn’t.'],
+      ['Как спросить «Они были дома?»',['Were they at home?','Was they at home?','Did they were at home?'],'Were they at home?','Were ставим перед they.'],
+      ['Выбери правильную фразу:',['She wasn’t at work.','She weren’t at work.','She didn’t was at work.'],'She wasn’t at work.','С she используется was/wasn’t.']]},
+    {title:'16. Past Simple: правильные глаголы',goal:'Рассказать о завершённых действиях в прошлом.',theory:'Past Simple используется для завершённых действий в прошлом. У правильных глаголов обычно добавляем -ed: work → worked, play → played. Вопрос: Did + подлежащее + начальная форма? Отрицание: didn’t + начальная форма. После did/didn’t не ставь -ed.',examples:[['I watched a film yesterday.','Вчера я посмотрел фильм.'],['Did you work on Monday?','Ты работал в понедельник?'],['She didn’t call me.','Она мне не звонила.']],audio:'I watched a film yesterday. Did you work on Monday? She did not call me.',questions:[
+      ['Yesterday we ___ football.',['played','play','playing'],'played','Завершённое действие в прошлом: played.'],
+      ['Did she ___ you?',['call','called','calls'],'call','После did используем начальную форму.'],
+      ['He didn’t ___ yesterday.',['work','worked','works'],'work','После didn’t глагол без -ed.'],
+      ['Как спросить «Ты смотрел фильм?»',['Did you watch a film?','Did you watched a film?','Do you watched a film?'],'Did you watch a film?','Did + подлежащее + начальная форма.'],
+      ['Выбери правильное предложение:',['They visited us last week.','They visit us last week.','They did visited us last week.'],'They visited us last week.','Last week — завершённое прошлое; visited.']]},
+    {title:'17. Past Simple: неправильные глаголы',goal:'Использовать частые формы went, had, saw и did.',theory:'Некоторые частые глаголы не образуют Past Simple с -ed. Их формы нужно запоминать: go → went, have → had, see → saw, get → got, do → did. В вопросах и отрицаниях всё равно используем did/didn’t + начальную форму: Did you go? I didn’t see.',examples:[['I went to the park.','Я ходил в парк.'],['We had breakfast at home.','Мы позавтракали дома.'],['She didn’t see him.','Она его не видела.']],audio:'I went to the park. We had breakfast at home. Did you see him?',questions:[
+      ['Past Simple от go:',['went','goed','gone'],'went','Go — неправильный глагол: went.'],
+      ['Yesterday I ___ a good time.',['had','have','has'],'had','Have в Past Simple — had.'],
+      ['Did you ___ the film?',['see','saw','seen'],'see','После did используем начальную форму see.'],
+      ['We didn’t ___ to school.',['go','went','gone'],'go','После didn’t — начальная форма go.'],
+      ['Выбери верное предложение:',['He got home late.','He get home late.','He did got home late.'],'He got home late.','Get в Past Simple — got.']]},
+    {title:'18. Будущее: be going to и will',goal:'Говорить о планах и решениях.',theory:'Be going to часто описывает заранее задуманный план или намерение: I am going to study tonight. Will часто используется для решения в момент речи, обещания или прогноза: I will help you. Формы: I am going to; he is going to; they are going to. После will глагол без to и окончаний.',examples:[['I am going to visit my friend.','Я собираюсь навестить друга.'],['She is going to learn English.','Она собирается учить английский.'],['I will help you.','Я помогу тебе.']],audio:'I am going to visit my friend. She is going to learn English. I will help you.',questions:[
+      ['План на завтра: I ___ visit my parents.',['am going to','is going to','going'],'am going to','С I используем am going to.'],
+      ['She ___ learn English.',['is going to','are going to','am going to'],'is going to','С she используем is going to.'],
+      ['После will нужен глагол:',['в начальной форме без to','с окончанием -s','с окончанием -ing'],'в начальной форме без to','Will + начальная форма: will help.'],
+      ['Как сказать «Я помогу тебе»?',['I will help you.','I will to help you.','I am will help you.'],'I will help you.','После will не ставим to.'],
+      ['Ты уже решил и планируешь поездку. Что подходит?',['I am going to travel next month.','I going travel next month.','I will to travel next month.'],'I am going to travel next month.','Going to подходит для заранее намеченного плана.']]}
   ];
   const KEY='familyCenterEnglishGrammarA1_v1';
   const $=id=>document.getElementById(id);
@@ -108,14 +145,14 @@
     });
   }
   const grammarWordGroups=[
-    ['Базовые слова','Описание и общение'],
-    ['Семья','Места и транспорт'],
-    ['Семья','Дом'],
-    ['Семья','Дом','Работа'],
-    ['Работа','Каждый день','Еда'],
-    ['Работа','Покупки','Места и транспорт'],
-    ['Дом','Еда','Покупки'],
-    ['Даты и время','Места и транспорт','Описание и общение']
+    ['Базовые слова','Описание и общение'],['Семья','Места и транспорт'],['Семья','Дом'],
+    ['Семья','Дом','Работа'],['Работа','Каждый день','Еда'],['Работа','Покупки','Места и транспорт'],
+    ['Дом','Еда','Покупки'],['Даты и время','Места и транспорт','Описание и общение'],
+    ['Каждый день','Работа','Еда'],['Каждый день','Работа','Описание и общение'],
+    ['Семья','Дом','Описание и общение'],['Работа','Каждый день','Места и транспорт'],
+    ['Каждый день','Еда','Места и транспорт'],['Работа','Даты и время','Каждый день'],
+    ['Работа','Места и транспорт','Описание и общение'],['Даты и время','Семья','Места и транспорт'],
+    ['Каждый день','Еда','Семья'],['Даты и время','Работа','Места и транспорт']
   ];
   function renderLessonVocabulary(index){
     const box=$('grammar-vocabulary');if(!box)return;box.innerHTML='';
@@ -160,6 +197,7 @@
       b.textContent=option;b.addEventListener('click',()=>answer(option,b));opts.appendChild(b);
     });
     $('grammar-next').style.display='none';
+    $('grammar-next').textContent='Следующий вопрос';
   }
   function answer(option,button){
     if(answered)return;answered=true;
