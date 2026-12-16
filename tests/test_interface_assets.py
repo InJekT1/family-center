@@ -2326,3 +2326,31 @@ class EnglishA2PronunciationDailyPlanTests(unittest.TestCase):
         self.assertIn("a2ReviewAvailable?'english-a2-pronunciation-list':'english-listening-lab'", script)
         self.assertIn("a2ReviewAvailable=courseComplete&&a1Exam", script)
         self.assertIn("english-a2-pronunciation-list", script)
+
+
+class EnglishA2SoundDiscriminationTests(unittest.TestCase):
+    def test_sound_discrimination_has_twelve_contrasts_and_twenty_four_directions(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2_sound_discrimination.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        self.assertEqual(script.count('id:"'), 12)
+        self.assertIn("const questions=pairs.flatMap", script)
+        self.assertIn("id:pair.id+'-a'", script)
+        self.assertIn("id:pair.id+'-b'", script)
+        self.assertIn("questions.length", script)
+        self.assertIn("12 пар похожих слов", template)
+        self.assertIn("english-a2-sound-options", template)
+
+    def test_sound_discrimination_audio_is_optional_and_errors_are_reviewable(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2_sound_discrimination.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        self.assertIn("SpeechSynthesisUtterance", script)
+        self.assertIn("familyCenterEnglishA2SoundDiscrimination_v1", script)
+        self.assertIn("familyCenterEnglishA2SoundMistakes_v1", script)
+        self.assertIn("function start(isReview=false)", script)
+        self.assertIn("function answer(word)", script)
+        self.assertIn("errors.push({id:current.id", script)
+        self.assertIn("filter(x=>x.id!==current.id)", script)
+        self.assertIn("не произношение", script)
+        self.assertIn("не нужен", template)
