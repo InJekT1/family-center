@@ -11,7 +11,7 @@
       {done:count(a,7),total:7,title:'Алфавит и названия букв',target:'english-course',detail:'Выучи и проговори буквы с аудио.'},
       {done:count(r,8),total:8,title:'Звуки и чтение',target:'english-reading-course',detail:'Разбери звуки и прочитай короткие слова.'},
       {done:count(u,11),total:11,title:'Тематический словарь A1',target:'english-vocabulary-units',detail:'Изучи слова текущей темы и пройди мини-тест.'},
-      {done:count(g,8),total:8,title:'Грамматика A1',target:'english-grammar-a1',detail:'Разбери правило и выполни упражнения.'},
+      {done:count(g,12),total:12,title:'Грамматика A1',target:'english-grammar-a1',detail:'Разбери правило и выполни упражнения.'},
       {done:count(d,6),total:6,title:'Диалоги и аудирование',target:'english-dialogues-a1',detail:'Послушай диалог, ответь на вопросы и повтори фразы.'}
     ];
   };
