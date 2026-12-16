@@ -230,9 +230,15 @@
       <h3>✍️ Этап 4. Грамматика A1</h3>
       <p style="font-size:13px;color:var(--muted);">От первых фраз до настоящего, прошедшего и будущего времени. В каждом уроке — объяснение на русском, примеры с переводом, озвучивание и короткий тест.</p>
       <p id="grammar-lock-note" style="font-size:12px;color:var(--muted);">Сначала пройди все 11 тематических уроков словаря A1.</p>
-      <div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;"><b id="grammar-progress">Прогресс: 0 из 12 уроков</b><b id="grammar-percent">0%</b></div>
+      <div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;"><b id="grammar-progress">Прогресс: 0 из 18 уроков</b><b id="grammar-percent">0%</b></div>
       <div style="height:7px;background:var(--border);border-radius:8px;margin:7px 0 12px;overflow:hidden;"><div id="grammar-bar" style="height:100%;width:0;background:#7c3aed;"></div></div>
       <div id="grammar-list" style="display:grid;gap:8px;"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;">
+        <button type="button" class="secondary" id="grammar-review-start" disabled>Повторить ошибки (0)</button>
+        <button type="button" class="secondary" id="grammar-mixed-start" disabled>Смешать времена</button>
+      </div>
+      <p id="grammar-review-count" style="font-size:11px;color:var(--muted);margin:7px 0 0;">Ошибки для повторения: 0</p>
+      <p style="font-size:11px;color:var(--muted);margin:4px 0 0;">После ошибки вопрос вернётся в ближайшее повторение. Верные ответы постепенно увеличивают интервал: 1, 3, 7 и 14 дней.</p>
       <div id="grammar-stage" style="display:none;margin-top:14px;border:1px solid var(--border);border-radius:14px;padding:14px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b id="grammar-stage-title">Урок</b><button type="button" class="secondary small" id="grammar-close">Закрыть</button></div>
         <p id="grammar-theory" style="margin:12px 0;padding:12px;background:var(--bg-secondary,var(--border));border-radius:10px;line-height:1.5;"></p>
