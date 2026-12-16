@@ -1352,7 +1352,10 @@ def run_mealplan_e2e(browser, base_url: str) -> None:
     move_response = move_post_response.value
     if move_response.status != 303:
         raise AssertionError(
-            f"Move-to-date POST must return HTTP 303; got {move_response.status}"
+            "Move-to-date POST must return HTTP 303; "
+            f"got {move_response.status}, response_url={move_response.url!r}, "
+            f"final_page_url={page.url!r}, location={move_response.headers.get('location')!r}, "
+            f"redirected_from={move_response.request.redirected_from.url if move_response.request.redirected_from else None!r}"
         )
 
     open_weekly_menu()
