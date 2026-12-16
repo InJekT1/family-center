@@ -6,6 +6,42 @@
   const categories=['Базовые слова','Семья','Дом','Работа','Покупки','Еда','Числа','Даты и время','Каждый день','Места и транспорт','Описание и общение'];
   let state={};try{state=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){state={};}
   let active=0,cardIndex=0,chunkStart=0,quiz=[],quizIndex=0,score=0,phase='cards',revealed=false;
+  const REVIEW_KEY='familyCenterEnglishWordReview_v1',reviewIntervals=[1,3,7,14];
+  let reviewItems=[],reviewSession=false,reviewQueue=[];
+  function readWordReview(){try{const value=JSON.parse(localStorage.getItem(REVIEW_KEY)||'[]');return Array.isArray(value)?value.filter(x=>x&&x.id&&x.word):[];}catch(e){return [];}}
+  reviewItems=readWordReview();
+  function saveWordReview(){try{localStorage.setItem(REVIEW_KEY,JSON.stringify(reviewItems.slice(-500)));}catch(e){}renderReviewControls();window.dispatchEvent(new CustomEvent('family-english-progress'));}
+  function renderReviewControls(){
+    const button=$('english-units-review-start'),status=$('english-units-review-status');
+    const due=reviewItems.filter(item=>(item.dueAt||0)<=Date.now()).length;
+    if(button){button.textContent='Повторить слова ('+due+')';button.disabled=!due;}
+    if(status)status.textContent='К повторению сейчас: '+due+' · слов в очереди: '+reviewItems.length;
+  }
+  function updateWordReview(word,known){
+    if(!word)return;
+    const id=word.category+'::'+word.word,index=reviewItems.findIndex(item=>item.id===id);
+    const item=index>=0?reviewItems[index]:{id,word:word.word,hint:word.hint,translation:word.translation,category:word.category,interval:0,streak:0,attempts:0};
+    item.word=word.word;item.hint=word.hint;item.translation=word.translation;item.category=word.category;item.attempts=(item.attempts||0)+1;
+    if(known){
+      const step=Math.min(reviewIntervals.length-1,item.interval||0);
+      item.dueAt=Date.now()+reviewIntervals[step]*86400000;
+      item.interval=Math.min(reviewIntervals.length-1,step+1);item.streak=(item.streak||0)+1;
+    }else{
+      item.interval=0;item.streak=0;item.dueAt=Date.now()+10*60*1000;
+    }
+    item.updatedAt=new Date().toISOString();
+    if(index>=0)reviewItems[index]=item;else reviewItems.push(item);
+    saveWordReview();
+  }
+  function startWordReview(){
+    const due=reviewItems.filter(item=>(item.dueAt||0)<=Date.now()).sort((a,b)=>(a.dueAt||0)-(b.dueAt||0)).slice(0,20);
+    if(!due.length)return;
+    reviewSession=true;reviewQueue=due.map(item=>({...item,index:words().findIndex(w=>w.category===item.category&&w.word===item.word)})).filter(item=>item.index>=0);
+    if(!reviewQueue.length){reviewSession=false;return;}
+    active=0;cardIndex=0;chunkStart=0;phase='cards';revealed=false;
+    $('english-units-stage').style.display='block';$('english-units-title').textContent='Повторение слов A1';
+    showCard();$('english-units-stage').scrollIntoView({behavior:'smooth',block:'start'});
+  }
   const EXAMPLES={
     "hello":["Hello, Anna!","Привет, Анна!"],
     "family":["My family is big.","У меня большая семья."],
@@ -380,7 +416,7 @@
   const CHUNK_SIZE=8;
   const words=()=>API?API.words:[];
   const groupWords=i=>words().filter(w=>w.category===categories[i]);
-  const sessionWords=()=>groupWords(active).slice(chunkStart,chunkStart+CHUNK_SIZE);
+  const sessionWords=()=>reviewSession?reviewQueue:groupWords(active).slice(chunkStart,chunkStart+CHUNK_SIZE);
   const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}')||{};}catch(e){return {}; }};
   const readingDone=()=>{const p=read('familyCenterEnglishReading_v1');return Array.from({length:12},(_,i)=>p[i]&&p[i].done).every(Boolean);};
   const allDone=()=>categories.every((_,i)=>state[i]&&state[i].done);
@@ -406,7 +442,7 @@
     });
   }
   function open(i){
-    active=i;cardIndex=0;chunkStart=state[i]&&state[i].offset||0;phase='cards';revealed=false;
+    reviewSession=false;reviewQueue=[];active=i;cardIndex=0;chunkStart=state[i]&&state[i].offset||0;phase='cards';revealed=false;
     $('english-units-stage').style.display='block';
     $('english-units-title').textContent=categories[i];
     showCard();$('english-units-stage').scrollIntoView({behavior:'smooth',block:'start'});
@@ -429,7 +465,7 @@
   }
   function rating(label,known){
     const b=document.createElement('button');b.type='button';b.className=known?'success':'secondary';b.textContent=label;
-    b.onclick=()=>{const w=sessionWords()[cardIndex];API.markKnown(w.index,known);cardIndex++;revealed=false;if(cardIndex>=sessionWords().length)startQuiz();else showCard();};
+    b.onclick=()=>{const w=sessionWords()[cardIndex];API.markKnown(w.index,known);updateWordReview(w,known);cardIndex++;revealed=false;if(cardIndex>=sessionWords().length)startQuiz();else showCard();};
     $('english-units-actions').appendChild(b);
   }
   function startQuiz(){
@@ -438,7 +474,7 @@
     quiz=currentChunk.slice();
     // Keep every vocabulary checkpoint meaningful: a short final chunk is
     // tested together with words from the immediately preceding chunk.
-    if(quiz.length<5&&chunkStart>0){
+    if(!reviewSession&&quiz.length<5&&chunkStart>0){
       const reviewCount=Math.min(5-quiz.length,chunkStart);
       quiz=groupWords(active).slice(chunkStart-reviewCount,chunkStart).concat(quiz);
     }
@@ -451,13 +487,21 @@
     const current=quiz[quizIndex];$('english-units-status').textContent='Проверка: вопрос '+(quizIndex+1)+' из '+quiz.length;
     $('english-units-word').textContent=current.word;$('english-units-hint').textContent='Выбери правильный перевод';$('english-units-translation').style.display='none';
     const options=[current.translation];
-    groupWords(active).filter(x=>x.index!==current.index).sort(()=>Math.random()-.5).forEach(x=>{if(options.length<Math.min(4,quiz.length+1)&&!options.includes(x.translation))options.push(x.translation);});
+    (reviewSession?words():groupWords(active)).filter(x=>x.index!==current.index).sort(()=>Math.random()-.5).forEach(x=>{if(options.length<Math.min(4,quiz.length+1)&&!options.includes(x.translation))options.push(x.translation);});
     options.sort(()=>Math.random()-.5);
-    options.forEach(value=>{const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=value;b.onclick=()=>{const ok=value===current.translation;if(ok)score++;Array.from(body.querySelectorAll('button')).forEach(x=>x.disabled=true);b.style.background=ok?'#16a34a':'#dc2626';b.style.color='white';const feedback=document.createElement('p');feedback.textContent=ok?'Верно!':'Правильный ответ: '+current.translation;body.appendChild(feedback);const next=document.createElement('button');next.type='button';next.className='primary';next.textContent='Дальше';next.onclick=()=>{quizIndex++;question();};body.appendChild(next);};body.appendChild(b);});
+    options.forEach(value=>{const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=value;b.onclick=()=>{const ok=value===current.translation;if(ok)score++;else updateWordReview(current,false);Array.from(body.querySelectorAll('button')).forEach(x=>x.disabled=true);b.style.background=ok?'#16a34a':'#dc2626';b.style.color='white';const feedback=document.createElement('p');feedback.textContent=ok?'Верно!':'Правильный ответ: '+current.translation;body.appendChild(feedback);const next=document.createElement('button');next.type='button';next.className='primary';next.textContent='Дальше';next.onclick=()=>{quizIndex++;question();};body.appendChild(next);};body.appendChild(b);});
     $('english-units-audio').onclick=()=>speak(current.word);
   }
   function finish(){
     const passed=score>=Math.ceil(quiz.length*.8);
+    if(reviewSession){
+      window.FamilyEnglishStats?.record({type:'vocabulary-review',title:'Повторение слов A1',score,total:quiz.length,passed});
+      $('english-units-status').textContent='Повторение завершено';$('english-units-word').textContent=score+' из '+quiz.length;
+      $('english-units-hint').textContent=passed?'Отлично! Повторение пройдено.':'Ошибочные слова вернутся через 10 минут. Продолжай небольшими шагами.';
+      $('english-units-translation').style.display='none';$('english-units-actions').innerHTML='';
+      const close=document.createElement('button');close.type='button';close.className='primary';close.textContent='Завершить повторение';close.onclick=()=>{$('english-units-stage').style.display='none';reviewSession=false;reviewQueue=[];renderReviewControls();};
+      $('english-units-actions').appendChild(close);renderReviewControls();return;
+    }
     window.FamilyEnglishStats?.record({type:'vocabulary-test',title:categories[active],score,total:quiz.length,passed});
     $('english-units-status').textContent='Результат теста';
     $('english-units-word').textContent=score+' из '+quiz.length;
@@ -467,8 +511,11 @@
     b.onclick=()=>{if(passed){const nextOffset=chunkStart+sessionWords().length;const complete=nextOffset>=groupWords(active).length;state[active]=complete?{done:true,score,completedAt:new Date().toISOString()}:{done:false,offset:nextOffset};save();render();if(complete){if(active<categories.length-1)open(active+1);else{$('english-units-stage').style.display='none';}}else{open(active);}}else{startQuiz();}};
     $('english-units-actions').appendChild(b);
   }
-  $('english-units-close')?.addEventListener('click',()=>{$('english-units-stage').style.display='none';});
-  document.addEventListener('DOMContentLoaded',render);render();
+  $('english-units-close')?.addEventListener('click',()=>{$('english-units-stage').style.display='none';reviewSession=false;reviewQueue=[];});
+  $('english-units-review-start')?.addEventListener('click',startWordReview);
+  document.addEventListener('DOMContentLoaded',()=>{render();renderReviewControls();});render();renderReviewControls();
+  window.addEventListener('focus',renderReviewControls);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderReviewControls();});
   window.addEventListener('storage',render);window.addEventListener('family-english-progress',render);
   window.FamilyEnglishUnits={allDone,completed:()=>categories.filter((_,i)=>state[i]&&state[i].done).length,total:categories.length};
 })();
