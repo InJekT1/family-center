@@ -7660,6 +7660,226 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 403)
 
 
+    def test_english_progress_get_handles_corrupt_and_non_object_snapshots(self):
+        with self.TestSessionLocal() as db:
+            db.add(models.EnglishCourseSnapshot(
+                user_id=self.user_a_id, payload_json="not-json", revision=3,
+                updated_at=None,
+            ))
+            db.commit()
+
+        corrupt = self.client.get("/api/english/progress")
+        self.assertEqual(corrupt.status_code, 200)
+        self.assertEqual(corrupt.json()["progress"], {})
+        self.assertEqual(corrupt.json()["revision"], 3)
+
+        with self.TestSessionLocal() as db:
+            row = db.query(models.EnglishCourseSnapshot).filter_by(user_id=self.user_a_id).one()
+            row.payload_json = "[]"
+            db.commit()
+        non_object = self.client.get("/api/english/progress")
+        self.assertEqual(non_object.status_code, 200)
+        self.assertEqual(non_object.json()["progress"], {})
+
+    def test_english_progress_put_rejects_invalid_json_shapes_and_revisions(self):
+        headers = {"content-type": "application/json"}
+        malformed = self.client.put("/api/english/progress", content=b"{", headers=headers)
+        self.assertEqual(malformed.status_code, 400)
+        self.assertEqual(malformed.json()["error"], "invalid_json")
+
+        invalid_utf8 = self.client.put("/api/english/progress", content=b"\\xff", headers=headers)
+        self.assertEqual(invalid_utf8.status_code, 400)
+        self.assertEqual(invalid_utf8.json()["error"], "invalid_json")
+
+        body_not_object = self.client.put("/api/english/progress", content=b"[]", headers=headers)
+        self.assertEqual(body_not_object.status_code, 400)
+        self.assertEqual(body_not_object.json()["error"], "invalid_payload")
+
+        progress_not_object = self.client.put(
+            "/api/english/progress",
+            json={"revision": 0, "progress": [], "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id},
+        )
+        self.assertEqual(progress_not_object.status_code, 400)
+        self.assertEqual(progress_not_object.json()["error"], "invalid_payload")
+
+        invalid_revision = self.client.put(
+            "/api/english/progress",
+            json={"revision": "not-a-number", "progress": {}, "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id},
+        )
+        self.assertEqual(invalid_revision.status_code, 400)
+        self.assertEqual(invalid_revision.json()["error"], "invalid_revision")
+
+    def test_english_progress_put_rejects_encoded_oversize_and_serialization_failure(self):
+        import json
+
+        large_progress = {"familyCenterEnglishA0_v1": "x" * (501 * 1024)}
+        raw = json.dumps({
+            "revision": 0, "progress": large_progress,
+            "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
+        }).encode("utf-8")
+        self.assertLess(len(raw), 512 * 1024)
+        oversized = self.client.put(
+            "/api/english/progress", content=raw,
+            headers={"content-type": "application/json"},
+        )
+        self.assertEqual(oversized.status_code, 413)
+        self.assertEqual(oversized.json()["error"], "payload_too_large")
+
+        payload = {"familyCenterEnglishA0_v1": {"done": True}}
+        original_dumps = main_module.json.dumps
+
+        def fail_only_for_progress(value, *args, **kwargs):
+            if value == payload:
+                raise TypeError("test serialization failure")
+            return original_dumps(value, *args, **kwargs)
+
+        request_body = json.dumps({
+            "revision": 0, "progress": payload,
+            "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
+        }).encode("utf-8")
+        with patch.object(main_module.json, "dumps", side_effect=fail_only_for_progress):
+            failed = self.client.put(
+                "/api/english/progress", content=request_body,
+                headers={"content-type": "application/json"},
+            )
+        self.assertEqual(failed.status_code, 400)
+        self.assertEqual(failed.json()["error"], "invalid_progress_data")
+
+    def test_english_progress_put_updates_snapshot_and_handles_corrupt_conflict_data(self):
+        payload = {"familyCenterEnglishA0_v1": {"completed": [1]}}
+        first = self.client.put("/api/english/progress", json={
+            "revision": 0, "progress": payload,
+            "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
+        })
+        self.assertEqual(first.status_code, 200)
+        updated_payload = {"familyCenterEnglishA0_v1": {"completed": [1, 2]}}
+        updated = self.client.put("/api/english/progress", json={
+            "revision": 1, "progress": updated_payload,
+            "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
+        })
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(updated.json()["revision"], 2)
+        self.assertEqual(self.client.get("/api/english/progress").json()["progress"], updated_payload)
+
+        with self.TestSessionLocal() as db:
+            row = db.query(models.EnglishCourseSnapshot).filter_by(user_id=self.user_a_id).one()
+            row.payload_json = "broken-json"
+            db.commit()
+        conflict = self.client.put("/api/english/progress", json={
+            "revision": 0, "progress": payload,
+            "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
+        })
+        self.assertEqual(conflict.status_code, 409)
+        self.assertEqual(conflict.json()["error"], "revision_conflict")
+        self.assertEqual(conflict.json()["progress"], {})
+
+    def test_english_answer_updates_mastery_and_ignores_disabled_or_anonymous_users(self):
+        with self.TestSessionLocal() as db:
+            word = models.EnglishWord(level="A0", block_num=1, word="cat", translation="кот")
+            db.add(word)
+            db.commit()
+            word_id = word.id
+
+        for _ in range(4):
+            response = self.client.post("/english/answer", data={
+                "word_id": word_id, "is_correct": 1, "mode": "quiz",
+            })
+            self.assertEqual(response.status_code, 200)
+        with self.TestSessionLocal() as db:
+            progress = db.query(models.UserEnglishProgress).filter_by(
+                user_id=self.user_a_id, word_id=word_id,
+            ).one()
+            self.assertEqual(progress.correct_count, 4)
+            self.assertTrue(progress.is_mastered)
+
+        for _ in range(2):
+            self.client.post("/english/answer", data={
+                "word_id": word_id, "is_correct": 0, "mode": "quiz",
+            })
+        with self.TestSessionLocal() as db:
+            progress = db.query(models.UserEnglishProgress).filter_by(
+                user_id=self.user_a_id, word_id=word_id,
+            ).one()
+            self.assertEqual(progress.error_count, 2)
+            self.assertFalse(progress.is_mastered)
+
+        self.client.post("/english/answer", data={
+            "word_id": word_id, "is_correct": 0, "mode": "card_master",
+        })
+        with self.TestSessionLocal() as db:
+            progress = db.query(models.UserEnglishProgress).filter_by(
+                user_id=self.user_a_id, word_id=word_id,
+            ).one()
+            self.assertTrue(progress.is_mastered)
+            self.assertGreaterEqual(progress.correct_count, 3)
+            current_count = progress.correct_count
+
+            actor = db.query(models.User).filter_by(id=self.user_a_id).one()
+            actor.show_english = False
+            db.commit()
+        self.client.post("/english/answer", data={
+            "word_id": word_id, "is_correct": 1, "mode": "quiz",
+        })
+        with self.TestSessionLocal() as db:
+            progress = db.query(models.UserEnglishProgress).filter_by(
+                user_id=self.user_a_id, word_id=word_id,
+            ).one()
+            self.assertEqual(progress.correct_count, current_count)
+
+        self.client.cookies.clear()
+        self.client.post("/english/answer", data={
+            "word_id": word_id, "is_correct": 1, "mode": "quiz",
+        })
+        with self.TestSessionLocal() as db:
+            progress = db.query(models.UserEnglishProgress).filter_by(
+                user_id=self.user_a_id, word_id=word_id,
+            ).one()
+            self.assertEqual(progress.correct_count, current_count)
+
+    def test_english_unlock_next_validates_level_block_permission_and_existing_level(self):
+        with self.TestSessionLocal() as db:
+            level = models.UserEnglishLevel(user_id=self.user_a_id, unlocked_level="A0", unlocked_block=1)
+            db.add(level)
+            db.commit()
+            level_id = level.id
+
+        valid = self.client.post(
+            "/english/unlock_next",
+            data={"next_level": "B2", "next_block": 4},
+            follow_redirects=False,
+        )
+        self.assertEqual(valid.status_code, 303)
+        with self.TestSessionLocal() as db:
+            level = db.query(models.UserEnglishLevel).filter_by(id=level_id).one()
+            self.assertEqual((level.unlocked_level, level.unlocked_block), ("B2", 4))
+
+        for data in (
+            {"next_level": "Z9", "next_block": 5},
+            {"next_level": "C1", "next_block": 101},
+            {"next_level": "A1", "next_block": 0},
+        ):
+            self.client.post("/english/unlock_next", data=data, follow_redirects=False)
+        with self.TestSessionLocal() as db:
+            level = db.query(models.UserEnglishLevel).filter_by(id=level_id).one()
+            self.assertEqual((level.unlocked_level, level.unlocked_block), ("B2", 4))
+
+        with self.TestSessionLocal() as db:
+            actor = db.query(models.User).filter_by(id=self.user_a_id).one()
+            actor.show_english = False
+            db.commit()
+        self.client.post(
+            "/english/unlock_next", data={"next_level": "C2", "next_block": 2},
+            follow_redirects=False,
+        )
+        self.client.cookies.clear()
+        self.client.post(
+            "/english/unlock_next", data={"next_level": "C2", "next_block": 2},
+            follow_redirects=False,
+        )
+        with self.TestSessionLocal() as db:
+            level = db.query(models.UserEnglishLevel).filter_by(id=level_id).one()
+            self.assertEqual((level.unlocked_level, level.unlocked_block), ("B2", 4))
+
     def test_visible_personal_piggy_bank_cannot_be_managed_or_funded_by_another_member(self):
         with self.TestSessionLocal() as db:
             bank = models.PiggyBank(
