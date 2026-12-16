@@ -28,6 +28,15 @@ class InterfaceAssetTests(unittest.TestCase):
             dialogue_handler.index("if(resultShown)"),
         )
 
+    def test_english_vocabulary_cards_show_contextual_examples_after_reveal(self):
+        root = Path(__file__).resolve().parents[1]
+        units = (root / "static" / "english_units.js").read_text(encoding="utf-8")
+        self.assertIn("const EXAMPLES={", units)
+        self.assertIn("Hello, Anna!", units)
+        self.assertIn("Я изучаю английский каждый день.", units)
+        self.assertIn("if(example)$("+"'english-units-example'"+").style.display='block'", units)
+        self.assertIn("exampleNode.textContent=example?", units)
+
     def test_english_vocabulary_final_chunks_keep_five_question_checkpoints(self):
         root = Path(__file__).resolve().parents[1]
         units = (root / "static" / "english_units.js").read_text(encoding="utf-8")
