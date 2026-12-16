@@ -1917,3 +1917,34 @@ class EnglishA2WritingPracticeTests(unittest.TestCase):
         self.assertIn('id="english-a2-writing-list"', template)
         self.assertIn("a2Done===20", daily)
         self.assertIn("familyCenterEnglishA2WritingMistakes_v1", daily)
+
+
+class EnglishA2OpenResponseTests(unittest.TestCase):
+    def test_a2_open_reading_and_roleplay_have_six_typed_tasks_each(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        self.assertIn("const openPractice=", script)
+        self.assertIn("reading:{title:'Понимание прочитанного'", script)
+        self.assertIn("roleplay:{title:'Самостоятельные реплики'", script)
+        self.assertEqual(script.count("id:'r"), 6)
+        self.assertEqual(script.count("id:'p"), 6)
+
+    def test_open_response_mistakes_are_persisted_and_reviewed(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        self.assertIn("familyCenterEnglishA2OpenMistakes_v1", script)
+        self.assertIn("function checkOpenAnswer(value)", script)
+        self.assertIn("function startOpenPractice(kind,review=false)", script)
+        self.assertIn("saveOpenMistakes(openMistakes().filter", script)
+
+    def test_a2_exam_gate_requires_all_twenty_two_blocks(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
+        self.assertIn("done()!==22", script)
+        self.assertIn("total:22", script)
+        self.assertIn('id="english-a2-open-reading-list"', template)
+        self.assertIn('id="english-a2-roleplay-list"', template)
+        self.assertIn("a2Done===22", daily)
+        self.assertIn("familyCenterEnglishA2OpenMistakes_v1", daily)
