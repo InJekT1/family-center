@@ -173,6 +173,7 @@ def run_auto_migrations(target_engine=engine, create_backup=True):
         "ALTER TABLE users ADD COLUMN show_statuses BOOLEAN DEFAULT 1",
         "ALTER TABLE users ADD COLUMN salary_day INTEGER",
         "ALTER TABLE users ADD COLUMN weather_city VARCHAR DEFAULT ''",
+        "ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 1",
         "ALTER TABLE scheduled_push_deliveries ADD COLUMN category VARCHAR(24) DEFAULT 'general'",
         "ALTER TABLE scheduled_push_deliveries ADD COLUMN family_id INTEGER",
         "ALTER TABLE push_subscriptions ADD COLUMN user_agent VARCHAR(500) DEFAULT ''",
