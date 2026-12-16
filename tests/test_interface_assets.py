@@ -44,6 +44,9 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("english-writing-review", template)
         self.assertIn("Письменная практика", template)
         self.assertIn("Начать занятие · 8 фраз", template)
+        daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
+        self.assertIn("title:'Письменная практика'", daily)
+        self.assertIn("target:'english-writing'", daily)
 
     def test_english_writing_answer_normalization_and_acceptance(self):
         root = Path(__file__).resolve().parents[1]
