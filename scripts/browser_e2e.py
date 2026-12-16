@@ -1320,7 +1320,22 @@ def run_mealplan_e2e(browser, base_url: str) -> None:
         targetDate: form.elements.target_date?.value
     })""")
     assert source_fields == {"sourceDay": "0", "sourceMeal": "breakfast", "targetDate": target_date}, (
-        f"Move-to-date form must submit all required values: {source_fields!r}"
+        "Move-to-date form must submit all required values: "
+        + repr(source_fields)
+        + "; DOM diagnostic="
+        + repr(page.evaluate("""() => ({
+            slotHandler: document.querySelector('.fc-meal-day .fc-meal-slot')?.getAttribute('onclick'),
+            mcDay: document.getElementById('mc-day')?.value,
+            mcMeal: document.getElementById('mc-meal')?.value,
+            weeklyDay: document.getElementById('mm-source-day')?.value,
+            weeklyMeal: document.getElementById('mm-source-meal')?.value,
+            datedDay: document.getElementById('md-source-day')?.value,
+            datedMeal: document.getElementById('md-source-meal')?.value,
+            duplicateDatedDayIds: document.querySelectorAll('[id="md-source-day"]').length,
+            editorVisible: document.getElementById('sheet-meal-cell')?.classList.contains('open'),
+            datedEditorVisible: document.getElementById('sheet-dated-meal')?.classList.contains('open'),
+            openMealFn: String(window.openMealCellModal).slice(0, 1200)
+        })"""))
     )
     weekly_move_fields = page.locator("#mealplan-move-form").evaluate("""form => ({
         sourceDay: form.elements.source_day?.value,
