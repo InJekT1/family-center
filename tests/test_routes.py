@@ -7687,7 +7687,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(malformed.status_code, 400)
         self.assertEqual(malformed.json()["error"], "invalid_json")
 
-        invalid_utf8 = self.client.put("/api/english/progress", content=b"\\xff", headers=headers)
+        invalid_utf8 = self.client.put("/api/english/progress", content=b"\xff", headers=headers)
         self.assertEqual(invalid_utf8.status_code, 400)
         self.assertEqual(invalid_utf8.json()["error"], "invalid_json")
 
