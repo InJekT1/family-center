@@ -7912,6 +7912,66 @@ class RouteAuthorizationTests(unittest.TestCase):
         with self.TestSessionLocal() as db:
             self.assertIsNone(db.query(models.UserEnglishLevel).filter_by(user_id=self.user_b_id).first())
 
+    def test_english_import_route_validates_text_and_file_limits(self):
+        text_import = self.client.post("/english/import", data={
+            "level": "A1", "block_num": 2, "words_text": "apple - яблоко",
+        }, follow_redirects=False)
+        self.assertEqual(text_import.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertIsNotNone(db.query(models.EnglishWord).filter_by(word="apple").first())
+
+        file_import = self.client.post(
+            "/english/import",
+            data={"level": "A1", "block_num": 2},
+            files={"words_file": ("words.txt", "pear - груша".encode("utf-8"), "text/plain")},
+            follow_redirects=False,
+        )
+        self.assertEqual(file_import.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertIsNotNone(db.query(models.EnglishWord).filter_by(word="pear").first())
+
+        before = None
+        with self.TestSessionLocal() as db:
+            before = db.query(models.EnglishWord).count()
+        invalid_level = self.client.post("/english/import", data={
+            "level": "Z9", "block_num": 1, "words_text": "bad - не импортировать",
+        }, follow_redirects=False)
+        invalid_block = self.client.post("/english/import", data={
+            "level": "A1", "block_num": 0, "words_text": "bad - не импортировать",
+        }, follow_redirects=False)
+        oversized_text = self.client.post("/english/import", data={
+            "level": "A1", "block_num": 1, "words_text": "x" * 100001,
+        }, follow_redirects=False)
+        self.assertEqual(invalid_level.status_code, 303)
+        self.assertEqual(invalid_block.status_code, 303)
+        self.assertEqual(oversized_text.status_code, 303)
+
+        oversized_file = self.client.post(
+            "/english/import",
+            data={"level": "A1", "block_num": 1},
+            files={"words_file": ("large.txt", b"x" * (1024 * 1024 + 1), "text/plain")},
+            follow_redirects=False,
+        )
+        self.assertEqual(oversized_file.status_code, 303)
+
+        combined_too_large = self.client.post(
+            "/english/import",
+            data={"level": "A1", "block_num": 1},
+            files={"words_file": ("large.txt", b"x" * 100001, "text/plain")},
+            follow_redirects=False,
+        )
+        self.assertEqual(combined_too_large.status_code, 303)
+
+        invalid_utf8_file = self.client.post(
+            "/english/import",
+            data={"level": "A1", "block_num": 1},
+            files={"words_file": ("invalid.txt", b"\\xff", "text/plain")},
+            follow_redirects=False,
+        )
+        self.assertEqual(invalid_utf8_file.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.EnglishWord).count(), before)
+
     def test_visible_personal_piggy_bank_cannot_be_managed_or_funded_by_another_member(self):
         with self.TestSessionLocal() as db:
             bank = models.PiggyBank(
