@@ -1876,3 +1876,14 @@ class EnglishA2MistakeReviewTests(unittest.TestCase):
         script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
         self.assertIn("if(mode==='review')", script)
         self.assertIn("Повторение завершено", script)
+
+
+class EnglishA2DailyReviewIntegrationTests(unittest.TestCase):
+    def test_daily_plan_prioritizes_saved_a2_mistakes(self):
+        root = Path(__file__).resolve().parents[1]
+        daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        self.assertIn("familyCenterEnglishA2Mistakes_v1", daily)
+        self.assertIn("Работа над ошибками A2", daily)
+        self.assertIn("english-a2-review-start", daily)
+        self.assertIn('id="english-a2-review-start"', template)
