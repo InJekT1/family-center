@@ -2930,19 +2930,12 @@ async def toggle_shopping(item_id: int, request: Request, actual_spent: float = 
         item.is_bought = True
         item.bought_at = realtime.now_msk()
         if actual_spent > 0:
+            # Keep the item-level price for price history and receipt details.
+            # The actual expense is accounted once, when the selected receipt
+            # is closed against its food/household fund.
             item.actual_price = actual_spent
             item.last_price = actual_spent
             item.price_weight = item.weight or ""
-            family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
-            if family:
-                db.add(models.Transaction(
-                    family_id=user.family_id, user_id=user.id, author_name=user.display_name,
-                    type="expense", category="Продукты", comment=f"Покупка: {item.name}",
-                    amount=actual_spent, is_personal=False,
-                    period_label=family.current_period or get_current_period_label(),
-                    created_at=realtime.now_msk()
-                ))
-                await realtime.manager.broadcast_to_family(user.family_id, {"type": "budget_updated"})
         if item.batch_id:
             db.flush()
             remaining = db.query(models.ShoppingItem).filter(
