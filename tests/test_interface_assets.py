@@ -196,7 +196,7 @@ class InterfaceAssetTests(unittest.TestCase):
 
         root = Path(__file__).resolve().parents[1]
         modal = (root / "templates" / "modals.html").read_text(encoding="utf-8")
-        script = (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+        script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
         template = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
         self.assertIn('id="mc-recipe-search"', modal)
         self.assertIn('id="mc-recipe-list"', modal)
