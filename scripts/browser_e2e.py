@@ -1505,7 +1505,7 @@ def run_offline_shopping_e2e(browser, base_url: str) -> None:
     page.get_by_text("Яблоки зелёные", exact=True).wait_for(state="visible", timeout=5000)
     page.get_by_text("Овсяное молоко", exact=True).wait_for(state="visible", timeout=5000)
     page.locator("#offline-shopping-items article.offline-task").filter(has_text="Кофе").get_by_text(
-        "Куплено", exact=True
+        "Вернуть в список", exact=True
     ).wait_for(state="visible", timeout=5000)
     assert page.get_by_text("Йогурт", exact=True).count() == 0, "Deleted shopping item reappeared after restart"
     assert page.locator("#offline-shopping-items article.offline-task").filter(
