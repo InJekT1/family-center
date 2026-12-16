@@ -12,7 +12,7 @@
       {done:count(r,12),total:12,title:'Звуки и чтение',target:'english-reading-course',detail:'Разбери звуки и прочитай короткие слова.'},
       {done:count(f,10),total:10,title:'Первые фразы и общение A0',target:'english-foundations-a0',detail:'Научись знакомиться, задавать вопросы и строить первые предложения.'},
       {done:count(u,11),total:11,title:'Тематический словарь A1',target:'english-vocabulary-units',detail:'Изучи слова текущей темы и пройди мини-тест.'},
-      {done:count(g,12),total:12,title:'Грамматика A1',target:'english-grammar-a1',detail:'Разбери правило и выполни упражнения.'},
+      {done:count(g,18),total:18,title:'Грамматика A1',target:'english-grammar-a1',detail:'Разбери правило и выполни упражнения.'},
       {done:count(d,10),total:10,title:'Диалоги и аудирование',target:'english-dialogues-a1',detail:'Послушай диалог, ответь на вопросы и повтори фразы.'}
     ];
   };
