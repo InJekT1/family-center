@@ -1948,3 +1948,37 @@ class EnglishA2OpenResponseTests(unittest.TestCase):
         self.assertIn('id="english-a2-roleplay-list"', template)
         self.assertIn("a2Done===22", daily)
         self.assertIn("familyCenterEnglishA2OpenMistakes_v1", daily)
+
+
+class EnglishA2ListeningTests(unittest.TestCase):
+    def test_a2_listening_has_six_hidden_transcript_questions(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        self.assertIn("const listeningPractice=[", script)
+        self.assertEqual(script.count("id:'l"), 6)
+        self.assertIn("function listeningQuestion()", script)
+        self.assertIn("function checkListening(value)", script)
+        self.assertIn("Текст диалога:", script)
+        self.assertIn('id="english-a2-listening-list"', template)
+        self.assertIn("прослушай диалог целиком", script)
+
+    def test_a2_listening_mistakes_are_persisted_and_reviewed(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
+        self.assertIn("familyCenterEnglishA2ListeningMistakes_v1", script)
+        self.assertIn("function saveListeningMistakes(items)", script)
+        self.assertIn("function startListening(review=false)", script)
+        self.assertIn("startListening(true)", script)
+        self.assertIn("familyCenterEnglishA2ListeningMistakes_v1", daily)
+
+    def test_a2_exam_gate_requires_all_twenty_three_blocks(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
+        self.assertIn("done()!==23", script)
+        self.assertIn("total:23", script)
+        self.assertIn("Пройдено: 0 из 23 блоков", template)
+        self.assertIn("a2Done===23", daily)
