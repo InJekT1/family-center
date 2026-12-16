@@ -65,7 +65,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("countDone('familyCenterEnglishReading_v1',8)", exams)
         self.assertIn("allLessons('familyCenterEnglishReading_v1',8)", read("english_listening.js"))
         words_section = course.split("const words = [", 1)[1].split("\n  ];", 1)[0]
-        self.assertEqual(sum(line.strip().startswith("[") for line in words_section.splitlines()), 250)
+        self.assertEqual(sum(line.strip().startswith("[") for line in words_section.splitlines()), 369)
         vocabulary = [
             line.strip().split('",', 1)[0].lstrip('["')
             for line in words_section.splitlines() if line.strip().startswith("[")
@@ -82,9 +82,9 @@ class InterfaceAssetTests(unittest.TestCase):
              "Числа", "Даты и время", "Каждый день", "Места и транспорт",
              "Описание и общение"},
         )
-        self.assertIn("250 слов", read("english_path.js"))
+        self.assertIn("369 слов", read("english_path.js"))
         template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
-        self.assertIn("250 слов", template)
+        self.assertIn("369 слов", template)
         word_rows = [line.strip() for line in words_section.splitlines() if line.strip().startswith("[")]
         self.assertTrue(all(line.endswith(",") for line in word_rows[:-1]))
         self.assertTrue(word_rows[-1].endswith("]"))
