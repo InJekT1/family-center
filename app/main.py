@@ -1742,10 +1742,13 @@ def home(
     ]
     raw_meds = db.query(models.MedicineCabinetItem).filter(models.MedicineCabinetItem.family_id == family.id).all()
     medicine_items = []
+    current_month_str = today.strftime("%Y-%m")
     next_month_str = (today + timedelta(days=32)).strftime("%Y-%m")
     for med in raw_meds:
-        exp_soon = (med.expiry_date <= next_month_str) if med.expiry_date else False
-        medicine_items.append({"obj": med, "expiring_soon": exp_soon})
+        expiry = med.expiry_date or ""
+        expired = bool(expiry and expiry < current_month_str)
+        exp_soon = bool(expiry and current_month_str <= expiry <= next_month_str)
+        medicine_items.append({"obj": med, "expired": expired, "expiring_soon": exp_soon})
 
     upcoming_visits = [
         row for row in db.query(models.DoctorAppointment).filter(
