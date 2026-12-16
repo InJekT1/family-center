@@ -6,6 +6,7 @@ import secrets
 import hmac
 import hashlib
 import math
+import calendar
 from email.utils import parsedate_to_datetime
 from zoneinfo import ZoneInfo
 from urllib.parse import quote, urlsplit
@@ -3989,7 +3990,7 @@ def update_bday_gifts(bday_id: int, request: Request, gift_ideas: str = Form("")
         db.commit()
     return RedirectResponse(url="/?tab=tasks", status_code=303)
 
-def shift_reminder_date(dt_str: str, interval: str, custom_date: str = "") -> str:
+def shift_reminder_date(dt_str: str, interval: str, custom_date: str = "", anchor_day: int | None = None) -> str:
     if interval == "custom" and custom_date:
         try:
             datetime.strptime(custom_date, "%Y-%m-%dT%H:%M")
@@ -3998,29 +3999,23 @@ def shift_reminder_date(dt_str: str, interval: str, custom_date: str = "") -> st
             return ""
     try:
         dt = datetime.strptime(dt_str, "%Y-%m-%dT%H:%M")
-    except Exception:
+    except (TypeError, ValueError):
         return ""
     if interval == "daily":
         dt += timedelta(days=1)
     elif interval == "weekly":
         dt += timedelta(weeks=1)
-    elif interval == "monthly":
-        m = dt.month + 1
-        y = dt.year + (1 if m > 12 else 0)
-        m = 1 if m > 12 else m
-        dt = dt.replace(year=y, month=m, day=min(dt.day, 28))
-    elif interval == "3months":
-        m = dt.month + 3
-        y = dt.year + (m - 1) // 12
-        m = ((m - 1) % 12) + 1
-        dt = dt.replace(year=y, month=m, day=min(dt.day, 28))
-    elif interval == "6months":
-        m = dt.month + 6
-        y = dt.year + (m - 1) // 12
-        m = ((m - 1) % 12) + 1
-        dt = dt.replace(year=y, month=m, day=min(dt.day, 28))
+    elif interval in {"monthly", "3months", "6months"}:
+        months = {"monthly": 1, "3months": 3, "6months": 6}[interval]
+        month_index = dt.year * 12 + (dt.month - 1) + months
+        year, month_zero = divmod(month_index, 12)
+        month = month_zero + 1
+        day = min(anchor_day or dt.day, calendar.monthrange(year, month)[1])
+        dt = dt.replace(year=year, month=month, day=day)
     elif interval == "yearly":
-        dt = dt.replace(year=dt.year + 1, day=min(dt.day, 28))
+        year = dt.year + 1
+        day = min(anchor_day or dt.day, calendar.monthrange(year, dt.month)[1])
+        dt = dt.replace(year=year, day=day)
     else:
         return ""
     return dt.strftime("%Y-%m-%dT%H:%M")
@@ -4043,7 +4038,7 @@ def add_calendar_reminder(request: Request, title: str = Form(...), remind_at: s
             ).all()
         }
         safe_allowed_ids = [uid for uid in allowed_ids if uid in family_user_ids]
-        db.add(models.CalendarReminder(family_id=user.family_id, owner_id=user.id, title=title.strip(), remind_at=remind_at, repeat_interval=repeat_interval, custom_next_date=custom_next_date, is_shared=(is_shared == "on"), allowed_users=",".join(safe_allowed_ids)))
+        db.add(models.CalendarReminder(family_id=user.family_id, owner_id=user.id, title=title.strip(), remind_at=remind_at, repeat_interval=repeat_interval, custom_next_date=custom_next_date, repeat_anchor_day=datetime.strptime(remind_at, "%Y-%m-%dT%H:%M").day, is_shared=(is_shared == "on"), allowed_users=",".join(safe_allowed_ids)))
         db.commit()
     return RedirectResponse(url="/?tab=tasks", status_code=303)
 
@@ -4067,6 +4062,7 @@ def edit_calendar_reminder(rem_id: int, request: Request, title: str = Form(...)
         rem.remind_at = remind_at
         rem.repeat_interval = repeat_interval
         rem.custom_next_date = custom_next_date
+        rem.repeat_anchor_day = datetime.strptime(remind_at, "%Y-%m-%dT%H:%M").day
         rem.is_shared = (is_shared == "on")
         family_user_ids = {
             str(uid) for (uid,) in db.query(models.User.id).filter(
@@ -4098,7 +4094,7 @@ def done_calendar_reminder(rem_id: int, request: Request, db: Session = Depends(
         if rem.repeat_interval == "once":
             db.delete(rem)
         else:
-            next_dt = shift_reminder_date(rem.remind_at, rem.repeat_interval, rem.custom_next_date or "")
+            next_dt = shift_reminder_date(rem.remind_at, rem.repeat_interval, rem.custom_next_date or "", rem.repeat_anchor_day)
             if next_dt:
                 rem.remind_at = next_dt
                 if rem.repeat_interval == "custom":
