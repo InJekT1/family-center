@@ -24,7 +24,8 @@
     const wordDue=Array.isArray(wordReview)?wordReview.filter(item=>item&&Number(item.dueAt)<=Date.now()).length:0;
     const a2WordReview=read('familyCenterEnglishA2WordReview_v1'),a2WordItems=Array.isArray(a2WordReview.items)?a2WordReview.items:[],a2WordDue=Math.max(0,48-a2WordItems.length)+a2WordItems.filter(item=>item&&Number(item.dueAt)<=Date.now()).length;
     const a2MistakeState=read('familyCenterEnglishA2Mistakes_v1');
-    const a2Mistakes=(Array.isArray(a2MistakeState.items)?a2MistakeState.items.length:0)+((Array.isArray(read('familyCenterEnglishA2WritingMistakes_v1').items)?read('familyCenterEnglishA2WritingMistakes_v1').items.length:0))+((Array.isArray(read('familyCenterEnglishA2OpenMistakes_v1').items)?read('familyCenterEnglishA2OpenMistakes_v1').items.length:0))+((Array.isArray(read('familyCenterEnglishA2ListeningMistakes_v1').items)?read('familyCenterEnglishA2ListeningMistakes_v1').items.length:0));
+    const a2RoleplayMistakes=read('familyCenterEnglishA2RoleplayMistakes_v1');
+    const a2Mistakes=(Array.isArray(a2RoleplayMistakes.items)?a2RoleplayMistakes.items.length:0)+(Array.isArray(a2MistakeState.items)?a2MistakeState.items.length:0)+((Array.isArray(read('familyCenterEnglishA2WritingMistakes_v1').items)?read('familyCenterEnglishA2WritingMistakes_v1').items.length:0))+((Array.isArray(read('familyCenterEnglishA2OpenMistakes_v1').items)?read('familyCenterEnglishA2OpenMistakes_v1').items.length:0))+((Array.isArray(read('familyCenterEnglishA2ListeningMistakes_v1').items)?read('familyCenterEnglishA2ListeningMistakes_v1').items.length:0));
     const foundationsDone=s[2].done===s[2].total,vocabDone=s[3].done===s[3].total,grammarDone=s[4].done===s[4].total;
     const a1Exam=(read('familyCenterEnglishExams_v1').a1||[]).some(x=>x.passed);
     const a2State=read('familyCenterEnglishA2_v1'),a2Progress=a2State.progress||{};
