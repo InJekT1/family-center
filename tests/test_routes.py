@@ -3959,29 +3959,44 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn("Shared task", titles)
         self.assertNotIn("Private task", titles)
 
-    def test_offline_tasks_api_respects_disabled_module_for_read_and_write(self):
+    def test_offline_tasks_allow_shared_assignments_when_module_is_disabled(self):
         import uuid
         with self.TestSessionLocal() as db:
-            item = models.TaskItem(
+            shared = models.TaskItem(
                 family_id=self.family_a_id, owner_id=self.user_a_id,
-                title="Hidden module task", is_shared=True, is_done=False,
+                title="Shared dashboard task", is_shared=True, is_done=False,
+            )
+            private = models.TaskItem(
+                family_id=self.family_a_id, owner_id=self.user_b_id,
+                title="Private hidden task", is_shared=False, is_done=False,
             )
             user = db.query(models.User).filter_by(id=self.user_a_id).one()
             user.show_tasks = False
-            db.add(item)
+            db.add_all([shared, private])
             db.commit()
-            item_id = item.id
+            shared_id, private_id = shared.id, private.id
+
         snapshot = self.client.get("/api/offline/tasks")
-        self.assertEqual(snapshot.status_code, 403)
-        self.assertEqual(snapshot.json()["error"], "tasks_forbidden")
+        self.assertEqual(snapshot.status_code, 200)
+        titles = [item["title"] for item in snapshot.json()["tasks"]]
+        self.assertIn("Shared dashboard task", titles)
+        self.assertNotIn("Private hidden task", titles)
+        self.assertEqual(snapshot.json()["calendar_reminders"], [])
+
         mutation = self.client.post("/api/offline/task-state", json={
-            "action_id": str(uuid.uuid4()), "task_item_id": item_id, "is_done": True,
+            "action_id": str(uuid.uuid4()), "task_item_id": shared_id, "is_done": True,
             "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
         })
-        self.assertEqual(mutation.status_code, 403)
+        self.assertEqual(mutation.status_code, 200)
+        denied = self.client.post("/api/offline/task-state", json={
+            "action_id": str(uuid.uuid4()), "task_item_id": private_id, "is_done": True,
+            "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
+        })
+        self.assertEqual(denied.status_code, 404)
         with self.TestSessionLocal() as db:
-            self.assertFalse(db.query(models.TaskItem).filter_by(id=item_id).one().is_done)
-            self.assertEqual(db.query(models.OfflineTaskOperation).count(), 0)
+            self.assertTrue(db.query(models.TaskItem).filter_by(id=shared_id).one().is_done)
+            self.assertFalse(db.query(models.TaskItem).filter_by(id=private_id).one().is_done)
+            self.assertEqual(db.query(models.OfflineTaskOperation).count(), 1)
 
     def test_offline_snapshot_includes_safe_task_schedule_metadata(self):
         with self.TestSessionLocal() as db:
