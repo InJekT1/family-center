@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import unittest
@@ -2370,26 +2371,29 @@ class EnglishB1CompleteCourseTests(unittest.TestCase):
     def test_b1_has_twelve_grammar_lessons_and_one_hundred_twenty_vocabulary_items(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_b1.js").read_text(encoding="utf-8")
-        self.assertIn("const grammar=", script)
-        self.assertIn('{"title":"Present Perfect и Past Simple"', script)
-        self.assertEqual(script.count('["apply","подавать заявку"'), 1)
-        self.assertIn("const themes=", script)
-        self.assertIn("const total=54", script)
-        self.assertIn("function allVocab()", script)
+        grammar = json.loads(re.search(r"const grammar=(\\[.*?\\]),themes=", script, re.S).group(1))
+        themes = json.loads(re.search(r",themes=(\\[.*?\\]),readings=", script, re.S).group(1))
+        self.assertEqual(len(grammar), 12)
+        self.assertTrue(all(len(item["qs"]) == 5 for item in grammar))
+        self.assertEqual(len(themes), 10)
+        self.assertEqual(sum(len(theme[1]) for theme in themes), 120)
+        self.assertEqual(len({word[0] for theme in themes for word in theme[1]}), 120)
 
-    def test_b1_includes_reading_listening_speaking_and_writing_banks(self):
+    def test_b1_has_eight_five_question_reading_and_listening_units(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_b1.js").read_text(encoding="utf-8")
-        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
-        self.assertIn("const readings=", script)
-        self.assertIn("const listening=", script)
-        self.assertIn("const speaking=", script)
-        self.assertIn("const writing=", script)
-        self.assertEqual(script.count('title":"A career change"'), 1)
-        self.assertIn("english-b1-reading-list", template)
-        self.assertIn("english-b1-listening-list", template)
-        self.assertIn("english-b1-speaking-list", template)
-        self.assertIn("english-b1-writing-list", template)
+        readings = json.loads(re.search(r",readings=(\\[.*?\\]),listening=", script, re.S).group(1))
+        listening = json.loads(re.search(r",listening=(\\[.*?\\]),speaking=", script, re.S).group(1))
+        speaking = json.loads(re.search(r",speaking=(\\[.*?\\]),writing=", script, re.S).group(1))
+        writing = json.loads(re.search(r",writing=(\\[.*?\\]);", script, re.S).group(1))
+        self.assertEqual(len(readings), 8)
+        self.assertTrue(all(len(item["qs"]) == 5 and len(item["text"].split()) >= 100 for item in readings))
+        self.assertEqual(len(listening), 8)
+        self.assertTrue(all(len(item["qs"]) == 5 and len(item["lines"]) >= 8 for item in listening))
+        self.assertEqual(len(speaking), 8)
+        self.assertTrue(all(len(item["turns"]) == 5 for item in speaking))
+        self.assertEqual(len(writing), 8)
+        self.assertTrue(all(item["min"] >= 90 and len(item["criteria"]) == 4 for item in writing))
 
     def test_b1_unlocks_only_after_a2_exam_and_has_fifty_four_block_gate(self):
         root = Path(__file__).resolve().parents[1]
@@ -2397,7 +2401,7 @@ class EnglishB1CompleteCourseTests(unittest.TestCase):
         template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
         self.assertIn("window.FamilyEnglishA2?.progress?.().examPassed===true", script)
         self.assertIn("const total=54", script)
-        self.assertIn("count()!==total", script)
+        self.assertIn("count()===total", script)
         self.assertIn("english-b1-exam-start", template)
         self.assertIn("54 блоков", template)
 
@@ -2411,6 +2415,8 @@ class EnglishB1CompleteCourseTests(unittest.TestCase):
         self.assertIn("function completeWriting()", script)
         self.assertIn("function rateWord(know)", script)
         self.assertIn("function examBank()", script)
+        self.assertIn("exam-extra-1", script)
+        self.assertIn("exam-extra-2", script)
 
     def test_b1_daily_plan_and_learning_path_include_the_new_level(self):
         root = Path(__file__).resolve().parents[1]
@@ -2419,8 +2425,10 @@ class EnglishB1CompleteCourseTests(unittest.TestCase):
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         self.assertIn("familyCenterEnglishB1_v1", daily)
         self.assertIn("Итоговый экзамен B1", daily)
+        self.assertIn("Повторение ошибок B1", daily)
         self.assertIn("familyCenterEnglishB1_v1", path)
-        self.assertIn("english_b1.js?v=1", index)
+        self.assertIn("english_b1.js?v=2", index)
+
 
 
 
