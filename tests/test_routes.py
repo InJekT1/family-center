@@ -2117,6 +2117,55 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertTrue(db.query(models.ActiveTreatmentCourse).filter_by(id=treatment_id).one().is_active)
             self.assertIsNotNone(db.query(models.DoctorAppointment).filter_by(id=visit_id).one_or_none())
 
+    def test_today_treatment_confirmation_is_only_shown_to_course_creator(self):
+        with self.TestSessionLocal() as db:
+            treatment = models.ActiveTreatmentCourse(
+                family_id=self.family_a_id, created_by_user_id=self.user_a_id,
+                patient_user_id=self.user_b_id, patient_name="User B",
+                medicine_name="Patient-only medicine", dosage="1 tablet",
+                interval_hours=8, next_dose_at=datetime.now() + timedelta(hours=8),
+            )
+            db.add(treatment)
+            db.commit()
+            treatment_id = treatment.id
+
+        creator_page = self.client.get("/?tab=today")
+        self.assertIn(f'action="/health/treatment/dose/{treatment_id}"', creator_page.text)
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        patient_page = self.client.get("/?tab=today")
+        self.assertIn("Patient-only medicine", patient_page.text)
+        self.assertNotIn(f'action="/health/treatment/dose/{treatment_id}"', patient_page.text)
+
+
+    def test_medicine_to_shopping_requires_shopping_module_access(self):
+        with self.TestSessionLocal() as db:
+            medicine = models.MedicineCabinetItem(
+                family_id=self.family_a_id, name="Medicine for shopping",
+                category="Прочее",
+            )
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.show_shopping = False
+            db.add(medicine)
+            db.commit()
+            medicine_id = medicine.id
+
+        health_page = self.client.get("/?tab=health")
+        self.assertNotIn(f"/health/med/to_shop/{medicine_id}", health_page.text)
+        response = self.client.post(
+            f"/health/med/to_shop/{medicine_id}", follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("module_access_disabled", response.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.ShoppingItem).filter_by(
+                    family_id=self.family_a_id, name="Medicine for shopping",
+                ).count(),
+                0,
+            )
+
+
     def test_new_health_records_store_the_authenticated_author(self):
         treatment_response = self.client.post(
             "/health/treatment/add",
