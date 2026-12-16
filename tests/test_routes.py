@@ -2421,32 +2421,36 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn("Ожидает отметки автора записи", patient_page.text)
 
 
-    def test_medicine_cabinet_distinguishes_expired_from_upcoming_expiry(self):
-        current_month = realtime.now_msk().date().strftime("%Y-%m")
-        previous_month = (
-            realtime.now_msk().date().replace(day=1) - timedelta(days=1)
-        ).strftime("%Y-%m")
+    def test_medicine_cabinet_distinguishes_expired_and_upcoming_expiry_at_month_end(self):
         with self.TestSessionLocal() as db:
             db.add_all([
                 models.MedicineCabinetItem(
                     family_id=self.family_a_id, name="Expired test medicine",
-                    category="Прочее", expiry_date=previous_month,
+                    category="Прочее", expiry_date="2025-12",
                 ),
                 models.MedicineCabinetItem(
-                    family_id=self.family_a_id, name="Current month test medicine",
-                    category="Прочее", expiry_date=current_month,
+                    family_id=self.family_a_id, name="Next month test medicine",
+                    category="Прочее", expiry_date="2026-02",
+                ),
+                models.MedicineCabinetItem(
+                    family_id=self.family_a_id, name="Two months test medicine",
+                    category="Прочее", expiry_date="2026-03",
                 ),
             ])
             db.commit()
 
-        response = self.client.get("/?tab=health")
+        with patch.object(main_module.realtime, "now_msk", return_value=datetime(2026, 1, 31, 12, 0)):
+            response = self.client.get("/?tab=health")
         self.assertEqual(response.status_code, 200)
         expired_row = response.text.split("Expired test medicine", 1)[1][:300]
-        current_row = response.text.split("Current month test medicine", 1)[1][:300]
+        next_month_row = response.text.split("Next month test medicine", 1)[1][:300]
+        two_months_row = response.text.split("Two months test medicine", 1)[1][:300]
         self.assertIn("⛔ Просрочено", expired_row)
         self.assertNotIn("Скоро истекает", expired_row)
-        self.assertIn("⚠️ Скоро истекает", current_row)
-        self.assertNotIn("⛔ Просрочено", current_row)
+        self.assertIn("⚠️ Скоро истекает", next_month_row)
+        self.assertNotIn("⛔ Просрочено", next_month_row)
+        self.assertNotIn("Скоро истекает", two_months_row)
+        self.assertNotIn("Просрочено", two_months_row)
 
 
     def test_medicine_to_shopping_requires_shopping_module_access(self):
