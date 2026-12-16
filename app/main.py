@@ -3837,8 +3837,6 @@ async def apply_offline_task_state(request: Request, db: Session = Depends(datab
         return JSONResponse({"error": "authentication_required"}, status_code=401, headers=headers)
     if not user.family_id:
         return JSONResponse({"error": "family_required"}, status_code=403, headers=headers)
-    if not user.show_tasks:
-        return JSONResponse({"error": "tasks_forbidden"}, status_code=403, headers=headers)
     try:
         payload = await request.json()
     except Exception:
