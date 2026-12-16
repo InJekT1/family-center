@@ -1431,6 +1431,10 @@ def run_online_shopping_receipt_e2e(browser, base_url: str) -> None:
     assert row.locator(".fc-shopping-bought-label").count() == 1, (
         "Purchased item status must survive a full page reload"
     )
+    store_group = row.locator("xpath=ancestor::details[1]")
+    if not store_group.evaluate("(element) => element.open"):
+        store_group.locator("summary").click()
+    row.wait_for(state="visible", timeout=5000)
     row.locator("input.shop-item-cb").check()
     page.locator("#shopping-view-list button[onclick='openCloseReceiptModal()']").click()
     receipt_sheet = page.locator("#sheet-close-receipt")
