@@ -68,19 +68,26 @@
   ];
   const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}window.dispatchEvent(new CustomEvent('family-english-progress'));};
   const done=i=>!!(state[i]&&state[i].done);
+  function prerequisitesDone(){
+    const a=readKey('familyCenterEnglishA0_v1'),r=readKey('familyCenterEnglishReading_v1');
+    return Array.from({length:7},(_,i)=>a[i]&&a[i].done).every(Boolean)&&Array.from({length:8},(_,i)=>r[i]&&r[i].done).every(Boolean);
+  }
+  function readKey(key){try{return JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(e){return {};}}
   function render(){
     const host=$('english-foundations-list');if(!host)return;
+    const ready=prerequisitesDone();
     const complete=lessons.filter((_,i)=>done(i)).length;
+    const notice=$('english-foundations-prerequisite');if(notice)notice.style.display=ready?'none':'block';
     $('english-foundations-progress').textContent='Пройдено: '+complete+' из '+lessons.length;
     $('english-foundations-bar').style.width=Math.round(complete/lessons.length*100)+'%';
     host.innerHTML='';
     lessons.forEach((lesson,i)=>{
-      const unlocked=i===0||lessons.slice(0,i).every((_,j)=>done(j));
+      const unlocked=ready&&(i===0||lessons.slice(0,i).every((_,j)=>done(j)));
       const b=document.createElement('button');b.type='button';b.className=done(i)?'success':'secondary';b.disabled=!unlocked;
       b.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;height:auto;min-height:54px;padding:10px 12px;text-align:left;';
       const left=document.createElement('span'),right=document.createElement('span'),title=document.createElement('b'),sub=document.createElement('small');
       title.textContent=(done(i)?'✓ ':unlocked?'▶ ':'🔒 ')+(i+1)+'. '+lesson.title;
-      sub.textContent=lesson.goal;sub.style.cssText='display:block;font-size:11px;opacity:.72;font-weight:400;margin-top:3px;';
+      sub.textContent=ready?lesson.goal:'Сначала заверши алфавит и этап «Звуки и чтение».';sub.style.cssText='display:block;font-size:11px;opacity:.72;font-weight:400;margin-top:3px;';
       left.append(title,sub);right.textContent=done(i)?'Пройден':'Начать →';b.append(left,right);b.addEventListener('click',()=>open(i));host.appendChild(b);
     });
   }
