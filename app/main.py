@@ -5657,6 +5657,8 @@ def medicine_to_shopping(med_id: int, request: Request, db: Session = Depends(da
     user = get_current_user(request, db)
     if not user or not user.show_health:
         return RedirectResponse(url="/?tab=settings&err=health_access_disabled", status_code=303)
+    if not user.show_shopping:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     med = db.query(models.MedicineCabinetItem).filter(models.MedicineCabinetItem.id == med_id, models.MedicineCabinetItem.family_id == user.family_id).first()
     if user and med:
         db.add(models.ShoppingItem(family_id=user.family_id, name=med.name, store_name="Аптека", is_base_basket=False))
