@@ -57,11 +57,17 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("function chooseMode(next)", script)
         self.assertIn("const bankFor=", script)
         self.assertIn("selectedWords.push(word)", script)
+        self.assertIn("const saved=modeState()", script)
+        self.assertIn("wordArea.querySelectorAll('[data-word-tile]')", script)
+        self.assertIn("reset.textContent='Очистить'", script)
         self.assertIn("english-writing-word-bank", template)
         self.assertIn("english-writing-mode-build", template)
         self.assertIn("english-writing-mode-fix", template)
         self.assertIn("exerciseCount:", script)
         self.assertIn("english_writing.js?v=2", (root / "templates" / "index.html").read_text(encoding="utf-8"))
+        path_script = (root / "static" / "english_path.js").read_text(encoding="utf-8")
+        self.assertIn("Письменная практика", path_script)
+        self.assertIn("progress.a0?.modes?.[mode]?.attempts", path_script)
 
     def test_english_writing_sentence_builder_and_correction_banks_have_unique_ids_and_answers(self):
         root = Path(__file__).resolve().parents[1]
