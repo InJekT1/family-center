@@ -115,9 +115,11 @@
                             </div>
                         </div>
                         <button type="button" class="secondary small" style="height: 30px; padding: 0 7px;" onclick='openEditMed({{ m.obj.id }}, {{ m.obj.name | tojson }}, {{ m.obj.category | tojson }}, {{ (m.obj.expiry_date or '') | tojson }}, {{ (m.obj.quantity_note or '') | tojson }})'>✏️</button>
+                        {% if user.show_shopping %}
                         <form action="/health/med/to_shop/{{ m.obj.id }}" method="post" style="margin: 0;">
                             <button type="submit" class="small" style="height: 30px; padding: 0 7px;">🛒</button>
                         </form>
+                        {% endif %}
                         <form action="/health/med/delete/{{ m.obj.id }}" method="post" style="margin: 0;">
                             <button type="submit" class="danger-soft small" style="height: 30px; padding: 0 7px;">🗑</button>
                         </form>
