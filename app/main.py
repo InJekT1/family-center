@@ -3274,8 +3274,8 @@ def create_smart_task(
 @app.post("/tasklist/edit/{list_id}")
 def edit_task_list(list_id: int, request: Request, title: str = Form(...), rem1: str = Form(""), rem2: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
+    if not user or not user.show_tasks:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     tl = db.query(models.TaskList).filter(models.TaskList.id == list_id, models.TaskList.family_id == user.family_id).first()
     if tl and can_access_task(tl, user) and title.strip():
         tl.title = title.strip()
@@ -3286,7 +3286,9 @@ def edit_task_list(list_id: int, request: Request, title: str = Form(...), rem1:
 @app.post("/taskitem/add/{list_id}")
 def add_task_item(list_id: int, request: Request, title: str = Form(...), time_slot: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if user and title.strip():
+    if not user or not user.show_tasks:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
+    if title.strip():
         task_list = db.query(models.TaskList).filter(
             models.TaskList.id == list_id, models.TaskList.family_id == user.family_id
         ).first()
@@ -3302,8 +3304,8 @@ def add_task_item(list_id: int, request: Request, title: str = Form(...), time_s
 @app.post("/taskitem/edit/{item_id}")
 def edit_task_item(item_id: int, request: Request, title: str = Form(...), time_slot: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
+    if not user or not user.show_tasks:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     item = db.query(models.TaskItem).filter(models.TaskItem.id == item_id, models.TaskItem.family_id == user.family_id).first()
     if item and can_access_task_item(item, user, db) and title.strip():
         item.title = title.strip()
