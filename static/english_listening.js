@@ -6,6 +6,7 @@
   const KEYS={a0:'familyCenterEnglishListeningA0_v1',a1:'familyCenterEnglishListeningA1_v1'};
   const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}')||{};}catch(e){return {}; }};
   const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
+  function shuffle(list){const result=list.slice();for(let i=result.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[result[i],result[j]]=[result[j],result[i]];}return result;}
   const banks={
     a0:[
       ['Hello!','Привет!',['Пока!','Привет!','Спасибо!'],'Привет!'],
@@ -49,7 +50,7 @@
   function selectLevel(next){
     const p=access();if(next==='a0'&&!p.a0){$('listening-lock').textContent='Сначала заверши 7 уроков алфавита и 12 уроков чтения. Тренажёр откроется после них.';return;}
     if(next==='a1'&&!p.a1){$('listening-lock').textContent='Уровень A1 откроется после алфавита, чтения, 11 тем словаря, 12 уроков грамматики и 10 диалогов.';return;}
-    level=next;items=banks[level].slice().sort(()=>Math.random()-.5).slice(0,8);index=0;score=0;stop();
+    level=next;items=shuffle(banks[level]).slice(0,8);index=0;score=0;missed=[];reviewMode=false;stop();
     $('listening-summary').style.display='none';$('listening-stage').style.display='block';
     $('listening-lock').textContent=level==='a0'?'Уровень A0 · короткие повседневные фразы':'Уровень A1 · бытовые ситуации и более длинные фразы';
     $('listening-level-a0').disabled=false;$('listening-level-a1').disabled=false;
@@ -74,7 +75,7 @@
   function selectDialogueLevel(next){
     const p=access();if(next==='a0'&&!p.a0){$('listening-lock').textContent='Сначала заверши 7 уроков алфавита и 12 уроков чтения.';return;}
     if(next==='a1'&&!p.a1){$('listening-lock').textContent='Сначала заверши программу A1, чтобы открыть диалоги.';return;}
-    level=next;items=dialogueBanks[level].slice().sort(()=>Math.random()-.5).slice(0,8);index=0;score=0;missed=[];reviewMode=false;stop();
+    level=next;items=shuffle(dialogueBanks[level]).slice(0,8);index=0;score=0;missed=[];reviewMode=false;stop();
     $('listening-summary').style.display='none';$('listening-stage').style.display='block';$('listening-lock').textContent='Диалоги '+level.toUpperCase()+' · сначала слушай, не читая реплики.';render();
   }
   function startReview(){
@@ -94,7 +95,7 @@
     $('listening-feedback').textContent='';$('listening-speaking').style.display='none';$('listening-speech-result').textContent='';
     $('listening-next').style.display='none';$('listening-options').innerHTML='';
     const options=item.lines?item.options:item[2];
-    options.slice().sort(()=>Math.random()-.5).forEach(option=>{
+    shuffle(options).forEach(option=>{
       const b=document.createElement('button');b.type='button';b.className='secondary';b.style.cssText='height:auto;min-height:44px;text-align:left;padding:10px;';b.textContent=option;b.addEventListener('click',()=>answer(option,b));$('listening-options').appendChild(b);
     });
   }
