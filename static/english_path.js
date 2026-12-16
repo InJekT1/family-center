@@ -13,7 +13,7 @@
       {title:'5. Грамматика A1',detail:'18 уроков • базовые времена, вопросы и отрицания',done:count(g,18,x=>x&&x.done),total:18,target:'english-grammar-a1'},
       {title:'6. Диалоги и аудирование',detail:'10 ситуаций • понимание речи',done:count(d,10,x=>x&&x.done),total:10,target:'english-dialogues-a1'},
       {title:'8. Письменная практика',detail:'4 навыка • фразы, конструктор, исправление и мини-тексты',done:(()=>{const progress=read('familyCenterEnglishWriting_v1'),a0=progress.a0||{},a1=progress.a1||{},micro=read('familyCenterEnglishMicrotexts_v1');const modes=['translate','build','fix'].filter(mode=>{const attempts=mode==='translate'?(a0.modes?.translate?.attempts||a0.attempts||a1.modes?.translate?.attempts||a1.attempts||0):(a0.modes?.[mode]?.attempts||a1.modes?.[mode]?.attempts||0);return attempts>0;}).length;const textDone=(micro.a0?.completed?.length||0)+(micro.a1?.completed?.length||0);const connectorDone=(read('familyCenterEnglishConnectors_v1').a0?.attempts||0)+(read('familyCenterEnglishConnectors_v1').a1?.attempts||0);return modes+(textDone>0?1:0)+(connectorDone>0?1:0);})(),total:5,target:'english-connectors'},
-      {title:'9. Уровень A2',detail:'8 грамматических уроков · 48 слов · 3 текста · 3 диалога',done:(()=>{const a=read('familyCenterEnglishA2_v1').progress||{};return Object.keys(a).filter(k=>a[k]?.done).length;})(),total:18,target:'english-a2'}
+      {title:'9. Уровень A2',detail:'23 блока · грамматика, словарь, чтение, письмо, диалоги и аудирование',done:(()=>{const a=read('familyCenterEnglishA2_v1').progress||{};return Object.keys(a).filter(k=>a[k]?.done).length;})(),total:23,target:'english-a2'}
     ];
   }
   function render(){
