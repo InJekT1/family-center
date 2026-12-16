@@ -56,6 +56,18 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("speechSynthesis", listening)
         self.assertIn("window.SpeechRecognition||window.webkitSpeechRecognition", listening)
 
+    def test_english_listening_dialogues_expand_into_detail_sequence_and_number_questions(self):
+        root = Path(__file__).resolve().parents[1]
+        listening = (root / "static" / "english_listening.js").read_text(encoding="utf-8")
+        expand = listening.split("function expandDialogue(dialogue)", 1)[1].split("function expandDialogues", 1)[0]
+        self.assertIn("Who speaks last in the conversation?", expand)
+        self.assertIn("What do you hear at the end of the conversation?", expand)
+        self.assertIn("How many speaking turns are there?", expand)
+        self.assertIn("dialogue.id+'-q'+(index+1)", expand)
+        self.assertIn("items=expandDialogues(shuffle(dialogueBanks[level]).slice(0,8))", listening)
+        self.assertIn("item.questionIndex||1", listening)
+        self.assertIn("item.questionIndex? [item]:expandDialogue(item)", listening)
+
     def test_english_listening_dialogue_bank_has_valid_unique_content(self):
         import json
         root = Path(__file__).resolve().parents[1]
