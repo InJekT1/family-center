@@ -33,13 +33,18 @@
     const a2State=read('familyCenterEnglishA2_v1'),a2Progress=a2State.progress||{};
     const a2Done=Object.keys(a2Progress).filter(k=>a2Progress[k]?.done).length;
     const a2ExamPassed=read('familyCenterEnglishA2Exam_v1').passed===true;
+    const b1Progress=read('familyCenterEnglishB1_v1').progress||{},b1Done=Object.keys(b1Progress).filter(k=>b1Progress[k]?.done).length,b1ExamPassed=read('familyCenterEnglishB1Exam_v1').passed===true,b1Mistakes=read('familyCenterEnglishB1Mistakes_v1'),b1MistakeCount=Array.isArray(b1Mistakes.items)?b1Mistakes.items.length:0;
     const dialoguesDone=s[5].done===s[5].total,courseComplete=s.every(x=>x.done===x.total),a2ReviewAvailable=courseComplete&&a1Exam;
-    const newTask=courseComplete&&a1Exam&&(!a2ExamPassed)
+    const newTask=courseComplete&&a1Exam&&a2ExamPassed&&!b1ExamPassed
+      ?{title:b1Done===54?'Итоговый экзамен B1':'Новый материал B1',detail:b1Done===54?'Все 54 блока B1 пройдены. Проверь знания на итоговом экзамене.':'Продолжи программу B1: грамматика, словарь, чтение, аудирование, говорение и письмо.',target:b1MistakeCount?'english-b1-review':'english-b1'}
+      :courseComplete&&a1Exam&&(!a2ExamPassed)
       ?{title:a2Done===23?'Итоговый экзамен A2':'Новый материал A2',detail:a2Done===23?'Все 23 учебных блока A2 пройдены. Проверь знания на итоговом экзамене.':'Продолжи следующий урок уровня A2: грамматика, словарь, чтение или диалог.',target:a2Mistakes?'english-a2-review-start':'english-a2'}
       :courseComplete
       ?{title:'Подготовка к экзамену',detail:'Повтори основные темы и пройди итоговую проверку A0 или A1.',target:'english-final-exams'}
       :{title:'Новый материал',detail:next.detail,target:next.target};
-    const reinforcement=!foundationsDone
+    const reinforcement=a2ExamPassed&&!b1ExamPassed
+      ?{title:b1MistakeCount?'Повторение ошибок B1':'Практика уровня B1',detail:b1MistakeCount?'Вернись к заданиям B1, в которых ошибался.':'Закрепляй грамматику, лексику и навыки уровня B1.',target:b1MistakeCount?'english-b1-review':'english-b1'}
+      :!foundationsDone
       ?{title:'Закрепление первых фраз',detail:'Повтори приветствия, вопросы и простые предложения A0.',target:'english-foundations-a0'}
       :!vocabDone
       ?{title:'Закрепление слов',detail:'Продолжи текущую тему словаря; грамматика откроется после словаря.',target:'english-vocabulary-units'}
