@@ -37,7 +37,7 @@
       {id:'new',minutes:5,title:newTask.title,detail:newTask.detail,target:newTask.target,action:courseComplete?'Открыть экзамены':'Перейти к уроку'},
       {id:'rule',minutes:4,title:reinforcement.title,detail:reinforcement.detail,target:reinforcement.target,action:'Продолжить'},
       {id:'listen',minutes:4,title:'Аудирование и произношение',detail:'Послушай короткие фразы, проверь понимание и повтори их вслух.',target:'english-listening-lab',action:'Открыть тренажёр'},
-      {id:'finish',minutes:3,title:'Короткая проверка',detail:'Повтори сложные слова и проверь, что запомнил сегодня.',target:'english-vocabulary-review',action:'Закрепить'}
+      {id:'finish',minutes:3,title:'Письменная практика',detail:'Самостоятельно переведи 2–3 короткие фразы на английский.',target:'english-writing',action:'Составить фразы'}
     ];
   }
   let state={date:localDate(),done:{}};
