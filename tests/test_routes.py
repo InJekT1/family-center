@@ -7658,6 +7658,12 @@ class RouteAuthorizationTests(unittest.TestCase):
             db.commit()
         response = self.client.get("/api/english/progress")
         self.assertEqual(response.status_code, 403)
+        denied_write = self.client.put("/api/english/progress", json={
+            "revision": 0, "progress": {},
+            "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
+        })
+        self.assertEqual(denied_write.status_code, 403)
+        self.assertEqual(denied_write.json()["error"], "english_access_disabled")
 
 
     def test_english_progress_get_handles_corrupt_and_non_object_snapshots(self):
@@ -7773,6 +7779,14 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(conflict.json()["error"], "revision_conflict")
         self.assertEqual(conflict.json()["progress"], {})
 
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        missing_row_conflict = self.client.put("/api/english/progress", json={
+            "revision": 1, "progress": payload,
+            "expected_user_id": self.user_b_id, "expected_family_id": self.family_a_id,
+        })
+        self.assertEqual(missing_row_conflict.status_code, 409)
+        self.assertEqual(missing_row_conflict.json()["revision"], 0)
+
     def test_english_answer_updates_mastery_and_ignores_disabled_or_anonymous_users(self):
         with self.TestSessionLocal() as db:
             word = models.EnglishWord(level="A0", block_num=1, word="cat", translation="кот")
@@ -7802,6 +7816,16 @@ class RouteAuthorizationTests(unittest.TestCase):
             ).one()
             self.assertEqual(progress.error_count, 2)
             self.assertFalse(progress.is_mastered)
+
+        self.client.post("/english/answer", data={
+            "word_id": word_id, "is_correct": 1, "mode": "mistakes",
+        })
+        with self.TestSessionLocal() as db:
+            progress = db.query(models.UserEnglishProgress).filter_by(
+                user_id=self.user_a_id, word_id=word_id,
+            ).one()
+            self.assertEqual(progress.error_count, 1)
+            self.assertEqual(progress.correct_count, 3)
 
         self.client.post("/english/answer", data={
             "word_id": word_id, "is_correct": 0, "mode": "card_master",
@@ -7879,6 +7903,14 @@ class RouteAuthorizationTests(unittest.TestCase):
         with self.TestSessionLocal() as db:
             level = db.query(models.UserEnglishLevel).filter_by(id=level_id).one()
             self.assertEqual((level.unlocked_level, level.unlocked_block), ("B2", 4))
+
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        self.client.post(
+            "/english/unlock_next", data={"next_level": "A1", "next_block": 2},
+            follow_redirects=False,
+        )
+        with self.TestSessionLocal() as db:
+            self.assertIsNone(db.query(models.UserEnglishLevel).filter_by(user_id=self.user_b_id).first())
 
     def test_visible_personal_piggy_bank_cannot_be_managed_or_funded_by_another_member(self):
         with self.TestSessionLocal() as db:
