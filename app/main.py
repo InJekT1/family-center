@@ -1743,7 +1743,7 @@ def home(
     raw_meds = db.query(models.MedicineCabinetItem).filter(models.MedicineCabinetItem.family_id == family.id).all()
     medicine_items = []
     current_month_str = today.strftime("%Y-%m")
-    next_month_str = (today + timedelta(days=32)).strftime("%Y-%m")
+    next_month_str = (today.replace(day=1) + timedelta(days=32)).strftime("%Y-%m")
     for med in raw_meds:
         expiry = med.expiry_date or ""
         expired = bool(expiry and expiry < current_month_str)
