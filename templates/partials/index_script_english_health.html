@@ -324,31 +324,59 @@
         }
 
         function openMealCellModal(dayIdx, mealType, title, currentVal) {
-            document.getElementById('mc-day').value = dayIdx;
-            document.getElementById('mc-meal').value = mealType;
-            document.getElementById('mm-source-day').value = dayIdx;
-            document.getElementById('mm-source-meal').value = mealType;
-            document.getElementById('mm-target-day').value = String((Number(dayIdx) + 1) % 7);
-            document.getElementById('mm-target-meal').value = mealType;
-            document.getElementById('mc-title').innerText = '🗓 ' + title;
+            const dayInput = document.getElementById('mc-day');
+            const mealInput = document.getElementById('mc-meal');
+            const titleElement = document.getElementById('mc-title');
             const recipeSelect = document.getElementById('mc-rec-select');
-            const search = document.getElementById('mc-recipe-search');
-            const custom = document.getElementById('mc-custom');
+            const customInput = document.getElementById('mc-custom');
+            const searchInput = document.getElementById('mc-recipe-search');
+            const recipeList = document.getElementById('mc-recipe-list');
+            if (!dayInput || !mealInput || !titleElement || !recipeSelect || !customInput || !recipeList) {
+                console.error('Не найдены элементы окна выбора блюда.');
+                return;
+            }
+
+            dayInput.value = String(dayIdx);
+            mealInput.value = mealType;
+            // Keep both move forms tied to the exact slot currently being edited.
+            // These values must be refreshed on every open, not left to stale modal state.
+            const moveSourceIds = [
+                ['mm-source-day', 'mm-source-meal'],
+                ['md-source-day', 'md-source-meal']
+            ];
+            moveSourceIds.forEach(([dayId, mealId]) => {
+                const sourceDay = document.getElementById(dayId);
+                const sourceMeal = document.getElementById(mealId);
+                if (sourceDay) sourceDay.value = String(dayIdx);
+                if (sourceMeal) sourceMeal.value = mealType;
+            });
+            const moveDateInput = document.getElementById('md-target-date');
+            if (moveDateInput) moveDateInput.value = '';
+            titleElement.textContent = '🗓 ' + title;
             recipeSelect.value = '0';
-            if (search) search.value = '';
-            const matchedRecipe = Array.from(recipeSelect.options).find(opt =>
-                opt.value !== '0' && currentVal && opt.text.startsWith(currentVal + ' (')
+            customInput.value = '';
+
+            const currentTitle = String(currentVal || '').trim();
+            const moveControls = document.getElementById('mealplan-move-controls');
+            if (moveControls) moveControls.hidden = !currentTitle;
+            const matchedRecipe = Array.from(recipeSelect.options).find(option =>
+                option.value !== '0' && currentTitle && option.text.startsWith(currentTitle + ' (')
             );
             if (matchedRecipe) {
                 recipeSelect.value = matchedRecipe.value;
-                if (search) search.value = allRecipes[Number(matchedRecipe.value)]?.title || currentVal;
-                custom.value = '';
-            } else {
-                custom.value = currentVal || '';
+            } else if (currentTitle) {
+                customInput.value = currentTitle;
             }
+
+            if (searchInput) searchInput.value = '';
             filterMealRecipes();
+            document.querySelectorAll('#mc-recipe-list [data-recipe-option]').forEach(option => {
+                const selected = matchedRecipe && option.dataset.recipeId === matchedRecipe.value;
+                option.setAttribute('aria-selected', selected ? 'true' : 'false');
+            });
             openSheet('sheet-meal-cell');
         }
+
 
         window.filterMealRecipes = filterMealRecipes;
         window.selectMealRecipe = selectMealRecipe;
