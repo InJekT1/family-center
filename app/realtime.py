@@ -185,6 +185,7 @@ def run_auto_migrations(target_engine=engine, create_backup=True):
         "ALTER TABLE shopping_items ADD COLUMN price_weight VARCHAR DEFAULT ''",
         "ALTER TABLE tasks ADD COLUMN due_date VARCHAR DEFAULT ''",
         "ALTER TABLE tasks ADD COLUMN updated_at DATETIME",
+        "ALTER TABLE calendar_reminders ADD COLUMN repeat_anchor_day INTEGER",
         "ALTER TABLE active_treatments ADD COLUMN created_by_user_id INTEGER",
         "ALTER TABLE doctor_appointments ADD COLUMN created_by_user_id INTEGER",
         "ALTER TABLE active_treatments ADD COLUMN patient_user_id INTEGER",
