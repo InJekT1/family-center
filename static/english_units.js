@@ -11,7 +11,7 @@
   const groupWords=i=>words().filter(w=>w.category===categories[i]);
   const sessionWords=()=>groupWords(active).slice(chunkStart,chunkStart+CHUNK_SIZE);
   const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}')||{};}catch(e){return {}; }};
-  const readingDone=()=>{const p=read('familyCenterEnglishReading_v1');return Array.from({length:5},(_,i)=>p[i]&&p[i].done).every(Boolean);};
+  const readingDone=()=>{const p=read('familyCenterEnglishReading_v1');return Array.from({length:8},(_,i)=>p[i]&&p[i].done).every(Boolean);};
   const allDone=()=>categories.every((_,i)=>state[i]&&state[i].done);
   const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}window.dispatchEvent(new CustomEvent('family-english-progress'));};
   const speak=value=>{if(!('speechSynthesis'in window))return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(value);u.lang='en-US';u.rate=.8;const v=speechSynthesis.getVoices().find(x=>/^en(-|_)/i.test(x.lang));if(v)u.voice=v;speechSynthesis.speak(u);};
@@ -20,7 +20,7 @@
     const done=categories.filter((_,i)=>state[i]&&state[i].done).length;
     $('english-units-progress').textContent='Темы пройдены: '+done+' из '+categories.length;
     $('english-units-bar').style.width=Math.round(done/categories.length*100)+'%';
-    $('english-units-lock').textContent=readingDone()?'Темы открываются по порядку. Сначала изучаем слова, затем проверяем их в коротком тесте.':'Сначала заверши 5 уроков этапа «Звуки и чтение». После этого тематические уроки откроются.';
+    $('english-units-lock').textContent=readingDone()?'Темы открываются по порядку. Сначала изучаем слова, затем проверяем их в коротком тесте.':'Сначала заверши 8 уроков этапа «Звуки и чтение». После этого тематические уроки откроются.';
     list.innerHTML='';
     categories.forEach((name,i)=>{
       const complete=!!(state[i]&&state[i].done);
