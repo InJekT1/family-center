@@ -1225,6 +1225,9 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
     page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
     unlock_local_vault(page)
     assert page.locator("#english-units-list button").first.is_enabled()
+    exam_buttons = page.locator("#english-exam-levels button")
+    assert exam_buttons.nth(0).is_enabled()
+    assert exam_buttons.nth(1).is_disabled()
 
     # The final vocabulary chunk contains one new word; its quiz must include
     # four previously studied words so the learner still gets five questions.
@@ -1294,6 +1297,8 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
 
     page.locator("#dialogue-list button").first.click()
     page.locator("#dialogue-stage").wait_for(state="visible")
+    assert page.locator("#dialogue-list button").count() == 10
+    assert page.locator("#english-exam-levels button").nth(1).is_disabled()
     wrong_answers = ["Kate", "Her brother", "До свидания"]
     for index, wrong in enumerate(wrong_answers):
         page.locator("#dialogue-options button").filter(has_text=wrong).first.click()
@@ -1304,6 +1309,24 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
     retry.click()
     assert page.locator("#dialogue-qcount").inner_text() == "Вопрос 1 из 3"
     assert page.locator("#dialogue-stage").is_visible()
+
+    # The A1 exam opens only after all ten dialogues and a passed A0 exam.
+    page.evaluate("""() => {
+        const done = total => Object.fromEntries(
+            Array.from({length: total}, (_, index) => [String(index), {
+                done: true, score: 5, completedAt: new Date().toISOString()
+            }])
+        );
+        localStorage.setItem('familyCenterEnglishDialogsA1_v1', JSON.stringify(done(10)));
+        localStorage.setItem('familyCenterEnglishExams_v1', JSON.stringify({
+            a0: [{score: 18, total: 18, percent: 100, passed: true}],
+            a1: []
+        }));
+    }""")
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+    assert page.locator("#english-exam-levels button").nth(1).is_enabled()
 
     assert not page_errors, f"English learning flow raised browser errors: {page_errors!r}"
     print("PASS English learning: sequential unlocks and retry after failed grammar/dialogue tests")
