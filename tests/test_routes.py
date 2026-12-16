@@ -6456,6 +6456,39 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(personal_transaction.period_label, "")
 
 
+    def test_automatic_rollover_rechecks_period_after_shared_ledger_lock(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.11.2026 – 09.12.2026"
+            transaction = models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                type="expense", category="Food", amount=250,
+                is_personal=False, period_label=family.current_period,
+                is_archived=False,
+            )
+            db.add(transaction)
+            db.commit()
+            transaction_id = transaction.id
+
+        def another_request_completed_rollover(db, family_id):
+            family = db.query(models.Family).filter_by(id=family_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            db.flush()
+            return True
+
+        with (
+            patch.object(main_module, "_lock_family_budget", side_effect=another_request_completed_rollover),
+            patch.object(main_module.realtime, "now_msk", return_value=datetime(2026, 12, 10, 12, 0)),
+        ):
+            response = self.client.get("/?tab=budget")
+
+        self.assertEqual(response.status_code, 200)
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            transaction = db.query(models.Transaction).filter_by(id=transaction_id).one()
+            self.assertEqual(family.current_period, "10.12.2026 – 09.01.2027")
+            self.assertFalse(transaction.is_archived)
+
     def test_manual_close_undo_window_ends_when_next_period_starts(self):
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
