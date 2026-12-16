@@ -152,12 +152,14 @@ class InterfaceAssetTests(unittest.TestCase):
         for bank in ("const grammar=", "const vocab=", "const reading=", "const dialogues=", "const exam="):
             self.assertIn(bank, script)
         self.assertIn("function ready()", script)
+        self.assertIn("Array.from({length:11},(_,i)=>u[i]?.done).every(Boolean)", script)
+        self.assertIn("blockFinished=true;blockPassed=passed", script)
         self.assertIn("familyCenterEnglishA2Exam_v1", script)
         self.assertIn('id="english-a2-grammar-list"', template)
         self.assertIn('id="english-a2-exam-start"', template)
         self.assertIn("Уровень A2", path)
         self.assertIn("Новый материал A2", daily)
-        self.assertIn("english_a2.js?v=1", index)
+        self.assertIn("english_a2.js?v=2", index)
         self.assertIn("english_path.js?v=6", index)
         self.assertIn("english_daily.js?v=8", index)
 
