@@ -118,6 +118,32 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("split(/\\s+/)", script)
         self.assertIn("family-english-progress", script)
 
+    def test_english_connectors_have_a0_a1_explanations_and_persistent_review(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_writing.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        path_script = (root / "static" / "english_path.js").read_text(encoding="utf-8")
+        self.assertIn("const CONNECTORS=", script)
+        self.assertIn("because-01", script)
+        self.assertIn("after-01", script)
+        self.assertIn("function startConnectors", script)
+        self.assertIn("function finishConnectors", script)
+        self.assertIn("familyCenterEnglishConnectors_v1", script)
+        self.assertIn("english-connectors-review", template)
+        self.assertIn("english-connectors-feedback", template)
+        self.assertIn("english-connectors-level-a1", template)
+        self.assertIn("english-connectors", path_script)
+        self.assertIn("english_writing.js?v=5", (root / "templates" / "index.html").read_text(encoding="utf-8"))
+
+    def test_english_connector_bank_has_unique_ids_and_expected_connectors(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_writing.js").read_text(encoding="utf-8")
+        ids = re.findall(r"id:'((?:and|but|because|then|after)-[0-9]+)'", script)
+        self.assertEqual(len(ids), 12)
+        self.assertEqual(len(ids), len(set(ids)))
+        for connector in ["and", "but", "because", "Then", "After that,"]:
+            self.assertIn("answer:'" + connector + "'", script)
+
     def test_english_writing_answer_normalization_and_acceptance(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_writing.js").read_text(encoding="utf-8")
