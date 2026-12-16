@@ -9,3 +9,5 @@ venv/
 uploads/
 backups/
 .family_session_secret
+*.db-*
+*.sqlite3-*
