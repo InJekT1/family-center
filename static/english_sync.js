@@ -1,5 +1,7 @@
 (() => {
   'use strict';
+  // The shared template also renders the login screen; never sync before authentication.
+  if (!document.body?.dataset.userId || !document.body?.dataset.familyId) return;
   const API='/api/english/progress';
   const KEYS=[
     'familyCenterEnglishA0_v1','familyCenterEnglishReading_v1',

@@ -34,6 +34,119 @@ class DatabaseMigrationSafetyTests(unittest.TestCase):
             finally:
                 test_engine.dispose()
 
+    def test_health_record_author_columns_migrate_without_losing_legacy_rows(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database_path = Path(temp_dir) / "health-migration.db"
+            test_engine = create_engine(f"sqlite:///{database_path}")
+            try:
+                models.Base.metadata.create_all(bind=test_engine)
+                # Recreate these two tables in their pre-ownership shape. SQLite cannot
+                # DROP a column referenced by a foreign key, so model an old deployment
+                # directly instead of mutating the new schema backwards.
+                with test_engine.begin() as conn:
+                    conn.exec_driver_sql("DROP TABLE active_treatments")
+                    conn.exec_driver_sql("""
+                        CREATE TABLE active_treatments (
+                            id INTEGER PRIMARY KEY,
+                            family_id INTEGER,
+                            patient_name VARCHAR,
+                            medicine_name VARCHAR,
+                            dosage VARCHAR,
+                            interval_hours FLOAT DEFAULT 6.0,
+                            next_dose_at DATETIME,
+                            last_temp VARCHAR DEFAULT '',
+                            is_active BOOLEAN DEFAULT 1,
+                            logs_json VARCHAR DEFAULT '[]'
+                        )
+                    """)
+                    conn.exec_driver_sql("DROP TABLE doctor_appointments")
+                    conn.exec_driver_sql("""
+                        CREATE TABLE doctor_appointments (
+                            id INTEGER PRIMARY KEY,
+                            family_id INTEGER,
+                            patient_name VARCHAR,
+                            specialty VARCHAR,
+                            clinic_place VARCHAR DEFAULT '',
+                            visit_at VARCHAR,
+                            notes VARCHAR DEFAULT '',
+                            doctor_recommendations VARCHAR DEFAULT '',
+                            is_completed BOOLEAN DEFAULT 0
+                        )
+                    """)
+                    conn.exec_driver_sql(
+                        "INSERT INTO active_treatments (id, family_id, patient_name, medicine_name, dosage) VALUES (1, 1, 'Legacy patient', 'Legacy medicine', '1')"
+                    )
+                    conn.exec_driver_sql(
+                        "INSERT INTO doctor_appointments (id, family_id, patient_name, specialty, visit_at) VALUES (1, 1, 'Legacy patient', 'Legacy specialty', '2026-12-20T10:00')"
+                    )
+
+                run_auto_migrations(target_engine=test_engine, create_backup=False)
+                inspector = inspect(test_engine)
+                self.assertIn("created_by_user_id", {c["name"] for c in inspector.get_columns("active_treatments")})
+                self.assertIn("created_by_user_id", {c["name"] for c in inspector.get_columns("doctor_appointments")})
+                with test_engine.connect() as conn:
+                    treatment = conn.exec_driver_sql(
+                        "SELECT medicine_name, created_by_user_id FROM active_treatments WHERE id = 1"
+                    ).one()
+                    visit = conn.exec_driver_sql(
+                        "SELECT specialty, created_by_user_id FROM doctor_appointments WHERE id = 1"
+                    ).one()
+                    self.assertEqual(treatment, ("Legacy medicine", None))
+                    self.assertEqual(visit, ("Legacy specialty", None))
+            finally:
+                test_engine.dispose()
+
+    def test_task_revision_timestamp_is_added_to_legacy_schema_without_losing_tasks(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database_path = Path(temp_dir) / "task-revision.db"
+            test_engine = create_engine(f"sqlite:///{database_path}")
+            try:
+                models.Base.metadata.create_all(bind=test_engine)
+                with test_engine.begin() as conn:
+                    conn.exec_driver_sql("ALTER TABLE tasks DROP COLUMN updated_at")
+                    conn.exec_driver_sql(
+                        "INSERT INTO tasks (family_id, owner_id, title, is_shared, is_done) "
+                        "VALUES (1, 1, 'Legacy task', 1, 0)"
+                    )
+
+                run_auto_migrations(target_engine=test_engine, create_backup=False)
+                columns = {column["name"] for column in inspect(test_engine).get_columns("tasks")}
+                self.assertIn("updated_at", columns)
+                with test_engine.connect() as conn:
+                    row = conn.exec_driver_sql(
+                        "SELECT title, is_done, updated_at FROM tasks WHERE title = 'Legacy task'"
+                    ).one()
+                    self.assertEqual(row, ("Legacy task", 0, None))
+            finally:
+                test_engine.dispose()
+
+    def test_legacy_calendar_reminders_keep_original_recurrence_day(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database_path = Path(temp_dir) / "reminder-migration.db"
+            test_engine = create_engine(f"sqlite:///{database_path}")
+            try:
+                models.Base.metadata.create_all(bind=test_engine)
+                with test_engine.begin() as conn:
+                    conn.exec_driver_sql("ALTER TABLE calendar_reminders DROP COLUMN repeat_anchor_day")
+                    conn.exec_driver_sql(
+                        "INSERT INTO calendar_reminders "
+                        "(family_id, owner_id, title, remind_at, repeat_interval) "
+                        "VALUES (1, 1, 'Month end', '2027-01-31T09:00', 'monthly')"
+                    )
+
+                run_auto_migrations(target_engine=test_engine, create_backup=False)
+                columns = {column["name"] for column in inspect(test_engine).get_columns("calendar_reminders")}
+                self.assertIn("repeat_anchor_day", columns)
+                with test_engine.connect() as conn:
+                    self.assertEqual(
+                        conn.exec_driver_sql(
+                            "SELECT repeat_anchor_day FROM calendar_reminders WHERE title = 'Month end'"
+                        ).scalar_one(),
+                        31,
+                    )
+            finally:
+                test_engine.dispose()
+
     def test_daily_backup_is_verified_and_retention_keeps_newest(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             database_path = Path(temp_dir) / "family.db"

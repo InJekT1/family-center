@@ -1,5 +1,24 @@
 <div id="shopping" class="section {% if active_tab == 'shopping' %}active{% endif %}">
-    <!-- Два резервных мини-счёта: «Продукты» и «Быт / Дети» -->
+    {% if fund_error == 'insufficient_receipt_fund' %}
+    <div class="card" role="alert" style="border: 1px solid var(--danger); color: var(--danger);">
+        Недостаточно средств в выбранном фонде. Чек не закрыт, покупки и остаток не изменены.
+    </div>
+    {% elif fund_error == 'insufficient_budget' %}
+    <div class="card" role="alert" style="border: 1px solid var(--danger); color: var(--danger);">
+        Недостаточно свободных средств в общем бюджете для такого пополнения.
+    </div>
+    {% endif %}
+    <div class="fc-shopping-tabs" role="tablist" aria-label="Разделы покупок">
+        <button type="button" class="fc-shopping-tab active" role="tab" aria-selected="true" aria-controls="shopping-view-list" data-shopping-tab="list" onclick="switchShoppingView('list')">🛒 Список</button>
+        {% if user.show_recipes %}
+        <button type="button" class="fc-shopping-tab" role="tab" aria-selected="false" aria-controls="shopping-view-mealplan" data-shopping-tab="mealplan" onclick="switchShoppingView('mealplan')">🗓 Меню</button>
+        <button type="button" class="fc-shopping-tab" role="tab" aria-selected="false" aria-controls="shopping-view-recipes" data-shopping-tab="recipes" onclick="switchShoppingView('recipes')">🍳 Рецепты</button>
+        {% endif %}
+        <button type="button" class="fc-shopping-tab" role="tab" aria-selected="false" aria-controls="shopping-view-history" data-shopping-tab="history" onclick="switchShoppingView('history')">🧾 История</button>
+    </div>
+    <div id="shopping-view-list" class="fc-shopping-view active" data-shopping-view="list">
+    <!-- Бюджет покупок скрыт в компактном раскрывающемся блоке -->
+    <details class="fc-shopping-funds"><summary><span>💳 Лимиты и фонды</span><span class="fc-shopping-muted">Показать остатки</span></summary>
     <div class="grid-2" style="margin-bottom: 12px;">
         {% set food_rem = family.food_fund_budget - family.food_fund_spent %}
         {% set food_pct = (family.food_fund_spent / family.food_fund_budget * 100) | round if family.food_fund_budget > 0 else 0 %}
@@ -25,37 +44,28 @@
             <div class="progress-bg" style="height: 6px;"><div class="progress-fill" style="width: {{ house_pct if house_pct <= 100 else 100 }}%; background: {{ 'var(--danger)' if house_rem < 0 else 'var(--success)' }};"></div></div>
         </div>
     </div>
+    </details>
 
-    <!-- Добавление товара + Голосовой ввод -->
-    <div class="card">
-        <div class="row" style="margin-bottom: 10px;">
-            <h3 style="margin: 0;">🛒 Добавить в покупки</h3>
-            <div class="row" style="gap: 4px;">
-                <button type="button" class="secondary small" onclick="startVoiceDictation('shopping')">🎤 Голосом</button>
-                <button type="button" class="secondary small" onclick="openSheet('sheet-stores')">Магазины 🏪</button>
-            </div>
-        </div>
-        <form action="/shopping/add" method="post">
-            <input type="text" name="name" id="prod-search-input" oninput="filterProducts(this.value, 'prod-suggestions', 'prod-search-input')" placeholder="Товар или список через запятую..." autocomplete="off" required>
+    <section class="fc-shopping-add card fc-shopping-workspace" aria-label="Список покупок и добавление товара">
+        <form action="/shopping/add" method="post" class="fc-shopping-quick-form">
+            <input type="text" name="name" id="prod-search-input" aria-label="Название товара" oninput="filterProducts(this.value, 'prod-suggestions', 'prod-search-input')" placeholder="Что нужно купить?" autocomplete="off" autocorrect="off" spellcheck="false" required>
+            <button type="submit" aria-label="Добавить товар">+</button>
             <div id="prod-suggestions" class="autocomplete-list" style="display: none;"></div>
-
-            <select name="store_name">
-                <option value="Любой">🏪 Любой магазин</option>
-                {% for s in stores %}<option value="{{ s.name }}">{{ s.name }}</option>{% endfor %}
-            </select>
-            <div class="grid-2" style="margin-bottom: 8px;">
-                <input type="text" name="weight" placeholder="Вес / кол-во (1 кг, 2 шт)" style="margin: 0;">
-                <input type="number" step="0.01" name="max_price" placeholder="Лимит цены ₽" style="margin: 0;">
-            </div>
-            <input type="url" name="product_url" placeholder="🔗 Ссылка на товар в магазине (необязательно)">
-            <button type="submit">+ В список покупок</button>
+            <select class="fc-shopping-store-select" name="store_name" aria-label="Магазин"><option value="Любой">🏪 Любой магазин</option>{% for s in stores %}<option value="{{ s.name }}">{{ s.name }}</option>{% endfor %}</select>
+            <details class="fc-shopping-advanced">
+                <summary>Дополнительно <span>Количество, цена и ссылка</span></summary>
+                <div class="grid-2"><input type="text" name="weight" placeholder="Вес / количество (1 кг, 2 шт)" style="margin: 0;"><input type="number" step="0.01" name="max_price" placeholder="Лимит цены ₽" style="margin: 0;"></div>
+                <input type="url" name="product_url" placeholder="Ссылка на товар (необязательно)">
+            </details>
         </form>
-    </div>
-
-    <div class="card">
-        <div class="row" style="margin-bottom: 10px;">
-            <h3 style="margin: 0;">📝 Список покупок</h3>
-            <button type="button" class="secondary small" style="height: 30px; font-size: 11px;" onclick="openSheet('sheet-base-basket')">📦 База ({{ shopping_base | length }})</button>
+        <div class="fc-shopping-quick-actions">
+            <button type="button" class="secondary small" onclick="startVoiceDictation('shopping')">🎤 Голосом</button>
+            <button type="button" class="secondary small" onclick="openSheet('sheet-stores')">🏪 Магазины</button>
+        </div>
+    <div class="fc-shopping-list">
+        <div class="row fc-shopping-list-heading">
+            <h3 style="margin: 0;">📝 К покупке</h3>
+            <button type="button" class="secondary small" onclick="openSheet('sheet-base-basket')">📦 База ({{ shopping_base | length }})</button>
         </div>
 
         {% if not shopping_by_store %}<div style="font-size: 13px; color: var(--muted);">Список пуст. Добавьте продукты выше или голосом.</div>{% endif %}
@@ -67,13 +77,14 @@
             </summary>
             <div style="margin-top: 8px;">
                 {% for item in items %}
-                <div class="row shop-check-row" style="padding: 8px 6px; border-bottom: 1px solid var(--border);">
+                <div class="row shop-check-row{% if item.is_bought %} is-bought{% endif %}" style="padding: 8px 6px; border-bottom: 1px solid var(--border);">
                     <input type="checkbox" class="shop-item-cb" value="{{ item.id }}"
-                           aria-label="Выбрать {{ item.name | e }}"
+                           aria-label="{% if item.is_bought %}Включить купленный товар {{ item.name | e }} в чек{% else %}Выбрать {{ item.name | e }}{% endif %}"
                            onchange="this.closest('.shop-check-row').classList.toggle('row-checked', this.checked)"
                            style="width: 22px; height: 22px; margin: 0; flex-shrink: 0;">
                     <div style="flex: 1; cursor: pointer;" onclick="openShopItemDetail({{ item.id }})">
                         <div style="font-weight: 600; font-size: 15px;">
+                            {% if item.is_bought %}<span class="fc-shopping-bought-label">✓ Куплено · ожидает чека</span>{% endif %}
                             {{ item.name }}{% if item.weight %} <small style="color: var(--primary);">({{ item.weight }})</small>{% endif %}
                         </div>
                         <div style="font-size: 11px; color: var(--muted);">
@@ -106,17 +117,9 @@
         </form>
         {% endif %}
     </div>
-
-
-        {% if shopping_active %}
-        <div class="grid-2" style="margin-top: 10px; gap: 6px;">
-            <button type="button" class="success" style="height: 42px; font-size: 13px;" onclick="openCloseReceiptModal()">🧾 Завершить покупки</button>
-            <form action="/shopping/send_to" method="post" style="margin: 0;">
-                <button type="submit" class="secondary" style="height: 42px; font-size: 13px;">🤖 В помощник</button>
-            </form>
-        </div>
-        {% endif %}
+    </section>
     </div>
+    <div id="shopping-view-history" class="fc-shopping-view" data-shopping-view="history">
     <!-- Иерархия истории покупок: День -> Магазин -> Товары с ценами -->
     <div class="card">
         <details>
@@ -152,33 +155,35 @@
         </details>
     </div>
 
+    </div>
     <!-- КНИГА РЕЦЕПТОВ И ПЛАНИРОВЩИК «МЕНЮ НА НЕДЕЛЮ» -->
     {% if user.show_recipes %}
+    <div id="shopping-view-recipes" class="fc-shopping-view" data-shopping-view="recipes">
     <div class="card">
-        <div class="row" style="margin-bottom: 10px;">
-            <div style="display: flex; background: rgba(148,163,184,0.18); border-radius: 12px; padding: 3px; flex: 1;">
-                <button type="button" id="btn-sub-recipes" onclick="switchRecipeSubTab('recipes')" style="flex: 1; height: 32px; font-size: 12px;">🍳 Рецепты</button>
-                <button type="button" id="btn-sub-mealplan" onclick="switchRecipeSubTab('mealplan')" class="secondary" style="flex: 1; height: 32px; font-size: 12px; background: transparent;">🗓 Меню на неделю</button>
-            </div>
-            <button type="button" class="small" style="height: 36px;" onclick="openSheet('sheet-recipe')">+ Рецепт</button>
-        </div>
+        <div class="row fc-shopping-panel-heading"><div><h2>Рецепты</h2><p>{{ recipes_by_cat.values() | map('length') | sum }} рецептов · поиск по названию и ингредиентам</p></div><button type="button" class="small" onclick="openSheet('sheet-recipe')">+ Добавить</button></div>
 
         <!-- Подвкладка 1: Книга рецептов (поиск + алфавитная сортировка + категории) -->
         <div id="subtab-recipes">
-            <input type="text" id="recipe-search-inp" oninput="filterRecipesByName(this.value)" placeholder="🔍 Поиск рецепта по названию..." style="height: 40px; font-size: 13px; margin-bottom: 10px;">
+            <div class="grid-2" style="gap: 8px; margin-bottom: 10px;">
+                <input type="search" id="recipe-search-inp" oninput="filterRecipes()" placeholder="🔍 Название или ингредиент..." aria-label="Поиск рецептов по названию или ингредиентам" style="height: 40px; font-size: 13px; margin: 0;">
+                <select id="recipe-category-filter" onchange="filterRecipes()" aria-label="Фильтр рецептов по категории" style="height: 40px; font-size: 13px; margin: 0;">
+                    <option value="">Все категории</option>
+                    {% for cat in recipes_by_cat.keys() | sort %}<option value="{{ cat | lower }}">{{ cat }}</option>{% endfor %}
+                </select>
+            </div>
+            <div id="recipe-filter-empty" role="status" style="display: none; font-size: 13px; color: var(--muted); padding: 8px 0;">Ничего не найдено. Измените запрос или категорию.</div>
 
-            {% if not recipes_by_cat %}<div style="font-size: 13px; color: var(--muted);">Пока нет рецептов.</div>{% endif %}
+            {% if not recipes_by_cat %}<div class="fc-empty-recipes"><b>Пока нет рецептов</b><span>Сохраните любимые блюда семьи. Ингредиенты можно будет отправлять в покупки, а рецепты — добавлять в меню недели.</span><button type="button" class="small" onclick="openSheet('sheet-recipe')">Добавить первый рецепт</button></div>{% endif %}
             {% for cat, r_list in recipes_by_cat.items() %}
-            <details class="recipe-cat-box" style="border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px;">
+            <details class="recipe-cat-box" data-category="{{ cat | lower }}" style="border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px;">
                 <summary style="cursor: pointer; font-weight: 700; font-size: 15px;">
                     {{ cat }} <span style="color: var(--muted); font-weight: 400; font-size: 13px;">({{ r_list | length }})</span>
                 </summary>
                 <div style="margin-top: 8px; border-top: 1px solid var(--border); padding-top: 6px;">
                     {% for r in r_list %}
-                    <div class="recipe-item-row" data-rname="{{ r.title | lower }}" style="padding: 8px 0; border-bottom: 1px solid var(--border);">
-                        <div style="font-weight: 700; font-size: 15px; color: var(--primary); margin-bottom: 6px; cursor: pointer;" onclick="openRecipeReadModal({{ r.id }})">
-                            📖 {{ r.title }}
-                        </div>
+                    <div class="recipe-item-row" data-rname="{{ r.title | lower }}" data-ringredients="{{ r.ingredients | lower }}" style="padding: 8px 0; border-bottom: 1px solid var(--border);">
+                        <button type="button" class="fc-recipe-title" onclick="openRecipeReadModal({{ r.id }})">{{ r.title }}</button>
+                        <div class="fc-recipe-ingredients">{{ r.ingredients }}</div>
                         <div class="row" style="justify-content: flex-start; gap: 6px; flex-wrap: wrap;">
                             <button type="button" class="small" style="height: 28px; font-size: 11px;" onclick="openRecipeBuyModal({{ r.id }})">🛒 Купить ингредиенты</button>
                             <button type="button" class="secondary small" style="height: 28px; font-size: 11px;" onclick="openRecipeEditModal({{ r.id }})">✏️ Изменить</button>
@@ -193,42 +198,178 @@
             {% endfor %}
         </div>
 
+        </div>
+    </div>
+    <div id="shopping-view-mealplan" class="fc-shopping-view" data-shopping-view="mealplan">
+    <div class="card">
+        <div class="fc-shopping-panel-heading"><div><h2>Меню на неделю</h2><p>Планирование блюд и список ингредиентов</p></div><button type="button" class="small" onclick="openDatedMealModal()">+ Запланировать</button></div>
         <!-- Подвкладка 2: Меню на неделю (Пн-Вс) + Автосбор корзины -->
-        <div id="subtab-mealplan" style="display: none;">
+        <div id="subtab-mealplan" class="fc-mealplan-content">
+            <div style="border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:12px;">
+                <div class="row" style="margin-bottom:10px;">
+                    <b style="font-size:14px;">📊 Сводка меню и покупок</b>
+                    <button type="button" class="success small" style="height:32px;" onclick="openSheet('sheet-mealplan-cart')">🛒 Собрать корзину</button>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;">
+                    <div style="border:1px solid var(--border);border-radius:12px;padding:10px;">
+                        <div style="font-size:11px;color:var(--muted);">Блюд в меню недели</div>
+                        <div style="font-size:19px;font-weight:800;">{{ weekly_meals_filled }} <span style="font-size:12px;font-weight:500;color:var(--muted);">из 21</span></div>
+                    </div>
+                    <div style="border:1px solid var(--border);border-radius:12px;padding:10px;">
+                        <div style="font-size:11px;color:var(--muted);">На отдельные даты</div>
+                        <div style="font-size:19px;font-weight:800;">{{ dated_meal_plans | length }}</div>
+                    </div>
+                    <div style="border:1px solid var(--border);border-radius:12px;padding:10px;">
+                        <div style="font-size:11px;color:var(--muted);">Ингредиентов в меню</div>
+                        <div style="font-size:19px;font-weight:800;">{{ weekly_ingredients | length }}</div>
+                    </div>
+                    <div style="border:1px solid var(--border);border-radius:12px;padding:10px;">
+                        <div style="font-size:11px;color:var(--muted);">Уже в корзине</div>
+                        <div style="font-size:19px;font-weight:800;">{{ weekly_ingredients_already_count }}</div>
+                    </div>
+                    <div style="border:1px solid var(--border);border-radius:12px;padding:10px;">
+                        <div style="font-size:11px;color:var(--muted);">Осталось добавить</div>
+                        <div style="font-size:19px;font-weight:800;color:var(--success);">{{ weekly_ingredients_to_buy_count }}</div>
+                    </div>
+                </div>
+                <div style="margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:12px;background:var(--bg);">
+                    <div class="row" style="align-items:center;">
+                        <div>
+                            <div style="font-size:11px;color:var(--muted);">Предварительная стоимость ингредиентов</div>
+                            <div style="font-size:21px;font-weight:900;color:var(--primary);">{{ weekly_cost_estimate.total | money }} ₽</div>
+                        </div>
+                        <div style="text-align:right;font-size:11px;color:var(--muted);">
+                            С ценой: {{ weekly_cost_estimate.priced_count }} из {{ weekly_cost_estimate.item_count }}<br>
+                            Без цены: {{ weekly_cost_estimate.unpriced_count }}
+                        </div>
+                    </div>
+                    <div style="font-size:10px;color:var(--muted);margin-top:5px;">
+                        Расчёт по последней сохранённой цене покупки и размеру упаковки. Лимиты цен не учитываются. Это ориентир, не сумма будущего чека.
+                    </div>
+                    {% if weekly_cost_estimate['items'] %}
+                    <details style="margin-top:8px;">
+                        <summary style="cursor:pointer;font-size:12px;font-weight:700;">Показать расчёт по продуктам</summary>
+                        <div style="margin-top:6px;">
+                            {% for cost_item in weekly_cost_estimate['items'] %}
+                            <div class="row" style="padding:5px 0;border-bottom:1px solid var(--border);font-size:12px;">
+                                <span style="min-width:0;flex:1;">
+                                    <b>{{ cost_item.name }}</b>
+                                    {% if cost_item.quantity %}<span style="color:var(--muted);"> · {{ cost_item.quantity }}</span>{% endif %}
+                                    {% if not cost_item.priced %}
+                                    <span style="display:block;color:var(--muted);font-size:10px;">Нет подходящей сохранённой цены или единицы измерения</span>
+                                    {% endif %}
+                                </span>
+                                {% if cost_item.priced %}
+                                <b style="white-space:nowrap;">{{ cost_item.estimated_cost | money }} ₽</b>
+                                {% else %}
+                                <span style="white-space:nowrap;color:var(--muted);">—</span>
+                                {% endif %}
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </details>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <div class="fc-meal-week-nav" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 12px;">
+                {% if has_previous_meal_week %}
+                <a class="secondary small" style="text-decoration:none;" href="/?tab=shopping&meal_week={{ previous_meal_week.strftime('%Y-%m-%d') }}#subtab-mealplan" aria-label="Предыдущая неделя">‹</a>
+                {% else %}
+                <span class="secondary small" aria-disabled="true" style="opacity:.35;">‹</span>
+                {% endif %}
+                <div style="text-align:center;min-width:0;">
+                    <div style="font-size:13px;font-weight:700;">{{ meal_week_label }}</div>
+                    {% if is_current_meal_week %}<div style="font-size:10px;color:var(--muted);">Текущая неделя</div>{% else %}<a href="/?tab=shopping#subtab-mealplan" style="font-size:10px;color:var(--primary);">К текущей</a>{% endif %}
+                </div>
+                {% if has_next_meal_week %}
+                <a class="secondary small" style="text-decoration:none;" href="/?tab=shopping&meal_week={{ next_meal_week.strftime('%Y-%m-%d') }}#subtab-mealplan" aria-label="Следующая неделя">›</a>
+                {% else %}
+                <span class="secondary small" aria-disabled="true" style="opacity:.35;">›</span>
+                {% endif %}
+            </div>
+            <details class="fc-meal-calendar">
+                <summary>🗓 Календарь меню · по датам <span>{{ meal_calendar_month_label }}</span></summary>
+                <div class="fc-meal-calendar-body">
+                <div class="row" style="margin-bottom:10px;">
+                    <b>Выберите дату</b>
+                    <span style="font-size:12px;color:var(--muted);">{{ meal_calendar_month_label }}</span>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;">
+                    {% for weekday in ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'] %}
+                    <span style="font-size:10px;font-weight:700;color:var(--muted);padding:3px 0;">{{ weekday }}</span>
+                    {% endfor %}
+                    {% for week in meal_calendar_weeks %}
+                        {% for day in week %}
+                        <button type="button" {% if not day.in_month %}disabled{% endif %}
+                            onclick="openDatedMealModal('{{ day.iso }}')"
+                            aria-label="{{ day.date | date_ru }}: {{ day.meal_count }} приёмов пищи"
+                            style="min-width:0;min-height:54px;padding:4px 1px;border-radius:10px;border:1px solid {% if day.is_today %}var(--primary){% else %}var(--border){% endif %};background:{% if not day.in_month %}transparent{% elif day.meal_count == 3 %}rgba(34,197,94,.20){% elif day.meal_count == 2 %}rgba(34,197,94,.13){% elif day.meal_count == 1 %}rgba(34,197,94,.07){% else %}var(--bg){% endif %};color:{% if day.in_month %}var(--text){% else %}var(--muted){% endif %};opacity:{% if day.in_month %}1{% else %}.35{% endif %};">
+                            <span style="display:block;font-size:13px;font-weight:{% if day.is_today %}900{% else %}600{% endif %};">{{ day.day }}</span>
+                            {% if day.meal_count %}
+                            <span style="display:block;font-size:9px;color:var(--success);font-weight:800;">{{ day.meal_count }}/3</span>
+                            {% else %}
+                            <span style="display:block;font-size:9px;color:var(--muted);">—</span>
+                            {% endif %}
+                        </button>
+                        {% endfor %}
+                    {% endfor %}
+                </div>
+                <div style="font-size:10px;color:var(--muted);margin-top:8px;">Нажмите на дату, чтобы запланировать отдельный приём пищи. Зелёная отметка показывает заполненность.</div>
+                </div>
+            </details>
             {% set days_ru = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'] %}
             {% set meals_ru = [('breakfast', '🌅 Завтрак'), ('lunch', '🍲 Обед'), ('dinner', '🌙 Ужин')] %}
             {% for d_idx in range(7) %}
-            <div style="border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px;">
-                <div style="font-weight: 800; font-size: 14px; color: var(--primary); margin-bottom: 6px;">{{ days_ru[d_idx] }}</div>
+            {% set day_filled = namespace(count=0) %}
+            {% for m_key, m_label in meals_ru %}{% if selected_week_plan_map.get((d_idx, m_key), "") %}{% set day_filled.count = day_filled.count + 1 %}{% endif %}{% endfor %}
+            <details class="fc-meal-day" {% if weekly_day_dates[d_idx] == meal_today %}open{% endif %}>
+                <summary class="fc-meal-day-summary"><span>{{ days_ru[d_idx] }}{% if weekly_day_dates[d_idx] == meal_today %} · Сегодня{% endif %}</span><span>{{ weekly_day_dates[d_idx] | date_ru }} · {{ day_filled.count }}/3</span></summary>
                 {% for m_key, m_label in meals_ru %}
-                {% set cell_text = weekly_plan_map.get((d_idx, m_key), '') %}
-                <div class="row" style="padding: 4px 0; border-bottom: 1px dashed var(--border); font-size: 13px; cursor: pointer;" onclick="openMealCellModal({{ d_idx }}, '{{ m_key }}', '{{ days_ru[d_idx] }} — {{ m_label }}', {{ cell_text | tojson }})">
-                    <span style="color: var(--muted);">{{ m_label }}:</span>
-                    <span style="font-weight: 600;">{{ cell_text if cell_text else '+ Выбрать блюдо' }}</span>
-                </div>
+                {% set cell_text = selected_week_plan_map.get((d_idx, m_key), '') %}
+                {% set dated_entry = dated_week_map.get((d_idx, m_key)) %}
+                {% if dated_entry %}
+                <button type="button" class="fc-meal-slot" aria-label="{{ days_ru[d_idx] }} {{ m_label }}: {{ cell_text }}. Изменить" onclick='editDatedMeal({{ dated_entry.obj.id }}, {{ dated_entry.obj.plan_date | tojson }}, {{ dated_entry.obj.meal_type | tojson }}, {{ dated_entry.obj.recipe_id or 0 }}, {{ (dated_entry.obj.custom_title or "") | tojson }})'>
+                {% elif is_current_meal_week %}
+                <button type="button" class="fc-meal-slot" aria-label="{{ days_ru[d_idx] }} {{ m_label }}: {{ cell_text if cell_text else "не выбрано" }}. Изменить" onclick='openMealCellModal({{ d_idx }}, {{ m_key | tojson }}, {{ (days_ru[d_idx] ~ " — " ~ m_label) | tojson }}, {{ cell_text | default("", true) | tojson }})'>
+                {% else %}
+                <button type="button" class="fc-meal-slot" aria-label="{{ days_ru[d_idx] }} {{ m_label }}: добавить блюдо" onclick="openDatedMealModal('{{ weekly_day_dates[d_idx].strftime('%Y-%m-%d') }}')">
+                {% endif %}
+                    <span class="fc-meal-slot-type">{{ m_label }}</span>
+                    <span class="fc-meal-slot-value {% if not cell_text %}is-empty{% endif %}">{{ cell_text if cell_text else '+ Добавить блюдо' }}</span>
+                    <span class="fc-meal-slot-edit">{% if cell_text %}Изм.{% else %}+{% endif %}</span>
+                </button>
                 {% endfor %}
-            </div>
+            </details>
             {% endfor %}
 
-            {% if dated_meal_plans %}
-            <div style="margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px;">
-                <div class="row" style="margin-bottom: 8px;">
-                    <b>📅 Блюда на выбранные даты</b>
-                    <button type="button" class="secondary small" style="height:30px;" onclick="openDatedMealModal()">+ Добавить</button>
-                </div>
-                {% for entry in dated_meal_plans %}
-                <div class="row" style="padding: 7px 0; border-bottom: 1px dashed var(--border);">
-                    <span style="font-size:12px;color:var(--muted);min-width:88px;">{{ entry.obj.plan_date | date_ru }}</span>
-                    <span style="flex:1;font-size:13px;font-weight:600;">{{ entry.title }}</span>
-                    <span style="font-size:11px;color:var(--muted);">{{ {'breakfast':'Завтрак','lunch':'Обед','dinner':'Ужин'}.get(entry.obj.meal_type, 'Ужин') }}</span>
-                </div>
-                {% endfor %}
+            <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px;">
+                <details class="fc-meal-future-plans">
+                    <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--muted);">
+                        📅 Запланированные даты · {{ dated_meal_plans | length }}
+                    </summary>
+                    {% if dated_meal_plans %}
+                    <div style="margin-top:8px;">
+                        {% for entry in dated_meal_plans %}
+                        <div class="row" style="padding:7px 0;border-bottom:1px dashed var(--border);gap:6px;">
+                            <span style="font-size:12px;color:var(--muted);min-width:88px;">{{ entry.obj.plan_date | date_ru }}</span>
+                            <span style="flex:1;font-size:13px;font-weight:600;">{{ entry.title }}</span>
+                            <span style="font-size:11px;color:var(--muted);">{{ {'breakfast':'Завтрак','lunch':'Обед','dinner':'Ужин'}.get(entry.obj.meal_type, 'Ужин') }}</span>
+                            <button type="button" class="secondary small" style="height:28px;padding:0 8px;" aria-label="Изменить блюдо на дату" onclick='editDatedMeal({{ entry.obj.id }}, {{ entry.obj.plan_date | tojson }}, {{ entry.obj.meal_type | tojson }}, {{ entry.obj.recipe_id or 0 }}, {{ (entry.obj.custom_title or "") | tojson }})'>Изм.</button>
+                            <form action="/mealplan/date/delete/{{ entry.obj.id }}" method="post" style="margin:0;" onsubmit="return confirm('Удалить блюдо из плана?');">
+                                <button type="submit" class="danger-soft small" aria-label="Удалить блюдо из плана" title="Удалить" style="height:28px;padding:0 8px;">✕</button>
+                            </form>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p style="font-size:12px;color:var(--muted);margin:8px 0 0;">Пока нет блюд на отдельные даты.</p>
+                    {% endif %}
+                </details>
             </div>
-            {% else %}
-            <button type="button" class="secondary" style="margin-top:10px;height:38px;" onclick="openDatedMealModal()">📅 Запланировать блюдо на любую дату</button>
-            {% endif %}
             <button type="button" class="success" style="margin-top: 8px;" onclick="openSheet('sheet-mealplan-cart')">🛒 Собрать корзину на неделю</button>
         </div>
+    </div>
     </div>
     {% endif %}
 </div>

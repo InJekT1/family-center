@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, Boolean, ForeignKey, DateTime, Index
+from sqlalchemy import Column, Integer, String, Float, Boolean, ForeignKey, DateTime, Index, UniqueConstraint
 from datetime import datetime
 from .database import Base
 
@@ -42,6 +42,7 @@ class User(Base):
     mute_until = Column(DateTime, nullable=True)
     show_statuses = Column(Boolean, default=True)
     salary_day = Column(Integer, nullable=True)  # день ежемесячного поступления, 1–31; None — не участвует в авто-закрытии
+    weather_city = Column(String, default="")  # город для прогноза погоды
 
 
 class Category(Base):
@@ -67,6 +68,22 @@ class PiggyBank(Base):
     is_shared = Column(Boolean, default=True)
     allowed_users = Column(String, default="")
 
+class PiggyBankOperation(Base):
+    """Append-only ledger for savings movements; bank_name survives bank deletion."""
+    __tablename__ = "piggy_bank_operations"
+    id = Column(Integer, primary_key=True, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"), index=True)
+    bank_id = Column(Integer, nullable=True, index=True)
+    bank_name = Column(String, default="")
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    author_name = Column(String, default="")
+    operation_type = Column(String, default="adjustment")
+    amount = Column(Float, default=0.0)
+    balance_after = Column(Float, default=0.0)
+    comment = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.now, index=True)
+
+
 class MandatoryPayment(Base):
     __tablename__ = "mandatory_payments"
     id = Column(Integer, primary_key=True, index=True)
@@ -90,6 +107,7 @@ class Transaction(Base):
     amount = Column(Float)
     is_personal = Column(Boolean, default=False)
     is_salary_contribution = Column(Boolean, default=False)
+    mandatory_payment_id = Column(Integer, nullable=True, index=True)
     period_label = Column(String, default="")
     is_archived = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.now)
@@ -122,7 +140,8 @@ class ShoppingItem(Base):
     actual_price = Column(Float, default=0.0)
     last_price = Column(Float, default=0.0)
     weight = Column(String, default="")
-
+    # Quantity basis for the last saved purchase price; may differ from current cart quantity.
+    price_weight = Column(String, default="")
 
 
 class Recipe(Base):
@@ -161,6 +180,7 @@ class TaskItem(Base):
     completed_by = Column(String, nullable=True)
     is_archived = Column(Boolean, default=False)
     due_date = Column(String, default="")
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now, nullable=True)
 
 
 class Birthday(Base):
@@ -182,6 +202,7 @@ class CalendarReminder(Base):
     remind_at = Column(String)
     repeat_interval = Column(String, default="once")
     custom_next_date = Column(String, nullable=True)
+    repeat_anchor_day = Column(Integer, nullable=True)
     is_shared = Column(Boolean, default=True)
     allowed_users = Column(String, default="")
 
@@ -335,6 +356,8 @@ class ActiveTreatmentCourse(Base):
     __tablename__ = "active_treatments"
     id = Column(Integer, primary_key=True, index=True)
     family_id = Column(Integer, ForeignKey("families.id"))
+    created_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    patient_user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
     patient_name = Column(String)
     medicine_name = Column(String)
     dosage = Column(String)
@@ -349,6 +372,8 @@ class DoctorAppointment(Base):
     __tablename__ = "doctor_appointments"
     id = Column(Integer, primary_key=True, index=True)
     family_id = Column(Integer, ForeignKey("families.id"))
+    created_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    patient_user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
     patient_name = Column(String)
     specialty = Column(String)
     clinic_place = Column(String, default="")
@@ -396,6 +421,17 @@ class StorageItem(Base):
     category = Column(String, default="Сезонное")
     location = Column(String)
 
+class UserNotificationPreference(Base):
+    """Per-user push categories; absent rows preserve historical all-enabled behavior."""
+    __tablename__ = "user_notification_preferences"
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, unique=True, index=True)
+    tasks_enabled = Column(Boolean, nullable=False, default=True)
+    health_enabled = Column(Boolean, nullable=False, default=True)
+    birthdays_enabled = Column(Boolean, nullable=False, default=True)
+    chat_enabled = Column(Boolean, nullable=False, default=True)
+
+
 class PushSubscription(Base):
     """Подписки iOS/Android на системные Web Push уведомления"""
     __tablename__ = "push_subscriptions"
@@ -404,7 +440,84 @@ class PushSubscription(Base):
     endpoint = Column(String)
     p256dh = Column(String)
     auth = Column(String)
+    user_agent = Column(String(500), nullable=False, default="")
+    created_at = Column(DateTime, nullable=True, default=datetime.now)
+    last_registered_at = Column(DateTime, nullable=True, default=datetime.now)
 
+
+class ScheduledPushDelivery(Base):
+    """Persistent queue for scheduled push reminders, one row per recipient."""
+    __tablename__ = "scheduled_push_deliveries"
+    id = Column(Integer, primary_key=True, index=True)
+    event_key = Column(String(180), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"), nullable=True, index=True)
+    title = Column(String(180), nullable=False)
+    body = Column(String(500), nullable=False)
+    url = Column(String(500), nullable=False, default="/")
+    category = Column(String(24), nullable=False, default="general")
+    status = Column(String(16), nullable=False, default="pending", index=True)
+    attempts = Column(Integer, nullable=False, default=0)
+    next_attempt_at = Column(DateTime, nullable=False, default=datetime.now, index=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.now)
+    sent_at = Column(DateTime, nullable=True)
+    __table_args__ = (
+        UniqueConstraint("event_key", "user_id", name="uq_scheduled_push_event_user"),
+    )
+
+
+class OfflineTaskOperation(Base):
+    """Idempotency receipts for task state changes queued while offline."""
+    __tablename__ = "offline_task_operations"
+    id = Column(Integer, primary_key=True, index=True)
+    action_id = Column(String(36), nullable=False, unique=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"), nullable=False, index=True)
+    task_item_id = Column(Integer, ForeignKey("tasks.id"), nullable=False)
+    desired_is_done = Column(Boolean, nullable=False)
+    applied_at = Column(DateTime, nullable=False, default=datetime.now)
+
+
+class OfflineShoppingOperation(Base):
+    """Idempotency ledger for safe offline shopping-list mutations."""
+    __tablename__ = "offline_shopping_operations"
+    id = Column(Integer, primary_key=True, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    operation_key = Column(String(36), nullable=False)
+    payload_hash = Column(String(64), nullable=False)
+    operation_type = Column(String(32), nullable=False)
+    result_json = Column(String, default="{}")
+    created_at = Column(DateTime, default=datetime.now)
+    __table_args__ = (
+        UniqueConstraint("family_id", "operation_key", name="uq_offline_shopping_family_key"),
+    )
+
+
+class BudgetOperation(Base):
+    """Idempotency ledger for money-moving form submissions."""
+    __tablename__ = "budget_operations"
+    id = Column(Integer, primary_key=True, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    operation_key = Column(String(128), nullable=False)
+    operation_type = Column(String(64), nullable=False, default="")
+    created_at = Column(DateTime, default=datetime.now)
+    __table_args__ = (
+        UniqueConstraint("family_id", "operation_key", name="uq_budget_operations_family_key"),
+    )
+
+
+class BudgetIncomeConfirmation(Base):
+    """Per-user confirmation that all shared income for a budget period is entered, or none is expected."""
+    __tablename__ = "budget_income_confirmations"
+    id = Column(Integer, primary_key=True, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    period_label = Column(String, nullable=False)
+    status = Column(String, nullable=False)  # complete or no_income
+    confirmed_at = Column(DateTime, default=datetime.now)
+    __table_args__ = (UniqueConstraint("family_id", "user_id", "period_label", name="uq_budget_income_confirmation"),)
 
 class PeriodCloseSnapshot(Base):
     """Undo data for the most recent manual family budget-period close."""

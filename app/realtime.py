@@ -172,15 +172,30 @@ def run_auto_migrations(target_engine=engine, create_backup=True):
         "ALTER TABLE users ADD COLUMN mute_until DATETIME",
         "ALTER TABLE users ADD COLUMN show_statuses BOOLEAN DEFAULT 1",
         "ALTER TABLE users ADD COLUMN salary_day INTEGER",
+        "ALTER TABLE users ADD COLUMN weather_city VARCHAR DEFAULT ''",
+        "ALTER TABLE scheduled_push_deliveries ADD COLUMN category VARCHAR(24) DEFAULT 'general'",
+        "ALTER TABLE scheduled_push_deliveries ADD COLUMN family_id INTEGER",
+        "ALTER TABLE push_subscriptions ADD COLUMN user_agent VARCHAR(500) DEFAULT ''",
+        "ALTER TABLE push_subscriptions ADD COLUMN created_at DATETIME",
+        "ALTER TABLE push_subscriptions ADD COLUMN last_registered_at DATETIME",
         "ALTER TABLE transactions ADD COLUMN is_salary_contribution BOOLEAN DEFAULT 0",
+        "ALTER TABLE transactions ADD COLUMN mandatory_payment_id INTEGER",
         "ALTER TABLE quick_status_buttons ADD COLUMN is_active BOOLEAN DEFAULT 1",
         "ALTER TABLE shopping_items ADD COLUMN weight VARCHAR DEFAULT ''",
+        "ALTER TABLE shopping_items ADD COLUMN price_weight VARCHAR DEFAULT ''",
         "ALTER TABLE tasks ADD COLUMN due_date VARCHAR DEFAULT ''",
+        "ALTER TABLE tasks ADD COLUMN updated_at DATETIME",
+        "ALTER TABLE calendar_reminders ADD COLUMN repeat_anchor_day INTEGER",
+        "ALTER TABLE active_treatments ADD COLUMN created_by_user_id INTEGER",
+        "ALTER TABLE doctor_appointments ADD COLUMN created_by_user_id INTEGER",
+        "ALTER TABLE active_treatments ADD COLUMN patient_user_id INTEGER",
+        "ALTER TABLE doctor_appointments ADD COLUMN patient_user_id INTEGER",
 
     ]
 
     index_statements = [
         "CREATE INDEX IF NOT EXISTS ix_transactions_family_archive_created ON transactions (family_id, is_archived, created_at)",
+        "CREATE INDEX IF NOT EXISTS ix_transactions_mandatory_payment ON transactions (mandatory_payment_id)",
         "CREATE INDEX IF NOT EXISTS ix_shopping_items_family_base_bought ON shopping_items (family_id, is_base_basket, is_bought)",
         "CREATE INDEX IF NOT EXISTS ix_task_lists_family_archive ON task_lists (family_id, is_archived)",
         "CREATE INDEX IF NOT EXISTS ix_tasks_family_list_archive_due ON tasks (family_id, list_id, is_archived, due_date)",
@@ -189,12 +204,15 @@ def run_auto_migrations(target_engine=engine, create_backup=True):
         "CREATE INDEX IF NOT EXISTS ix_car_logs_family_created ON car_logs (family_id, created_at)",
         "CREATE INDEX IF NOT EXISTS ix_active_treatments_family_active_dose ON active_treatments (family_id, is_active, next_dose_at)",
         "CREATE INDEX IF NOT EXISTS ix_doctor_appointments_family_completed_visit ON doctor_appointments (family_id, is_completed, visit_at)",
+        "CREATE INDEX IF NOT EXISTS ix_active_treatments_patient_user ON active_treatments (patient_user_id)",
+        "CREATE INDEX IF NOT EXISTS ix_doctor_appointments_patient_user ON doctor_appointments (patient_user_id)",
         "CREATE INDEX IF NOT EXISTS ix_purchase_receipts_family_archive_created ON purchase_receipts (family_id, is_archived, created_at)",
         "CREATE INDEX IF NOT EXISTS ix_weekly_meal_plan_family_day_type ON weekly_meal_plan (family_id, day_index, meal_type)",
         "CREATE INDEX IF NOT EXISTS ix_dated_meal_plans_family_date ON dated_meal_plans (family_id, plan_date)",
         "CREATE INDEX IF NOT EXISTS ix_medicine_cabinet_family_category ON medicine_cabinet (family_id, category)",
         "CREATE INDEX IF NOT EXISTS ix_checkup_history_family_code ON checkup_history (family_id, checkup_code)",
         "CREATE INDEX IF NOT EXISTS ix_storage_items_family_id_id ON storage_items (family_id, id DESC)",
+        "CREATE INDEX IF NOT EXISTS ix_scheduled_push_deliveries_family_id ON scheduled_push_deliveries (family_id)",
     ]
 
     inspector = inspect(target_engine)
@@ -222,6 +240,12 @@ def run_auto_migrations(target_engine=engine, create_backup=True):
                 # Повторный запуск миграций штатен; остальные ошибки нельзя скрывать.
                 if "duplicate column name" not in str(exc).lower():
                     raise
+        # Preserve the originally selected day for reminders created before this field existed.
+        conn.execute(text(
+            "UPDATE calendar_reminders "
+            "SET repeat_anchor_day = CAST(substr(remind_at, 9, 2) AS INTEGER) "
+            "WHERE repeat_anchor_day IS NULL AND remind_at IS NOT NULL AND length(remind_at) >= 10"
+        ))
         for stmt in index_statements:
             conn.execute(text(stmt))
 
@@ -235,10 +259,30 @@ class FamilyConnectionManager:
         self.active_connections.setdefault(family_id, []).append((user_id, websocket))
 
     def disconnect(self, family_id: int, websocket: WebSocket):
-        if family_id in self.active_connections:
-            self.active_connections[family_id] = [
-                pair for pair in self.active_connections[family_id] if pair[1] != websocket
-            ]
+        connections = self.active_connections.get(family_id)
+        if connections is None:
+            return
+        remaining = [pair for pair in connections if pair[1] != websocket]
+        if remaining:
+            self.active_connections[family_id] = remaining
+        else:
+            self.active_connections.pop(family_id, None)
+
+    async def disconnect_user(self, user_id: int):
+        """Close and remove every live socket for a user whose family membership changed."""
+        stale = [
+            (family_id, websocket)
+            for family_id, connections in list(self.active_connections.items())
+            for connected_user_id, websocket in list(connections)
+            if connected_user_id == user_id
+        ]
+        for family_id, websocket in stale:
+            self.disconnect(family_id, websocket)
+            try:
+                await websocket.close(code=1008, reason="Family membership changed")
+            except Exception:
+                # The connection may already be closing; it is still removed from broadcasts.
+                pass
 
     async def broadcast_to_users(self, family_id: int, user_ids: set[int], payload: dict):
         if family_id not in self.active_connections or not user_ids:

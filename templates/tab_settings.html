@@ -1,19 +1,149 @@
 <div id="settings" class="section {% if active_tab == 'settings' %}active{% endif %}">
-    <!-- Шапка профиля и выход -->
-    <div class="card">
-        <div class="row" style="margin-bottom: 12px;">
-            <div>
-                <h2 style="margin: 0; font-size: 20px;">{{ user.display_name }} 👋</h2>
-                <div style="font-size: 13px; color: var(--muted); margin-top: 2px;">
-                    Код семьи: <b style="color: var(--primary); font-size: 15px;">{{ family.invite_code }}</b>
+<div class="card fc-settings-card"><h3>Внешний вид</h3><form action="/settings/preferences" method="post">            <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">Тема приложения и чата:</div>
+            <select name="theme">
+                <option value="light" {% if user.theme == 'light' %}selected{% endif %}>☀️ Классический светлый</option>
+                <option value="tg_dark" {% if user.theme == 'tg_dark' %}selected{% endif %}>🌙 Telegram Ночь (Тёмная)</option>
+                <option value="emerald" {% if user.theme == 'emerald' %}selected{% endif %}>🌲 Изумрудный лес</option>
+                <option value="royal" {% if user.theme == 'royal' %}selected{% endif %}>💎 Королевский синий</option>
+                <option value="sand" {% if user.theme == 'sand' %}selected{% endif %}>🏜 Тёплый песок</option>
+                <option value="lavender" {% if user.theme == 'lavender' %}selected{% endif %}>🪻 Лавандовый закат</option>
+                <option value="graphite" {% if user.theme == 'graphite' %}selected{% endif %}>🖤 Графит минимал (Тёмная)</option>
+                <option value="peach" {% if user.theme == 'peach' %}selected{% endif %}>🍑 Нежный персик</option>
+            </select>
+
+            <div style="margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:12px;position:relative;">
+                <label for="weather-city-input" style="display:block;font-size:12px;font-weight:600;">🌤 Город для погоды</label>
+                <input id="weather-city-input" type="text" name="weather_city" value="{{ user.weather_city or '' }}" maxlength="100" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="weather-city-options" placeholder="Начните вводить город" style="margin-top:5px;">
+                <div id="weather-city-options" role="listbox" aria-label="Варианты населённых пунктов" style="display:none;position:absolute;z-index:30;top:68px;left:10px;right:10px;max-height:220px;overflow-y:auto;background:var(--card);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.14);"></div>
+                <div id="weather-city-hint" aria-live="polite" style="font-size:11px;color:var(--muted);margin-top:5px;">Начните вводить название — появятся варианты с регионом и страной. Выберите нужный населённый пункт из списка.</div>
+                <div style="font-size:10px;color:var(--muted);margin-top:3px;">Поиск населённых пунктов: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>.</div>
+            </div>
+            <div style="margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:12px;">
+                <label style="display:block;font-size:12px;font-weight:600;">📅 Последний ожидаемый день поступлений</label>
+                <select name="salary_day" style="margin-top:5px;">
+                    <option value="" {% if user.salary_day is none %}selected{% endif %}>Не указывать</option>
+                    {% for day in range(1, 32) %}
+                    <option value="{{ day }}" {% if user.salary_day == day %}selected{% endif %}>{{ day }}-е число</option>
+                    {% endfor %}
+                </select>
+                <div style="font-size:11px;color:var(--muted);margin-top:5px;">
+                    Укажите последний день, когда обычно поступают деньги в семейный бюджет (зарплата, аванс, премия и т. п.). Если дата меняется, можно указать 31-е. Пустое значение отключает контроль поступлений для вас. В каждом периоде можно внести несколько доходов, затем подтвердить, что всё внесено, или отметить, что поступлений не будет.
                 </div>
             </div>
-            <form action="/logout" method="post" style="margin: 0;">
-                <button type="submit" class="danger-soft small" style="height: 36px;">Выйти</button>
-            </form>
-        </div>
 
-        <!-- Единый раздел «Архивы» -->
+
+
+            <div style="font-size: 12px; color: var(--muted); margin-top: 8px; margin-bottom: 4px;">Новый пароль (если хотите сменить):</div>
+            <input type="password" name="new_password" placeholder="От 8 симв., заглавная, строчная, цифра, спецсимвол">
+            <button type="submit">Сохранить профиль и тему</button>
+        <script>
+(function () {
+    const input = document.getElementById("weather-city-input");
+    const options = document.getElementById("weather-city-options");
+    const hint = document.getElementById("weather-city-hint");
+    if (!input || !options || !hint || input.dataset.autocompleteReady === "1") return;
+    input.dataset.autocompleteReady = "1";
+    let debounceId = null;
+    let activeController = null;
+    let activeIndex = -1;
+    function optionButtons() { return Array.from(options.querySelectorAll('[role="option"]')); }
+    function setActive(index) {
+        const buttons = optionButtons();
+        activeIndex = buttons.length ? (index + buttons.length) % buttons.length : -1;
+        buttons.forEach(function (button, i) {
+            button.setAttribute("aria-selected", i === activeIndex ? "true" : "false");
+            button.style.background = i === activeIndex ? "var(--surface-2, rgba(127,127,127,.12))" : "transparent";
+        });
+        if (activeIndex >= 0) input.setAttribute("aria-activedescendant", buttons[activeIndex].id);
+        else input.removeAttribute("aria-activedescendant");
+    }
+    function closeOptions() {
+        options.replaceChildren();
+        options.style.display = "none";
+        input.setAttribute("aria-expanded", "false");
+        input.removeAttribute("aria-activedescendant");
+        activeIndex = -1;
+    }
+    function chooseOption(button) {
+        if (!button) return;
+        input.value = button.dataset.value || button.textContent;
+        closeOptions();
+        hint.textContent = "Выбран населённый пункт: " + input.value + ". Сохраните настройки.";
+        input.focus();
+    }
+    input.addEventListener("input", function () {
+        const query = input.value.trim();
+        closeOptions();
+        if (debounceId) clearTimeout(debounceId);
+        if (activeController) activeController.abort();
+        if (query.length < 1) {
+            hint.textContent = "Введите название населённого пункта — покажем варианты с регионом и страной.";
+            return;
+        }
+        hint.textContent = "Ищем населённые пункты…";
+        debounceId = setTimeout(async function () {
+            const controller = new AbortController();
+            activeController = controller;
+            try {
+                const response = await fetch("/api/weather/suggest?q=" + encodeURIComponent(query), {
+                    credentials: "same-origin", signal: controller.signal
+                });
+                if (!response.ok) throw new Error("suggest");
+                const data = await response.json();
+                if (input.value.trim() !== query || controller.signal.aborted) return;
+                const suggestions = data.suggestions || [];
+                suggestions.forEach(function (item, index) {
+                    const option = document.createElement("button");
+                    option.type = "button";
+                    option.id = "weather-city-option-" + index;
+                    option.dataset.value = item.value;
+                    option.setAttribute("role", "option");
+                    option.setAttribute("aria-selected", "false");
+                    option.textContent = item.value;
+                    option.style.cssText = "display:block;width:100%;padding:11px 12px;text-align:left;border:0;border-bottom:1px solid var(--border);border-radius:0;background:transparent;color:var(--text);font:inherit;font-size:14px;cursor:pointer;";
+                    option.addEventListener("click", function () { chooseOption(option); });
+                    options.appendChild(option);
+                });
+                if (suggestions.length) {
+                    options.style.display = "block";
+                    input.setAttribute("aria-expanded", "true");
+                    hint.textContent = "Найдено вариантов: " + suggestions.length + ". Выберите нужный город, регион и страну.";
+                } else {
+                    hint.textContent = data.message || "Совпадений не найдено. Проверьте название или укажите его вручную.";
+                }
+            } catch (error) {
+                if (error.name !== "AbortError") hint.textContent = "Не удалось получить подсказки. Город можно указать вручную.";
+            }
+        }, 250);
+    });
+    input.addEventListener("keydown", function (event) {
+        const buttons = optionButtons();
+        if (event.key === "ArrowDown" && buttons.length) {
+            event.preventDefault(); setActive(activeIndex + 1);
+        } else if (event.key === "ArrowUp" && buttons.length) {
+            event.preventDefault(); setActive(activeIndex < 0 ? buttons.length - 1 : activeIndex - 1);
+        } else if (event.key === "Enter" && activeIndex >= 0 && buttons[activeIndex]) {
+            event.preventDefault(); chooseOption(buttons[activeIndex]);
+        } else if (event.key === "Escape") {
+            closeOptions();
+        }
+    });
+    document.addEventListener("click", function (event) {
+        if (!options.contains(event.target) && event.target !== input) closeOptions();
+    });
+})();
+</script><button type="submit">Сохранить настройки</button></form></div>
+        <div class="card" id="offline-security-settings">
+            <h3>PIN-код</h3>
+            <p id="offline-security-settings-status" role="status" aria-live="polite" style="font-size:13px;color:var(--muted);margin:0 0 10px;">Без PIN локальные данные будут открываться автоматически на этом устройстве. Любой, кто получит доступ к этому профилю браузера, сможет их просмотреть.</p>
+            <button type="button" class="secondary" id="offline-security-manage" onclick="manageOfflinePinSettings('manage')" style="width:100%;">Настроить защиту</button>
+            <div class="row" style="gap:8px;margin-top:8px;">
+                <button type="button" class="secondary small" id="offline-security-change-pin" onclick="manageOfflinePinSettings('change')" hidden>Изменить PIN</button>
+                <button type="button" class="danger-soft small" id="offline-security-toggle-pin" onclick="manageOfflinePinSettings('toggle')" hidden>Отключить PIN</button>
+            </div>
+        </div>
+        <div class="card fc-archive-card">
+        <h3>Архивы</h3>
         <details style="border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px;">
             <summary style="cursor: pointer; font-weight: 700; font-size: 14px; color: var(--primary);">
                 📂 Архивы (Бюджет, Покупки, Задачи, Здоровье) ▾
@@ -33,67 +163,38 @@
                 </button>
             </div>
         </details>
-    </div>
-
-    <!-- Личные данные, дата рождения/пол (для чекапов) и 8 тем -->
-    <div class="card">
-        <h3>🎨 Тема оформления и Личные данные</h3>
-        <form action="/profile/update" method="post">
-            <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">Имя в семейном приложении</label>
-            <input type="text" name="display_name" value="{{ user.display_name or '' }}" maxlength="60" placeholder="Ваше имя">
-            <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">Тема приложения и чата:</div>
-            <select name="theme">
-                <option value="light" {% if user.theme == 'light' %}selected{% endif %}>☀️ Классический светлый</option>
-                <option value="tg_dark" {% if user.theme == 'tg_dark' %}selected{% endif %}>🌙 Telegram Ночь (Тёмная)</option>
-                <option value="emerald" {% if user.theme == 'emerald' %}selected{% endif %}>🌲 Изумрудный лес</option>
-                <option value="royal" {% if user.theme == 'royal' %}selected{% endif %}>💎 Королевский синий</option>
-                <option value="sand" {% if user.theme == 'sand' %}selected{% endif %}>🏜 Тёплый песок</option>
-                <option value="lavender" {% if user.theme == 'lavender' %}selected{% endif %}>🪻 Лавандовый закат</option>
-                <option value="graphite" {% if user.theme == 'graphite' %}selected{% endif %}>🖤 Графит минимал (Тёмная)</option>
-                <option value="peach" {% if user.theme == 'peach' %}selected{% endif %}>🍑 Нежный персик</option>
-            </select>
-
-            <div style="display:grid;grid-template-columns:1fr;gap:6px;margin:10px 0;">
-                <label style="display:block;font-size:12px;color:var(--muted);">Дата рождения (для чекапов)
-                    <input type="date" name="birth_date" value="{{ user.birth_date or '' }}" style="display:block;width:100%;margin-top:4px;">
-                </label>
-                <label style="display:block;font-size:12px;color:var(--muted);">Пол
-                    <select name="gender" style="display:block;width:100%;margin-top:4px;">
-                        <option value="M" {% if user.gender == 'M' %}selected{% endif %}>Мужской</option>
-                        <option value="F" {% if user.gender == 'F' %}selected{% endif %}>Женский</option>
-                    </select>
-                </label>
-            </div>
-            <div style="margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:12px;">
-                <label style="display:block;font-size:12px;font-weight:600;">📅 Мой день зарплаты / регулярного взноса</label>
-                <select name="salary_day" style="margin-top:5px;">
-                    <option value="" {% if user.salary_day is none %}selected{% endif %}>Не указывать</option>
-                    {% for day in range(1, 32) %}
-                    <option value="{{ day }}" {% if user.salary_day == day %}selected{% endif %}>{{ day }}-е число</option>
-                    {% endfor %}
-                </select>
-                <div style="font-size:11px;color:var(--muted);margin-top:5px;">
-                    У каждого члена семьи своя дата. Семейный бюджет остаётся общим. Автозакрытие дождётся отмеченного зарплатного/авансового взноса от всех участников, у которых указана дата.
-                </div>
-            </div>
-            <label class="switch-row">
-                <span>⚡ Показывать быстрые статусы на экране «Сегодня»</span>
-                <input type="checkbox" name="show_statuses" {% if user.show_statuses != False %}checked{% endif %}>
-            </label>
-
-
-            <div style="font-size: 12px; color: var(--muted); margin-top: 8px; margin-bottom: 4px;">Новый пароль (если хотите сменить):</div>
-            <input type="password" name="new_password" placeholder="От 8 симв., заглавная, строчная, цифра, спецсимвол">
-            <button type="submit">Сохранить профиль и тему</button>
-        </form>
-    </div>
+        </div>
         <div class="card">
-        <h3>🔔 Уведомления и режим тишины</h3>
+        <h3>Уведомления</h3>
         <form action="/profile/notifications" method="post">
             <label class="switch-row">
                 <span>Включить Push-уведомления</span>
                 <input type="checkbox" name="push_enabled" {% if user.push_enabled != False %}checked{% endif %}>
             </label>
+            <button type="button" class="secondary" style="width:100%;margin-top:10px;" onclick="requestPushPermission()">
+                🔔 Настроить уведомления на этом устройстве
+            </button>
+            <button type="button" class="danger-soft" style="width:100%;margin-top:8px;" onclick="disablePushOnThisDevice()">
+                Отключить уведомления на этом устройстве
+            </button>
+            <div style="margin-top:12px;">
+                <div class="row" style="justify-content:space-between;align-items:center;">
+                    <strong style="font-size:13px;">Подключённые устройства</strong>
+                    <button type="button" class="secondary small" onclick="loadPushDevices()">Обновить</button>
+                </div>
+                <div id="push-devices-list" aria-live="polite" style="font-size:12px;color:var(--muted);margin-top:7px;">Нажмите «Обновить», чтобы увидеть устройства.</div>
+            </div>
+            <div style="font-size:12px;color:var(--muted);margin-top:6px;">
+                На iPhone сначала добавьте приложение на экран «Домой», затем откройте его с иконки и разрешите уведомления. После настройки напоминания смогут приходить и при закрытом приложении.
+            </div>
+            <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
+                <strong style="font-size:13px;">Какие уведомления получать</strong>
+                <label class="switch-row"><span>📋 Задачи и календарь</span><input type="checkbox" name="notify_tasks" {% if not notification_preferences or notification_preferences.tasks_enabled %}checked{% endif %}></label>
+                <label class="switch-row"><span>💊 Здоровье, лекарства и врачи</span><input type="checkbox" name="notify_health" {% if not notification_preferences or notification_preferences.health_enabled %}checked{% endif %}></label>
+                <label class="switch-row"><span>🎂 Дни рождения</span><input type="checkbox" name="notify_birthdays" {% if not notification_preferences or notification_preferences.birthdays_enabled %}checked{% endif %}></label>
+                <label class="switch-row"><span>💬 Сообщения чата</span><input type="checkbox" name="notify_chat" {% if not notification_preferences or notification_preferences.chat_enabled %}checked{% endif %}></label>
+                <div style="font-size:11px;color:var(--muted);margin-top:5px;">Настройки действуют только для вашего аккаунта, не меняя уведомления других членов семьи.</div>
+            </div>
             <div class="chips" style="margin-top: 6px;">
                 <button type="submit" name="mute_minutes" value="10" class="secondary small">Тишина 10 мин</button>
                 <button type="submit" name="mute_minutes" value="30" class="secondary small">30 мин</button>
@@ -140,58 +241,5 @@
         {% endfor %}
     </div>
 
-    <!-- Вступление в семью по коду -->
-    <div class="card">
-        <h3>🏠 Присоединиться к другой семье</h3>
-        <form action="/profile/join_family" method="post" class="row" style="margin-bottom: 0;">
-            <input type="text" name="invite_code" placeholder="Введите код семьи" style="margin: 0; text-transform: uppercase;" required>
-            <button type="submit" class="secondary small" style="height: 48px; white-space: nowrap;">Вступить</button>
-        </form>
-    </div>
 
-    <!-- Права доступа для расширенного состава семьи -->
-    <div class="card">
-        <h3>👨‍👩‍👧‍👦 Семья и Матрица прав доступа</h3>
-        <p style="font-size: 12px; color: var(--muted); margin-top: 0;">
-            Настройте роли и видимость разделов для каждого участника семьи (супругов, родителей, братьев, сестёр):
-        </p>
-
-        {% for m in members %}
-        {% if m.id == user.id or user.is_admin %}
-        <details {{ 'open' if m.id == user.id else '' }} style="border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px;">
-            <summary style="cursor: pointer; font-weight: 700; font-size: 15px;">
-                👤 {{ m.display_name }}
-                <span style="font-size: 11px; color: var(--primary); font-weight: 600;">
-                    ({{ 'Дом / Близкий круг' if m.role == 'close_circle' else 'Родственники' }})
-                </span>
-            </summary>
-            <form action="/settings/modules" method="post" style="margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px;">
-                <input type="hidden" name="target_user_id" value="{{ m.id }}">
-                {% if user.is_admin and m.id != user.id %}
-                <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">Уровень доступа (роль):</div>
-                <select name="role" style="height: 40px; font-size: 13px;">
-                    <option value="close_circle" {% if m.role == 'close_circle' %}selected{% endif %}>🏠 Дом / Близкий круг (полный доступ)</option>
-                    <option value="relative" {% if m.role == 'relative' %}selected{% endif %}>🤝 Родственники (чаты, ДР, общие задачи)</option>
-                </select>
-                {% else %}
-                <input type="hidden" name="role" value="{{ m.role }}">
-                {% endif %}
-
-                <label class="switch-row"><span>💰 Бюджет и накопления</span><input type="checkbox" name="show_budget" {% if m.show_budget %}checked{% endif %}></label>
-                <label class="switch-row"><span>🛒 Общие покупки</span><input type="checkbox" name="show_shopping" {% if m.show_shopping %}checked{% endif %}></label>
-                <label class="switch-row"><span>💊 Здоровье и Аптечка</span><input type="checkbox" name="show_health" {% if m.show_health %}checked{% endif %}></label>
-                <label class="switch-row"><span>🚗 Авто</span><input type="checkbox" name="show_auto" {% if m.show_auto %}checked{% endif %}></label>
-                <label class="switch-row"><span>🍳 Книга рецептов и Меню</span><input type="checkbox" name="show_recipes" {% if m.show_recipes %}checked{% endif %}></label>
-                <label class="switch-row"><span>🎂 Дни рождения</span><input type="checkbox" name="show_bdays" {% if m.show_bdays %}checked{% endif %}></label>
-                <label class="switch-row"><span>📅 Дела и календарь</span><input type="checkbox" name="show_tasks" {% if m.show_tasks %}checked{% endif %}></label>
-                <label class="switch-row"><span>📦 Система хранения вещей</span><input type="checkbox" name="show_storage" {% if m.show_storage %}checked{% endif %}></label>
-                <label class="switch-row"><span>🇬🇧 Английский язык</span><input type="checkbox" name="show_english" {% if m.show_english %}checked{% endif %}></label>
-                <label class="switch-row"><span>💬 Семейный чат</span><input type="checkbox" name="show_chat" {% if m.show_chat %}checked{% endif %}></label>
-                <button type="submit" class="small" style="margin-top: 8px; width: 100%;">Сохранить права для {{ m.display_name }}</button>
-            </form>
-        </details>
-        {% endif %}
-        {% endfor %}
-    </div>
 </div>
-

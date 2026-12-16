@@ -278,7 +278,7 @@
         <div class="row">
             <div>
                 <div style="font-size: 12px; opacity: 0.85;">Текущий этап</div>
-                <div style="font-size: 24px; font-weight: 800;">Уровень {{ eng_lvl.unlocked_level }} • Блок {{ eng_lvl.unlocked_block }}</div>
+                <div style="font-size: 24px; font-weight: 800;">Уровень {{ eng_lvl.unlocked_level if eng_lvl else 'A0' }} • Блок {{ eng_lvl.unlocked_block if eng_lvl else 1 }}</div>
             </div>
             <div style="text-align: right;">
                 <div style="font-size: 12px; opacity: 0.85;">Выучено слов</div>
@@ -317,7 +317,7 @@
 
         <!-- Выбор уровня для карточек и игры Пары -->
         <select id="study-level-select" onchange="restartCurrentStudy()" style="height: 40px; font-size: 13px; margin-bottom: 10px;">
-            <option value="CURRENT">Текущий этап ({{ eng_lvl.unlocked_level }}, Блок {{ eng_lvl.unlocked_block }})</option>
+            <option value="CURRENT">Текущий этап ({{ eng_lvl.unlocked_level if eng_lvl else 'A0' }}, Блок {{ eng_lvl.unlocked_block if eng_lvl else 1 }})</option>
             <option value="ALL">Все уровни (A0 – C2)</option>
             <option value="A0">Уровень A0 (Алфавит и старт)</option>
             <option value="A1">Уровень A1 (Начальный)</option>

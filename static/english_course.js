@@ -14,6 +14,8 @@
   try { state=JSON.parse(localStorage.getItem(key)||'{}')||{}; } catch(e) { state={}; }
   let active=0, quiz=[], qIndex=0, score=0, wrong=[];
   const el=id=>document.getElementById(id);
+  // Do not initialize vocabulary controls when the course panel is not rendered.
+  if (!el('vocab-session')) return;
   function save(){try{localStorage.setItem(key,JSON.stringify(state));}catch(e){}}
   function speak(value){
     if(!('speechSynthesis' in window)){alert('На устройстве нет встроенного синтеза речи. Используй русскую подсказку.');return;}
@@ -395,6 +397,8 @@
   let current=null, selectedCategory='Все темы',reviewMode='due';
   const deferred=new Set();
   const el=id=>document.getElementById(id);
+  // The vocabulary widget is optional on pages and in reduced interface modes.
+  if (!el('vocab-session') || !el('vocab-due-count') || !el('vocab-learned-count')) return;
   const today=()=>new Date().toISOString().slice(0,10);
   const addDays=(n)=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+n);return d.toISOString().slice(0,10);};
   function save(){try{localStorage.setItem(key,JSON.stringify(progress));}catch(e){}}

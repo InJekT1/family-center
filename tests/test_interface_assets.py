@@ -1,0 +1,1308 @@
+import os
+import unittest
+from pathlib import Path
+from datetime import datetime
+from types import SimpleNamespace
+
+os.environ.setdefault("SESSION_SECRET", "interface-test-session-secret")
+os.environ.setdefault("VOICE_UPLOAD_DIR", "/tmp/family-center-interface-test-voice")
+
+from starlette.testclient import TestClient
+
+from app.main import app, _aggregate_recipe_ingredients, _estimate_recipe_ingredient_costs
+
+
+class InterfaceAssetTests(unittest.TestCase):
+    def test_offline_page_uses_the_precached_offline_bundle(self):
+        root = Path(__file__).resolve().parents[1]
+        offline_bundle = (root / "static" / "offline-tasks.js").read_text(encoding="utf-8")
+        self.assertIn("const isOfflinePage = !!document.getElementById('offline-task-list');", offline_bundle)
+        self.assertIn("if (!isOfflinePage && (!document.body?.dataset.userId || !document.body?.dataset.familyId)) return;", offline_bundle)
+        self.assertIn("document.hidden", offline_bundle)
+        self.assertIn("Вернитесь в приложение, чтобы открыть защищённые офлайн-данные.", offline_bundle)
+        offline_html = (root / "static" / "offline.html").read_text(encoding="utf-8")
+        self.assertIn("secure-offline-store.js?v=7", offline_html)
+        self.assertIn("secure-offline-session.js?v=13", offline_html)
+        self.assertIn("secure-offline-bridge.js?v=1", offline_html)
+        self.assertIn('id="offline-private-content" hidden', offline_html)
+        self.assertIn('id="offline-change-pin" hidden', offline_html)
+        session_script = (root / "static" / "secure-offline-session.js").read_text(encoding="utf-8")
+        self.assertIn("async function changePin()", session_script)
+        self.assertIn("createProfileWithoutPin", session_script)
+        self.assertIn("Продолжить без PIN", session_script)
+        self.assertIn("PIN должен содержать от 4 до 12 цифр.", session_script)
+        self.assertIn("border-radius:50%", session_script)
+        self.assertIn("const dotCount = Math.max(4, Math.min(12, input.value.length || 6))", session_script)
+        self.assertIn("document.hidden) return;", session_script)
+        self.assertNotIn("if (document.hidden) lock('hidden')", session_script)
+        self.assertIn('id="offline-security-settings"', (root / "templates" / "tab_settings.html").read_text(encoding="utf-8"))
+        self.assertIn("await store.changePin(oldPin, newPin)", session_script)
+        self.assertIn("changePinButton.hidden = true", session_script)
+        self.assertIn("IDLE_TIMEOUT_MS = 60 * 60 * 1000", session_script)
+        self.assertIn("let unlockAttempt = null", session_script)
+        self.assertIn("let unlockPromptDismissed = false", session_script)
+        self.assertIn("if (unlockPromptDismissed)", session_script)
+        self.assertIn("let initializeAttempt = null", session_script)
+        self.assertIn("initializeAttempt && sameIdentity(initializeAttempt.identity, normalized)", session_script)
+        self.assertIn("unlockAttempt.generation === sessionGeneration", session_script)
+        self.assertIn("assertCurrentSession(store, identity, generation)", session_script)
+        self.assertIn("activePinDialog.cancel.click()", session_script)
+        service_worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
+        script_url = "/static/offline-tasks.js?v=41"
+        self.assertIn(f'src="{script_url}"', offline_html)
+        self.assertIn(f"'{script_url}'", service_worker)
+        self.assertIn("family-center-shell-v76", service_worker)
+        # Shared cookies can change in another tab while this page remains bound
+        # to its original rendered identity. Never persist a mismatched snapshot.
+        self.assertIn("const expectedIdentity = identity ? { ...identity } : null;", offline_bundle)
+        self.assertIn("Number(snapshot.user_id) !== Number(expectedIdentity.user_id)", offline_bundle)
+        self.assertIn("данные другого аккаунта не были показаны", offline_bundle)
+        page_template = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('src="/static/offline-tasks.js?v=41"', page_template)
+        push_script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        self.assertIn('navigator.serviceWorker.register("/sw.js?v=22")', push_script)
+    @classmethod
+    def setUpClass(cls):
+        cls.client = TestClient(app)
+
+    def test_recipe_cost_estimate_uses_last_purchase_price_and_package_quantity(self):
+        history = [
+            SimpleNamespace(id=1, name="Молоко", weight="1 л", last_price=120, actual_price=120, bought_at=datetime(2026, 1, 1)),
+            SimpleNamespace(id=2, name="Мука", weight="1 кг", last_price=80, actual_price=80, bought_at=datetime(2026, 1, 2)),
+            SimpleNamespace(id=3, name="Яйца", weight="10 шт.", last_price=100, actual_price=100, bought_at=datetime(2026, 1, 3)),
+            # A limit price alone must never be treated as a purchase price.
+            SimpleNamespace(id=4, name="Говядина", weight="1 кг", last_price=0, actual_price=0, max_price=500, bought_at=datetime(2026, 1, 4)),
+        ]
+        estimate = _estimate_recipe_ingredient_costs(
+            ["500 мл Молоко", "250 г Мука", "3 шт. Яйца", "200 г Говядина"],
+            history,
+        )
+        self.assertEqual(estimate["total"], 110.0)
+        self.assertEqual(estimate["priced_count"], 3)
+        self.assertEqual(estimate["unpriced_count"], 1)
+        self.assertEqual(
+            [item["estimated_cost"] for item in estimate["items"]],
+            [60.0, 20.0, 30.0, None],
+        )
+
+    def test_recipe_cost_estimate_uses_saved_price_basis_after_cart_quantity_grows(self):
+        history = [
+            SimpleNamespace(
+                id=1, name="Молоко", weight="300 г", price_weight="100 г",
+                last_price=20, actual_price=20, bought_at=datetime(2026, 1, 1),
+            ),
+        ]
+        estimate = _estimate_recipe_ingredient_costs(["50 г Молоко"], history)
+        self.assertEqual(estimate["total"], 10.0)
+        self.assertEqual(estimate["items"][0]["package_weight"], "100 г")
+
+    def test_recipe_cost_estimate_does_not_mix_incompatible_dimensions(self):
+        history = [
+            SimpleNamespace(id=1, name="Молоко", weight="1 л", last_price=120, actual_price=120, bought_at=datetime(2026, 1, 1)),
+        ]
+        estimate = _estimate_recipe_ingredient_costs(["200 г Молоко"], history)
+        self.assertEqual(estimate["total"], 0)
+        self.assertEqual(estimate["priced_count"], 0)
+        self.assertFalse(estimate["items"][0]["priced"])
+
+    def test_recipe_ingredient_quantities_are_added_for_compatible_units(self):
+        ingredients = _aggregate_recipe_ingredients([
+            "500 мл молока, 200 г муки",
+            "0,5 л молока; 300 гр муки",
+            "1 кг картофеля",
+            "250 мл молока",
+        ])
+        self.assertEqual(ingredients, [
+            "1,25 л молока",
+            "500 г муки",
+            "1 кг картофеля",
+        ])
+
+    def test_recipe_ingredient_identity_ignores_recognized_quantities(self):
+        from app.main import _recipe_ingredient_identity
+
+        self.assertEqual(_recipe_ingredient_identity("1 л Молоко"), "молоко")
+        self.assertEqual(_recipe_ingredient_identity("Молоко — 500 мл"), "молоко")
+        self.assertEqual(_recipe_ingredient_identity("  Яйца  "), "яйца")
+
+    def test_recipe_ingredient_parser_supports_suffix_quantities_and_keeps_unknown_text_safe(self):
+        ingredients = _aggregate_recipe_ingredients([
+            "Молоко — 500 мл",
+            "МОЛОКО 0,5 л",
+            "2 яйца",
+            "соль по вкусу",
+            "Соль   по вкусу",
+        ])
+        self.assertEqual(ingredients, [
+            "1 л Молоко",
+            "2 яйца",
+            "соль по вкусу",
+        ])
+
+    def test_recipe_ingredient_quantities_do_not_mix_incompatible_units_or_products(self):
+        ingredients = _aggregate_recipe_ingredients([
+            "500 г сахара",
+            "500 мл сахара",
+            "2 шт. лимон",
+            "2 шт. лимон",
+            "1 л молока",
+        ])
+        self.assertEqual(ingredients, [
+            "500 г сахара",
+            "500 мл сахара",
+            "4 шт. лимон",
+            "1 л молока",
+        ])
+
+    def test_new_interface_assets_are_served(self):
+        css = self.client.get("/static/family-center-ui.css")
+        js = self.client.get("/static/family-center-ui.js")
+        self.assertEqual(css.status_code, 200)
+        self.assertEqual(js.status_code, 200)
+        self.assertIn("min-width: 900px", css.text)
+        self.assertIn("window.showTab = activateTab", js.text)
+        self.assertIn("addSectionHeadings", js.text)
+        self.assertIn("sectionMeta", js.text)
+        self.assertIn("aria-current", js.text)
+
+    def test_recipe_library_supports_name_ingredient_and_category_filters(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        script = (root / "templates" / "index.html").read_text(encoding="utf-8") + "\n" + (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+        self.assertIn('id="recipe-search-inp"', template)
+        self.assertIn('data-ringredients="{{ r.ingredients | lower }}"', template)
+        self.assertIn('data-category="{{ cat | lower }}"', template)
+        self.assertIn('id="recipe-category-filter"', template)
+        self.assertIn('id="recipe-filter-empty"', template)
+        self.assertIn("function filterRecipes()", script)
+        self.assertIn("row.dataset.ringredients", script)
+        self.assertIn("box.dataset.category === category", script)
+
+    def test_reverse_proxy_origin_scheme_preserves_csrf_host_validation(self):
+        from app.main import _external_origin_scheme, _is_same_origin_websocket
+
+        self.assertEqual(_external_origin_scheme("http", "https"), "https")
+        self.assertEqual(_external_origin_scheme("ws", "https, http"), "https")
+        self.assertEqual(_external_origin_scheme("https", None), "https")
+        self.assertEqual(_external_origin_scheme("http", None), "http")
+        self.assertEqual(_external_origin_scheme("other", None), "")
+        self.assertTrue(_is_same_origin_websocket("https://family.example", "family.example"))
+        self.assertFalse(_is_same_origin_websocket("https://attacker.example", "family.example"))
+
+    def test_weekly_meal_cell_picker_has_searchable_recipe_list(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        modal = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        self.assertIn('id="mc-recipe-search"', modal)
+        self.assertIn('id="mc-recipe-list"', modal)
+        self.assertIn('data-recipe-option', modal)
+        self.assertIn("function filterMealRecipes()", script)
+        self.assertIn("function selectMealRecipe(", script)
+        self.assertIn("window.openMealCellModal = openMealCellModal", script)
+        self.assertIn("openMealCellModal(", template)
+
+    def test_secondary_script_reuses_canonical_meal_editor_helpers(self):
+        root = Path(__file__).resolve().parents[1]
+        core = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        secondary = (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+        self.assertIn("function openMealCellModal(", core)
+        self.assertIn("['md-source-day', 'md-source-meal']", core)
+        self.assertIn("function filterMealRecipes()", core)
+        self.assertIn("function selectMealRecipe(", core)
+        self.assertNotIn("function openMealCellModal(", secondary)
+        self.assertNotIn("function filterMealRecipes()", secondary)
+        self.assertNotIn("function selectMealRecipe(", secondary)
+        self.assertIn("window.filterMealRecipes = filterMealRecipes", secondary)
+        self.assertIn("window.selectMealRecipe = selectMealRecipe", secondary)
+        self.assertIn("window.openMealCellModal = openMealCellModal", secondary)
+
+    def test_weekly_meal_recipe_picker_selects_and_filters_recipe_buttons(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        modal = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        self.assertIn("function selectMealRecipe(recipeId, title)", script)
+        self.assertIn("function filterMealRecipes()", script)
+        self.assertIn("data-recipe-option", modal)
+        self.assertIn("data-recipe-search=", modal)
+        self.assertIn("id=\"mc-recipe-search\"", modal)
+        self.assertIn("id=\"mc-recipe-empty\"", modal)
+        self.assertIn("recipeSelect.value = String(recipeId)", script)
+        self.assertIn("option.hidden = !matches", script)
+
+    def test_weekly_meal_slots_open_the_recipe_picker(self):
+        root = Path(__file__).resolve().parents[1]
+        shopping_html = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        modal = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        self.assertIn("onclick='openMealCellModal(", shopping_html)
+        self.assertIn('cell_text | default("", true) | tojson', shopping_html)
+        self.assertIn("function openMealCellModal(dayIdx, mealType, title, currentVal)", script)
+        self.assertIn("openSheet('sheet-meal-cell')", script)
+        self.assertIn('id="mc-rec-select"', modal)
+        self.assertIn('id="mc-day"', modal)
+        self.assertIn('id="mc-meal"', modal)
+
+    def test_meal_calendar_has_weekday_grid_and_date_prefill_handler(self):
+        shopping_html = (Path("templates") / "tab_shopping.html").read_text(encoding="utf-8")
+        index_html = (Path("templates") / "index.html").read_text(encoding="utf-8") + "\n" + (Path("templates") / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (Path("templates") / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+        self.assertIn("Календарь меню", shopping_html)
+        self.assertIn("meal_calendar_weeks", shopping_html)
+        self.assertIn("aria-label=", shopping_html)
+        self.assertIn("function openDatedMealModal(selectedDate = '')", index_html)
+        self.assertIn("value = selectedDate || ''", index_html)
+
+    def test_mealplan_dashboard_shows_complete_menu_and_shopping_summary(self):
+        from pathlib import Path
+
+        template = (Path(__file__).resolve().parents[1] / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        self.assertIn("Сводка меню и покупок", template)
+        self.assertIn("{{ weekly_meals_filled }}", template)
+        self.assertIn("{{ dated_meal_plans | length }}", template)
+        self.assertIn("{{ weekly_ingredients | length }}", template)
+        self.assertIn("{{ weekly_ingredients_already_count }}", template)
+        self.assertIn("{{ weekly_ingredients_to_buy_count }}", template)
+        self.assertIn("openSheet('sheet-mealplan-cart')", template)
+
+    def test_dated_mealplan_edit_controls_are_wired(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        modal = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        script = (root / "templates" / "index.html").read_text(encoding="utf-8") + "\n" + (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+        self.assertIn("editDatedMeal(", template)
+        self.assertIn('id="dm-plan-id"', modal)
+        self.assertIn('id="dm-plan-date"', modal)
+        self.assertIn('id="dm-meal-type"', modal)
+        self.assertIn("function editDatedMeal(", script)
+        self.assertIn("dm-plan-id').value = String(id)", script)
+
+    def test_weekly_mealplan_move_controls_are_wired_to_source_and_target(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        modal = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        script = (root / "templates" / "index.html").read_text(encoding="utf-8") + "\n" + (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+        self.assertIn('action="/mealplan/move"', modal)
+        self.assertIn('id="mm-source-day"', modal)
+        self.assertIn('name="target_day"', modal)
+        self.assertIn('name="target_meal"', modal)
+        self.assertIn("['mm-source-day', 'mm-source-meal']", script)
+        self.assertIn("['md-source-day', 'md-source-meal']", script)
+        self.assertIn("targetDayInput.value = String((Number(dayIdx) + 1) % 7)", script)
+        self.assertIn("targetMealInput.value = mealType", script)
+
+    def test_mealplan_cart_has_live_selection_summary_and_missing_only_controls(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        modal = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        script = (root / "templates" / "index.html").read_text(encoding="utf-8") + "\n" + (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+        self.assertIn('id="mealplan-cart-form"', modal)
+        self.assertIn('id="mealplan-cart-summary"', modal)
+        self.assertIn('data-mealplan-ingredient', modal)
+        self.assertIn('disabled{% else %}checked', modal)
+        self.assertIn("function updateMealplanCartSummary()", script)
+        self.assertIn("function selectMealplanCartMissing()", script)
+        self.assertIn("function clearMealplanCartSelection()", script)
+        self.assertIn("updateMealplanCartSummary();", script)
+
+    def test_car_fund_deposit_form_has_duplicate_submission_key(self):
+        modal = (Path(__file__).resolve().parents[1] / "templates" / "modals.html").read_text(encoding="utf-8")
+        deposit_form = modal.split('id="sheet-car-deposit"', 1)[1].split("</form>", 1)[0]
+        self.assertIn('name="operation_key"', deposit_form)
+        self.assertIn('{{ budget_operation_token }}-car-deposit', deposit_form)
+        self.assertIn('name="action_type" value="deposit"', deposit_form)
+
+    def test_push_notifications_have_an_explicit_device_setup_action(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        settings = (root / "templates" / "tab_settings.html").read_text(encoding="utf-8")
+        core = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        health_script = (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+        self.assertIn("requestPushPermission()", settings)
+        self.assertIn("Настроить уведомления на этом устройстве", settings)
+        self.assertIn("navigator.serviceWorker.register('/sw.js?v=22')", health_script)
+        self.assertIn("reg.pushManager.getSubscription()", core)
+        self.assertIn("/api/push/subscribe", core)
+        self.assertNotIn("setInterval(() => {", core)
+
+    def test_service_worker_precaches_safe_shell_assets_and_keeps_private_data_out_of_cache(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
+        self.assertIn("cache.add(url)", worker)
+        self.assertIn("request.mode === 'navigate'", worker)
+        self.assertIn("url.pathname.startsWith('/api/')", worker)
+        self.assertIn("Private pages and API responses", worker)
+        self.assertIn("self.addEventListener('push'", worker)
+        self.assertIn("self.registration.showNotification", worker)
+    def test_offline_task_client_and_fallback_are_included_in_safe_shell(self):
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
+        client = (root / "static" / "offline-tasks.js").read_text(encoding="utf-8")
+        offline = (root / "static" / "offline.html").read_text(encoding="utf-8")
+        self.assertIn("/static/offline-tasks.js?v=41", index)
+        self.assertIn("/static/offline.html", worker)
+        self.assertIn("cache.match('/static/offline.html')", worker)
+        self.assertIn("if (url.pathname === '/static/offline.html')", worker)
+        self.assertIn("const response = await fetch(request);", worker)
+        self.assertIn("/api/offline/tasks", client)
+        self.assertIn("/api/offline/budget", client)
+        self.assertIn("/api/offline/budget/transaction", client)
+        self.assertIn("enqueueBudgetTransaction", client)
+        self.assertIn("renderBudgetSnapshot", client)
+        self.assertIn("operation.kind === 'budget_transaction'", client)
+        self.assertIn("data-family-id", (root / "templates" / "index.html").read_text(encoding="utf-8"))
+        self.assertIn("offline-budget-cache-view", (root / "templates" / "tab_budget.html").read_text(encoding="utf-8"))
+        self.assertIn("offline-budget-form", offline)
+        self.assertIn("fc_offline_identity", client)
+        self.assertIn("calendar_reminders", client)
+        self.assertIn("Keep every asynchronous read/write scoped to the identity that initiated this refresh", client)
+        self.assertIn("item.status !== 'blocked'", client)
+        self.assertIn("task.is_done = !!operation.is_done", client)
+        self.assertIn("task.completed_at = operation.is_done ? operation.created_at : null", client)
+        self.assertIn("status === 'blocked'", client)
+        self.assertIn("async function isIdentityMismatch(response)", client)
+        self.assertIn("async function withSyncLock(work)", client)
+        self.assertIn("function scheduleSyncRetry(reason = '')", client)
+        self.assertIn("scheduleSyncRetry(error.message ||", client)
+        self.assertIn("retryNotBefore", client)
+        self.assertIn("Math.min(300000, 5000 * (2 ** Math.min(retryAttempt, 6)))", client)
+        self.assertIn("navigator.locks.request(SYNC_LOCK_NAME, { ifAvailable: true }", client)
+        self.assertIn("family-center-offline-sync-lock-v1", client)
+        self.assertIn("async function acquireSyncLease(owner)", client)
+        self.assertIn("async function renewSyncLease(owner)", client)
+        self.assertIn("String(left.created_at || '').localeCompare(String(right.created_at || ''))", client)
+        self.assertIn("payload?.error === 'identity_mismatch'", client)
+        self.assertIn("Аккаунт изменился во время синхронизации", client)
+        self.assertIn("offline-conflict-panel", client)
+        self.assertIn("Повторить моё изменение", client)
+        self.assertIn("Принять серверное состояние и удалить локальное изменение", client)
+        self.assertIn("current_updated_at: failure.current_updated_at || null", client)
+        self.assertIn("current_period_label: failure.current_period_label || null", client)
+        self.assertIn("list_title", client)
+        self.assertIn("Напоминания", client)
+        self.assertIn("/api/offline/task-state", client)
+        self.assertIn("indexedDB.open", client)
+        self.assertIn("store.getAll()", client)
+        self.assertNotIn("all.sort((a, b)", client)
+        self.assertIn("Never guess which account owns local data", client)
+        self.assertIn("budget.budget_mode === 'personal'", client)
+        self.assertIn("budget_mode", (root / "app" / "main.py").read_text(encoding="utf-8"))
+        self.assertIn("action_id", client)
+        self.assertIn("form[action=\"/logout\"]", client)
+        self.assertNotIn("staleActions", client)
+        self.assertIn("Number(item.user_id) === nextIdentity.user_id", client)
+        self.assertIn("Number(item.family_id) === nextIdentity.family_id", client)
+        self.assertIn("allOperations.filter(item => item.user_id === identity.user_id && item.family_id === identity.family_id)", client)
+        sync_start = client.index("async function syncQueue()")
+        sync_end = client.index("function updateTaskRow", sync_start)
+        sync_handler = client[sync_start:sync_end]
+        self.assertLess(
+            sync_handler.index("await refreshSnapshot();"),
+            sync_handler.index("const operations = (await pendingOperations()).sort("),
+            "The active server account must be revalidated before queued changes are sent",
+        )
+        self.assertIn("allPending.filter(item => item.user_id === identity.user_id && item.family_id === identity.family_id)", client)
+        self.assertIn("store.delete(operation.action_id)", client)
+        self.assertIn("await repository.deleteProfile()", client)
+        self.assertIn("await secureStore()", client)
+        self.assertIn("family-center-shell-v76", worker)
+        self.assertIn("family-center-ui.js?v=9", worker)
+        self.assertIn("/static/offline-tasks.js?v=41", worker)
+        self.assertIn("if (!navigator.onLine)", client)
+        self.assertIn("window.confirm(", client)
+        self.assertIn("pendingOperations()", client)
+        self.assertIn("HTMLFormElement.prototype.submit.call(form)", client)
+        self.assertNotIn("staleKeys", client)
+        self.assertIn("offline-task-list", offline)
+
+    def test_account_sync_scripts_wait_until_a_family_session_exists(self):
+        root = Path(__file__).resolve().parents[1]
+        english_sync = (root / "static" / "english_sync.js").read_text(encoding="utf-8")
+        offline_tasks = (root / "static" / "offline-tasks.js").read_text(encoding="utf-8")
+        self.assertIn("if (!document.body?.dataset.userId || !document.body?.dataset.familyId) return;", english_sync)
+        self.assertIn("const isOfflinePage = !!document.getElementById('offline-task-list');", offline_tasks)
+        self.assertIn("if (!isOfflinePage && (!document.body?.dataset.userId || !document.body?.dataset.familyId)) return;", offline_tasks)
+
+    def test_browser_e2e_captures_script_error_source_locations(self):
+        root = Path(__file__).resolve().parents[1]
+        browser_test = (root / "scripts" / "browser_e2e.py").read_text(encoding="utf-8")
+        self.assertIn("window.__browserWindowErrors", browser_test)
+        self.assertIn("event.filename", browser_test)
+        self.assertIn("event.lineno", browser_test)
+        self.assertIn("window error:", browser_test)
+
+    def test_application_shell_loads_new_interface_assets(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("/static/family-center-ui.css", response.text)
+        self.assertIn("/static/family-center-ui.js?v=9", response.text)
+        self.assertIn("/static/family-center-ui.css?v=19", response.text)
+        from pathlib import Path
+        index_html = (Path(__file__).resolve().parents[1] / "templates" / "index.html").read_text(encoding="utf-8")
+        container_end = index_html.index('    </div>\n\n    {% if user %}\n    <!-- Навигация вынесена из .container')
+        nav_start = index_html.index('<!-- Навигация вынесена из .container')
+        self.assertGreater(nav_start, container_end)
+        self.assertIn('aria-label="Основная навигация"', index_html)
+        self.assertIn("defer", response.text)
+
+
+    def test_profile_is_available_from_more_menu_not_top_bar(self):
+        from pathlib import Path
+
+        template = (Path(__file__).resolve().parents[1] / "templates" / "index.html").read_text(encoding="utf-8")
+        topbar = template.split("</header>", 1)[0]
+        self.assertNotIn("profile-shortcut", topbar)
+        self.assertIn("Профиль", template)
+        self.assertIn("showTab('settings', null)", template)
+        self.assertNotIn('<header class="ios-topbar">', template)
+
+
+    def test_budget_transaction_sheet_stays_clear_of_mobile_bottom_navigation(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        modals = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        self.assertIn('id="sheet-tx"', modals)
+        self.assertIn('class="sheet budget-transaction-sheet"', modals)
+        self.assertIn("#sheet-tx .budget-transaction-sheet", css)
+        self.assertIn("100dvh - 150px", css)
+        self.assertIn("margin-bottom: calc(70px + env(safe-area-inset-bottom, 0px))", css)
+        self.assertIn("overscroll-behavior: contain", css)
+
+
+    def test_dashboard_weather_and_city_setting_are_present(self):
+        root = Path(__file__).resolve().parents[1]
+        today = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
+        settings = (root / "templates" / "tab_settings.html").read_text(encoding="utf-8")
+        modals = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        self.assertIn("Источник прогноза", today)
+        self.assertIn('id="today-weather"', today)
+        self.assertIn('fetch("/api/weather?timezone="', today)
+        self.assertIn("Укажите город в настройках", today)
+        self.assertIn('name="weather_city"', settings)
+        self.assertIn("weather-city-options", settings)
+        self.assertIn('role="listbox"', settings)
+        self.assertIn('role="combobox"', settings)
+        self.assertIn('option.setAttribute("role", "option")', settings)
+        self.assertIn("top:68px", settings)
+        self.assertNotIn("<datalist", settings)
+        self.assertIn("query.length < 1", settings)
+        self.assertIn('event.key === "ArrowDown"', settings)
+        self.assertIn('event.key === "ArrowUp"', settings)
+        self.assertIn('event.key === "Enter"', settings)
+        self.assertIn('aria-activedescendant', settings)
+        self.assertIn('aria-selected', settings)
+        self.assertIn("/api/weather/suggest?q=", settings)
+        self.assertNotIn('name="show_statuses"', settings)
+        self.assertIn("MET Norway", today)
+        self.assertIn("OpenStreetMap contributors", settings)
+        self.assertIn("creativecommons.org/licenses/by/4.0/", today)
+        self.assertNotIn("Быстрые статусы семьи", today)
+
+    def test_today_dashboard_uses_minimal_layout_and_clear_empty_states(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
+        self.assertIn('class="today-attribution"', template)
+        self.assertIn("Привет, {{ user.display_name }}!", template)
+        self.assertIn("today-weather", template)
+        self.assertNotIn("Быстрые статусы семьи", template)
+        self.assertIn("На сегодня пока нет запланированных задач.", template)
+        self.assertIn("Все задачи на сегодня выполнены.", template)
+        self.assertIn("displayed_today_tasks = (active_today_tasks + completed_today_tasks)[:5]", template)
+        self.assertIn("for t in displayed_today_tasks", template)
+        self.assertIn("today_tasks | length > (displayed_today_tasks | length)", template)
+        self.assertIn("today_tasks | length - (displayed_today_tasks | length)", template)
+        self.assertNotIn("displayed_today_tasks_count", template)
+        self.assertIn("@media (max-width:380px)", template)
+        css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        self.assertIn("@media (max-width: 420px)", css)
+        self.assertIn("#today .today-stat-grid", css)
+        self.assertIn("grid-template-columns: minmax(0, 1fr)", css)
+        self.assertIn("overflow-wrap:anywhere", template)
+        self.assertNotIn("linear-gradient(135deg", template)
+        self.assertIn("role=\"progressbar\"", template)
+
+    def test_dashboard_task_count_includes_only_tasks_completed_today(self):
+        source = (Path(__file__).resolve().parents[1] / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn("task.completed_at.date() == today", source)
+        self.assertIn("item.completed_at.date() == today", source)
+
+    def test_today_dashboard_uses_checklist_and_stays_on_home_for_actions(self):
+        template = (Path(__file__).resolve().parents[1] / "templates" / "tab_today.html").read_text(encoding="utf-8")
+        self.assertIn('name="return_tab" value="today"', template)
+        self.assertIn('class="secondary today-check"', template)
+        self.assertIn('{% if t.is_done %}✓{% else %}□{% endif %}', template)
+        self.assertIn('text-decoration:line-through', template)
+        self.assertIn('Вернуть в работу', template)
+        self.assertIn('class="success small" style="height:32px;">Дал(а)</button>', template)
+
+
+    def test_today_dashboard_shows_daily_task_progress(self):
+        from pathlib import Path
+
+        template = (Path(__file__).resolve().parents[1] / "templates" / "tab_today.html").read_text(encoding="utf-8")
+        self.assertIn("completed_today_tasks", template)
+        self.assertIn('role="progressbar"', template)
+        self.assertIn('aria-valuenow="{{ completed_today_tasks | length }}"', template)
+        self.assertIn("today-progress-track", template)
+        self.assertIn("Выполнено", template)
+
+
+    def test_module_templates_and_responsive_styles_are_present(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        expected_sections = {
+            "tab_budget.html": 'id="budget"',
+            "tab_shopping.html": 'id="shopping"',
+            "tab_tasks.html": 'id="tasks"',
+            "tab_chat.html": 'id="chat"',
+            "tab_auto.html": 'id="auto"',
+            "tab_english.html": 'id="english"',
+            "tab_health.html": 'id="health"',
+            "tab_storage.html": 'id="storage"',
+            "tab_profile.html": 'id="profile"',
+            "tab_settings.html": 'id="settings"',
+        }
+        for filename, marker in expected_sections.items():
+            with self.subTest(template=filename):
+                content = (root / "templates" / filename).read_text(encoding="utf-8")
+                self.assertIn(marker, content)
+
+        css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        self.assertIn("#health .card form.row", css)
+        self.assertIn("#storage .storage-row", css)
+        self.assertIn("#english .card", css)
+        self.assertIn("#chat .tg-container", css)
+        self.assertIn("@media (max-width: 560px)", css)
+        storage = (root / "templates" / "tab_storage.html").read_text(encoding="utf-8")
+        self.assertIn("(st.category or '')", storage)
+        self.assertIn("(st.location or '')", storage)
+        self.assertIn("st.category or 'Прочее'", storage)
+        self.assertIn("st.location or 'Место не указано'", storage)
+
+
+    def test_navigation_registry_and_history_sync(self):
+        from pathlib import Path
+        import re
+
+        root = Path(__file__).resolve().parents[1]
+        js = (root / "static" / "family-center-ui.js").read_text(encoding="utf-8")
+        expected_tabs = {
+            "today", "shopping", "budget", "tasks", "chat",
+            "auto", "english", "health", "storage", "profile", "settings",
+        }
+        match = re.search(r"knownTabs\s*=\s*new Set\(\[(.*?)\]\)", js, re.S)
+        self.assertIsNotNone(match, "Navigation registry must exist")
+        registered = set(re.findall("[\\x27\\x22]([a-z_]+)[\\x27\\x22]", match.group(1)))
+        self.assertEqual(registered, expected_tabs)
+        self.assertIn("window.addEventListener('popstate', syncTabFromLocation)", js)
+        self.assertIn("window.addEventListener('pageshow', syncTabFromLocation)", js)
+        self.assertIn("history.pushState", js)
+
+
+    def test_modal_keyboard_and_accessibility_support(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        js = (root / "static" / "family-center-ui.js").read_text(encoding="utf-8")
+        self.assertIn("event.key === 'Escape'", js)
+        self.assertIn("event.key === 'Tab'", js)
+        self.assertIn("aria-modal", js)
+        self.assertIn("aria-hidden", js)
+        self.assertIn("modalFocusReturn", js)
+        self.assertIn("close_month", js)
+
+
+    def test_template_forms_match_registered_route_methods(self):
+        from pathlib import Path
+        import re
+
+        root = Path(__file__).resolve().parents[1]
+        main_source = (root / "app" / "main.py").read_text(encoding="utf-8")
+        route_pattern = re.compile(
+            r"""@app\.(get|post|put|patch|delete)\(\s*["']([^"']+)["']""",
+            re.IGNORECASE,
+        )
+        routes = {
+            (method.upper(), self._normalize_route(path))
+            for method, path in route_pattern.findall(main_source)
+        }
+
+        form_pattern = re.compile(r"<form\b([^>]*)>", re.IGNORECASE)
+        action_pattern = re.compile(r"""\baction=["']([^"']+)["']""", re.IGNORECASE)
+        method_pattern = re.compile(r"""\bmethod=["']([^"']+)["']""", re.IGNORECASE)
+        templates = sorted((root / "templates").glob("*.html"))
+        checked_forms = 0
+
+        for template in templates:
+            source = template.read_text(encoding="utf-8")
+            for match in form_pattern.finditer(source):
+                attributes = match.group(1)
+                action_match = action_pattern.search(attributes)
+                if not action_match:
+                    continue
+                method_match = method_pattern.search(attributes)
+                method = method_match.group(1).upper() if method_match else "GET"
+                action = self._normalize_route(action_match.group(1))
+                checked_forms += 1
+                with self.subTest(template=template.name, method=method, action=action):
+                    self.assertIn(
+                        (method, action),
+                        routes,
+                        f"Form endpoint {method} {action} has no matching FastAPI route",
+                    )
+
+        self.assertGreater(checked_forms, 0, "No template form endpoints were checked")
+
+
+    def test_chat_actions_handle_server_errors_and_preserve_message_text(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "templates" / "index.html").read_text(encoding="utf-8") + "\n" + (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+
+        delete_start = source.index("async function ctxDeleteMsg(scope)")
+        delete_end = source.index("\n        function onChatInputChange()", delete_start)
+        delete_handler = source[delete_start:delete_end]
+        self.assertIn("!response.ok || data.status !== 'ok'", delete_handler)
+        self.assertIn("catch (error)", delete_handler)
+        self.assertIn("if (row) row.remove()", delete_handler)
+
+        send_start = source.index("async function sendOrSaveChatMsg(roomId)")
+        send_end = source.index("\n        function appendIncomingBubble", send_start)
+        send_handler = source[send_start:send_end]
+        self.assertIn("!response.ok || data.status !== 'ok'", send_handler)
+        self.assertIn("retry.textContent = 'Вернуть текст'", send_handler)
+        self.assertIn("inp.value = text", send_handler)
+        self.assertNotIn("location.reload()", send_handler)
+
+
+    def test_mobile_navigation_and_more_menu_expose_budget(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        self.assertIn("showTab('budget', null)", index)
+        self.assertIn("Семейный бюджет", index)
+        self.assertIn("id=\"nav-more\"", index)
+        self.assertIn("position: fixed !important", css)
+        self.assertIn("bottom: 0 !important", css)
+        self.assertIn("z-index: 110 !important", css)
+
+    def test_profile_section_is_present_and_linked_to_settings_tab(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        settings = (root / "templates" / "tab_settings.html").read_text(encoding="utf-8")
+        self.assertIn("Профиль", index)
+        self.assertIn("showTab('settings', null)", index)
+        self.assertNotIn("profile-shortcut", index.split("</header>", 1)[0])
+        self.assertIn('id="settings"', settings)
+        self.assertIn("active_tab == 'settings'", settings)
+
+    def test_template_inline_handlers_and_recipe_steps_are_safe(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        budget = (root / "templates" / "tab_budget.html").read_text(encoding="utf-8")
+        core = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        self.assertIn("onclick='openEditMandatory(", budget)
+        self.assertNotIn('onclick="openEditMandatory(', budget)
+        self.assertIn(r".split(/\n+/)", core);
+        self.assertNotIn(r".split(/\n|\.\s+/)", core);
+        english = (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        modals = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        shopping = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        mobile_css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        self.assertIn('class="transaction-edit-form"', budget)
+        self.assertIn("normalizeAnswer(currentQ.word)", english)
+        self.assertIn('name="invite_code"', index)
+        self.assertIn('autocorrect="off" spellcheck="false"', index)
+        self.assertIn('id="base-prod-input"', modals)
+        self.assertIn('id="prod-search-input"', shopping)
+        self.assertIn('autocorrect="off" spellcheck="false"', modals)
+        self.assertIn('autocorrect="off" spellcheck="false"', shopping)
+        self.assertIn("#budget .transaction-edit-form", mobile_css)
+        inline_css = (root / "static" / "family-center-inline.css").read_text(encoding="utf-8")
+        ui_css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        self.assertIn("overflow-x: clip", inline_css)
+        self.assertIn(".autocomplete-list", inline_css)
+        self.assertIn(".autocomplete-item", inline_css)
+        self.assertIn("z-index: 110 !important", ui_css)
+        self.assertIn(".modal-backdrop { z-index: 150 !important; }", ui_css)
+        self.assertNotIn("transform: translateY(4px)", ui_css)
+
+    def test_paid_mandatory_payment_hides_repeat_payment_controls(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        budget = (root / "templates" / "tab_budget.html").read_text(encoding="utf-8")
+        self.assertIn("{% if not mp.is_paid_this_month %}", budget)
+        self.assertIn("Оплачено в этом периоде", budget)
+        self.assertIn('name="actual_amount"', budget)
+        self.assertIn('action="/mandatory/pay/{{ mp.id }}"', budget)
+
+    def test_budget_income_completion_supports_multiple_payments_and_no_income(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        budget = (root / "templates" / "tab_budget.html").read_text(encoding="utf-8")
+        settings = (root / "templates" / "tab_settings.html").read_text(encoding="utf-8")
+        modals = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        self.assertIn('action="/budget/income/confirm"', budget)
+        self.assertIn('value="complete"', budget)
+        self.assertIn('value="no_income"', budget)
+        self.assertIn("Все поступления внесены", budget)
+        self.assertIn("Поступлений не будет", budget)
+        profile = (root / "templates" / "tab_profile.html").read_text(encoding="utf-8")
+        self.assertIn("Последний ожидаемый день поступлений", profile)
+        self.assertIn("премию", modals)
+        self.assertIn("дивиденды", modals)
+        self.assertIn("Любое новое общее поступление автоматически сбрасывает подтверждение", modals)
+        self.assertNotIn("tx-salary-wrap", modals)
+        self.assertNotIn("is_salary_contribution", modals)
+
+    def test_remaining_tab_templates_have_balanced_divs(self):
+        from pathlib import Path
+        import re
+
+        root = Path(__file__).resolve().parents[1]
+        for name in ("tab_tasks.html", "tab_english.html", "tab_health.html", "tab_profile.html", "tab_settings.html"):
+            source = (root / "templates" / name).read_text(encoding="utf-8")
+            opened = len(re.findall(r"<div\b", source, re.IGNORECASE))
+            closed = len(re.findall(r"</div\s*>", source, re.IGNORECASE))
+            self.assertEqual(opened, closed, f"Unbalanced div tags in {name}")
+
+    def test_budget_is_reachable_and_chat_mobile_controls_stay_visible(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        today = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
+        chat = (root / "templates" / "tab_chat.html").read_text(encoding="utf-8")
+        self.assertIn("showTab('budget', null)", index)
+        self.assertIn("showTab('budget', document.getElementById('nav-more'))", today)
+        self.assertIn(".tg-header-main { flex: 1 1 auto; min-width: 0;", chat)
+        self.assertIn(".msg-swipe-delete { position:absolute; right:0;", chat)
+
+    @staticmethod
+    def _normalize_route(path):
+        import re
+
+        path = re.sub(r"\{\{.*?\}\}", "{param}", path)
+        return re.sub(r"\{[^}]+\}", "{param}", path)
+
+    def test_mobile_viewport_allows_zoom_and_navigation_has_single_layer_priority(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        service_worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
+
+        viewport = index.split('name="viewport"', 1)[1].split(">", 1)[0]
+        self.assertNotIn("user-scalable=no", viewport)
+        self.assertNotIn("maximum-scale=1.0", viewport)
+        self.assertIn("family-center-ui.css?v=19", index)
+        self.assertIn("family-center-ui.js?v=9", index)
+        self.assertIn("family-center-ui.css?v=19", service_worker)
+        self.assertIn("family-center-shell-v76", service_worker)
+        self.assertNotIn("z-index: 140 !important", css)
+        self.assertIn("z-index: 110 !important", css)
+
+    def test_more_navigation_button_exposes_dialog_state_accessibly(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        js = (root / "static" / "family-center-ui.js").read_text(encoding="utf-8")
+        service_worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
+
+        self.assertIn('aria-haspopup="dialog" aria-controls="sheet-more-menu"', index)
+        self.assertIn('aria-expanded="false"', index)
+        self.assertIn("trigger.setAttribute('aria-expanded', String(isOpen))", js)
+        self.assertIn('family-center-ui.js?v=9', index)
+        self.assertIn('family-center-ui.js?v=9', service_worker)
+        for emoji in ("🏠", "🛒", "📅", "💬", "☰"):
+            self.assertIn(f'<span class="icon" aria-hidden="true">{emoji}</span>', index)
+
+    def test_push_device_unsubscribe_is_user_scoped_and_exposed_in_settings(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        main_source = (root / "app" / "main.py").read_text(encoding="utf-8")
+        core = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        settings = (root / "templates" / "tab_settings.html").read_text(encoding="utf-8")
+
+        self.assertIn('@app.post("/api/push/unsubscribe")', main_source)
+        self.assertIn("models.PushSubscription.user_id == user.id", main_source)
+        self.assertIn('fetch("/api/push/unsubscribe"', core)
+        self.assertIn("subscription.unsubscribe()", core)
+        self.assertIn("disablePushOnThisDevice()", settings)
+        self.assertIn("push-devices-list", settings)
+        self.assertIn("loadPushDevices()", settings)
+
+    def test_offline_worker_requires_core_assets_and_requests_persistent_storage(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
+        offline_script = (root / "static" / "offline-tasks.js").read_text(encoding="utf-8")
+
+        self.assertIn("await cache.addAll(REQUIRED_OFFLINE_ASSETS)", worker)
+        self.assertIn("'/static/offline.html'", worker)
+        self.assertIn("'/static/offline-tasks.js?v=41'", worker)
+        self.assertIn("navigator.storage", offline_script)
+        self.assertIn("storage.persist()", offline_script)
+        self.assertIn("Promise.resolve(storage.persist()).catch(() => false)", offline_script)
+
+    def test_offline_budget_snapshot_is_pinned_to_the_requesting_identity(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "static" / "offline-tasks.js").read_text(encoding="utf-8")
+        start = source.index("async function refreshBudgetSnapshot()")
+        end = source.index("\n    async function currentBudgetSnapshot()", start)
+        handler = source[start:end]
+
+        self.assertIn("const expectedIdentity = identity ? { ...identity } : null", handler)
+        self.assertIn("const expectedKey = snapshotKey(expectedIdentity.user_id, expectedIdentity.family_id)", handler)
+        self.assertIn("Number(budget.user_id) !== Number(expectedIdentity.user_id)", handler)
+        self.assertIn("Number(budget.family_id) !== Number(expectedIdentity.family_id)", handler)
+        self.assertIn("store.get(expectedKey)", handler)
+        self.assertGreaterEqual(handler.count("Number(identity.user_id) !== Number(expectedIdentity.user_id)"), 2)
+        self.assertIn("Бюджет не сохранён", handler)
+        self.assertIn("Recheck the account identity immediately before staging encrypted storage writes.", source)
+        self.assertIn("The identity may change while tx() is waiting for IndexedDB to open.", source)
+
+    def test_push_setup_registers_worker_and_syncs_profile_toggle(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        self.assertIn('navigator.serviceWorker.register("/sw.js?v=22")', script)
+        self.assertIn('document.querySelector(\'input[name="push_enabled"]\')', script)
+        self.assertIn("pushToggle.checked = true", script)
+
+
+    def test_push_setup_rotates_subscription_when_server_vapid_key_changes(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        self.assertIn("expectedApplicationKey", script)
+        self.assertIn("existingApplicationKey.every", script)
+        self.assertIn("Не удалось обновить старую подписку", script)
+        self.assertIn("pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: expectedApplicationKey })", script)
+
+    def test_push_category_controls_and_notification_deduplication_contract(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        settings = (root / "templates" / "tab_settings.html").read_text(encoding="utf-8")
+        worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
+        for field in ("notify_tasks", "notify_health", "notify_birthdays", "notify_chat"):
+            self.assertIn(f'name="{field}"', settings)
+        self.assertIn("renotify: false", worker)
+        self.assertIn("tag,", worker)
+        self.assertIn("parsed.origin === self.location.origin", worker)
+
+    def test_notification_click_cannot_navigate_outside_the_app_origin(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        service_worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
+        self.assertIn("requestedUrl.origin === self.location.origin", service_worker)
+        self.assertIn("let targetUrl = self.location.origin + '/'", service_worker)
+        self.assertIn("requestedUrl.href", service_worker)
+
+
+    def test_unified_interface_polish_has_mobile_desktop_and_theme_contracts(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
+
+        self.assertIn("2026 interface polish", css)
+        self.assertIn(".fc-section-heading", css)
+        self.assertIn(".fc-section-title", css)
+        self.assertIn("@media (min-width: 900px)", css)
+        self.assertIn("@media (max-width: 600px)", css)
+        self.assertIn("@media (max-width: 360px)", css)
+        self.assertIn("prefers-reduced-motion: reduce", css)
+        self.assertIn('body[data-theme="tg_dark"]', css)
+        self.assertIn("family-center-ui.css?v=19", index)
+        self.assertIn("family-center-ui.css?v=19", worker)
+        self.assertIn("family-center-shell-v76", worker)
+
+
+
+    def test_task_notification_and_section_controls_are_compact_and_accessible(self):
+        root = Path(__file__).resolve().parents[1]
+        tasks = (root / "templates" / "tab_tasks.html").read_text(encoding="utf-8")
+        css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        self.assertIn('class="card fc-push-setup"', tasks)
+        self.assertIn('class="fc-push-setup-copy"', tasks)
+        self.assertIn('aria-hidden="true">🔔', tasks)
+        self.assertIn("Задачи и списки", tasks)
+        self.assertIn(".fc-push-setup", css)
+        self.assertIn("#tasks .row:has(> .task-batch-cb) { min-height: 48px; }", css)
+        self.assertIn("#shopping .shop-check-row { min-height: 48px; }", css)
+        self.assertIn("family-center-ui.css?v=19", (root / "templates" / "index.html").read_text(encoding="utf-8"))
+    def test_each_section_has_a_distinct_concise_heading_label(self):
+        root = Path(__file__).resolve().parents[1]
+        ui = (root / "static" / "family-center-ui.js").read_text(encoding="utf-8")
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("eyebrow.textContent = meta.eyebrow", ui)
+        self.assertNotIn("eyebrow.textContent = 'Семейный центр'", ui)
+        for label in ["ПЛАНИРОВАНИЕ", "ФИНАНСЫ", "СЕМЕЙНЫЕ ДЕЛА", "ОБЩЕНИЕ", "ОБСЛУЖИВАНИЕ", "ОБУЧЕНИЕ", "ЗДОРОВЬЕ", "ДОМ", "АККАУНТ", "ПРИЛОЖЕНИЕ"]:
+            self.assertIn("eyebrow: '" + label + "'", ui)
+        self.assertIn("family-center-ui.js?v=9", index)
+    def test_home_and_more_menu_keep_navigation_hierarchy_compact(self):
+        root = Path(__file__).resolve().parents[1]
+        home = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        self.assertNotIn("Добро пожаловать в семейный помощник", home)
+        self.assertIn('class="today-attribution"', home)
+        self.assertIn("Источник прогноза", home)
+        self.assertIn("fc-more-group-label", index)
+        self.assertIn("Аккаунт и приложение", index)
+        self.assertIn('showTab(\'profile\', null)', index)
+        self.assertIn('showTab(\'settings\', null)', index)
+        self.assertIn(".fc-more-group-label", css)
+        self.assertIn("family-center-ui.css?v=19", index)
+
+    def test_profile_and_app_settings_are_separated(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        profile = (root / "templates" / "tab_profile.html").read_text(encoding="utf-8")
+        settings = (root / "templates" / "tab_settings.html").read_text(encoding="utf-8")
+        ui = (root / "static" / "family-center-ui.js").read_text(encoding="utf-8")
+        main = (root / "app" / "main.py").read_text(encoding="utf-8")
+
+        self.assertIn('id="profile"', profile)
+        self.assertIn('action="/profile/update"', profile)
+        self.assertIn('name="birth_date"', profile)
+        self.assertIn('name="salary_day"', profile)
+        self.assertIn('name="new_password"', profile)
+        self.assertIn('action="/settings/preferences"', settings)
+        self.assertNotIn('action="/profile/update"', settings)
+        self.assertIn('name="theme"', settings)
+        self.assertIn('name="weather_city"', settings)
+        self.assertIn('action="/profile/join_family"', profile)
+        self.assertIn('action="/settings/modules"', profile)
+        self.assertIn('tab_profile.html', index)
+        self.assertIn("showTab('profile', null)", index)
+        self.assertIn("'profile'", ui)
+        self.assertIn('"profile", "settings"', main)
+        self.assertIn('@app.post("/settings/preferences")', main)
+
+
+
+
+    def test_accessibility_guardrails_cover_reduced_motion_and_forced_colors(self):
+        root = Path(__file__).resolve().parents[1]
+        css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
+        self.assertIn("@media (prefers-reduced-motion: reduce)", css)
+        self.assertIn("@media (forced-colors: active)", css)
+        self.assertIn("button:disabled", css)
+        self.assertIn("family-center-ui.css?v=19", index)
+        self.assertIn("family-center-ui.css?v=19", worker)
+        self.assertNotIn("family-center-ui.css?v=11", worker)
+        self.assertIn("family-center-shell-v76", worker)
+
+
+    def test_shopping_inner_navigation_keeps_no_javascript_fallback(self):
+        root = Path(__file__).resolve().parents[1]
+        css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        ui = (root / "static" / "family-center-ui.js").read_text(encoding="utf-8")
+        self.assertIn("html.fc-shopping-js #shopping .fc-shopping-view:not(.active)", css)
+        self.assertIn("document.documentElement.classList.add('fc-shopping-js')", ui)
+        self.assertIn("view.hidden = !active", ui)
+
+    def test_shopping_uses_compact_mobile_views_and_preserves_existing_workflows(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        ui = (root / "static" / "family-center-ui.js").read_text(encoding="utf-8")
+        css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
+        for view in ("list", "history", "mealplan", "recipes"):
+            self.assertIn(f'data-shopping-view="{view}"', template)
+            self.assertIn(f'data-shopping-tab="{view}"', template)
+        self.assertIn("function switchShoppingView(viewName)", ui)
+        self.assertIn("window.switchShoppingView = switchShoppingView", ui)
+        self.assertIn('placeholder="Что нужно купить?"', template)
+        for field in ('name="weight"', 'name="max_price"', 'name="product_url"'):
+            self.assertIn(field, template)
+        for workflow in ("openCloseReceiptModal()", "submitSelectedShoppingDelete()", "Операции покупок", "Календарь меню", "Купить ингредиенты"):
+            self.assertIn(workflow, template)
+        self.assertIn("fc-shopping-tabs", css)
+        self.assertIn("fc-shopping-quick-form", css)
+        self.assertIn("family-center-ui.css?v=19", index)
+        self.assertIn("family-center-ui.js?v=9", index)
+        self.assertIn("family-center-ui.css?v=19", worker)
+        self.assertIn("family-center-ui.js?v=9", worker)
+        self.assertIn("family-center-shell-v76", worker)
+
+    def test_primary_navigation_uses_progressive_links_without_javascript(self):
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        for tab in ("today", "shopping", "tasks", "chat"):
+            self.assertIn(f'id="nav-{tab}"', index)
+            self.assertIn(f'href="/?tab={tab}"', index)
+            self.assertIn(
+                f"window.showTab) {{ event.preventDefault(); window.showTab('{tab}', this);",
+                index,
+            )
+        self.assertIn(".bottom-nav .nav-item", css)
+        self.assertIn("text-decoration: none;", css)
+
+    def test_shopping_list_is_compact_and_store_choice_is_always_available(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        self.assertIn('fc-shopping-workspace', template)
+        self.assertIn('class="fc-shopping-list"', template)
+        self.assertIn('class="fc-shopping-store-select" name="store_name"', template)
+        self.assertLess(template.index('name="name"'), template.index('name="store_name"'))
+        self.assertLess(template.index('data-shopping-tab="recipes"'), template.index('data-shopping-tab="history"'))
+        self.assertIn("#shopping .fc-shopping-list .shop-check-row", css)
+        self.assertIn("#shopping .fc-shopping-store-select", css)
+        self.assertEqual(template.count('onclick="openSheet(\'sheet-base-basket\')"'), 1)
+
+    def test_weekly_menu_and_recipe_library_are_mobile_ready(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        modal = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        self.assertIn('id="subtab-mealplan" class="fc-mealplan-content"', template)
+        self.assertNotIn('id="subtab-mealplan" style="display: none;"', template)
+        self.assertIn('class="fc-meal-calendar"', template)
+        self.assertIn('class="fc-meal-day"', template)
+        self.assertIn('class="fc-recipe-title"', template)
+        self.assertIn('class="fc-recipe-ingredients"', template)
+        self.assertIn('id="recipe-search-inp"', template)
+        self.assertIn('id="recipe-category-filter"', template)
+        self.assertIn('Ингредиенты:', modal)
+        self.assertIn('Каждый шаг приготовления', modal)
+        self.assertIn('#shopping .fc-meal-day', css)
+        self.assertIn('#shopping .fc-recipe-title', css)
+
+
+    def test_recipe_reader_is_accessible_and_tracks_cooking_progress(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        modal = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        self.assertIn('class="fc-empty-recipes"', template)
+        self.assertIn('Добавить первый рецепт', template)
+        self.assertIn('id="rr-progress"', modal)
+        self.assertIn('resetRecipeSteps()', modal)
+        self.assertIn('aria-pressed', script)
+        self.assertIn('updateRecipeStepProgress()', script)
+        self.assertIn('Шаги приготовления пока не добавлены', script)
+        self.assertIn('#shopping .fc-recipe-step', css)
+        self.assertIn('#shopping .fc-empty-recipes', css)
+
+
+    def test_shopping_purchase_and_archive_states_are_clear_and_restorable(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        modal = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        main = (root / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn('class="fc-shopping-bought-label"', template)
+        self.assertIn('shop-check-row{% if item.is_bought %} is-bought{% endif %}', template)
+        self.assertIn('action="/shopping/restore/{{ item.id }}"', modal)
+        self.assertIn("Если позже закроете чек из фонда, оставьте поле пустым — иначе расход учтётся дважды", modal)
+        self.assertIn('@app.post("/shopping/restore/{item_id}")', main)
+        self.assertIn('#shopping .shop-check-row.is-bought', css)
+
+    def test_receipt_selection_only_uses_items_marked_as_purchased(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        core = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        script = (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+        self.assertIn("isBought:", core)
+        self.assertIn("getSelectedShoppingIds().filter(id => allShopItems[id] && allShopItems[id].isBought)", script)
+        self.assertIn("которые уже куплены", script)
+
+    def test_offline_shopping_queue_is_encrypted_conflict_aware_and_never_closes_receipts(self):
+        # Guard FIFO replay and pause dependent shopping operations after a rejected prerequisite.
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        client = (root / "static" / "offline-tasks.js").read_text(encoding="utf-8")
+        page = (root / "static" / "offline.html").read_text(encoding="utf-8")
+        self.assertIn("offline-tasks.js?v=41", page)
+        api = (root / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn("kind: 'shopping_operation'", client)
+        self.assertIn("async function settleShoppingOperation(operation, result)", client)
+        self.assertIn("item.id = Number(result.item_id)", client)
+        self.assertIn("await settleShoppingOperation(operation, applied)", client)
+        self.assertIn("/api/offline/shopping/operation", client)
+        self.assertIn("shopping_item_conflict", client)
+        self.assertIn("Повторить изменение с учётом актуальных данных", client)
+        self.assertIn("Отменить моё изменение", client)
+        self.assertIn("addEditField('name', 'Название'", client)
+        self.assertIn("failure.current_state && typeof failure.current_state === 'object'", client)
+        self.assertIn("addEditField('store_name', 'Магазин'", client)
+        self.assertIn("addEditField('product_url', 'Ссылка на товар'", client)
+        self.assertIn("store_rename", client)
+        self.assertIn("store_delete", client)
+        self.assertIn("store_add", client)
+        self.assertIn("load_base", client)
+        self.assertIn("shopping_store_conflict", client)
+        self.assertIn('id="offline-shopping-store-form"', page)
+        self.assertIn('id="offline-shopping-load-base"', page)
+        self.assertIn("bought.disabled = !!item.pending || !!item.is_base_basket", client)
+        self.assertIn("Удалить локальную операцию", client)
+        self.assertIn("Закрытие чека и списание средств выполняются только онлайн", page)
+        self.assertIn('@app.post("/api/offline/shopping/operation")', api)
+        self.assertIn('db.connection().exec_driver_sql("BEGIN IMMEDIATE")', api)
+        self.assertIn("db.commit()", api)
+        self.assertIn('BEGIN IMMEDIATE', api)
+        self.assertIn('db.commit()', api)
+        self.assertIn("uq_offline_shopping_family_key", (root / "app" / "models.py").read_text(encoding="utf-8"))
+        self.assertIn("item.kind !== 'shopping_operation'", client)
+        self.assertIn("shopping: snapshot.shopping !== undefined ? snapshot.shopping", client)
+        self.assertIn("store.put(operation)", client)
+        self.assertIn("async function withQueueMutationLock(work)", client)
+        self.assertIn("async function restorePendingShoppingSnapshot(lockHeld = false)", client)
+        self.assertIn("const recoveredSnapshot = await restorePendingShoppingSnapshot()", client)
+        self.assertIn("const localItemId = 'local-' + operation.action_id", client)
+        self.assertIn("const localStoreId = 'local-store-' + operation.action_id", client)
+        self.assertIn("item.offline_action_id = operation.action_id", client)
+        self.assertIn("store.offline_action_id = operation.action_id", client)
+        self.assertIn("String(entry.offline_action_id || '') === String(operation.action_id)", client)
+        self.assertIn("String(item.offline_action_id || '') === String(operation.action_id)", client)
+        self.assertIn("String(store.offline_action_id || '') === String(operation.action_id)", client)
+        self.assertIn("if (type === 'load_base')", client)
+        self.assertIn("await saveSnapshot(snap, { user_id: snap.user_id, family_id: snap.family_id })", client)
+        self.assertIn("navigator.locks.request(SYNC_LOCK_NAME, work)", client)
+        self.assertIn("acquireSyncLease(owner)", client)
+        self.assertIn("const queued = await pendingOperations()", client)
+        self.assertIn("latest + 1", client)
+        self.assertIn("return withQueueMutationLock(async () => {", client)
+        self.assertIn("const queuedShopping = (await pendingOperations()).some(operation =>", client)
+        self.assertIn("if (queuedShopping && !allowPending) return saved.shopping || shopping", client)
+        self.assertIn("async function refreshShoppingSnapshot(lockHeld = false, allowPending = false)", client)
+        self.assertIn("return lockHeld ? refresh() : withQueueMutationLock(refresh)", client)
+        self.assertIn("refreshShoppingSnapshot(true)", client)
+        self.assertIn("refreshShoppingSnapshot(true, true)", client)
+        self.assertIn("restorePendingShoppingSnapshot(true)", client)
+        self.assertIn("const current = await tx(QUEUE, 'readonly', store => store.get(operation.action_id))", client)
+        self.assertIn("current.status = 'pending'", client)
+        self.assertIn("retain its IndexedDB key and idempotency key", client)
+        shopping_retry = client.split("const retryShopping", 1)[1].split("const discardShopping", 1)[0]
+        self.assertNotIn("operation.action_id = makeId()", shopping_retry)
+        self.assertIn("await withQueueMutationLock(async () => {", shopping_retry)
+        self.assertIn("const current = await tx(QUEUE, 'readonly', store => store.get(operation.action_id))", shopping_retry)
+        self.assertIn("return lockHeld ? restore() : withQueueMutationLock(restore)", client)
+        self.assertIn("let shoppingQueuePaused = false", client)
+        self.assertIn("shoppingQueuePaused = true", client)
+        self.assertIn("if (shoppingQueuePaused) continue", client)
+        self.assertIn("const remainingShopping = (await pendingOperations()).some(entry =>", client)
+        self.assertIn("if (!remainingShopping)", client)
+        self.assertIn("if (navigator.onLine) syncQueue()", client)
+
+
+    def test_offline_shopping_renders_large_lists_incrementally(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        client = (root / "static" / "offline-tasks.js").read_text(encoding="utf-8")
+        self.assertIn("let shoppingVisibleLimit = 50", client)
+        self.assertIn("const visibleItems = items.slice(0, shoppingVisibleLimit)", client)
+        self.assertIn("for (const item of visibleItems)", client)
+        self.assertIn("Показать ещё", client)
+        self.assertIn("shoppingVisibleLimit + 50", client)
+        self.assertIn("' · Показано: ' + visibleItems.length + ' из ' + items.length", client)
+
+
+    def test_weekly_ingredients_are_built_only_from_the_selected_week(self):
+        main_source = (Path(__file__).resolve().parents[1] / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn("if is_current_meal_week:", main_source)
+        self.assertIn("for entry in dated_week_map.values():", main_source)
+        self.assertIn('if entry["recipe"]:', main_source)
+        self.assertIn("overridden_week_slots = set(dated_week_map) if is_current_meal_week else set()", main_source)
+        self.assertIn("slot not in overridden_week_slots", main_source)
+        self.assertNotIn("for entry in dated_meal_plans:", main_source)
+
+    def test_weekly_meal_navigation_uses_date_plans_and_preserves_selected_week(self):
+        root = Path(__file__).resolve().parents[1]
+        main_source = (root / "app" / "main.py").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        self.assertIn('meal_week: str = ""', main_source)
+        self.assertIn('selected_week_start = min(max(requested_week_start, current_week_start), max_week_start)', main_source)
+        self.assertIn('dated_week_map[(day_index, plan.meal_type)]', main_source)
+        self.assertIn('if is_current_meal_week:', main_source)
+        self.assertIn('meal_week={{ next_meal_week.strftime', template)
+        self.assertIn('meal_week={{ previous_meal_week.strftime', template)
+        self.assertIn('selected_week_plan_map.get((d_idx, m_key)', template)
+        self.assertIn('editDatedMeal({{ dated_entry.obj.id }},', template)
+        self.assertIn('openDatedMealModal(\'{{ weekly_day_dates[d_idx].strftime', template)
+        self.assertIn('meal_week={return_week.strftime', main_source)
+        self.assertIn("plans_until = max_week_start + timedelta(days=6)", main_source)
+        modal = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        self.assertIn('min="{{ meal_min_date }}"', modal)
+        self.assertIn('max="{{ meal_max_date }}"', modal)
+
+    def test_weekly_meal_editor_has_collapsed_move_to_date_action(self):
+        root = Path(__file__).resolve().parents[1]
+        modal = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        main_source = (root / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn('id="mealplan-move-controls"', modal)
+        self.assertIn("moveControls.hidden = !currentTitle", script)
+        self.assertIn('id="mealplan-move-date-form"', modal)
+        self.assertIn('action="/mealplan/move_to_date"', modal)
+        self.assertIn('<summary style="cursor:pointer;font-size:12px;color:var(--muted);">Перенести на конкретную дату</summary>', modal)
+        self.assertIn('id="md-target-date" min="{{ meal_min_date }}" max="{{ meal_max_date }}"', modal)
+        self.assertIn("const moveSourceIds = [", script)
+        self.assertIn("['md-source-day', 'md-source-meal']", script)
+        self.assertIn("if (sourceDay) sourceDay.value = String(dayIdx)", script)
+        self.assertIn("if (sourceMeal) sourceMeal.value = mealType", script)
+        self.assertIn("const moveDateInput = document.getElementById('md-target-date')", script)
+        self.assertIn('@app.post("/mealplan/move_to_date")', main_source)
+
+    def test_future_meal_plans_are_collapsed_and_have_quick_add_action(self):
+        template = (Path(__file__).resolve().parents[1] / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        mealplan_start = template.index('<div id="shopping-view-mealplan"')
+        mealplan = template[mealplan_start:]
+        self.assertIn('onclick="openDatedMealModal()">+ Запланировать</button>', mealplan)
+        self.assertIn('<details class="fc-meal-calendar">', mealplan)
+        self.assertIn('<details class="fc-meal-future-plans">', mealplan)
+        self.assertIn('Запланированные даты · {{ dated_meal_plans | length }}', mealplan)
+        self.assertNotIn('<details class="fc-meal-future-plans" open', mealplan)
+        self.assertIn('id="dm-plan-date"', (Path(__file__).resolve().parents[1] / "templates" / "modals.html").read_text(encoding="utf-8"))
+
+if __name__ == "__main__":
+    unittest.main()

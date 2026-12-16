@@ -1,0 +1,1146 @@
+        async function manageOfflinePinSettings(action) {
+            if (!window.FamilyCenterSecureSession) {
+                const status = document.getElementById('offline-security-settings-status');
+                if (status) status.textContent = 'Модуль локальной защиты ещё загружается. Повторите попытку.';
+                return;
+            }
+            await window.FamilyCenterSecureSession.manageSettings(action);
+        }
+
+        function manageOfflinePinSettings(action) {
+            const session = window.FamilyCenterSecureSession;
+            if (!session) {
+                const status = document.getElementById('offline-security-settings-status');
+                if (status) status.textContent = 'Модуль локальной защиты ещё загружается. Повторите попытку.';
+                return;
+            }
+            return session.manageSettings(action);
+        }
+
+        const currentUserId = {{ user.id if user else 0 }};
+        const currentFamilyId = {{ family.id if family else 0 }};
+        let activeTabName = {{ (active_tab or 'budget') | tojson | safe }};
+        const activeRoomId = {{ active_room.room.id if active_room else 0 }};
+
+        const allCategories = [{% if categories %}{% for c in categories %}{ name: {{ c.name | tojson | safe }}, type: {{ c.t_type | tojson | safe }} },{% endfor %}{% endif %}];
+        const productCatalog = [{% if catalog %}{% for p in catalog %}{{ p.name | tojson | safe }},{% endfor %}{% endif %}];
+        const allShopItems = {
+            {% if shopping_active %}{% for it in shopping_active %}
+            {{ it.id }}: { id: {{ it.id }}, name: {{ it.name | tojson | safe }}, store: {{ it.store_name | tojson | safe }}, price: {{ it.max_price | tojson | safe }}, actualPrice: {{ it.actual_price | tojson | safe }}, weight: {{ (it.weight or '') | tojson | safe }}, url: {{ (it.product_url or '') | tojson | safe }}, isBought: {{ 'true' if it.is_bought else 'false' }} },
+            {% endfor %}{% endif %}
+        };
+        const allRecipes = {
+            {% if recipes_by_cat %}{% for cat, r_list in recipes_by_cat.items() %}{% for r in r_list %}
+            {{ r.id }}: { id: {{ r.id }}, category: {{ r.category | tojson | safe }}, title: {{ r.title | tojson | safe }}, ingredients: {{ r.ingredients | tojson | safe }}, instructions: {{ r.instructions | tojson | safe }} },
+            {% endfor %}{% endfor %}{% endif %}
+        };
+        const allTaskLists = {
+            {% if task_lists_data %}{% for entry in task_lists_data %}
+            {{ entry.list.id }}: { title: {{ entry.list.title | tojson | safe }}, rems: {{ entry.reminders | tojson | safe }} },
+            {% endfor %}{% endif %}
+        };
+        const allCalRems = {
+            {% if cal_reminders %}{% for c in cal_reminders %}
+            {{ c.id }}: { title: {{ c.title | tojson | safe }}, dt: {{ c.remind_at | tojson | safe }}, rep: {{ c.repeat_interval | tojson | safe }}, shared: {{ 'true' if c.is_shared else 'false' }} },
+            {% endfor %}{% endif %}
+        };
+        const allBdays = {
+            {% if bdays %}{% for item in bdays %}
+            {{ item.obj.id }}: { name: {{ item.obj.person_name | tojson | safe }}, date: {{ item.obj.birth_date | tojson | safe }}, gifts: {{ (item.obj.gift_ideas or '') | tojson | safe }}, shared: {{ 'true' if item.obj.is_shared else 'false' }} },
+            {% endfor %}{% endif %}
+        };
+        const allPiggyBanks = {
+            {% if banks %}{% for b in banks %}
+            {{ b.id }}: { name: {{ b.name | tojson | safe }}, tag: {{ (b.sub_tag or '') | tojson | safe }}, target: {{ b.target_amount or 0 }}, months: {{ b.months_to_goal or 0 }} },
+            {% endfor %}{% endif %}
+        };
+
+        function openEditPiggy(id) {
+            const b = allPiggyBanks[id];
+            if (!b) return;
+            document.getElementById('epiggy-name').value = b.name;
+            document.getElementById('epiggy-tag').value = b.tag;
+            document.getElementById('epiggy-target').value = b.target;
+            document.getElementById('epiggy-months').value = b.months;
+            document.getElementById('epiggy-form').action = '/piggy/edit/' + id;
+            openSheet('sheet-edit-piggy');
+        }
+        const pushReminders = {{ (push_reminders if push_reminders else []) | tojson | safe }};
+
+        // --- REAL-TIME WEBSOCKETS (МГНОВЕННЫЕ СООБЩЕНИЯ И СИНХРОНИЗАЦИЯ БЮДЖЕТА) ---
+        if (currentFamilyId > 0) {
+            const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const ws = new WebSocket(`${wsProto}//${location.host}/ws/${currentFamilyId}/${currentUserId}`);
+            ws.onmessage = function (event) {
+                const data = JSON.parse(event.data);
+                if (data.type === 'budget_updated' && activeTabName === 'budget') {
+                    location.reload();
+                } else if (data.type === 'new_message') {
+                    if (data.sender_id !== currentUserId && "Notification" in window && Notification.permission === "granted") {
+                        new Notification(`💬 ${data.sender}`, { body: data.preview || 'Новое сообщение' });
+                    }
+                    if (activeTabName === 'chat') {
+                        if (activeRoomId === data.room_id) {
+                            appendIncomingBubble(data);
+                        } else if (activeRoomId === 0) {
+                            location.reload();
+                        }}
+                } else if (data.type === 'edit_message' && activeTabName === 'chat' && activeRoomId === data.room_id) {
+                    const el = document.getElementById('msg-text-' + data.id);
+                    const ed = document.getElementById('msg-edited-' + data.id);
+                    if (el) el.innerText = data.text;
+                    if (ed) ed.innerText = 'изменено';
+                } else if (data.type === 'delete_message' && activeTabName === 'chat' && activeRoomId === data.room_id) {
+                    if (data.scope === 'all' || data.user_id === currentUserId) {
+                        const row = document.getElementById('msg-row-' + data.id);
+                        if (row) row.remove();
+                    }}
+            };
+        }
+
+        function filterProducts(val, boxId, inputId) {
+            const box = document.getElementById(boxId);
+            if (!box) return;
+            const q = val.trim().toLowerCase();
+            if (!q) { box.style.display = 'none'; return; }
+            const matches = productCatalog.filter(p => p.toLowerCase().startsWith(q));
+            if (!matches.length) { box.style.display = 'none'; return; }
+            box.innerHTML = '';
+            matches.slice(0, 6).forEach(m => {
+                const div = document.createElement('div');
+                div.className = 'autocomplete-item';
+                div.innerText = m;
+                div.onclick = () => { document.getElementById(inputId).value = m; box.style.display = 'none'; };
+                box.appendChild(div);
+            });
+            box.style.display = 'block';
+        }
+
+        function openShopItemDetail(id) {
+            const it = allShopItems[id];
+            if (!it) return;
+            document.getElementById('sd-name').value = it.name;
+            document.getElementById('sd-store').value = it.store;
+            document.getElementById('sd-price').value = it.price || '';
+            document.getElementById('sd-weight').value = it.weight || '';
+            document.getElementById('sd-actual-price').value = it.actualPrice || '';
+            document.getElementById('sd-url').value = it.url || '';
+            document.getElementById('sd-form').action = '/shopping/update/' + id;
+            const linkBox = document.getElementById('sd-link-box');
+            if (it.url) {
+                document.getElementById('sd-link-btn').href = it.url;
+                linkBox.style.display = 'block';
+            } else {
+                linkBox.style.display = 'none';
+            }
+            openSheet('sheet-shop-detail');
+        }
+
+        function openBuyConfirmModal(id) {
+            const it = allShopItems[id];
+            if (!it) return;
+            document.getElementById('bc-title').innerText = '✔ Куплено: ' + it.name;
+            document.getElementById('bc-form').action = '/shopping/toggle/' + id;
+            openSheet('sheet-buy-confirm');
+        }
+
+        function updateRecipeStepProgress() {
+            const steps = Array.from(document.querySelectorAll('#rr-steps .fc-recipe-step'));
+            const done = steps.filter(step => step.getAttribute('aria-pressed') === 'true').length;
+            const progress = document.getElementById('rr-progress');
+            if (progress) progress.textContent = done + ' из ' + steps.length + ' шагов';
+        }
+
+        function resetRecipeSteps() {
+            document.querySelectorAll('#rr-steps .fc-recipe-step').forEach(step => {
+                step.setAttribute('aria-pressed', 'false');
+                step.classList.remove('is-done');
+            });
+            updateRecipeStepProgress();
+        }
+
+        function openRecipeReadModal(id) {
+            const r = allRecipes[id];
+            if (!r) return;
+            document.getElementById('rr-title').innerText = '📖 ' + r.title;
+            document.getElementById('rr-ing').innerText = r.ingredients;
+            const stepsBox = document.getElementById('rr-steps');
+            stepsBox.innerHTML = '';
+            const lines = (r.instructions || '').split(/\n+/).map(s => s.trim()).filter(Boolean);
+            if (!lines.length) {
+                const empty = document.createElement('p');
+                empty.className = 'fc-recipe-no-steps';
+                empty.textContent = 'Шаги приготовления пока не добавлены. Их можно указать при редактировании рецепта.';
+                stepsBox.appendChild(empty);
+            } else {
+                lines.forEach((step, idx) => {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'fc-recipe-step';
+                    button.setAttribute('aria-pressed', 'false');
+                    const label = document.createElement('b');
+                    label.textContent = 'Шаг ' + (idx + 1) + '. ';
+                    button.append(label, document.createTextNode(step));
+                    button.addEventListener('click', () => {
+                        const done = button.getAttribute('aria-pressed') !== 'true';
+                        button.setAttribute('aria-pressed', String(done));
+                        button.classList.toggle('is-done', done);
+                        updateRecipeStepProgress();
+                    });
+                    stepsBox.appendChild(button);
+                });
+            }
+            updateRecipeStepProgress();
+            openSheet('sheet-recipe-read');
+        }
+
+        function openRecipeEditModal(id) {
+            const r = allRecipes[id];
+            if (!r) return;
+            document.getElementById('rv-title').innerText = '✏️ ' + r.title;
+            document.getElementById('rv-cat').value = r.category;
+            document.getElementById('rv-name').value = r.title;
+            document.getElementById('rv-ing').value = r.ingredients;
+            document.getElementById('rv-inst').value = r.instructions;
+            document.getElementById('rv-edit-form').action = '/recipe/edit/' + r.id;
+            openSheet('sheet-recipe-view');
+        }
+
+        function openRecipeBuyModal(id) {
+            const r = allRecipes[id];
+            if (!r) return;
+            document.getElementById('rb-title').innerText = '🛒 ' + r.title;
+            const container = document.getElementById('rb-ingredients-list');
+            container.innerHTML = '';
+            const items = r.ingredients.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
+            items.forEach(prod => {
+                const lbl = document.createElement('label');
+                lbl.className = 'switch-row';
+                const span = document.createElement('span');
+                span.textContent = prod;
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.name = 'selected_items';
+                checkbox.value = prod;
+                checkbox.checked = true;
+                lbl.append(span, checkbox);
+                container.appendChild(lbl);
+            });
+            openSheet('sheet-recipe-buy');
+        }
+
+        function openMealCellModal(dayIdx, mealType, title, currentVal) {
+            const dayInput = document.getElementById('mc-day');
+            const mealInput = document.getElementById('mc-meal');
+            const titleElement = document.getElementById('mc-title');
+            const recipeSelect = document.getElementById('mc-rec-select');
+            const customInput = document.getElementById('mc-custom');
+            const searchInput = document.getElementById('mc-recipe-search');
+            const recipeList = document.getElementById('mc-recipe-list');
+            if (!dayInput || !mealInput || !titleElement || !recipeSelect || !customInput || !recipeList) {
+                console.error('Не найдены элементы окна выбора блюда.');
+                return;
+            }
+
+            dayInput.value = String(dayIdx);
+            mealInput.value = mealType;
+            // Keep both move forms tied to the exact slot currently being edited.
+            // These values must be refreshed on every open, not left to stale modal state.
+            const moveSourceIds = [
+                ['mm-source-day', 'mm-source-meal'],
+                ['md-source-day', 'md-source-meal']
+            ];
+            moveSourceIds.forEach(([dayId, mealId]) => {
+                const sourceDay = document.getElementById(dayId);
+                const sourceMeal = document.getElementById(mealId);
+                if (sourceDay) sourceDay.value = String(dayIdx);
+                if (sourceMeal) sourceMeal.value = mealType;
+            });
+            const targetDayInput = document.getElementById('mm-target-day');
+            const targetMealInput = document.getElementById('mm-target-meal');
+            if (targetDayInput) targetDayInput.value = String((Number(dayIdx) + 1) % 7);
+            if (targetMealInput) targetMealInput.value = mealType;
+            const moveDateInput = document.getElementById('md-target-date');
+            if (moveDateInput) moveDateInput.value = '';
+            titleElement.textContent = '🗓 ' + title;
+            recipeSelect.value = '0';
+            customInput.value = '';
+
+            const currentTitle = String(currentVal || '').trim();
+            const moveControls = document.getElementById('mealplan-move-controls');
+            if (moveControls) moveControls.hidden = !currentTitle;
+            const matchedRecipe = Array.from(recipeSelect.options).find(option =>
+                option.value !== '0' && currentTitle && option.text.startsWith(currentTitle + ' (')
+            );
+            if (matchedRecipe) {
+                recipeSelect.value = matchedRecipe.value;
+            } else if (currentTitle) {
+                customInput.value = currentTitle;
+            }
+
+            if (searchInput) searchInput.value = '';
+            filterMealRecipes();
+            document.querySelectorAll('#mc-recipe-list [data-recipe-option]').forEach(option => {
+                const selected = matchedRecipe && option.dataset.recipeId === matchedRecipe.value;
+                option.setAttribute('aria-selected', selected ? 'true' : 'false');
+            });
+            openSheet('sheet-meal-cell');
+        }
+
+        function selectMealRecipe(recipeId, title) {
+            const recipeSelect = document.getElementById('mc-rec-select');
+            const customInput = document.getElementById('mc-custom');
+            if (!recipeSelect || !customInput) return;
+            recipeSelect.value = String(recipeId);
+            customInput.value = '';
+            document.querySelectorAll('#mc-recipe-list [data-recipe-option]').forEach(option => {
+                const selected = option.dataset.recipeId === String(recipeId);
+                option.setAttribute('aria-selected', selected ? 'true' : 'false');
+                option.classList.toggle('primary', selected);
+                option.classList.toggle('secondary', !selected);
+            });
+            const searchInput = document.getElementById('mc-recipe-search');
+            if (searchInput) searchInput.value = '';
+            filterMealRecipes();
+        }
+
+        function filterMealRecipes() {
+            const searchInput = document.getElementById('mc-recipe-search');
+            const recipeList = document.getElementById('mc-recipe-list');
+            if (!recipeList) return;
+            const query = (searchInput?.value || '').trim().toLocaleLowerCase('ru');
+            let visible = 0;
+            recipeList.querySelectorAll('[data-recipe-option]').forEach(option => {
+                const haystack = (option.dataset.recipeSearch || option.textContent || '').toLocaleLowerCase('ru');
+                const matches = !query || haystack.includes(query);
+                option.hidden = !matches;
+                if (matches) visible++;
+            });
+            const empty = document.getElementById('mc-recipe-empty');
+            if (empty) empty.style.display = visible ? 'none' : 'block';
+        }
+
+        function updateMealplanCartSummary() {
+            const form = document.getElementById('mealplan-cart-form');
+            const summary = document.getElementById('mealplan-cart-summary');
+            if (!form || !summary) return;
+            const boxes = Array.from(form.querySelectorAll('[data-mealplan-ingredient]'));
+            const selected = boxes.filter(box => box.checked && !box.disabled).length;
+            const already = boxes.filter(box => box.disabled).length;
+            summary.textContent = `Выбрано: ${selected} · Уже в корзине: ${already} · Всего: ${boxes.length}`;
+        }
+
+        function selectMealplanCartMissing() {
+            const form = document.getElementById('mealplan-cart-form');
+            if (!form) return;
+            form.querySelectorAll('[data-mealplan-ingredient]:not(:disabled)').forEach(box => { box.checked = true; });
+            updateMealplanCartSummary();
+        }
+
+        function clearMealplanCartSelection() {
+            const form = document.getElementById('mealplan-cart-form');
+            if (!form) return;
+            form.querySelectorAll('[data-mealplan-ingredient]:not(:disabled)').forEach(box => { box.checked = false; });
+            updateMealplanCartSummary();
+        }
+
+        document.addEventListener('change', event => {
+            if (event.target && event.target.matches('[data-mealplan-ingredient]')) updateMealplanCartSummary();
+        });
+
+        document.addEventListener('DOMContentLoaded', updateMealplanCartSummary);
+
+        function openSmartTaskModal() {
+
+            const now = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            const wheel = document.getElementById('task-time-wheel');
+            if (wheel) wheel.value = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+            openSheet('sheet-tasklist');
+        }
+
+        function toggleTaskMode(mode) {
+            const extra = document.getElementById('task-list-extra');
+            const singleTime = document.getElementById('task-single-time');
+            const titleInp = document.getElementById('task-main-title');
+            if (mode === 'list') {
+                extra.style.display = 'block';
+                singleTime.style.display = 'none';
+                titleInp.placeholder = 'Название списка (напр. Подготовка к поездке)';
+            } else {
+                extra.style.display = 'none';
+                singleTime.style.display = 'block';
+                titleInp.placeholder = 'Текст отдельной задачи';
+            }}
+
+        function openEditList(id) {
+            const l = allTaskLists[id];
+            if (!l) return;
+            document.getElementById('el-title').value = l.title;
+            document.getElementById('el-rem1').value = l.rems[0] || '';
+            document.getElementById('el-rem2').value = l.rems[1] || '';
+            document.getElementById('el-form').action = '/tasklist/edit/' + id;
+            openSheet('sheet-edit-list');
+        }
+
+        function openEditItem(id, title, timeSlot) {
+            document.getElementById('ei-title').value = title;
+            document.getElementById('ei-time').value = timeSlot || '';
+            document.getElementById('ei-form').action = '/taskitem/edit/' + id;
+            openSheet('sheet-edit-item');
+        }
+
+        function openEditCalRem(id) {
+            const c = allCalRems[id];
+            if (!c) return;
+            document.getElementById('ecal-title').value = c.title;
+            document.getElementById('ecal-dt').value = c.dt;
+            document.getElementById('ecal-rep').value = c.rep;
+            document.getElementById('ecal-shared').checked = c.shared;
+            document.getElementById('ecal-form').action = '/cal/edit/' + id;
+            openSheet('sheet-edit-cal');
+        }
+
+        function openEditBday(id) {
+            const b = allBdays[id];
+            if (!b) return;
+            document.getElementById('ebday-name').value = b.name;
+            document.getElementById('ebday-date').value = b.date;
+            document.getElementById('ebday-gifts').value = b.gifts;
+            document.getElementById('ebday-shared').checked = b.shared;
+            document.getElementById('ebday-form').action = '/bday/edit/' + id;
+            openSheet('sheet-edit-bday');
+        }
+
+        function openDatedMealModal(selectedDate = '') {
+            const form = document.getElementById('dated-meal-form');
+            if (form) form.reset();
+            document.getElementById('dm-plan-id').value = '0';
+            document.getElementById('dm-plan-date').value = selectedDate || '';
+            document.getElementById('dm-meal-type').value = 'dinner';
+            document.getElementById('dm-recipe-id').value = '0';
+            document.getElementById('dm-custom-title').value = '';
+            document.querySelector('#sheet-dated-meal h3').textContent = '📅 Блюдо на конкретную дату';
+            openSheet('sheet-dated-meal');
+        }
+
+        function editDatedMeal(id, planDate, mealType, recipeId, customTitle) {
+            document.getElementById('dm-plan-id').value = String(id);
+            document.getElementById('dm-plan-date').value = planDate;
+            document.getElementById('dm-meal-type').value = mealType;
+            document.getElementById('dm-recipe-id').value = String(recipeId || 0);
+            document.getElementById('dm-custom-title').value = customTitle || '';
+            document.querySelector('#sheet-dated-meal h3').textContent = '✏️ Изменить блюдо на дату';
+            openSheet('sheet-dated-meal');
+        }
+
+        function openClearChatPeriod(roomId) {
+            document.getElementById('clear-chat-period-form').action = '/chat/room/clear_period/' + roomId;
+            openSheet('sheet-clear-chat-period');
+        }
+
+        function openTaskCompleteModal(listId, title) {
+            const boxes = Array.from(document.querySelectorAll('.task-batch-cb[data-list-id="' + listId + '"]'));
+            const selected = boxes.filter(box => box.checked).map(box => box.value);
+            document.getElementById('task-batch-title').textContent = '☑️ ' + (title || 'Завершение задач');
+            document.getElementById('task-batch-list-id').value = listId;
+            document.getElementById('task-batch-done-ids').value = selected.join(',');
+            const splitWrap = document.getElementById('task-batch-split-wrap');
+            splitWrap.style.display = Number(listId) > 0 ? 'flex' : 'none';
+            splitWrap.querySelector('input').checked = false;
+            const dateList = document.getElementById('task-batch-date-list');
+            dateList.replaceChildren();
+            boxes.filter(box => !box.checked).forEach(box => {
+                const row = document.createElement('label');
+                row.style.cssText = 'display:block;font-size:13px;margin:8px 0;';
+                const titleNode = document.createElement('span');
+                const taskRow = box.closest('.row');
+                const titleText = taskRow ? taskRow.querySelector('div[style*="flex: 1"]')?.textContent.trim() : 'Задача';
+                titleNode.textContent = titleText || 'Задача';
+                const dateInput = document.createElement('input');
+                dateInput.type = 'date';
+                dateInput.name = 'date_' + box.value;
+                dateInput.required = true;
+                dateInput.style.marginTop = '4px';
+                row.append(titleNode, dateInput);
+                dateList.append(row);
+            });
+            document.getElementById('task-batch-action').value = boxes.some(box => !box.checked) ? 'move_one' : 'delete';
+            document.getElementById('task-batch-common-date').value = '';
+            updateTaskBatchAction();
+            openSheet('sheet-task-complete');
+        }
+        function updateTaskBatchAction() {
+            const action = document.getElementById('task-batch-action').value;
+            const commonWrap = document.getElementById('task-batch-common-date-wrap');
+            const commonDate = document.getElementById('task-batch-common-date');
+            const eachWrap = document.getElementById('task-batch-date-list');
+            commonWrap.style.display = action === 'move_one' ? 'block' : 'none';
+            commonDate.required = action === 'move_one';
+            eachWrap.style.display = action === 'move_each' ? 'block' : 'none';
+            eachWrap.querySelectorAll('input[type="date"]').forEach(input => input.required = action === 'move_each');
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (new URLSearchParams(window.location.search).get('close_month') === '1') {
+                openSheet('sheet-close-month');
+            }
+        });
+
+        // Tab navigation is centralized in static/family-center-ui.js.
+
+        function openSheet(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.add('open');
+        }
+
+        function closeSheet(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.remove('open');
+        }
+
+        function closeSheetOnBg(e, id) {
+            if (e.target && e.target.id === id) closeSheet(id);
+        }
+
+
+        function openTxModal(type) {
+            document.getElementById('tx-type-input').value = type;
+            document.getElementById('tx-modal-title').innerText = type === 'income' ? '📈 Добавить доход' : '📉 Добавить расход';
+            document.getElementById('tx-submit-btn').style.background = type === 'income' ? '#16a34a' : '#ef4444';
+
+            const chipsContainer = document.getElementById('tx-chips');
+            chipsContainer.innerHTML = '';
+            const filtered = allCategories.filter(c => c.type === type);
+            filtered.forEach((cat, idx) => {
+                const chip = document.createElement('div');
+                chip.className = 'chip' + (idx === 0 ? ' selected' : '');
+                chip.innerText = cat.name;
+                if (idx === 0) document.getElementById('tx-category-input').value = cat.name;
+                chip.onclick = () => {
+                    document.querySelectorAll('#tx-chips .chip').forEach(el => el.classList.remove('selected'));
+                    chip.classList.add('selected');
+                    document.getElementById('tx-category-input').value = cat.name;
+                };
+                chipsContainer.appendChild(chip);
+            });
+            openSheet('sheet-tx');
+        }
+
+        // --- МЕССЕНДЖЕР TELEGRAM / MAX ---
+        function scrollChatBottom() {
+            const box = document.getElementById('tg-messages-box');
+            if (box) box.scrollTop = box.scrollHeight;
+        }
+        window.addEventListener('load', scrollChatBottom);
+
+        let touchStartX = 0;
+        function handleRoomTouchStart(e) { touchStartX = e.touches[0].clientX; }
+        function handleRoomTouchMove(e, el) {
+            const diff = e.touches[0].clientX - touchStartX;
+            if (diff < 0 && diff > -90) el.style.transform = `translateX(${diff}px)`;
+        }
+        function handleRoomTouchEnd(e, el, rmId, rmType) {
+            const diff = e.changedTouches[0].clientX - touchStartX;
+            el.style.transform = 'translateX(0)';
+            if (diff < -65 && rmType !== 'assistant') {
+                if (confirm('Удалить этот чат?')) {
+                    const f = document.createElement('form');
+                    f.method = 'POST';
+                    f.action = '/chat/room/delete/' + rmId;
+                    document.body.appendChild(f);
+                    f.submit();
+                }}
+        }
+
+        let editingMsgId = 0;
+        let ctxTargetMsgId = 0;
+        let longPressTimer = null;
+
+        let msgSwipeStartX = 0;
+        let msgSwipeStartY = 0;
+        function startMsgSwipe(e, el) {
+            msgSwipeStartX = e.touches[0].clientX;
+            msgSwipeStartY = e.touches[0].clientY;
+            el.dataset.swipeStart = '1';
+        }
+        function moveMsgSwipe(e, el) {
+            if (!el.dataset.swipeStart) return;
+            const dx = e.touches[0].clientX - msgSwipeStartX;
+            const dy = e.touches[0].clientY - msgSwipeStartY;
+            if (Math.abs(dx) > 10 || Math.abs(dy) > 10) cancelMsgLongPress();
+            if (dx < -25 && Math.abs(dx) > Math.abs(dy)) {
+                el.style.transform = 'translateX(-70px)';
+                if (!el.querySelector('.msg-swipe-delete')) {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'msg-swipe-delete';
+                    btn.textContent = 'Удалить';
+                    btn.onclick = (ev) => {
+                        ev.stopPropagation();
+                        const rowId = el.id.replace('msg-row-', '');
+                        const voice = Boolean(el.querySelector('audio'));
+                        const mine = el.classList.contains('msg-out');
+                        openMsgContext(null, Number(rowId), mine, voice);
+                    };
+                    el.appendChild(btn);
+                }
+            }
+        }
+        function endMsgSwipe(e, el, msgId, isMe, isVoice) {
+            delete el.dataset.swipeStart;
+            const dx = e.changedTouches[0].clientX - msgSwipeStartX;
+            if (dx >= -25) {
+                el.style.transform = '';
+                el.querySelector('.msg-swipe-delete')?.remove();
+            }
+        }
+
+        function startMsgLongPress(e, msgId, isMe, isVoice) {
+            longPressTimer = setTimeout(() => openMsgContext(e, msgId, isMe, isVoice), 500);
+        }
+        function cancelMsgLongPress() { if (longPressTimer) clearTimeout(longPressTimer); }
+
+        function openMsgContext(e, msgId, isMe, isVoice) {
+            if (e) e.preventDefault();
+            ctxTargetMsgId = msgId;
+            document.getElementById('ctx-copy-btn').style.display = isVoice ? 'none' : 'block';
+            document.getElementById('ctx-edit-btn').style.display = (isMe && !isVoice) ? 'block' : 'none';
+            document.getElementById('ctx-del-all-btn').style.display = isMe ? 'block' : 'none';
+            openSheet('sheet-msg-context');
+        }
+
+        function ctxCopyMsg() {
+            const el = document.getElementById('msg-text-' + ctxTargetMsgId);
+            if (el && navigator.clipboard) navigator.clipboard.writeText(el.innerText);
+            closeSheet('sheet-msg-context');
+        }
+
+        function ctxStartEditMsg() {
+            const el = document.getElementById('msg-text-' + ctxTargetMsgId);
+            if (!el) return;
+            editingMsgId = ctxTargetMsgId;
+            const inp = document.getElementById('chat-msg-input');
+            inp.value = el.innerText;
+            document.getElementById('edit-banner').style.display = 'flex';
+            onChatInputChange();
+            closeSheet('sheet-msg-context');
+            inp.focus();
+        }
+
+        function cancelEditMsg() {
+            editingMsgId = 0;
+            document.getElementById('chat-msg-input').value = '';
+            document.getElementById('edit-banner').style.display = 'none';
+            onChatInputChange();
+        }
+
+        async function ctxDeleteMsg(scope) {
+            const messageId = ctxTargetMsgId;
+            if (!messageId) return;
+            closeSheet('sheet-msg-context');
+            const fd = new FormData();
+            fd.append('scope', scope);
+            try {
+                const response = await fetch('/api/chat/delete/' + messageId, { method: 'POST', body: fd });
+                const data = await response.json();
+                if (!response.ok || data.status !== 'ok') {
+                    throw new Error(data.message || 'Не удалось удалить сообщение.');
+                }
+                const row = document.getElementById('msg-row-' + messageId);
+                if (row) row.remove();
+            } catch (error) {
+                alert(error.message || 'Ошибка удаления сообщения. Попробуйте ещё раз.');
+            }
+        }
+
+        function onChatInputChange() {
+            const inp = document.getElementById('chat-msg-input');
+            const btn = document.getElementById('chat-action-btn');
+            if (!inp || !btn) return;
+            btn.innerText = inp.value.trim().length > 0 ? (editingMsgId ? '✔' : '➤') : '🎤';
+        }
+
+        async function sendOrSaveChatMsg(roomId) {
+            const inp = document.getElementById('chat-msg-input');
+            if (!inp) return;
+            const text = inp.value.trim();
+            if (!text) return;
+
+            if (editingMsgId > 0) {
+                const messageId = editingMsgId;
+                const fd = new FormData();
+                fd.append('text', text);
+                try {
+                    const response = await fetch('/api/chat/edit/' + messageId, { method: 'POST', body: fd });
+                    const data = await response.json();
+                    if (!response.ok || data.status !== 'ok') {
+                        throw new Error(data.message || 'Не удалось изменить сообщение.');
+                    }
+                    const messageText = document.getElementById('msg-text-' + messageId);
+                    if (messageText) messageText.textContent = text;
+                    cancelEditMsg();
+                } catch (error) {
+                    alert(error.message || 'Ошибка изменения сообщения. Текст сохранён в поле ввода.');
+                }
+                return;
+            }
+
+            inp.value = '';
+            onChatInputChange();
+            const tempId = 'temp-' + Date.now();
+            appendIncomingBubble({ id: tempId, sender_id: currentUserId, text: text, time: '...', status: 'sending' });
+
+            try {
+                const fd = new FormData();
+                fd.append('room_id', roomId);
+                fd.append('text', text);
+                const response = await fetch('/api/chat/send', { method: 'POST', body: fd });
+                const data = await response.json();
+                if (!response.ok || data.status !== 'ok' || !data.message) {
+                    throw new Error(data.message || 'Сервер не подтвердил отправку сообщения.');
+                }
+                const tempEl = document.getElementById('msg-row-' + tempId);
+                if (tempEl) tempEl.remove();
+                appendIncomingBubble(data.message);
+                if (data.ai_message) appendIncomingBubble(data.ai_message);
+            } catch (error) {
+                const tempEl = document.getElementById('msg-row-' + tempId);
+                if (tempEl) {
+                    tempEl.style.border = '1.5px solid #ef4444';
+                    const status = document.createElement('div');
+                    status.style.cssText = 'color:#dc2626;font-size:11px;margin-top:4px;';
+                    status.setAttribute('role', 'status');
+                    status.textContent = error.message || 'Не удалось отправить сообщение.';
+                    const retry = document.createElement('button');
+                    retry.type = 'button';
+                    retry.className = 'btn btn-sm';
+                    retry.style.marginTop = '6px';
+                    retry.textContent = 'Вернуть текст';
+                    retry.addEventListener('click', () => {
+                        inp.value = text;
+                        onChatInputChange();
+                        tempEl.remove();
+                        inp.focus();
+                    });
+                    tempEl.append(status, retry);
+                } else {
+                    inp.value = text;
+                    onChatInputChange();
+                }
+            }
+        }
+
+        function appendIncomingBubble(m) {
+            if (document.getElementById('msg-row-' + m.id)) return;
+            const box = document.getElementById('tg-messages-box');
+            if (!box) return;
+            const isMe = (m.sender_id === currentUserId);
+            const div = document.createElement('div');
+            div.id = 'msg-row-' + m.id;
+            div.className = 'msg-bubble ' + (isMe ? 'msg-out' : 'msg-in');
+            if (!isMe && m.sender) {
+                const sender = document.createElement('div');
+                sender.style.cssText = 'font-size:11px;font-weight:700;color:#2563eb;margin-bottom:2px;';
+                sender.textContent = m.sender;
+                div.appendChild(sender);
+            }
+            if (m.audio_path && typeof m.audio_path === 'string' && m.audio_path.startsWith('/media/voice/')) {
+                const audio = document.createElement('audio');
+                audio.controls = true;
+                audio.src = m.audio_path;
+                audio.style.cssText = 'height:34px;max-width:200px;';
+                div.appendChild(audio);
+            } else {
+                const messageText = document.createElement('div');
+                messageText.id = 'msg-text-' + m.id;
+                messageText.style.whiteSpace = 'pre-line';
+                messageText.textContent = m.text || '';
+                div.appendChild(messageText);
+            }
+            const meta = document.createElement('div');
+            meta.className = 'msg-meta';
+            const edited = document.createElement('span');
+            edited.id = 'msg-edited-' + m.id;
+            const time = document.createElement('span');
+            time.textContent = m.time || '';
+            const tick = document.createElement('span');
+            tick.textContent = isMe ? (m.status === 'sending' ? '🕒' : '✓') : '';
+            meta.append(edited, time, tick);
+            div.appendChild(meta);
+            box.appendChild(div);
+            scrollChatBottom();
+        }
+        // --- ГОЛОСОВЫЕ СООБЩЕНИЯ: ЗАЖАТИЕ, СВАЙП ОТМЕНЫ И ПЛЕЕР ---
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let voiceRecStartTime = 0;
+        let voiceStartY = 0;
+        let voiceCancelled = false;
+        let voiceRoomId = 0;
+
+        async function startHoldVoice(e, roomId) {
+            if (document.getElementById('chat-msg-input').value.trim()) return;
+            e.preventDefault();
+            voiceRoomId = roomId;
+            voiceCancelled = false;
+            voiceStartY = e.touches ? e.touches[0].clientY : e.clientY;
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                alert("Запись голоса доступна только по защищенному HTTPS-соединению.");
+                return;
+            }
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mediaRecorder = new MediaRecorder(stream);
+                audioChunks = [];
+                voiceRecStartTime = Date.now();
+                mediaRecorder.ondataavailable = ev => { if (ev.data.size > 0) audioChunks.push(ev.data); };
+                mediaRecorder.onstop = async () => {
+                    stream.getTracks().forEach(t => t.stop());
+                    document.getElementById('voice-rec-overlay').style.display = 'none';
+                    if (voiceCancelled || audioChunks.length === 0) return;
+                    const durSec = Math.max(1, Math.round((Date.now() - voiceRecStartTime) / 1000));
+                    const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType });
+                    const fd = new FormData();
+                    fd.append("room_id", voiceRoomId);
+                    fd.append("duration", durSec);
+                    fd.append("audio", blob, "voice.webm");
+                    const res = await fetch("/api/chat/voice", { method: "POST", body: fd });
+                    const data = await res.json();
+                    if (data.status === "ok") appendIncomingBubble(data.message);
+                };
+                mediaRecorder.start();
+                document.getElementById('voice-rec-overlay').style.display = 'block';
+            } catch (err) {
+                alert("Разрешите доступ к микрофону в настройках браузера.");
+            }}
+
+        function moveHoldVoice(e) {
+            if (!mediaRecorder || mediaRecorder.state !== "recording") return;
+            const curY = e.touches ? e.touches[0].clientY : e.clientY;
+            if (voiceStartY - curY > 60) {
+                voiceCancelled = true;
+                document.getElementById('voice-rec-overlay').innerText = "❌ Запись отменена";
+            }}
+
+        function stopHoldVoice(e) {
+            if (mediaRecorder && mediaRecorder.state === "recording") {
+                mediaRecorder.stop();
+                document.getElementById('voice-rec-overlay').innerText = "🔴 Запись голоса... Свайп вверх — отмена, отпустите — отправить";
+            }}
+
+        // One-tap voice recording used by the current chat composer.
+        let oneTapVoiceStream = null;
+        let oneTapVoiceBusy = false;
+        let voiceSwipeStartX = 0;
+
+        async function onChatActionBtnClick(roomId) {
+            const input = document.getElementById('chat-msg-input');
+            if (!input) return;
+            if (input.value.trim()) {
+                await sendOrSaveChatMsg(roomId);
+                return;
+            }
+            if (editingMsgId > 0) return;
+            await startOneTapVoice(roomId);
+        }
+
+        async function startOneTapVoice(roomId) {
+            if (oneTapVoiceBusy || (mediaRecorder && mediaRecorder.state === 'recording')) return;
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+                alert("Запись голоса недоступна в этом браузере. Проверьте HTTPS и поддержку записи аудио.");
+                return;
+            }
+
+            oneTapVoiceBusy = true;
+            voiceRoomId = roomId;
+            voiceCancelled = false;
+            audioChunks = [];
+
+            try {
+                oneTapVoiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                let recorderOptions = {};
+                if (typeof MediaRecorder.isTypeSupported === 'function') {
+                    if (MediaRecorder.isTypeSupported('audio/mp4')) {
+                        recorderOptions = { mimeType: 'audio/mp4' };
+                    } else if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
+                        recorderOptions = { mimeType: 'audio/webm;codecs=opus' };
+                    } else if (MediaRecorder.isTypeSupported('audio/webm')) {
+                        recorderOptions = { mimeType: 'audio/webm' };
+                    }
+                }
+
+                const recorder = new MediaRecorder(oneTapVoiceStream, recorderOptions);
+                mediaRecorder = recorder;
+                voiceRecStartTime = Date.now();
+                recorder.ondataavailable = event => {
+                    if (event.data && event.data.size > 0) audioChunks.push(event.data);
+                };
+                recorder.onstop = async () => {
+                    const chunks = audioChunks.slice();
+                    audioChunks = [];
+                    if (oneTapVoiceStream) {
+                        oneTapVoiceStream.getTracks().forEach(track => track.stop());
+                        oneTapVoiceStream = null;
+                    }
+                    const wasCancelled = voiceCancelled;
+                    voiceCancelled = false;
+                    mediaRecorder = null;
+                    oneTapVoiceBusy = false;
+                    const overlay = document.getElementById('voice-rec-overlay');
+                    if (overlay) overlay.style.display = 'none';
+                    if (wasCancelled || !chunks.length) return;
+
+                    const mimeType = recorder.mimeType || chunks[0].type || 'audio/webm';
+                    const extension = mimeType.toLowerCase().includes('mp4') ? 'mp4' : 'webm';
+                    const duration = Math.max(1, Math.round((Date.now() - voiceRecStartTime) / 1000));
+                    const formData = new FormData();
+                    formData.append('room_id', String(voiceRoomId));
+                    formData.append('duration', String(duration));
+                    formData.append('audio', new Blob(chunks, { type: mimeType }), 'voice.' + extension);
+
+                    try {
+                        const response = await fetch('/api/chat/voice', { method: 'POST', body: formData });
+                        const data = await response.json();
+                        if (!response.ok || data.status !== 'ok') {
+                            throw new Error(data.message || 'Не удалось отправить голосовое сообщение.');
+                        }
+                        appendIncomingBubble(data.message);
+                    } catch (error) {
+                        alert(error.message || 'Ошибка отправки голосового сообщения.');
+                    }
+                };
+
+                recorder.start();
+                const overlay = document.getElementById('voice-rec-overlay');
+                if (overlay) overlay.style.display = 'flex';
+            } catch (error) {
+                if (oneTapVoiceStream) {
+                    oneTapVoiceStream.getTracks().forEach(track => track.stop());
+                    oneTapVoiceStream = null;
+                }
+                mediaRecorder = null;
+                oneTapVoiceBusy = false;
+                const message = error && error.name === 'NotAllowedError'
+                    ? 'Разрешите доступ к микрофону в настройках браузера.'
+                    : 'Не удалось начать запись голоса.';
+                alert(message);
+            }
+        }
+
+        function finishOneTapVoice() {
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                mediaRecorder.stop();
+            }
+        }
+
+        function cancelOneTapVoice() {
+            voiceCancelled = true;
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                mediaRecorder.stop();
+                return;
+            }
+            if (oneTapVoiceStream) {
+                oneTapVoiceStream.getTracks().forEach(track => track.stop());
+                oneTapVoiceStream = null;
+            }
+            audioChunks = [];
+            mediaRecorder = null;
+            oneTapVoiceBusy = false;
+            const overlay = document.getElementById('voice-rec-overlay');
+            if (overlay) overlay.style.display = 'none';
+            voiceCancelled = false;
+        }
+
+        function toggleVoicePlay(audioId, btn) {
+            const aud = document.getElementById(audioId);
+            if (!aud) return;
+            document.querySelectorAll('audio').forEach(a => {
+                if (a.id !== audioId && !a.paused) { a.pause(); }});
+            if (aud.paused) {
+                aud.play();
+                btn.innerText = '⏸';
+            } else {
+                aud.pause();
+                btn.innerText = '▶';
+            }}
+
+        function seekVoice(e, audioId, box) {
+            const aud = document.getElementById(audioId);
+            if (!aud || !aud.duration) return;
+            const rect = box.getBoundingClientRect();
+            const pct = Math.min(Math.max((e.clientX - rect.left) / rect.width, 0), 1);
+            aud.currentTime = pct * aud.duration;
+        }
+
+        function onVoiceEnded(audioId) {
+            const allAudios = Array.from(document.querySelectorAll('#tg-messages-box audio'));
+            const idx = allAudios.findIndex(a => a.id === audioId);
+            if (idx >= 0 && idx + 1 < allAudios.length) {
+                allAudios[idx + 1].play();
+            }}
+
+        function cycleAudioSpeed(audioId, btn) {
+            const aud = document.getElementById(audioId);
+            if (!aud) return;
+            const speeds = [1.0, 1.5, 2.0];
+            const nextIdx = (speeds.indexOf(aud.playbackRate) + 1) % speeds.length;
+            aud.playbackRate = speeds[nextIdx];
+            btn.innerText = speeds[nextIdx] + 'x';
+        }
+
+        function urlBase64ToUint8Array(base64String) {
+            const padding = '='.repeat((4 - base64String.length % 4) % 4);
+            const base64 = (base64String + padding).replace(/\-/g, '+').replace(/_/g, '/');
+            const rawData = window.atob(base64);
+            const outputArray = new Uint8Array(rawData.length);
+            for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+            return outputArray;
+        }
+
+        async function requestPushPermission() {
+            if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+                alert("Для системных уведомлений установите приложение на экран «Домой» и откройте его оттуда. На этом устройстве Web Push может быть недоступен.");
+                return;
+            }
+            if (!window.isSecureContext) {
+                alert("Для уведомлений требуется защищённое HTTPS-соединение.");
+                return;
+            }
+            try {
+                const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+                if (permission !== "granted") {
+                    alert("Разрешите уведомления для Family Center в настройках устройства.");
+                    return;
+                }
+                await navigator.serviceWorker.register("/sw.js?v=22");
+                const reg = await navigator.serviceWorker.ready;
+                const keyRes = await fetch("/api/push/vapid_public_key", { credentials: "same-origin" });
+                if (!keyRes.ok) throw new Error("Не удалось получить ключ уведомлений");
+                const { public_key } = await keyRes.json();
+                if (!public_key) throw new Error("Сервер уведомлений пока не настроен");
+                const expectedApplicationKey = urlBase64ToUint8Array(public_key);
+                let sub = await reg.pushManager.getSubscription();
+                if (sub) {
+                    const existingApplicationKey = sub.options && sub.options.applicationServerKey
+                        ? new Uint8Array(sub.options.applicationServerKey)
+                        : null;
+                    const keyMatches = existingApplicationKey
+                        && existingApplicationKey.length === expectedApplicationKey.length
+                        && existingApplicationKey.every((value, index) => value === expectedApplicationKey[index]);
+                    if (!keyMatches) {
+                        // A browser subscription is bound to the VAPID key used at creation.
+                        // Remove the old server record before rotating this device's subscription.
+                        const removed = await fetch("/api/push/unsubscribe", {
+                            method: "POST", credentials: "same-origin",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ endpoint: sub.endpoint })
+                        });
+                        const removedResult = await removed.json();
+                        if (!removed.ok || removedResult.status !== "ok") {
+                            throw new Error(removedResult.message || "Не удалось обновить старую подписку.");
+                        }
+                        if (!await sub.unsubscribe()) throw new Error("Браузер не подтвердил замену старой подписки.");
+                        sub = null;
+                    }
+                }
+                if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: expectedApplicationKey });
+                const saved = await fetch("/api/push/subscribe", {
+                    method: "POST", credentials: "same-origin",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(sub.toJSON())
+                });
+                const result = await saved.json();
+                if (!saved.ok || result.status !== "ok") throw new Error(result.message || "Сервер не сохранил подписку");
+                const pushToggle = document.querySelector('input[name="push_enabled"]');
+                if (pushToggle) pushToggle.checked = true;
+                alert("✔ Уведомления настроены и включены для этого аккаунта на данном устройстве. Проверьте, что они разрешены и в системных настройках телефона.");
+            } catch (err) {
+                console.error("[Family Center] Push setup failed", err);
+                alert("Не удалось включить уведомления: " + (err.message || err));
+            }
+        }
+
+        async function disablePushOnThisDevice() {
+            if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+                alert("Управление Push на этом устройстве недоступно.");
+                return;
+            }
+            try {
+                const registration = await navigator.serviceWorker.getRegistration("/");
+                const subscription = registration ? await registration.pushManager.getSubscription() : null;
+                if (!subscription) {
+                    alert("На этом устройстве активная Push-подписка не найдена.");
+                    return;
+                }
+                const response = await fetch("/api/push/unsubscribe", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ endpoint: subscription.endpoint })
+                });
+                const result = await response.json();
+                if (!response.ok || result.status !== "ok") {
+                    throw new Error(result.message || "Не удалось удалить подписку на сервере.");
+                }
+                const unsubscribed = await subscription.unsubscribe();
+                if (!unsubscribed) throw new Error("Браузер не подтвердил отключение подписки.");
+                alert("Push-уведомления отключены на этом устройстве. Другие устройства аккаунта не затронуты.");
+            } catch (error) {
+                console.error("[Family Center] Push unsubscribe failed", error);
+                alert("Не удалось отключить уведомления: " + (error.message || error));
+            }
+        }
+
+        async function loadPushDevices() {
+            const box = document.getElementById('push-devices-list');
+            if (!box) return;
+            box.textContent = 'Загружаем список устройств…';
+            try {
+                const response = await fetch('/api/push/devices', { credentials: 'same-origin' });
+                const data = await response.json();
+                if (!response.ok || data.status !== 'ok') throw new Error(data.message || 'Не удалось загрузить устройства.');
+                box.replaceChildren();
+                if (!data.devices.length) {
+                    box.textContent = 'Подключённых устройств пока нет.';
+                    return;
+                }
+                data.devices.forEach(device => {
+                    const row = document.createElement('div');
+                    row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--border);';
+                    const info = document.createElement('div');
+                    info.style.minWidth = '0';
+                    const label = document.createElement('div');
+                    label.style.fontWeight = '600';
+                    label.textContent = device.label || 'Устройство';
+                    const meta = document.createElement('div');
+                    meta.style.cssText = 'font-size:11px;color:var(--muted);overflow-wrap:anywhere;';
+                    meta.textContent = [device.provider, device.last_registered_at ? 'Подписка обновлена: ' + new Date(device.last_registered_at).toLocaleString() : 'Дата настройки неизвестна'].filter(Boolean).join(' · ');
+                    info.append(label, meta);
+                    const remove = document.createElement('button');
+                    remove.type = 'button';
+                    remove.className = 'danger-soft small';
+                    remove.textContent = 'Удалить';
+                    remove.setAttribute('aria-label', 'Отключить устройство: ' + (device.label || 'устройство'));
+                    remove.addEventListener('click', async () => {
+                        if (!confirm('Отключить это устройство от Push-уведомлений?')) return;
+                        remove.disabled = true;
+                        try {
+                            const result = await fetch('/api/push/devices/' + encodeURIComponent(device.id) + '/remove', { method: 'POST', credentials: 'same-origin' });
+                            const payload = await result.json();
+                            if (!result.ok || payload.status !== 'ok' || payload.removed !== 1) throw new Error(payload.message || 'Устройство не удалено.');
+                            await loadPushDevices();
+                        } catch (error) {
+                            alert(error.message || 'Не удалось отключить устройство.');
+                            remove.disabled = false;
+                        }
+                    });
+                    row.append(info, remove);
+                    box.appendChild(row);
+                });
+            } catch (error) {
+                box.textContent = error.message || 'Ошибка загрузки списка устройств.';
+            }
+        }
+

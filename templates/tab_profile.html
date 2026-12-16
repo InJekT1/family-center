@@ -1,0 +1,91 @@
+<div id="profile" class="section {% if active_tab == 'profile' %}active{% endif %}">
+<div class="card fc-profile-summary"><div class="fc-profile-avatar" aria-hidden="true">{{ (user.display_name or 'П')[0] | upper }}</div><div class="fc-profile-summary-copy"><strong>{{ user.display_name }}</strong><span>Код семьи: <b>{{ family.invite_code }}</b></span></div><form action="/logout" method="post" class="fc-profile-logout"><button type="submit" class="danger-soft small">Выйти</button></form></div>
+    <!-- Личные данные -->
+    <div class="card">
+        <h3>Личные данные</h3>
+        <form action="/profile/update" method="post">
+            <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">Имя в семейном приложении</label>
+            <input type="text" name="display_name" value="{{ user.display_name or '' }}" maxlength="60" placeholder="Ваше имя">
+            <div style="display:grid;grid-template-columns:1fr;gap:6px;margin:10px 0;">
+                <label style="display:block;font-size:12px;color:var(--muted);">Дата рождения (для чекапов)
+                    <input type="date" name="birth_date" value="{{ user.birth_date or '' }}" style="display:block;width:100%;margin-top:4px;">
+                </label>
+                <label style="display:block;font-size:12px;color:var(--muted);">Пол
+                    <select name="gender" style="display:block;width:100%;margin-top:4px;">
+                        <option value="M" {% if user.gender == 'M' %}selected{% endif %}>Мужской</option>
+                        <option value="F" {% if user.gender == 'F' %}selected{% endif %}>Женский</option>
+                    </select>
+                </label>
+            </div>
+            <label style="display:block;font-size:12px;color:var(--muted);margin:10px 0 4px;">Последний ожидаемый день поступлений</label>
+            <select name="salary_day">
+                <option value="" {% if user.salary_day is none %}selected{% endif %}>Не указывать</option>
+                {% for day in range(1, 32) %}<option value="{{ day }}" {% if user.salary_day == day %}selected{% endif %}>{{ day }}-е число</option>{% endfor %}
+            </select>
+            <p class="fc-field-hint">Укажите последний день поступления доходов, если хотите учитывать несколько выплат в течение месяца. Пустое значение отключает контроль поступлений.</p>
+            <details class="fc-advanced-field">
+                <summary>Сменить пароль</summary>
+                <label for="profile-new-password">Новый пароль</label>
+                <input id="profile-new-password" type="password" name="new_password" autocomplete="new-password" placeholder="Новый пароль">
+                <p class="fc-field-hint">Минимум 8 символов: заглавная и строчная буквы, цифра и спецсимвол.</p>
+            </details>
+            <button type="submit">Сохранить личные данные</button>
+</form>
+    </div>
+
+    <!-- Вступление в семью по коду -->
+    <div class="card">
+        <h3>🏠 Присоединиться к другой семье</h3>
+        <form action="/profile/join_family" method="post" class="row" style="margin-bottom: 0;">
+            <input type="text" name="invite_code" placeholder="Введите код семьи" style="margin: 0; text-transform: uppercase;" required>
+            <button type="submit" class="secondary small" style="height: 48px; white-space: nowrap;">Вступить</button>
+        </form>
+    </div>
+
+
+    <!-- Права доступа для расширенного состава семьи -->
+    <div class="card">
+        <h3>👨‍👩‍👧‍👦 Семья и Матрица прав доступа</h3>
+        <p style="font-size: 12px; color: var(--muted); margin-top: 0;">
+            Настройте роли и видимость разделов для каждого участника семьи (супругов, родителей, братьев, сестёр):
+        </p>
+
+        {% for m in members %}
+        {% if m.id == user.id or user.is_admin %}
+        <details style="border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px;">
+            <summary style="cursor: pointer; font-weight: 700; font-size: 15px;">
+                👤 {{ m.display_name }}
+                <span style="font-size: 11px; color: var(--primary); font-weight: 600;">
+                    ({{ 'Дом / Близкий круг' if m.role == 'close_circle' else 'Родственники' }})
+                </span>
+            </summary>
+            <form action="/settings/modules" method="post" style="margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px;">
+                <input type="hidden" name="target_user_id" value="{{ m.id }}">
+                {% if user.is_admin and m.id != user.id %}
+                <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">Уровень доступа (роль):</div>
+                <select name="role" style="height: 40px; font-size: 13px;">
+                    <option value="close_circle" {% if m.role == 'close_circle' %}selected{% endif %}>🏠 Дом / Близкий круг (полный доступ)</option>
+                    <option value="relative" {% if m.role == 'relative' %}selected{% endif %}>🤝 Родственники (чаты, ДР, общие задачи)</option>
+                </select>
+                {% else %}
+                <input type="hidden" name="role" value="{{ m.role }}">
+                {% endif %}
+
+                <label class="switch-row"><span>💰 Бюджет и накопления</span><input type="checkbox" name="show_budget" {% if m.show_budget %}checked{% endif %}></label>
+                <label class="switch-row"><span>🛒 Общие покупки</span><input type="checkbox" name="show_shopping" {% if m.show_shopping %}checked{% endif %}></label>
+                <label class="switch-row"><span>💊 Здоровье и Аптечка</span><input type="checkbox" name="show_health" {% if m.show_health %}checked{% endif %}></label>
+                <label class="switch-row"><span>🚗 Авто</span><input type="checkbox" name="show_auto" {% if m.show_auto %}checked{% endif %}></label>
+                <label class="switch-row"><span>🍳 Книга рецептов и Меню</span><input type="checkbox" name="show_recipes" {% if m.show_recipes %}checked{% endif %}></label>
+                <label class="switch-row"><span>🎂 Дни рождения</span><input type="checkbox" name="show_bdays" {% if m.show_bdays %}checked{% endif %}></label>
+                <label class="switch-row"><span>📅 Дела и календарь</span><input type="checkbox" name="show_tasks" {% if m.show_tasks %}checked{% endif %}></label>
+                <label class="switch-row"><span>📦 Система хранения вещей</span><input type="checkbox" name="show_storage" {% if m.show_storage %}checked{% endif %}></label>
+                <label class="switch-row"><span>🇬🇧 Английский язык</span><input type="checkbox" name="show_english" {% if m.show_english %}checked{% endif %}></label>
+                <label class="switch-row"><span>💬 Семейный чат</span><input type="checkbox" name="show_chat" {% if m.show_chat %}checked{% endif %}></label>
+                <button type="submit" class="small" style="margin-top: 8px; width: 100%;">Сохранить права для {{ m.display_name }}</button>
+            </form>
+        </details>
+        {% endif %}
+        {% endfor %}
+    </div>
+
+</div>
