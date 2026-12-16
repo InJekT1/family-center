@@ -1705,6 +1705,41 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(car.current_mileage, 10000)
             self.assertEqual(db.query(models.CarLog).count(), 0)
 
+    def test_storage_item_can_be_added_with_validated_fields(self):
+        response = self.client.post(
+            "/storage/add",
+            data={"title": "  Winter box  ", "category": "Сезонное", "location": "  Attic shelf  "},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            item = db.query(models.StorageItem).filter_by(family_id=self.family_a_id).one()
+            self.assertEqual((item.title, item.category, item.location), ("Winter box", "Сезонное", "Attic shelf"))
+
+    def test_storage_item_rejects_invalid_category_and_overlong_fields(self):
+        for data in (
+            {"title": "Box", "category": "Injected", "location": "Attic"},
+            {"title": "x" * 201, "category": "Прочее", "location": "Attic"},
+            {"title": "Box", "category": "Прочее", "location": "x" * 301},
+            {"title": "   ", "category": "Прочее", "location": "Attic"},
+        ):
+            with self.subTest(data=data):
+                self.client.post("/storage/add", data=data, follow_redirects=False)
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.StorageItem).filter_by(family_id=self.family_a_id).count(), 0)
+
+    def test_storage_item_can_be_deleted_but_not_across_families(self):
+        with self.TestSessionLocal() as db:
+            own = models.StorageItem(family_id=self.family_a_id, title="Own", category="Прочее", location="Shelf")
+            foreign = models.StorageItem(family_id=self.family_b_id, title="Foreign", category="Прочее", location="Shelf")
+            db.add_all([own, foreign]); db.commit()
+            own_id, foreign_id = own.id, foreign.id
+        self.client.post(f"/storage/delete/{foreign_id}", follow_redirects=False)
+        self.client.post(f"/storage/delete/{own_id}", follow_redirects=False)
+        with self.TestSessionLocal() as db:
+            self.assertIsNone(db.query(models.StorageItem).filter_by(id=own_id).first())
+            self.assertIsNotNone(db.query(models.StorageItem).filter_by(id=foreign_id).first())
+
     def test_storage_item_can_be_edited_and_stays_in_family(self):
         with self.TestSessionLocal() as db:
             item = models.StorageItem(family_id=self.family_a_id, title="Winter clothes", category="Сезонное", location="Top shelf")
