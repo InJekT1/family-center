@@ -1950,6 +1950,34 @@ class EnglishA2OpenResponseTests(unittest.TestCase):
         self.assertIn("familyCenterEnglishA2OpenMistakes_v1", daily)
 
 
+class EnglishA2WritingPortfolioTests(unittest.TestCase):
+    def test_a2_writing_portfolio_has_six_real_world_tasks(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        self.assertIn("const writingProjects=[", script)
+        self.assertEqual(script.count("{id:'email-"), 2)
+        self.assertEqual(script.count("{id:'weekend-message'"), 1)
+        self.assertEqual(script.count("{id:'work-message'"), 1)
+        self.assertEqual(script.count("{id:'travel-postcard'"), 1)
+        self.assertEqual(script.count("{id:'daily-routine'"), 1)
+        self.assertIn("function startWritingProject(id)", script)
+        self.assertIn("function saveWritingPortfolio(value)", script)
+        self.assertIn("familyCenterEnglishA2WritingPortfolio_v1", script)
+        self.assertIn("addEventListener('input',refresh)", script)
+        self.assertIn("modelButton.disabled=wordCount(input.value)<project.min", script)
+        self.assertIn("checks.every(checkbox=>checkbox.checked)", script)
+        self.assertIn('id="english-a2-writing-projects"', template)
+
+    def test_writing_portfolio_is_local_and_does_not_change_exam_gate(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        self.assertIn("localStorage.setItem(WRITING_PORTFOLIO", script)
+        self.assertIn("total:23", script)
+        self.assertIn("done()!==23", script)
+        self.assertIn("progress:()=>({done:done(),total:23", script)
+
+
 class EnglishA2ListeningTests(unittest.TestCase):
     def test_a2_listening_has_eighteen_questions_on_three_extended_dialogues(self):
         root = Path(__file__).resolve().parents[1]
