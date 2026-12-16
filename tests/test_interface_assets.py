@@ -121,6 +121,32 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("split(/\\s+/)", script)
         self.assertIn("family-english-progress", script)
 
+    def test_english_grammar_a1_covers_present_past_and_future_tenses(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_grammar.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        path_script = (root / "static" / "english_path.js").read_text(encoding="utf-8")
+        titles = re.findall(r"title:'(\\d+\\. [^']+)'", script)
+        self.assertEqual(len(titles), 18)
+        self.assertEqual(len(titles), len(set(titles)))
+        for phrase in ["Present Continuous", "Present Simple или Present Continuous", "Past Simple: was / were", "Past Simple: правильные глаголы", "Past Simple: неправильные глаголы", "be going to и will"]:
+            self.assertIn(phrase, script)
+        self.assertIn("familyCenterEnglishGrammarA1_v1", script)
+        self.assertIn("18 уроков", template)
+        self.assertIn("count(g,18", path_script)
+        self.assertIn("english_grammar.js?v=4", (root / "templates" / "index.html").read_text(encoding="utf-8"))
+
+    def test_english_grammar_questions_have_five_choices_and_answer_explanations(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_grammar.js").read_text(encoding="utf-8")
+        lesson_data = script[:script.index("  const KEY=")]
+        self.assertEqual(lesson_data.count("questions:["), 18)
+        self.assertEqual(lesson_data.count("goal:'"), 18)
+        self.assertEqual(lesson_data.count("theory:'"), 18)
+        self.assertGreaterEqual(lesson_data.count("['"), 18 * 3)
+        self.assertIn("После did используем начальную форму", lesson_data)
+        self.assertIn("После will не ставим to", lesson_data)
+
     def test_english_connectors_have_a0_a1_explanations_and_persistent_review(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_writing.js").read_text(encoding="utf-8")
