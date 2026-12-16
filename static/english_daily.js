@@ -34,7 +34,6 @@
     const a2Done=Object.keys(a2Progress).filter(k=>a2Progress[k]?.done).length;
     const a2ExamPassed=read('familyCenterEnglishA2Exam_v1').passed===true;
     const b1Progress=read('familyCenterEnglishB1_v1').progress||{},b1Done=Object.keys(b1Progress).filter(k=>b1Progress[k]?.done).length,b1ExamPassed=read('familyCenterEnglishB1Exam_v1').passed===true,b1Mistakes=read('familyCenterEnglishB1Mistakes_v1'),b1MistakeCount=Array.isArray(b1Mistakes.items)?b1Mistakes.items.length:0;
-    const b1Progress=read('familyCenterEnglishB1_v1').progress||{},b1Done=Object.keys(b1Progress).filter(k=>b1Progress[k]?.done).length,b1ExamPassed=read('familyCenterEnglishB1Exam_v1').passed===true,b1Mistakes=read('familyCenterEnglishB1Mistakes_v1'),b1MistakeCount=Array.isArray(b1Mistakes.items)?b1Mistakes.items.length:0;
     const dialoguesDone=s[5].done===s[5].total,courseComplete=s.every(x=>x.done===x.total),a2ReviewAvailable=courseComplete&&a1Exam;
     const newTask=courseComplete&&a1Exam&&a2ExamPassed&&!b1ExamPassed
       ?{title:b1Done===54?'Итоговый экзамен B1':'Новый материал B1',detail:b1Done===54?'Все 54 блока B1 пройдены. Проверь знания на итоговом экзамене.':'Продолжи программу B1: грамматика, словарь, чтение, аудирование, говорение и письмо.',target:b1MistakeCount?'english-b1-review':'english-b1'}
