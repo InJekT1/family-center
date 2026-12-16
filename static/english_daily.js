@@ -23,8 +23,12 @@
     const wordReview=read('familyCenterEnglishWordReview_v1');
     const wordDue=Array.isArray(wordReview)?wordReview.filter(item=>item&&Number(item.dueAt)<=Date.now()).length:0;
     const foundationsDone=s[2].done===s[2].total,vocabDone=s[3].done===s[3].total,grammarDone=s[4].done===s[4].total;
+    const a1Exam=(read('familyCenterEnglishExams_v1').a1||[]).some(x=>x.passed);
+    const a2Done=Object.keys(read('familyCenterEnglishA2_v1').progress||{}).filter(k=>read('familyCenterEnglishA2_v1').progress[k]?.done).length;
     const dialoguesDone=s[5].done===s[5].total,courseComplete=s.every(x=>x.done===x.total);
-    const newTask=courseComplete
+    const newTask=courseComplete&&a1Exam&&a2Done<18
+      ?{title:'Новый материал A2',detail:'Продолжи следующий урок уровня A2: грамматика, словарь, чтение или диалог.',target:'english-a2'}
+      :courseComplete
       ?{title:'Подготовка к экзамену',detail:'Повтори основные темы и пройди итоговую проверку A0 или A1.',target:'english-final-exams'}
       :{title:'Новый материал',detail:next.detail,target:next.target};
     const reinforcement=!foundationsDone
