@@ -70,7 +70,7 @@
   const done=i=>!!(state[i]&&state[i].done);
   function prerequisitesDone(){
     const a=readKey('familyCenterEnglishA0_v1'),r=readKey('familyCenterEnglishReading_v1');
-    return Array.from({length:7},(_,i)=>a[i]&&a[i].done).every(Boolean)&&Array.from({length:8},(_,i)=>r[i]&&r[i].done).every(Boolean);
+    return Array.from({length:7},(_,i)=>a[i]&&a[i].done).every(Boolean)&&Array.from({length:12},(_,i)=>r[i]&&r[i].done).every(Boolean);
   }
   function readKey(key){try{return JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(e){return {};}}
   function render(){
