@@ -1344,13 +1344,15 @@ def run_mealplan_e2e(browser, base_url: str) -> None:
     assert weekly_move_fields == {"sourceDay": "0", "sourceMeal": "breakfast"}, (
         f"Weekly move form must use the currently edited slot: {weekly_move_fields!r}"
     )
-    with page.expect_navigation(wait_until="load") as move_navigation:
+    with page.expect_response(
+        lambda response: response.request.method == "POST"
+        and response.url.rstrip("/").endswith("/mealplan/move_to_date")
+    ) as move_post_response, page.expect_navigation(wait_until="load"):
         page.locator("#mealplan-move-date-form button[type='submit']").click()
-    move_response = move_navigation.value
-    if move_response is None or move_response.status != 303:
-        status = move_response.status if move_response is not None else "no navigation response"
+    move_response = move_post_response.value
+    if move_response.status != 303:
         raise AssertionError(
-            f"Move-to-date form must complete its native HTTP 303 redirect; got {status}"
+            f"Move-to-date POST must return HTTP 303; got {move_response.status}"
         )
 
     open_weekly_menu()
