@@ -2183,3 +2183,26 @@ class EnglishA2RoleplayDailyPlanTests(unittest.TestCase):
         self.assertIn("a2RoleplayMistakes.items.length", daily)
         self.assertIn("renderRoleplayList();", script)
         self.assertIn("english-a2-roleplay-list", script)
+
+
+class EnglishA2RoleplaySpeechRecognitionTests(unittest.TestCase):
+    def test_roleplay_supports_optional_microphone_response_without_accent_scoring(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        self.assertIn("window.SpeechRecognition||window.webkitSpeechRecognition", script)
+        self.assertIn("recognition.lang='en-US'", script)
+        self.assertIn("Распознано:", script)
+        self.assertIn("Это не оценка произношения или акцента", script)
+        self.assertIn("function startRoleplayRecognition(button,result)", script)
+        self.assertIn("🎙 Произнести свой ответ", script)
+
+    def test_roleplay_microphone_callbacks_are_guarded_and_stopped_on_navigation(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        self.assertIn("function stopRoleplayRecognition()", script)
+        self.assertIn("token===roleplayRecordingToken&&mode==='roleplay'&&roleplayIndex===index", script)
+        self.assertIn("roleplayQueue[index]?.id===itemId", script)
+        self.assertIn("function roleplayQuestion(){stopRoleplayRecognition();", script)
+        self.assertIn("function nextRoleplay(){stopRoleplayRecognition();", script)
+        self.assertIn("function finishRoleplay(){stopRoleplayRecognition();", script)
+        self.assertIn("stopRoleplayRecognition();$('english-a2-stage').style.display='none'", script)
