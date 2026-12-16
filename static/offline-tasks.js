@@ -412,9 +412,17 @@
                 .map(item => [String(item.name || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru-RU'), String(item.store_name || 'Любой').trim().toLocaleLowerCase('ru-RU')].join('|')));
             for (const base of items.filter(item => item.is_base_basket)) {
                 const key = [String(base.name || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru-RU'), String(base.store_name || 'Любой').trim().toLocaleLowerCase('ru-RU')].join('|');
-                if (!base.name || activeKeys.has(key)) continue;
+                if (!base.name) continue;
+                const existingIndex = items.findIndex(item =>
+                    !item.is_base_basket && !item.is_bought &&
+                    [String(item.name || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru-RU'), String(item.store_name || 'Любой').trim().toLocaleLowerCase('ru-RU')].join('|') === key
+                );
+                if (existingIndex >= 0) {
+                    // An already restored active copy must remain visible after restart.
+                    shoppingVisibleLimit = Math.max(shoppingVisibleLimit, existingIndex + 1);
+                    continue;
+                }
                 items.push({ ...base, id: 'local-' + operation.action_id + '-' + items.length, is_base_basket: false, is_bought: false, actual_price: 0, pending: true });
-                // A restored base-basket copy must be visible even beyond the current batch.
                 shoppingVisibleLimit = Math.max(shoppingVisibleLimit, items.length);
                 activeKeys.add(key);
             }
@@ -528,12 +536,22 @@
                         .map(item => identityKey(item.name, item.store_name)));
                     for (const base of shopping.items.filter(item => item.is_base_basket)) {
                         const key = identityKey(base.name, base.store_name);
-                        if (!base.name || active.has(key)) continue;
+                        if (!base.name) continue;
+                        const existingIndex = shopping.items.findIndex(item =>
+                            !item.is_base_basket && !item.is_bought &&
+                            identityKey(item.name, item.store_name) === key
+                        );
+                        if (existingIndex >= 0) {
+                            // Existing copies may sit just beyond the first visible batch.
+                            shoppingVisibleLimit = Math.max(shoppingVisibleLimit, existingIndex + 1);
+                            active.add(key);
+                            continue;
+                        }
+                        if (active.has(key)) continue;
                         shopping.items.push({
                             ...base, id: 'local-' + operation.action_id + '-' + shopping.items.length,
                             is_base_basket: false, is_bought: false, actual_price: 0, pending: true
                         });
-                        // Reopen must surface base-basket copies created by queued actions.
                         shoppingVisibleLimit = Math.max(shoppingVisibleLimit, shopping.items.length);
                         active.add(key);
                         changed = true;
