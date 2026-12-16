@@ -9,6 +9,11 @@
         Новый пробег не может быть меньше текущего значения одометра.
     </div>
     {% endif %}
+    {% if fund_error == 'insufficient_budget' %}
+    <div class="card" role="alert" style="border: 1px solid var(--danger); color: var(--danger);">
+        В общем бюджете недостаточно средств для пополнения автомобильного фонда.
+    </div>
+    {% endif %}
     {% set km_since_oil = car.current_mileage - car.last_oil_mileage %}
     {% set km_until_oil = car.oil_interval - km_since_oil %}
 
