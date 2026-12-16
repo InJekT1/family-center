@@ -33,8 +33,9 @@ def unlock_local_vault(page, skip_setup_pin: bool = False) -> None:
     """Complete the entire PIN/migration flow, not merely the early crypto unlock."""
     try:
         page.wait_for_function(
-            "() => !!window.FamilyCenterSecureSession",
-            timeout=8000,
+            "() => !!window.FamilyCenterSecureSession && "
+            "!!window.FamilyCenterSecureSession.getIdentity?.()",
+            timeout=15000,
         )
     except PlaywrightTimeoutError as error:
         diagnostics = page.evaluate("""() => ({
