@@ -767,12 +767,19 @@ def read_session_claims(value: str | None) -> tuple[int, int] | None:
     if not value:
         return None
     parts = value.split(".")
-    if len(parts) != 3:
+    # Keep existing signed cookies valid as version 1 during the schema rollout.
+    # A logout or password change increments the DB version and revokes them.
+    if len(parts) == 2:
+        raw_user_id, supplied = parts
+        raw_version = "1"
+        signed = raw_user_id
+    elif len(parts) == 3:
+        raw_user_id, raw_version, supplied = parts
+        signed = f"{raw_user_id}.{raw_version}"
+    else:
         return None
-    raw_user_id, raw_version, supplied = parts
     if not raw_user_id.isdigit() or not raw_version.isdigit() or len(supplied) != 64:
         return None
-    signed = f"{raw_user_id}.{raw_version}"
     expected = hmac.new(_session_secret(), signed.encode("ascii"), hashlib.sha256).hexdigest()
     if not hmac.compare_digest(supplied, expected):
         return None
