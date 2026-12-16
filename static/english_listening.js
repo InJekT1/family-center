@@ -43,7 +43,7 @@
     const questions=[
       {q:dialogue.q,options:dialogue.options,answer:dialogue.answer,ru:dialogue.ru},
       {q:'Who speaks last in the conversation?',options:[...new Set([last[0],...speakers.filter(name=>name!==last[0]),'Another person'])].slice(0,3),answer:last[0],ru:'Последнюю реплику произносит '+last[0]+'.'},
-      {q:'What do you hear at the end of the conversation?',options:[last[1],...lastTexts.filter(value=>value!==last[1])].slice(0,3),answer:last[1],ru:'Последняя реплика: '+last[1]},
+      {q:'What do you hear at the end of the conversation?',options:[...new Set([last[1],...lastTexts.filter(value=>value!==last[1]),...dialogue.options.filter(value=>value!==last[1])])].slice(0,3),answer:last[1],ru:'Последняя реплика: '+last[1]},
       {q:'How many speaking turns are there?',options:[String(Math.max(1,count-1)),String(count),String(count+1)],answer:String(count),ru:'В разговоре '+count+' реплик.'}
     ];
     return questions.map((question,index)=>({...dialogue,...question,id:dialogue.id+'-q'+(index+1),dialogueId:dialogue.id,questionIndex:index+1}));
