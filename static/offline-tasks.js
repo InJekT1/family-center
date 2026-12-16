@@ -389,6 +389,8 @@
                 actual_price: 0, last_price: 0, price_weight: '', product_url: fields.product_url || '',
                 is_bought: false, is_base_basket: false, pending: true
             });
+            // Keep a newly added item visible even when the list is paginated.
+            shoppingVisibleLimit = Math.max(shoppingVisibleLimit, items.length);
         } else if (type === 'store_add') {
             snap.shopping.stores = Array.isArray(snap.shopping.stores) ? snap.shopping.stores : [];
             snap.shopping.stores.push({ id: 'local-store-' + operation.action_id, name: fields.name, pending: true });
