@@ -66,6 +66,20 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('value="0.68"', template)
         self.assertIn('value="0.9"', template)
 
+    def test_english_listening_dialogue_playback_and_speaking_are_safe(self):
+        root = Path(__file__).resolve().parents[1]
+        listening = (root / "static" / "english_listening.js").read_text(encoding="utf-8")
+        speak = listening.split("function speak(text,rate)", 1)[1].split("function stop()", 1)[0]
+        playback = listening.split("function playDialogue()", 1)[1].split("function selectDialogueLevel", 1)[0]
+        self.assertNotIn("d.lines", speak)
+        self.assertNotIn("speakerIndex", speak)
+        self.assertIn("const speakers=[...new Set(d.lines.map(x=>x[0]))]", playback)
+        self.assertIn("token!==playbackToken", playback)
+        self.assertIn("item.q", listening)
+        self.assertIn("current.lines[current.lines.length-1][1]", listening)
+        self.assertIn("control.style.display=item.lines?'none':'inline-flex'", listening)
+        self.assertIn("playbackTimer=setTimeout(next,350)", listening)
+
     def test_english_vocabulary_cards_show_contextual_examples_after_reveal(self):
         root = Path(__file__).resolve().parents[1]
         units = (root / "static" / "english_units.js").read_text(encoding="utf-8")
