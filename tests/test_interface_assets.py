@@ -2135,3 +2135,40 @@ class EnglishA2ExtendedReadingListeningTests(unittest.TestCase):
         self.assertIn("item.extended?extendedListeningDialogues", script)
         self.assertIn("!listeningExtended", script)
         self.assertIn("Дополнительное аудирование", template)
+
+
+class EnglishA2RoleplayConversationTests(unittest.TestCase):
+    def test_roleplay_contains_four_ordered_scenarios_and_sixteen_turns(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        start = script.index("const roleplayScenariosA2=[")
+        end = script.index("\n];", start)
+        bank = script[start:end]
+        self.assertEqual(bank.count("title:"), 4)
+        self.assertEqual(bank.count("id:'"), 16)
+        for scenario in ("В отеле: изменить бронирование", "У врача: описать самочувствие", "В магазине: вернуть покупку", "С другом: договориться о встрече"):
+            self.assertIn(scenario, bank)
+        self.assertIn("shuffle(roleplayScenariosA2).flatMap", script)
+
+    def test_roleplay_audio_feedback_and_mistake_review_are_wired(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        self.assertIn("audioButton(item.prompt)", script)
+        self.assertIn("audioButton(item.answer)", script)
+        self.assertIn("function saveRoleplayMistakes", script)
+        self.assertIn("function startRoleplay(review=false)", script)
+        self.assertIn("startRoleplay(true)", script)
+        self.assertIn("roleplayMistakes().length", script)
+        self.assertIn("16 последовательных реплик", template)
+        self.assertIn("else if(mode==='roleplay'){nextRoleplay();}", script)
+
+    def test_roleplay_does_not_increment_mandatory_a2_progress(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        start = script.index("function finishRoleplay()")
+        end = script.index("function nextRoleplay()", start)
+        finish = script[start:end]
+        self.assertIn("Дополнительная практика не меняет обязательный прогресс A2", finish)
+        self.assertNotIn("state.progress", finish)
+        self.assertNotIn("save(state)", finish)
