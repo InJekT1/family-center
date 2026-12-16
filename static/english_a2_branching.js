@@ -84,21 +84,22 @@ function renderList(){
  scenarios.forEach(item=>{const row=document.createElement('div');row.style.cssText='display:grid;gap:4px;padding:9px;border:1px solid var(--border);border-radius:9px;';const title=document.createElement('b');title.textContent=item.title;const stats=document.createElement('small');stats.style.color='var(--muted)';const saved=data[item.id]||{};stats.textContent=saved.completed?'Завершено · лучший результат '+(saved.best||0)+'%':'Дополнительная разговорная практика · A2';const btn=document.createElement('button');btn.type='button';btn.className='secondary';btn.textContent='Начать разговор';btn.style.minHeight='42px';btn.addEventListener('click',()=>start(item.id));row.append(title,stats,btn);box.append(row)});
 }
 function start(id){scenario=scenarios.find(x=>x.id===id);if(!scenario)return;nodeId='start';step=1;score=0;answered=false;completedView=false;sessionMistakes=[];const panel=$('english-a2-branching-stage');panel.style.display='block';$('english-a2-branching-title').textContent=scenario.title;panel.scrollIntoView({behavior:'smooth',block:'start'});renderNode();}
+function shuffleChoices(items){const copy=items.slice();for(let i=copy.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]];}return copy;}
 function renderNode(){
  const node=scenario.nodes[nodeId];if(!node){finish();return}answered=false;$('english-a2-branching-progress').textContent='Шаг '+step+' · '+scenario.title;$('english-a2-branching-prompt').textContent=node.prompt;$('english-a2-branching-translation').textContent=node.translation;$('english-a2-branching-task').textContent='Твоя задача: '+node.task;const choices=$('english-a2-branching-choices');choices.replaceChildren();$('english-a2-branching-feedback').textContent='';$('english-a2-branching-next').style.display='none';
- node.choices.forEach((choice,index)=>{const btn=document.createElement('button');btn.type='button';btn.className='secondary';btn.textContent=choice.text;btn.style.cssText='min-height:44px;height:auto;text-align:left;padding:10px;';btn.addEventListener('click',()=>choose(index,btn));choices.append(btn)});
+ shuffleChoices(node.choices.map((choice,index)=>({...choice,quality:index===0?2:index===2?1:0}))).forEach((choice,index)=>{const btn=document.createElement('button');btn.type='button';btn.className='secondary';btn.textContent=choice.text;btn.style.cssText='min-height:44px;height:auto;text-align:left;padding:10px;';btn.addEventListener('click',()=>choose(index,btn));choices.append(btn)});
 }
 function choose(index,button){
- if(answered)return;answered=true;const node=scenario.nodes[nodeId],choice=node.choices[index];if(index===0)score++;else sessionMistakes.push({scenario:scenario.id,node:nodeId,choice:index,at:Date.now()});
- Array.from($('english-a2-branching-choices').children).forEach((el,i)=>{el.disabled=true;if(i===index)el.style.borderColor=index===0?'#16a34a':'#d97706';});
+ if(answered)return;answered=true;const node=scenario.nodes[nodeId],choice=node.choices[index];score+=choice.quality;if(choice.quality<2)sessionMistakes.push({scenario:scenario.id,node:nodeId,quality:choice.quality,at:Date.now()});
+ Array.from($('english-a2-branching-choices').children).forEach((el,i)=>{el.disabled=true;if(i===index)el.style.borderColor=choice.quality===2?'#16a34a':choice.quality===1?'#d97706':'#dc2626';});
  $('english-a2-branching-feedback').textContent=choice.feedback+'\nСобеседник отвечает: '+choice.reply;
  $('english-a2-branching-feedback').style.whiteSpace='pre-line';
  $('english-a2-branching-next').textContent=choice.next?'Продолжить разговор':'Завершить разговор';
  $('english-a2-branching-next').style.display='block';nodeId=choice.next;
 }
 function finish(){
- const pct=Math.round(score/step*100),data=read(),old=data[scenario.id]||{};data[scenario.id]={completed:true,best:Math.max(Number(old.best)||0,pct),last:pct,at:new Date().toISOString(),attempts:(Number(old.attempts)||0)+1};write(data);
- $('english-a2-branching-progress').textContent='Разговор завершён · '+score+' из '+step+' удачных ответов ('+pct+'%)';
+ const pct=Math.round(score/(step*2)*100),data=read(),old=data[scenario.id]||{};data[scenario.id]={completed:true,best:Math.max(Number(old.best)||0,pct),last:pct,at:new Date().toISOString(),attempts:(Number(old.attempts)||0)+1};write(data);
+ $('english-a2-branching-progress').textContent='Разговор завершён · '+score+' из '+(step*2)+' баллов ('+pct+'%)';
  $('english-a2-branching-prompt').textContent='Ты прошёл ситуацию: '+scenario.title;
  $('english-a2-branching-translation').textContent='Посмотри на свои ответы и обрати внимание на более естественные формулировки.';
  $('english-a2-branching-task').textContent='Ошибки этой попытки: '+sessionMistakes.length+'. Повтори ситуацию, чтобы попробовать другие варианты.';
