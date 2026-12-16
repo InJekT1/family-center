@@ -13,6 +13,15 @@ from app.main import app, _aggregate_recipe_ingredients, _estimate_recipe_ingred
 
 
 class InterfaceAssetTests(unittest.TestCase):
+    def test_english_spaced_repetition_uses_local_calendar_dates(self):
+        root = Path(__file__).resolve().parents[1]
+        course = (root / "static" / "english_course.js").read_text(encoding="utf-8")
+        # UTC ISO dates can be yesterday/tomorrow relative to the learner's
+        # local calendar near midnight, shifting spaced-repetition intervals.
+        self.assertIn("const today=()=>localDate();", course)
+        self.assertIn("return localDate(d);", course)
+        self.assertNotIn("new Date().toISOString().slice(0,10)", course)
+
     def test_gitignore_excludes_local_session_secret_and_sqlite_sidecars(self):
         root = Path(__file__).resolve().parents[1]
         ignored = (root / ".gitignore").read_text(encoding="utf-8").splitlines()
