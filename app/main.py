@@ -6004,6 +6004,8 @@ def delete_mandatory(mp_id: int, request: Request, b_mode: str = Form("shared"),
 @app.post("/tasks/complete_batch")
 async def complete_tasks_batch(request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_tasks:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if user:
         form = await request.form()
         list_id = int(form.get("list_id", 0) or 0)
