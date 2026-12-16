@@ -41,6 +41,21 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("What does the customer want?", listening)
         self.assertIn("Why can Nina not go now?", listening)
 
+    def test_english_listening_dialogue_bank_has_32_scenarios_and_error_review(self):
+        root = Path(__file__).resolve().parents[1]
+        listening = (root / "static" / "english_listening.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        bank = listening.split("const dialogueBanks={", 1)[1].split("let level=", 1)[0]
+        self.assertEqual(bank.count("\\\"id\\\":\\\"a0-"), 16)
+        self.assertEqual(bank.count("\\\"id\\\":\\\"a1-"), 16)
+        self.assertIn("slice(0,8)", listening)
+        self.assertIn("function startReview()", listening)
+        self.assertIn("mistakes:mistakes.slice(-40)", listening)
+        self.assertIn("$('listening-review')?.addEventListener('click',startReview)", listening)
+        self.assertIn('id="listening-review"', template)
+        self.assertIn("speechSynthesis", listening)
+        self.assertIn("window.SpeechRecognition||window.webkitSpeechRecognition", listening)
+
     def test_english_vocabulary_cards_show_contextual_examples_after_reveal(self):
         root = Path(__file__).resolve().parents[1]
         units = (root / "static" / "english_units.js").read_text(encoding="utf-8")
