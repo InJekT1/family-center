@@ -56,6 +56,16 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("speechSynthesis", listening)
         self.assertIn("window.SpeechRecognition||window.webkitSpeechRecognition", listening)
 
+    def test_english_listening_dialogue_audio_supports_adjustable_speed_and_speaker_voices(self):
+        root = Path(__file__).resolve().parents[1]
+        listening = (root / "static" / "english_listening.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        self.assertIn("$('listening-speed')?.value", listening)
+        self.assertIn("voices[speakerIndex%voices.length]", listening)
+        self.assertIn('id="listening-speed"', template)
+        self.assertIn('value="0.68"', template)
+        self.assertIn('value="0.9"', template)
+
     def test_english_vocabulary_cards_show_contextual_examples_after_reveal(self):
         root = Path(__file__).resolve().parents[1]
         units = (root / "static" / "english_units.js").read_text(encoding="utf-8")
