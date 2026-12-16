@@ -15,11 +15,11 @@
   const KEY='familyCenterEnglishDialogsA1_v1', GRAMMAR='familyCenterEnglishGrammarA1_v1';
   const $=id=>document.getElementById(id);
   let progress={};try{progress=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){progress={};}
-  let active=0,questionIndex=0,correct=0,answered=false,playing=false,resultShown=false,speechRecognition=null,speakingLine=0;
+  let active=0,questionIndex=0,correct=0,answered=false,playing=false,resultShown=false,speechRecognition=null,speakingLine=0,roleplayIndex=0,roleplayScore=0,roleplayAnswered=false;
   function save(){try{localStorage.setItem(KEY,JSON.stringify(progress));}catch(e){}window.dispatchEvent(new CustomEvent('family-english-progress'));}
   function grammarDone(){try{const p=JSON.parse(localStorage.getItem(GRAMMAR)||'{}')||{};return Array.from({length:12},(_,i)=>!!(p[i]&&p[i].done)).every(Boolean);}catch(e){return false;}}
   function speak(text){return new Promise(resolve=>{if(!('speechSynthesis'in window)){resolve(false);return;}const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=.82;const v=speechSynthesis.getVoices().find(x=>/^en(-|_)/i.test(x.lang));if(v)u.voice=v;u.onend=()=>resolve(true);u.onerror=()=>resolve(false);speechSynthesis.speak(u);});}
-  function stop(){if(speechRecognition){try{speechRecognition.abort();}catch(e){}speechRecognition=null;}if('speechSynthesis'in window)speechSynthesis.cancel();playing=false;const b=$('dialogue-play');if(b)b.textContent='🔊 Прослушать диалог';}
+  function stop(){const current=speechRecognition;speechRecognition=null;if(current){current.onresult=null;current.onerror=null;current.onend=null;try{current.abort();}catch(e){}}if('speechSynthesis'in window)speechSynthesis.cancel();playing=false;const b=$('dialogue-play');if(b)b.textContent='🔊 Прослушать диалог';}
   function render(){
     if(!$('dialogue-list'))return;
     const unlocked=grammarDone(),done=dialogues.filter((_,i)=>progress[i]&&progress[i].done).length;
@@ -92,15 +92,84 @@
         const messages={'not-allowed':'Нет доступа к микрофону. Проверь разрешение браузера.','service-not-allowed':'Распознавание речи запрещено браузером.','no-speech':'Речь не услышана. Попробуй ещё раз.','audio-capture':'Микрофон не найден.'};
         $('dialogue-speaking-result').textContent=messages[event.error]||'Не удалось распознать речь: '+event.error+'.';
       };
-      recognition.onend=()=>{if(speechRecognition===recognition)speechRecognition=null;record.disabled=false;record.textContent='🎙 Повторить фразу';};
+      recognition.onend=()=>{if(speechRecognition!==recognition)return;speechRecognition=null;record.disabled=false;record.textContent='🎙 Повторить фразу';};
       try{recognition.start();}catch(e){record.disabled=false;record.textContent='🎙 Повторить фразу';$('dialogue-speaking-result').textContent='Не удалось запустить микрофон. Попробуй ещё раз.';}
     };
-    $('dialogue-speaking-next').onclick=()=>{speakingLine=(speakingLine+1)%dialogues[active].lines.length;renderSpeaking();};
+    $('dialogue-speaking-next').onclick=()=>{stop();speakingLine=(speakingLine+1)%dialogues[active].lines.length;renderSpeaking();};
+  }
+  function roleplayChoices(dialogueIndex,turnIndex){
+    const lines=dialogues[dialogueIndex].lines,expected=lines[turnIndex*2+1],pool=[];
+    dialogues.forEach((dialogue,index)=>{if(index===dialogueIndex)return;dialogue.lines.forEach(line=>{if(line[0]!==expected[0]&&!pool.some(item=>item[0]===line[0]))pool.push(line);});});
+    const distractors=[];for(let offset=0;offset<pool.length&&distractors.length<2;offset++){const candidate=pool[(dialogueIndex*7+turnIndex*13+offset)%pool.length];if(candidate[0]!==expected[0]&&!distractors.some(item=>item[0]===candidate[0]))distractors.push(candidate);}
+    return shuffleRoleplay([expected,...distractors]);
+  }
+  function shuffleRoleplay(items){const result=items.slice();for(let i=result.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[result[i],result[j]]=[result[j],result[i]];}return result;}
+  function renderRoleplay(){
+    const dialogue=dialogues[active],turn=roleplayIndex,context=dialogue.lines[turn*2];
+    $('dialogue-roleplay-count').textContent='Ответ '+(turn+1)+' из 2'+(progress[active]?.roleplayBest!==undefined?' · Лучший результат: '+progress[active].roleplayBest+'/2':'');
+    $('dialogue-roleplay-context').textContent=context[0];
+    $('dialogue-roleplay-context-ru').textContent=context[1];
+    $('dialogue-roleplay-context-ru').style.display='none';
+    $('dialogue-roleplay-feedback').textContent='';
+    $('dialogue-roleplay-translation').textContent='';
+    $('dialogue-roleplay-speech').textContent='';
+    $('dialogue-roleplay-options').innerHTML='';
+    $('dialogue-roleplay-next').style.display='none';
+    $('dialogue-roleplay-next').textContent=turn===1?'Завершить практику':'Следующий ответ →';
+    roleplayAnswered=false;
+    roleplayChoices(active,turn).forEach(choice=>{
+      const button=document.createElement('button');button.type='button';button.className='secondary';button.style.cssText='height:auto;min-height:44px;text-align:left;padding:10px;';
+      button.textContent=choice[0];button.addEventListener('click',()=>answerRoleplay(choice,button));$('dialogue-roleplay-options').appendChild(button);
+    });
+    $('dialogue-roleplay-context-audio').onclick=()=>{stop();speak(context[0]);};
+    $('dialogue-roleplay-context-translation').onclick=()=>{$('dialogue-roleplay-context-ru').style.display='block';};
+  }
+  function answerRoleplay(choice,button){
+    if(roleplayAnswered)return;roleplayAnswered=true;
+    const expected=dialogues[active].lines[roleplayIndex*2+1],correctAnswer=choice[0]===expected[0];
+    if(correctAnswer)roleplayScore++;
+    Array.from($('dialogue-roleplay-options').children).forEach(item=>{item.disabled=true;if(item.textContent===expected[0]){item.style.background='#16a34a';item.style.color='#fff';}});
+    if(!correctAnswer){button.style.background='#dc2626';button.style.color='#fff';}
+    $('dialogue-roleplay-feedback').textContent=correctAnswer?'✓ Хороший ответ!': 'Подходящий ответ: '+expected[0];
+    $('dialogue-roleplay-translation').textContent=expected[1];
+    $('dialogue-roleplay-speech').textContent='Теперь произнеси правильный ответ вслух. Можно сначала послушать образец.';
+    $('dialogue-roleplay-audio').onclick=()=>{stop();speak(expected[0]);};
+    const record=$('dialogue-roleplay-record'),Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+    record.disabled=!Recognition;record.textContent=Recognition?'🎙 Произнести ответ':'Микрофон недоступен';
+    record.onclick=()=>{
+      if(!Recognition)return;stop();
+      const recognition=new Recognition();speechRecognition=recognition;recognition.lang='en-US';recognition.interimResults=false;recognition.maxAlternatives=1;
+      record.disabled=true;record.textContent='Слушаю…';$('dialogue-roleplay-speech').textContent='Произнеси: '+expected[0];
+      recognition.onresult=event=>{
+        if(speechRecognition!==recognition)return;
+        const heard=event.results?.[0]?.[0]?.transcript||'',expectedWords=normalizeSpeech(expected[0]).split(' ').filter(Boolean),heardWords=normalizeSpeech(heard).split(' ').filter(Boolean);
+        const matches=expectedWords.filter(word=>heardWords.includes(word)).length,ratio=expectedWords.length?Math.round(matches/expectedWords.length*100):0;
+        $('dialogue-roleplay-speech').textContent='Распознано: “'+heard+'”. Совпадение слов: '+ratio+'%. Это ориентир распознавания, а не оценка акцента.';
+      };
+      recognition.onerror=event=>{if(speechRecognition!==recognition)return;$('dialogue-roleplay-speech').textContent=event.error==='not-allowed'?'Нет доступа к микрофону. Разреши его в браузере.':'Не удалось распознать речь. Можно повторить самостоятельно.';};
+      recognition.onend=()=>{if(speechRecognition!==recognition)return;speechRecognition=null;record.disabled=false;record.textContent='🎙 Повторить ответ';};
+      try{recognition.start();}catch(error){if(speechRecognition===recognition)speechRecognition=null;record.disabled=false;record.textContent='🎙 Произнести ответ';$('dialogue-roleplay-speech').textContent='Не удалось запустить микрофон.';}
+    };
+    $('dialogue-roleplay-next').style.display='block';
+  }
+  function finishRoleplay(){
+    const previous=progress[active]||{},best=Math.max(Number(previous.roleplayBest)||0,roleplayScore);
+    progress[active]={...previous,roleplayBest:best,roleplayLast:roleplayScore,roleplayAt:new Date().toISOString()};
+    save();
+    $('dialogue-roleplay-count').textContent='Практика завершена · '+roleplayScore+' из 2';
+    $('dialogue-roleplay-context').textContent=roleplayScore===2?'Отлично! Ты выбрал оба подходящих ответа.':'Хорошая попытка. Вернись к этой ситуации позже и попробуй снова.';
+    $('dialogue-roleplay-context-ru').style.display='none';
+    $('dialogue-roleplay-options').innerHTML='';
+    $('dialogue-roleplay-feedback').textContent='Результат сохранён. Лучший результат: '+best+'/2.';
+    $('dialogue-roleplay-translation').textContent='';
+    $('dialogue-roleplay-speech').textContent='';
+    $('dialogue-roleplay-next').textContent='Повторить разговор';$('dialogue-roleplay-next').style.display='block';
+    window.FamilyEnglishStats?.record({type:'dialogue-roleplay',title:'Ответ собеседнику: '+dialogues[active].title,score:roleplayScore,total:2,passed:roleplayScore===2});
   }
   function openLesson(i){
-    stop();active=i;questionIndex=0;correct=0;answered=false;resultShown=false;
+    stop();active=i;questionIndex=0;correct=0;answered=false;resultShown=false;roleplayIndex=0;roleplayScore=0;
     $('dialogue-stage').style.display='block';$('dialogue-title').textContent=dialogues[i].title;$('dialogue-goal').textContent=dialogues[i].goal;
-    renderVocabulary(dialogues[i].vocab||[]);speakingLine=0;renderSpeaking();
+    renderVocabulary(dialogues[i].vocab||[]);speakingLine=0;renderSpeaking();renderRoleplay();
     $('dialogue-transcript').style.display='none';$('dialogue-play').textContent='🔊 Прослушать диалог';
     $('dialogue-play').onclick=playAll;
     $('dialogue-transcript-toggle').onclick=showTranscript;
