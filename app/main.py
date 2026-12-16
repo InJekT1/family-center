@@ -2542,6 +2542,7 @@ async def adjust_piggy(bank_id: int, request: Request, action: str = Form(...), 
     bank = db.query(models.PiggyBank).filter(models.PiggyBank.id == bank_id, models.PiggyBank.family_id == user.family_id).first()
     if (
         bank and can_user_see(bank, user.id)
+        and (bank.is_shared or bank.owner_id == user.id)
         and b_mode in ("shared", "personal")
         and bool(bank.is_shared) == (b_mode == "shared")
         and action in ("add", "sub")
@@ -2613,7 +2614,8 @@ async def pay_mandatory(mp_id: int, request: Request, actual_amount: float = For
     expected_mode = "shared" if mp and mp.is_shared else "personal"
     if mp and b_mode != expected_mode:
         return RedirectResponse(url=f"/?tab=budget&b_mode={expected_mode}", status_code=303)
-    if mp and can_user_see(mp, user.id) and not mp.is_paid_this_month and math.isfinite(actual_amount) and actual_amount > 0:
+    if (mp and can_user_see(mp, user.id) and (mp.is_shared or mp.owner_id == user.id)
+        and not mp.is_paid_this_month and math.isfinite(actual_amount) and actual_amount > 0):
         family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
         if not family:
             return RedirectResponse(url="/?tab=budget", status_code=303)
@@ -5955,7 +5957,8 @@ def edit_mandatory(mp_id: int, request: Request, title: str = Form(...), default
         return RedirectResponse(url="/", status_code=303)
     _lock_family_budget(db, user.family_id)
     mp = db.query(models.MandatoryPayment).filter(models.MandatoryPayment.id == mp_id, models.MandatoryPayment.family_id == user.family_id).first()
-    if mp and can_user_see(mp, user.id) and title.strip() and math.isfinite(default_amount) and default_amount >= 0:
+    if (mp and can_user_see(mp, user.id) and (mp.is_shared or mp.owner_id == user.id)
+        and title.strip() and math.isfinite(default_amount) and default_amount >= 0):
         mp.title = title.strip()
         mp.default_amount = default_amount
         db.commit()
@@ -5969,7 +5972,7 @@ def delete_mandatory(mp_id: int, request: Request, b_mode: str = Form("shared"),
         return RedirectResponse(url="/", status_code=303)
     _lock_family_budget(db, user.family_id)
     mp = db.query(models.MandatoryPayment).filter(models.MandatoryPayment.id == mp_id, models.MandatoryPayment.family_id == user.family_id).first()
-    if mp and can_user_see(mp, user.id):
+    if mp and can_user_see(mp, user.id) and (mp.is_shared or mp.owner_id == user.id):
         # Preserve the historical expense, but detach it from the deleted template.
         db.query(models.Transaction).filter(
             models.Transaction.family_id == user.family_id,
