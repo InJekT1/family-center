@@ -63,6 +63,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("Who speaks last in the conversation?", expand)
         self.assertIn("What do you hear at the end of the conversation?", expand)
         self.assertIn("How many speaking turns are there?", expand)
+        self.assertIn("new Set([last[1]", expand)
+        self.assertIn("dialogue.options.filter(value=>value!==last[1])", expand)
         self.assertIn("dialogue.id+'-q'+(index+1)", expand)
         self.assertIn("items=expandDialogues(shuffle(dialogueBanks[level]).slice(0,8))", listening)
         self.assertIn("item.questionIndex||1", listening)
