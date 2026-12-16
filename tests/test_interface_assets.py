@@ -63,7 +63,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("count(r,12)", daily)
         self.assertIn("count(r,12", read("english_path.js"))
         self.assertIn("countDone('familyCenterEnglishReading_v1',12)", exams)
-        self.assertIn("allLessons('familyCenterEnglishReading_v1',8)", read("english_listening.js"))
+        self.assertIn("allLessons('familyCenterEnglishReading_v1',12)", read("english_listening.js"))
         for pattern in ("ph обычно звучит", "ai, ay, ee, ea, oa и ow", "ar, or, er, ir и ur", "Урок 12. Ударение"):
             self.assertIn(pattern, reading)
         words_section = course.split("const words = [", 1)[1].split("\n  ];", 1)[0]
