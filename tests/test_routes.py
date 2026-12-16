@@ -1178,8 +1178,8 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(foreign_toggle.status_code, 303)
         self.assertEqual(foreign_delete.status_code, 303)
 
-        # A retry after a successful purchase must not create another expense
-        # or replace the amount recorded by the first request.
+        # A retry must not replace the first recorded item price or book a
+        # separate expense before the receipt is closed.
         first = self.client.post(
             f"/shopping/toggle/{own_id}",
             data={"actual_spent": "75"},
@@ -1205,8 +1205,7 @@ class RouteAuthorizationTests(unittest.TestCase):
                 type="expense",
                 category="Продукты",
             ).all()
-            self.assertEqual(len(expenses), 1)
-            self.assertEqual(expenses[0].amount, 75)
+            self.assertEqual(len(expenses), 0)
             self.assertEqual(
                 db.query(models.Transaction).filter_by(family_id=self.family_b_id).count(),
                 0,
@@ -2068,9 +2067,9 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(family.household_fund_spent, 80)
             self.assertEqual(
                 sorted((tx.comment, tx.amount) for tx in expenses),
-                [("Покупка: Diapers", 80), ("Пополнение фонда: Продукты", 300)],
+                [("Пополнение фонда: Продукты", 300)],
             )
-            self.assertEqual(sum(tx.amount for tx in expenses), 380)
+            self.assertEqual(sum(tx.amount for tx in expenses), 300)
             self.assertEqual(db.query(models.PurchaseReceipt).filter_by(
                 family_id=self.family_a_id,
             ).count(), 2)
@@ -3674,7 +3673,7 @@ class RouteAuthorizationTests(unittest.TestCase):
                 0,
             )
 
-    def test_repeated_shopping_purchase_confirmation_creates_one_expense(self):
+    def test_repeated_shopping_purchase_confirmation_records_price_without_premature_expense(self):
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
             family.current_period = "10.12.2026 – 09.01.2027"
@@ -3691,8 +3690,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertTrue(item.is_bought)
             self.assertEqual(item.actual_price, 123.45)
             self.assertEqual(item.last_price, 123.45)
-            self.assertEqual(len(expenses), 1)
-            self.assertEqual(expenses[0].amount, 123.45)
+            self.assertEqual(len(expenses), 0)
 
     def test_shopping_toggle_rejects_non_finite_actual_spend(self):
         with self.TestSessionLocal() as db:
