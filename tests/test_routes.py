@@ -1568,6 +1568,8 @@ class RouteAuthorizationTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 303)
         self.assertIn("mileage_error=lower_than_current", response.headers.get("location", ""))
+        error_page = self.client.get(response.headers["location"])
+        self.assertIn("Новый пробег не может быть меньше", error_page.text)
         with self.TestSessionLocal() as db:
             saved = db.query(models.CarProfile).filter_by(family_id=self.family_a_id).one()
             self.assertEqual(saved.current_mileage, 50000)
