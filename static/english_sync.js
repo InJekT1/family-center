@@ -148,7 +148,8 @@
   // Legacy progress is deliberately NOT imported automatically: on a shared
   // device its owner cannot be inferred. The signed-in user must explicitly
   // inspect and confirm the one-time import into this account's namespace.
-  if(status){
+  const hasLegacyCandidate=KEYS.some(key=>originalGetItem.call(localStorage,key)!==null);
+  if(status&&hasLegacyCandidate){
     const recovery=document.createElement('details');
     recovery.id='english-legacy-recovery';
     recovery.style.cssText='margin:0 0 12px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;font-size:13px;';
