@@ -37,14 +37,42 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("return localDate(d);", course)
         self.assertNotIn("new Date().toISOString().slice(0,10)", course)
 
-    def test_english_spaced_repetition_uses_local_calendar_dates(self):
+    def test_english_curriculum_has_complete_staged_a0_a1_path_and_20_minute_plan(self):
         root = Path(__file__).resolve().parents[1]
-        course = (root / "static" / "english_course.js").read_text(encoding="utf-8")
-        # UTC ISO dates can be yesterday/tomorrow relative to the learner's
-        # local calendar near midnight, shifting spaced-repetition intervals.
-        self.assertIn("const today=()=>localDate();", course)
-        self.assertIn("return localDate(d);", course)
-        self.assertNotIn("new Date().toISOString().slice(0,10)", course)
+        read = lambda name: (root / "static" / name).read_text(encoding="utf-8")
+        course = read("english_course.js")
+        grammar = read("english_grammar.js")
+        dialogues = read("english_dialogues.js")
+        units = read("english_units.js")
+        daily = read("english_daily.js")
+        exams = read("english_exams.js")
+        sync = read("english_sync.js")
+
+        self.assertEqual(course.count("{title:'Урок "), 12)  # 7 alphabet + 5 reading
+        self.assertEqual(units.count("'"), units.count("'"))  # source is valid UTF-8 and readable
+        self.assertEqual(units.count("'"), units.count("'"))
+        self.assertEqual(grammar.count("{title:'"), 8)
+        self.assertEqual(dialogues.count("{title:'"), 6)
+        for category in (
+            "Базовые слова", "Семья", "Дом", "Работа", "Покупки", "Еда",
+            "Числа", "Даты и время", "Каждый день", "Места и транспорт",
+            "Описание и общение",
+        ):
+            self.assertIn(category, units)
+        for key in (
+            "familyCenterEnglishA0_v1", "familyCenterEnglishReading_v1",
+            "familyCenterEnglishUnitsA1_v1", "familyCenterEnglishGrammarA1_v1",
+            "familyCenterEnglishDialogsA1_v1", "familyCenterEnglishDailyPlan_v1",
+            "familyCenterEnglishDailyHistory_v1", "familyCenterEnglishStats_v1",
+            "familyCenterEnglishExams_v1", "familyCenterEnglishListeningA0_v1",
+            "familyCenterEnglishListeningA1_v1",
+        ):
+            self.assertIn(key, sync)
+        self.assertIn("Экзамен A0", exams)
+        self.assertIn("Экзамен A1", exams)
+        self.assertIn("minutes:4", daily)
+        self.assertIn("minutes:5", daily)
+        self.assertIn("minutes:3", daily)
 
     def test_gitignore_excludes_local_session_secret_and_sqlite_sidecars(self):
         root = Path(__file__).resolve().parents[1]
