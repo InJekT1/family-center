@@ -57,7 +57,7 @@ class InterfaceAssetTests(unittest.TestCase):
         sync = read("english_sync.js")
 
         self.assertEqual(course.count("{title:'Урок "), 12)  # 7 alphabet + 5 reading
-        words_section = course.split("const words = [", 1)[1].split("\\n  ];", 1)[0]
+        words_section = course.split("const words = [", 1)[1].split("\n  ];", 1)[0]
         self.assertEqual(sum(line.strip().startswith("[") for line in words_section.splitlines()), 188)
         self.assertEqual(units.count("categories=['"), 1)
         self.assertEqual(units.count("'Базовые слова'"), 1)
