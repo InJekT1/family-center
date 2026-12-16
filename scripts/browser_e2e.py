@@ -1484,6 +1484,9 @@ def run_offline_shopping_e2e(browser, base_url: str) -> None:
         state="visible", timeout=5000
     )
     queue = secure_profile_read(page, identity, "queue")
+    # IndexedDB getAll() is ordered by its primary key, not insertion time.
+    # The queue's created_at timestamp is the authoritative FIFO sequence.
+    queue.sort(key=lambda row: row.get("created_at") or "")
     operation_types = [row.get("payload", {}).get("type") for row in queue]
     assert operation_types == ["store_add", "add", "update", "set_bought", "delete", "load_base"], (
         f"Offline shopping operations must be persisted in FIFO order: {operation_types!r}"
