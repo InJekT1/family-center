@@ -2058,18 +2058,19 @@ def login(username: str = Form(...), password: str = Form(...), db: Session = De
     return resp
 
 @app.post("/logout")
-def logout(request: Request, db: Session = Depends(database.get_db)):
+async def logout(request: Request, db: Session = Depends(database.get_db)):
     # Revoke all sessions for this account, not only the cookie in this browser.
     user = get_current_user(request, db)
     if user:
         user.session_version = int(user.session_version or 1) + 1
         db.commit()
+        await realtime.manager.disconnect_user(user.id)
     resp = RedirectResponse(url="/", status_code=303)
     resp.delete_cookie("user_id", path="/")
     return resp
 
 @app.post("/profile/update")
-def update_profile(
+async def update_profile(
     request: Request,
     display_name: str = Form(""),
     birth_date: str = Form(""),
@@ -2144,6 +2145,7 @@ def update_profile(
         db.commit()
         response = RedirectResponse(url=f"/?tab=profile&ok_msg={quote('Профиль сохранён!')}", status_code=303)
         if password_changed:
+            await realtime.manager.disconnect_user(user.id)
             response.set_cookie(
                 key="user_id",
                 value=make_session_cookie(user.id, user.session_version),
