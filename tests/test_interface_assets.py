@@ -57,6 +57,13 @@ class InterfaceAssetTests(unittest.TestCase):
         sync = read("english_sync.js")
 
         self.assertEqual(course.count("{title:'Урок "), 15)  # 7 alphabet + 8 reading
+        reading = course.split("// Этап 2", 1)[1].split("const key='familyCenterEnglishReading_v1'", 1)[0]
+        self.assertEqual(reading.count("{title:'Урок "), 8)
+        self.assertIn("Array.from({length:8}", units)
+        self.assertIn("count(r,8)", daily)
+        self.assertIn("count(r,8", read("english_path.js"))
+        self.assertIn("countDone('familyCenterEnglishReading_v1',8)", exams)
+        self.assertIn("allLessons('familyCenterEnglishReading_v1',8)", read("english_listening.js"))
         words_section = course.split("const words = [", 1)[1].split("\n  ];", 1)[0]
         self.assertEqual(sum(line.strip().startswith("[") for line in words_section.splitlines()), 250)
         self.assertEqual(units.count("categories=['"), 1)
