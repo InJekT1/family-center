@@ -1422,6 +1422,7 @@ def run_online_shopping_receipt_e2e(browser, base_url: str) -> None:
     purchase_response = page.request.post(
         f"{base_url}/shopping/toggle/{item_id}",
         form={"actual_spent": "123.45"},
+        max_redirects=0,
     )
     assert purchase_response.status == 303, (
         f"Purchase confirmation should redirect, got HTTP {purchase_response.status}"
