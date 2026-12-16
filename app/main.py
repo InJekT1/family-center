@@ -295,11 +295,14 @@ async def enforce_module_permissions(request: Request, call_next):
     ]
     required = next((flag for prefixes, flag in module_rules if path.startswith(prefixes)), None)
     if required:
-        user_id = read_session_cookie(request.cookies.get("user_id"))
-        if user_id:
+        claims = read_session_claims(request.cookies.get("user_id"))
+        if claims:
+            user_id, session_version = claims
             with database.SessionLocal() as permission_db:
                 actor = permission_db.query(models.User).filter(models.User.id == user_id).first()
-                if not actor or not getattr(actor, required, False):
+                if not actor or int(actor.session_version or 1) != session_version:
+                    return RedirectResponse(url="/", status_code=303)
+                if not getattr(actor, required, False):
                     return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     return await call_next(request)
 
@@ -754,34 +757,48 @@ def _session_secret() -> bytes:
         raise RuntimeError("Set SESSION_SECRET to a stable secret in the deployment environment") from exc
 
 
-def make_session_cookie(user_id: int) -> str:
-    raw = str(int(user_id))
+def make_session_cookie(user_id: int, session_version: int = 1) -> str:
+    raw = f"{int(user_id)}.{max(1, int(session_version))}"
     signature = hmac.new(_session_secret(), raw.encode("ascii"), hashlib.sha256).hexdigest()
     return raw + "." + signature
 
 
-def read_session_cookie(value: str | None) -> int | None:
-    if not value or "." not in value:
+def read_session_claims(value: str | None) -> tuple[int, int] | None:
+    if not value:
         return None
-    raw, supplied = value.split(".", 1)
-    if not raw.isdigit() or len(supplied) != 64:
+    parts = value.split(".")
+    if len(parts) != 3:
         return None
-    expected = hmac.new(_session_secret(), raw.encode("ascii"), hashlib.sha256).hexdigest()
+    raw_user_id, raw_version, supplied = parts
+    if not raw_user_id.isdigit() or not raw_version.isdigit() or len(supplied) != 64:
+        return None
+    signed = f"{raw_user_id}.{raw_version}"
+    expected = hmac.new(_session_secret(), signed.encode("ascii"), hashlib.sha256).hexdigest()
     if not hmac.compare_digest(supplied, expected):
         return None
-    return int(raw)
+    user_id, version = int(raw_user_id), int(raw_version)
+    if user_id <= 0 or version <= 0:
+        return None
+    return user_id, version
+
+
+def read_session_cookie(value: str | None) -> int | None:
+    claims = read_session_claims(value)
+    return claims[0] if claims else None
 
 
 def get_current_user(request: Request, db: Session = Depends(database.get_db)):
-    user_id = read_session_cookie(request.cookies.get("user_id"))
-    if not user_id:
+    claims = read_session_claims(request.cookies.get("user_id"))
+    if not claims:
         return None
+    user_id, session_version = claims
     u = db.query(models.User).filter(models.User.id == user_id).first()
-    if u:
-        now = realtime.now_msk()
-        if not u.last_seen or (now - u.last_seen).total_seconds() >= 180:
-            u.last_seen = now
-            db.commit()
+    if not u or int(u.session_version or 1) != session_version:
+        return None
+    now = realtime.now_msk()
+    if not u.last_seen or (now - u.last_seen).total_seconds() >= 180:
+        u.last_seen = now
+        db.commit()
     return u
 
 def ensure_default_chat_rooms(family_id: int, user_id: int, db: Session):
@@ -879,7 +896,9 @@ async def websocket_endpoint(websocket: WebSocket, family_id: int, user_id: int)
     ):
         await websocket.close(code=1008)
         return
-    authenticated_id = read_session_cookie(websocket.cookies.get("user_id"))
+    session_claims = read_session_claims(websocket.cookies.get("user_id"))
+    authenticated_id = session_claims[0] if session_claims else None
+    session_version = session_claims[1] if session_claims else None
     if authenticated_id is None or authenticated_id != user_id:
         await websocket.close(code=1008)
         return
@@ -889,7 +908,7 @@ async def websocket_endpoint(websocket: WebSocket, family_id: int, user_id: int)
             models.User.id == authenticated_id,
             models.User.family_id == family_id
         ).first()
-        if not member:
+        if not member or int(member.session_version or 1) != session_version:
             await websocket.close(code=1008)
             return
         await realtime.manager.connect(family_id, authenticated_id, websocket)
@@ -2013,7 +2032,7 @@ def register(
     resp = RedirectResponse(url="/", status_code=303)
     resp.set_cookie(
         key="user_id",
-        value=make_session_cookie(new_user.id),
+        value=make_session_cookie(new_user.id, new_user.session_version or 1),
         max_age=2592000,
         httponly=True,
         secure=True,
@@ -2028,13 +2047,18 @@ def login(username: str = Form(...), password: str = Form(...), db: Session = De
     if not user or not pwd_context.verify(password, user.hashed_password):
         return RedirectResponse(url=f"/?err={quote('Неверный логин или пароль. Проверьте раскладку и повторите попытку.')}", status_code=303)
     resp = RedirectResponse(url="/", status_code=303)
-    resp.set_cookie(key="user_id", value=make_session_cookie(user.id), max_age=2592000, httponly=True, secure=True, samesite="lax", path="/")
+    resp.set_cookie(key="user_id", value=make_session_cookie(user.id, user.session_version or 1), max_age=2592000, httponly=True, secure=True, samesite="lax", path="/")
     return resp
 
 @app.post("/logout")
-def logout():
+def logout(request: Request, db: Session = Depends(database.get_db)):
+    # Revoke all sessions for this account, not only the cookie in this browser.
+    user = get_current_user(request, db)
+    if user:
+        user.session_version = int(user.session_version or 1) + 1
+        db.commit()
     resp = RedirectResponse(url="/", status_code=303)
-    resp.delete_cookie("user_id")
+    resp.delete_cookie("user_id", path="/")
     return resp
 
 @app.post("/profile/update")
@@ -2072,11 +2096,14 @@ def update_profile(
         # Serialize profile payday changes with shared-ledger writes and period close.
         # The close-day and current-period update must be atomic relative to the budget cycle.
         _lock_family_budget(db, user.family_id)
+        password_changed = False
         if new_password.strip():
             pw_err = check_password_errors(new_password.strip())
             if pw_err:
                 return RedirectResponse(url=f"/?tab=profile&err={quote(pw_err)}", status_code=303)
             user.hashed_password = pwd_context.hash(new_password.strip())
+            user.session_version = int(user.session_version or 1) + 1
+            password_changed = True
         if display_name.strip():
             user.display_name = display_name.strip()
         user.birth_date = birth_date.strip()
@@ -2108,7 +2135,19 @@ def update_profile(
                     if required_end > period_end:
                         family.current_period = f"{period_start.strftime('%d.%m.%Y')} – {required_end.strftime('%d.%m.%Y')}"
         db.commit()
-    return RedirectResponse(url=f"/?tab=profile&ok_msg={quote('Профиль сохранён!')}", status_code=303)
+        response = RedirectResponse(url=f"/?tab=profile&ok_msg={quote('Профиль сохранён!')}", status_code=303)
+        if password_changed:
+            response.set_cookie(
+                key="user_id",
+                value=make_session_cookie(user.id, user.session_version),
+                max_age=2592000,
+                httponly=True,
+                secure=True,
+                samesite="lax",
+                path="/",
+            )
+        return response
+    return RedirectResponse(url="/", status_code=303)
 
 
 @app.post("/settings/preferences")
