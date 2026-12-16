@@ -143,6 +143,11 @@
 <details class="english-module-panel" id="english-panel-english-writing"><summary><span class="english-module-title">Письменная практика</span><span class="english-module-subtitle">Составляй предложения самостоятельно · A0–A1</span><span class="english-module-chevron" aria-hidden="true">⌄</span></summary>
 <section class="card" id="english-writing" style="border-top:1px solid var(--border);border-radius:0;padding:12px;">
   <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">Переводи короткие фразы на английский без готовых вариантов. Регистр и знаки препинания не влияют на проверку. Допустимые правильные формулировки учитываются.</p>
+  <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:8px;">
+    <button type="button" class="primary small" id="english-writing-mode-translate" aria-pressed="true">Перевод</button>
+    <button type="button" class="secondary small" id="english-writing-mode-build" aria-pressed="false">Собери фразу</button>
+    <button type="button" class="secondary small" id="english-writing-mode-fix" aria-pressed="false">Исправь ошибку</button>
+  </div>
   <div style="display:flex;gap:7px;margin-bottom:10px;">
     <button type="button" class="primary small" id="english-writing-level-a0" aria-pressed="true">Начальный A0</button>
     <button type="button" class="secondary small" id="english-writing-level-a1" aria-pressed="false">Базовый A1</button>
@@ -154,6 +159,7 @@
     <div style="height:5px;background:var(--border);border-radius:6px;overflow:hidden;margin:7px 0 12px;"><div id="english-writing-progress" style="height:100%;width:0;background:#0d9488;"></div></div>
     <div id="english-writing-prompt" style="font-size:19px;font-weight:750;text-align:center;margin:15px 0;"></div>
     <label for="english-writing-answer" style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;">Твой ответ на английском</label>
+    <div id="english-writing-word-bank" hidden style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;"></div>
     <input id="english-writing-answer" type="text" autocomplete="off" autocapitalize="sentences" spellcheck="false" placeholder="Напиши предложение…" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--text);font-size:16px;">
     <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;">
       <button type="button" class="primary small" id="english-writing-submit">Проверить</button>
