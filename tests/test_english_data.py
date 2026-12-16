@@ -92,13 +92,25 @@ class EnglishDataTests(unittest.TestCase):
         self.assertEqual(self.db.query(models.EnglishWord).count(), 0)
 
     def test_import_caps_rows_at_500_and_truncates_transcriptions(self):
-        rows = "\n".join(f"word{i} | {'e' * 120} | {'r' * 120} | translation" for i in range(510))
+        # Keep the 510-row fixture below the separate 100 KB request-size limit.
+        rows = "\n".join(f"word{i} | {'e' * 101} | {'r' * 10} | t" for i in range(510))
         imported = parse_and_import_words(rows, "A2", 2, self.db)
         self.assertEqual(imported, 500)
         first = self.db.query(models.EnglishWord).filter_by(word="word0").one()
         self.assertEqual(len(first.transcription), 100)
         self.assertEqual(len(first.ru_transcription), 10)
         self.assertIsNone(self.db.query(models.EnglishWord).filter_by(word="word500").first())
+
+        self.assertEqual(
+            parse_and_import_words(
+                f"truncation | {'e' * 120} | {'r' * 120} | translation",
+                "A2", 2, self.db,
+            ),
+            1,
+        )
+        truncated = self.db.query(models.EnglishWord).filter_by(word="truncation").one()
+        self.assertEqual(len(truncated.transcription), 100)
+        self.assertEqual(len(truncated.ru_transcription), 100)
 
 
 if __name__ == "__main__":
