@@ -2657,7 +2657,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(payment.default_amount, 700)
             self.assertFalse(payment.is_paid_this_month)
 
-    def test_visible_private_mandatory_payment_cannot_be_managed_by_another_member(self):
+    def test_private_mandatory_payment_cannot_be_managed_by_another_member(self):
         with self.TestSessionLocal() as db:
             payment = models.MandatoryPayment(
                 family_id=self.family_a_id, owner_id=self.user_b_id,
@@ -2668,7 +2668,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             db.commit()
             payment_id = payment.id
 
-        # User A can see the record but must not pay, edit, or delete it.
+        # User A must not pay, edit, or delete another member's private record.
         pay = self.client.post(
             f"/mandatory/pay/{payment_id}",
             data={"actual_amount": "700", "b_mode": "personal"},
@@ -5915,7 +5915,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertTrue(close.is_active)
             self.assertEqual(
                 [(item.period_label, item.status) for item in confirmations],
-                [(previous_period, "no_income"), ("10.01.2027 – 09.02.2027", "no_income")],
+                [("10.01.2027 – 09.02.2027", "no_income"), (previous_period, "no_income")],
             )
 
     def test_reopening_period_preserves_new_shared_income_and_expenses(self):
