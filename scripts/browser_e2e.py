@@ -1215,8 +1215,7 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
     for index, wrong in enumerate(wrong_answers):
         page.locator("#grammar-options button").filter(has_text=wrong).first.click()
         page.locator("#grammar-next").wait_for(state="visible")
-        if index < len(wrong_answers) - 1:
-            page.locator("#grammar-next").click()
+        page.locator("#grammar-next").click()
     retry = page.locator("#grammar-next")
     assert retry.inner_text() == "Повторить тест"
     retry.click()
@@ -1242,8 +1241,7 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
     for index, wrong in enumerate(wrong_answers):
         page.locator("#dialogue-options button").filter(has_text=wrong).first.click()
         page.locator("#dialogue-next").wait_for(state="visible")
-        if index < len(wrong_answers) - 1:
-            page.locator("#dialogue-next").click()
+        page.locator("#dialogue-next").click()
     retry = page.locator("#dialogue-next")
     assert retry.inner_text() == "Повторить вопросы"
     retry.click()
