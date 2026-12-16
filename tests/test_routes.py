@@ -2079,6 +2079,27 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertIsNone(db.query(models.ShoppingItem).filter_by(id=first_id).one_or_none())
             self.assertIsNotNone(db.query(models.ShoppingItem).filter_by(id=second_id).one_or_none())
 
+    def test_health_ai_applies_fgds_recommendation_from_age_45(self):
+        from datetime import date
+        from types import SimpleNamespace
+
+        age_44 = SimpleNamespace(
+            id=101, display_name="Age 44", birth_date="1981-12-17", gender="M",
+        )
+        age_45 = SimpleNamespace(
+            id=102, display_name="Age 45", birth_date="1981-12-16", gender="M",
+        )
+        recommendations = main_module.health_ai.get_recommended_checkups(
+            [age_44, age_45], set(), date(2026, 12, 16),
+        )
+        fgds_members = {
+            item["member_id"] for item in recommendations
+            if item["code"].endswith("_404n_fgds")
+        }
+        self.assertNotIn(age_44.id, fgds_members)
+        self.assertIn(age_45.id, fgds_members)
+
+
     def test_new_health_records_are_private_to_creator_and_named_patient(self):
         with self.TestSessionLocal() as db:
             treatment = models.ActiveTreatmentCourse(
