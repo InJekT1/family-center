@@ -116,7 +116,7 @@
     options.slice().sort(()=>Math.random()-.5).forEach(option=>{const b=document.createElement('button');b.type='button';b.className='secondary';b.style.cssText='height:auto;min-height:44px;text-align:left;white-space:normal;';b.textContent=option;b.addEventListener('click',()=>{box.querySelectorAll('button').forEach(x=>x.disabled=true);const ok=option===answer;if(ok)score++;else wrong.push({prompt,answer,chosen:option,explain});b.className=ok?'success':'danger';const note=document.createElement('p');note.textContent=(ok?'Верно. ':'Правильный ответ: '+answer+'. ')+explain;note.style.cssText='font-size:13px;line-height:1.45;';host.appendChild(note);const next=document.createElement('button');next.type='button';next.className='primary';next.textContent=index===questions.length-1?'Завершить проверку':'Следующий вопрос';next.addEventListener('click',()=>{index++;showQuestion();});actions.appendChild(next);});box.appendChild(b);});
   }
   function finish(){
-    const passed=score>=Math.ceil(questions.length*.8),record={done:passed,score,total:questions.length,wrong:wrong.slice(),attemptedAt:new Date().toISOString()};
+    const passed=score>=Math.ceil(questions.length*.8),record={done:passed||done(active),score,total:questions.length,wrong:wrong.slice(),attemptedAt:new Date().toISOString()};
     state[active]=record;save();window.FamilyEnglishStats?.record({type:'a0-foundations',title:lessons[active].title,score,total:questions.length,passed});
     const host=$('english-foundations-content'),actions=$('english-foundations-actions');host.innerHTML='';
     const h=document.createElement('h3');h.textContent=score+' из '+questions.length+' · '+Math.round(score/questions.length*100)+'%';host.appendChild(h);
