@@ -2206,3 +2206,35 @@ class EnglishA2RoleplaySpeechRecognitionTests(unittest.TestCase):
         self.assertIn("function nextRoleplay(){stopRoleplayRecognition();", script)
         self.assertIn("function finishRoleplay(){stopRoleplayRecognition();", script)
         self.assertIn("stopRoleplayRecognition();$('english-a2-stage').style.display='none'", script)
+
+
+class EnglishA2FreeRoleplayTests(unittest.TestCase):
+    def test_four_free_dialogues_have_three_open_turns_each(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        self.assertIn("const freeRoleplayScenarios=[", script)
+        self.assertEqual(script.count("id:'cafe"), 3)
+        self.assertEqual(script.count("id:'station"), 3)
+        self.assertEqual(script.count("id:'neighbor"), 3)
+        self.assertEqual(script.count("id:'work"), 3)
+        self.assertIn("Свободный диалог · ответь своими словами", script)
+        self.assertIn("model:item.model", script)
+
+    def test_free_roleplay_saves_drafts_and_requires_self_review(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        self.assertIn("familyCenterEnglishA2FreeRoleplay_v1", script)
+        self.assertIn("draft:input.value", script)
+        self.assertIn("completed:!!(input.value.trim().length>=8&&selfCheck.checked)", script)
+        self.assertIn("next.disabled=!(input.value.trim().length>=8&&selfCheck.checked)", script)
+        self.assertIn("Прогресс сохранён на этом устройстве", script)
+
+    def test_free_roleplay_voice_callbacks_are_guarded_and_not_exam_scored(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        self.assertIn("function startFreeRoleplayRecognition(button,input,status)", script)
+        self.assertIn("token===freeRoleplayToken&&mode==='free-roleplay'&&scenario===freeRoleplayScenario&&turn===freeRoleplayTurn", script)
+        self.assertIn("function nextFreeRoleplay()", script)
+        self.assertIn("else if(mode==='free-roleplay'){nextFreeRoleplay();}", script)
+        self.assertIn("не влияет на обязательный экзамен A2", script)
+        self.assertNotIn("state.progress['free-roleplay']", script)
