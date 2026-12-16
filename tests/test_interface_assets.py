@@ -58,7 +58,7 @@ class InterfaceAssetTests(unittest.TestCase):
 
         self.assertEqual(course.count("{title:'Урок "), 15)  # 7 alphabet + 8 reading
         words_section = course.split("const words = [", 1)[1].split("\n  ];", 1)[0]
-        self.assertEqual(sum(line.strip().startswith("[") for line in words_section.splitlines()), 188)
+        self.assertEqual(sum(line.strip().startswith("[") for line in words_section.splitlines()), 250)
         self.assertEqual(units.count("categories=['"), 1)
         self.assertEqual(units.count("'Базовые слова'"), 1)
         self.assertEqual(grammar.count("{title:'"), 8)
