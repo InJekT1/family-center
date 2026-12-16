@@ -165,8 +165,9 @@
   if($('grammar-list')){
     render();
     $('grammar-next').addEventListener('click',()=>{
-      if(resultShown){$('grammar-quiz').style.display='none';$('grammar-stage').style.display='none';return;}
+      // A failed attempt also sets resultShown; handle its retry action first.
       if($('grammar-next').textContent==='Повторить тест'){questionIndex=0;correct=0;resultShown=false;showQuestion();return;}
+      if(resultShown){$('grammar-quiz').style.display='none';$('grammar-stage').style.display='none';return;}
       if(questionIndex===4){finish();return;}
       next();
     });
