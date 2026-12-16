@@ -49,6 +49,31 @@
       ['Who означает:',['кто','почему','как'],'кто','Who = кто.'],
       ['Как спросить «Как дела?»',['How are you?','Where are you?','What are you?'],'How are you?','How = как.'],
       ['Выбери правильный порядок: «Когда она работает?»',['When does she work?','When she does work?','When do she works?'],'When does she work?','Does стоит перед подлежащим, основной глагол без -s.']]}
+
+    {title:'9. There is / There are',goal:'Сказать, что где-то что-то есть.',theory:'There is используем с одним предметом: There is a book. There are — с несколькими: There are two books. Вопрос: Is there…? / Are there…? Отрицание: There is not / There are not.',examples:[['There is a table in the room.','В комнате есть стол.'],['There are two windows.','Есть два окна.'],['Is there a shop near here?','Здесь рядом есть магазин?']],audio:'There is a table. There are two windows. Is there a shop near here?',questions:[
+      ['There ___ a cat in the garden.',['is','are','am'],'is','A cat — один предмет, используем is.'],
+      ['There ___ three chairs.',['is','are','am'],'are','Three chairs — множественное число, используем are.'],
+      ['Как спросить «Здесь есть банк?»',['Is there a bank here?','Are there a bank here?','There is a bank here?'],'Is there a bank here?','В вопросе Is ставим перед there.'],
+      ['Как сказать «В комнате нет стола»?',['There is not a table in the room.','There are not a table in the room.','There not is a table.'],'There is not a table in the room.','Table — один предмет, поэтому there is not.'],
+      ['Выбери правильный вариант:',['Are there two parks?','Is there two parks?','Are there a park?'],'Are there two parks?','Two parks — множественное число.']]},
+    {title:'10. Can / Can not',goal:'Говорить о возможностях и просить о помощи.',theory:'Can означает «мочь / уметь». После can всегда идёт глагол без to и без окончания -s: I can swim. Отрицание — cannot или can’t. Вопрос: Can you…?',examples:[['I can drive.','Я умею водить.'],['She can speak English.','Она умеет говорить по-английски.'],['Can you help me?','Ты можешь мне помочь?']],audio:'I can drive. She can speak English. Can you help me?',questions:[
+      ['He ___ swim.',['can','cans','is can'],'can','После he тоже используем can без окончания.'],
+      ['Как сказать «Я не умею плавать»?',['I can’t swim.','I don’t can swim.','I can not to swim.'],'I can’t swim.','Can’t — отрицательная форма can.'],
+      ['Как спросить «Ты можешь помочь?»',['Can you help?','Do you can help?','Can help you?'],'Can you help?','Вопрос начинается с Can.'],
+      ['Выбери правильное предложение:',['She can cook.','She can cooks.','She cans cook.'],'She can cook.','После can глагол остаётся в начальной форме.'],
+      ['Что означает “I can speak English”?',['Я умею говорить по-английски.','Я хочу говорить по-английски.','Я говорю сейчас.'],'Я умею говорить по-английски.','Can показывает способность или возможность.']]},
+    {title:'11. Предлоги места и времени',goal:'Объяснять, где и когда что-то происходит.',theory:'In — внутри или в большой период: in the room, in July. On — на поверхности и с днями: on the table, on Monday. At — точка или точное время: at home, at seven. Under — под, next to — рядом.',examples:[['The keys are on the table.','Ключи на столе.'],['The cat is under the chair.','Кошка под стулом.'],['I work at seven.','Я работаю в семь.']],audio:'The keys are on the table. The cat is under the chair. I work at seven.',questions:[
+      ['Ключи лежат ___ столе. The keys are ___ the table.',['on','in','at'],'on','On используем для поверхности.'],
+      ['Кошка находится ___ стулом.',['under','on','at'],'under','Under означает «под».'],
+      ['Как правильно: «в июле»?',['in July','on July','at July'],'in July','С месяцами используем in.'],
+      ['Как правильно: «в понедельник»?',['on Monday','in Monday','at Monday'],'on Monday','С днями недели используем on.'],
+      ['Как сказать «в семь часов»?',['at seven','on seven','in seven'],'at seven','С точным временем используем at.']]},
+    {title:'12. Притяжательные слова',goal:'Говорить, кому принадлежит предмет.',theory:'My — мой, your — твой/ваш, his — его, her — её, its — его/её для предмета или животного, our — наш, their — их. Для имени человека можно добавить ’s: Anna’s bag — сумка Анны.',examples:[['This is my phone.','Это мой телефон.'],['Her name is Anna.','Её зовут Анна.'],['Tom’s car is red.','Машина Тома красная.']],audio:'This is my phone. Her name is Anna. Tom’s car is red.',questions:[
+      ['Как сказать «моя семья»?',['my family','his family','their family'],'my family','My означает «мой / моя».'],
+      ['Как сказать «его машина»?',['his car','her car','our car'],'his car','His означает «его».'],
+      ['Как сказать «их дом»?',['their house','our house','your house'],'their house','Their означает «их».'],
+      ['Кому принадлежит “Anna’s bag”?',['Анне','Тому','Мне'],'Анне','Окончание ’s показывает принадлежность человеку.'],
+      ['Выбери правильное предложение:',['Her name is Kate.','She name is Kate.','Hers name is Kate.'],'Her name is Kate.','Перед существительным используем her.']]}
   ];
   const KEY='familyCenterEnglishGrammarA1_v1';
   const $=id=>document.getElementById(id);
