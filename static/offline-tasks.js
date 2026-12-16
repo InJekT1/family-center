@@ -576,6 +576,14 @@
                 }
             }
 
+            // Pending local shopping rows must remain discoverable after a full
+            // reload, even when their originating queue operation is older or
+            // the snapshot already contains the provisional row.
+            shopping.items.forEach((item, index) => {
+                if (item.pending && !item.is_base_basket) {
+                    shoppingVisibleLimit = Math.max(shoppingVisibleLimit, index + 1);
+                }
+            });
             if (changed) {
                 snap.shopping_saved_at = new Date().toISOString();
                 await saveSnapshot(snap, { user_id: snap.user_id, family_id: snap.family_id });
