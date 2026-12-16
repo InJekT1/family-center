@@ -90,6 +90,7 @@
     $('listening-bar').style.width=Math.round(index/items.length*100)+'%';
     $('listening-prompt').textContent=item.lines?('Прослушай диалог и ответь: '+item.q):'Послушай фразу и выбери её значение.';
     if($('listening-play-dialogue'))$('listening-play-dialogue').style.display=item.lines?'inline-flex':'none';
+    ['listening-play','listening-slow','listening-repeat'].forEach(id=>{const control=$(id);if(control)control.style.display=item.lines?'none':'inline-flex';});
     $('listening-feedback').textContent='';$('listening-speaking').style.display='none';$('listening-speech-result').textContent='';
     $('listening-next').style.display='none';$('listening-options').innerHTML='';
     const options=item.lines?item.options:item[2];
@@ -143,7 +144,7 @@
   $('listening-play')?.addEventListener('click',()=>speak(items[index]?.[0],0.82));
   $('listening-slow')?.addEventListener('click',()=>speak(items[index]?.[0],0.62));
   $('listening-repeat')?.addEventListener('click',()=>speak(items[index]?.[0],0.82));
-  $('listening-say-audio')?.addEventListener('click',()=>speak(items[index]?.[0],0.72));
+  $('listening-say-audio')?.addEventListener('click',()=>{const item=items[index];speak(item?.lines?item.lines[item.lines.length-1][1]:item?.[0],0.72);});
   $('listening-mic')?.addEventListener('click',startMic);
   $('listening-self')?.addEventListener('click',()=>{$('listening-speech-result').textContent='Отмечено: ты самостоятельно повторил фразу.';});
   $('listening-next')?.addEventListener('click',()=>{stop();if(index===items.length-1){finish();return;}index++;render();});
