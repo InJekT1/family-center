@@ -2019,8 +2019,8 @@ class RouteAuthorizationTests(unittest.TestCase):
             "fund_type": "food", "amount": "300", "deduct_budget": "on",
             "operation_key": "combined-food-topup",
         }, follow_redirects=False)
-        # Household fund is tracked separately; purchase confirmation records
-        # its expense because this top-up was not deducted from the ledger.
+        # Household fund top-up is external to the shared ledger when deduct_budget is omitted;
+        # receipt closure spends that earmarked fund and records the receipt in purchase history.
         self.client.post("/shopping/fund/topup", data={
             "fund_type": "household", "amount": "200",
             "operation_key": "combined-household-topup",
