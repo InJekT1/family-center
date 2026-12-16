@@ -91,7 +91,7 @@ function renderNode(){
 function choose(index,button){
  if(answered)return;answered=true;const node=scenario.nodes[nodeId],choice=node.choices[index];if(index===0)score++;else sessionMistakes.push({scenario:scenario.id,node:nodeId,choice:index,at:Date.now()});
  Array.from($('english-a2-branching-choices').children).forEach((el,i)=>{el.disabled=true;if(i===index)el.style.borderColor=index===0?'#16a34a':'#d97706';});
- $('english-a2-branching-feedback').textContent=choice.feedback+'\\nСобеседник отвечает: '+choice.reply;
+ $('english-a2-branching-feedback').textContent=choice.feedback+'\nСобеседник отвечает: '+choice.reply;
  $('english-a2-branching-feedback').style.whiteSpace='pre-line';
  $('english-a2-branching-next').textContent=choice.next?'Продолжить разговор':'Завершить разговор';
  $('english-a2-branching-next').style.display='block';nodeId=choice.next;
