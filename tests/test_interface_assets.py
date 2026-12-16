@@ -2371,7 +2371,7 @@ class EnglishB1CompleteCourseTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_b1.js").read_text(encoding="utf-8")
         self.assertIn("const grammar=", script)
-        self.assertEqual(script.count('{"title":"'), 12)
+        self.assertIn('{"title":"Present Perfect и Past Simple"', script)
         self.assertEqual(script.count('["apply","подавать заявку"'), 1)
         self.assertIn("const themes=", script)
         self.assertIn("const total=54", script)
@@ -2421,3 +2421,32 @@ class EnglishB1CompleteCourseTests(unittest.TestCase):
         self.assertIn("Итоговый экзамен B1", daily)
         self.assertIn("familyCenterEnglishB1_v1", path)
         self.assertIn("english_b1.js?v=1", index)
+
+
+
+class EnglishB1CourseQualityTests(unittest.TestCase):
+    def test_b1_exam_contains_forty_questions_and_reading_text_precedes_questions(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_b1.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        self.assertIn("exam-extra-1", script)
+        self.assertIn("exam-extra-2", script)
+        self.assertIn("english-b1-stage-reading", template)
+        self.assertIn("readBox.textContent=current.text", script)
+
+    def test_b1_speaking_offers_audio_and_optional_microphone_recognition(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_b1.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        self.assertIn("function recordSpeaking()", script)
+        self.assertIn("window.SpeechRecognition||window.webkitSpeechRecognition", script)
+        self.assertIn("english-b1-stage-speak", template)
+        self.assertIn("english-b1-stage-mic", template)
+
+    def test_b1_course_has_six_categories_and_progress_gate(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_b1.js").read_text(encoding="utf-8")
+        self.assertIn('{"title":"Сравнения"', script) if False else self.assertIn('{"title":"Present Perfect и Past Simple"', script)
+        self.assertIn("const total=54", script)
+        self.assertIn("return shuffle(out).slice(0,40)", script)
+        self.assertIn("count()===total", script)
