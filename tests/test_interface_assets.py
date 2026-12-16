@@ -2107,3 +2107,31 @@ class EnglishA2GrammarWorkshopDailyPlanTests(unittest.TestCase):
         self.assertIn("Смешанная грамматика A2", daily)
         self.assertIn("english-a2-grammar-workshop", daily)
         self.assertIn("a2ReviewAvailable", daily)
+
+
+class EnglishA2ExtendedReadingListeningTests(unittest.TestCase):
+    def test_extended_reading_adds_three_texts_and_twelve_open_questions(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        start = script.index("const extendedReadingTexts=[")
+        end = script.index("\n];", start)
+        self.assertEqual(script[start:end].count("title:"), 3)
+        self.assertIn("readingExtra:{title:'Дополнительное чтение", script)
+        self.assertEqual(script[script.index("readingExtra:{"):script.index("roleplay:{title:")].count("id:'rx"), 12)
+        self.assertIn("startOpenPractice('readingExtra',false)", script)
+        self.assertIn("openKind!=='readingExtra'", script)
+        self.assertIn("дополнительная практика", template.lower())
+
+    def test_extended_listening_adds_three_dialogues_and_twelve_questions_without_exam_credit(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        start = script.index("const extendedListeningDialogues=[")
+        end = script.index("\n];", start)
+        self.assertEqual(script[start:end].count("title:"), 3)
+        self.assertEqual(script[script.index("{id:'lx1'"):script.index("\n];", script.index("{id:'lx1'"))].count("id:'lx"), 12)
+        self.assertIn("startListening(false,true)", script)
+        self.assertIn("item.extended?extendedListeningDialogues", script)
+        self.assertIn("!listeningExtended", script)
+        self.assertIn("Дополнительное аудирование", template)
