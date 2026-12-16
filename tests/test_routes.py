@@ -5835,6 +5835,41 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertFalse(txs[0].is_archived)
             self.assertTrue(active_close.is_active)
 
+    def test_income_confirmation_uses_period_after_family_budget_lock(self):
+        old_period = "10.12.2026 – 09.01.2027"
+        new_period = "10.01.2027 – 09.02.2027"
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = old_period
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.salary_day = 10
+            db.commit()
+
+        def rollover_before_confirmation(db, family_id):
+            family = db.query(models.Family).filter_by(id=family_id).one()
+            family.current_period = new_period
+            db.flush()
+            return True
+
+        with patch.object(
+            main_module, "_lock_family_budget",
+            side_effect=rollover_before_confirmation,
+        ):
+            response = self.client.post(
+                "/budget/income/confirm",
+                data={"confirmation": "no_income"},
+                follow_redirects=False,
+            )
+        self.assertEqual(response.status_code, 303)
+
+        with self.TestSessionLocal() as db:
+            records = db.query(models.BudgetIncomeConfirmation).filter_by(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+            ).all()
+            self.assertEqual(len(records), 1)
+            self.assertEqual(records[0].period_label, new_period)
+            self.assertEqual(records[0].status, "no_income")
+
     def test_reopening_period_refuses_after_new_income_confirmation(self):
         previous_period = "10.12.2026 – 09.01.2027"
         with self.TestSessionLocal() as db:
