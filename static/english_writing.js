@@ -155,7 +155,7 @@
     const phrases=$('english-micro-phrases');phrases.innerHTML='';
     microTask.phrases.forEach(line=>{const li=document.createElement('li');li.textContent=line;phrases.appendChild(li);});
     $('english-micro-answer').value=drafts[microTask.id]||'';
-    $('english-micro-count').textContent=$('english-micro-answer').value.trim()?$('english-micro-answer').value.trim().split(/\\s+/).length+' слов':'0 слов';
+    $('english-micro-count').textContent=$('english-micro-answer').value.trim()?$('english-micro-answer').value.trim().split(/\s+/).length+' слов':'0 слов';
     $('english-micro-example').hidden=true;$('english-micro-example').textContent=microTask.model;
     const completed=(levelData.completed||[]).includes(microTask.id);
     $('english-micro-status').textContent=completed?'Тема уже отмечена как выполненная. Можешь улучшить текст и сохранить снова.':'Черновик сохраняется на этом устройстве.';
@@ -183,9 +183,9 @@
   $('english-micro-level-a0')?.addEventListener('click',()=>{saveMicroDraft();microLevel='a0';microTask=MICROTEXTS.a0[0];renderMicro();});
   $('english-micro-level-a1')?.addEventListener('click',()=>{saveMicroDraft();microLevel='a1';microTask=MICROTEXTS.a1[0];renderMicro();});
   $('english-micro-topic')?.addEventListener('change',event=>loadMicroTask(event.target.value));
-  $('english-micro-answer')?.addEventListener('input',()=>{saveMicroDraft();const value=$('english-micro-answer').value.trim();$('english-micro-count').textContent=(value?value.split(/\\s+/).length:0)+' слов';});
+  $('english-micro-answer')?.addEventListener('input',()=>{saveMicroDraft();const value=$('english-micro-answer').value.trim();$('english-micro-count').textContent=(value?value.split(/\s+/).length:0)+' слов';});
   $('english-micro-example-button')?.addEventListener('click',()=>{$('english-micro-example').hidden=!$('english-micro-example').hidden;});
   $('english-micro-complete')?.addEventListener('click',completeMicro);
   renderMicro();
-  window.FamilyEnglishWriting={microtextCount:()=>MICROTEXTS.a0.length+MICROTEXTS.a1.length,completedMicrotexts:()=>{const saved=readMicro();return ['a0','a1'].reduce((n,l)=>n+(saved[l]?.completed||[]).length,0);},completed:()=>Object.values(state).reduce((n,x)=>n+(x.attempts||0)+Object.values(x.modes||{}).reduce((m,v)=>m+(v.attempts||0),0),0),bankSize:()=>BANK.a0.length+BANK.a1.length,exerciseCount:()=>['a0','a1'].reduce((n,l)=>n+BANK[l].length+BUILD_BANK[l].length+FIX_BANK[l].length,0),normalize,accepted:(id,value)=>{const item=[...BANK.a0,...BANK.a1].find(x=>x.id===id);return item?accepted(item,value):false;}};
+  window.FamilyEnglishWriting={microtextCount:()=>MICROTEXTS.a0.length+MICROTEXTS.a1.length,completedMicrotexts:()=>{const saved=readMicro();return ['a0','a1'].reduce((n,l)=>n+(saved[l]?.completed||[]).length,0);},completed:()=>Object.values(state).reduce((n,x)=>n+(x.attempts||0)+Object.values(x.modes||{}).reduce((m,v)=>m+(v.attempts||0),0),0),bankSize:()=>BANK.a0.length+BANK.a1.length,exerciseCount:()=>['a0','a1'].reduce((n,l)=>n+BANK[l].length+BUILD_BANK[l].length+FIX_BANK[l].length,0)+MICROTEXTS.a0.length+MICROTEXTS.a1.length,normalize,accepted:(id,value)=>{const item=[...BANK.a0,...BANK.a1].find(x=>x.id===id);return item?accepted(item,value):false;}};
 })();
