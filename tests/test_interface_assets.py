@@ -56,14 +56,16 @@ class InterfaceAssetTests(unittest.TestCase):
         exams = read("english_exams.js")
         sync = read("english_sync.js")
 
-        self.assertEqual(course.count("{title:'Урок "), 15)  # 7 alphabet + 8 reading
+        self.assertEqual(course.count("{title:'Урок "), 19)  # 7 alphabet + 12 reading
         reading = course.split("// Этап 2", 1)[1].split("const key='familyCenterEnglishReading_v1'", 1)[0]
-        self.assertEqual(reading.count("{title:'Урок "), 8)
-        self.assertIn("Array.from({length:8}", units)
-        self.assertIn("count(r,8)", daily)
-        self.assertIn("count(r,8", read("english_path.js"))
-        self.assertIn("countDone('familyCenterEnglishReading_v1',8)", exams)
+        self.assertEqual(reading.count("{title:'Урок "), 12)
+        self.assertIn("Array.from({length:12}", units)
+        self.assertIn("count(r,12)", daily)
+        self.assertIn("count(r,12", read("english_path.js"))
+        self.assertIn("countDone('familyCenterEnglishReading_v1',12)", exams)
         self.assertIn("allLessons('familyCenterEnglishReading_v1',8)", read("english_listening.js"))
+        for pattern in ("ph обычно звучит", "ai, ay, ee, ea, oa и ow", "ar, or, er, ir и ur", "Урок 12. Ударение"):
+            self.assertIn(pattern, reading)
         words_section = course.split("const words = [", 1)[1].split("\n  ];", 1)[0]
         self.assertEqual(sum(line.strip().startswith("[") for line in words_section.splitlines()), 369)
         vocabulary = [
