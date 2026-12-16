@@ -3313,6 +3313,21 @@ def edit_task_item(item_id: int, request: Request, title: str = Form(...), time_
         db.commit()
     return RedirectResponse(url="/?tab=tasks", status_code=303)
 
+@app.post("/taskitem/delete/{item_id}")
+def delete_task_item(item_id: int, request: Request, db: Session = Depends(database.get_db)):
+    user = get_current_user(request, db)
+    if not user or not user.show_tasks:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
+    item = db.query(models.TaskItem).filter(
+        models.TaskItem.id == item_id,
+        models.TaskItem.family_id == user.family_id,
+    ).first()
+    if item and can_access_task_item(item, user, db):
+        db.delete(item)
+        db.commit()
+    return RedirectResponse(url="/?tab=tasks", status_code=303)
+
+
 @app.get("/api/offline/tasks")
 def offline_tasks_snapshot(request: Request, db: Session = Depends(database.get_db)):
     """Return only task records this authenticated member may see; never shared-cache this response."""
