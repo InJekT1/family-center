@@ -25,6 +25,7 @@
     const a2WordReview=read('familyCenterEnglishA2WordReview_v1'),a2WordItems=Array.isArray(a2WordReview.items)?a2WordReview.items:[],a2WordDue=Math.max(0,48-a2WordItems.length)+a2WordItems.filter(item=>item&&Number(item.dueAt)<=Date.now()).length;
     const a2MistakeState=read('familyCenterEnglishA2Mistakes_v1');
     const a2RoleplayMistakes=read('familyCenterEnglishA2RoleplayMistakes_v1');
+    const a2PronunciationState=read('familyCenterEnglishA2Pronunciation_v1'),a2PronunciationDone=Object.keys(a2PronunciationState).filter(k=>a2PronunciationState[k]?.attempts>0).length;
     const a2Mistakes=(Array.isArray(a2RoleplayMistakes.items)?a2RoleplayMistakes.items.length:0)+(Array.isArray(a2MistakeState.items)?a2MistakeState.items.length:0)+((Array.isArray(read('familyCenterEnglishA2WritingMistakes_v1').items)?read('familyCenterEnglishA2WritingMistakes_v1').items.length:0))+((Array.isArray(read('familyCenterEnglishA2OpenMistakes_v1').items)?read('familyCenterEnglishA2OpenMistakes_v1').items.length:0))+((Array.isArray(read('familyCenterEnglishA2ListeningMistakes_v1').items)?read('familyCenterEnglishA2ListeningMistakes_v1').items.length:0));
     const foundationsDone=s[2].done===s[2].total,vocabDone=s[3].done===s[3].total,grammarDone=s[4].done===s[4].total;
     const a1Exam=(read('familyCenterEnglishExams_v1').a1||[]).some(x=>x.passed);
@@ -52,7 +53,7 @@
       {id:'warmup',minutes:4,title:grammarDue?'Повторение грамматики':wordDue?'Повторение слов A1':a2WordDue&&a2ReviewAvailable?'Повторение слов A2':a2Mistakes?'Работа над ошибками A2':'Повторение материала',detail:grammarDue?'Вернись к грамматическим вопросам, которые пора повторить.':wordDue?'Повтори слова A1, срок повторения которых уже наступил.':a2WordDue&&a2ReviewAvailable?'Повтори новые или уже наступившие слова A2.':a2Mistakes?'Вернись к заданиям A2, в которых ошибался.':'Закрепи знакомые слова и фразы.',target:grammarDue?'english-grammar-a1':wordDue?'english-units-review-start':a2WordDue&&a2ReviewAvailable?'english-a2-words-review-start':a2Mistakes?'english-a2-review-start':'english-vocabulary-units',action:grammarDue?'Повторить правила':wordDue||(a2WordDue&&a2ReviewAvailable)?'Повторить слова':a2Mistakes?'Повторить ошибки':'Открыть словарь'},
       {id:'new',minutes:5,title:newTask.title,detail:newTask.detail,target:newTask.target,action:courseComplete?'Открыть экзамены':'Перейти к уроку'},
       {id:'rule',minutes:4,title:reinforcement.title,detail:reinforcement.detail,target:reinforcement.target,action:'Продолжить'},
-      {id:'listen',minutes:4,title:'Аудирование и произношение',detail:'Послушай короткие фразы, проверь понимание и повтори их вслух.',target:'english-listening-lab',action:'Открыть тренажёр'},
+      {id:'listen',minutes:4,title:a2ReviewAvailable?'Произношение A2':'Аудирование и произношение',detail:a2ReviewAvailable?'Потренируй сложные английские звуки и повтори короткие фразы с микрофоном.':'Послушай короткие фразы, проверь понимание и повтори их вслух.',target:a2ReviewAvailable?'english-a2-pronunciation-list':'english-listening-lab',action:a2ReviewAvailable?'Тренировать звуки':'Открыть тренажёр'},
       {id:'finish',minutes:3,title:'Письменная практика',detail:'Самостоятельно переведи 2–3 короткие фразы на английский.',target:'english-writing',action:'Составить фразы'}
     ];
   }
