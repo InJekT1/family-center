@@ -1856,3 +1856,23 @@ class EnglishA2AudioAndRandomizationTests(unittest.TestCase):
         self.assertIn("questions=shuffle(item.qs)", script)
         self.assertIn("questions=shuffle(exam)", script)
         self.assertNotIn("sort(()=>Math.random()-.5)", script)
+
+
+class EnglishA2MistakeReviewTests(unittest.TestCase):
+    def test_a2_mistakes_are_saved_and_can_be_repeated(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        self.assertIn("familyCenterEnglishA2Mistakes_v1", script)
+        self.assertIn("function rememberMistake(q)", script)
+        self.assertIn("function startMistakeReview()", script)
+        self.assertIn("saveMistakes(mistakes().filter", script)
+        self.assertIn("rememberMistake([q[1],q[2],q[3],q[4]])", script)
+        self.assertIn('id="english-a2-review-start"', template)
+        self.assertIn('id="english-a2-review-status"', template)
+
+    def test_a2_review_does_not_count_as_completing_course_units(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        self.assertIn("if(mode==='review')", script)
+        self.assertIn("Повторение завершено", script)
