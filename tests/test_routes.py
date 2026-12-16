@@ -7368,14 +7368,14 @@ class RouteAuthorizationTests(unittest.TestCase):
 
         saved = self.client.put(
             "/api/english/progress",
-            json={"revision": 0, "progress": payload},
+            json={"revision": 0, "progress": payload, "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id},
         )
         self.assertEqual(saved.status_code, 200)
         self.assertEqual(saved.json()["revision"], 1)
 
         conflict = self.client.put(
             "/api/english/progress",
-            json={"revision": 0, "progress": {"familyCenterEnglishA0_v1": {"completed": []}}},
+            json={"revision": 0, "progress": {"familyCenterEnglishA0_v1": {"completed": []}}, "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id},
         )
         self.assertEqual(conflict.status_code, 409)
         self.assertEqual(conflict.json()["revision"], 1)
@@ -7395,17 +7395,36 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(other.json()["progress"], {})
 
         payload_b = {"familyCenterEnglishA0_v1": {"completed": [2]}}
-        saved_b = self.client.put("/api/english/progress", json={"revision": 0, "progress": payload_b})
+        saved_b = self.client.put("/api/english/progress", json={"revision": 0, "progress": payload_b, "expected_user_id": self.user_b_id, "expected_family_id": self.family_a_id})
         self.assertEqual(saved_b.status_code, 200)
 
         self.client.cookies.set("user_id", make_session_cookie(self.user_a_id))
         own = self.client.get("/api/english/progress")
         self.assertEqual(own.json()["progress"], payload_a)
 
+    def test_english_progress_rejects_stale_tab_identity(self):
+        self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
+        current = self.client.get("/api/english/progress")
+        self.assertEqual(current.status_code, 200)
+        self.assertEqual(current.json()["user_id"], self.user_b_id)
+        self.assertEqual(current.json()["family_id"], self.family_a_id)
+
+        stale_write = self.client.put("/api/english/progress", json={
+            "revision": 0, "progress": {"familyCenterEnglishA0_v1": {"completed": [99]}},
+            "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
+        })
+        self.assertEqual(stale_write.status_code, 409)
+        self.assertEqual(stale_write.json()["error"], "identity_mismatch")
+        with self.TestSessionLocal() as db:
+            self.assertIsNone(db.query(models.EnglishCourseSnapshot).filter_by(
+                user_id=self.user_b_id,
+            ).first())
+
+
     def test_english_progress_rejects_unknown_keys_and_oversized_payloads(self):
         unknown = self.client.put(
             "/api/english/progress",
-            json={"revision": 0, "progress": {"unapproved_key": {"value": 1}}},
+            json={"revision": 0, "progress": {"unapproved_key": {"value": 1}}, "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id},
         )
         self.assertEqual(unknown.status_code, 400)
 
