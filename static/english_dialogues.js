@@ -145,8 +145,9 @@
   if($('dialogue-list')){
     render();
     $('dialogue-next').addEventListener('click',()=>{
-      if(resultShown){$('dialogue-stage').style.display='none';return;}
+      // A failed attempt also sets resultShown; retry must take precedence.
       if($('dialogue-next').textContent==='Повторить вопросы'){questionIndex=0;correct=0;resultShown=false;showQuestion();return;}
+      if(resultShown){$('dialogue-stage').style.display='none';return;}
       if(questionIndex===2){finish();return;}
       next();
     });
