@@ -44,7 +44,9 @@
         ?{title:'Грамматика и предложения',detail:'Разбери одно правило и закрепи его на примерах.',target:'english-grammar-a1'}
         :!dialoguesDone
           ?{title:'Практика диалогов',detail:'Пройди следующий диалог и ответь на вопросы по нему.',target:'english-dialogues-a1'}
-          :{title:'Повторение перед экзаменом',detail:'Повтори сложные темы и подготовься к итоговой проверке.',target:'english-final-exams'};
+          :a2ReviewAvailable
+            ?{title:'Смешанная грамматика A2',detail:'Закрепи 30 вопросов по основным грамматическим темам A2. Ошибки попадут в очередь повторения.',target:'english-a2-grammar-workshop'}
+            :{title:'Повторение перед экзаменом',detail:'Повтори сложные темы и подготовься к итоговой проверке.',target:'english-final-exams'};
     return [
       {id:'warmup',minutes:4,title:grammarDue?'Повторение грамматики':wordDue?'Повторение слов A1':a2WordDue&&a2ReviewAvailable?'Повторение слов A2':a2Mistakes?'Работа над ошибками A2':'Повторение материала',detail:grammarDue?'Вернись к грамматическим вопросам, которые пора повторить.':wordDue?'Повтори слова A1, срок повторения которых уже наступил.':a2WordDue&&a2ReviewAvailable?'Повтори новые или уже наступившие слова A2.':a2Mistakes?'Вернись к заданиям A2, в которых ошибался.':'Закрепи знакомые слова и фразы.',target:grammarDue?'english-grammar-a1':wordDue?'english-units-review-start':a2WordDue&&a2ReviewAvailable?'english-a2-words-review-start':a2Mistakes?'english-a2-review-start':'english-vocabulary-units',action:grammarDue?'Повторить правила':wordDue||(a2WordDue&&a2ReviewAvailable)?'Повторить слова':a2Mistakes?'Повторить ошибки':'Открыть словарь'},
       {id:'new',minutes:5,title:newTask.title,detail:newTask.detail,target:newTask.target,action:courseComplete?'Открыть экзамены':'Перейти к уроку'},
