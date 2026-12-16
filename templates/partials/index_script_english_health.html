@@ -350,6 +350,10 @@
                 if (sourceDay) sourceDay.value = String(dayIdx);
                 if (sourceMeal) sourceMeal.value = mealType;
             });
+            const targetDayInput = document.getElementById('mm-target-day');
+            const targetMealInput = document.getElementById('mm-target-meal');
+            if (targetDayInput) targetDayInput.value = String((Number(dayIdx) + 1) % 7);
+            if (targetMealInput) targetMealInput.value = mealType;
             const moveDateInput = document.getElementById('md-target-date');
             if (moveDateInput) moveDateInput.value = '';
             titleElement.textContent = '🗓 ' + title;
