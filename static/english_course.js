@@ -399,8 +399,16 @@
   const el=id=>document.getElementById(id);
   // The vocabulary widget is optional on pages and in reduced interface modes.
   if (!el('vocab-session') || !el('vocab-due-count') || !el('vocab-learned-count')) return;
-  const today=()=>new Date().toISOString().slice(0,10);
-  const addDays=(n)=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+n);return d.toISOString().slice(0,10);};
+  // Spaced-repetition dates must follow the learner's local calendar,
+  // not UTC (toISOString can shift the date around local midnight).
+  const localDate=(date=new Date())=>{
+    const year=date.getFullYear();
+    const month=String(date.getMonth()+1).padStart(2,'0');
+    const day=String(date.getDate()).padStart(2,'0');
+    return year+'-'+month+'-'+day;
+  };
+  const today=()=>localDate();
+  const addDays=(n)=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+n);return localDate(d);};
   function save(){try{localStorage.setItem(key,JSON.stringify(progress));}catch(e){}}
   function speak(word){
     if(!('speechSynthesis' in window)){alert('На устройстве недоступно аудио. Используй подсказку и повторяй вслух.');return;}
