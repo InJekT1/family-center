@@ -4647,27 +4647,34 @@ ENGLISH_COURSE_PROGRESS_KEYS = {
 
 @app.get("/api/english/progress")
 def get_english_course_progress(request: Request, db: Session = Depends(database.get_db)):
+    headers = {"Cache-Control": "no-store, private", "Pragma": "no-cache"}
     user = get_current_user(request, db)
     if not user:
-        return JSONResponse({"error": "authentication_required"}, status_code=401)
+        return JSONResponse({"error": "authentication_required"}, status_code=401, headers=headers)
     if not user.show_english:
-        return JSONResponse({"error": "english_access_disabled"}, status_code=403)
+        return JSONResponse({"error": "english_access_disabled"}, status_code=403, headers=headers)
     row = db.query(models.EnglishCourseSnapshot).filter(
         models.EnglishCourseSnapshot.user_id == user.id
     ).first()
-    if not row:
-        return {"revision": 0, "updated_at": None, "progress": {}}
-    try:
-        payload = json.loads(row.payload_json or "{}")
-        if not isinstance(payload, dict):
+    payload = {}
+    revision = 0
+    updated_at = None
+    if row:
+        try:
+            payload = json.loads(row.payload_json or "{}")
+            if not isinstance(payload, dict):
+                payload = {}
+        except (TypeError, ValueError):
             payload = {}
-    except (TypeError, ValueError):
-        payload = {}
-    return {
-        "revision": int(row.revision or 1),
-        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+        revision = int(row.revision or 1)
+        updated_at = row.updated_at.isoformat() if row.updated_at else None
+    return JSONResponse({
+        "user_id": user.id,
+        "family_id": user.family_id,
+        "revision": revision,
+        "updated_at": updated_at,
         "progress": payload,
-    }
+    }, headers=headers)
 
 
 @app.put("/api/english/progress")
@@ -4686,6 +4693,18 @@ async def put_english_course_progress(request: Request, db: Session = Depends(da
         return JSONResponse({"error": "invalid_json"}, status_code=400)
     if not isinstance(body, dict) or not isinstance(body.get("progress"), dict):
         return JSONResponse({"error": "invalid_payload"}, status_code=400)
+    expected_user_id = body.get("expected_user_id")
+    expected_family_id = body.get("expected_family_id")
+    if (
+        isinstance(expected_user_id, bool) or not isinstance(expected_user_id, int)
+        or isinstance(expected_family_id, bool) or not isinstance(expected_family_id, int)
+        or expected_user_id != user.id or expected_family_id != user.family_id
+    ):
+        return JSONResponse(
+            {"error": "identity_mismatch", "user_id": user.id, "family_id": user.family_id},
+            status_code=409,
+            headers={"Cache-Control": "no-store, private", "Pragma": "no-cache"},
+        )
     try:
         expected_revision = int(body.get("revision", 0))
     except (TypeError, ValueError):
@@ -4732,6 +4751,8 @@ async def put_english_course_progress(request: Request, db: Session = Depends(da
     db.refresh(row)
     return {
         "status": "ok",
+        "user_id": user.id,
+        "family_id": user.family_id,
         "revision": int(row.revision),
         "updated_at": row.updated_at.isoformat() if row.updated_at else None,
     }
