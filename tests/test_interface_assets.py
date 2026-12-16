@@ -126,7 +126,7 @@ class InterfaceAssetTests(unittest.TestCase):
         script = (root / "static" / "english_grammar.js").read_text(encoding="utf-8")
         template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
         path_script = (root / "static" / "english_path.js").read_text(encoding="utf-8")
-        titles = re.findall(r"title:'(\\d+\\. [^']+)'", script)
+        titles = re.findall(r"(\d+\. [^']+)", script)
         self.assertEqual(len(titles), 18)
         self.assertEqual(len(titles), len(set(titles)))
         for phrase in ["Present Continuous", "Present Simple или Present Continuous", "Past Simple: was / were", "Past Simple: правильные глаголы", "Past Simple: неправильные глаголы", "be going to и will"]:
