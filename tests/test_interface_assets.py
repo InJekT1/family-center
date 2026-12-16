@@ -115,7 +115,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
         self.assertEqual(len(re.findall(r"model:'", script)), 6)
         self.assertEqual(len(re.findall(r"phrases:\[", script)), 6)
-        self.assertIn("split(/\\\\s+/)", script)
+        self.assertIn("split(/\\s+/)", script)
         self.assertIn("family-english-progress", script)
 
     def test_english_writing_answer_normalization_and_acceptance(self):
