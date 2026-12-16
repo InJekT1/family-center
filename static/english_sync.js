@@ -10,7 +10,8 @@
     'familyCenterEnglishDailyPlan_v1','familyCenterEnglishDailyHistory_v1',
     'familyCenterEnglishStats_v1','familyCenterEnglishExams_v1',
     'familyCenterEnglishCertificateName_v1',
-    'familyCenterEnglishListeningA0_v1','familyCenterEnglishListeningA1_v1'
+    'familyCenterEnglishListeningA0_v1','familyCenterEnglishListeningA1_v1',
+    'familyCenterEnglishGames_v1'
   ];
   // Course scripts keep their familiar logical keys, but each account gets a
   // separate localStorage namespace so switching family members cannot mix progress.
