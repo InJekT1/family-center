@@ -4,6 +4,11 @@
         В автомобильном фонде недостаточно средств для этой заправки. Баланс, пробег и журнал не изменены.
     </div>
     {% endif %}
+    {% if mileage_error == 'lower_than_current' %}
+    <div class="card" role="alert" style="border: 1px solid var(--danger); color: var(--danger);">
+        Новый пробег не может быть меньше текущего значения одометра.
+    </div>
+    {% endif %}
     {% set km_since_oil = car.current_mileage - car.last_oil_mileage %}
     {% set km_until_oil = car.oil_interval - km_since_oil %}
 
