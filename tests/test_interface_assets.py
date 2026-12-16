@@ -134,7 +134,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("familyCenterEnglishGrammarA1_v1", script)
         self.assertIn("18 уроков", template)
         self.assertIn("count(g,18", path_script)
-        self.assertIn("english_grammar.js?v=4", (root / "templates" / "index.html").read_text(encoding="utf-8"))
+        self.assertIn("english_grammar.js?v=5", (root / "templates" / "index.html").read_text(encoding="utf-8"))
 
     def test_english_grammar_questions_have_five_choices_and_answer_explanations(self):
         root = Path(__file__).resolve().parents[1]
@@ -146,6 +146,32 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertGreaterEqual(lesson_data.count("['"), 18 * 3)
         self.assertIn("После did используем начальную форму", lesson_data)
         self.assertIn("После will не ставим to", lesson_data)
+
+    def test_english_grammar_has_adaptive_spaced_review_for_missed_questions(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_grammar.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        self.assertIn("familyCenterEnglishGrammarReview_v1", script)
+        self.assertIn("function updateReview(id,q,ok)", script)
+        self.assertIn("old.dueAt=Date.now()+10*60*1000", script)
+        self.assertIn("const reviewIntervals=[1,3,7,14]", script)
+        self.assertIn("item.dueAt=Date.now()+reviewIntervals[intervalIndex]*86400000", script)
+        self.assertIn("function startReview()", script)
+        self.assertIn("grammar-review-start", template)
+        self.assertIn("Повторить ошибки", template)
+        self.assertIn("1, 3, 7 и 14 дней", template)
+
+    def test_english_grammar_has_mixed_present_past_and_future_tense_drill(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_grammar.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        self.assertIn("function startMixed()", script)
+        self.assertIn("lessons.slice(12,18)", script)
+        self.assertIn("slice(0,12)", script)
+        self.assertIn("Смешанная тренировка времён A1", script)
+        self.assertIn("grammar-mixed-start", template)
+        self.assertIn("sessionQuestions.length", script)
+        self.assertIn("Math.ceil(total*.8)", script)
 
     def test_english_connectors_have_a0_a1_explanations_and_persistent_review(self):
         root = Path(__file__).resolve().parents[1]
