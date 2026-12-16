@@ -43,7 +43,11 @@
       ['Диалог','В магазине продавец спрашивает “Can I help you?” Как ответить «Да, я ищу молоко»?',['Yes, I’m looking for milk.','Yes, I am milk.','No, I look yesterday.','I have  milk?'],'Yes, I’m looking for milk.','I’m looking for… — Я ищу…'],
       ['Диалог','Ты спрашиваешь, где вокзал. Какой вопрос правильный?',['Where is the station?','Where the station is?','What station are?','Where is station the?'],'Where is the station?','Where is…? — Где находится…?'],
       ['Диалог','Как сказать «Иди налево»?',['Go left.','Go right.','Come home.','Go to sleep.'],'Go left.','Go left — иди налево.'],
-      ['Практика','Как сказать «Я устал»?',['I am tired.','I tired am.','I are tired.','I have tired.'],'I am tired.','I am + прилагательное: I am tired.']
+      ['Практика','Как сказать «Я устал»?',['I am tired.','I tired am.','I are tired.','I have tired.'],'I am tired.','I am + прилагательное: I am tired.'],
+      ['Грамматика','There ___ a book on the table.',['is','are','am','be'],'is','There is используется с одним предметом.'],
+      ['Грамматика','She ___ swim very well.',['can','cans','is can','canning'],'can','После can основной глагол используется без окончания.'],
+      ['Грамматика','The cat is ___ the table.',['under','between','behind of','at to'],'under','Under означает «под».'],
+      ['Грамматика','This is ___ brother.',['my','me','I','mine is'],'my','Перед существительным используем притяжательное my.']
     ]
   };
   const listeningBank={
@@ -95,7 +99,7 @@
     const p=progress(),box=$('english-exam-levels');if(!box)return;box.innerHTML='';
     const levels=[
       {id:'a0',name:'Экзамен A0 · Основы',ready:p.a0,detail:'Алфавит, звуки, чтение и первые фразы · 18 вопросов'},
-      {id:'a1',name:'Экзамен A1 · Начальный уровень',ready:p.a0&&p.passedA0&&p.a1,detail:'Словарь, грамматика, чтение и диалоги · 23 вопроса'}
+      {id:'a1',name:'Экзамен A1 · Начальный уровень',ready:p.a0&&p.passedA0&&p.a1,detail:'Словарь, грамматика, чтение и диалоги · 27 вопросов'}
     ];
     levels.forEach(item=>{
       const row=document.createElement('div');row.style.cssText='border:1px solid var(--border);border-radius:10px;padding:10px;display:grid;gap:7px;';
