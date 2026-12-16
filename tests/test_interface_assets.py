@@ -80,6 +80,11 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("fix-a1-08", script)
         self.assertIn("answers:['I do not know','I don’t know']", script)
         self.assertIn("answers:['She goes to work every day']", script)
+        exercise_ids = re.findall(r"id:'((?:build|fix)-[a-z0-9-]+)'", script)
+        self.assertEqual(len(exercise_ids), 32)
+        self.assertEqual(len(exercise_ids), len(set(exercise_ids)))
+        self.assertIn('build-a0-01', exercise_ids)
+        self.assertIn('fix-a1-08', exercise_ids)
 
     def test_english_writing_answer_normalization_and_acceptance(self):
         root = Path(__file__).resolve().parents[1]
