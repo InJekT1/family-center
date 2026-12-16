@@ -4021,6 +4021,8 @@ def shift_reminder_date(dt_str: str, interval: str, custom_date: str = "", ancho
 @app.post("/cal/add")
 def add_calendar_reminder(request: Request, title: str = Form(...), remind_at: str = Form(...), repeat_interval: str = Form("once"), custom_next_date: str = Form(""), is_shared: str = Form(None), allowed_ids: list[str] = Form([]), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
+    if not user or not user.show_tasks:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     allowed_intervals = {"once", "daily", "weekly", "monthly", "3months", "6months", "yearly", "custom"}
     valid_reminder = bool(title.strip()) and repeat_interval in allowed_intervals
     try:
@@ -4043,8 +4045,8 @@ def add_calendar_reminder(request: Request, title: str = Form(...), remind_at: s
 @app.post("/cal/edit/{rem_id}")
 def edit_calendar_reminder(rem_id: int, request: Request, title: str = Form(...), remind_at: str = Form(...), repeat_interval: str = Form("once"), custom_next_date: str = Form(""), is_shared: str = Form(None), allowed_ids: list[str] = Form([]), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
+    if not user or not user.show_tasks:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     rem = db.query(models.CalendarReminder).filter(models.CalendarReminder.id == rem_id, models.CalendarReminder.family_id == user.family_id).first()
     if rem and can_user_see(rem, user.id) and title.strip():
         allowed_intervals = {"once", "daily", "weekly", "monthly", "3months", "6months", "yearly", "custom"}
