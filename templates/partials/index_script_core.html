@@ -1144,3 +1144,20 @@
             }
         }
 
+
+
+/* Compact storage catalogue filters: search and category work together. */
+function filterStorageItems() {
+    const query = (document.getElementById('storage-search')?.value || '').trim().toLocaleLowerCase('ru');
+    const category = (document.getElementById('storage-category-filter')?.value || '').toLocaleLowerCase('ru');
+    const rows = Array.from(document.querySelectorAll('#storage-list .storage-row'));
+    let visible = 0;
+    rows.forEach(row => {
+        const matches = (!query || (row.dataset.search || '').includes(query)) &&
+            (!category || (row.dataset.category || '') === category);
+        row.hidden = !matches;
+        if (matches) visible += 1;
+    });
+    const empty = document.getElementById('storage-filter-empty');
+    if (empty) empty.hidden = rows.length === 0 || visible > 0;
+}
