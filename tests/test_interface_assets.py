@@ -48,6 +48,33 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("title:'Письменная практика'", daily)
         self.assertIn("target:'english-writing'", daily)
 
+    def test_english_writing_has_sentence_builder_and_error_correction_banks(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_writing.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        self.assertIn("const BUILD_BANK=", script)
+        self.assertIn("const FIX_BANK=", script)
+        self.assertIn("function chooseMode(next)", script)
+        self.assertIn("const bankFor=", script)
+        self.assertIn("selectedWords.push(word)", script)
+        self.assertIn("english-writing-word-bank", template)
+        self.assertIn("english-writing-mode-build", template)
+        self.assertIn("english-writing-mode-fix", template)
+        self.assertIn("exerciseCount:", script)
+        self.assertIn("english_writing.js?v=2", (root / "templates" / "index.html").read_text(encoding="utf-8"))
+
+    def test_english_writing_sentence_builder_and_correction_banks_have_unique_ids_and_answers(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_writing.js").read_text(encoding="utf-8")
+        for marker in ("const BUILD_BANK=", "const FIX_BANK="):
+            self.assertIn(marker, script)
+        self.assertIn("build-a0-08", script)
+        self.assertIn("build-a1-08", script)
+        self.assertIn("fix-a0-08", script)
+        self.assertIn("fix-a1-08", script)
+        self.assertIn("answers:['I do not know','I don’t know']", script)
+        self.assertIn("answers:['She goes to work every day']", script)
+
     def test_english_writing_answer_normalization_and_acceptance(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_writing.js").read_text(encoding="utf-8")
