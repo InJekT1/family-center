@@ -18,6 +18,8 @@
   };
   function tasksForToday(){
     const s=stages(),next=s.find(x=>x.done<x.total)||s[s.length-1];
+    const grammarReview=read('familyCenterEnglishGrammarReview_v1');
+    const grammarDue=Array.isArray(grammarReview)?grammarReview.filter(item=>item&&Number(item.dueAt)<=Date.now()).length:0;
     const foundationsDone=s[2].done===s[2].total,vocabDone=s[3].done===s[3].total,grammarDone=s[4].done===s[4].total;
     const dialoguesDone=s[5].done===s[5].total,courseComplete=s.every(x=>x.done===x.total);
     const newTask=courseComplete
@@ -33,7 +35,7 @@
           ?{title:'Практика диалогов',detail:'Пройди следующий диалог и ответь на вопросы по нему.',target:'english-dialogues-a1'}
           :{title:'Повторение перед экзаменом',detail:'Повтори сложные темы и подготовься к итоговой проверке.',target:'english-final-exams'};
     return [
-      {id:'warmup',minutes:4,title:'Повторение слов',detail:'Повтори карточки, которые уже пора закрепить.',target:'english-vocabulary-review',action:'Открыть карточки'},
+      {id:'warmup',minutes:4,title:grammarDue?'Повторение грамматики':'Повторение слов',detail:grammarDue?'Вернись к грамматическим вопросам, которые пора повторить.':'Повтори карточки слов, которые уже пора закрепить.',target:grammarDue?'english-grammar-a1':'english-vocabulary-review',action:grammarDue?'Повторить правила':'Открыть карточки'},
       {id:'new',minutes:5,title:newTask.title,detail:newTask.detail,target:newTask.target,action:courseComplete?'Открыть экзамены':'Перейти к уроку'},
       {id:'rule',minutes:4,title:reinforcement.title,detail:reinforcement.detail,target:reinforcement.target,action:'Продолжить'},
       {id:'listen',minutes:4,title:'Аудирование и произношение',detail:'Послушай короткие фразы, проверь понимание и повтори их вслух.',target:'english-listening-lab',action:'Открыть тренажёр'},
