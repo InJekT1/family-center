@@ -201,7 +201,7 @@ def seed_database(workdir: Path, env: dict[str, str]) -> None:
 from app import database, models
 from app.main import pwd_context
 db = database.SessionLocal()
-family = models.Family(name="Browser Test Family", invite_code="BROWSER1")
+family = models.Family(name="Browser Test Family", invite_code="BROWSER1", food_fund_budget=10000, food_fund_spent=0)
 db.add(family)
 db.flush()
 user = models.User(
@@ -1394,6 +1394,69 @@ def run_mealplan_e2e(browser, base_url: str) -> None:
     print("PASS meal planner: weekly edit, date picker bounds, move-to-date without duplicates")
 
 
+def run_online_shopping_receipt_e2e(browser, base_url: str) -> None:
+    """Exercise the complete online shopping-to-receipt workflow in the real UI."""
+    context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    page = context.new_page()
+    login(page, base_url)
+    page.locator("#nav-shopping").click()
+    assert_active_section(page, "shopping")
+
+    item_name = "Online E2E receipt item"
+    with page.expect_navigation(wait_until="load"):
+        page.locator("#prod-search-input").fill(item_name)
+        page.locator('#shopping-view-list button[aria-label="Добавить товар"]').click()
+
+    unlock_local_vault(page)
+    page.locator("#nav-shopping").click()
+    assert_active_section(page, "shopping")
+    item_checkbox = page.locator(".shop-item-cb").filter(has=page.locator(".."))
+    row = page.locator(".shop-check-row").filter(has_text=item_name)
+    row.wait_for(state="visible", timeout=5000)
+    item_id = row.locator("input.shop-item-cb").get_attribute("value")
+    assert item_id and item_id.isdigit(), "New shopping item must have a stable item ID"
+
+    purchase_response = page.request.post(
+        f"{base_url}/shopping/toggle/{item_id}",
+        form={"actual_spent": "123.45"},
+    )
+    assert purchase_response.status == 303, (
+        f"Purchase confirmation should redirect, got HTTP {purchase_response.status}"
+    )
+    page.reload(wait_until="load")
+    unlock_local_vault(page)
+    page.locator("#nav-shopping").click()
+    row = page.locator(".shop-check-row").filter(has_text=item_name)
+    assert row.locator(".fc-shopping-bought-label").count() == 1, (
+        "Purchased item status must survive a full page reload"
+    )
+    store_group = row.locator("xpath=ancestor::details[1]")
+    if not store_group.evaluate("(element) => element.open"):
+        store_group.locator("summary").click()
+    row.locator("input.shop-item-cb").check()
+    page.locator("#shopping-view-list button[onclick='openCloseReceiptModal()']").click()
+    receipt_sheet = page.locator("#sheet-close-receipt")
+    receipt_sheet.wait_for(state="visible", timeout=5000)
+    assert page.locator("#cr-selected-item-ids").input_value() == item_id
+    page.locator("#cr-total-input").fill("123.45")
+    with page.expect_navigation(wait_until="load"):
+        receipt_sheet.locator('form[action="/shopping/close_receipt"] button[type="submit"]').click()
+
+    unlock_local_vault(page)
+    page.locator("#nav-shopping").click()
+    page.locator('#shopping [data-shopping-tab="history"]').click()
+    history = page.locator('#shopping [data-shopping-view="history"]')
+    history.wait_for(state="visible", timeout=5000)
+    if not history.locator("details").first.evaluate("(element) => element.open"):
+        history.locator("details").first.locator("summary").click()
+    assert item_name in history.inner_text(), "Closed receipt must appear in purchase history"
+    assert page.locator(".shop-check-row").filter(has_text=item_name).count() == 0, (
+        "Items included in a closed receipt must leave the active shopping list"
+    )
+    context.close()
+    print("PASS online shopping: add, mark purchased, select receipt, close, and verify history")
+
+
 def run_offline_shopping_e2e(browser, base_url: str) -> None:
     """Exercise offline shopping CRUD, batching, encrypted queue, and restart recovery."""
     context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
@@ -1595,6 +1658,7 @@ def main() -> None:
                     # migration coverage, so a legacy PIN regression cannot mask them.
                     run_optional_pin_e2e(browser, base_url)
                     run_mealplan_e2e(browser, base_url)
+                    run_online_shopping_receipt_e2e(browser, base_url)
                     run_legacy_pin_e2e(browser, base_url)
                     run_desktop(browser, base_url)
                     run_mobile(browser, base_url)
