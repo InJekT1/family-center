@@ -2354,3 +2354,13 @@ class EnglishA2SoundDiscriminationTests(unittest.TestCase):
         self.assertIn("filter(x=>x.id!==current.id)", script)
         self.assertIn("не произношение", script)
         self.assertIn("не нужен", template)
+
+
+class EnglishA2SoundDiscriminationDailyPlanTests(unittest.TestCase):
+    def test_sound_discrimination_mistakes_are_prioritized_in_daily_warmup(self):
+        root = Path(__file__).resolve().parents[1]
+        daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
+        self.assertIn("familyCenterEnglishA2SoundMistakes_v1", daily)
+        self.assertIn("a2SoundMistakeCount?'Повторение звуков A2'", daily)
+        self.assertIn("a2SoundMistakeCount?'english-a2-sound-review'", daily)
+        self.assertIn("a2SoundMistakeCount?'Повторить звуки'", daily)
