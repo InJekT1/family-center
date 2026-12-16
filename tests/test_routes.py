@@ -7364,6 +7364,8 @@ class RouteAuthorizationTests(unittest.TestCase):
         first = self.client.get("/api/english/progress")
         self.assertEqual(first.status_code, 200)
         self.assertEqual(first.json()["revision"], 0)
+        self.assertEqual(first.json()["user_id"], self.user_a_id)
+        self.assertEqual(first.json()["family_id"], self.family_a_id)
         self.assertEqual(first.json()["progress"], {})
 
         saved = self.client.put(
@@ -7386,7 +7388,10 @@ class RouteAuthorizationTests(unittest.TestCase):
 
     def test_english_progress_is_private_to_each_account(self):
         payload_a = {"familyCenterEnglishA0_v1": {"completed": [1]}}
-        self.client.put("/api/english/progress", json={"revision": 0, "progress": payload_a})
+        self.client.put("/api/english/progress", json={
+            "revision": 0, "progress": payload_a,
+            "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
+        })
 
         self.client.cookies.set("user_id", make_session_cookie(self.user_b_id))
         other = self.client.get("/api/english/progress")
