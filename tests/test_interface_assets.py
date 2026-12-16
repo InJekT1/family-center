@@ -104,6 +104,16 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("Экзамен A1", exams)
         self.assertIn("18 вопросов", exams)  # 15 core + 3 listening
         self.assertIn("27 вопросов", exams)  # 24 core + 3 listening
+        bank = exams.split("const bank={", 1)[1].split("const listeningBank=", 1)[0]
+        listening_bank = exams.split("const listeningBank=", 1)[1].split("let level=", 1)[0]
+        a0_bank = bank.split("a0:[", 1)[1].split("\\n    ]", 1)[0]
+        a1_bank = bank.split("a1:[", 1)[1].split("\\n    ]", 1)[0]
+        a0_listening = listening_bank.split("a0:[", 1)[1].split("\\n    ]", 1)[0]
+        a1_listening = listening_bank.split("a1:[", 1)[1].split("\\n    ]", 1)[0]
+        self.assertEqual(sum(line.strip().startswith("[") for line in a0_bank.splitlines()), 15)
+        self.assertEqual(sum(line.strip().startswith("[") for line in a1_bank.splitlines()), 24)
+        self.assertEqual(sum(line.strip().startswith("[") for line in a0_listening.splitlines()), 3)
+        self.assertEqual(sum(line.strip().startswith("[") for line in a1_listening.splitlines()), 3)
         self.assertEqual(daily.count("minutes:4"), 3)
         self.assertEqual(daily.count("minutes:5"), 1)
         self.assertEqual(daily.count("minutes:3"), 1)
