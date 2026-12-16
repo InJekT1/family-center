@@ -1341,6 +1341,21 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
     daily_plan = page.locator("#english-daily-tasks").inner_text()
     assert "Подготовка к экзамену" in daily_plan
     assert "Повторение перед экзаменом" in daily_plan
+    assert int(page.locator("#english-week-tests").inner_text()) >= 2
+
+    # A passed A1 attempt unlocks the corresponding course certificate.
+    page.evaluate("""() => {
+        const exams = JSON.parse(localStorage.getItem('familyCenterEnglishExams_v1') || '{}');
+        exams.a1 = [{score: 28, total: 28, percent: 100, passed: true, at: new Date().toISOString()}];
+        localStorage.setItem('familyCenterEnglishExams_v1', JSON.stringify(exams));
+    }""")
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+    certificates = page.locator("#english-certificate-list button")
+    assert certificates.count() == 2
+    assert certificates.nth(0).is_enabled()
+    assert certificates.nth(1).is_enabled()
 
     assert not page_errors, f"English learning flow raised browser errors: {page_errors!r}"
     print("PASS English learning: sequential unlocks and retry after failed grammar/dialogue tests")
