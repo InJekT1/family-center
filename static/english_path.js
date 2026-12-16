@@ -7,7 +7,7 @@
     const a=read('familyCenterEnglishA0_v1'),r=read('familyCenterEnglishReading_v1'),f=read('familyCenterEnglishFoundationsA0_v1'),u=read('familyCenterEnglishUnitsA1_v1'),g=read('familyCenterEnglishGrammarA1_v1'),d=read('familyCenterEnglishDialogsA1_v1');
     return [
       {title:'1. Алфавит',detail:'7 уроков • буквы и названия',done:count(a,7,x=>x&&x.done),total:7,target:'english-course'},
-      {title:'2. Звуки и чтение',detail:'8 уроков • чтение и первые предложения',done:count(r,8,x=>x&&x.done),total:8,target:'english-reading-course'},
+      {title:'2. Звуки и чтение',detail:'12 уроков • звуки, сочетания и чтение',done:count(r,12,x=>x&&x.done),total:12,target:'english-reading-course'},
       {title:'3. Первые фразы и общение A0',detail:'10 уроков • знакомство, вопросы и простые предложения',done:count(f,10,x=>x&&x.done),total:10,target:'english-foundations-a0'},
       {title:'4. Словарь A1',detail:'369 слов • 11 последовательных тем',done:count(u,11,x=>x&&x.done),total:11,target:'english-vocabulary-units'},
       {title:'5. Грамматика A1',detail:'12 уроков • предложения и вопросы',done:count(g,12,x=>x&&x.done),total:12,target:'english-grammar-a1'},
