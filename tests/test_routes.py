@@ -3908,6 +3908,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.client.post(f"/taskitem/edit/{item_id}", data={
                 "title": "Changed task",
             }, follow_redirects=False),
+            self.client.post(f"/taskitem/delete/{item_id}", follow_redirects=False),
             self.client.post("/tasks/complete_batch", data={
                 "list_id": str(list_id), "done_ids": "",
                 "undone_action": "delete",
@@ -3940,6 +3941,29 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(today_response.headers.get("location"), "/?tab=today")
         with self.TestSessionLocal() as db:
             self.assertTrue(db.query(models.TaskItem).filter_by(id=item_id).one().is_done)
+
+    def test_task_item_can_be_deleted_without_affecting_other_family_records(self):
+        with self.TestSessionLocal() as db:
+            own = models.TaskItem(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Remove this task", is_shared=True,
+            )
+            foreign = models.TaskItem(
+                family_id=self.family_b_id, owner_id=self.user_b_id,
+                title="Keep foreign task", is_shared=True,
+            )
+            db.add_all([own, foreign])
+            db.commit()
+            own_id, foreign_id = own.id, foreign.id
+
+        response = self.client.post(
+            f"/taskitem/delete/{own_id}", follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(response.headers.get("location"), "/?tab=tasks")
+        with self.TestSessionLocal() as db:
+            self.assertIsNone(db.query(models.TaskItem).filter_by(id=own_id).first())
+            self.assertIsNotNone(db.query(models.TaskItem).filter_by(id=foreign_id).first())
 
     def test_calendar_rejects_invalid_date_and_repeat_interval(self):
         response = self.client.post(
