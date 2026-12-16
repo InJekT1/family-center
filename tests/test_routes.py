@@ -4174,6 +4174,75 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertTrue(db.query(models.TaskItem).filter_by(id=shared_id).one().is_done)
             self.assertFalse(db.query(models.TaskItem).filter_by(id=private_id).one().is_done)
 
+    def test_task_batch_completion_archives_selected_and_moves_or_deletes_remaining(self):
+        with self.TestSessionLocal() as db:
+            task_list = models.TaskList(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Weekly household tasks", is_shared=True,
+            )
+            db.add(task_list)
+            db.flush()
+            completed = models.TaskItem(
+                list_id=task_list.id, family_id=self.family_a_id,
+                owner_id=self.user_a_id, title="Completed item", is_shared=True,
+            )
+            remaining = models.TaskItem(
+                list_id=task_list.id, family_id=self.family_a_id,
+                owner_id=self.user_a_id, title="Move this item", is_shared=True,
+            )
+            db.add_all([completed, remaining])
+            db.commit()
+            list_id, completed_id, remaining_id = task_list.id, completed.id, remaining.id
+
+        response = self.client.post("/tasks/complete_batch", data={
+            "list_id": str(list_id), "done_ids": str(completed_id),
+            "undone_action": "move_one", "common_date": "2027-01-15",
+        }, follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            completed = db.query(models.TaskItem).filter_by(id=completed_id).one()
+            remaining = db.query(models.TaskItem).filter_by(id=remaining_id).one()
+            task_list = db.query(models.TaskList).filter_by(id=list_id).one()
+            self.assertTrue(completed.is_done)
+            self.assertTrue(completed.is_archived)
+            self.assertEqual(remaining.due_date, "2027-01-15")
+            self.assertFalse(remaining.is_archived)
+            self.assertFalse(task_list.is_archived)
+
+        response = self.client.post("/tasks/complete_batch", data={
+            "list_id": str(list_id), "done_ids": "",
+            "undone_action": "delete", "common_date": "",
+        }, follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertIsNone(db.query(models.TaskItem).filter_by(id=remaining_id).first())
+            self.assertTrue(db.query(models.TaskList).filter_by(id=list_id).one().is_archived)
+
+    def test_month_end_calendar_reminder_advances_without_losing_anchor_day(self):
+        with self.TestSessionLocal() as db:
+            reminder = models.CalendarReminder(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Month-end reminder", remind_at="2027-01-31T09:30",
+                repeat_interval="monthly", repeat_anchor_day=31, is_shared=True,
+            )
+            db.add(reminder)
+            db.commit()
+            reminder_id = reminder.id
+
+        first = self.client.post(f"/cal/done/{reminder_id}", follow_redirects=False)
+        self.assertEqual(first.status_code, 303)
+        with self.TestSessionLocal() as db:
+            reminder = db.query(models.CalendarReminder).filter_by(id=reminder_id).one()
+            self.assertEqual(reminder.remind_at, "2027-02-28T09:30")
+            self.assertEqual(reminder.repeat_anchor_day, 31)
+
+        second = self.client.post(f"/cal/done/{reminder_id}", follow_redirects=False)
+        self.assertEqual(second.status_code, 303)
+        with self.TestSessionLocal() as db:
+            reminder = db.query(models.CalendarReminder).filter_by(id=reminder_id).one()
+            self.assertEqual(reminder.remind_at, "2027-03-31T09:30")
+            self.assertEqual(reminder.repeat_anchor_day, 31)
+
     def test_splitting_private_task_list_keeps_child_tasks_private(self):
         with self.TestSessionLocal() as db:
             task_list = models.TaskList(
