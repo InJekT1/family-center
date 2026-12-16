@@ -1200,7 +1200,7 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
             }])
         );
         localStorage.setItem('familyCenterEnglishA0_v1', JSON.stringify(done(7)));
-        localStorage.setItem('familyCenterEnglishReading_v1', JSON.stringify(done(8)));
+        localStorage.setItem('familyCenterEnglishReading_v1', JSON.stringify(done(7)));
         const units = done(11);
         units["7"] = {done: false, offset: 32};
         localStorage.setItem('familyCenterEnglishUnitsA1_v1', JSON.stringify(units));
@@ -1210,6 +1210,21 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
     page.locator("#today.section.active").wait_for(state="visible", timeout=10000)
     unlock_local_vault(page)
     open_more_section(page, "Английский", "english")
+    assert page.locator("#english-units-list button").first.is_disabled()
+
+    # Seven reading lessons are not enough to unlock A1 vocabulary.
+    page.evaluate("""() => {
+        const done = total => Object.fromEntries(
+            Array.from({length: total}, (_, index) => [String(index), {
+                done: true, score: 5, completedAt: new Date().toISOString()
+            }])
+        );
+        localStorage.setItem('familyCenterEnglishReading_v1', JSON.stringify(done(8)));
+    }""")
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+    assert page.locator("#english-units-list button").first.is_enabled()
 
     # The final vocabulary chunk contains one new word; its quiz must include
     # four previously studied words so the learner still gets five questions.
