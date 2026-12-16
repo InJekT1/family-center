@@ -1,0 +1,71 @@
+(() => {
+  'use strict';
+  const KEY='familyCenterEnglishWriting_v1';
+  const $=id=>document.getElementById(id);
+  const BANK={
+    a0:[
+      {id:'a0-01',ru:'Привет!',answers:['Hello','Hi'],hint:'Короткое приветствие: Hello или Hi.',why:'Оба варианта означают «Привет».',tags:['greetings']},
+      {id:'a0-02',ru:'Доброе утро!',answers:['Good morning'],hint:'Morning — утро.',why:'Good morning — устойчивое утреннее приветствие.',tags:['greetings']},
+      {id:'a0-03',ru:'Спасибо.',answers:['Thank you','Thanks'],hint:'Thank — благодарить.',why:'Thank you — нейтральное «спасибо», thanks — более короткое.',tags:['greetings']},
+      {id:'a0-04',ru:'До свидания!',answers:['Goodbye','Bye'],hint:'Goodbye — полная форма прощания.',why:'Goodbye и Bye подходят для прощания.',tags:['greetings']},
+      {id:'a0-05',ru:'Меня зовут Анна.',answers:['My name is Anna','I am Anna','I’m Anna','Im Anna'],hint:'Начни с My name is… или I am…',why:'My name is Anna и I am Anna — два правильных способа представиться.',tags:['introductions']},
+      {id:'a0-06',ru:'Как тебя зовут?',answers:['What is your name','What’s your name','Whats your name'],hint:'Вопрос начинается с What is…',why:'What is your name? — стандартный вопрос об имени.',tags:['introductions']},
+      {id:'a0-07',ru:'Я дома.',answers:['I am at home','I’m at home','Im at home'],hint:'I + am + at home.',why:'С I используется am. At home означает «дома».',tags:['to-be']},
+      {id:'a0-08',ru:'Это моя семья.',answers:['This is my family'],hint:'This is… — «Это…».',why:'This is my family — правильная конструкция для представления семьи.',tags:['to-be']},
+      {id:'a0-09',ru:'У меня есть книга.',answers:['I have a book'],hint:'I have + a + предмет.',why:'С I используется have. Перед одним исчисляемым предметом нужен артикль a.',tags:['have']},
+      {id:'a0-10',ru:'Я люблю кофе.',answers:['I like coffee'],hint:'I like… — «Мне нравится… / Я люблю…».',why:'После I используется начальная форма like.',tags:['present-simple']},
+      {id:'a0-11',ru:'Это моя мама.',answers:['This is my mother','This is my mom','This is my mum'],hint:'This is my…',why:'Mother, mom и mum — варианты слова «мама».',tags:['family']},
+      {id:'a0-12',ru:'Пожалуйста, помоги мне.',answers:['Please help me','Help me please'],hint:'Please можно поставить в начале или конце просьбы.',why:'В короткой просьбе используем help без to.',tags:['requests']},
+      {id:'a0-13',ru:'Я говорю по-английски.',answers:['I speak English'],hint:'I + speak + язык. Названия языков пишутся с большой буквы.',why:'С I используется speak, а English пишется с заглавной буквы.',tags:['present-simple']},
+      {id:'a0-14',ru:'Где мой телефон?',answers:['Where is my phone'],hint:'Where + is + предмет?',why:'В вопросе с to be ставим is перед подлежащим.',tags:['questions']},
+      {id:'a0-15',ru:'Я не знаю.',answers:['I do not know','I don’t know','I dont know'],hint:'I do not… или сокращённо I don’t…',why:'Отрицание с I в Present Simple строится с do not + глагол.',tags:['negatives']},
+      {id:'a0-16',ru:'Увидимся завтра!',answers:['See you tomorrow'],hint:'See you… — «Увидимся…».',why:'Tomorrow означает «завтра».',tags:['greetings']}
+    ],
+    a1:[
+      {id:'a1-01',ru:'Она живёт в Лондоне.',answers:['She lives in London'],hint:'She + глагол с окончанием -s.',why:'В Present Simple после he/she/it к глаголу обычно добавляется -s.',tags:['present-simple']},
+      {id:'a1-02',ru:'Мы не работаем по воскресеньям.',answers:['We do not work on Sundays','We don’t work on Sundays','We dont work on Sundays'],hint:'We + do not + начальная форма глагола.',why:'С we используем do not, а не does not. Для регулярных дней часто используется on.',tags:['negatives']},
+      {id:'a1-03',ru:'Ты говоришь по-английски?',answers:['Do you speak English'],hint:'Do + you + начальная форма глагола?',why:'Вопрос Present Simple с you начинается с Do.',tags:['questions']},
+      {id:'a1-04',ru:'У него есть две сестры.',answers:['He has two sisters'],hint:'Для he используется has.',why:'Have меняется на has с he/she/it.',tags:['have']},
+      {id:'a1-05',ru:'Я обычно встаю в семь.',answers:['I usually get up at seven','I usually get up at 7'],hint:'Usually ставим перед смысловым глаголом. Время: at seven.',why:'Наречие частоты обычно стоит перед смысловым глаголом.',tags:['adverbs']},
+      {id:'a1-06',ru:'Сейчас она читает книгу.',answers:['She is reading a book now'],hint:'Сейчас: am/is/are + глагол-ing.',why:'Present Continuous описывает действие, происходящее сейчас.',tags:['continuous']},
+      {id:'a1-07',ru:'Вчера мы смотрели фильм.',answers:['We watched a film yesterday','We watched a movie yesterday'],hint:'Вчера — yesterday. Правильный глагол watch получает -ed.',why:'Past Simple правильного глагола: watch → watched. Film и movie оба означают «фильм».',tags:['past']},
+      {id:'a1-08',ru:'В холодильнике немного молока.',answers:['There is some milk in the fridge','There is some milk in the refrigerator'],hint:'Milk — неисчисляемое, поэтому there is.',why:'Для неисчисляемого milk используем there is. Some подходит для утвердительного предложения.',tags:['there-is']},
+      {id:'a1-09',ru:'На столе три яблока.',answers:['There are three apples on the table'],hint:'Три предмета — множественное число: there are.',why:'С множественным числом используется there are.',tags:['there-are']},
+      {id:'a1-10',ru:'Я могу плавать.',answers:['I can swim'],hint:'Can + глагол без to.',why:'После can используется начальная форма глагола: swim.',tags:['modal']},
+      {id:'a1-11',ru:'Мне нужно купить хлеб.',answers:['I need to buy bread'],hint:'Need + to + глагол.',why:'После need в значении «нужно» используется to + начальная форма.',tags:['infinitive']},
+      {id:'a1-12',ru:'Этот дом больше, чем тот.',answers:['This house is bigger than that one'],hint:'Big → bigger. Сравнение: -er than.',why:'Короткое прилагательное big в сравнительной степени — bigger.',tags:['comparison']},
+      {id:'a1-13',ru:'Где находится ближайшая остановка?',answers:['Where is the nearest bus stop','Where is the closest bus stop'],hint:'Where is…? Nearest/closest — ближайший.',why:'Оба варианта nearest и closest подходят в этом контексте.',tags:['questions']},
+      {id:'a1-14',ru:'Я был занят вчера.',answers:['I was busy yesterday'],hint:'Прошедшая форма to be для I — was.',why:'В прошедшем времени I am превращается в I was.',tags:['past-to-be']},
+      {id:'a1-15',ru:'Она сейчас не работает.',answers:['She is not working now','She isn’t working now','She isnt working now'],hint:'Отрицание Present Continuous: is not + глагол-ing.',why:'Для she используется is; отрицание ставится после него.',tags:['continuous']},
+      {id:'a1-16',ru:'Сколько это стоит?',answers:['How much does it cost'],hint:'How much + does + it + начальная форма?',why:'В вопросе Present Simple с it используем does, а глагол cost остаётся без -s.',tags:['questions']}
+    ]
+  };
+  let level='a0',queue=[],index=0,score=0,wrong=[],answered=false,reviewMode=false;
+  let state={};try{state=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){state={};}
+  const shuffle=items=>{const out=items.slice();for(let i=out.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[out[i],out[j]]=[out[j],out[i]];}return out;};
+  function normalize(value){return String(value||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’‘]/g,"'").replace(/[^a-z0-9']/g,' ').replace(/\s+/g,' ').trim().replace(/\s*'\s*/g,"'");}
+  function editDistance(a,b){const row=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){let prev=row[0];row[0]=i;for(let j=1;j<=b.length;j++){const old=row[j];row[j]=Math.min(row[j]+1,row[j-1]+1,prev+(a[i-1]===b[j-1]?0:1));prev=old;}}return row[b.length];}
+  function accepted(item,value){const answer=normalize(value);return item.answers.some(x=>normalize(x)===answer);}
+  function bestMatch(item,value){const answer=normalize(value);return item.answers.map(x=>({value:x,distance:editDistance(answer,normalize(x))})).sort((a,b)=>a.distance-b.distance)[0];}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
+  function updateLevel(){const a=$('english-writing-level-a0'),b=$('english-writing-level-a1');if(!a||!b)return;a.setAttribute('aria-pressed',String(level==='a0'));b.setAttribute('aria-pressed',String(level==='a1'));a.className=level==='a0'?'primary small':'secondary small';b.className=level==='a1'?'primary small':'secondary small';const data=state[level]||{};$('english-writing-record').textContent='Лучший результат: '+(data.best??'—')+'% · Попыток: '+(data.attempts||0)+' · Ошибок в очереди: '+(Array.isArray(data.mistakes)?data.mistakes.length:0);}
+  function setFeedback(message,kind){const el=$('english-writing-feedback');el.textContent=message;el.style.color=kind==='good'?'#15803d':kind==='bad'?'#b91c1c':'var(--muted)';}
+  function start(review){reviewMode=!!review;const saved=state[level]||{};let source=review?(saved.mistakes||[]).map(id=>BANK[level].find(x=>x.id===id)).filter(Boolean):shuffle(BANK[level]).slice(0,8);if(!source.length){setFeedback('Пока нет ошибок для повторения. Сначала выполни обычное занятие.');return;}queue=source;index=0;score=0;wrong=[];$('english-writing-summary').hidden=true;$('english-writing-stage').hidden=false;$('english-writing-start').hidden=true;$('english-writing-review').hidden=true;renderQuestion();}
+  function renderQuestion(){const item=queue[index];answered=false;$('english-writing-counter').textContent=(reviewMode?'Повторение · ':'')+'Задание '+(index+1)+' из '+queue.length;$('english-writing-progress').style.width=Math.round(index/queue.length*100)+'%';$('english-writing-prompt').textContent=item.ru;$('english-writing-hint').textContent='';$('english-writing-answer').value='';$('english-writing-answer').disabled=false;$('english-writing-answer').focus({preventScroll:true});$('english-writing-feedback').textContent='';$('english-writing-submit').hidden=false;$('english-writing-next').hidden=true;$('english-writing-hint-button').hidden=false;$('english-writing-show').hidden=false;}
+  function submit(){if(answered)return;const item=queue[index],value=$('english-writing-answer').value;if(!value.trim()){setFeedback('Напиши свой вариант, даже если не уверен.');$('english-writing-answer').focus();return;}answered=true;const ok=accepted(item,value);if(ok)score++;else wrong.push(item.id);$('english-writing-answer').disabled=true;$('english-writing-submit').hidden=true;$('english-writing-hint-button').hidden=true;$('english-writing-show').hidden=true;$('english-writing-hint').textContent=item.why;const match=bestMatch(item,value);if(ok){setFeedback('✓ Верно! '+item.answers[0], 'good');}else{const close=match.distance<=2?' Ты был близко.':'';setFeedback('Правильный вариант: '+item.answers[0]+'.'+close,'bad');}$('english-writing-next').hidden=false;$('english-writing-next').textContent=index===queue.length-1?'Завершить занятие':'Следующее задание →';}
+  function reveal(){if(answered)return;const item=queue[index];wrong.push(item.id);answered=true;$('english-writing-answer').disabled=true;$('english-writing-submit').hidden=true;$('english-writing-hint-button').hidden=true;$('english-writing-show').hidden=true;$('english-writing-hint').textContent=item.why;setFeedback('Ответ: '+item.answers[0]+'. В этом задании балл не начисляется.','bad');$('english-writing-next').hidden=false;$('english-writing-next').textContent=index===queue.length-1?'Завершить занятие':'Следующее задание →';}
+  function next(){if(!answered)return;if(index<queue.length-1){index++;renderQuestion();}else finish();}
+  function finish(){const total=queue.length,pct=Math.round(score/total*100),previous=state[level]||{},mistakes=Array.from(new Set([...(previous.mistakes||[]),...wrong])).filter(id=>BANK[level].some(x=>x.id===id));const cleared=queue.filter(x=>!wrong.includes(x.id)).map(x=>x.id);const remaining=mistakes.filter(id=>!cleared.includes(id));state[level]={best:Math.max(Number(previous.best)||0,pct),last:pct,attempts:(previous.attempts||0)+1,mistakes:remaining,lastAt:new Date().toISOString()};save();window.FamilyEnglishStats?.record({type:'writing-test',title:'Письменная практика '+level.toUpperCase(),score,total,passed:pct>=80});$('english-writing-stage').hidden=true;$('english-writing-summary').hidden=false;$('english-writing-summary-score').textContent=score+' из '+total+' · '+pct+'%';$('english-writing-summary-note').textContent=pct>=80?'Отлично! Ты справился с этим занятием.':'Повтори объяснения и вернись к сложным фразам. Цель для зачёта — 80%.';$('english-writing-start').hidden=false;$('english-writing-review').hidden=remaining.length===0;$('english-writing-review').textContent='Повторить ошибки ('+remaining.length+')';$('english-writing-summary-errors').textContent=remaining.length?'В очереди на повторение: '+remaining.length+' заданий.':'Ошибок в очереди нет — отлично!';updateLevel();}
+  function chooseLevel(next){if(!BANK[next])return;level=next;$('english-writing-stage').hidden=true;$('english-writing-summary').hidden=true;$('english-writing-start').hidden=false;$('english-writing-review').hidden=true;updateLevel();}
+  $('english-writing-level-a0')?.addEventListener('click',()=>chooseLevel('a0'));
+  $('english-writing-level-a1')?.addEventListener('click',()=>chooseLevel('a1'));
+  $('english-writing-start')?.addEventListener('click',()=>start(false));
+  $('english-writing-review')?.addEventListener('click',()=>start(true));
+  $('english-writing-submit')?.addEventListener('click',submit);
+  $('english-writing-answer')?.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();submit();}});
+  $('english-writing-next')?.addEventListener('click',next);
+  $('english-writing-hint-button')?.addEventListener('click',()=>{$('english-writing-hint').textContent=queue[index]?.hint||'';});
+  $('english-writing-show')?.addEventListener('click',reveal);
+  document.addEventListener('DOMContentLoaded',updateLevel);updateLevel();
+  window.FamilyEnglishWriting={completed:()=>Object.values(state).reduce((n,x)=>n+(x.attempts||0),0),bankSize:()=>BANK.a0.length+BANK.a1.length,normalize,accepted:(id,value)=>{const item=[...BANK.a0,...BANK.a1].find(x=>x.id===id);return item?accepted(item,value):false;}};
+})();
