@@ -4392,7 +4392,7 @@ def update_car_settings(request: Request, car_name: str = Form(...), current_mil
         all(math.isfinite(value) for value in numeric_values)
         and bool(car_name.strip())
         and current_mileage >= 0
-        and last_oil_mileage >= 0
+        and 0 <= last_oil_mileage <= current_mileage
         and 1000 <= oil_interval <= 30000
         and 0 <= work_days <= 31
         and 0 <= weekend_days <= 31
@@ -4429,11 +4429,18 @@ def update_car_mileage(request: Request, new_mileage: int = Form(...), db: Sessi
     if not user:
         return RedirectResponse(url="/", status_code=303)
     car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
-    if user and car and new_mileage > 0:
-        if new_mileage >= car.current_mileage:
-            car.current_mileage = new_mileage
+    if user and car:
+        if new_mileage <= 0 or new_mileage < car.current_mileage:
+            return RedirectResponse(
+                url="/?tab=auto&mileage_error=lower_than_current", status_code=303
+            )
+        car.current_mileage = new_mileage
         car.last_mileage_check = realtime.now_msk()
-        db.add(models.CarLog(family_id=user.family_id, log_type="mileage", title=f"Еженедельный пробег: {new_mileage} км", mileage_at=car.current_mileage, created_at=realtime.now_msk()))
+        db.add(models.CarLog(
+            family_id=user.family_id, log_type="mileage",
+            title=f"Еженедельный пробег: {new_mileage} км",
+            mileage_at=new_mileage, created_at=realtime.now_msk(),
+        ))
         db.commit()
     return RedirectResponse(url="/?tab=auto", status_code=303)
 
