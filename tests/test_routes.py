@@ -3987,6 +3987,13 @@ class RouteAuthorizationTests(unittest.TestCase):
             db.add_all([own, foreign])
             db.commit()
             own_id, foreign_id = own.id, foreign.id
+            db.add(models.OfflineTaskOperation(
+                action_id="a1234567-1234-4234-8234-123456789abc",
+                user_id=self.user_a_id, family_id=self.family_a_id,
+                task_item_id=own_id, desired_is_done=True,
+                applied_at=datetime.now(),
+            ))
+            db.commit()
 
         response = self.client.post(
             f"/taskitem/delete/{own_id}", follow_redirects=False,
@@ -3995,6 +4002,10 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(response.headers.get("location"), "/?tab=tasks")
         with self.TestSessionLocal() as db:
             self.assertIsNone(db.query(models.TaskItem).filter_by(id=own_id).first())
+            self.assertEqual(
+                db.query(models.OfflineTaskOperation).filter_by(task_item_id=own_id).count(),
+                0,
+            )
             self.assertIsNotNone(db.query(models.TaskItem).filter_by(id=foreign_id).first())
 
     def test_calendar_rejects_invalid_date_and_repeat_interval(self):
