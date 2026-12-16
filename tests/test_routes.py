@@ -2657,6 +2657,47 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(payment.default_amount, 700)
             self.assertFalse(payment.is_paid_this_month)
 
+    def test_visible_private_mandatory_payment_cannot_be_managed_by_another_member(self):
+        with self.TestSessionLocal() as db:
+            payment = models.MandatoryPayment(
+                family_id=self.family_a_id, owner_id=self.user_b_id,
+                title="User B private bill", default_amount=700,
+                is_shared=False, is_paid_this_month=False,
+                allowed_users=str(self.user_a_id),
+            )
+            db.add(payment)
+            db.commit()
+            payment_id = payment.id
+
+        # User A can see the record but must not pay, edit, or delete it.
+        pay = self.client.post(
+            f"/mandatory/pay/{payment_id}",
+            data={"actual_amount": "700", "b_mode": "personal"},
+            follow_redirects=False,
+        )
+        edit = self.client.post(
+            f"/mandatory/edit/{payment_id}",
+            data={"title": "Hijacked bill", "default_amount": "1", "b_mode": "personal"},
+            follow_redirects=False,
+        )
+        delete = self.client.post(
+            f"/mandatory/delete/{payment_id}",
+            data={"b_mode": "personal"},
+            follow_redirects=False,
+        )
+        for response in (pay, edit, delete):
+            self.assertEqual(response.status_code, 303)
+
+        with self.TestSessionLocal() as db:
+            saved = db.query(models.MandatoryPayment).filter_by(id=payment_id).one()
+            self.assertEqual(saved.owner_id, self.user_b_id)
+            self.assertEqual(saved.title, "User B private bill")
+            self.assertEqual(saved.default_amount, 700)
+            self.assertFalse(saved.is_paid_this_month)
+            self.assertEqual(db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id, category="Обязательный платеж",
+            ).count(), 0)
+
     def test_private_mandatory_payment_is_recorded_as_personal_expense(self):
         with self.TestSessionLocal() as db:
             payment = models.MandatoryPayment(
@@ -6796,6 +6837,16 @@ class RouteAuthorizationTests(unittest.TestCase):
         )
         self.assertEqual(distribute.status_code, 303)
         self.assertIn("bank_scope_mismatch", distribute.headers.get("location", ""))
+
+        # Being allowed to view another member's private bank must not grant
+        # permission to change its balance.
+        adjust = self.client.post(
+            f"/piggy/adjust/{bank_id}",
+            data={"action": "add", "amount": "50", "b_mode": "personal",
+                  "operation_key": "personal-bank-cross-owner-adjust"},
+            follow_redirects=False,
+        )
+        self.assertEqual(adjust.status_code, 303)
 
         with self.TestSessionLocal() as db:
             saved = db.query(models.PiggyBank).filter_by(id=bank_id).one()
