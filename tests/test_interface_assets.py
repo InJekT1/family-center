@@ -36,6 +36,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("function renderRoleplay()", script)
         self.assertIn("function answerRoleplay(choice,button)", script)
         self.assertIn("function finishRoleplay()", script)
+        self.assertIn("roleplayIndex++;renderRoleplay()", script)
         self.assertIn("roleplayBest:best", script)
         self.assertIn("dialogue-roleplay-options", template)
         self.assertIn("dialogue-roleplay-record", template)
