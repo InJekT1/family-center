@@ -4322,6 +4322,13 @@ class RouteAuthorizationTests(unittest.TestCase):
                 owner_id=self.user_a_id, title="Move this item", is_shared=True,
             )
             db.add_all([completed, remaining])
+            db.flush()
+            db.add(models.OfflineTaskOperation(
+                action_id="b1234567-1234-4234-8234-123456789abc",
+                user_id=self.user_a_id, family_id=self.family_a_id,
+                task_item_id=remaining.id, desired_is_done=False,
+                applied_at=datetime.now(),
+            ))
             db.commit()
             list_id, completed_id, remaining_id = task_list.id, completed.id, remaining.id
 
@@ -4347,6 +4354,10 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 303)
         with self.TestSessionLocal() as db:
             self.assertIsNone(db.query(models.TaskItem).filter_by(id=remaining_id).first())
+            self.assertEqual(
+                db.query(models.OfflineTaskOperation).filter_by(task_item_id=remaining_id).count(),
+                0,
+            )
             self.assertTrue(db.query(models.TaskList).filter_by(id=list_id).one().is_archived)
 
     def test_month_end_calendar_reminder_advances_without_losing_anchor_day(self):
