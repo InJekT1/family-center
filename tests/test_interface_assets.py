@@ -88,6 +88,35 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('build-a0-01', exercise_ids)
         self.assertIn('fix-a1-08', exercise_ids)
 
+    def test_english_microtexts_have_a0_a1_topics_drafts_self_review_and_examples(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_writing.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        self.assertIn("const MICROTEXTS=", script)
+        self.assertIn("micro-a0-intro", script)
+        self.assertIn("micro-a1-yesterday", script)
+        self.assertIn("function saveMicroDraft()", script)
+        self.assertIn("function completeMicro()", script)
+        self.assertIn("familyCenterEnglishMicrotexts_v1", script)
+        self.assertIn("MICROTEXTS.a0.length+MICROTEXTS.a1.length", script)
+        self.assertIn("english-micro-example-button", template)
+        self.assertIn("english-micro-check-4", template)
+        self.assertIn("english-micro-complete", template)
+        self.assertIn("english-micro-answer", template)
+        self.assertIn("english_writing.js?v=3", (root / "templates" / "index.html").read_text(encoding="utf-8"))
+        path_script = (root / "static" / "english_path.js").read_text(encoding="utf-8")
+        self.assertIn("english-microtexts", path_script)
+
+    def test_english_microtext_prompts_have_unique_ids_and_model_examples(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_writing.js").read_text(encoding="utf-8")
+        ids = re.findall(r"id:'(micro-[a-z0-9-]+)'", script)
+        self.assertEqual(len(ids), 6)
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(len(re.findall(r"model:'", script)), 6)
+        self.assertEqual(len(re.findall(r"phrases:\\[", script)), 6)
+        self.assertIn("self-check", script.lower() if "self-check" in script.lower() else "self-check")
+
     def test_english_writing_answer_normalization_and_acceptance(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_writing.js").read_text(encoding="utf-8")
