@@ -144,6 +144,64 @@
   }
   window.addEventListener('storage',event=>{if(KEYS.some(key=>event.key===scopedKey(key)))schedule();});
   window.addEventListener('online',schedule);
+
+  // Legacy progress is deliberately NOT imported automatically: on a shared
+  // device its owner cannot be inferred. The signed-in user must explicitly
+  // inspect and confirm the one-time import into this account's namespace.
+  if(status){
+    const recovery=document.createElement('details');
+    recovery.id='english-legacy-recovery';
+    recovery.style.cssText='margin:0 0 12px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;font-size:13px;';
+    const summary=document.createElement('summary');
+    summary.textContent='Восстановить старый прогресс на этом устройстве';
+    summary.style.cursor='pointer';
+    const description=document.createElement('p');
+    description.textContent='Старые записи не привязаны к аккаунту. Проверь их и импортируй только если это твой прежний прогресс. Исходные записи останутся на устройстве.';
+    const inspect=document.createElement('button');
+    inspect.type='button'; inspect.className='secondary small';
+    inspect.textContent='Проверить старые данные';
+    const result=document.createElement('div');
+    result.setAttribute('role','status'); result.style.cssText='margin:8px 0;color:var(--muted);';
+    const confirm=document.createElement('button');
+    confirm.type='button'; confirm.className='primary small'; confirm.textContent='Импортировать в этот аккаунт';
+    confirm.hidden=true;
+    let legacySnapshot=null;
+    inspect.addEventListener('click',()=>{
+      legacySnapshot={};
+      const found=[];
+      KEYS.forEach(key=>{
+        const raw=originalGetItem.call(localStorage,key);
+        if(raw===null)return;
+        let value;
+        try{value=JSON.parse(raw);}catch(_){if(key==='familyCenterEnglishCertificateName_v1')value=raw;else return;}
+        if(value===null||value===undefined)return;
+        legacySnapshot[key]=value; found.push(key);
+      });
+      const names=found.map(key=>key.replace('familyCenterEnglish','').replace('_v1',''));
+      result.textContent=found.length
+        ? 'Найдено разделов со старыми данными: '+found.length+'. '+names.join(', ')+'. Если это твой прогресс, подтверди импорт.'
+        : 'Старые данные курса не найдены.';
+      confirm.hidden=found.length===0;
+    });
+    confirm.addEventListener('click',()=>{
+      if(!legacySnapshot||!Object.keys(legacySnapshot).length)return;
+      let imported=0;
+      KEYS.forEach(key=>{
+        if(!Object.prototype.hasOwnProperty.call(legacySnapshot,key))return;
+        const current=parse(originalGetItem.call(localStorage,scopedKey(key)));
+        // Existing progress in this account always wins scalar conflicts.
+        const combined=current===null?legacySnapshot[key]:merge(legacySnapshot[key],current);
+        try{originalSetItem.call(localStorage,scopedKey(key),JSON.stringify(combined));imported++;}
+        catch(_){result.textContent='Не удалось сохранить данные. Освободи место на устройстве и повтори.';}
+      });
+      legacySnapshot=null; confirm.hidden=true;
+      result.textContent='Импортировано разделов: '+imported+'. Старые исходные записи не удалены. Синхронизируем прогресс этого аккаунта…';
+      schedule();
+    });
+    recovery.append(summary,description,inspect,result,confirm);
+    status.insertAdjacentElement('afterend',recovery);
+  }
+
   getServer().then(async server=>{
     const combined=merge(server.progress||{},localSnapshot());
     applySnapshot(combined);
