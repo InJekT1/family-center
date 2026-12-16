@@ -188,9 +188,9 @@
 <div id="sheet-buy-confirm" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-buy-confirm')">
     <div class="sheet">
         <div class="row" style="margin-bottom: 12px;"><h3 id="bc-title" style="margin: 0;">✔ Отметить купленным</h3><button class="secondary small" onclick="closeSheet('sheet-buy-confirm')">✕</button></div>
-        <p style="font-size: 13px; color: var(--muted); margin-top: 0;">Сумма спишется сразу из общего бюджета. Если позже закроете чек из фонда, оставьте поле пустым — иначе расход учтётся дважды:</p>
+        <p style="font-size: 13px; color: var(--muted); margin-top: 0;">Укажите фактическую цену товара — она сохранится в истории цен и в составе чека. Расход спишется один раз из выбранного фонда при закрытии чека.</p>
         <form id="bc-form" method="post">
-            <input type="number" step="0.01" name="actual_spent" placeholder="Фактическая сумма покупки ₽ (необязательно)" style="font-size: 18px; font-weight: 700;">
+            <input type="number" step="0.01" name="actual_spent" placeholder="Фактическая цена товара ₽ (необязательно)" style="font-size: 18px; font-weight: 700;">
             <button type="submit" class="success">Подтвердить покупку</button>
         </form>
     </div>
