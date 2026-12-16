@@ -2663,7 +2663,6 @@ class RouteAuthorizationTests(unittest.TestCase):
                 family_id=self.family_a_id, owner_id=self.user_b_id,
                 title="User B private bill", default_amount=700,
                 is_shared=False, is_paid_this_month=False,
-                allowed_users=str(self.user_a_id),
             )
             db.add(payment)
             db.commit()
