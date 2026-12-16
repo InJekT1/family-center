@@ -1189,10 +1189,13 @@ def run_legacy_pin_e2e(browser, base_url: str) -> None:
     page_errors: list[str] = []
     page.on("pageerror", lambda error: page_errors.append(str(error)))
     page.goto(base_url, wait_until="domcontentloaded")
-    page.locator('form[action="/login"] input[name="username"]').fill(USERNAME)
-    page.locator('form[action="/login"] input[name="password"]').fill(PASSWORD)
-    page.locator('form[action="/login"] button[type="submit"]').click()
-    page.locator("#today.section").wait_for(state="visible", timeout=10000)
+    # Seed the legacy vault before login triggers the app's automatic first-run
+    # PIN setup. Otherwise the test can accidentally inspect that setup dialog
+    # instead of the legacy-password unlock prompt.
+    page.wait_for_function(
+        "() => !!window.FamilyCenterSecureOffline?.createSecureOfflineStore",
+        timeout=10000,
+    )
     page.evaluate("""async () => {
         const store = window.FamilyCenterSecureOffline.createSecureOfflineStore({
             identity: {user_id: 1, family_id: 1}
@@ -1200,11 +1203,14 @@ def run_legacy_pin_e2e(browser, base_url: str) -> None:
         await store.createProfile("LegacyVault!2026", {iterations: 100000});
         store.lock();
     }""")
-    page.evaluate("""() => {
-        window.__legacyInit = window.FamilyCenterSecureSession.initialize({
-            user_id: 1, family_id: 1
-        });
-    }""")
+    page.locator('form[action="/login"] input[name="username"]').fill(USERNAME)
+    page.locator('form[action="/login"] input[name="password"]').fill(PASSWORD)
+    page.locator('form[action="/login"] button[type="submit"]').click()
+    page.locator("#today.section").wait_for(state="visible", timeout=10000)
+    page.wait_for_function(
+        "() => !!window.FamilyCenterSecureSession?.isUnlocked || !!document.querySelector('dialog[open]')",
+        timeout=10000,
+    )
     dialog = page.locator("dialog[open]").first
     dialog.wait_for(state="visible", timeout=5000)
     dialog.get_by_role("button", name="Старый пароль", exact=True).click()
