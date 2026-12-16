@@ -115,7 +115,7 @@
                         <div style="flex: 1;">
                             <div style="font-weight: 700; font-size: 14px;">{{ m.obj.name }}</div>
                             <div style="font-size: 12px; color: var(--muted);">
-                                Годен до: <b>{{ m.obj.expiry_date | expiry_ru }}</b>{% if m.expiring_soon %} • ⚠️ Истекает!{% endif %}{% if m.obj.quantity_note %} • {{ m.obj.quantity_note }}{% endif %}
+                                Годен до: <b>{{ m.obj.expiry_date | expiry_ru }}</b>{% if m.expired %} • ⛔ Просрочено{% elif m.expiring_soon %} • ⚠️ Скоро истекает{% endif %}{% if m.obj.quantity_note %} • {{ m.obj.quantity_note }}{% endif %}
                             </div>
                         </div>
                         <button type="button" class="secondary small" style="height: 30px; padding: 0 7px;" onclick='openEditMed({{ m.obj.id }}, {{ m.obj.name | tojson }}, {{ m.obj.category | tojson }}, {{ (m.obj.expiry_date or '') | tojson }}, {{ (m.obj.quantity_note or '') | tojson }})'>✏️</button>
