@@ -84,6 +84,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertEqual(units.count("categories=['"), 1)
         self.assertEqual(units.count("'Базовые слова'"), 1)
         self.assertEqual(grammar.count("{title:'"), 12)
+        self.assertEqual(exams.count("['Грамматика'"), 12)
+        self.assertIn("Is she at home?", exams)
         self.assertEqual(dialogues.count("{title:'"), 10)
         for category in (
             "Базовые слова", "Семья", "Дом", "Работа", "Покупки", "Еда",
@@ -103,7 +105,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("Экзамен A0", exams)
         self.assertIn("Экзамен A1", exams)
         self.assertIn("18 вопросов", exams)  # 15 core + 3 listening
-        self.assertIn("27 вопросов", exams)  # 24 core + 3 listening
+        self.assertIn("28 вопросов", exams)  # 25 core + 3 listening
         bank = exams.split("const bank={", 1)[1].split("const listeningBank=", 1)[0]
         listening_bank = exams.split("const listeningBank=", 1)[1].split("let level=", 1)[0]
         a0_bank = bank.split("a0:[", 1)[1].split("\n    ]", 1)[0]
