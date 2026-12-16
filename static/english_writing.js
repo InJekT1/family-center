@@ -84,6 +84,18 @@
       {id:'fix-a1-08',ru:'Исправь ошибку: «This is more bigger.»',answers:['This is bigger'],hint:'Не используем more вместе с окончанием -er.',why:'Правильно: This is bigger.',tags:['comparison']}
     ]
   };
+  const MICROTEXTS={
+    a0:[
+      {id:'micro-a0-intro',title:'Расскажи о себе',prompt:'Напиши 3 коротких предложения: как тебя зовут, откуда ты и что тебе нравится.',goal:'3 предложения · имя, город и одно предпочтение',phrases:['My name is… — Меня зовут…','I am from… — Я из…','I like… — Мне нравится…'],model:'Hello! My name is Alex. I am from Rome. I like music.',focus:'Потренируй My name is…, I am from… и I like…'},
+      {id:'micro-a0-family',title:'Моя семья',prompt:'Напиши 3–4 предложения о семье: кто есть в семье, как зовут одного человека и что вы любите делать.',goal:'3–4 предложения · минимум 2 родственника и одно общее занятие',phrases:['This is my family. — Это моя семья.','I have a… — У меня есть…','We like… — Нам нравится…'],model:'This is my family. I have a wife and two children. We like music.',focus:'Используй I have для перечисления и We like для общего занятия.'},
+      {id:'micro-a0-day',title:'Мой обычный день',prompt:'Напиши 3 коротких предложения о своём дне: когда встаёшь, что делаешь утром и что любишь вечером.',goal:'3 предложения · morning, day и evening',phrases:['I get up at… — Я встаю в…','In the morning… — Утром…','In the evening… — Вечером…'],model:'I get up at seven. In the morning, I have breakfast. In the evening, I read.',focus:'Опиши привычные действия в Present Simple.'}
+    ],
+    a1:[
+      {id:'micro-a1-weekday',title:'Мой рабочий день',prompt:'Опиши обычный будний день в 4–5 предложениях: начало дня, работа или учёба, перерыв и вечер.',goal:'4–5 предложений · последовательность дня и минимум 3 действия',phrases:['First,… — Сначала…','Then,… — Затем…','After work,… — После работы…','Usually… — Обычно…'],model:'I usually get up at seven. First, I have breakfast. Then I go to work. I have lunch at one. After work, I spend time with my family.',focus:'Используй Present Simple для регулярных действий и слова-связки.'},
+      {id:'micro-a1-home',title:'Мой дом',prompt:'Опиши дом или квартиру в 4–5 предложениях: где находится, сколько комнат, какая любимая комната и почему.',goal:'4–5 предложений · место, комнаты и описание',phrases:['I live in… — Я живу в…','There is… — Есть (один предмет)…','There are… — Есть (несколько предметов)…','My favourite room is… — Моя любимая комната…'],model:'I live in a flat near the city centre. There are three rooms. There is a small kitchen. My favourite room is the living room because it is bright.',focus:'Различай There is для одного предмета и There are для нескольких.'},
+      {id:'micro-a1-yesterday',title:'Что я делал вчера',prompt:'Расскажи в 4–5 предложениях о вчерашнем дне: куда ходил, что делал и что понравилось.',goal:'4–5 предложений · минимум 3 действия в прошлом',phrases:['Yesterday,… — Вчера…','I went to… — Я ходил/ездил в…','I had… — У меня было… / Я ел…','It was… — Это было…'],model:'Yesterday, I went to the park. I met a friend. We had coffee and talked. The weather was nice. I enjoyed the day.',focus:'Используй Past Simple. Обрати внимание на неправильные формы went, had и was.'}
+    ]
+  };
   let level='a0',mode='translate',queue=[],index=0,score=0,wrong=[],answered=false,reviewMode=false,selectedWords=[];
   let state={};try{state=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){state={};}
   const shuffle=items=>{const out=items.slice();for(let i=out.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[out[i],out[j]]=[out[j],out[i]];}return out;};
@@ -119,5 +131,61 @@
   $('english-writing-hint-button')?.addEventListener('click',()=>{$('english-writing-hint').textContent=queue[index]?.hint||'';});
   $('english-writing-show')?.addEventListener('click',reveal);
   document.addEventListener('DOMContentLoaded',updateLevel);updateLevel();
-  window.FamilyEnglishWriting={completed:()=>Object.values(state).reduce((n,x)=>n+(x.attempts||0)+Object.values(x.modes||{}).reduce((m,v)=>m+(v.attempts||0),0),0),bankSize:()=>BANK.a0.length+BANK.a1.length,exerciseCount:()=>['a0','a1'].reduce((n,l)=>n+BANK[l].length+BUILD_BANK[l].length+FIX_BANK[l].length,0),normalize,accepted:(id,value)=>{const item=[...BANK.a0,...BANK.a1].find(x=>x.id===id);return item?accepted(item,value):false;}};
+
+  const MICRO_KEY='familyCenterEnglishMicrotexts_v1';
+  const readMicro=()=>{try{return JSON.parse(localStorage.getItem(MICRO_KEY)||'{}')||{};}catch(e){return {};}};
+  const writeMicro=data=>{try{localStorage.setItem(MICRO_KEY,JSON.stringify(data));}catch(e){}};
+  let microLevel='a0',microTask=MICROTEXTS.a0[0];
+  function renderMicro(){
+    const select=$('english-micro-topic');if(!select)return;
+    const bank=MICROTEXTS[microLevel];select.innerHTML='';
+    bank.forEach(task=>{const option=document.createElement('option');option.value=task.id;option.textContent=task.title;select.appendChild(option);});
+    const saved=readMicro(),levelData=saved[microLevel]||{},completed=Array.isArray(levelData.completed)?levelData.completed:[];
+    $('english-micro-record').textContent='Выполнено тем: '+completed.length+' из '+bank.length+' · '+(microLevel.toUpperCase());
+    select.value=microTask&&bank.some(x=>x.id===microTask.id)?microTask.id:bank[0].id;
+    loadMicroTask(select.value);
+    ['a0','a1'].forEach(l=>{const b=$('english-micro-level-'+l);if(b){b.className=l===microLevel?'primary small':'secondary small';b.setAttribute('aria-pressed',String(l===microLevel));}});
+  }
+  function loadMicroTask(id){
+    const bank=MICROTEXTS[microLevel];microTask=bank.find(x=>x.id===id)||bank[0];
+    const saved=readMicro(),levelData=saved[microLevel]||{},drafts=levelData.drafts||{};
+    $('english-micro-prompt').textContent=microTask.prompt;
+    $('english-micro-goal').textContent=microTask.goal;
+    $('english-micro-focus').textContent=microTask.focus;
+    const phrases=$('english-micro-phrases');phrases.innerHTML='';
+    microTask.phrases.forEach(line=>{const li=document.createElement('li');li.textContent=line;phrases.appendChild(li);});
+    $('english-micro-answer').value=drafts[microTask.id]||'';
+    $('english-micro-count').textContent=$('english-micro-answer').value.trim()?$('english-micro-answer').value.trim().split(/\\s+/).length+' слов':'0 слов';
+    $('english-micro-example').hidden=true;$('english-micro-example').textContent=microTask.model;
+    const completed=(levelData.completed||[]).includes(microTask.id);
+    $('english-micro-status').textContent=completed?'Тема уже отмечена как выполненная. Можешь улучшить текст и сохранить снова.':'Черновик сохраняется на этом устройстве.';
+    ['english-micro-check-1','english-micro-check-2','english-micro-check-3','english-micro-check-4'].forEach(id=>{const el=$(id);if(el)el.checked=false;});
+  }
+  function saveMicroDraft(){
+    const data=readMicro();data[microLevel]=data[microLevel]||{drafts:{},completed:[]};
+    data[microLevel].drafts=data[microLevel].drafts||{};
+    data[microLevel].drafts[microTask.id]=$('english-micro-answer').value;
+    writeMicro(data);
+  }
+  function completeMicro(){
+    const textValue=$('english-micro-answer').value.trim();
+    if(!textValue){$('english-micro-status').textContent='Сначала напиши свой текст.';$('english-micro-answer').focus();return;}
+    const checks=['english-micro-check-1','english-micro-check-2','english-micro-check-3','english-micro-check-4'];
+    if(!checks.every(id=>$(id)?.checked)){$('english-micro-status').textContent='Отметь все четыре пункта самопроверки. Они помогут проверить текст, но не являются автоматической оценкой грамматики.';return;}
+    saveMicroDraft();const data=readMicro();data[microLevel]=data[microLevel]||{drafts:{},completed:[]};
+    data[microLevel].completed=Array.from(new Set([...(data[microLevel].completed||[]),microTask.id]));
+    data[microLevel].lastAt=new Date().toISOString();writeMicro(data);
+    $('english-micro-status').textContent='Тема отмечена как выполненная. Отличная работа!';
+    $('english-micro-record').textContent='Выполнено тем: '+data[microLevel].completed.length+' из '+MICROTEXTS[microLevel].length+' · '+microLevel.toUpperCase();
+    window.FamilyEnglishStats?.record({type:'writing-text',title:'Мини-текст: '+microTask.title+' '+microLevel.toUpperCase(),score:1,total:1,passed:true});
+    window.dispatchEvent(new CustomEvent('family-english-progress'));
+  }
+  $('english-micro-level-a0')?.addEventListener('click',()=>{saveMicroDraft();microLevel='a0';microTask=MICROTEXTS.a0[0];renderMicro();});
+  $('english-micro-level-a1')?.addEventListener('click',()=>{saveMicroDraft();microLevel='a1';microTask=MICROTEXTS.a1[0];renderMicro();});
+  $('english-micro-topic')?.addEventListener('change',event=>loadMicroTask(event.target.value));
+  $('english-micro-answer')?.addEventListener('input',()=>{saveMicroDraft();const value=$('english-micro-answer').value.trim();$('english-micro-count').textContent=(value?value.split(/\\s+/).length:0)+' слов';});
+  $('english-micro-example-button')?.addEventListener('click',()=>{$('english-micro-example').hidden=!$('english-micro-example').hidden;});
+  $('english-micro-complete')?.addEventListener('click',completeMicro);
+  renderMicro();
+  window.FamilyEnglishWriting={microtextCount:()=>MICROTEXTS.a0.length+MICROTEXTS.a1.length,completedMicrotexts:()=>{const saved=readMicro();return ['a0','a1'].reduce((n,l)=>n+(saved[l]?.completed||[]).length,0);},completed:()=>Object.values(state).reduce((n,x)=>n+(x.attempts||0)+Object.values(x.modes||{}).reduce((m,v)=>m+(v.attempts||0),0),0),bankSize:()=>BANK.a0.length+BANK.a1.length,exerciseCount:()=>['a0','a1'].reduce((n,l)=>n+BANK[l].length+BUILD_BANK[l].length+FIX_BANK[l].length,0),normalize,accepted:(id,value)=>{const item=[...BANK.a0,...BANK.a1].find(x=>x.id===id);return item?accepted(item,value):false;}};
 })();
