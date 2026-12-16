@@ -431,6 +431,10 @@ class InterfaceAssetTests(unittest.TestCase):
         english_sync = (root / "static" / "english_sync.js").read_text(encoding="utf-8")
         offline_tasks = (root / "static" / "offline-tasks.js").read_text(encoding="utf-8")
         self.assertIn("if (!document.body?.dataset.userId || !document.body?.dataset.familyId) return;", english_sync)
+        self.assertIn("familyCenterEnglishAccount_v1:", english_sync)
+        self.assertIn("expected_user_id:expectedUserId", english_sync)
+        self.assertIn("data.user_id)!==expectedUserId", english_sync)
+        self.assertIn('/static/english_sync.js?v=2', (root / "templates" / "index.html").read_text(encoding="utf-8"))
         self.assertIn("const isOfflinePage = !!document.getElementById('offline-task-list');", offline_tasks)
         self.assertIn("if (!isOfflinePage && (!document.body?.dataset.userId || !document.body?.dataset.familyId)) return;", offline_tasks)
 
