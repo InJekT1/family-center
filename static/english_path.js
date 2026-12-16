@@ -27,7 +27,7 @@
       const left=document.createElement('span'),title=document.createElement('b'),detail=document.createElement('small'),right=document.createElement('span');
       title.textContent=(complete?'✓ ':active?'▶ ':'○ ')+item.title;detail.textContent=item.detail;detail.style.cssText='display:block;font-size:11px;opacity:.75;margin-top:3px;';
       left.append(title,detail);right.textContent=item.done+'/'+item.total;row.append(left,right);
-      row.addEventListener('click',()=>{const target=$(item.target);if(target){target.scrollIntoView({behavior:'smooth',block:'start'});}});
+      row.addEventListener('click',()=>{const target=$(item.target);if(target){const panel=target.closest('details');if(panel)panel.open=true;target.scrollIntoView({behavior:'smooth',block:'start'});}});
       list.appendChild(row);
     });
   }
