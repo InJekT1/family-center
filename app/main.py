@@ -2066,6 +2066,9 @@ def update_profile(
                 return RedirectResponse(url="/?tab=profile&err=Некорректный%20день%20зарплаты", status_code=303)
             if not 1 <= salary_day_value <= 31:
                 return RedirectResponse(url="/?tab=profile&err=День%20зарплаты%20должен%20быть%20от%201%20до%2031", status_code=303)
+        # Serialize profile payday changes with shared-ledger writes and period close.
+        # The close-day and current-period update must be atomic relative to the budget cycle.
+        _lock_family_budget(db, user.family_id)
         if new_password.strip():
             pw_err = check_password_errors(new_password.strip())
             if pw_err:
