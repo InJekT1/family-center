@@ -2277,3 +2277,40 @@ class EnglishA2BranchingConversationTests(unittest.TestCase):
         self.assertNotIn("state.progress", script)
         self.assertNotIn("save(state)", script)
         self.assertIn("english_a2_branching.js?v=1", index)
+
+
+class EnglishA2PronunciationPracticeTests(unittest.TestCase):
+    def test_pronunciation_bank_covers_six_practical_sound_groups(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2_pronunciation.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        self.assertEqual(script.count("{id:'"), 20)
+        for group in ("Звук TH", "V и W", "Короткие и долгие гласные", "Окончание -ED", "Ударение в словах", "Связная речь"):
+            self.assertIn(group, script)
+        self.assertIn("english-a2-pronunciation-list", template)
+        self.assertIn("english-a2-pronunciation-stage", template)
+        self.assertIn("20 коротких фраз", template)
+
+    def test_pronunciation_uses_speech_synthesis_and_optional_recognition(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2_pronunciation.js").read_text(encoding="utf-8")
+        self.assertIn("SpeechSynthesisUtterance", script)
+        self.assertIn("window.SpeechRecognition||window.webkitSpeechRecognition", script)
+        self.assertIn("instance.lang='en-US'", script)
+        self.assertIn("instance.onresult", script)
+        self.assertIn("instance.onerror", script)
+        self.assertIn("не оценка произношения или акцента", script)
+
+    def test_pronunciation_results_are_local_and_stale_microphone_events_are_ignored(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2_pronunciation.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("familyCenterEnglishA2Pronunciation_v1", script)
+        self.assertIn("localStorage.setItem(KEY", script)
+        self.assertIn("ownToken!==token", script)
+        self.assertIn("function stopRecognition()", script)
+        self.assertIn("english-a2-pronunciation-close", template)
+        self.assertIn("english_a2_pronunciation.js?v=1", index)
+        self.assertNotIn("state.progress", script)
+        self.assertNotIn("save(state)", script)
