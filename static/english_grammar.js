@@ -286,5 +286,7 @@
     $('grammar-close').addEventListener('click',()=>{$('grammar-stage').style.display='none';});
     $('grammar-review-start')?.addEventListener('click',startReview);
     $('grammar-mixed-start')?.addEventListener('click',startMixed);
+    window.addEventListener('focus',renderReviewControls);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderReviewControls();});
   }
 })();
