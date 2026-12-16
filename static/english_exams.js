@@ -81,7 +81,7 @@
     speechRecognition.onend=()=>{speechRecognition=null;};try{speechRecognition.start();}catch(e){$('english-exam-speaking-result').textContent='Не удалось запустить микрофон. Повтори фразу самостоятельно.';speechRecognition=null;}
   }
   function progress(){
-    const a0=countDone('familyCenterEnglishA0_v1',7)&&countDone('familyCenterEnglishReading_v1',5);
+    const a0=countDone('familyCenterEnglishA0_v1',7)&&countDone('familyCenterEnglishReading_v1',8);
     const a1=countDone('familyCenterEnglishUnitsA1_v1',11)&&countDone('familyCenterEnglishGrammarA1_v1',8)&&countDone('familyCenterEnglishDialogsA1_v1',6);
     const state=read(KEY),passedA0=(state.a0||[]).some(x=>x.passed);
     return {a0,a1,passedA0};
