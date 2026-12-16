@@ -4074,8 +4074,8 @@ def edit_calendar_reminder(rem_id: int, request: Request, title: str = Form(...)
 @app.post("/cal/delete/{rem_id}")
 def delete_calendar_reminder(rem_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
+    if not user or not user.show_tasks:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     rem = db.query(models.CalendarReminder).filter(models.CalendarReminder.id == rem_id, models.CalendarReminder.family_id == user.family_id).first()
     if rem and can_user_see(rem, user.id):
         db.delete(rem)
@@ -4085,8 +4085,8 @@ def delete_calendar_reminder(rem_id: int, request: Request, db: Session = Depend
 @app.post("/cal/done/{rem_id}")
 def done_calendar_reminder(rem_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/", status_code=303)
+    if not user or not user.show_tasks:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     rem = db.query(models.CalendarReminder).filter(models.CalendarReminder.id == rem_id, models.CalendarReminder.family_id == user.family_id).first()
     if rem and can_user_see(rem, user.id):
         if rem.repeat_interval == "once":
