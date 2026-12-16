@@ -6,6 +6,54 @@
   const categories=['Базовые слова','Семья','Дом','Работа','Покупки','Еда','Числа','Даты и время','Каждый день','Места и транспорт','Описание и общение'];
   let state={};try{state=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){state={};}
   let active=0,cardIndex=0,chunkStart=0,quiz=[],quizIndex=0,score=0,phase='cards',revealed=false;
+  const EXAMPLES={
+    "hello":["Hello, Anna!","Привет, Анна!"],
+    "family":["My family is big.","У меня большая семья."],
+    "water":["I drink water every day.","Я пью воду каждый день."],
+    "home":["I am at home.","Я дома."],
+    "mother":["My mother is kind.","Моя мама добрая."],
+    "father":["My father is at work.","Мой папа на работе."],
+    "child":["The child is happy.","Ребёнок счастлив."],
+    "friend":["She is my friend.","Она моя подруга."],
+    "house":["This is our house.","Это наш дом."],
+    "kitchen":["The kitchen is clean.","Кухня чистая."],
+    "bedroom":["The bedroom is small.","Спальня маленькая."],
+    "door":["Please close the door.","Пожалуйста, закрой дверь."],
+    "window":["Open the window, please.","Открой окно, пожалуйста."],
+    "table":["The book is on the table.","Книга на столе."],
+    "work":["I go to work at eight.","Я иду на работу в восемь."],
+    "office":["My office is near the station.","Мой офис рядом со станцией."],
+    "meeting":["The meeting starts at ten.","Встреча начинается в десять."],
+    "phone":["My phone is in my bag.","Мой телефон в сумке."],
+    "buy":["I want to buy some bread.","Я хочу купить хлеб."],
+    "price":["What is the price?","Какая цена?"],
+    "money":["I need some money.","Мне нужны деньги."],
+    "cheap":["This bag is cheap.","Эта сумка дешёвая."],
+    "bread":["I eat bread for breakfast.","Я ем хлеб на завтрак."],
+    "milk":["The children drink milk.","Дети пьют молоко."],
+    "apple":["I have an apple.","У меня есть яблоко."],
+    "breakfast":["Breakfast is ready.","Завтрак готов."],
+    "today":["Today is Monday.","Сегодня понедельник."],
+    "tomorrow":["See you tomorrow!","До завтра!"],
+    "morning":["I get up in the morning.","Я встаю утром."],
+    "night":["Good night!","Спокойной ночи!"],
+    "time":["What time is it?","Который час?"],
+    "want":["I want a cup of tea.","Я хочу чашку чая."],
+    "need":["I need your help.","Мне нужна твоя помощь."],
+    "have":["I have two daughters.","У меня две дочери."],
+    "go":["We go to school by bus.","Мы ездим в школу на автобусе."],
+    "come":["Come here, please.","Подойди сюда, пожалуйста."],
+    "learn":["I learn English every day.","Я изучаю английский каждый день."],
+    "speak":["Do you speak English?","Ты говоришь по-английски?"],
+    "help":["Can you help me?","Ты можешь мне помочь?"],
+    "hospital":["The hospital is near my home.","Больница рядом с моим домом."],
+    "car":["My car is new.","Моя машина новая."],
+    "safe":["This place is safe.","Это место безопасное."],
+    "important":["English is important for me.","Английский важен для меня."],
+    "happy":["I am happy today.","Я сегодня счастлив."],
+    "busy":["I am busy now.","Я сейчас занят."],
+    "free":["Are you free tomorrow?","Ты свободен завтра?"]
+  };
   const CHUNK_SIZE=8;
   const words=()=>API?API.words:[];
   const groupWords=i=>words().filter(w=>w.category===categories[i]);
@@ -45,10 +93,15 @@
     $('english-units-status').textContent='Слова '+(cardIndex+1)+' из '+group.length;
     $('english-units-word').textContent=w.word;$('english-units-hint').textContent='['+w.hint+']';
     $('english-units-translation').textContent=w.translation;$('english-units-translation').style.display='none';
+    const example=EXAMPLES[w.word.toLowerCase()];
+    let exampleNode=document.getElementById('english-units-example');
+    if(!exampleNode){exampleNode=document.createElement('p');exampleNode.id='english-units-example';exampleNode.style.cssText='font-size:13px;line-height:1.45;margin:8px 0;color:var(--muted);';$('english-units-translation').insertAdjacentElement('afterend',exampleNode);}
+    exampleNode.textContent=example?'Пример: '+example[0]+' — '+example[1]:'';
+    exampleNode.style.display='none';
     $('english-units-actions').innerHTML='';
     $('english-units-audio').onclick=()=>speak(w.word);
     const reveal=document.createElement('button');reveal.type='button';reveal.className='primary';reveal.textContent='Показать перевод';
-    reveal.onclick=()=>{if(revealed)return;revealed=true;$('english-units-translation').style.display='block';$('english-units-actions').innerHTML='';rating('🔁 Повторить',false);rating('✓ Знаю',true);};
+    reveal.onclick=()=>{if(revealed)return;revealed=true;$('english-units-translation').style.display='block';if(example)$('english-units-example').style.display='block';$('english-units-actions').innerHTML='';rating('🔁 Повторить',false);rating('✓ Знаю',true);};
     $('english-units-actions').appendChild(reveal);
   }
   function rating(label,known){
