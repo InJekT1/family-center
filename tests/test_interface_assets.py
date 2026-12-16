@@ -117,7 +117,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertEqual(len(ids), 9)
         self.assertEqual(len(ids), len(set(ids)))
         self.assertEqual(len(re.findall(r"model:'", script)), 9)
-        self.assertEqual(len(re.findall(r"phrases:\[", script)), 6)
+        self.assertEqual(len(re.findall(r"phrases:\[", script)), 9)
         self.assertIn("split(/\\s+/)", script)
         self.assertIn("family-english-progress", script)
 
