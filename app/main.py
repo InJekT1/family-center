@@ -1184,6 +1184,7 @@ def home(
     ok_msg: str = "",
     fund_error: str = "",
     fuel_error: str = "",
+    mileage_error: str = "",
     piggy_error: str = "",
     db: Session = Depends(database.get_db)
 ):
@@ -1877,6 +1878,7 @@ def home(
             "notification_preferences": db.query(models.UserNotificationPreference).filter_by(user_id=user.id).first(),
             "b_mode": b_mode, "err": err, "ok_msg": ok_msg,
             "fund_error": fund_error, "fuel_error": fuel_error,
+            "mileage_error": mileage_error,
             "piggy_error": piggy_error,
             "piggy_history_by_bank": piggy_history_by_bank if user.show_budget else {},
             "analytics_savings_total": analytics_savings_total if user.show_budget else 0,
