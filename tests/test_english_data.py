@@ -66,6 +66,7 @@ class EnglishDataTests(unittest.TestCase):
         self.db.add(models.EnglishWord(level="A1", block_num=1, word="Apple", translation="старое"))
         self.db.commit()
         imported = parse_and_import_words(
+            "\n"
             "no separator\n"
             "only | three | fields\n"
             " | [x] | [y] | без слова\n"
