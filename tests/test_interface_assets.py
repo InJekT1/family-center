@@ -59,6 +59,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("const bankFor=", script)
         self.assertIn("selectedWords.push(word)", script)
         self.assertIn("const saved=modeState()", script)
+        self.assertIn("family-english-progress", script)
         self.assertIn("wordArea.querySelectorAll('[data-word-tile]')", script)
         self.assertIn("reset.textContent='Очистить'", script)
         self.assertIn("english-writing-word-bank", template)
