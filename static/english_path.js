@@ -4,13 +4,14 @@
   const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}')||{};}catch(e){return {};}};
   const count=(obj,n,pred)=>Array.from({length:n},(_,i)=>i).filter(i=>pred(obj[i])).length;
   function stages(){
-    const a=read('familyCenterEnglishA0_v1'),r=read('familyCenterEnglishReading_v1'),u=read('familyCenterEnglishUnitsA1_v1'),g=read('familyCenterEnglishGrammarA1_v1'),d=read('familyCenterEnglishDialogsA1_v1');
+    const a=read('familyCenterEnglishA0_v1'),r=read('familyCenterEnglishReading_v1'),f=read('familyCenterEnglishFoundationsA0_v1'),u=read('familyCenterEnglishUnitsA1_v1'),g=read('familyCenterEnglishGrammarA1_v1'),d=read('familyCenterEnglishDialogsA1_v1');
     return [
       {title:'1. Алфавит',detail:'7 уроков • буквы и названия',done:count(a,7,x=>x&&x.done),total:7,target:'english-course'},
       {title:'2. Звуки и чтение',detail:'8 уроков • чтение и первые предложения',done:count(r,8,x=>x&&x.done),total:8,target:'english-reading-course'},
-      {title:'3. Словарь A1',detail:'250 слов • 11 последовательных тем',done:count(u,11,x=>x&&x.done),total:11,target:'english-vocabulary-units'},
-      {title:'4. Грамматика A1',detail:'12 уроков • предложения и вопросы',done:count(g,12,x=>x&&x.done),total:12,target:'english-grammar-a1'},
-      {title:'5. Диалоги и аудирование',detail:'10 ситуаций • понимание речи',done:count(d,10,x=>x&&x.done),total:10,target:'english-dialogues-a1'}
+      {title:'3. Первые фразы и общение A0',detail:'10 уроков • знакомство, вопросы и простые предложения',done:count(f,10,x=>x&&x.done),total:10,target:'english-foundations-a0'},
+      {title:'4. Словарь A1',detail:'250 слов • 11 последовательных тем',done:count(u,11,x=>x&&x.done),total:11,target:'english-vocabulary-units'},
+      {title:'5. Грамматика A1',detail:'12 уроков • предложения и вопросы',done:count(g,12,x=>x&&x.done),total:12,target:'english-grammar-a1'},
+      {title:'6. Диалоги и аудирование',detail:'10 ситуаций • понимание речи',done:count(d,10,x=>x&&x.done),total:10,target:'english-dialogues-a1'}
     ];
   }
   function render(){
