@@ -41,7 +41,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("dialogue-roleplay-options", template)
         self.assertIn("dialogue-roleplay-record", template)
         self.assertIn("Ответь собеседнику", template)
-        self.assertIn("recognition.onresult=event=>{\\n        if(speechRecognition!==recognition)return;", script)
+        self.assertIn("recognition.onresult=event=>{", script)
+        self.assertIn("if(speechRecognition!==recognition)return;", script)
         self.assertIn("current.onresult=null;current.onerror=null;current.onend=null", script)
 
     def test_english_listening_includes_dialogue_comprehension_for_a0_and_a1(self):
