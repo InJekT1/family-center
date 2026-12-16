@@ -2314,3 +2314,14 @@ class EnglishA2PronunciationPracticeTests(unittest.TestCase):
         self.assertIn("english_a2_pronunciation.js?v=1", index)
         self.assertNotIn("state.progress", script)
         self.assertNotIn("save(state)", script)
+
+
+class EnglishA2PronunciationDailyPlanTests(unittest.TestCase):
+    def test_a2_pronunciation_appears_in_daily_plan_only_after_a1_gate(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
+        self.assertIn("familyCenterEnglishA2Pronunciation_v1", script)
+        self.assertIn("a2ReviewAvailable?'Произношение A2'", script)
+        self.assertIn("a2ReviewAvailable?'english-a2-pronunciation-list':'english-listening-lab'", script)
+        self.assertIn("a2ReviewAvailable=courseComplete&&a1Exam", script)
+        self.assertIn("english-a2-pronunciation-list", script)
