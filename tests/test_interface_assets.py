@@ -61,6 +61,7 @@ class InterfaceAssetTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         listening = (root / "static" / "english_listening.js").read_text(encoding="utf-8")
         raw = listening.split("const dialogueBanks=", 1)[1].split(";\n  let level=", 1)[0]
+        raw = raw.replace("a0:[", '"a0":[').replace("a1:[", '"a1":[')
         banks = json.loads(raw)
         self.assertEqual(set(banks), {"a0", "a1"})
         all_ids = []
