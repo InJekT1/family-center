@@ -28,6 +28,19 @@ class InterfaceAssetTests(unittest.TestCase):
             dialogue_handler.index("if(resultShown)"),
         )
 
+    def test_english_listening_includes_dialogue_comprehension_for_a0_and_a1(self):
+        root = Path(__file__).resolve().parents[1]
+        listening = (root / "static" / "english_listening.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        self.assertIn("const dialogueBanks={", listening)
+        self.assertIn("function playDialogue()", listening)
+        self.assertIn("function selectDialogueLevel(next)", listening)
+        self.assertIn("listening-dialogues-a0", template)
+        self.assertIn("listening-dialogues-a1", template)
+        self.assertIn("listening-play-dialogue", template)
+        self.assertIn("What does the customer want?", listening)
+        self.assertIn("Why can Nina not go now?", listening)
+
     def test_english_vocabulary_cards_show_contextual_examples_after_reveal(self):
         root = Path(__file__).resolve().parents[1]
         units = (root / "static" / "english_units.js").read_text(encoding="utf-8")
