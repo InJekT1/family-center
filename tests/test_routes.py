@@ -7375,6 +7375,45 @@ class RouteAuthorizationTests(unittest.TestCase):
                 family_id=self.family_a_id, operation_key=operation_key,
             ).count(), 1)
 
+    def test_offline_budget_transaction_rechecks_period_after_shared_ledger_lock(self):
+        import uuid
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "Current"
+            db.add(models.Category(family_id=self.family_a_id, t_type="expense", name="Покупки"))
+            db.commit()
+
+        operation_key = str(uuid.uuid4())
+        payload = {
+            "expected_user_id": self.user_a_id, "expected_family_id": self.family_a_id,
+            "expected_period_label": "Current",
+            "operation_key": operation_key, "type": "expense", "category": "Покупки",
+            "amount": 250, "comment": "Офлайн-покупка", "is_personal": False,
+        }
+
+        def close_period_while_request_waits_for_lock(db, family_id):
+            family = db.query(models.Family).filter_by(id=family_id).one()
+            family.current_period = "Next"
+            db.flush()
+            return True
+
+        with patch.object(
+            main_module, "_lock_family_budget",
+            side_effect=close_period_while_request_waits_for_lock,
+        ):
+            response = self.client.post("/api/offline/budget/transaction", json=payload)
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["error"], "budget_period_changed")
+        self.assertEqual(response.json()["current_period_label"], "Next")
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id, category="Покупки",
+            ).count(), 0)
+            self.assertEqual(db.query(models.BudgetOperation).filter_by(
+                family_id=self.family_a_id, operation_key=operation_key,
+            ).count(), 0)
+
     def test_offline_budget_requires_permission_and_valid_category(self):
         import uuid
         with self.TestSessionLocal() as db:
