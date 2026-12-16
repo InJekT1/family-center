@@ -1516,6 +1516,35 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(saved.last_oil_mileage, 48000)
 
 
+    def test_car_settings_cannot_roll_back_existing_odometer(self):
+        with self.TestSessionLocal() as db:
+            db.add(models.CarProfile(
+                family_id=self.family_a_id, car_name="Existing car",
+                current_mileage=50000, last_oil_mileage=48000,
+                planned_fuel_price=70.0, fuel_budget_month=12000.0,
+            ))
+            db.commit()
+
+        response = self.client.post("/car/settings", data={
+            "car_name": "Changed car", "current_mileage": "49999",
+            "last_oil_mileage": "48000", "oil_interval": "7500",
+            "work_days": "15", "work_dist_roundtrip": "75",
+            "weekend_days": "15", "weekend_dist_per_day": "20",
+            "avg_consumption": "10", "planned_fuel_price": "70",
+            "buffer_percent": "10",
+        }, follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("mileage_error=lower_than_current", response.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            saved = db.query(models.CarProfile).filter_by(family_id=self.family_a_id).one()
+            self.assertEqual(saved.car_name, "Existing car")
+            self.assertEqual(saved.current_mileage, 50000)
+            self.assertEqual(saved.last_oil_mileage, 48000)
+            self.assertEqual(saved.planned_fuel_price, 70.0)
+            self.assertEqual(saved.fuel_budget_month, 12000.0)
+            self.assertEqual(db.query(models.CarLog).filter_by(family_id=self.family_a_id).count(), 0)
+
+
     def test_car_reserve_deposit_cannot_exceed_shared_free_budget(self):
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
