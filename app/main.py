@@ -4569,6 +4569,20 @@ async def add_car_maintenance(request: Request, action_type: str = Form(...), ti
         ):
             return RedirectResponse(url="/?tab=auto", status_code=303)
         if action_type == "deposit":
+            active_shared = db.query(models.Transaction).filter(
+                models.Transaction.family_id == user.family_id,
+                models.Transaction.is_archived == False,
+                models.Transaction.is_personal == False,
+            ).all()
+            available_budget = (
+                sum(tx.amount for tx in active_shared if tx.type == "income")
+                - sum(tx.amount for tx in active_shared if tx.type == "expense")
+            )
+            if amount > available_budget + 0.005:
+                db.rollback()
+                return RedirectResponse(
+                    url="/?tab=auto&fund_error=insufficient_budget", status_code=303
+                )
             changed = db.query(models.CarProfile).filter(
                 models.CarProfile.id == car.id,
             ).update({
