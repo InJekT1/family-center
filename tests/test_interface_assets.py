@@ -34,6 +34,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("const EXAMPLES={", units)
         self.assertIn("Hello, Anna!", units)
         self.assertIn("Я изучаю английский каждый день.", units)
+        self.assertGreaterEqual(units.count('":["'), 200)
+        self.assertIn("Мы планируем поездку.", units)
         self.assertIn("if(example)$("+"'english-units-example'"+").style.display='block'", units)
         self.assertIn("exampleNode.textContent=example?", units)
 
