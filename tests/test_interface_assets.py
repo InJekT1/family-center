@@ -13,6 +13,13 @@ from app.main import app, _aggregate_recipe_ingredients, _estimate_recipe_ingred
 
 
 class InterfaceAssetTests(unittest.TestCase):
+    def test_gitignore_excludes_local_session_secret_and_sqlite_sidecars(self):
+        root = Path(__file__).resolve().parents[1]
+        ignored = (root / ".gitignore").read_text(encoding="utf-8").splitlines()
+        for pattern in (".env", ".family_session_secret", "*.db", "*.db-*", "*.sqlite3", "*.sqlite3-*"):
+            with self.subTest(pattern=pattern):
+                self.assertIn(pattern, ignored)
+
     def test_offline_page_uses_the_precached_offline_bundle(self):
         root = Path(__file__).resolve().parents[1]
         offline_bundle = (root / "static" / "offline-tasks.js").read_text(encoding="utf-8")
