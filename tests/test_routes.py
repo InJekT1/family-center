@@ -3945,7 +3945,7 @@ class RouteAuthorizationTests(unittest.TestCase):
     def test_smart_task_creation_filters_allowed_members_to_current_family(self):
         single = self.client.post("/task/create_smart", data={
             "mode": "single", "title": "Private errand",
-            "is_shared": "", "allowed_ids": [str(self.user_b_id)],
+            "is_shared": "", "allowed_ids": [str(self.user_b_id), str(self.user_foreign_id)],
         }, follow_redirects=False)
         self.assertEqual(single.status_code, 303)
         with self.TestSessionLocal() as db:
@@ -3953,12 +3953,12 @@ class RouteAuthorizationTests(unittest.TestCase):
                 family_id=self.family_a_id, title="Private errand",
             ).one()
             self.assertFalse(item.is_shared)
-            self.assertEqual(item.allowed_users or "", "")
+            self.assertEqual(item.allowed_users or "", str(self.user_b_id))
 
         listed = self.client.post("/task/create_smart", data={
             "mode": "list", "title": "Private checklist",
             "tasks_text": "First step\nSecond step",
-            "is_shared": "", "allowed_ids": [str(self.user_b_id)],
+            "is_shared": "", "allowed_ids": [str(self.user_b_id), str(self.user_foreign_id)],
         }, follow_redirects=False)
         self.assertEqual(listed.status_code, 303)
         with self.TestSessionLocal() as db:
@@ -3970,9 +3970,9 @@ class RouteAuthorizationTests(unittest.TestCase):
             ).all()
             self.assertEqual(len(children), 2)
             self.assertFalse(task_list.is_shared)
-            self.assertEqual(task_list.allowed_users or "", "")
+            self.assertEqual(task_list.allowed_users or "", str(self.user_b_id))
             self.assertTrue(all(not child.is_shared for child in children))
-            self.assertTrue(all((child.allowed_users or "") == "" for child in children))
+            self.assertTrue(all((child.allowed_users or "") == str(self.user_b_id) for child in children))
 
     def test_task_item_can_be_deleted_without_affecting_other_family_records(self):
         with self.TestSessionLocal() as db:
