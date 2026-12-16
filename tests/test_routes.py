@@ -5835,6 +5835,55 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertFalse(txs[0].is_archived)
             self.assertTrue(active_close.is_active)
 
+    def test_reopening_period_refuses_after_new_income_confirmation(self):
+        previous_period = "10.12.2026 – 09.01.2027"
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = previous_period
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.salary_day = 10
+            db.add(models.BudgetIncomeConfirmation(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                period_label=previous_period, status="no_income",
+                confirmed_at=datetime(2026, 12, 10, 12, 0),
+            ))
+            db.commit()
+
+        closed = self.client.post(
+            "/budget/close_month_distribute",
+            data={"target_food": "keep_next"},
+            follow_redirects=False,
+        )
+        self.assertEqual(closed.status_code, 303)
+
+        # A confirmation entered for the new period is not a ledger transaction,
+        # but it must still prevent reopening the previous period over it.
+        confirmed = self.client.post(
+            "/budget/income/confirm",
+            data={"confirmation": "no_income"},
+            follow_redirects=False,
+        )
+        self.assertEqual(confirmed.status_code, 303)
+
+        reopened = self.client.post("/budget/reopen_period", follow_redirects=False)
+        self.assertEqual(reopened.status_code, 303)
+        self.assertIn("err=", reopened.headers.get("location", ""))
+
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            close = db.query(models.PeriodCloseSnapshot).filter_by(
+                family_id=self.family_a_id, is_active=True,
+            ).one()
+            confirmations = db.query(models.BudgetIncomeConfirmation).filter_by(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+            ).order_by(models.BudgetIncomeConfirmation.period_label).all()
+            self.assertEqual(family.current_period, "10.01.2027 – 09.02.2027")
+            self.assertTrue(close.is_active)
+            self.assertEqual(
+                [(item.period_label, item.status) for item in confirmations],
+                [(previous_period, "no_income"), ("10.01.2027 – 09.02.2027", "no_income")],
+            )
+
     def test_reopening_period_preserves_new_shared_income_and_expenses(self):
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
