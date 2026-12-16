@@ -438,6 +438,17 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("const isOfflinePage = !!document.getElementById('offline-task-list');", offline_tasks)
         self.assertIn("if (!isOfflinePage && (!document.body?.dataset.userId || !document.body?.dataset.familyId)) return;", offline_tasks)
 
+    def test_english_legacy_progress_requires_explicit_account_scoped_import(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_sync.js").read_text(encoding="utf-8")
+        self.assertIn("english-legacy-recovery", script)
+        self.assertIn("Проверить старые данные", script)
+        self.assertIn("Импортировать в этот аккаунт", script)
+        self.assertIn("originalGetItem.call(localStorage,key)", script)
+        self.assertIn("originalSetItem.call(localStorage,scopedKey(key)", script)
+        self.assertIn("Исходные записи останутся на устройстве", script)
+        self.assertNotIn("originalSetItem.call(localStorage,key", script)
+
     def test_browser_e2e_captures_script_error_source_locations(self):
         root = Path(__file__).resolve().parents[1]
         browser_test = (root / "scripts" / "browser_e2e.py").read_text(encoding="utf-8")
