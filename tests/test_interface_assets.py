@@ -80,6 +80,8 @@ class InterfaceAssetTests(unittest.TestCase):
             self.assertIn(key, sync)
         self.assertIn("Экзамен A0", exams)
         self.assertIn("Экзамен A1", exams)
+        self.assertIn("18 вопросов", exams)  # 15 core + 3 listening
+        self.assertIn("23 вопроса", exams)  # 20 core + 3 listening
         self.assertEqual(daily.count("minutes:4"), 3)
         self.assertEqual(daily.count("minutes:5"), 1)
         self.assertEqual(daily.count("minutes:3"), 1)
