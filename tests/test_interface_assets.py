@@ -56,6 +56,39 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("speechSynthesis", listening)
         self.assertIn("window.SpeechRecognition||window.webkitSpeechRecognition", listening)
 
+    def test_english_listening_dialogue_bank_has_valid_unique_content(self):
+        import json
+        root = Path(__file__).resolve().parents[1]
+        listening = (root / "static" / "english_listening.js").read_text(encoding="utf-8")
+        raw = listening.split("const dialogueBanks=", 1)[1].split(";\\n  let level=", 1)[0]
+        banks = json.loads(raw)
+        self.assertEqual(set(banks), {"a0", "a1"})
+        all_ids = []
+        for level, dialogues in banks.items():
+            self.assertEqual(len(dialogues), 16)
+            for dialogue in dialogues:
+                all_ids.append(dialogue["id"])
+                self.assertTrue(dialogue["id"].startswith(level + "-"))
+                self.assertGreaterEqual(len(dialogue["lines"]), 2)
+                self.assertGreaterEqual(len(dialogue["options"]), 3)
+                self.assertEqual(len(dialogue["options"]), len(set(dialogue["options"])))
+                self.assertIn(dialogue["answer"], dialogue["options"])
+                self.assertTrue(dialogue["q"].strip())
+                self.assertTrue(dialogue["ru"].strip())
+                for line in dialogue["lines"]:
+                    self.assertEqual(len(line), 2)
+                    self.assertTrue(all(part.strip() for part in line))
+        self.assertEqual(len(all_ids), len(set(all_ids)))
+
+    def test_english_listening_uses_fair_shuffle_and_resets_review_state(self):
+        root = Path(__file__).resolve().parents[1]
+        listening = (root / "static" / "english_listening.js").read_text(encoding="utf-8")
+        level_switch = listening.split("function selectLevel(next)", 1)[1].split("function playDialogue()", 1)[0]
+        self.assertIn("function shuffle(list)", listening)
+        self.assertIn("items=shuffle(banks[level]).slice(0,8)", level_switch)
+        self.assertIn("missed=[];reviewMode=false;stop()", level_switch)
+        self.assertNotIn(".sort(()=>Math.random()-.5)", listening)
+
     def test_english_listening_dialogue_audio_supports_adjustable_speed_and_speaker_voices(self):
         root = Path(__file__).resolve().parents[1]
         listening = (root / "static" / "english_listening.js").read_text(encoding="utf-8")
