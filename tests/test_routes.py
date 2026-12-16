@@ -9621,6 +9621,73 @@ class FrontendContractTests(unittest.TestCase):
         self.assertEqual(sorted(set(missing)), [])
 
 
+    def test_logout_revokes_all_existing_sessions_for_the_account(self):
+        old_cookie = make_session_cookie(self.user_a_id, 1)
+        second_device = TestClient(app)
+        second_device.cookies.set("user_id", old_cookie)
+
+        response = self.client.post("/logout", follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter(models.User.id == self.user_a_id).first()
+            self.assertEqual(user.session_version, 2)
+
+        # A cookie copied to another device is no longer accepted after logout.
+        from starlette.requests import Request
+        request = Request({
+            "type": "http",
+            "method": "GET",
+            "path": "/",
+            "headers": [(b"cookie", f"user_id={old_cookie}".encode("ascii"))],
+            "query_string": b"",
+            "server": ("testserver", 80),
+            "client": ("testclient", 50000),
+            "scheme": "http",
+        })
+        with self.TestSessionLocal() as db:
+            self.assertIsNone(main_module.get_current_user(request, db))
+
+    def test_password_change_revokes_old_sessions_and_keeps_current_device_signed_in(self):
+        old_cookie = make_session_cookie(self.user_a_id, 1)
+        other_device = TestClient(app)
+        other_device.cookies.set("user_id", old_cookie)
+
+        response = self.client.post(
+            "/profile/update",
+            data={
+                "display_name": "User A",
+                "birth_date": "",
+                "gender": "M",
+                "new_password": "NewStrong1!",
+                "theme": "light",
+                "salary_day": "",
+                "weather_city": "",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter(models.User.id == self.user_a_id).first()
+            self.assertEqual(user.session_version, 2)
+        refreshed_cookie = response.headers.get("set-cookie", "")
+        self.assertIn("user_id=", refreshed_cookie)
+        self.assertIn(make_session_cookie(self.user_a_id, 2), refreshed_cookie)
+        self.assertNotEqual(old_cookie, make_session_cookie(self.user_a_id, 2))
+
+        from starlette.requests import Request
+        stale_request = Request({
+            "type": "http",
+            "method": "GET",
+            "path": "/",
+            "headers": [(b"cookie", f"user_id={old_cookie}".encode("ascii"))],
+            "query_string": b"",
+            "server": ("testserver", 80),
+            "client": ("testclient", 50001),
+            "scheme": "http",
+        })
+        with self.TestSessionLocal() as db:
+            self.assertIsNone(main_module.get_current_user(stale_request, db))
+
     def test_logout_is_post_only_and_clears_session_cookie(self):
         client = TestClient(app)
         get_response = client.get("/logout", follow_redirects=False)
