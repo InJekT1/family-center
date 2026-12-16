@@ -4094,6 +4094,11 @@ def done_calendar_reminder(rem_id: int, request: Request, db: Session = Depends(
         if rem.repeat_interval == "once":
             db.delete(rem)
         else:
+            if rem.repeat_anchor_day is None:
+                try:
+                    rem.repeat_anchor_day = datetime.strptime(rem.remind_at, "%Y-%m-%dT%H:%M").day
+                except (TypeError, ValueError):
+                    rem.repeat_anchor_day = None
             next_dt = shift_reminder_date(rem.remind_at, rem.repeat_interval, rem.custom_next_date or "", rem.repeat_anchor_day)
             if next_dt:
                 rem.remind_at = next_dt
