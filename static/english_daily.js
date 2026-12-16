@@ -18,13 +18,21 @@
   function tasksForToday(){
     const s=stages(),next=s.find(x=>x.done<x.total)||s[s.length-1];
     const vocabDone=s[2].done===s[2].total,grammarDone=s[3].done===s[3].total;
-    const vocabTarget=vocabDone?'english-vocabulary-review':'english-vocabulary-units';
-    const grammarTarget=vocabDone?'english-grammar-a1':next.target;
-    const dialogueTarget=grammarDone?'english-dialogues-a1':(vocabDone?'english-grammar-a1':next.target);
+    const dialoguesDone=s[4].done===s[4].total,courseComplete=s.every(x=>x.done===x.total);
+    const newTask=courseComplete
+      ?{title:'Подготовка к экзамену',detail:'Повтори основные темы и пройди итоговую проверку A0 или A1.',target:'english-final-exams'}
+      :{title:'Новый материал',detail:next.detail,target:next.target};
+    const reinforcement=!vocabDone
+      ?{title:'Закрепление слов',detail:'Продолжи текущую тему словаря; грамматика откроется после словаря.',target:'english-vocabulary-units'}
+      :!grammarDone
+        ?{title:'Грамматика и предложения',detail:'Разбери одно правило и закрепи его на примерах.',target:'english-grammar-a1'}
+        :!dialoguesDone
+          ?{title:'Практика диалогов',detail:'Пройди следующий диалог и ответь на вопросы по нему.',target:'english-dialogues-a1'}
+          :{title:'Повторение перед экзаменом',detail:'Повтори сложные темы и подготовься к итоговой проверке.',target:'english-final-exams'};
     return [
       {id:'warmup',minutes:4,title:'Повторение слов',detail:'Повтори карточки, которые уже пора закрепить.',target:'english-vocabulary-review',action:'Открыть карточки'},
-      {id:'new',minutes:5,title:'Новый материал',detail:next.detail,target:next.target,action:'Перейти к уроку'},
-      {id:'rule',minutes:4,title:vocabDone?'Грамматика и предложения':'Закрепление слов',detail:vocabDone?'Разбери одно правило и примеры.':'Продолжи текущую тему словаря; грамматика откроется после словаря.',target:grammarTarget,action:'Продолжить'},
+      {id:'new',minutes:5,title:newTask.title,detail:newTask.detail,target:newTask.target,action:courseComplete?'Открыть экзамены':'Перейти к уроку'},
+      {id:'rule',minutes:4,title:reinforcement.title,detail:reinforcement.detail,target:reinforcement.target,action:'Продолжить'},
       {id:'listen',minutes:4,title:'Аудирование и произношение',detail:'Послушай короткие фразы, проверь понимание и повтори их вслух.',target:'english-listening-lab',action:'Открыть тренажёр'},
       {id:'finish',minutes:3,title:'Короткая проверка',detail:'Повтори сложные слова и проверь, что запомнил сегодня.',target:'english-vocabulary-review',action:'Закрепить'}
     ];
