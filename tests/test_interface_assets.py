@@ -1951,17 +1951,22 @@ class EnglishA2OpenResponseTests(unittest.TestCase):
 
 
 class EnglishA2ListeningTests(unittest.TestCase):
-    def test_a2_listening_has_six_hidden_transcript_questions(self):
+    def test_a2_listening_has_eighteen_questions_on_three_extended_dialogues(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
         template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
         self.assertIn("const listeningPractice=[", script)
-        self.assertEqual(script.count("id:'l"), 6)
+        self.assertEqual(script.count("id:'l"), 18)
         self.assertIn("function listeningQuestion()", script)
         self.assertIn("function checkListening(value)", script)
         self.assertIn("Текст диалога:", script)
         self.assertIn('id="english-a2-listening-list"', template)
         self.assertIn("прослушай диалог целиком", script)
+        self.assertIn("skill:'sequence'", script)
+        self.assertIn("Which event happens first", script)
+        self.assertIn("What should the patient do if the headache gets worse?", script)
+        self.assertIn("At half past one", script)
+        self.assertIn("I booked a double room for two nights.", script)
 
     def test_a2_listening_mistakes_are_persisted_and_reviewed(self):
         root = Path(__file__).resolve().parents[1]
