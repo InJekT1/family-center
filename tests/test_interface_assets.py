@@ -449,6 +449,12 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("Исходные записи останутся на устройстве", script)
         self.assertNotIn("originalSetItem.call(localStorage,key", script)
 
+    def test_english_legacy_recovery_panel_is_hidden_without_legacy_data(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_sync.js").read_text(encoding="utf-8")
+        self.assertIn("const hasLegacyCandidate=KEYS.some", script)
+        self.assertIn("if(status&&hasLegacyCandidate)", script)
+
     def test_browser_e2e_captures_script_error_source_locations(self):
         root = Path(__file__).resolve().parents[1]
         browser_test = (root / "scripts" / "browser_e2e.py").read_text(encoding="utf-8")
