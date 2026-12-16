@@ -76,14 +76,14 @@ finish:{prompt:'Please send it by ten, and let me know if anything changes.',tra
 {text:'You flexibility very nice.',reply:'Thank you. I look forward to receiving the report.',feedback:'Можно сказать: “Thanks for your flexibility.”',next:null}]}
 }}
 ];
-let scenario=null,nodeId=null,step=0,score=0,answered=false,sessionMistakes=[];
+let scenario=null,nodeId=null,step=0,score=0,answered=false,sessionMistakes=[],completedView=false;
 const read=()=>{try{const v=JSON.parse(localStorage.getItem(KEY)||'{}');return v&&typeof v==='object'?v:{}}catch(e){return {}}};
 const write=v=>{try{localStorage.setItem(KEY,JSON.stringify(v))}catch(e){}};
 function renderList(){
  const box=$('english-a2-branching-list');if(!box)return;const data=read();box.replaceChildren();
  scenarios.forEach(item=>{const row=document.createElement('div');row.style.cssText='display:grid;gap:4px;padding:9px;border:1px solid var(--border);border-radius:9px;';const title=document.createElement('b');title.textContent=item.title;const stats=document.createElement('small');stats.style.color='var(--muted)';const saved=data[item.id]||{};stats.textContent=saved.completed?'Завершено · лучший результат '+(saved.best||0)+'%':'Дополнительная разговорная практика · A2';const btn=document.createElement('button');btn.type='button';btn.className='secondary';btn.textContent='Начать разговор';btn.style.minHeight='42px';btn.addEventListener('click',()=>start(item.id));row.append(title,stats,btn);box.append(row)});
 }
-function start(id){scenario=scenarios.find(x=>x.id===id);if(!scenario)return;nodeId='start';step=1;score=0;answered=false;sessionMistakes=[];const panel=$('english-a2-branching-stage');panel.style.display='block';$('english-a2-branching-title').textContent=scenario.title;panel.scrollIntoView({behavior:'smooth',block:'start'});renderNode();}
+function start(id){scenario=scenarios.find(x=>x.id===id);if(!scenario)return;nodeId='start';step=1;score=0;answered=false;completedView=false;sessionMistakes=[];const panel=$('english-a2-branching-stage');panel.style.display='block';$('english-a2-branching-title').textContent=scenario.title;panel.scrollIntoView({behavior:'smooth',block:'start'});renderNode();}
 function renderNode(){
  const node=scenario.nodes[nodeId];if(!node){finish();return}answered=false;$('english-a2-branching-progress').textContent='Шаг '+step+' · '+scenario.title;$('english-a2-branching-prompt').textContent=node.prompt;$('english-a2-branching-translation').textContent=node.translation;$('english-a2-branching-task').textContent='Твоя задача: '+node.task;const choices=$('english-a2-branching-choices');choices.replaceChildren();$('english-a2-branching-feedback').textContent='';$('english-a2-branching-next').style.display='none';
  node.choices.forEach((choice,index)=>{const btn=document.createElement('button');btn.type='button';btn.className='secondary';btn.textContent=choice.text;btn.style.cssText='min-height:44px;height:auto;text-align:left;padding:10px;';btn.addEventListener('click',()=>choose(index,btn));choices.append(btn)});
@@ -103,9 +103,9 @@ function finish(){
  $('english-a2-branching-translation').textContent='Посмотри на свои ответы и обрати внимание на более естественные формулировки.';
  $('english-a2-branching-task').textContent='Ошибки этой попытки: '+sessionMistakes.length+'. Повтори ситуацию, чтобы попробовать другие варианты.';
  $('english-a2-branching-choices').replaceChildren();$('english-a2-branching-feedback').textContent='Дополнительная практика не меняет обязательный прогресс и допуск к экзамену A2.';
- $('english-a2-branching-next').textContent='К ситуациям';$('english-a2-branching-next').style.display='block';nodeId=null;renderList();
+ $('english-a2-branching-next').textContent='К ситуациям';$('english-a2-branching-next').style.display='block';nodeId=null;completedView=true;renderList();
 }
-$('english-a2-branching-next')?.addEventListener('click',()=>{if(!scenario)return;if(nodeId){step++;renderNode()}else{$('english-a2-branching-stage').style.display='none';scenario=null}});
+$('english-a2-branching-next')?.addEventListener('click',()=>{if(!scenario)return;if(completedView){$('english-a2-branching-stage').style.display='none';scenario=null;completedView=false}else if(nodeId){step++;renderNode()}else finish()});
 $('english-a2-branching-close')?.addEventListener('click',()=>{$('english-a2-branching-stage').style.display='none';scenario=null;nodeId=null});
 document.addEventListener('DOMContentLoaded',renderList);window.addEventListener('storage',renderList);renderList();
 window.FamilyEnglishA2Branching={scenarios:()=>scenarios.map(x=>({id:x.id,title:x.title,nodes:Object.keys(x.nodes).length})),progress:read};
