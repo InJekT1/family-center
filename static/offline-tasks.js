@@ -414,6 +414,8 @@
                 const key = [String(base.name || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru-RU'), String(base.store_name || 'Любой').trim().toLocaleLowerCase('ru-RU')].join('|');
                 if (!base.name || activeKeys.has(key)) continue;
                 items.push({ ...base, id: 'local-' + operation.action_id + '-' + items.length, is_base_basket: false, is_bought: false, actual_price: 0, pending: true });
+                // A restored base-basket copy must be visible even beyond the current batch.
+                shoppingVisibleLimit = Math.max(shoppingVisibleLimit, items.length);
                 activeKeys.add(key);
             }
         } else {
@@ -531,6 +533,8 @@
                             ...base, id: 'local-' + operation.action_id + '-' + shopping.items.length,
                             is_base_basket: false, is_bought: false, actual_price: 0, pending: true
                         });
+                        // Reopen must surface base-basket copies created by queued actions.
+                        shoppingVisibleLimit = Math.max(shoppingVisibleLimit, shopping.items.length);
                         active.add(key);
                         changed = true;
                     }
