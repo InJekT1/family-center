@@ -7402,9 +7402,13 @@ class RouteAuthorizationTests(unittest.TestCase):
         payload_b = {"familyCenterEnglishA0_v1": {"completed": [2]}}
         saved_b = self.client.put("/api/english/progress", json={"revision": 0, "progress": payload_b, "expected_user_id": self.user_b_id, "expected_family_id": self.family_a_id})
         self.assertEqual(saved_b.status_code, 200)
+        self.assertEqual(saved_b.json()["user_id"], self.user_b_id)
 
+        self.client.cookies.clear()
         self.client.cookies.set("user_id", make_session_cookie(self.user_a_id))
         own = self.client.get("/api/english/progress")
+        self.assertEqual(own.status_code, 200)
+        self.assertEqual(own.json()["user_id"], self.user_a_id)
         self.assertEqual(own.json()["progress"], payload_a)
 
     def test_english_progress_rejects_stale_tab_identity(self):
