@@ -177,6 +177,37 @@
     <button type="button" class="primary" id="english-writing-review" hidden style="width:100%;margin-bottom:7px;">Повторить ошибки</button>
   </div>
 </section></details>
+<details class="english-module-panel" id="english-panel-english-microtexts"><summary><span class="english-module-title">Мои первые тексты</span><span class="english-module-subtitle">Переход от фраз к небольшим рассказам · A0–A1</span><span class="english-module-chevron" aria-hidden="true">⌄</span></summary>
+<section class="card" id="english-microtexts" style="border-top:1px solid var(--border);border-radius:0;padding:12px;">
+  <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">Напиши небольшой текст самостоятельно. Подсказки помогут начать, а чек-лист позволит проверить себя. Образец можно открыть после собственной попытки.</p>
+  <div style="display:flex;gap:7px;margin-bottom:10px;">
+    <button type="button" class="primary small" id="english-micro-level-a0" aria-pressed="true">Начальный A0</button>
+    <button type="button" class="secondary small" id="english-micro-level-a1" aria-pressed="false">Базовый A1</button>
+  </div>
+  <div id="english-micro-record" style="font-size:11px;color:var(--muted);margin-bottom:8px;"></div>
+  <label for="english-micro-topic" style="font-size:12px;font-weight:700;">Тема</label>
+  <select id="english-micro-topic" style="width:100%;margin:5px 0 10px;padding:10px;border:1px solid var(--border);border-radius:9px;background:var(--card);color:var(--text);"></select>
+  <p id="english-micro-prompt" style="font-size:15px;font-weight:700;margin:8px 0;"></p>
+  <p id="english-micro-goal" style="font-size:12px;color:var(--muted);"></p>
+  <div style="padding:10px;border-radius:9px;background:var(--bg-secondary,var(--border));">
+    <b style="font-size:12px;">Полезные фразы</b>
+    <ul id="english-micro-phrases" style="font-size:12px;line-height:1.6;margin:6px 0 0;padding-left:18px;"></ul>
+  </div>
+  <textarea id="english-micro-answer" rows="5" placeholder="Напиши свой небольшой текст на английском…" style="width:100%;box-sizing:border-box;margin-top:10px;padding:11px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--text);font:inherit;line-height:1.5;"></textarea>
+  <div id="english-micro-count" style="font-size:11px;color:var(--muted);text-align:right;margin-top:3px;">0 слов</div>
+  <button type="button" class="secondary small" id="english-micro-example-button" style="margin-top:7px;">Показать пример текста</button>
+  <p id="english-micro-example" hidden style="font-size:13px;line-height:1.6;padding:10px;border:1px solid var(--border);border-radius:9px;"></p>
+  <p id="english-micro-focus" style="font-size:12px;color:var(--muted);"></p>
+  <b style="font-size:13px;">Самопроверка перед завершением</b>
+  <div style="display:grid;gap:7px;margin:8px 0;">
+    <label style="font-size:12px;"><input id="english-micro-check-1" type="checkbox"> Я написал нужное количество предложений.</label>
+    <label style="font-size:12px;"><input id="english-micro-check-2" type="checkbox"> Каждое предложение начинается с заглавной буквы.</label>
+    <label style="font-size:12px;"><input id="english-micro-check-3" type="checkbox"> Я проверил порядок слов и форму глаголов.</label>
+    <label style="font-size:12px;"><input id="english-micro-check-4" type="checkbox"> Я добавил все детали, которые просит задание.</label>
+  </div>
+  <button type="button" class="primary" id="english-micro-complete" style="width:100%;">Завершить тему</button>
+  <p id="english-micro-status" role="status" aria-live="polite" style="font-size:12px;color:var(--muted);margin:8px 0 0;">Черновик сохраняется на этом устройстве.</p>
+</section></details>
 <details class="english-module-panel" id="english-panel-english-grammar-a1"><summary><span class="english-module-title">Грамматика</span><span class="english-module-subtitle">Правила и упражнения</span><span class="english-module-chevron" aria-hidden="true">⌄</span></summary><section class="card" id="english-grammar-a1" style="margin-top:14px;border:2px solid #7c3aed;">
       <h3>✍️ Этап 4. Грамматика A1</h3>
       <p style="font-size:13px;color:var(--muted);">От простых местоимений до первых вопросов. В каждом уроке — понятное правило, примеры с переводом, озвучивание и короткий тест.</p>
