@@ -285,7 +285,7 @@
                     {% set pct = (b.current_amount / b.target_amount * 100) | round %}
                     <div class="progress-bg"><div class="progress-fill" style="width: {{ pct if pct <= 100 else 100 }}%;"></div></div>
                     {% endif %}
-                    {% if b.owner_id == user.id %}
+                    {% if b.is_shared or b.owner_id == user.id %}
                     <div class="row" style="margin-top: 8px; flex-wrap: wrap;">
                         <div style="font-size: 10px; color: var(--muted); width: 100%;">Корректировка остатка копилки (не отражается в расходах бюджета)</div>
                         <form action="/piggy/adjust/{{ b.id }}" method="post" class="row" style="margin: 0; gap: 4px;">
@@ -295,6 +295,7 @@
                             <button type="submit" name="action" value="add" class="success small" style="height: 32px; padding: 0 10px;">+</button>
                             <button type="submit" name="action" value="sub" class="danger-soft small" style="height: 32px; padding: 0 10px;">−</button>
                         </form>
+                        {% if b.owner_id == user.id %}
                         <div class="row" style="margin: 0; gap: 4px;">
                             <form action="/piggy/toggle_share/{{ b.id }}" method="post" style="margin: 0;">
                                 <button type="submit" class="secondary small" style="height: 32px; padding: 0 8px;">{% if b.is_shared %}👁{% else %}🔒{% endif %}</button>
@@ -302,6 +303,7 @@
                             <button type="button" class="secondary small" style="height: 32px; padding: 0 8px;" onclick="openEditPiggy({{ b.id }})">✏️</button>
                             <form action="/piggy/delete/{{ b.id }}" method="post" style="margin: 0;" onsubmit="return confirm('Удалить пустую копилку? Если в ней есть деньги, система не позволит удалить её.');"><button type="submit" class="danger-soft small" style="height: 32px; padding: 0 8px;">🗑</button></form>
                         </div>
+                        {% endif %}
                     </div>
                     {% else %}
                     <div style="margin-top: 8px; font-size: 11px; color: var(--muted);">Только просмотр · управляет владелец копилки</div>
