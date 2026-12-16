@@ -46,8 +46,8 @@ class InterfaceAssetTests(unittest.TestCase):
         listening = (root / "static" / "english_listening.js").read_text(encoding="utf-8")
         template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
         bank = listening.split("const dialogueBanks={", 1)[1].split("let level=", 1)[0]
-        self.assertEqual(bank.count("\\\"id\\\":\\\"a0-"), 16)
-        self.assertEqual(bank.count("\\\"id\\\":\\\"a1-"), 16)
+        self.assertEqual(bank.count('"id":"a0-'), 16)
+        self.assertEqual(bank.count('"id":"a1-'), 16)
         self.assertIn("slice(0,8)", listening)
         self.assertIn("function startReview()", listening)
         self.assertIn("mistakes:mistakes.slice(-40)", listening)
