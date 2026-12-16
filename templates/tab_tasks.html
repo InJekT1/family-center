@@ -35,6 +35,9 @@
                             {% if it.due_date %}<div style="font-size:11px;color:var(--primary);margin-top:3px;">📅 Перенесено на {{ it.due_date | date_ru }}</div>{% endif %}
                         </div>
                         <button type="button" class="secondary small" style="height: 28px; padding: 0 8px; font-size: 11px;" onclick='openEditItem({{ it.id }}, {{ it.title | tojson }}, {{ (it.time_slot or '') | tojson }})'>✏️</button>
+                        <form action="/taskitem/delete/{{ it.id }}" method="post" style="margin:0;" onsubmit="return confirm('Удалить задачу?');">
+                            <button type="submit" class="danger-soft small" style="height:28px;padding:0 8px;font-size:11px;" aria-label="Удалить задачу {{ it.title | e }}">🗑</button>
+                        </form>
                     </div>
                     {% endfor %}
                     <div class="row" style="justify-content:flex-end;margin-top:8px;">
@@ -68,6 +71,9 @@
                             {% if it.due_date %}<div style="font-size:11px;color:var(--primary);margin-top:3px;">📅 На {{ it.due_date | date_ru }}</div>{% endif %}
                         </div>
                         <button type="button" class="secondary small" style="height: 28px; padding: 0 8px; font-size: 11px;" onclick='openEditItem({{ it.id }}, {{ it.title | tojson }}, {{ (it.time_slot or '') | tojson }})'>✏️</button>
+                        <form action="/taskitem/delete/{{ it.id }}" method="post" style="margin:0;" onsubmit="return confirm('Удалить задачу?');">
+                            <button type="submit" class="danger-soft small" style="height:28px;padding:0 8px;font-size:11px;" aria-label="Удалить задачу {{ it.title | e }}">🗑</button>
+                        </form>
                     </div>
                     {% endfor %}
 
@@ -88,6 +94,9 @@
                             <div class="row" style="padding: 4px 0; font-size: 13px;">
                                 <form action="/taskitem/toggle/{{ it.id }}" method="post" style="margin: 0;">
                                     <button type="submit" class="success small" style="width: 28px; height: 28px; padding: 0;">✔</button>
+                                </form>
+                                <form action="/taskitem/delete/{{ it.id }}" method="post" style="margin:0;" onsubmit="return confirm('Удалить задачу?');">
+                                    <button type="submit" class="danger-soft small" style="width:28px;height:28px;padding:0;" aria-label="Удалить задачу {{ it.title | e }}">🗑</button>
                                 </form>
                                 <div style="flex: 1; text-decoration: line-through; color: var(--muted);">{{ it.title }}</div>
                             </div>
