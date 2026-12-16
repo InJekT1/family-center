@@ -68,7 +68,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("dialogue.id+'-q'+(index+1)", expand)
         self.assertIn("items=expandDialogues(shuffle(dialogueBanks[level]).slice(0,8))", listening)
         self.assertIn("item.questionIndex||1", listening)
-        self.assertIn("item.questionIndex? [item]:expandDialogue(item)", listening)
+        self.assertIn("function normalizeMistakes(saved)", listening)
+        self.assertIn("normalizeMistakes(Array.isArray(p.mistakes)?p.mistakes:[])", listening)
 
     def test_english_listening_dialogue_bank_has_valid_unique_content(self):
         import json
