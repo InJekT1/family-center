@@ -18,12 +18,14 @@
   };
   function tasksForToday(){
     const s=stages(),next=s.find(x=>x.done<x.total)||s[s.length-1];
-    const vocabDone=s[3].done===s[3].total,grammarDone=s[4].done===s[4].total;
+    const foundationsDone=s[2].done===s[2].total,vocabDone=s[3].done===s[3].total,grammarDone=s[4].done===s[4].total;
     const dialoguesDone=s[5].done===s[5].total,courseComplete=s.every(x=>x.done===x.total);
     const newTask=courseComplete
       ?{title:'Подготовка к экзамену',detail:'Повтори основные темы и пройди итоговую проверку A0 или A1.',target:'english-final-exams'}
       :{title:'Новый материал',detail:next.detail,target:next.target};
-    const reinforcement=!vocabDone
+    const reinforcement=!foundationsDone
+      ?{title:'Закрепление первых фраз',detail:'Повтори приветствия, вопросы и простые предложения A0.',target:'english-foundations-a0'}
+      :!vocabDone
       ?{title:'Закрепление слов',detail:'Продолжи текущую тему словаря; грамматика откроется после словаря.',target:'english-vocabulary-units'}
       :!grammarDone
         ?{title:'Грамматика и предложения',detail:'Разбери одно правило и закрепи его на примерах.',target:'english-grammar-a1'}
@@ -68,7 +70,7 @@
       const duration=document.createElement('span');duration.textContent=' • '+task.minutes+' мин';duration.style.cssText='font-size:12px;color:var(--muted);';
       const detail=document.createElement('div');detail.textContent=task.detail;detail.style.cssText='font-size:12px;color:var(--muted);margin:3px 0 7px;';
       const go=document.createElement('button');go.type='button';go.className='secondary small';go.textContent=task.action;
-      go.addEventListener('click',()=>{const target=$(task.target);if(target){target.scrollIntoView({behavior:'smooth',block:'start'});}else{const path=$('english-learning-path');if(path)path.scrollIntoView({behavior:'smooth',block:'start'});}});
+      go.addEventListener('click',()=>{const target=$(task.target);if(target){const panel=target.closest('details');if(panel)panel.open=true;target.scrollIntoView({behavior:'smooth',block:'start'});}else{const path=$('english-learning-path');if(path)path.scrollIntoView({behavior:'smooth',block:'start'});}});
       body.append(title,duration,detail,go);row.append(check,body);host.appendChild(row);
     });
   }
