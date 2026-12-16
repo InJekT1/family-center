@@ -119,5 +119,5 @@
   $('english-writing-hint-button')?.addEventListener('click',()=>{$('english-writing-hint').textContent=queue[index]?.hint||'';});
   $('english-writing-show')?.addEventListener('click',reveal);
   document.addEventListener('DOMContentLoaded',updateLevel);updateLevel();
-  window.FamilyEnglishWriting={completed:()=>Object.values(state).reduce((n,x)=>n+(x.attempts||0),0),bankSize:()=>BANK.a0.length+BANK.a1.length,exerciseCount:()=>['a0','a1'].reduce((n,l)=>n+BANK[l].length+BUILD_BANK[l].length+FIX_BANK[l].length,0),normalize,accepted:(id,value)=>{const item=[...BANK.a0,...BANK.a1].find(x=>x.id===id);return item?accepted(item,value):false;}};
+  window.FamilyEnglishWriting={completed:()=>Object.values(state).reduce((n,x)=>n+(x.attempts||0)+Object.values(x.modes||{}).reduce((m,v)=>m+(v.attempts||0),0),0),bankSize:()=>BANK.a0.length+BANK.a1.length,exerciseCount:()=>['a0','a1'].reduce((n,l)=>n+BANK[l].length+BUILD_BANK[l].length+FIX_BANK[l].length,0),normalize,accepted:(id,value)=>{const item=[...BANK.a0,...BANK.a1].find(x=>x.id===id);return item?accepted(item,value):false;}};
 })();
