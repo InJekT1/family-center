@@ -2446,7 +2446,7 @@ class EnglishB1CourseQualityTests(unittest.TestCase):
     def test_b1_course_has_six_categories_and_progress_gate(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_b1.js").read_text(encoding="utf-8")
-        self.assertIn('{"title":"Сравнения"', script) if False else self.assertIn('{"title":"Present Perfect и Past Simple"', script)
+        self.assertIn('{"title":"Present Perfect и Past Simple"', script)
         self.assertIn("const total=54", script)
         self.assertIn("return shuffle(out).slice(0,40)", script)
         self.assertIn("count()===total", script)
