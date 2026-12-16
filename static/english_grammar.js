@@ -116,6 +116,33 @@
   let progress={};
   try{progress=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){progress={};}
   let active=0,questionIndex=0,correct=0,answered=false,resultShown=false;
+  const REVIEW_KEY='familyCenterEnglishGrammarReview_v1';
+  const readReview=()=>{try{const value=JSON.parse(localStorage.getItem(REVIEW_KEY)||'[]');return Array.isArray(value)?value.filter(x=>x&&x.id&&Array.isArray(x.question)):[];}catch(e){return [];}};
+  let reviewItems=readReview(),sessionQuestions=[],sessionIds=[],sessionTitle='',sessionMode='lesson';
+  const reviewIntervals=[1,3,7,14];
+  function saveReview(){try{localStorage.setItem(REVIEW_KEY,JSON.stringify(reviewItems.slice(-120)));}catch(e){}renderReviewControls();window.dispatchEvent(new CustomEvent('family-english-progress'));}
+  function renderReviewControls(){
+    const count=$('grammar-review-count'),button=$('grammar-review-start'),mixed=$('grammar-mixed-start');
+    if(count)count.textContent='Ошибки для повторения: '+reviewItems.length;
+    if(button){button.textContent='Повторить ошибки ('+reviewItems.length+')';button.disabled=!reviewItems.length;}
+    if(mixed)mixed.disabled=!vocabularyDone();
+  }
+  function updateReview(id,q,ok){
+    const index=reviewItems.findIndex(item=>item.id===id);
+    if(!ok){
+      const old=index>=0?reviewItems[index]:{id,question:q,title:sessionTitle,interval:0,streak:0,attempts:0};
+      old.question=q;old.title=sessionTitle;old.interval=0;old.streak=0;old.attempts=(old.attempts||0)+1;old.dueAt=Date.now()+10*60*1000;old.updatedAt=new Date().toISOString();
+      if(index>=0)reviewItems[index]=old;else reviewItems.push(old);
+      saveReview();return;
+    }
+    if(index>=0){
+      const item=reviewItems[index];item.streak=(item.streak||0)+1;
+      const intervalIndex=Math.min(reviewIntervals.length-1,item.interval||0);
+      item.dueAt=Date.now()+reviewIntervals[intervalIndex]*86400000;
+      item.interval=Math.min(reviewIntervals.length-1,intervalIndex+1);item.updatedAt=new Date().toISOString();saveReview();
+    }
+  }
+  function shuffle(items){const result=items.slice();for(let i=result.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[result[i],result[j]]=[result[j],result[i]];}return result;}
   function save(){try{localStorage.setItem(KEY,JSON.stringify(progress));}catch(e){}window.dispatchEvent(new CustomEvent('family-english-progress'));}
   function speak(text){
     if(!('speechSynthesis' in window)){alert('На устройстве недоступно озвучивание. Используй русскую подсказку.');return;}
@@ -172,6 +199,7 @@
   }
   function open(i){
     active=i;questionIndex=0;correct=0;answered=false;resultShown=false;
+    sessionMode='lesson';sessionTitle=lessons[i].title;sessionQuestions=lessons[i].questions;sessionIds=sessionQuestions.map((_,n)=>'lesson-'+i+'-'+n);
     $('grammar-stage').style.display='block';
     $('grammar-stage-title').textContent=lessons[i].title;
     $('grammar-theory').textContent=lessons[i].theory;
@@ -187,9 +215,29 @@
     $('grammar-quiz').style.display='block';showQuestion();
     $('grammar-stage').scrollIntoView({behavior:'smooth',block:'start'});
   }
+  function startSession(questions,ids,title,mode){
+    if(!vocabularyDone()){alert('Сначала заверши тематический словарь A1.');return;}
+    active=-1;questionIndex=0;correct=0;answered=false;resultShown=false;
+    sessionQuestions=questions;sessionIds=ids;sessionTitle=title;sessionMode=mode;
+    $('grammar-stage').style.display='block';$('grammar-stage-title').textContent=title;
+    $('grammar-theory').textContent=mode==='mixed'?'Смешанная практика: выбери время по смыслу предложения. Внимательно ищи слова-маркеры и обстоятельства времени.':'Повторение вопросов, в которых раньше были ошибки. После каждого ответа будет короткое объяснение.';
+    $('grammar-examples').innerHTML='';$('grammar-vocabulary').innerHTML='';$('grammar-audio').style.display='none';
+    $('grammar-quiz').style.display='block';showQuestion();$('grammar-stage').scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  function startReview(){
+    const due=reviewItems.slice().sort((a,b)=>(a.dueAt||0)-(b.dueAt||0)).slice(0,10);
+    if(!due.length)return;
+    startSession(due.map(x=>x.question),due.map(x=>x.id),'Повторение ошибок · грамматика','review');
+  }
+  function startMixed(){
+    const pool=[];
+    lessons.slice(12,18).forEach((lesson,lessonOffset)=>lesson.questions.forEach((question,index)=>pool.push({question,id:'mixed-'+(lessonOffset+12)+'-'+index})));
+    const chosen=shuffle(pool).slice(0,12);
+    startSession(chosen.map(x=>x.question),chosen.map(x=>x.id),'Смешанная тренировка времён A1','mixed');
+  }
   function showQuestion(){
-    const q=lessons[active].questions[questionIndex];answered=false;
-    $('grammar-qcount').textContent='Вопрос '+(questionIndex+1)+' из 5';
+    const q=sessionQuestions[questionIndex];answered=false;
+    $('grammar-qcount').textContent='Вопрос '+(questionIndex+1)+' из '+sessionQuestions.length;
     $('grammar-question').textContent=q[0];$('grammar-feedback').textContent='';
     const opts=$('grammar-options');opts.innerHTML='';
     q[1].forEach(option=>{
@@ -201,8 +249,9 @@
   }
   function answer(option,button){
     if(answered)return;answered=true;
-    const q=lessons[active].questions[questionIndex],ok=option===q[2];
+    const q=sessionQuestions[questionIndex],ok=option===q[2];
     if(ok)correct++;
+    updateReview(sessionIds[questionIndex],q,ok);
     Array.from($('grammar-options').children).forEach(b=>{b.disabled=true;if(b.textContent===q[2]){b.style.background='#16a34a';b.style.color='#fff';}});
     if(!ok){button.style.background='#dc2626';button.style.color='#fff';}
     $('grammar-feedback').textContent=(ok?'✓ Верно. ':'✗ Правильный ответ: '+q[2]+'. ')+q[3];
@@ -210,29 +259,31 @@
   }
   function finish(){
     resultShown=true;
-    const passed=correct>=4;
-    window.FamilyEnglishStats?.record({type:'grammar-test',title:lessons[active].title,score:correct,total:5,passed});
-    $('grammar-question').textContent='Результат: '+correct+' из 5';
+    const total=sessionQuestions.length,passed=correct>=Math.ceil(total*.8);
+    window.FamilyEnglishStats?.record({type:'grammar-test',title:sessionTitle,score:correct,total,passed});
+    $('grammar-question').textContent='Результат: '+correct+' из '+total;
     $('grammar-options').innerHTML='';
-    $('grammar-feedback').textContent=passed?'Урок зачтён! Открыт следующий урок.':'Пока не хватает правильных ответов. Нужно 4 из 5 — повтори объяснение и попробуй ещё раз.';
-    $('grammar-next').textContent=passed?(active===lessons.length-1?'Завершить курс A1':'К списку уроков'):'Повторить тест';
+    $('grammar-feedback').textContent=passed?(sessionMode==='lesson'?'Урок зачтён! Открыт следующий урок.':'Отлично! Повторение завершено.'):'Нужно не менее 80%. Разбери ошибки и попробуй ещё раз.';
+    $('grammar-next').textContent=passed?'Завершить':'Повторить тест';
     $('grammar-next').style.display='block';
-    if(passed){progress[active]={done:true,score:correct,completedAt:new Date().toISOString()};save();render();}
+    if(passed&&sessionMode==='lesson'){progress[active]={done:true,score:correct,completedAt:new Date().toISOString()};save();render();}
   }
   function next(){
-    if(questionIndex===4){finish();return;}
+    if(questionIndex>=sessionQuestions.length-1){finish();return;}
     questionIndex++;showQuestion();
   }
   document.addEventListener('DOMContentLoaded',render);
   if($('grammar-list')){
-    render();
+    render();renderReviewControls();
     $('grammar-next').addEventListener('click',()=>{
       // A failed attempt also sets resultShown; handle its retry action first.
       if($('grammar-next').textContent==='Повторить тест'){questionIndex=0;correct=0;resultShown=false;showQuestion();return;}
       if(resultShown){$('grammar-quiz').style.display='none';$('grammar-stage').style.display='none';return;}
-      if(questionIndex===4){finish();return;}
+      if(questionIndex>=sessionQuestions.length-1){finish();return;}
       next();
     });
     $('grammar-close').addEventListener('click',()=>{$('grammar-stage').style.display='none';});
+    $('grammar-review-start')?.addEventListener('click',startReview);
+    $('grammar-mixed-start')?.addEventListener('click',startMixed);
   }
 })();
