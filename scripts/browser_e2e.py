@@ -1451,7 +1451,7 @@ def run_online_shopping_receipt_e2e(browser, base_url: str) -> None:
     history.wait_for(state="visible", timeout=5000)
     receipt_history = history.locator("details").first
     if not receipt_history.evaluate("(element) => element.open"):
-        receipt_history.locator("summary").click()
+        receipt_history.locator("summary").first.click()
     receipt_entry = history.locator("details").nth(1)
     receipt_entry.wait_for(state="attached", timeout=5000)
     if not receipt_entry.evaluate("(element) => element.open"):
