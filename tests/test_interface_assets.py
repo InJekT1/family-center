@@ -1907,15 +1907,15 @@ class EnglishA2WritingPracticeTests(unittest.TestCase):
         self.assertIn("saveWriteMistakes(writeMistakes().filter", script)
         self.assertIn("writeMode==='review'", script)
 
-    def test_a2_writing_is_part_of_twenty_block_exam_gate(self):
+    def test_a2_writing_is_part_of_twenty_three_block_exam_gate(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
         template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
         daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
         self.assertIn("writing0", script)\n        self.assertIn("writing1", script)
-        self.assertIn("total:20", script)
+        self.assertIn("total:23", script)
         self.assertIn('id="english-a2-writing-list"', template)
-        self.assertIn("a2Done===20", daily)
+        self.assertIn("a2Done===23", daily)
         self.assertIn("familyCenterEnglishA2WritingMistakes_v1", daily)
 
 
@@ -1937,16 +1937,16 @@ class EnglishA2OpenResponseTests(unittest.TestCase):
         self.assertIn("function startOpenPractice(kind,review=false)", script)
         self.assertIn("saveOpenMistakes(openMistakes().filter", script)
 
-    def test_a2_exam_gate_requires_all_twenty_two_blocks(self):
+    def test_a2_exam_gate_requires_all_twenty_three_blocks(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
         template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
         daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
-        self.assertIn("done()!==22", script)
-        self.assertIn("total:22", script)
+        self.assertIn("done()!==23", script)
+        self.assertIn("total:23", script)
         self.assertIn('id="english-a2-open-reading-list"', template)
         self.assertIn('id="english-a2-roleplay-list"', template)
-        self.assertIn("a2Done===22", daily)
+        self.assertIn("a2Done===23", daily)
         self.assertIn("familyCenterEnglishA2OpenMistakes_v1", daily)
 
 
