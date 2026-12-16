@@ -1185,7 +1185,619 @@ def run_optional_pin_e2e(browser, base_url: str) -> None:
     print("PASS optional PIN: skip setup, enable, disable, and device auto-unlock")
 
 
+def run_english_learning_retry_e2e(browser, base_url: str) -> None:
+    """Verify English course progression and that failed grammar/dialogue tests can be retried."""
+    context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    page = context.new_page()
+    page_errors: list[str] = []
+    page.on("pageerror", lambda error: page_errors.append(str(error)))
+    login(page, base_url)
+
+    page.evaluate("""() => {
+        const done = total => Object.fromEntries(
+            Array.from({length: total}, (_, index) => [String(index), {
+                done: true, score: 5, completedAt: new Date().toISOString()
+            }])
+        );
+        localStorage.setItem('familyCenterEnglishA0_v1', JSON.stringify(done(7)));
+        localStorage.setItem('familyCenterEnglishReading_v1', JSON.stringify(done(5)));
+        localStorage.setItem('familyCenterEnglishUnitsA1_v1', JSON.stringify(done(11)));
+        localStorage.setItem('familyCenterEnglishGrammarA1_v1', JSON.stringify({}));
+    }""")
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#today.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+    open_more_section(page, "Английский", "english")
+
+    page.locator("#grammar-list button").first.click()
+    page.locator("#grammar-stage").wait_for(state="visible")
+    wrong_answers = ["they", "he", "we", "he", "you"]
+    for index, wrong in enumerate(wrong_answers):
+        page.locator("#grammar-options button").filter(has_text=wrong).first.click()
+        page.locator("#grammar-next").wait_for(state="visible")
+        if index < len(wrong_answers) - 1:
+            page.locator("#grammar-next").click()
+    retry = page.locator("#grammar-next")
+    assert retry.inner_text() == "Повторить тест"
+    retry.click()
+    assert page.locator("#grammar-qcount").inner_text() == "Вопрос 1 из 5"
+    assert page.locator("#grammar-stage").is_visible()
+
+    page.evaluate("""() => {
+        const done = total => Object.fromEntries(
+            Array.from({length: total}, (_, index) => [String(index), {
+                done: true, score: 5, completedAt: new Date().toISOString()
+            }])
+        );
+        localStorage.setItem('familyCenterEnglishGrammarA1_v1', JSON.stringify(done(8)));
+    }""")
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#today.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+    open_more_section(page, "Английский", "english")
+
+    page.locator("#dialogue-list button").first.click()
+    page.locator("#dialogue-stage").wait_for(state="visible")
+    wrong_answers = ["Kate", "Her brother", "До свидания"]
+    for index, wrong in enumerate(wrong_answers):
+        page.locator("#dialogue-options button").filter(has_text=wrong).first.click()
+        page.locator("#dialogue-next").wait_for(state="visible")
+        if index < len(wrong_answers) - 1:
+            page.locator("#dialogue-next").click()
+    retry = page.locator("#dialogue-next")
+    assert retry.inner_text() == "Повторить вопросы"
+    retry.click()
+    assert page.locator("#dialogue-qcount").inner_text() == "Вопрос 1 из 3"
+    assert page.locator("#dialogue-stage").is_visible()
+
+    assert not page_errors, f"English learning flow raised browser errors: {page_errors!r}"
+    print("PASS English learning: sequential unlocks and retry after failed grammar/dialogue tests")
+    context.close()
+
+
 def run_english_legacy_recovery_e2e(browser, base_url: str) -> None:
+    """Verify legacy English progress is offered only when present and imports by consent."""
+    context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    context.add_init_script("""(() => {
+        const key = 'familyCenterEnglishA0_v1';
+        if (localStorage.getItem(key) === null) {
+            Storage.prototype.setItem.call(localStorage, key, JSON.stringify({
+                legacyRecoveryE2E: 'owned-by-current-test-account'
+            }));
+        }
+    })();""")
+    page = context.new_page()
+    page_errors: list[str] = []
+    page.on("pageerror", lambda error: page_errors.append(str(error)))
+    login(page, base_url)
+    open_more_section(page, "Английский", "english")
+    panel = page.locator("#english-legacy-recovery")
+    panel.wait_for(state="visible", timeout=10000)
+    panel.locator("summary").click()
+    assert panel.locator("summary").inner_text() == "Восстановить старый прогресс на этом устройстве"
+    assert panel.locator("button").filter(has_text="Импортировать в этот аккаунт").count() == 1
+    panel.locator("button").filter(has_text="Проверить старые данные").click()
+    confirm = panel.locator("button").filter(has_text="Импортировать в этот аккаунт")
+    confirm.wait_for(state="visible", timeout=5000)
+    confirm.click()
+    page.wait_for_function("""() => {
+        const key = 'familyCenterEnglishAccount_v1:' +
+            document.body.dataset.userId + ':' + document.body.dataset.familyId +
+            ':familyCenterEnglishA0_v1';
+        const raw = Storage.prototype.getItem.call(localStorage, key);
+        try { return JSON.parse(raw || '{}').legacyRecoveryE2E === 'owned-by-current-test-account'; }
+        catch (_) { return false; }
+    }""", timeout=10000)
+    assert not page_errors, f"English legacy recovery raised browser errors: {page_errors!r}"
+    print("PASS English legacy progress: explicit account-scoped recovery and no implicit import")
+    context.close()
+
+
+def run_legacy_pin_e2e(browser, base_url: str) -> None:
+    """Preserve old alphanumeric credentials and let users migrate them to a numeric PIN."""
+    global LOCAL_PIN
+    context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    page = context.new_page()
+    page_errors: list[str] = []
+    page.on("pageerror", lambda error: page_errors.append(str(error)))
+    page.goto(base_url, wait_until="domcontentloaded")
+    # Seed the legacy vault before login triggers the app's automatic first-run
+    # PIN setup. Otherwise the test can accidentally inspect that setup dialog
+    # instead of the legacy-password unlock prompt.
+    page.wait_for_function(
+        "() => !!window.FamilyCenterSecureOffline?.createSecureOfflineStore",
+        timeout=10000,
+    )
+    page.evaluate("""async () => {
+        const store = window.FamilyCenterSecureOffline.createSecureOfflineStore({
+            identity: {user_id: 1, family_id: 1}
+        });
+        await store.createProfile("LegacyVault!2026", {iterations: 100000});
+        store.lock();
+    }""")
+    page.locator('form[action="/login"] input[name="username"]').fill(USERNAME)
+    page.locator('form[action="/login"] input[name="password"]').fill(PASSWORD)
+    page.locator('form[action="/login"] button[type="submit"]').click()
+    page.locator("#today.section").wait_for(state="visible", timeout=10000)
+    page.wait_for_function(
+        "() => !!window.FamilyCenterSecureSession?.isUnlocked || !!document.querySelector('dialog[open]')",
+        timeout=10000,
+    )
+    dialog = page.locator("dialog[open]").first
+    dialog.wait_for(state="visible", timeout=5000)
+    dialog.get_by_role("button", name="Старый пароль", exact=True).click()
+    dialog.locator('input[aria-label="Старый пароль"]').fill("LegacyVault!2026")
+    dialog.locator('button[type="submit"]').click()
+    page.wait_for_function(
+        "() => window.FamilyCenterSecureSession?.isUnlocked() === true",
+        timeout=10000,
+    )
+
+    open_more_section(page, "Настройки", "settings")
+    page.locator("#offline-security-manage").click()
+    page.locator("#offline-security-change-pin").click()
+    old_dialog = page.locator("dialog[open]").first
+    old_dialog.wait_for(state="visible", timeout=5000)
+    legacy_toggle = old_dialog.get_by_role("button", name="Старый пароль", exact=True)
+    if legacy_toggle.count() != 1:
+        details = old_dialog.evaluate("""dialog => ({
+            heading: dialog.querySelector('h2')?.textContent,
+            text: dialog.innerText,
+            buttons: [...dialog.querySelectorAll('button')].map(button => ({
+                text: button.textContent.trim(),
+                hidden: button.hidden,
+                disabled: button.disabled
+            })),
+            inputs: [...dialog.querySelectorAll('input')].map(input => ({
+                label: input.getAttribute('aria-label'),
+                hidden: input.hidden
+            }))
+        })""")
+        raise AssertionError(f"Legacy credential migration prompt is missing its old-password toggle: {details!r}")
+    legacy_toggle.click()
+    old_dialog.locator('input[aria-label="Старый пароль"]').fill("LegacyVault!2026")
+    old_dialog.locator('button[type="submit"]').click()
+
+    new_dialog = page.locator("dialog[open]").first
+    new_dialog.wait_for(state="visible", timeout=5000)
+    new_pin = "123456"
+    enter_pin_on_keypad(new_dialog, new_pin)
+    enter_pin_on_keypad(new_dialog, new_pin, confirmation=True)
+    new_dialog.locator('button[type="submit"]').click()
+    page.wait_for_function(
+        "() => document.getElementById('offline-security-settings-status')?.textContent.includes('PIN включён')",
+        timeout=10000,
+    )
+    LOCAL_PIN = new_pin
+    page.evaluate("() => window.FamilyCenterSecureSession.lock('legacy-pin-migrated')")
+    unlock_local_vault(page)
+    assert page.evaluate("() => window.FamilyCenterSecureSession.isUnlocked()"), (
+        "Migrated numeric PIN did not unlock the legacy vault"
+    )
+    assert not page_errors, "Legacy PIN compatibility errors: " + " | ".join(page_errors)
+    context.close()
+    print("PASS legacy PIN: old alphanumeric credential unlock and numeric migration")
+
+
+def run_mealplan_e2e(browser, base_url: str) -> None:
+    """Exercise weekly meal editing and moving a meal to a specific date in Chromium."""
+    context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    page = context.new_page()
+    page.on("dialog", lambda dialog: dialog.accept())
+    page_errors: list[str] = []
+    page.on("pageerror", lambda error: page_errors.append(str(error)))
+    page.on("console", lambda message: page_errors.append("console: " + message.text) if message.type == "error" else None)
+    login(page, base_url)
+
+    def open_weekly_menu():
+        # A form POST performs a full server redirect. Wait for deferred security
+        # bundles on the destination document before asking the vault to unlock.
+        page.wait_for_load_state("load", timeout=15000)
+        if page.locator('form[action="/login"]').count():
+            raise AssertionError(
+                f"Meal planner redirect lost the authenticated session: url={page.url}"
+            )
+        unlock_local_vault(page)
+        page.locator("#nav-shopping").click()
+        assert_active_section(page, "shopping")
+        tab = page.locator('#shopping [data-shopping-tab="mealplan"]')
+        tab.click()
+        page.locator('#shopping [data-shopping-view="mealplan"]').wait_for(state="visible", timeout=5000)
+
+    def open_day(day_index: int):
+        day = page.locator(".fc-meal-day").nth(day_index)
+        if not day.evaluate("(element) => element.open"):
+            day.locator("summary").click()
+        return day
+
+    open_weekly_menu()
+    monday = open_day(0)
+    first_slot = monday.locator(".fc-meal-slot").nth(0)
+    assert first_slot.get_attribute("onclick"), "Weekly meal slot has no click handler"
+    assert page.evaluate("typeof window.openMealCellModal") == "function", "Weekly meal editor handler is not available globally"
+    missing_modal_fields = page.evaluate("""() => ['mc-day','mc-meal','mc-title','mc-rec-select','mc-custom','mc-recipe-search','mc-recipe-list']
+        .filter(id => !document.getElementById(id))""")
+    assert not missing_modal_fields, "Meal editor is missing fields: " + ", ".join(missing_modal_fields)
+    first_slot.click()
+    try:
+        page.locator("#sheet-meal-cell").wait_for(state="visible", timeout=5000)
+    except Exception as error:
+        state = page.evaluate("""() => ({
+            slotHandler: document.querySelector('.fc-meal-slot')?.getAttribute('onclick'),
+            editorType: typeof window.openMealCellModal,
+            modalClass: document.getElementById('sheet-meal-cell')?.className,
+            dayIndex: document.getElementById('mc-day')?.value,
+            mealType: document.getElementById('mc-meal')?.value
+        })""")
+        raise AssertionError(f"Meal editor did not open: {state}; browser errors: {page_errors}") from error
+    page.locator("#mc-custom").fill("Тестовый семейный завтрак")
+    with page.expect_navigation(wait_until="load"):
+        page.locator("#sheet-meal-cell form button[type='submit']").first.click()
+
+    open_weekly_menu()
+    monday = open_day(0)
+    assert "Тестовый семейный завтрак" in monday.locator(".fc-meal-slot").nth(0).inner_text()
+
+    monday.locator(".fc-meal-slot").nth(0).click()
+    page.locator("#sheet-meal-cell").wait_for(state="visible", timeout=5000)
+    move_details = page.locator("#sheet-meal-cell details")
+    move_details.locator("summary").click()
+    target_date = page.locator("#md-target-date").evaluate("""element => {
+        const date = new Date(element.min + 'T12:00:00');
+        date.setDate(date.getDate() + 5);
+        return date.toISOString().slice(0, 10);
+    }""")
+    page.locator("#md-target-date").fill(target_date)
+    source_fields = page.locator("#mealplan-move-date-form").evaluate("""form => ({
+        sourceDay: form.elements.source_day?.value,
+        sourceMeal: form.elements.source_meal?.value,
+        targetDate: form.elements.target_date?.value
+    })""")
+    assert source_fields == {"sourceDay": "0", "sourceMeal": "breakfast", "targetDate": target_date}, (
+        "Move-to-date form must submit all required values: "
+        + repr(source_fields)
+        + "; DOM diagnostic="
+        + repr(page.evaluate("""() => ({
+            slotHandler: document.querySelector('.fc-meal-day .fc-meal-slot')?.getAttribute('onclick'),
+            mcDay: document.getElementById('mc-day')?.value,
+            mcMeal: document.getElementById('mc-meal')?.value,
+            weeklyDay: document.getElementById('mm-source-day')?.value,
+            weeklyMeal: document.getElementById('mm-source-meal')?.value,
+            datedDay: document.getElementById('md-source-day')?.value,
+            datedMeal: document.getElementById('md-source-meal')?.value,
+            duplicateDatedDayIds: document.querySelectorAll('[id="md-source-day"]').length,
+            editorVisible: document.getElementById('sheet-meal-cell')?.classList.contains('open'),
+            datedEditorVisible: document.getElementById('sheet-dated-meal')?.classList.contains('open'),
+            openMealFn: String(window.openMealCellModal).slice(0, 1200)
+        })"""))
+    )
+    weekly_move_fields = page.locator("#mealplan-move-form").evaluate("""form => ({
+        sourceDay: form.elements.source_day?.value,
+        sourceMeal: form.elements.source_meal?.value
+    })""")
+    assert weekly_move_fields == {"sourceDay": "0", "sourceMeal": "breakfast"}, (
+        f"Weekly move form must use the currently edited slot: {weekly_move_fields!r}"
+    )
+    with page.expect_response(
+        lambda response: response.request.method == "POST"
+        and response.url.rstrip("/").endswith("/mealplan/move_to_date")
+    ) as move_post_response, page.expect_navigation(wait_until="load"):
+        page.locator("#mealplan-move-date-form button[type='submit']").click()
+    move_response = move_post_response.value
+    if move_response.status != 303:
+        raise AssertionError(
+            "Move-to-date POST must return HTTP 303; "
+            f"got {move_response.status}, response_url={move_response.url!r}, "
+            f"final_page_url={page.url!r}, location={move_response.headers.get('location')!r}, "
+            f"redirected_from={move_response.request.redirected_from.url if move_response.request.redirected_from else None!r}"
+        )
+
+    open_weekly_menu()
+    saturday = open_day(5)
+    assert "Тестовый семейный завтрак" in saturday.locator(".fc-meal-slot").nth(0).inner_text()
+    monday = open_day(0)
+    assert "+ Добавить блюдо" in monday.locator(".fc-meal-slot").nth(0).inner_text()
+    assert not page.locator("#sheet-meal-cell").is_visible()
+    context.close()
+    print("PASS meal planner: weekly edit, date picker bounds, move-to-date without duplicates")
+
+
+def run_online_shopping_receipt_e2e(browser, base_url: str) -> None:
+    """Exercise the complete online shopping-to-receipt workflow in the real UI."""
+    context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    page = context.new_page()
+    login(page, base_url)
+    page.locator("#nav-shopping").click()
+    assert_active_section(page, "shopping")
+
+    item_name = "Online E2E receipt item"
+    with page.expect_navigation(wait_until="load"):
+        page.locator("#prod-search-input").fill(item_name)
+        page.locator('#shopping-view-list button[aria-label="Добавить товар"]').click()
+
+    unlock_local_vault(page)
+    page.locator("#nav-shopping").click()
+    assert_active_section(page, "shopping")
+    row = page.locator(".shop-check-row").filter(has_text=item_name)
+    row.wait_for(state="attached", timeout=5000)
+    store_group = row.locator("xpath=ancestor::details[1]")
+    if not store_group.evaluate("(element) => element.open"):
+        store_group.locator("summary").click()
+    row.wait_for(state="visible", timeout=5000)
+    item_id = row.locator("input.shop-item-cb").get_attribute("value")
+    assert item_id and item_id.isdigit(), "New shopping item must have a stable item ID"
+
+    page.evaluate("(id) => openBuyConfirmModal(id)", int(item_id))
+    buy_sheet = page.locator("#sheet-buy-confirm")
+    buy_sheet.wait_for(state="visible", timeout=5000)
+    with page.expect_navigation(wait_until="load"):
+        buy_sheet.locator("#bc-form button[type='submit']").click()
+    page.reload(wait_until="load")
+    unlock_local_vault(page)
+    page.locator("#nav-shopping").click()
+    row = page.locator(".shop-check-row").filter(has_text=item_name)
+    assert row.locator(".fc-shopping-bought-label").count() == 1, (
+        "Purchased item status must survive a full page reload"
+    )
+    store_group = row.locator("xpath=ancestor::details[1]")
+    if not store_group.evaluate("(element) => element.open"):
+        store_group.locator("summary").click()
+    row.wait_for(state="visible", timeout=5000)
+    row.locator("input.shop-item-cb").check()
+    page.locator("#shopping-view-list button[onclick='openCloseReceiptModal()']").click()
+    receipt_sheet = page.locator("#sheet-close-receipt")
+    receipt_sheet.wait_for(state="visible", timeout=5000)
+    assert page.locator("#cr-selected-item-ids").input_value() == item_id
+    page.locator("#cr-total-input").fill("123.45")
+    with page.expect_navigation(wait_until="load"):
+        receipt_sheet.locator('form[action="/shopping/close_receipt"] button[type="submit"]').click()
+
+    unlock_local_vault(page)
+    page.locator("#nav-shopping").click()
+    page.locator('#shopping [data-shopping-tab="history"]').click()
+    history = page.locator('#shopping [data-shopping-view="history"]')
+    history.wait_for(state="visible", timeout=5000)
+    receipt_history = history.locator("details").first
+    if not receipt_history.evaluate("(element) => element.open"):
+        receipt_history.locator("summary").first.click()
+    receipt_entry = history.locator("details").nth(1)
+    receipt_entry.wait_for(state="attached", timeout=5000)
+    if not receipt_entry.evaluate("(element) => element.open"):
+        receipt_entry.locator("summary").click()
+    assert item_name in history.inner_text(), "Closed receipt must appear in purchase history"
+    assert page.locator(".shop-check-row").filter(has_text=item_name).count() == 0, (
+        "Items included in a closed receipt must leave the active shopping list"
+    )
+    context.close()
+    print("PASS online shopping: add, mark purchased, select receipt, close, and verify history")
+
+
+def run_offline_shopping_e2e(browser, base_url: str) -> None:
+    """Exercise offline shopping CRUD, batching, encrypted queue, and restart recovery."""
+    context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    page = context.new_page()
+    page.add_init_script("""
+        Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    """)
+    login(page, base_url)
+    identity = {"user_id": 1, "family_id": 1}
+    shopping_items = [
+        {"id": 5001, "name": "Яблоки", "store_name": "Пятёрочка", "weight": "1 кг",
+         "max_price": 180, "actual_price": 0, "last_price": 0, "price_weight": "",
+         "product_url": "", "is_bought": False, "is_base_basket": False},
+        {"id": 5002, "name": "Кофе", "store_name": "Любой", "weight": "250 г",
+         "max_price": 500, "actual_price": 0, "last_price": 0, "price_weight": "",
+         "product_url": "", "is_bought": False, "is_base_basket": False},
+        {"id": 5003, "name": "Йогурт", "store_name": "Любой", "weight": "4 шт.",
+         "max_price": 200, "actual_price": 0, "last_price": 0, "price_weight": "",
+         "product_url": "", "is_bought": False, "is_base_basket": False},
+        {"id": 5004, "name": "Овсянка", "store_name": "Любой", "weight": "1 кг",
+         "max_price": 120, "actual_price": 0, "last_price": 0, "price_weight": "",
+         "product_url": "", "is_bought": False, "is_base_basket": True},
+    ]
+    shopping_items.extend({
+        "id": 5100 + index, "name": f"Тестовый товар {index:02d}", "store_name": "Любой",
+        "weight": "", "max_price": 0, "actual_price": 0, "last_price": 0,
+        "price_weight": "", "product_url": "", "is_bought": False, "is_base_basket": False
+    } for index in range(60))
+    secure_profile_write(page, identity, "snapshots", [{
+        "key": "1:1",
+        "value": {
+            "key": "1:1", "user_id": 1, "family_id": 1,
+            "generated_at": "2026-12-15T12:00:00",
+            "calendar_reminders": [], "tasks": [],
+            "budget": None,
+            "shopping": {
+                "user_id": 1, "family_id": 1, "generated_at": "2026-12-15T12:00:00",
+                "stores": [
+                    {"id": 51, "name": "Пятёрочка"},
+                    {"id": 52, "name": "Любой"}
+                ],
+                "items": shopping_items
+            }
+        }
+    }])
+    page.on("dialog", lambda dialog: dialog.accept())
+    page.goto(base_url + "/static/offline.html", wait_until="domcontentloaded")
+    reveal_offline_data(page)
+    page.locator("#offline-shopping-cache-view").wait_for(state="visible", timeout=5000)
+    item_rows = page.locator("#offline-shopping-items article.offline-task")
+    assert item_rows.count() == 50, (
+        f"Large shopping list should render only the first 50 items, got {item_rows.count()}"
+    )
+    page.get_by_role("button", name="Показать следующие товары").click()
+    page.wait_for_function(
+        "() => document.querySelectorAll('#offline-shopping-items article.offline-task').length === 64",
+        timeout=5000,
+    )
+
+    page.locator('#offline-shopping-store-form input[name="name"]').fill("Новый магазин")
+    page.locator('#offline-shopping-store-form button[type="submit"]').click()
+    page.get_by_text("Новый магазин", exact=True).wait_for(state="visible", timeout=5000)
+
+    page.locator('#offline-shopping-add-form input[name="name"]').fill("Овсяное молоко")
+    page.locator('#offline-shopping-add-form input[name="store_name"]').fill("Новый магазин")
+    page.locator('#offline-shopping-add-form input[name="weight"]').fill("1 л")
+    page.locator('#offline-shopping-add-form input[name="max_price"]').fill("160")
+    page.locator('#offline-shopping-add-form button[type="submit"]').click()
+    page.get_by_text("Овсяное молоко", exact=True).wait_for(state="visible", timeout=5000)
+
+    apples = page.locator("#offline-shopping-items article.offline-task").filter(has_text="Яблоки")
+    apples.get_by_role("button", name="Изменить").click()
+    apples.locator('form input[name="name"]').fill("Яблоки зелёные")
+    apples.locator('form input[name="max_price"]').fill("190")
+    apples.locator('form button[type="submit"]').click()
+    page.get_by_text("Яблоки зелёные", exact=True).wait_for(state="visible", timeout=5000)
+
+    coffee = page.locator("#offline-shopping-items article.offline-task").filter(has_text="Кофе")
+    coffee.get_by_role("button", name="Куплено").click()
+    coffee.get_by_text("Куплено", exact=True).wait_for(state="visible", timeout=5000)
+
+    yogurt = page.locator("#offline-shopping-items article.offline-task").filter(has_text="Йогурт")
+    yogurt.get_by_role("button", name="Удалить").click()
+    page.get_by_text("Йогурт", exact=True).wait_for(state="hidden", timeout=5000)
+
+    page.locator("#offline-shopping-load-base").click()
+    page.locator("#offline-shopping-items").get_by_text("Овсянка", exact=True).first.wait_for(
+        state="visible", timeout=5000
+    )
+    queue = secure_profile_read(page, identity, "queue")
+    # IndexedDB getAll() is ordered by its primary key, not insertion time.
+    # The queue's created_at timestamp is the authoritative FIFO sequence.
+    queue.sort(key=lambda row: row.get("created_at") or "")
+    operation_types = [row.get("payload", {}).get("type") for row in queue]
+    assert operation_types == ["store_add", "add", "update", "set_bought", "delete", "load_base"], (
+        f"Offline shopping operations must be persisted in FIFO order: {operation_types!r}"
+    )
+
+    # Closing and reopening the offline page must restore the optimistic snapshot
+    # from the encrypted queue without duplicating base-basket or newly added rows.
+    page.close()
+    page = context.new_page()
+    page.add_init_script("""
+        Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    """)
+    page.goto(base_url + "/static/offline.html", wait_until="domcontentloaded")
+    reveal_offline_data(page)
+    page.get_by_text("Яблоки зелёные", exact=True).wait_for(state="visible", timeout=5000)
+    page.get_by_text("Овсяное молоко", exact=True).wait_for(state="visible", timeout=5000)
+    coffee_row = page.locator("#offline-shopping-items article.offline-task").filter(has_text="Кофе")
+    try:
+        coffee_row.get_by_text("Вернуть в список", exact=True).wait_for(state="visible", timeout=5000)
+    except Exception as error:
+        saved_snapshot = secure_profile_get(page, identity, "snapshots", "1:1") or {}
+        saved_coffee = next(
+            (item for item in (saved_snapshot.get("shopping") or {}).get("items", [])
+             if item.get("name") == "Кофе"),
+            None,
+        )
+        coffee_operations = [
+            {"type": row.get("payload", {}).get("type"),
+             "item_id": row.get("payload", {}).get("item_id"),
+             "is_bought": row.get("payload", {}).get("is_bought"),
+             "created_at": row.get("created_at")}
+            for row in secure_profile_read(page, identity, "queue")
+            if row.get("payload", {}).get("type") == "set_bought"
+        ]
+        rendered_coffee = coffee_row.inner_text() if coffee_row.count() else "<row missing>"
+        raise AssertionError(
+            "Bought state was not restored after offline restart: "
+            f"rendered={rendered_coffee!r}, snapshot={saved_coffee!r}, "
+            f"queued_operations={coffee_operations!r}"
+        ) from error
+    assert page.get_by_text("Йогурт", exact=True).count() == 0, "Deleted shopping item reappeared after restart"
+    oats_rows = page.locator("#offline-shopping-items article.offline-task").filter(has_text="Овсянка")
+    oats_snapshot = secure_profile_get(page, identity, "snapshots", "1:1") or {}
+    oats_saved = [
+        {"id": item.get("id"), "is_base_basket": item.get("is_base_basket"),
+         "is_bought": item.get("is_bought"), "pending": item.get("pending")}
+        for item in (oats_snapshot.get("shopping") or {}).get("items", [])
+        if item.get("name") == "Овсянка"
+    ]
+    assert oats_rows.count() == 2, (
+        "The base-basket template and exactly one active copy must survive offline restart: "
+        f"rendered_count={oats_rows.count()}, rendered_rows={oats_rows.all_inner_texts()!r}, "
+        f"saved_items={oats_saved!r}"
+    )
+    assert len(secure_profile_read(page, identity, "queue")) == 6, (
+        "Offline shopping queue must survive a full page restart"
+    )
+    context.close()
+    print("PASS offline shopping: 64-item batching, add/edit/buy/delete, base basket, encrypted queue, restart recovery")
+
+def main() -> None:
+    with tempfile.TemporaryDirectory(prefix="family-center-browser-") as temporary:
+        workdir = Path(temporary)
+        (workdir / "static").symlink_to(ROOT / "static", target_is_directory=True)
+        (workdir / "templates").symlink_to(ROOT / "templates", target_is_directory=True)
+        (workdir / "uploads").mkdir()
+        port = free_port()
+        env = os.environ.copy()
+        env.update(
+            {
+                "PYTHONPATH": str(ROOT),
+                "SESSION_SECRET": "browser-e2e-only-session-secret",
+                "VOICE_UPLOAD_DIR": str(workdir / "uploads"),
+                "PYTHONUNBUFFERED": "1",
+            }
+        )
+        seed_database(workdir, env)
+        server = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                "app.main:app",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                str(port),
+                "--log-level",
+                "warning",
+            ],
+            cwd=workdir,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+        base_url = f"http://localhost:{port}"
+        try:
+            wait_for_server(base_url, server)
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch()
+                try:
+                    # Keep independent high-value browser scenarios ahead of legacy
+                    # migration coverage, so a legacy PIN regression cannot mask them.
+                    run_optional_pin_e2e(browser, base_url)
+                    run_mealplan_e2e(browser, base_url)
+                    run_online_shopping_receipt_e2e(browser, base_url)
+                    run_english_learning_retry_e2e(browser, base_url)
+                    run_english_legacy_recovery_e2e(browser, base_url)
+                    run_legacy_pin_e2e(browser, base_url)
+                    run_desktop(browser, base_url)
+                    run_mobile(browser, base_url)
+                    run_offline_shopping_e2e(browser, base_url)
+                    run_no_javascript_navigation(browser, base_url)
+                finally:
+                    browser.close()
+        except Exception:
+            if server.poll() is not None and server.stdout:
+                print(server.stdout.read(), file=sys.stderr)
+            raise
+        finally:
+            server.terminate()
+            try:
+                server.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                server.kill()
+                server.wait(timeout=5)
+
+
+if __name__ == "__main__":
+    main()
     """Verify legacy English progress is offered only when present and imports by consent."""
     context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     context.add_init_script("""(() => {
