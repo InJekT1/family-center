@@ -2037,3 +2037,39 @@ class EnglishA2ListeningTests(unittest.TestCase):
         self.assertIn("total:23", path)
         self.assertIn("Пройдено: 0 из 23 блоков", template)
         self.assertIn("a2Done===23", daily)
+
+
+class EnglishA2VocabularySpacedRepetitionTests(unittest.TestCase):
+    def test_a2_word_review_covers_all_words_and_uses_progressive_intervals(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        self.assertIn("const WORD_REVIEW='familyCenterEnglishA2WordReview_v1'", script)
+        self.assertIn("function allA2Words()", script)
+        self.assertIn("function dueA2Words()", script)
+        self.assertIn("WORD_INTERVALS=[1,3,7,14,30]", script)
+        self.assertIn("old.dueAt=Date.now()+old.interval*86400000", script)
+        self.assertIn("old.dueAt=Date.now()+10*60000", script)
+        self.assertEqual(script.count("items:[["), 4)
+        self.assertIn("id=\"english-a2-words-review-start\"", template)
+        self.assertIn("id=\"english-a2-words-review-status\"", template)
+
+    def test_a2_word_review_requires_reveal_and_is_separate_from_exam_progress(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        self.assertIn("function startWordReview()", script)
+        self.assertIn("function wordReviewCard()", script)
+        self.assertIn("if(!wordRevealed)return", script)
+        self.assertIn("function finishWordReview()", script)
+        self.assertIn("renderWordReview();$('english-a2-exam-start')", script)
+        self.assertIn("total:23", script)
+        self.assertIn("done()!==23", script)
+        self.assertIn("word-review", script)
+
+    def test_daily_plan_prioritizes_new_and_due_a2_vocabulary(self):
+        root = Path(__file__).resolve().parents[1]
+        daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
+        self.assertIn("familyCenterEnglishA2WordReview_v1", daily)
+        self.assertIn("48-a2WordItems.length", daily)
+        self.assertIn("english-a2-words-review-start", daily)
+        self.assertIn("Повторение слов A2", daily)
