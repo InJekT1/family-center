@@ -1835,3 +1835,24 @@ class InterfaceAssetTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EnglishA2AudioAndRandomizationTests(unittest.TestCase):
+    def test_a2_pronunciation_controls_cover_all_learning_material(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        self.assertIn("function speak(text)", script)
+        self.assertIn("function audioButton(text)", script)
+        self.assertIn("audioButton(x[0])", script)
+        self.assertIn("audioButton(item.text)", script)
+        self.assertIn("audioButton(x[1])", script)
+        self.assertIn("Озвучивание использует доступный голос устройства", template)
+
+    def test_a2_question_and_answer_shuffling_uses_fisher_yates(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        self.assertIn("function shuffle(items)", script)
+        self.assertIn("questions=shuffle(item.qs)", script)
+        self.assertIn("questions=shuffle(exam)", script)
+        self.assertNotIn("sort(()=>Math.random()-.5)", script)
