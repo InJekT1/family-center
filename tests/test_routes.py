@@ -4140,6 +4140,40 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertTrue(item.is_done)
 
 
+    def test_today_can_complete_shared_task_when_tasks_module_is_disabled(self):
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.show_tasks = False
+            shared = models.TaskItem(
+                family_id=self.family_a_id, owner_id=self.user_b_id,
+                title="Assigned family task", is_shared=True, is_done=False,
+            )
+            private = models.TaskItem(
+                family_id=self.family_a_id, owner_id=self.user_b_id,
+                title="Private family task", is_shared=False, is_done=False,
+            )
+            db.add_all([shared, private])
+            db.commit()
+            shared_id, private_id = shared.id, private.id
+
+        allowed = self.client.post(
+            f"/taskitem/toggle/{shared_id}",
+            data={"return_tab": "today"},
+            follow_redirects=False,
+        )
+        self.assertEqual(allowed.status_code, 303)
+        self.assertEqual(allowed.headers.get("location"), "/?tab=today")
+
+        denied = self.client.post(
+            f"/taskitem/toggle/{private_id}",
+            data={"return_tab": "today"},
+            follow_redirects=False,
+        )
+        self.assertEqual(denied.status_code, 303)
+        with self.TestSessionLocal() as db:
+            self.assertTrue(db.query(models.TaskItem).filter_by(id=shared_id).one().is_done)
+            self.assertFalse(db.query(models.TaskItem).filter_by(id=private_id).one().is_done)
+
     def test_splitting_private_task_list_keeps_child_tasks_private(self):
         with self.TestSessionLocal() as db:
             task_list = models.TaskList(
