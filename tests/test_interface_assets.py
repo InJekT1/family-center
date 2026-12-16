@@ -114,7 +114,7 @@ class InterfaceAssetTests(unittest.TestCase):
         a0_listening = listening_bank.split("a0:[", 1)[1].split("\n    ]", 1)[0]
         a1_listening = listening_bank.split("a1:[", 1)[1].split("\n    ]", 1)[0]
         self.assertEqual(sum(line.strip().startswith("[") for line in a0_bank.splitlines()), 15)
-        self.assertEqual(sum(line.strip().startswith("[") for line in a1_bank.splitlines()), 24)
+        self.assertEqual(sum(line.strip().startswith("[") for line in a1_bank.splitlines()), 25)
         self.assertEqual(sum(line.strip().startswith("[") for line in a0_listening.splitlines()), 3)
         self.assertEqual(sum(line.strip().startswith("[") for line in a1_listening.splitlines()), 3)
         self.assertEqual(daily.count("minutes:4"), 3)
