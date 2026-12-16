@@ -1887,3 +1887,33 @@ class EnglishA2DailyReviewIntegrationTests(unittest.TestCase):
         self.assertIn("Работа над ошибками A2", daily)
         self.assertIn("english-a2-review-start", daily)
         self.assertIn('id="english-a2-review-start"', template)
+
+
+class EnglishA2WritingPracticeTests(unittest.TestCase):
+    def test_a2_writing_has_sixteen_independent_translation_prompts(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        self.assertIn("const writingBank=[", script)
+        self.assertEqual(script.count("{id:'w"), 16)
+        self.assertIn("function normAnswer(v)", script)
+        self.assertIn("function checkWriting(value)", script)
+        self.assertIn("item.answers.some(x=>normAnswer(x)===answer)", script)
+
+    def test_a2_writing_mistakes_are_saved_and_reviewed(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        self.assertIn("familyCenterEnglishA2WritingMistakes_v1", script)
+        self.assertIn("function startWriting(group,review=false)", script)
+        self.assertIn("saveWriteMistakes(writeMistakes().filter", script)
+        self.assertIn("writeMode==='review'", script)
+
+    def test_a2_writing_is_part_of_twenty_block_exam_gate(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
+        self.assertIn("writing0","writing1",script)
+        self.assertIn("total:20", script)
+        self.assertIn('id="english-a2-writing-list"', template)
+        self.assertIn("a2Done===20", daily)
+        self.assertIn("familyCenterEnglishA2WritingMistakes_v1", daily)
