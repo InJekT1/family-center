@@ -74,7 +74,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertEqual(units.count("categories=['"), 1)
         self.assertEqual(units.count("'Базовые слова'"), 1)
         self.assertEqual(grammar.count("{title:'"), 12)
-        self.assertEqual(dialogues.count("{title:'"), 6)
+        self.assertEqual(dialogues.count("{title:'"), 10)
         for category in (
             "Базовые слова", "Семья", "Дом", "Работа", "Покупки", "Еда",
             "Числа", "Даты и время", "Каждый день", "Места и транспорт",
