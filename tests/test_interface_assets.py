@@ -1143,6 +1143,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('class="fc-shopping-bought-label"', template)
         self.assertIn('shop-check-row{% if item.is_bought %} is-bought{% endif %}', template)
         self.assertIn('action="/shopping/restore/{{ item.id }}"', modal)
+        self.assertIn("Если позже закроете чек из фонда, оставьте поле пустым — иначе расход учтётся дважды", modal)
         self.assertIn('@app.post("/shopping/restore/{item_id}")', main)
         self.assertIn('#shopping .shop-check-row.is-bought', css)
 
