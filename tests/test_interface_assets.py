@@ -66,6 +66,11 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("allLessons('familyCenterEnglishReading_v1',8)", read("english_listening.js"))
         words_section = course.split("const words = [", 1)[1].split("\n  ];", 1)[0]
         self.assertEqual(sum(line.strip().startswith("[") for line in words_section.splitlines()), 250)
+        vocabulary = [
+            line.strip().split('",', 1)[0].lstrip('["')
+            for line in words_section.splitlines() if line.strip().startswith("[")
+        ]
+        self.assertEqual(len(vocabulary), len(set(vocabulary)))
         self.assertEqual(units.count("categories=['"), 1)
         self.assertEqual(units.count("'Базовые слова'"), 1)
         self.assertEqual(grammar.count("{title:'"), 8)
