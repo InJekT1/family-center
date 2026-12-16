@@ -1517,6 +1517,42 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(saved.last_oil_mileage, 48000)
 
 
+    def test_car_reserve_deposit_cannot_exceed_shared_free_budget(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            db.add(models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                author_name="User A", type="income", category="Salary",
+                amount=100, is_personal=False,
+                period_label=family.current_period, is_archived=False,
+            ))
+            db.add(models.CarProfile(
+                family_id=self.family_a_id, current_mileage=10000,
+                maintenance_fund=50,
+            ))
+            db.commit()
+
+        response = self.client.post("/car/maintenance", data={
+            "action_type": "deposit", "title": "ТО", "amount": "150",
+            "new_mileage": "10000", "operation_key": "car-deposit-overdraft",
+        }, follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("fund_error=insufficient_budget", response.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            car = db.query(models.CarProfile).filter_by(family_id=self.family_a_id).one()
+            self.assertEqual(car.maintenance_fund, 50)
+            self.assertEqual(db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id, category="Авто",
+            ).count(), 0)
+            self.assertEqual(db.query(models.CarLog).filter_by(
+                family_id=self.family_a_id, log_type="deposit",
+            ).count(), 0)
+            self.assertEqual(db.query(models.BudgetOperation).filter_by(
+                family_id=self.family_a_id, operation_key="car-deposit-overdraft-deposit",
+            ).count(), 0)
+
+
     def test_car_mileage_cannot_move_backwards_or_create_a_log(self):
         with self.TestSessionLocal() as db:
             car = models.CarProfile(
@@ -5934,6 +5970,14 @@ class RouteAuthorizationTests(unittest.TestCase):
 
     def test_car_maintenance_deposit_ignores_duplicate_submission_key(self):
         with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            db.add(models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                author_name="User A", type="income", category="Salary",
+                amount=500, is_personal=False,
+                period_label=family.current_period, is_archived=False,
+            ))
             car = models.CarProfile(
                 family_id=self.family_a_id,
                 maintenance_fund=0,
