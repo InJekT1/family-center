@@ -2427,6 +2427,9 @@ class EnglishB1CompleteCourseTests(unittest.TestCase):
         self.assertIn("familyCenterEnglishB1_v1", daily)
         self.assertIn("Итоговый экзамен B1", daily)
         self.assertIn("Повторение ошибок B1", daily)
+        self.assertIn("Повторение слов B1", daily)
+        self.assertIn("Аудирование B1", daily)
+        self.assertIn("Письменная практика B1", daily)
         self.assertIn("familyCenterEnglishB1_v1", path)
         self.assertIn("english_b1.js?v=2", index)
 
