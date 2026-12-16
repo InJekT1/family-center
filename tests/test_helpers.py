@@ -47,10 +47,10 @@ class ReminderRecurrenceTests(unittest.TestCase):
         self.assertEqual(following, "2027-05-30T12:15")
 
     def test_yearly_february_29_reminder_recovers_in_leap_year(self):
-        non_leap = shift_reminder_date("2028-02-29T08:00", "yearly", anchor_day=29)
-        leap_recovery = shift_reminder_date(non_leap, "yearly", anchor_day=29)
-        self.assertEqual(non_leap, "2029-02-28T08:00")
-        self.assertEqual(leap_recovery, "2030-02-28T08:00")
+        next_date = "2028-02-29T08:00"
+        for expected in ("2029-02-28T08:00", "2030-02-28T08:00", "2031-02-28T08:00", "2032-02-29T08:00"):
+            next_date = shift_reminder_date(next_date, "yearly", anchor_day=29)
+            self.assertEqual(next_date, expected)
 
 
 class SessionCookieTests(unittest.TestCase):
