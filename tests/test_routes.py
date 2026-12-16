@@ -9621,6 +9621,21 @@ class FrontendContractTests(unittest.TestCase):
         self.assertEqual(sorted(set(missing)), [])
 
 
+    def test_legacy_signed_session_cookie_remains_valid_as_version_one(self):
+        import hashlib
+        import hmac
+        raw_user_id = str(self.user_a_id)
+        signature = hmac.new(
+            main_module._session_secret(),
+            raw_user_id.encode("ascii"),
+            hashlib.sha256,
+        ).hexdigest()
+        legacy_cookie = raw_user_id + "." + signature
+        self.assertEqual(
+            main_module.read_session_claims(legacy_cookie),
+            (self.user_a_id, 1),
+        )
+
     def test_logout_revokes_all_existing_sessions_for_the_account(self):
         old_cookie = make_session_cookie(self.user_a_id, 1)
         second_device = TestClient(app)
