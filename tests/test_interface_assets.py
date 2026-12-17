@@ -2402,6 +2402,7 @@ class EnglishB1CompleteCourseTests(unittest.TestCase):
         self.assertTrue(all(word[1].strip() and word[2].strip() for theme in themes for word in theme[1]))
         self.assertEqual(len(grammar) + len(themes) + 2 * 8 + 2, 50)
         self.assertIn("return shuffle(out)", script)
+        self.assertNotIn("return shuffle(out).slice(0,40)", script)
 
     def test_b1_has_eight_five_question_reading_and_listening_units(self):
         root = Path(__file__).resolve().parents[1]
@@ -2463,7 +2464,7 @@ class EnglishB1CompleteCourseTests(unittest.TestCase):
 
 
 class EnglishB1CourseQualityTests(unittest.TestCase):
-    def test_b1_exam_contains_forty_questions_and_reading_text_precedes_questions(self):
+    def test_b1_exam_preserves_all_fifty_questions_and_reading_text_precedes_questions(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_b1.js").read_text(encoding="utf-8")
         template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
@@ -2979,3 +2980,33 @@ class EnglishExamAccessHardeningTests(unittest.TestCase):
             "english_c2.js?v=8",
         ):
             self.assertIn(asset, index)
+
+
+class EnglishAdvancedExamBlueprintTests(unittest.TestCase):
+    def test_b1_exam_keeps_all_generated_categories_and_questions(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_b1.js").read_text(encoding="utf-8")
+        grammar = json.loads(re.search(r"const grammar=(\[.*?\]),themes=", script, re.S).group(1))
+        themes = json.loads(re.search(r",themes=(\[.*?\]),readings=", script, re.S).group(1))
+        readings = json.loads(re.search(r",readings=(\[.*?\]),listening=", script, re.S).group(1))
+        listening = json.loads(re.search(r",listening=(\[.*?\]),speaking=", script, re.S).group(1))
+        expected = len(grammar) + len(themes) + len(readings) + len(listening) + 2
+        self.assertEqual(expected, 50)
+        self.assertIn("return shuffle(out)", script)
+        self.assertNotIn("slice(0,40)", script)
+
+    def test_b2_c1_c2_exam_banks_keep_all_sections_and_use_unique_extra_ids(self):
+        root = Path(__file__).resolve().parents[1]
+        for level in ("b2", "c1", "c2"):
+            script = (root / "static" / f"english_{level}.js").read_text(encoding="utf-8")
+            grammar = json.loads(re.search(r"const grammar=(\[.*?\]),themes=", script, re.S).group(1))
+            themes = json.loads(re.search(r",themes=(\[.*?\]),readings=", script, re.S).group(1))
+            readings = json.loads(re.search(r",readings=(\[.*?\]),listening=", script, re.S).group(1))
+            listening = json.loads(re.search(r",listening=(\[.*?\]),speaking=", script, re.S).group(1))
+            expected = len(grammar) + len(themes) + len(readings) + len(listening) + 2 + len(grammar)
+            self.assertEqual(expected, 44, level)
+            self.assertIn("return shuffle(out)", script, level)
+            self.assertNotIn("slice(0,40)", script, level)
+            self.assertIn("exam-extra-fixed-1", script, level)
+            self.assertIn("exam-extra-fixed-2", script, level)
+            self.assertIn("id:'exam-extra-'+i", script, level)
