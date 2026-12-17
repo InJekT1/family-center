@@ -808,6 +808,21 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("function clearMealplanCartSelection()", script)
         self.assertIn("updateMealplanCartSummary();", script)
 
+    def test_auto_maintenance_uses_one_compact_add_sheet(self):
+        root = Path(__file__).resolve().parents[1]
+        auto = (root / "templates" / "tab_auto.html").read_text(encoding="utf-8")
+        modals = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+
+        self.assertIn('onclick="openSheet(\'sheet-car-add\')"', auto)
+        self.assertIn('Показать обслуживание', auto)
+        self.assertIn('id="sheet-car-add"', modals)
+        self.assertIn('action="/car/supplies/add"', modals)
+        self.assertIn('action="/car/seasonal/add"', modals)
+        self.assertNotIn('action="/car/supplies/add"', auto)
+        self.assertNotIn('action="/car/seasonal/add"', auto)
+        self.assertIn('aria-label="Тип кузова"', modals)
+        self.assertIn('aria-label="Цвет автомобиля"', modals)
+
     def test_car_fund_deposit_form_has_duplicate_submission_key(self):
         modal = (Path(__file__).resolve().parents[1] / "templates" / "modals.html").read_text(encoding="utf-8")
         deposit_form = modal.split('id="sheet-car-deposit"', 1)[1].split("</form>", 1)[0]
