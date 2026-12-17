@@ -3029,3 +3029,51 @@ class EnglishAdvancedExamUiCountTests(unittest.TestCase):
         self.assertIn("Итоговый экзамен B1 · 50 вопросов", template)
         for level in ("B2", "C1", "C2"):
             self.assertIn(f"Итоговый экзамен {level} · 44 вопроса", template)
+
+
+class EnglishAdvancedQuestionQualityTests(unittest.TestCase):
+    def test_b1_to_c2_multiple_choice_banks_have_valid_prompts_options_answers_and_explanations(self):
+        root = Path(__file__).resolve().parents[1]
+        patterns = {
+            "grammar": re.compile(r"const grammar=(\[.*?\]),themes=", re.S),
+            "readings": re.compile(r",readings=(\[.*?\]),listening=", re.S),
+            "listening": re.compile(r",listening=(\[.*?\]),speaking=", re.S),
+        }
+        for level in ("b1", "b2", "c1", "c2"):
+            script = (root / "static" / f"english_{level}.js").read_text(encoding="utf-8")
+            for section, pattern in patterns.items():
+                match = pattern.search(script)
+                self.assertIsNotNone(match, f"{level}: {section} bank is missing")
+                bank = json.loads(match.group(1))
+                self.assertTrue(bank, f"{level}: {section} bank is empty")
+                for section_index, unit in enumerate(bank):
+                    questions = unit.get("qs", [])
+                    self.assertTrue(questions, f"{level}: {section}[{section_index}] has no questions")
+                    for question_index, question in enumerate(questions):
+                        with self.subTest(level=level, section=section, unit=section_index, question=question_index):
+                            self.assertIsInstance(question[0], str)
+                            self.assertTrue(question[0].strip(), "empty prompt")
+                            self.assertIsInstance(question[1], list)
+                            self.assertGreaterEqual(len(question[1]), 3)
+                            self.assertEqual(len(question[1]), len(set(question[1])), "duplicate answer options")
+                            self.assertIn(question[2], question[1], "correct answer is not among options")
+                            self.assertIsInstance(question[3], str)
+                            self.assertTrue(question[3].strip(), "missing explanation")
+
+    def test_b1_to_c2_vocabulary_banks_have_no_empty_or_duplicate_entries(self):
+        root = Path(__file__).resolve().parents[1]
+        pattern = re.compile(r",themes=(\[.*?\]),readings=", re.S)
+        for level in ("b1", "b2", "c1", "c2"):
+            script = (root / "static" / f"english_{level}.js").read_text(encoding="utf-8")
+            match = pattern.search(script)
+            self.assertIsNotNone(match, f"{level}: vocabulary bank is missing")
+            themes = json.loads(match.group(1))
+            words = []
+            for theme_index, theme in enumerate(themes):
+                self.assertTrue(theme[0].strip(), f"{level}: empty theme title")
+                self.assertTrue(theme[1], f"{level}: empty theme {theme_index}")
+                for word in theme[1]:
+                    self.assertTrue(word[0].strip(), f"{level}: empty word")
+                    self.assertTrue(word[1].strip(), f"{level}: empty translation")
+                    words.append(word[0].casefold())
+            self.assertEqual(len(words), len(set(words)), f"{level}: duplicate vocabulary items")
