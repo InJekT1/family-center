@@ -4724,6 +4724,7 @@ def complete_car_service(
     service_cost: float = Form(0.0),
     service_mileage: int = Form(0),
     service_notes: str = Form(""),
+    service_date: str = Form(""),
     next_service_title: str = Form(""),
     next_interval_km: str = Form(""),
     next_service_date: str = Form(""),
@@ -4746,9 +4747,11 @@ def complete_car_service(
     next_items = " ".join((next_service_items or "").split())
     interval_text = (next_interval_km or "").strip()
     due_date = (next_service_date or "").strip()
+    service_now = realtime.now_msk()
     try:
         interval_km = int(interval_text) if interval_text else None
         parsed_date = date.fromisoformat(due_date) if due_date else None
+        parsed_service_date = date.fromisoformat(service_date) if service_date else service_now.date()
     except (TypeError, ValueError):
         return RedirectResponse(
             url=f"/?tab=auto&car_id={car.id}&service_error=invalid_completion", status_code=303
@@ -4765,6 +4768,7 @@ def complete_car_service(
         and service_mileage >= car.current_mileage
         and (interval_km is None or 1 <= interval_km <= 500_000)
         and (not due_date or (parsed_date is not None and parsed_date.isoformat() == due_date))
+        and parsed_service_date <= service_now.date()
         and (interval_km is None or service_mileage + interval_km <= 10_000_000)
     )
     if not valid:
@@ -4810,7 +4814,7 @@ def complete_car_service(
         title=log_title[:700],
         amount=round(service_cost, 2),
         mileage_at=service_mileage,
-        created_at=realtime.now_msk(),
+        created_at=datetime.combine(parsed_service_date, service_now.timetz()),
     ))
 
     if interval_km is not None or parsed_date is not None:
