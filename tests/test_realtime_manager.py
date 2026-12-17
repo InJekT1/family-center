@@ -68,5 +68,52 @@ class FamilyConnectionManagerTests(unittest.IsolatedAsyncioTestCase):
         family_b.send_text.assert_not_awaited()
 
 
+    async def test_disconnect_user_removes_socket_even_when_close_fails(self):
+        manager = FamilyConnectionManager()
+        broken = AsyncMock()
+        broken.close.side_effect = RuntimeError("socket already closed")
+        manager.active_connections = {17: [(42, broken)]}
+
+        await manager.disconnect_user(42)
+
+        self.assertNotIn(17, manager.active_connections)
+        broken.close.assert_awaited_once()
+
+    async def test_broadcast_removes_failed_socket_and_keeps_healthy_connections(self):
+        manager = FamilyConnectionManager()
+        broken = AsyncMock()
+        healthy = AsyncMock()
+        broken.send_text.side_effect = RuntimeError("connection lost")
+        manager.active_connections[17] = [(42, broken), (43, healthy)]
+
+        await manager.broadcast_to_users(17, {42, 43}, {"type": "update"})
+
+        self.assertEqual(manager.active_connections[17], [(43, healthy)])
+        healthy.send_text.assert_awaited_once()
+
+    async def test_broadcast_to_family_sends_to_all_family_members(self):
+        from datetime import datetime
+
+        manager = FamilyConnectionManager()
+        first, second = AsyncMock(), AsyncMock()
+        manager.active_connections[17] = [(42, first), (43, second)]
+
+        await manager.broadcast_to_family(17, {"updated_at": datetime(2026, 12, 17)})
+
+        first.send_text.assert_awaited_once()
+        second.send_text.assert_awaited_once()
+        self.assertIn("2026-12-17", first.send_text.await_args.args[0])
+
+    async def test_broadcast_to_unknown_family_and_empty_recipient_set_are_noops(self):
+        manager = FamilyConnectionManager()
+        socket = AsyncMock()
+        manager.active_connections[17] = [(42, socket)]
+
+        await manager.broadcast_to_users(18, {42}, {"type": "update"})
+        await manager.broadcast_to_users(17, set(), {"type": "update"})
+        await manager.broadcast_to_family(18, {"type": "update"})
+
+        socket.send_text.assert_not_awaited()
+
 if __name__ == "__main__":
     unittest.main()
