@@ -92,6 +92,7 @@
   }
 
   function migrateLegacyProgress() {
+    if (window.FamilyEnglishLegacyImportPending) return 0;
     const priorStatus = read(STORAGE_KEY) || {};
     if (Number(priorStatus.version) >= VERSION && priorStatus.migratedAt) return 0;
     const loadedLevels = new Set(occurrences.map(row => row.level));
@@ -162,7 +163,15 @@
   }
 
   collectSources();
-  const migratedRecords = migrateLegacyProgress();
+  let migratedRecords = 0;
+  const maybeMigrateLegacyProgress = () => {
+    if (!document.body?.dataset.userId || !document.body?.dataset.familyId) return;
+    if (window.FamilyEnglishLegacyImportPending) return;
+    migratedRecords = migrateLegacyProgress();
+  };
+  if (window.FamilyEnglishSyncReady) maybeMigrateLegacyProgress();
+  else window.addEventListener('family-english-sync-ready', maybeMigrateLegacyProgress, { once: true });
+  window.addEventListener('family-english-legacy-imported', maybeMigrateLegacyProgress);
   const api = {
     version: VERSION,
     normalizeWord: normalize,
