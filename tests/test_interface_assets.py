@@ -3258,3 +3258,13 @@ class EnglishVocabularyPathStatisticsTests(unittest.TestCase):
         self.assertIn("накопительная цель 8 000", path)
         self.assertNotIn("450 слов", path)
         self.assertNotIn("300 слов", path)
+
+
+class EnglishVocabularyStatisticsTests(unittest.TestCase):
+    def test_weekly_statistics_report_unique_per_level_and_cumulative_totals(self):
+        root = Path(__file__).resolve().parents[1]
+        stats = (root / "static" / "english_stats.js").read_text(encoding="utf-8")
+        self.assertIn("registry.uniqueCount(level)", stats)
+        self.assertIn("registry.cumulativeCount('c2')", stats)
+        self.assertIn("Уникальные учебные единицы по уровням", stats)
+        self.assertIn("Всего без повторного зачёта между уровнями", stats)
