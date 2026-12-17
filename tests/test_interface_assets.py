@@ -3238,3 +3238,17 @@ class EnglishVocabularyLevelRegistrationTests(unittest.TestCase):
             self.assertIn(f"registerLevel('{level}',allVocab())", script)
         self.assertLess(index.index("english_vocabulary_registry.js"), index.index("english_a2.js"))
         self.assertLess(index.index("english_a2.js"), index.index("english_daily.js"))
+
+
+class EnglishVocabularyPathStatisticsTests(unittest.TestCase):
+    def test_learning_path_uses_live_unique_counts_not_hardcoded_bank_sizes(self):
+        root = Path(__file__).resolve().parents[1]
+        path = (root / "static" / "english_path.js").read_text(encoding="utf-8")
+        self.assertIn("uniqueCount('a1')", path)
+        self.assertIn("uniqueCount('a2')", path)
+        for level in ("b1", "b2", "c1", "c2"):
+            self.assertIn(f"uniqueCount('{level}')", path)
+        self.assertIn("накопительная цель 1 200", path)
+        self.assertIn("накопительная цель 8 000", path)
+        self.assertNotIn("450 слов", path)
+        self.assertNotIn("300 слов", path)
