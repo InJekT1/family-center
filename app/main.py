@@ -1828,6 +1828,12 @@ def home(
         models.CarLog.car_id == car.id,
     ).order_by(models.CarLog.created_at.desc()).limit(20).all()
 
+    car_service_logs = db.query(models.CarLog).filter(
+        models.CarLog.family_id == family.id,
+        models.CarLog.car_id == car.id,
+        models.CarLog.log_type == "service_complete",
+    ).order_by(models.CarLog.created_at.desc()).limit(12).all()
+
     eng_lvl = db.query(models.UserEnglishLevel).filter(models.UserEnglishLevel.user_id == user.id).first()
     if not eng_lvl:
         eng_lvl = models.UserEnglishLevel(user_id=user.id, unlocked_level="A0", unlocked_block=1)
@@ -1959,7 +1965,7 @@ def home(
             "upcoming_visits": upcoming_visits if user.show_health else [], "completed_visits": completed_visits if user.show_health else [],
             "upcoming_visits_today": upcoming_visits_today if user.show_health else [], "recommended_checkups": recommended_checkups if user.show_health else [],
             "storage_items": storage_items if user.show_storage else [],
-            "car": car if user.show_auto else None, "cars": cars if user.show_auto else [], "mileage_due": mileage_due if user.show_auto else False, "car_logs": car_logs if user.show_auto else [],
+            "car": car if user.show_auto else None, "cars": cars if user.show_auto else [], "mileage_due": mileage_due if user.show_auto else False, "car_logs": car_logs if user.show_auto else [], "car_service_logs": car_service_logs if user.show_auto else [],
             "today_iso": realtime.now_msk().date().isoformat(),
             "service_soon_date": (realtime.now_msk().date() + timedelta(days=14)).isoformat(),
             "service_error": request.query_params.get("service_error", ""),
@@ -4707,6 +4713,119 @@ def save_car_service_plan(
     car.next_service_mileage = due_mileage if title else None
     car.next_service_date = due_date if title else ""
     car.next_service_items = items if title else ""
+    db.commit()
+    return RedirectResponse(url=f"/?tab=auto&car_id={car.id}", status_code=303)
+
+
+@app.post("/car/service-complete")
+def complete_car_service(
+    request: Request,
+    service_title: str = Form(...),
+    service_cost: float = Form(0.0),
+    service_mileage: int = Form(0),
+    service_notes: str = Form(""),
+    next_service_title: str = Form(""),
+    next_interval_km: str = Form(""),
+    next_service_date: str = Form(""),
+    next_service_items: str = Form(""),
+    operation_key: str = Form(""),
+    car_id: int = Form(0),
+    db: Session = Depends(database.get_db),
+):
+    user = get_current_user(request, db)
+    if not user or not user.show_auto:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
+    _lock_family_budget(db, user.family_id)
+    car = _get_family_car(db, user.family_id, car_id)
+    if not car:
+        return RedirectResponse(url="/?tab=auto&service_error=invalid_vehicle", status_code=303)
+
+    title = " ".join((service_title or "").split())
+    notes = " ".join((service_notes or "").split())
+    next_title = " ".join((next_service_title or "").split())
+    next_items = " ".join((next_service_items or "").split())
+    interval_text = (next_interval_km or "").strip()
+    due_date = (next_service_date or "").strip()
+    try:
+        interval_km = int(interval_text) if interval_text else None
+        parsed_date = date.fromisoformat(due_date) if due_date else None
+    except (TypeError, ValueError):
+        return RedirectResponse(
+            url=f"/?tab=auto&car_id={car.id}&service_error=invalid_completion", status_code=303
+        )
+
+    valid = (
+        0 < len(title) <= 80
+        and len(notes) <= 500
+        and len(next_title) <= 80
+        and len(next_items) <= 500
+        and math.isfinite(service_cost)
+        and 0 <= service_cost <= 10_000_000
+        and 0 <= service_mileage <= 10_000_000
+        and service_mileage >= car.current_mileage
+        and (interval_km is None or 1 <= interval_km <= 500_000)
+        and (not due_date or (parsed_date is not None and parsed_date.isoformat() == due_date))
+        and (interval_km is None or service_mileage + interval_km <= 10_000_000)
+    )
+    if not valid:
+        return RedirectResponse(
+            url=f"/?tab=auto&car_id={car.id}&service_error=invalid_completion", status_code=303
+        )
+    if service_cost > (car.maintenance_fund or 0.0) + 0.005:
+        return RedirectResponse(
+            url=f"/?tab=auto&car_id={car.id}&fund_error=insufficient_auto_fund", status_code=303
+        )
+
+    if not _claim_budget_operation(
+        db, user.family_id, user.id,
+        f"{operation_key}-service-complete-{car.id}" if operation_key else "",
+        "car_service_completion",
+    ):
+        return RedirectResponse(url=f"/?tab=auto&car_id={car.id}", status_code=303)
+
+    if service_cost > 0:
+        changed = db.query(models.CarProfile).filter(
+            models.CarProfile.id == car.id,
+            models.CarProfile.family_id == user.family_id,
+            models.CarProfile.maintenance_fund >= service_cost - 0.005,
+        ).update({
+            models.CarProfile.maintenance_fund:
+                models.CarProfile.maintenance_fund - service_cost,
+        }, synchronize_session=False)
+        if changed != 1:
+            db.rollback()
+            return RedirectResponse(
+                url=f"/?tab=auto&car_id={car.id}&fund_error=insufficient_auto_fund", status_code=303
+            )
+
+    car.current_mileage = service_mileage
+    car.last_mileage_check = realtime.now_msk()
+    log_title = f"ТО выполнено: {title}"
+    if notes:
+        log_title = f"{log_title} — {notes}"
+    db.add(models.CarLog(
+        family_id=user.family_id,
+        car_id=car.id,
+        log_type="service_complete",
+        title=log_title[:700],
+        amount=round(service_cost, 2),
+        mileage_at=service_mileage,
+        created_at=realtime.now_msk(),
+    ))
+
+    if interval_km is not None or parsed_date is not None:
+        car.next_service_title = next_title or "Плановое ТО"
+        car.next_service_mileage = service_mileage + interval_km if interval_km is not None else None
+        car.next_service_date = due_date
+        car.next_service_items = next_items
+    else:
+        car.next_service_title = ""
+        car.next_service_mileage = None
+        car.next_service_date = ""
+        car.next_service_items = ""
+
+    # Cost is deducted from the already-funded car reserve. Do not create a second
+    # shared-budget expense: the reserve top-up was the budget transaction.
     db.commit()
     return RedirectResponse(url=f"/?tab=auto&car_id={car.id}", status_code=303)
 
