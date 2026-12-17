@@ -4691,7 +4691,7 @@ async def add_car_maintenance(request: Request, action_type: str = Form(...), ti
             if amount > available_budget + 0.005:
                 db.rollback()
                 return RedirectResponse(
-                    url="/?tab=auto&fund_error=insufficient_budget", status_code=303
+                    url=f"/?tab=auto&car_id={car.id}&fund_error=insufficient_budget", status_code=303
                 )
             changed = db.query(models.CarProfile).filter(
                 models.CarProfile.id == car.id,
