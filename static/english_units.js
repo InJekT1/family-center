@@ -10,7 +10,28 @@
   let reviewItems=[],reviewSession=false,reviewQueue=[];
   function readWordReview(){try{const value=JSON.parse(localStorage.getItem(REVIEW_KEY)||'[]');return Array.isArray(value)?value.filter(x=>x&&x.id&&x.word):[];}catch(e){return [];}}
   reviewItems=readWordReview();
-  function saveWordReview(){try{localStorage.setItem(REVIEW_KEY,JSON.stringify(reviewItems.slice(-500)));}catch(e){}renderReviewControls();window.dispatchEvent(new CustomEvent('family-english-progress'));}
+  const wordId=word=>word&&word.canonicalId||(Vocabulary&&Vocabulary.identity(word&&word.word,word&&word.translation))||'';
+  function migrateReviewItems(){
+    if(!Vocabulary||!API)return;
+    const merged=new Map();
+    reviewItems.forEach(item=>{
+      const source=words().find(w=>w.word===item.word&&(!item.translation||w.translation===item.translation))||words().find(w=>w.word===item.word);
+      if(!source)return;
+      const id=wordId(source);if(!id)return;
+      const previous=merged.get(id);
+      if(!previous||String(item.updatedAt||'')>String(previous.updatedAt||'')){
+        merged.set(id,{...item,id,canonicalId:id,sourceLevel:'a1'});
+      }else{
+        previous.attempts=(previous.attempts||0)+(item.attempts||0);
+        previous.streak=Math.max(previous.streak||0,item.streak||0);
+        previous.dueAt=Math.min(previous.dueAt||Infinity,item.dueAt||Infinity);
+      }
+    });
+    reviewItems=Array.from(merged.values());
+    try{localStorage.setItem(REVIEW_KEY,JSON.stringify(reviewItems));}catch(e){}
+  }
+  if(Vocabulary&&API){Vocabulary.registerLevel('a1',API.words);migrateReviewItems();}
+  function saveWordReview(){try{localStorage.setItem(REVIEW_KEY,JSON.stringify(reviewItems));}catch(e){}renderReviewControls();window.dispatchEvent(new CustomEvent('family-english-progress'));}
   function renderReviewControls(){
     const button=$('english-units-review-start'),status=$('english-units-review-status');
     const due=reviewItems.filter(item=>(item.dueAt||0)<=Date.now()).length;
@@ -19,8 +40,8 @@
   }
   function updateWordReview(word,known){
     if(!word)return;
-    const id=word.category+'::'+word.word,index=reviewItems.findIndex(item=>item.id===id);
-    const item=index>=0?reviewItems[index]:{id,word:word.word,hint:word.hint,translation:word.translation,category:word.category,interval:0,streak:0,attempts:0};
+    const id=wordId(word),index=reviewItems.findIndex(item=>(item.canonicalId||item.id)===id);
+    const item=index>=0?reviewItems[index]:{id,canonicalId:id,sourceLevel:'a1',word:word.word,hint:word.hint,translation:word.translation,category:word.category,interval:0,streak:0,attempts:0};
     item.word=word.word;item.hint=word.hint;item.translation=word.translation;item.category=word.category;item.attempts=(item.attempts||0)+1;
     if(known){
       const step=Math.min(reviewIntervals.length-1,item.interval||0);
@@ -36,7 +57,7 @@
   function startWordReview(){
     const due=reviewItems.filter(item=>(item.dueAt||0)<=Date.now()).sort((a,b)=>(a.dueAt||0)-(b.dueAt||0)).slice(0,20);
     if(!due.length)return;
-    reviewSession=true;reviewQueue=due.map(item=>({...item,index:words().findIndex(w=>w.category===item.category&&w.word===item.word)})).filter(item=>item.index>=0);
+    reviewSession=true;reviewQueue=due.map(item=>({...item,index:words().findIndex(w=>wordId(w)===(item.canonicalId||item.id))})).filter(item=>item.index>=0);
     if(!reviewQueue.length){reviewSession=false;return;}
     active=0;cardIndex=0;chunkStart=0;phase='cards';revealed=false;
     $('english-units-stage').style.display='block';$('english-units-title').textContent='Повторение слов A1';
