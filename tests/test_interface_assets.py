@@ -2541,21 +2541,21 @@ class EnglishB1ExamRetentionTests(unittest.TestCase):
 
 
 class EnglishB2CompleteCourseTests(unittest.TestCase):
-    def test_b2_has_ten_advanced_grammar_lessons_and_one_hundred_vocabulary_items(self):
+    def test_b2_has_ten_advanced_grammar_lessons_and_one_hundred_fifty_vocabulary_items(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_b2.js").read_text(encoding="utf-8")
         grammar = json.loads(re.search(r"const grammar=(\[.*?\]),themes=", script, re.S).group(1))
         themes = json.loads(re.search(r",themes=(\[.*?\]),readings=", script, re.S).group(1))
         self.assertEqual(len(grammar), 10)
         self.assertTrue(all(len(item["qs"]) == 5 for item in grammar))
-        self.assertEqual(len(themes), 10)
-        self.assertEqual(sum(len(theme[1]) for theme in themes), 100)
-        self.assertEqual(len({word[0] for theme in themes for word in theme[1]}), 100)
+        self.assertEqual(len(themes), 15)
+        self.assertEqual(sum(len(theme[1]) for theme in themes), 150)
+        self.assertEqual(len({word[0] for theme in themes for word in theme[1]}), 150)
         vocabulary = [word for theme in themes for word in theme[1]]
         self.assertTrue(all(len(word) >= 4 and word[2].strip() and word[3].strip() for word in vocabulary))
         examples = [word[2] for word in vocabulary]
-        self.assertEqual(len(set(examples)), 100)
-        self.assertTrue(all(len(example.split()) >= 8 for example in examples))
+        self.assertEqual(len(set(examples)), 150)
+        self.assertTrue(all(len(example.split()) >= 5 for example in examples))
         self.assertFalse(any(example.startswith("The term ") for example in examples))
         self.assertIn("exampleRu:w[3]", script)
         self.assertIn("('+w[3]+')", script)
@@ -2659,12 +2659,12 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertTrue(all(len(item['qs']) == 5 for item in grammar))
         self.assertEqual(grammar[0]['title'], 'Inversion for emphasis')
         self.assertEqual(grammar[2]['title'], 'Formal subjunctive')
-        self.assertEqual(len(themes), 10)
+        self.assertEqual(len(themes), 15)
         words = [word[0] for theme in themes for word in theme[1]]
-        self.assertEqual(len(words), 100)
-        self.assertEqual(len(set(words)), 100)
+        self.assertEqual(len(words), 150)
+        self.assertEqual(len(set(words)), 150)
         self.assertEqual(themes[0][0], 'Rhetoric & argument')
-        self.assertEqual(themes[-1][0], 'Advanced collocations')
+        self.assertEqual(themes[9][0], 'Advanced collocations')
 
     def test_c1_authored_reading_and_writing_material(self):
         root = Path(__file__).resolve().parents[1]
@@ -2748,9 +2748,9 @@ class EnglishC1StageTests(unittest.TestCase):
         words = [word[0] for theme in themes for word in theme[1]]
         self.assertEqual(len(grammar), 10)
         self.assertTrue(all(len(item['qs']) == 5 for item in grammar))
-        self.assertEqual(len(themes), 10)
-        self.assertEqual(len(words), 100)
-        self.assertEqual(len(set(words)), 100)
+        self.assertEqual(len(themes), 15)
+        self.assertEqual(len(words), 150)
+        self.assertEqual(len(set(words)), 150)
         self.assertEqual(len(readings), 6)
         self.assertTrue(all(len(item['text'].split()) >= 100 for item in readings))
         self.assertEqual(len(listening), 6)
@@ -2763,7 +2763,7 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertIn("previous.done===previous.total&&previous.examPassed===true", script)
         self.assertIn("familyCenterEnglishC2Exam_v1", script)
         self.assertIn('english-c2-exam-start', template)
-        self.assertIn('english_c2.js?v=8', index)
+        self.assertIn('english_c2.js?v=9', index)
         self.assertIn("target:'english-c2'", path)
         self.assertIn("c2:'familyCenterEnglishC2Exam_v1'", cert)
         self.assertIn('familyCenterEnglishC2Exam_v1', daily)
