@@ -2896,3 +2896,21 @@ class EnglishLearningPathExamStagesTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         self.assertIn("english_path.js?v=11", index)
+
+
+class EnglishA1GrammarPrerequisiteConsistencyTests(unittest.TestCase):
+    def test_dialogues_and_listening_require_all_eighteen_a1_grammar_lessons(self):
+        root = Path(__file__).resolve().parents[1]
+        dialogues = (root / "static" / "english_dialogues.js").read_text(encoding="utf-8")
+        listening = (root / "static" / "english_listening.js").read_text(encoding="utf-8")
+        grammar = (root / "static" / "english_grammar.js").read_text(encoding="utf-8")
+        self.assertIn("Array.from({length:18}", dialogues)
+        self.assertIn("allLessons('familyCenterEnglishGrammarA1_v1',18)", listening)
+        self.assertNotIn("familyCenterEnglishGrammarA1_v1',12", listening)
+        self.assertIn("title:'18. Будущее: be going to и will'", grammar)
+
+    def test_dialogue_and_listening_asset_versions_are_bumped(self):
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("english_dialogues.js?v=5", index)
+        self.assertIn("english_listening.js?v=12", index)
