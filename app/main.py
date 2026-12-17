@@ -1960,6 +1960,8 @@ def home(
             "upcoming_visits_today": upcoming_visits_today if user.show_health else [], "recommended_checkups": recommended_checkups if user.show_health else [],
             "storage_items": storage_items if user.show_storage else [],
             "car": car if user.show_auto else None, "cars": cars if user.show_auto else [], "mileage_due": mileage_due if user.show_auto else False, "car_logs": car_logs if user.show_auto else [],
+            "today_iso": realtime.now_msk().date().isoformat(),
+            "service_error": request.query_params.get("service_error", ""),
             "eng_lvl": eng_lvl if user.show_english else None, "all_words": all_words if user.show_english else [], "user_prog": user_prog if user.show_english else {},
             "available_stories": available_stories if user.show_english else [], "level_order": english_data.LEVEL_ORDER,
             "chat_rooms": visible_rooms if user.show_chat else [], "active_room": active_room if user.show_chat else None, "active_room_grouped": active_room_grouped if user.show_chat else [],
@@ -4655,6 +4657,49 @@ def transfer_fuel_remainder(request: Request, car_id: int = Form(0), db: Session
             else:
                 db.rollback()
     return RedirectResponse(url=f"/?tab=auto&car_id={car.id}" if car else "/?tab=auto", status_code=303)
+
+@app.post("/car/service-plan")
+def save_car_service_plan(
+    request: Request,
+    next_service_title: str = Form(""),
+    next_service_mileage: str = Form(""),
+    next_service_date: str = Form(""),
+    car_id: int = Form(0),
+    db: Session = Depends(database.get_db),
+):
+    user = get_current_user(request, db)
+    if not user or not user.show_auto:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
+    car = _get_family_car(db, user.family_id, car_id)
+    if not car:
+        return RedirectResponse(url="/?tab=auto&service_error=invalid_vehicle", status_code=303)
+
+    title = " ".join((next_service_title or "").split())
+    mileage_text = (next_service_mileage or "").strip()
+    due_date = (next_service_date or "").strip()
+    try:
+        due_mileage = int(mileage_text) if mileage_text else None
+        parsed_date = date.fromisoformat(due_date) if due_date else None
+    except (TypeError, ValueError):
+        return RedirectResponse(
+            url=f"/?tab=auto&car_id={car.id}&service_error=invalid_plan", status_code=303
+        )
+    valid = (
+        len(title) <= 80
+        and (due_mileage is None or 0 <= due_mileage <= 10_000_000)
+        and (not due_date or parsed_date is not None)
+        and (not title or due_mileage is not None or parsed_date is not None)
+    )
+    if not valid:
+        return RedirectResponse(
+            url=f"/?tab=auto&car_id={car.id}&service_error=invalid_plan", status_code=303
+        )
+    car.next_service_title = title
+    car.next_service_mileage = due_mileage if title else None
+    car.next_service_date = due_date if title else ""
+    db.commit()
+    return RedirectResponse(url=f"/?tab=auto&car_id={car.id}", status_code=303)
+
 
 @app.post("/car/maintenance")
 async def add_car_maintenance(request: Request, action_type: str = Form(...), title: str = Form(...), amount: float = Form(0.0), new_mileage: int = Form(0), operation_key: str = Form(""), car_id: int = Form(0), db: Session = Depends(database.get_db)):
