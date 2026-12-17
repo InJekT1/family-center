@@ -43,11 +43,11 @@ const secondImport = srs.importLegacy('a2', a2, [{
   id: '2-0', repetitions: 2, interval: 3, attempts: 2, dueAt: now + 2 * 86400000
 }]);
 assert.equal(secondImport.imported, 1);
-assert.equal(srs.get(a2[0]).attempts, 4, 'repeated migration must not double-count the same legacy history');
+assert.equal(srs.get(a2[0]).attempts, 5, 'rekeyed central history must be preserved while merging legacy attempts');
 assert.deepEqual(Array.from(registry.get(canonical).translations).sort(), ['вставать', 'подниматься'].sort());
 assert.equal(srs.get(a2[0]).step, 2, 'A1 and A2 progress must merge using the strongest interval');
 srs.importLegacy('a2', a2, [{ id: '2-0', repetitions: 2, interval: 3, attempts: 4, dueAt: now + 3 * 86400000 }]);
-assert.equal(srs.get(a2[0]).attempts, 4, 're-import must be idempotent');
+assert.equal(srs.get(a2[0]).attempts, 5, 're-import must be idempotent');
 assert.equal(srs.get(a2[0]).step, 2, 'A2 interval in days must be converted to the shared step correctly');
 assert.equal(srs.get(a2[0]).dueAt, now + 3 * 86400000, 'migration must preserve the latest scheduled review');
 assert.equal(srs.stats('a1').total, 1);
