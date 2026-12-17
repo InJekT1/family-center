@@ -2,6 +2,7 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 from sqlalchemy import create_engine, inspect, event
 from sqlalchemy.orm import sessionmaker
@@ -369,6 +370,123 @@ class DatabaseMigrationSafetyTests(unittest.TestCase):
                     event.remove(test_engine, "before_cursor_execute", reject_first_alter)
             finally:
                 test_engine.dispose()
+
+
+    def test_backup_failure_removes_partial_file_and_preserves_original_exception(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database_path = Path(temp_dir) / "family.db"
+            test_engine = create_engine(f"sqlite:///{database_path}")
+            try:
+                models.Base.metadata.create_all(bind=test_engine)
+                backup_path = database_path.parent / "backups" / "partial.sqlite3"
+                backup_path.parent.mkdir()
+                backup_path.write_bytes(b"partial")
+                source, destination = MagicMock(), MagicMock()
+                source.__enter__.return_value = source
+                destination.__enter__.return_value = destination
+                source.backup.side_effect = RuntimeError("online backup failed")
+                with patch("app.realtime.sqlite3.connect", side_effect=[source, destination]):
+                    with self.assertRaisesRegex(RuntimeError, "online backup failed"):
+                        _backup_sqlite_database(test_engine, backup_path=backup_path)
+                self.assertFalse(backup_path.exists())
+            finally:
+                test_engine.dispose()
+
+    def test_backup_integrity_failure_removes_unverified_copy(self):
+        class BadIntegrity:
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def execute(self, statement):
+                return self
+            def fetchone(self):
+                return ("corrupt",)
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database_path = Path(temp_dir) / "family.db"
+            test_engine = create_engine(f"sqlite:///{database_path}")
+            try:
+                models.Base.metadata.create_all(bind=test_engine)
+                original_connect = sqlite3.connect
+                calls = 0
+
+                def connect_with_bad_verification(*args, **kwargs):
+                    nonlocal calls
+                    calls += 1
+                    if calls == 3:
+                        return BadIntegrity()
+                    return original_connect(*args, **kwargs)
+
+                with patch("app.realtime.sqlite3.connect", side_effect=connect_with_bad_verification):
+                    with self.assertRaisesRegex(RuntimeError, "integrity check failed"):
+                        _backup_sqlite_database(test_engine)
+                backup_dir = database_path.parent / "backups"
+                self.assertEqual(list(backup_dir.glob("*.sqlite3")), [])
+            finally:
+                test_engine.dispose()
+
+    def test_daily_backup_returns_none_if_backup_creation_declines(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database_path = Path(temp_dir) / "family.db"
+            test_engine = create_engine(f"sqlite:///{database_path}")
+            try:
+                models.Base.metadata.create_all(bind=test_engine)
+                with patch("app.realtime._backup_sqlite_database", return_value=None):
+                    self.assertIsNone(create_daily_database_backup(test_engine))
+            finally:
+                test_engine.dispose()
+
+    def test_retention_pruning_failure_keeps_verified_backup(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database_path = Path(temp_dir) / "family.db"
+            test_engine = create_engine(f"sqlite:///{database_path}")
+            try:
+                models.Base.metadata.create_all(bind=test_engine)
+                backup_dir = database_path.parent / "backups"
+                backup_dir.mkdir()
+                old_backup = backup_dir / "family-old.sqlite3"
+                old_backup.write_bytes(b"old")
+                original_unlink = Path.unlink
+
+                def refuse_old_backup(path, *args, **kwargs):
+                    if path == old_backup:
+                        raise OSError("old backup is locked")
+                    return original_unlink(path, *args, **kwargs)
+
+                with patch("app.realtime.Path.unlink", new=refuse_old_backup):
+                    verified = create_daily_database_backup(test_engine, retention=1)
+
+                self.assertTrue(verified.is_file())
+                self.assertTrue(old_backup.is_file())
+                with sqlite3.connect(str(verified)) as backup:
+                    self.assertEqual(backup.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+            finally:
+                test_engine.dispose()
+
+    def test_restore_rejects_missing_backup_and_bad_integrity_result(self):
+        class BadIntegrity:
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def execute(self, statement):
+                return self
+            def fetchone(self):
+                return ("corrupt",)
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            missing = Path(temp_dir) / "missing.sqlite3"
+            destination = Path(temp_dir) / "restored" / "missing.sqlite3"
+            with self.assertRaises(FileNotFoundError):
+                restore_database_backup(missing, destination)
+
+            source = Path(temp_dir) / "bad-integrity.sqlite3"
+            source.write_bytes(b"placeholder")
+            with patch("app.realtime.sqlite3.connect", return_value=BadIntegrity()):
+                with self.assertRaisesRegex(RuntimeError, "Source backup integrity check failed"):
+                    restore_database_backup(source, destination)
+            self.assertFalse(destination.exists())
 
 if __name__ == "__main__":
     unittest.main()
