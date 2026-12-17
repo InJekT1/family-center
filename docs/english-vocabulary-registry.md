@@ -19,7 +19,7 @@ The registry reads the existing A1 source from `FamilyEnglishVocabulary.words`, 
 
 ## Progress migration
 
-Legacy keys are read-only migration sources:
+Original unscoped legacy keys are read-only migration sources. During the transition, their account-scoped counterparts remain synchronized so existing level modules continue to work until the unified review flow replaces them:
 
 - A1 course progress: `familyCenterEnglishVocab_v1`
 - A1 word review: `familyCenterEnglishWordReview_v1`
