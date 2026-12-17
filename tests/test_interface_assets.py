@@ -3298,5 +3298,9 @@ class EnglishA1VocabularyExpansionTests(unittest.TestCase):
         self.assertEqual(len(items), 40)
         self.assertEqual(len({item[0].casefold() for item in items}), 40)
         self.assertTrue(all(len(item) == 4 and all(str(value).strip() for value in item) for item in items))
-        self.assertIn("...(window.FamilyEnglishA1Expansion||[])", read("english_course.js"))
+        base = (root / "static" / "english_course.js").read_text(encoding="utf-8")
+        base_section = base.split("const words = [", 1)[1].split("\\n  ];", 1)[0]
+        base_words = {match.group(1).casefold() for match in re.finditer(r'\\["([^"]+)",', base_section)}
+        self.assertFalse(base_words.intersection(item[0].casefold() for item in items))
+        self.assertIn("...(window.FamilyEnglishA1Expansion||[])", base)
         self.assertIn("english_a1_expansion.js", (root / "templates" / "index.html").read_text(encoding="utf-8"))
