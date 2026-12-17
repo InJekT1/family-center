@@ -3195,7 +3195,7 @@ class EnglishAdvancedWritingSampleLengthTests(unittest.TestCase):
 
 
 class EnglishCumulativeVocabularyRegistryTests(unittest.TestCase):
-    def test_registry_defines_cumulative_targets_and_sense_aware_canonical_ids(self):
+    def test_registry_defines_cumulative_targets_and_headword_stable_ids(self):
         root = Path(__file__).resolve().parents[1]
         registry = (root / "static" / "english_vocabulary_registry.js").read_text(encoding="utf-8")
         self.assertIn("a1:700,a2:1200,b1:2000,b2:4000,c1:6000,c2:8000", registry)
