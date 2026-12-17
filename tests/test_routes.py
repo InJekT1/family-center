@@ -1770,6 +1770,134 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn("2027-03-15", page.text)
         self.assertIn("Масло 5 л, масляный фильтр", page.text)
 
+    def test_service_completion_records_history_debits_only_selected_car_fund_and_sets_next_interval(self):
+        with self.TestSessionLocal() as db:
+            car = models.CarProfile(
+                family_id=self.family_a_id, car_name="Service history car",
+                current_mileage=50000, maintenance_fund=25000,
+                next_service_title="Большое ТО", next_service_mileage=50000,
+                next_service_items="Масло и фильтры",
+            )
+            other = models.CarProfile(
+                family_id=self.family_a_id, car_name="Other car",
+                current_mileage=12000, maintenance_fund=9000,
+            )
+            db.add_all([car, other])
+            db.commit()
+            car_id, other_id = car.id, other.id
+            budget_expenses_before = db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id, type="expense", is_personal=False
+            ).count()
+
+        response = self.client.post(
+            "/car/service-complete",
+            data={
+                "car_id": str(car_id), "service_title": "Замена масла и фильтров",
+                "service_cost": "8500", "service_mileage": "50120",
+                "service_notes": "Проверили подвеску",
+                "next_service_title": "Следующая замена масла",
+                "next_interval_km": "10000", "next_service_items": "Масло 5 л",
+                "operation_key": "service-test-once",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            car = db.query(models.CarProfile).filter_by(id=car_id).one()
+            other = db.query(models.CarProfile).filter_by(id=other_id).one()
+            record = db.query(models.CarLog).filter_by(
+                car_id=car_id, log_type="service_complete"
+            ).one()
+            self.assertEqual(car.current_mileage, 50120)
+            self.assertEqual(car.maintenance_fund, 16500)
+            self.assertEqual(car.next_service_title, "Следующая замена масла")
+            self.assertEqual(car.next_service_mileage, 60120)
+            self.assertEqual(car.next_service_items, "Масло 5 л")
+            self.assertEqual(record.amount, 8500)
+            self.assertEqual(record.mileage_at, 50120)
+            self.assertIn("Проверили подвеску", record.title)
+            self.assertEqual(other.maintenance_fund, 9000)
+            self.assertEqual(
+                db.query(models.Transaction).filter_by(
+                    family_id=self.family_a_id, type="expense", is_personal=False
+                ).count(),
+                budget_expenses_before,
+            )
+
+        page = self.client.get(f"/?tab=auto&car_id={car_id}")
+        self.assertIn("История ТО (1)", page.text)
+        self.assertIn("Следующая замена масла", page.text)
+        self.assertIn("60120", page.text)
+
+    def test_service_completion_is_idempotent_and_clears_old_plan_when_no_next_interval(self):
+        with self.TestSessionLocal() as db:
+            car = models.CarProfile(
+                family_id=self.family_a_id, current_mileage=20000,
+                maintenance_fund=5000, next_service_title="Old plan",
+                next_service_mileage=21000, next_service_items="Old parts",
+            )
+            db.add(car)
+            db.commit()
+            car_id = car.id
+
+        payload = {
+            "car_id": str(car_id), "service_title": "Диагностика",
+            "service_cost": "1500", "service_mileage": "20000",
+            "operation_key": "service-completion-idempotent",
+        }
+        first = self.client.post("/car/service-complete", data=payload, follow_redirects=False)
+        duplicate = self.client.post("/car/service-complete", data=payload, follow_redirects=False)
+        self.assertEqual(first.status_code, 303)
+        self.assertEqual(duplicate.status_code, 303)
+        with self.TestSessionLocal() as db:
+            car = db.query(models.CarProfile).filter_by(id=car_id).one()
+            self.assertEqual(car.maintenance_fund, 3500)
+            self.assertEqual(car.next_service_title, "")
+            self.assertIsNone(car.next_service_mileage)
+            self.assertEqual(db.query(models.CarLog).filter_by(
+                car_id=car_id, log_type="service_complete"
+            ).count(), 1)
+
+    def test_service_completion_rejects_foreign_vehicle_bad_mileage_and_insufficient_fund(self):
+        with self.TestSessionLocal() as db:
+            foreign = models.CarProfile(
+                family_id=self.family_b_id, current_mileage=1000, maintenance_fund=10000
+            )
+            local = models.CarProfile(
+                family_id=self.family_a_id, current_mileage=10000, maintenance_fund=1000
+            )
+            db.add_all([foreign, local])
+            db.commit()
+            foreign_id, local_id = foreign.id, local.id
+
+        foreign_response = self.client.post(
+            "/car/service-complete",
+            data={"car_id": str(foreign_id), "service_title": "ТО", "service_mileage": "1000"},
+            follow_redirects=False,
+        )
+        lower_response = self.client.post(
+            "/car/service-complete",
+            data={"car_id": str(local_id), "service_title": "ТО",
+                  "service_mileage": "9999", "service_cost": "0"},
+            follow_redirects=False,
+        )
+        insufficient = self.client.post(
+            "/car/service-complete",
+            data={"car_id": str(local_id), "service_title": "ТО",
+                  "service_mileage": "10000", "service_cost": "1001"},
+            follow_redirects=False,
+        )
+        self.assertIn("invalid_vehicle", foreign_response.headers.get("location", ""))
+        self.assertIn("invalid_completion", lower_response.headers.get("location", ""))
+        self.assertIn("insufficient_auto_fund", insufficient.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            local = db.query(models.CarProfile).filter_by(id=local_id).one()
+            self.assertEqual(local.current_mileage, 10000)
+            self.assertEqual(local.maintenance_fund, 1000)
+            self.assertEqual(db.query(models.CarLog).filter_by(
+                car_id=local_id, log_type="service_complete"
+            ).count(), 0)
+
     def test_weekly_mileage_update_records_odometer_history_and_refreshes_due_date(self):
         with self.TestSessionLocal() as db:
             car = models.CarProfile(
