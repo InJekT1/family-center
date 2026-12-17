@@ -2954,6 +2954,16 @@ class EnglishBeginnerExamBlueprintTests(unittest.TestCase):
         self.assertIn("english_exams.js?v=9", (root / "templates" / "index.html").read_text(encoding="utf-8"))
 
 
+class EnglishA1ListeningPrerequisiteCopyTests(unittest.TestCase):
+    def test_locked_message_matches_the_eighteen_lesson_gate(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_listening.js").read_text(encoding="utf-8")
+        self.assertIn("allLessons('familyCenterEnglishGrammarA1_v1',18)", script)
+        self.assertIn("18 уроков грамматики", script)
+        self.assertNotIn("12 уроков грамматики", script)
+        self.assertIn("english_listening.js?v=13", (root / "templates" / "index.html").read_text(encoding="utf-8"))
+
+
 class EnglishA1GrammarPrerequisiteConsistencyTests(unittest.TestCase):
     def test_dialogues_and_listening_require_all_eighteen_a1_grammar_lessons(self):
         root = Path(__file__).resolve().parents[1]
