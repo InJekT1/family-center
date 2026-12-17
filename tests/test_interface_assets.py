@@ -3082,7 +3082,7 @@ class EnglishAdvancedQuestionQualityTests(unittest.TestCase):
 class EnglishAdvancedWritingSampleLengthTests(unittest.TestCase):
     def test_b1_to_c2_model_writing_samples_match_declared_word_limits(self):
         root = Path(__file__).resolve().parents[1]
-        pattern = re.compile(r",writing=(\\[.*?\\]);", re.S)
+        pattern = re.compile(r",writing=(\[.*?\]);", re.S)
         for level in ("b1", "b2", "c1", "c2"):
             script = (root / "static" / f"english_{level}.js").read_text(encoding="utf-8")
             match = pattern.search(script)
