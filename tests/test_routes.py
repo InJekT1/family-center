@@ -1462,6 +1462,60 @@ class RouteAuthorizationTests(unittest.TestCase):
 
 
 
+    def test_car_settings_save_vehicle_illustration_type_and_color(self):
+        with self.TestSessionLocal() as db:
+            car = models.CarProfile(
+                family_id=self.family_a_id, car_name="Семейный автомобиль",
+                current_mileage=42000, last_oil_mileage=40000,
+            )
+            db.add(car)
+            db.commit()
+            car_id = car.id
+
+        response = self.client.post("/car/settings", data={
+            "car_id": str(car_id), "car_name": "Семейный кроссовер",
+            "car_type": "suv", "car_color": "#2563eb",
+            "current_mileage": "42000", "last_oil_mileage": "40000",
+            "oil_interval": "7500", "work_days": "15",
+            "work_dist_roundtrip": "75", "weekend_days": "15",
+            "weekend_dist_per_day": "20", "avg_consumption": "10",
+            "planned_fuel_price": "70", "buffer_percent": "10",
+        }, follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            saved = db.query(models.CarProfile).filter_by(
+                id=car_id, family_id=self.family_a_id
+            ).one()
+            self.assertEqual(saved.car_name, "Семейный кроссовер")
+            self.assertEqual(saved.car_type, "suv")
+            self.assertEqual(saved.car_color, "#2563eb")
+
+    def test_car_settings_reject_unknown_vehicle_illustration_values(self):
+        with self.TestSessionLocal() as db:
+            car = models.CarProfile(
+                family_id=self.family_a_id, car_name="Не менять",
+                current_mileage=42000, last_oil_mileage=40000,
+            )
+            db.add(car)
+            db.commit()
+            car_id = car.id
+
+        response = self.client.post("/car/settings", data={
+            "car_id": str(car_id), "car_name": "Подмена",
+            "car_type": "script", "car_color": "url(javascript:alert(1))",
+            "current_mileage": "42000", "last_oil_mileage": "40000",
+            "oil_interval": "7500", "work_days": "15",
+            "work_dist_roundtrip": "75", "weekend_days": "15",
+            "weekend_dist_per_day": "20", "avg_consumption": "10",
+            "planned_fuel_price": "70", "buffer_percent": "10",
+        }, follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            saved = db.query(models.CarProfile).filter_by(id=car_id).one()
+            self.assertEqual(saved.car_name, "Не менять")
+            self.assertEqual(saved.car_type, "sedan")
+            self.assertEqual(saved.car_color, "#64748b")
+
     def test_car_settings_reject_non_finite_fuel_price(self):
         with self.TestSessionLocal() as db:
             db.add(models.CarProfile(
