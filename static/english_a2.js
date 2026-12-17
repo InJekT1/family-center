@@ -177,7 +177,7 @@ reading:{title:'Понимание прочитанного',intro:'Прочит
 {id:'r6',q:'Where does Mia review new words?',answers:['On the bus','She reviews words on the bus'],hint:'В каком транспорте она повторяет слова?',why:'She reviews new words on the bus.'}
 ]},
 
-readingExtra:{title:'Дополнительное чтение · 3 текста',intro:'Это дополнительная практика, она не входит в обязательные 33 блока. Прочитай тексты и ответь на вопросы на английском.',text:extendedReadingTexts.map(x=>x.title+'\n'+x.text).join('\n\n'),items:[
+readingExtra:{title:'Дополнительное чтение · 3 текста',intro:'Это дополнительная практика, она не входит в обязательные 37 блоков. Прочитай тексты и ответь на вопросы на английском.',text:extendedReadingTexts.map(x=>x.title+'\n'+x.text).join('\n\n'),items:[
 {id:'rx1',q:'Why was Oliver worried at the station?',answers:['Because his train was delayed and he had a job interview','His train was delayed and he had a job interview','Because he had a job interview in Bristol and his train was delayed'],hint:'Назови две причины из первого абзаца.',why:'His train was delayed, and he was travelling to a job interview in an unfamiliar city.'},
 {id:'rx2',q:'Who explained that another train was available?',answers:['A woman standing nearby','A woman','A woman at the station'],hint:'Кто заметил его проблему?',why:'A woman standing nearby explained the alternative train.'},
 {id:'rx3',q:'What did Oliver check before changing platforms?',answers:['The ticket rules','He checked the ticket rules','The rules for his ticket'],hint:'Он уточнил это у сотрудника.',why:'He checked the ticket rules with a member of staff.'},
