@@ -3118,7 +3118,7 @@ class EnglishAdvancedDailyVocabularyReviewTests(unittest.TestCase):
     def test_c1_word_review_displays_the_russian_example_once(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_c1.js").read_text(encoding="utf-8")
-        self.assertEqual(script.count("+(w.exampleRu?'\\\\n'+w.exampleRu:'')"), 1)
+        self.assertEqual(script.count("+(w.exampleRu?'\\n'+w.exampleRu:'')"), 1)
         self.assertIn("english_c1.js?v=18", (root / "templates" / "index.html").read_text(encoding="utf-8"))
 
 
