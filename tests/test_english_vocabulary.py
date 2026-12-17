@@ -232,7 +232,7 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
     def test_c2_vocabulary_examples_are_full_contextual_bilingual_sentences(self):
         source = (ROOT / "static" / "english_c2.js").read_text(encoding="utf-8")
         items = re.findall(r'\["([^"]+)","([^"]+)","([^"]+)","([^"]+)"\]', source)
-        self.assertEqual(len(items), 100)
+        self.assertEqual(len(items), 102)
         self.assertEqual(len({item[2] for item in items}), len(items))
         for word, translation, example, example_ru in items:
             self.assertGreaterEqual(len(example.split()), 6, word)
