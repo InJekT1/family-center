@@ -1962,6 +1962,7 @@ def home(
             "car": car if user.show_auto else None, "cars": cars if user.show_auto else [], "mileage_due": mileage_due if user.show_auto else False, "car_logs": car_logs if user.show_auto else [],
             "today_iso": realtime.now_msk().date().isoformat(),
             "service_soon_date": (realtime.now_msk().date() + timedelta(days=14)).isoformat(),
+            "mileage_checked_at": car.last_mileage_check,
             "service_error": request.query_params.get("service_error", ""),
             "eng_lvl": eng_lvl if user.show_english else None, "all_words": all_words if user.show_english else [], "user_prog": user_prog if user.show_english else {},
             "available_stories": available_stories if user.show_english else [], "level_order": english_data.LEVEL_ORDER,
@@ -4547,6 +4548,10 @@ def update_car_mileage(request: Request, new_mileage: int = Form(...), car_id: i
             return RedirectResponse(
                 url=f"/?tab=auto&car_id={car.id}&mileage_error=lower_than_current", status_code=303
             )
+        if new_mileage > 10_000_000:
+            return RedirectResponse(
+                url=f"/?tab=auto&car_id={car.id}&mileage_error=invalid_value", status_code=303
+            )
         car.current_mileage = new_mileage
         car.last_mileage_check = realtime.now_msk()
         db.add(models.CarLog(
@@ -4665,6 +4670,7 @@ def save_car_service_plan(
     next_service_title: str = Form(""),
     next_service_mileage: str = Form(""),
     next_service_date: str = Form(""),
+    next_service_items: str = Form(""),
     car_id: int = Form(0),
     db: Session = Depends(database.get_db),
 ):
@@ -4678,6 +4684,7 @@ def save_car_service_plan(
     title = " ".join((next_service_title or "").split())
     mileage_text = (next_service_mileage or "").strip()
     due_date = (next_service_date or "").strip()
+    items = " ".join((next_service_items or "").split())
     try:
         due_mileage = int(mileage_text) if mileage_text else None
         parsed_date = date.fromisoformat(due_date) if due_date else None
@@ -4688,6 +4695,7 @@ def save_car_service_plan(
     has_due_condition = due_mileage is not None or parsed_date is not None
     valid = (
         len(title) <= 80
+        and len(items) <= 500
         and (due_mileage is None or 0 <= due_mileage <= 10_000_000)
         and (not due_date or (parsed_date is not None and parsed_date.isoformat() == due_date))
         and ((not title and not has_due_condition) or (bool(title) and has_due_condition))
@@ -4699,6 +4707,7 @@ def save_car_service_plan(
     car.next_service_title = title
     car.next_service_mileage = due_mileage if title else None
     car.next_service_date = due_date if title else ""
+    car.next_service_items = items if title else ""
     db.commit()
     return RedirectResponse(url=f"/?tab=auto&car_id={car.id}", status_code=303)
 
