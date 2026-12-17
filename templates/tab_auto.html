@@ -1,4 +1,26 @@
 <div id="auto" class="section {% if active_tab == 'auto' %}active{% endif %}">
+    {% if car_error == 'invalid_vehicle' %}
+    <div class="card" role="alert" style="border: 1px solid var(--danger); color: var(--danger);">Проверьте название автомобиля и пробег.</div>
+    {% endif %}
+    <div class="card" style="padding:12px; margin-bottom:12px;">
+        <div style="font-size:12px; color:var(--muted); margin-bottom:6px;">Автомобиль семьи</div>
+        <form method="get" action="/" class="row" style="margin:0; gap:8px;">
+            <input type="hidden" name="tab" value="auto">
+            <select name="car_id" aria-label="Выбрать автомобиль" onchange="this.form.submit()" style="margin:0; flex:1;">
+                {% for item in cars %}
+                <option value="{{ item.id }}" {% if item.id == car.id %}selected{% endif %}>{{ item.car_name }}</option>
+                {% endfor %}
+            </select>
+        </form>
+        <details style="margin-top:8px;">
+            <summary style="cursor:pointer; color:var(--primary); font-size:13px; font-weight:600;">＋ Добавить автомобиль</summary>
+            <form action="/car/add" method="post" style="margin-top:10px;">
+                <input type="text" name="car_name" maxlength="60" placeholder="Например, Семейный автомобиль" required>
+                <input type="number" name="current_mileage" min="0" value="0" placeholder="Текущий пробег, км">
+                <button type="submit" class="small">Добавить автомобиль</button>
+            </form>
+        </details>
+    </div>
     {% if fuel_error == 'insufficient_auto_fund' %}
     <div class="card" role="alert" style="border: 1px solid var(--danger); color: var(--danger);">
         В автомобильном фонде недостаточно средств для этой заправки. Баланс, пробег и журнал не изменены.
@@ -23,6 +45,7 @@
             ⚠️ Пора внести показания пробега! (прошла неделя)
         </div>
         <form action="/car/mileage" method="post" class="row" style="margin-bottom: 0;">
+            <input type="hidden" name="car_id" value="{{ car.id }}">
             <input type="number" name="new_mileage" value="{{ car.current_mileage }}" placeholder="Текущий пробег (км)" style="margin: 0; height: 42px;" required>
             <button type="submit" class="small" style="height: 42px; background: #d97706;">Обновить</button>
         </form>
