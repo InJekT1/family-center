@@ -67,7 +67,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("english-writing-mode-build", template)
         self.assertIn("english-writing-mode-fix", template)
         self.assertIn("exerciseCount:", script)
-        self.assertIn("english_writing.js?v=6", (root / "templates" / "index.html").read_text(encoding="utf-8"))
+        self.assertIn("english_writing.js?v=7", (root / "templates" / "index.html").read_text(encoding="utf-8"))
         path_script = (root / "static" / "english_path.js").read_text(encoding="utf-8")
         self.assertIn("Письменная практика", path_script)
         self.assertIn("a0.modes?.[mode]?.attempts", path_script)
@@ -107,7 +107,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("english-micro-check-4", template)
         self.assertIn("english-micro-complete", template)
         self.assertIn("english-micro-answer", template)
-        self.assertIn("english_writing.js?v=6", (root / "templates" / "index.html").read_text(encoding="utf-8"))
+        self.assertIn("english_writing.js?v=7", (root / "templates" / "index.html").read_text(encoding="utf-8"))
         path_script = (root / "static" / "english_path.js").read_text(encoding="utf-8")
         self.assertIn("familyCenterEnglishMicrotexts_v1", path_script)
 
@@ -241,7 +241,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("english-connectors-feedback", template)
         self.assertIn("english-connectors-level-a1", template)
         self.assertIn("english-connectors", path_script)
-        self.assertIn("english_writing.js?v=6", (root / "templates" / "index.html").read_text(encoding="utf-8"))
+        self.assertIn("english_writing.js?v=7", (root / "templates" / "index.html").read_text(encoding="utf-8"))
 
     def test_english_connector_bank_has_unique_ids_and_expected_connectors(self):
         root = Path(__file__).resolve().parents[1]
@@ -453,6 +453,8 @@ class InterfaceAssetTests(unittest.TestCase):
         word_rows = [line.strip() for line in words_section.splitlines() if line.strip().startswith("[")]
         self.assertEqual(len(word_rows), 369)
         self.assertTrue(all(line.startswith("[") for line in word_rows))
+        self.assertTrue(all(line.endswith(",") for line in word_rows[:-1]))
+        self.assertTrue(word_rows[-1].endswith("]"))
         self.assertEqual(units.count("categories=['"), 1)
         self.assertEqual(units.count("'Базовые слова'"), 1)
         self.assertEqual(grammar.count("{title:'"), 18)
