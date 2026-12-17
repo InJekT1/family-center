@@ -74,6 +74,12 @@
     }
 
     function init() {
+        const vehicleSelector = document.getElementById("car-vehicle-select");
+        if (vehicleSelector) {
+            vehicleSelector.addEventListener("change", () => {
+                if (vehicleSelector.form) vehicleSelector.form.submit();
+            });
+        }
         bindLiveInputs([
             "car-work-days", "car-work-distance", "car-weekend-days",
             "car-weekend-distance", "car-month-consumption", "car-month-price"
