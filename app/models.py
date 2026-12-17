@@ -308,6 +308,20 @@ class CarSeasonalTask(Base):
     created_at = Column(DateTime, default=datetime.now)
 
 
+class CarDocument(Base):
+    """Expiry reminder metadata only; never stores policy or identity document numbers."""
+    __tablename__ = "car_documents"
+    id = Column(Integer, primary_key=True, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"), index=True)
+    car_id = Column(Integer, ForeignKey("car_profiles.id"), index=True)
+    title = Column(String(60))
+    expires_on = Column(String(10), index=True)
+    remind_days = Column(Integer, default=30)
+    is_active = Column(Boolean, default=True, index=True)
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, nullable=True)
+
+
 class EnglishWord(Base):
     __tablename__ = "english_words"
     id = Column(Integer, primary_key=True, index=True)
