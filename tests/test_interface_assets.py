@@ -2773,3 +2773,37 @@ class EnglishCourseIntegrationRegressionTests(unittest.TestCase):
             "english_daily.js?v=19",
         ):
             self.assertIn(asset, index)
+
+
+
+class EnglishExamHistoryAndSpacedRepetitionTests(unittest.TestCase):
+    def test_exam_attempt_history_is_retained_without_losing_best_result(self):
+        root = Path(__file__).resolve().parents[1]
+        modules = ("english_a2.js", "english_b1.js", "english_b2.js", "english_c1.js", "english_c2.js")
+        for filename in modules:
+            script = (root / "static" / filename).read_text(encoding="utf-8")
+            self.assertIn("attempts:history", script, filename)
+            self.assertIn("attemptCount:", script, filename)
+            self.assertIn("lastAttempt:attempt", script, filename)
+            self.assertIn("best,passed:Boolean(best.passed||passed)", script, filename)
+            self.assertIn("history].slice(-50)", script, filename)
+
+    def test_advanced_vocabulary_review_can_reach_the_full_30_day_interval(self):
+        root = Path(__file__).resolve().parents[1]
+        for filename in ("english_b1.js", "english_b2.js", "english_c1.js", "english_c2.js"):
+            script = (root / "static" / filename).read_text(encoding="utf-8")
+            self.assertIn("Math.min(5,old.step+1)", script, filename)
+            self.assertIn("[1,3,7,14,30]", script, filename)
+            self.assertNotIn("Math.min(4,old.step+1)", script, filename)
+
+    def test_updated_progress_assets_have_fresh_cache_versions(self):
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        for asset in (
+            "english_a2.js?v=18",
+            "english_b1.js?v=6",
+            "english_b2.js?v=9",
+            "english_c1.js?v=11",
+            "english_c2.js?v=5",
+        ):
+            self.assertIn(asset, index)
