@@ -3268,3 +3268,21 @@ class EnglishVocabularyStatisticsTests(unittest.TestCase):
         self.assertIn("registry.cumulativeCount('c2')", stats)
         self.assertIn("Уникальные учебные единицы по уровням", stats)
         self.assertIn("Всего без повторного зачёта между уровнями", stats)
+
+
+class EnglishVocabularyProgressSyncTests(unittest.TestCase):
+    def test_client_sync_keys_match_server_allowlist_for_all_course_levels(self):
+        root = Path(__file__).resolve().parents[1]
+        sync = (root / "static" / "english_sync.js").read_text(encoding="utf-8")
+        main = (root / "app" / "main.py").read_text(encoding="utf-8")
+        client_block = re.search(r"const KEYS=\[(.*?)\];", sync, re.S)
+        server_block = re.search(r"ENGLISH_COURSE_PROGRESS_KEYS = \{(.*?)\n\}", main, re.S)
+        self.assertIsNotNone(client_block)
+        self.assertIsNotNone(server_block)
+        client_keys = set(re.findall(r"['\"](familyCenterEnglish[^'\"]+)['\"]", client_block.group(1)))
+        server_keys = set(re.findall(r"['\"](familyCenterEnglish[^'\"]+)['\"]", server_block.group(1)))
+        self.assertEqual(client_keys, server_keys)
+        for key in ("familyCenterEnglishA2WordReview_v1", "familyCenterEnglishB1Words_v1",
+                    "familyCenterEnglishB2Words_v1", "familyCenterEnglishC1Words_v1",
+                    "familyCenterEnglishC2Words_v1", "familyCenterEnglishWordReview_v1"):
+            self.assertIn(key, client_keys)
