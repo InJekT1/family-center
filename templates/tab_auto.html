@@ -20,7 +20,29 @@
             <form method="get" action="/" style="margin:0;flex:0 0 88px;scroll-snap-align:start;">
                 <input type="hidden" name="tab" value="auto">
                 <button type="submit" name="car_id" value="{{ item.id }}" aria-label="Выбрать {{ item.car_name }}" aria-current="{{ 'true' if item.id == car.id else 'false' }}" style="width:100%;min-height:78px;padding:8px 5px;border-radius:13px;border:1px solid {{ 'var(--primary)' if item.id == car.id else 'var(--border)' }};background:{{ 'var(--surface-2)' if item.id == car.id else 'transparent' }};color:var(--text);box-shadow:none;">
-                    <span style="display:flex;width:38px;height:34px;margin:0 auto 5px;align-items:center;justify-content:center;border-radius:11px;background:{{ item.car_color or '#64748b' }}22;font-size:25px;line-height:1;">{{ {'sedan':'🚘','hatchback':'🚗','suv':'🚙','wagon':'🚘','minivan':'🚐','pickup':'🛻'}.get(item.car_type or 'sedan','🚘') }}</span>
+                    <svg viewBox="0 0 76 60" width="50" height="39" role="img" aria-label="{{ {'sedan':'Седан','hatchback':'Хэтчбек','suv':'Внедорожник','wagon':'Универсал','minivan':'Минивэн','pickup':'Пикап'}.get(item.car_type or 'sedan','Автомобиль') }}" style="display:block;margin:0 auto 4px;overflow:visible;">
+                        {% if item.car_type == 'suv' %}
+                        <path d="M8 39 L16 39 L21 23 Q22 20 27 20 H48 Q53 20 55 26 L61 39 H67 Q69 40 69 44 V51 H7 V43 Q7 39 8 39Z" fill="{{ item.car_color or '#64748b' }}" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                        <path d="M24 25 Q25 22 29 22 H46 Q50 22 52 27 L55 36 H19Z" fill="#dbeafe" stroke="currentColor" stroke-width="1" opacity=".9"/>
+                        {% elif item.car_type == 'minivan' %}
+                        <path d="M8 39 L14 39 L18 24 Q19 21 24 21 H51 Q56 21 59 27 L64 39 H68 V51 H7 V43 Q7 39 8 39Z" fill="{{ item.car_color or '#64748b' }}" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                        <path d="M22 25 H49 Q53 25 55 30 L58 36 H19Z" fill="#dbeafe" stroke="currentColor" stroke-width="1" opacity=".9"/>
+                        {% elif item.car_type == 'pickup' %}
+                        <path d="M8 40 H17 L22 28 Q24 25 29 25 H43 L47 40 H54 V31 H64 V40 H68 V51 H7 V44 Q7 40 8 40Z" fill="{{ item.car_color or '#64748b' }}" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                        <path d="M25 29 H41 L44 37 H21Z" fill="#dbeafe" stroke="currentColor" stroke-width="1" opacity=".9"/>
+                        {% elif item.car_type == 'wagon' %}
+                        <path d="M8 41 H16 L22 29 Q24 26 29 26 H49 Q53 26 57 31 L63 41 H68 V51 H7 V45 Q7 41 8 41Z" fill="{{ item.car_color or '#64748b' }}" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                        <path d="M25 30 H48 Q51 30 54 35 L57 38 H21Z" fill="#dbeafe" stroke="currentColor" stroke-width="1" opacity=".9"/>
+                        {% elif item.car_type == 'hatchback' %}
+                        <path d="M8 42 H16 L22 30 Q24 26 30 26 H46 Q51 26 55 32 L62 42 H68 V51 H7 V45 Q7 42 8 42Z" fill="{{ item.car_color or '#64748b' }}" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                        <path d="M25 30 H45 Q49 30 52 35 L56 39 H21Z" fill="#dbeafe" stroke="currentColor" stroke-width="1" opacity=".9"/>
+                        {% else %}
+                        <path d="M8 43 H16 L23 30 Q25 27 30 27 H45 Q50 27 53 32 L60 42 H67 Q69 43 69 46 V51 H7 V46 Q7 43 8 43Z" fill="{{ item.car_color or '#64748b' }}" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                        <path d="M26 31 H44 Q48 31 51 36 L55 40 H21Z" fill="#dbeafe" stroke="currentColor" stroke-width="1" opacity=".9"/>
+                        {% endif %}
+                        <circle cx="21" cy="50" r="5.5" fill="#1f2937" stroke="currentColor" stroke-width="1.2"/><circle cx="21" cy="50" r="2.3" fill="#cbd5e1"/>
+                        <circle cx="56" cy="50" r="5.5" fill="#1f2937" stroke="currentColor" stroke-width="1.2"/><circle cx="56" cy="50" r="2.3" fill="#cbd5e1"/>
+                    </svg>
                     <span style="display:block;font-size:10px;line-height:1.2;font-weight:{{ '750' if item.id == car.id else '550' }};white-space:normal;overflow-wrap:anywhere;">{{ item.car_name }}</span>
                 </button>
             </form>
