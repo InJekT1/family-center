@@ -180,6 +180,45 @@
 
     <div class="card">
         <details>
+            <summary style="cursor:pointer;font-size:14px;font-weight:700;">📈 Стоимость эксплуатации</summary>
+            <div style="margin-top:10px;">
+                {% if analytics_distance_km > 0 %}
+                <div class="grid-2" style="gap:8px;">
+                    <div style="padding:10px;background:var(--surface-2);border-radius:10px;">
+                        <div style="font-size:11px;color:var(--muted);">На 1 км</div>
+                        <div style="font-size:18px;font-weight:750;">{{ analytics_cost_per_km | money }} ₽</div>
+                    </div>
+                    <div style="padding:10px;background:var(--surface-2);border-radius:10px;">
+                        <div style="font-size:11px;color:var(--muted);">На 1 000 км</div>
+                        <div style="font-size:18px;font-weight:750;">{{ analytics_cost_per_1000_km | money }} ₽</div>
+                    </div>
+                </div>
+                <div class="row" style="padding:8px 0;">
+                    <span style="font-size:12px;color:var(--muted);">Учтённый пробег</span>
+                    <b>{{ analytics_distance_km | money }} км</b>
+                </div>
+                <div class="row" style="padding:6px 0;">
+                    <span style="font-size:12px;color:var(--muted);">Топливо</span>
+                    <b>{{ analytics_fuel_cost | money }} ₽</b>
+                </div>
+                <div class="row" style="padding:6px 0;">
+                    <span style="font-size:12px;color:var(--muted);">ТО и ремонт</span>
+                    <b>{{ analytics_maintenance_cost | money }} ₽</b>
+                </div>
+                <div class="row" style="padding:8px 0;border-top:1px solid var(--border);">
+                    <span style="font-size:12px;font-weight:650;">Всего расходов</span>
+                    <b>{{ analytics_total_cost | money }} ₽</b>
+                </div>
+                <div style="font-size:11px;color:var(--muted);margin-top:6px;">Расчёт по записям между минимальным и максимальным внесённым пробегом. Включены заправки, ТО, запчасти и масло; переводы и пополнения фондов исключены.</div>
+                {% else %}
+                <div style="font-size:12px;color:var(--muted);">Для расчёта внесите пробег хотя бы в двух разных точках. После этого стоимость километра будет считаться по журналу расходов.</div>
+                {% endif %}
+            </div>
+        </details>
+    </div>
+
+    <div class="card">
+        <details>
             <summary style="cursor:pointer;font-size:14px;font-weight:700;">📊 Расходы на обслуживание</summary>
             <div style="margin-top:10px;">
                 <div class="row" style="padding:6px 0;">
