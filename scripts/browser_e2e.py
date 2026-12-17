@@ -968,6 +968,7 @@ def run_mobile(browser, base_url: str) -> None:
     reject_task_conflict = {"enabled": False}
     task_sync_order = []
     task_sync_action_ids = []
+    route_errors = []
 
     def serve_offline_tasks(route):
         sync_calls["tasks"] += 1
@@ -997,12 +998,21 @@ def run_mobile(browser, base_url: str) -> None:
     def accept_task_sync(route):
         sync_calls["task_state"] += 1
         payload = route.request.post_data_json
-        assert payload["task_item_id"] == 7001
-        assert payload["expected_user_id"] == 1 and payload["expected_family_id"] == 1
-        assert isinstance(payload.get("base_is_done"), bool), "Task sync must include the state it was based on"
-        assert payload.get("base_updated_at") in (
+        contract_errors = []
+        if payload.get("task_item_id") != 7001:
+            contract_errors.append("unexpected task_item_id")
+        if payload.get("expected_user_id") != 1 or payload.get("expected_family_id") != 1:
+            contract_errors.append("unexpected identity")
+        if not isinstance(payload.get("base_is_done"), bool):
+            contract_errors.append("base_is_done is not boolean")
+        if payload.get("base_updated_at") not in (
             "2026-12-15T12:00:00", "2026-12-15T12:05:00"
-        ), "Task sync must include the exact base revision"
+        ):
+            contract_errors.append("unexpected base_updated_at")
+        if contract_errors:
+            route_errors.append({"errors": contract_errors, "payload": payload})
+            route.fulfill(status=500, json={"error": "browser_e2e_contract_failure"})
+            return
         task_sync_action_ids.append(payload["action_id"])
         if reject_identity_sync["enabled"]:
             route.fulfill(status=409, json={"error": "identity_mismatch"})
@@ -1103,7 +1113,7 @@ def run_mobile(browser, base_url: str) -> None:
     assert sync_calls == {"tasks": 4, "task_state": 4, "budget": 2, "budget_transaction": 1}, (
         "Reconnect should replay the original queue, then replay the task enqueued during "
         f"the first pass; got {sync_calls}; status={status_text!r}; queue={queue_state!r}; "
-        f"sync_debug={sync_debug!r}"
+        f"sync_debug={sync_debug!r}; route_errors={route_errors!r}"
     )
     assert queue_state == [], f"Successfully synced operations should be removed; got {queue_state!r}"
     assert task_sync_order == [True, False, True, False], (
