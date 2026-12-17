@@ -2627,9 +2627,21 @@ class EnglishC1StageTests(unittest.TestCase):
         writing = json.loads(re.search(r",writing=(\[.*?\]);\n\nlet state=", script, re.S).group(1))
         self.assertEqual(len(readings), 6)
         self.assertTrue(all(len(item['text'].split()) >= 90 for item in readings))
+        for item in readings:
+            for prompt, options, answer, explanation in item['qs']:
+                self.assertEqual(len(options), 3)
+                self.assertEqual(len(set(options)), 3)
+                self.assertIn(answer, options)
+                self.assertTrue(prompt.strip() and explanation.strip())
         self.assertEqual(readings[0]['title'], 'When metrics become targets')
         self.assertEqual(len(listening), 6)
         self.assertTrue(all(len(item['lines']) == 8 for item in listening))
+        for item in listening:
+            for prompt, options, answer, explanation in item['qs']:
+                self.assertEqual(len(options), 3)
+                self.assertEqual(len(set(options)), 3)
+                self.assertIn(answer, options)
+                self.assertTrue(prompt.strip() and explanation.strip())
         self.assertEqual(listening[0]['title'], 'Evaluating a city pilot')
         self.assertEqual(len(speaking), 6)
         self.assertTrue(all(len(item['turns']) == 5 for item in speaking))
