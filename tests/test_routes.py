@@ -2412,6 +2412,15 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertNotIn("Другой автомобиль", history_html)
         self.assertNotIn("Чужая семья", history_html)
 
+        journal_start = page.text.index("Журнал автомобиля")
+        journal_end = page.text.index("</details>", journal_start)
+        journal_html = page.text[journal_start:journal_end]
+        self.assertIn("Заправка", journal_html)
+        self.assertIn("Пополнение фонда", journal_html)
+        self.assertNotIn("Полное ТО", journal_html)
+        self.assertNotIn("Замена тормозных колодок", journal_html)
+        self.assertNotIn("Замена масла 5W-30", journal_html)
+
     def test_car_service_date_reminder_and_per_vehicle_cost_summary(self):
         today = realtime.now_msk().date()
         with self.TestSessionLocal() as db:
