@@ -489,7 +489,7 @@ class InterfaceAssetTests(unittest.TestCase):
         a0_listening = listening_bank.split("a0:[", 1)[1].split("\n    ]", 1)[0]
         a1_listening = listening_bank.split("a1:[", 1)[1].split("\n    ]", 1)[0]
         self.assertEqual(sum(line.strip().startswith("[") for line in a0_bank.splitlines()), 15)
-        self.assertEqual(sum(line.strip().startswith("[") for line in a1_bank.splitlines()), 25)
+        self.assertEqual(sum(line.strip().startswith("[") for line in a1_bank.splitlines()), 32)
         self.assertEqual(sum(line.strip().startswith("[") for line in a0_listening.splitlines()), 3)
         self.assertEqual(sum(line.strip().startswith("[") for line in a1_listening.splitlines()), 3)
         self.assertEqual(daily.count("minutes:4"), 3)
@@ -2625,7 +2625,7 @@ class EnglishB1CertificateTests(unittest.TestCase):
     def test_a2_and_b1_certificates_require_their_own_passed_exam(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_certificates.js").read_text(encoding="utf-8")
-        self.assertIn("EXAM='familyCenterEnglishA2Exam_v1'", script)
+        self.assertIn("a2:'familyCenterEnglishA2Exam_v1'", script)
         self.assertIn("familyCenterEnglishB1Exam_v1", script)
         self.assertIn("id:'a2'", script)
         self.assertIn("id:'b1'", script)
