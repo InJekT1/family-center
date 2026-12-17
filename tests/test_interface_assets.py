@@ -2518,6 +2518,11 @@ class EnglishB2CompleteCourseTests(unittest.TestCase):
         self.assertEqual(len(themes), 10)
         self.assertEqual(sum(len(theme[1]) for theme in themes), 100)
         self.assertEqual(len({word[0] for theme in themes for word in theme[1]}), 100)
+        examples = [example[0] for lesson in grammar for example in lesson["examples"]]
+        self.assertEqual(len(examples), 20)
+        self.assertEqual(len(set(examples)), 20)
+        self.assertTrue(all(len(example.split()) >= 8 for example in examples))
+        self.assertNotIn("This structure is common in formal and nuanced English.", examples)
 
     def test_b2_has_six_reading_listening_speaking_and_writing_units(self):
         root = Path(__file__).resolve().parents[1]
@@ -2534,6 +2539,7 @@ class EnglishB2CompleteCourseTests(unittest.TestCase):
         self.assertTrue(all(len(item["turns"]) == 5 for item in speaking))
         self.assertEqual(len(writing), 6)
         self.assertTrue(all(item["min"] >= 120 and len(item["criteria"]) == 4 for item in writing))
+        self.assertTrue(all(item["min"] <= len(item["sample"].split()) <= item["max"] for item in writing))
 
     def test_b2_unlock_requires_b1_exam_and_exam_gate_is_forty_four_blocks(self):
         root = Path(__file__).resolve().parents[1]
@@ -2712,6 +2718,7 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertTrue(all(len(item['turns']) == 5 for item in speaking))
         self.assertEqual(len(writing), 6)
         self.assertTrue(all(item['min'] == 250 and item['max'] == 350 and len(item['criteria']) == 4 for item in writing))
+        self.assertTrue(all(item['min'] <= len(item['sample'].split()) <= item['max'] for item in writing))
         self.assertIn("window.FamilyEnglishC1?.progress?.().examPassed===true", script)
         self.assertIn("familyCenterEnglishC2Exam_v1", script)
         self.assertIn('english-c2-exam-start', template)
