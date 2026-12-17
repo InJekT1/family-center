@@ -4,8 +4,9 @@
     {% endif %}
     <div class="card" style="padding:10px 12px;margin-bottom:10px;">
         <div class="row" style="align-items:center;margin-bottom:8px;">
-            <div style="font-size:12px;color:var(--muted);font-weight:650;">Мои автомобили</div>
-            <details style="margin-left:auto;">
+            <div style="font-size:12px;color:var(--muted);font-weight:650;">🚗 Мои автомобили</div>
+            <button type="button" class="secondary small" style="margin:0;padding:0 9px;min-height:30px;" aria-label="Настройки и расчёты автомобиля" onclick="openSheet('sheet-car-calc')">⚙️</button>
+            <details style="margin-left:0;">
                 <summary style="cursor:pointer;color:var(--primary);font-size:12px;font-weight:650;list-style:none;">＋ Добавить</summary>
                 <form action="/car/add" method="post" style="margin-top:8px;min-width:220px;">
                     <input type="text" name="car_name" maxlength="60" placeholder="Название автомобиля" required>
@@ -88,7 +89,6 @@
     <div class="card" style="padding:12px;">
         <div class="row" style="align-items:center;margin-bottom:4px;">
             <div style="font-size:12px;color:var(--muted);font-weight:650;">Фонд автомобиля</div>
-            <button type="button" class="secondary small" style="margin:0;" onclick="openSheet('sheet-car-calc')">⚙️ Настройки</button>
         </div>
         <div style="font-size:25px;font-weight:800;margin:3px 0;">{{ car.maintenance_fund | money }} ₽</div>
         <div style="font-size:11px;color:var(--muted);">Бензин в месяц: {{ car.fuel_budget_month | money }} ₽ · Потрачено: {{ car.fuel_spent_month | money }} ₽</div>
