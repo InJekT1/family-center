@@ -1310,7 +1310,8 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
                 done: true, score: 5, completedAt: new Date().toISOString()
             }])
         );
-        localStorage.setItem('familyCenterEnglishGrammarA1_v1', JSON.stringify(done(12)));
+        // The current A1 grammar course has 18 lessons; 17 must not unlock dialogues.
+        localStorage.setItem('familyCenterEnglishGrammarA1_v1', JSON.stringify(done(17)));
     }""")
     page.reload(wait_until="domcontentloaded")
     # Navigation preserves the selected tab in the URL, so reload returns to English.
