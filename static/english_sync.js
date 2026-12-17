@@ -11,7 +11,7 @@
     'familyCenterEnglishStats_v1','familyCenterEnglishExams_v1',
     'familyCenterEnglishCertificateName_v1',
     'familyCenterEnglishListeningA0_v1','familyCenterEnglishListeningA1_v1',
-    'familyCenterEnglishGames_v1','familyCenterEnglishFoundationsA0_v1'
+    'familyCenterEnglishGames_v1','familyCenterEnglishFoundationsA0_v1',
     'familyCenterEnglishA2Branching_v1',
     'familyCenterEnglishA2Exam_v1',
     'familyCenterEnglishA2FreeRoleplay_v1',
