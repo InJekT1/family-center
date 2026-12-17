@@ -200,6 +200,7 @@ class VapidKeyPersistenceTests(unittest.TestCase):
                 json.dump([], handle)
             with self.assertRaisesRegex(RuntimeError, "VAPID key file"):
                 push_service._read_vapid_keys(path)
+            os.unlink(path)
 
             with patch.object(push_service, "KEYS_PATH", path):
                 valid = push_service.get_vapid_keys()
