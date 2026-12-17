@@ -260,6 +260,7 @@ class CarProfile(Base):
     next_service_title = Column(String, default="")
     next_service_mileage = Column(Integer, nullable=True)
     next_service_date = Column(String, default="")
+    next_service_items = Column(String, default="")
     last_mileage_check = Column(DateTime, default=datetime.now) # Дата последнего внесения пробега
 
 class CarLog(Base):
