@@ -73,7 +73,6 @@
 
     {% set active_today_tasks = today_tasks | selectattr('is_done', 'equalto', False) | list %}
     {% set completed_today_tasks = today_tasks | selectattr('is_done', 'equalto', True) | list %}
-    {% set displayed_today_tasks = (active_today_tasks + completed_today_tasks)[:5] %}
     {% set has_events = upcoming_visits_today or active_treatments or (bdays | selectattr('days_left', 'le', 7) | list) %}
     {% set today_event_count = (upcoming_visits_today | length) + (active_treatments | length) + (bdays | selectattr('days_left', 'le', 7) | list | length) %}
     <section class="card" style="padding:12px 14px;">
@@ -157,7 +156,7 @@
             <div class="today-task{% if t.is_done %} is-complete{% endif %}">
                 <form action="/taskitem/toggle/{{ t.id }}" method="post" style="margin:0;">
                     <input type="hidden" name="return_tab" value="today">
-                    <button type="submit" class="secondary today-check" aria-label="{% if t.is_done %}Вернуть в работу{% else %}Отметить выполненной{% endif %}: {{ t.title }}" title="{% if t.is_done %}Вернуть в работу{% else %}Отметить выполненной{% endif %}">{% if t.is_done %}✓{% else %}□{% endif %}</button>
+                    <button type="submit" class="secondary today-check" aria-label="{% if t.is_done %}Вернуть в работу{% else %}Отметить выполненной{% endif %}: {{ t.title }}" title="{% if t.is_done %}Вернуть в работу{% else %}Отметить выполненной{% endif %}">{% if t.is_done %}✓{% endif %}</button>
                 </form>
                 <div style="flex:1;min-width:0;">
                     {% if t.time_slot %}<div style="font-size:11px;color:var(--primary);font-weight:750;">{{ t.time_slot }}</div>{% endif %}
