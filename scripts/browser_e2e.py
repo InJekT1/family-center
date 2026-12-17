@@ -1331,6 +1331,8 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
     page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
     unlock_local_vault(page)
     assert page.locator("#dialogue-list button").first.is_enabled()
+    page.locator("#english-panel-english-dialogues-a1").evaluate("(panel) => { panel.open = true; }")
+    page.locator("#dialogue-list button").first.wait_for(state="visible", timeout=10000)
 
     page.locator("#dialogue-list button").first.click()
     page.locator("#dialogue-stage").wait_for(state="visible")
