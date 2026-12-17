@@ -2623,7 +2623,7 @@ class EnglishB2CompleteCourseTests(unittest.TestCase):
     def test_b2_added_vocabulary_uses_individual_contextual_bilingual_examples(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_b2.js").read_text(encoding="utf-8")
-        match = re.search(r"const extraVocab=(\\[.*?\\]);", script, re.S)
+        match = re.search(r"const extraVocab=(\[.*?\]);", script, re.S)
         self.assertIsNotNone(match)
         items = json.loads(match.group(1))
         additions = items[41:]
