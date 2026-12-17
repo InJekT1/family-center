@@ -6,8 +6,8 @@
     .replace(/[’‘\u0060]/g,"'").replace(/[‐‑‒–—]/g,'-')
     .replace(/[^\p{L}\p{N}' -]+/gu,' ').replace(/\s+/g,' ').trim();
   const identity=(word,translation,senseId='')=>{
-    const lemma=normalize(word);
-    return lemma?'lex:'+encodeURIComponent(lemma):'';
+    const lemma=normalize(word),sense=normalize(senseId||translation);
+    return lemma?'lex:'+encodeURIComponent(lemma)+'|sense:'+encodeURIComponent(sense):'';
   };
   const entries=new Map(),levels=new Map();
   function registerLevel(level,items){
