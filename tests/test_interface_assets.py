@@ -326,32 +326,9 @@ class InterfaceAssetTests(unittest.TestCase):
         import json
         root = Path(__file__).resolve().parents[1]
         listening = (root / "static" / "english_listening.js").read_text(encoding="utf-8")
-        source = listening.split("const dialogueBanks=", 1)[1]
-        start = source.index("{")
-        depth, quote, escaped, end = 0, None, False, None
-        for index, char in enumerate(source[start:], start):
-            if quote:
-                if escaped:
-                    escaped = False
-                elif char == "\\\\":
-                    escaped = True
-                elif char == quote:
-                    quote = None
-                continue
-            if char in ("'", '"'):
-                quote = char
-            elif char == "{":
-                depth += 1
-            elif char == "}":
-                depth -= 1
-                if depth == 0:
-                    end = index + 1
-                    break
-        self.assertIsNotNone(end)
-        raw = source[start:end]
-        raw = re.sub(r"(?m)(^\\s*)(a0|a1):", r'\\1"\\2":', raw)
-        raw = re.sub(r",\\s*([}\\]])", r"\\1", raw)
-        banks = json.loads(raw)
+        match = re.search(r"const dialogueBanks=\\{\\s*a0:(\\[.*?\\]),\\s*a1:(\\[.*?\\])\\s*\\};", listening, re.S)
+        self.assertIsNotNone(match)
+        banks = {"a0": json.loads(match.group(1)), "a1": json.loads(match.group(2))}
         self.assertEqual(set(banks), {"a0", "a1"})
         all_ids = []
         for level, dialogues in banks.items():
