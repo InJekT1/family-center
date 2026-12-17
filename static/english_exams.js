@@ -153,7 +153,7 @@
   }
   function finish(){
     stopExamSpeech();const total=questions.length,percent=Math.round(score/total*100),passed=percent>=80,at=new Date().toISOString();
-    const state=read(KEY);state[level]=state[level]||[];state[level].push({score,total,percent,passed,at});state[level]=state[level].slice(-20);save(state);
+    const state=read(KEY),attempt={score,total,percent,passed,at},history=Array.isArray(state[level])?state[level]:[];history.push(attempt);const bestPassed=history.filter(x=>x&&x.passed&&Number(x.percent)>=80).sort((a,b)=>Number(b.percent)-Number(a.percent)||new Date(b.at)-new Date(a.at))[0]||null;const latest=history.slice(-49);state[level]=bestPassed&&!latest.includes(bestPassed)?[bestPassed,...latest]:history.slice(-50);save(state);
     window.FamilyEnglishStats?.record({type:level+'-test',title:level==='a0'?'Итоговый экзамен A0':'Итоговый экзамен A1',score,total,passed});
     $('english-exam-progress').textContent='Экзамен завершён';
     $('english-exam-bar').style.width='100%';
