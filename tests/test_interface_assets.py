@@ -3333,3 +3333,29 @@ class EnglishA1DailyVocabularyReviewTests(unittest.TestCase):
         self.assertIn("getDueCount:()=>dueIndices().length", course)
         self.assertIn("window.FamilyEnglishVocabulary?.getDueCount?.()??legacyWordDue", daily)
         self.assertIn("'english-vocabulary-review'", daily)
+
+
+class EnglishUnifiedVocabularySRSTests(unittest.TestCase):
+    def test_shared_srs_supports_canonical_identity_and_legacy_migration(self):
+        root = Path(__file__).resolve().parents[1]
+        srs = (root / "static" / "english_srs.js").read_text(encoding="utf-8")
+        registry = (root / "static" / "english_vocabulary_registry.js").read_text(encoding="utf-8")
+        self.assertIn("familyCenterEnglishSRS_v1", srs)
+        self.assertIn("function importLegacy(level,words,legacy)", srs)
+        self.assertIn("function rate(word,known", srs)
+        self.assertIn("function dueCount(level)", srs)
+        self.assertIn("function wordsForLevel(level)", registry)
+        for level in ("a1", "a2", "b1", "b2", "c1", "c2"):
+            filename = "english_units.js" if level == "a1" else "english_a2.js" if level == "a2" else "english_"+level+".js"
+            source = (root / "static" / filename).read_text(encoding="utf-8")
+            self.assertIn("importLegacy('"+level+"'", source)
+    def test_all_levels_use_the_shared_srs_for_review_and_daily_counts(self):
+        root = Path(__file__).resolve().parents[1]
+        for level in ("b1", "b2", "c1", "c2"):
+            source = (root / "static" / ("english_"+level+".js")).read_text(encoding="utf-8")
+            self.assertIn("FamilyEnglishSRS?.due(all)", source)
+            self.assertIn("FamilyEnglishSRS?.rate(w,know)", source)
+        a2 = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        self.assertIn("FamilyEnglishSRS?.due(allA2Words())", a2)
+        daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
+        self.assertIn("FamilyEnglishSRS?.dueCount('c2')", daily)
