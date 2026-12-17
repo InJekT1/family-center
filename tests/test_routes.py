@@ -1968,6 +1968,42 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn("Для расчёта внесите пробег хотя бы в двух разных точках", response.text)
         self.assertNotIn("На 1 000 км", response.text)
 
+    def test_vehicle_operating_comparison_is_family_scoped_and_calculated_per_car(self):
+        with self.TestSessionLocal() as db:
+            first = models.CarProfile(family_id=self.family_a_id, car_name="Family car A")
+            second = models.CarProfile(family_id=self.family_a_id, car_name="Family car B")
+            foreign = models.CarProfile(family_id=self.family_b_id, car_name="Foreign car")
+            db.add_all([first, second, foreign])
+            db.commit()
+            first_id, second_id = first.id, second.id
+            db.add_all([
+                models.CarLog(family_id=self.family_a_id, car_id=first_id, log_type="mileage",
+                    title="A start", mileage_at=10000),
+                models.CarLog(family_id=self.family_a_id, car_id=first_id, log_type="fuel",
+                    title="A fuel", amount=2000, mileage_at=11000),
+                models.CarLog(family_id=self.family_a_id, car_id=first_id, log_type="mileage",
+                    title="A end", mileage_at=12000),
+                models.CarLog(family_id=self.family_a_id, car_id=second_id, log_type="mileage",
+                    title="B start", mileage_at=20000),
+                models.CarLog(family_id=self.family_a_id, car_id=second_id, log_type="parts",
+                    title="B repair", amount=6000, mileage_at=22000),
+                models.CarLog(family_id=self.family_a_id, car_id=second_id, log_type="mileage",
+                    title="B end", mileage_at=24000),
+                models.CarLog(family_id=self.family_b_id, car_id=foreign.id, log_type="fuel",
+                    title="Foreign fuel", amount=99000, mileage_at=10000),
+            ])
+            db.commit()
+
+        response = self.client.get(f"/?tab=auto&car_id={first_id}")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Сравнение автомобилей семьи", response.text)
+        self.assertIn("Family car A", response.text)
+        self.assertIn("Family car B", response.text)
+        self.assertNotIn("Foreign car", response.text)
+        self.assertNotIn("99 000", response.text)
+        self.assertIn("2 000 км", response.text)
+        self.assertIn("4 000 км", response.text)
+
     def test_service_cost_month_chart_uses_selected_car_and_includes_zero_months(self):
         today = realtime.now_msk().date()
         with self.TestSessionLocal() as db:
