@@ -257,6 +257,9 @@ class CarProfile(Base):
     fuel_budget_month = Column(Float, default=0.0)
     fuel_spent_month = Column(Float, default=0.0)
     maintenance_fund = Column(Float, default=0.0)
+    next_service_title = Column(String, default="")
+    next_service_mileage = Column(Integer, nullable=True)
+    next_service_date = Column(String, default="")
     last_mileage_check = Column(DateTime, default=datetime.now) # Дата последнего внесения пробега
 
 class CarLog(Base):
