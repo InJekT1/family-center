@@ -30,6 +30,8 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
         srs = (ROOT / "static" / "english_srs.js").read_text(encoding="utf-8")
         self.assertIn("return lemma?'lex:'+encodeURIComponent(lemma):''", registry)
         self.assertIn("if(!current.translations.includes(translation))current.translations.push(translation)", registry)
+        self.assertIn("levelItems.set(level,registered)", registry)
+        self.assertIn("return {...entry,...item,translations:entry.translations", registry)
         self.assertIn("function rekeyExisting()", srs)
         self.assertIn("previous.forEach(([oldId,record])=>{const id=idOf(record)||oldId;mergeRecord(id,{...record,id});})", srs)
         self.assertIn("old.attempts=Math.max", srs)
