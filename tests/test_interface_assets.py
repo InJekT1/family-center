@@ -2620,6 +2620,22 @@ class EnglishB2CompleteCourseTests(unittest.TestCase):
         self.assertIn("id:'b2'", cert)
         self.assertIn("english_b2.js?v=25", index)
 
+    def test_b2_added_vocabulary_uses_individual_contextual_bilingual_examples(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_b2.js").read_text(encoding="utf-8")
+        match = re.search(r"const extraVocab=(\\[.*?\\]);", script, re.S)
+        self.assertIsNotNone(match)
+        items = json.loads(match.group(1))
+        additions = items[41:]
+        self.assertEqual(len(additions), 118)
+        self.assertEqual(len({item[2] for item in additions}), 118)
+        for word, translation, example, example_ru in additions:
+            self.assertIn(word.lower(), example.lower())
+            self.assertGreaterEqual(len(example.split()), 8)
+            self.assertGreaterEqual(len(example_ru.split()), 5)
+            self.assertNotIn("the analyst used", example.lower())
+            self.assertNotIn("использовал термин", example_ru.lower())
+
 
 
 
