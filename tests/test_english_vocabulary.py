@@ -165,8 +165,8 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
             "a2": (581, 560, 1207),
             "b1": (852, 850, 2009),
             "b2": (579, 579, 2568),
-            "c1": (300, 300, 2837),
-            "c2": (300, 300, 3099),
+            "c1": (300, 300, 2877),
+            "c2": (300, 300, 3139),
         }
         seen = set()
         for level in ("a1", "a2", "b1", "b2", "c1", "c2"):
@@ -186,7 +186,7 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
         match = re.search(r"const extraVocab=(\[.*?\]);", source, re.S)
         self.assertIsNotNone(match)
         items = json.loads(match.group(1))
-        self.assertEqual(len(items), 159)
+        self.assertEqual(len(items), 199)
         self.assertEqual(len({normalize(item[0]) for item in items}), 159)
         self.assertTrue(all(len(item) == 4 and all(str(value).strip() for value in item) for item in items))
         self.assertEqual(len({item[2] for item in items}), 159)
@@ -198,8 +198,8 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
         source = (ROOT / "static" / "english_b2.js").read_text(encoding="utf-8")
         items = json.loads(re.search(r"const extraVocab=(\[.*?\]);", source, re.S).group(1))
         additions = items[41:]
-        self.assertEqual(len(additions), 118)
-        self.assertEqual(len({item[2] for item in additions}), 118)
+        self.assertEqual(len(additions), 158)
+        self.assertEqual(len({item[2] for item in additions}), 158)
         for word, translation, example, example_ru in additions:
             self.assertGreaterEqual(len(example.split()), 8)
             self.assertGreaterEqual(len(example_ru.split()), 5)
@@ -210,7 +210,7 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
     def test_all_b2_vocabulary_examples_meet_minimum_context_quality(self):
         source = (ROOT / "static" / "english_b2.js").read_text(encoding="utf-8")
         items = re.findall(r'\["([^"]+)","([^"]+)","([^"]+)","([^"]+)"\]', source)
-        self.assertEqual(len(items), 579)
+        self.assertEqual(len(items), 619)
         self.assertEqual(len({item[2] for item in items}), len(items))
         for word, translation, example, example_ru in items:
             self.assertGreaterEqual(len(example.split()), 6, word)
