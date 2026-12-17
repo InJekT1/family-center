@@ -1823,10 +1823,13 @@ def home(
         requested_car_id = 0
     car = next((item for item in cars if item.id == requested_car_id), cars[0])
     mileage_due = (not car.last_mileage_check or (realtime.now_msk() - car.last_mileage_check).days >= 7)
+    # Maintenance entries have their own compact history above; keep the general
+    # vehicle journal focused on fuel, mileage and fund movements without duplicates.
     car_logs = db.query(models.CarLog).filter(
         models.CarLog.family_id == family.id,
         models.CarLog.car_id == car.id,
-    ).order_by(models.CarLog.created_at.desc()).limit(20).all()
+        ~models.CarLog.log_type.in_(("service_complete", "parts", "oil_change")),
+    ).order_by(models.CarLog.created_at.desc(), models.CarLog.id.desc()).limit(20).all()
 
     # Эксплуатационная аналитика строится по реально внесённому диапазону одометра.
     # Не используем current_mileage как начальную точку: без истории это создало бы ложную точность.
