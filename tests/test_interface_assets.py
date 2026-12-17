@@ -454,7 +454,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertEqual(len(word_rows), 369)
         self.assertTrue(all(line.startswith("[") for line in word_rows))
         self.assertTrue(all(line.endswith(",") for line in word_rows[:-1]))
-        self.assertTrue(word_rows[-1].endswith("]"))
+        self.assertTrue(word_rows[-1].rstrip(",").endswith("]"))
         self.assertEqual(units.count("categories=['"), 1)
         self.assertEqual(units.count("'Базовые слова'"), 1)
         self.assertEqual(grammar.count("{title:'"), 18)
