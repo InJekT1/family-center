@@ -28,6 +28,7 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
     def setUp(self):
         self.course = (ROOT / "static" / "english_course.js").read_text(encoding="utf-8")
         self.expansion_source = (ROOT / "static" / "english_a1_expansion.js").read_text(encoding="utf-8")
+        self.a2_expansion_source = (ROOT / "static" / "english_a2_expansion.js").read_text(encoding="utf-8")
         self.units = (ROOT / "static" / "english_units.js").read_text(encoding="utf-8")
         match = re.search(r"FamilyEnglishA1Expansion=(\[.*\]);", self.expansion_source, re.S)
         self.assertIsNotNone(match)
@@ -87,13 +88,16 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
             start = "const vocab=[" if level == "a2" else "themes=["
             end = "function allA2Words" if level == "a2" else "function allVocab"
             levels[level] = [word for word, _ in extract_pairs(source.split(start, 1)[1].split(end, 1)[0])]
+            if level == "a2":
+                extra = json.loads(re.search(r"FamilyEnglishA2Expansion=(\\[.*\\]);", self.a2_expansion_source, re.S).group(1))
+                levels[level].extend(item[0] for item in extra)
         expected = {
             "a1": (700, 700, 700),
-            "a2": (510, 489, 1129),
-            "b1": (642, 618, 1699),
-            "b2": (405, 405, 2087),
-            "c1": (401, 391, 2389),
-            "c2": (396, 396, 2754),
+            "a2": (581, 560, 1200),
+            "b1": (642, 618, 1770),
+            "b2": (405, 405, 2158),
+            "c1": (401, 391, 2460),
+            "c2": (396, 396, 2825),
         }
         seen = set()
         for level in ("a1", "a2", "b1", "b2", "c1", "c2"):
@@ -104,6 +108,44 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
             self.assertEqual(len(unique), within, level)
             self.assertEqual(len(seen), cumulative, level)
 
+
+
+
+class EnglishA2VocabularyExpansionTests(unittest.TestCase):
+    def test_expansion_adds_71_distinct_a2_headwords(self):
+        source = (ROOT / "static" / "english_a2_expansion.js").read_text(encoding="utf-8")
+        match = re.search(r"FamilyEnglishA2Expansion=(\\[.*\\]);", source, re.S)
+        self.assertIsNotNone(match)
+        items = json.loads(match.group(1))
+        self.assertEqual(len(items), 71)
+        self.assertEqual(len({normalize(item[0]) for item in items}), 71)
+        self.assertTrue(all(len(item) == 3 and all(str(value).strip() for value in item) for item in items))
+
+    def test_a2_expansion_has_no_headword_collision_with_any_existing_level(self):
+        source = (ROOT / "static" / "english_a2_expansion.js").read_text(encoding="utf-8")
+        items = json.loads(re.search(r"FamilyEnglishA2Expansion=(\\[.*\\]);", source, re.S).group(1))
+        expansion = {normalize(item[0]) for item in items}
+        known = set()
+        for level in ("a1", "a2", "b1", "b2", "c1", "c2"):
+            if level == "a1":
+                course = (ROOT / "static" / "english_course.js").read_text(encoding="utf-8")
+                base = extract_pairs(course.split("const words = [", 1)[1].split("\\n  ];", 1)[0])
+                a1ext = json.loads(re.search(r"FamilyEnglishA1Expansion=(\\[.*\\]);", (ROOT / "static" / "english_a1_expansion.js").read_text(encoding="utf-8"), re.S).group(1))
+                known.update(normalize(word) for word, _ in base)
+                known.update(normalize(item[0]) for item in a1ext)
+                continue
+            source_level = (ROOT / "static" / ("english_"+level+".js")).read_text(encoding="utf-8")
+            start = "const vocab=[" if level == "a2" else "themes=["
+            end = "function allA2Words" if level == "a2" else "function allVocab"
+            known.update(normalize(word) for word, _ in extract_pairs(source_level.split(start, 1)[1].split(end, 1)[0]))
+        self.assertFalse(expansion.intersection(known))
+
+    def test_a2_expansion_loads_before_module_and_is_included_in_review_registry(self):
+        index = (ROOT / "templates" / "index.html").read_text(encoding="utf-8")
+        a2 = (ROOT / "static" / "english_a2.js").read_text(encoding="utf-8")
+        self.assertLess(index.index("english_a2_expansion.js"), index.index("english_a2.js"))
+        self.assertIn("window.FamilyEnglishA2Expansion", a2)
+        self.assertIn("registerLevel('a2',allA2Words())", a2)
 
 class EnglishUnifiedSRSSourceTests(unittest.TestCase):
     def test_shared_srs_is_loaded_before_every_level(self):
