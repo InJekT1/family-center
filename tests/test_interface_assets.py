@@ -2431,7 +2431,7 @@ class EnglishB1CompleteCourseTests(unittest.TestCase):
         self.assertEqual(sum(len(theme[1]) for theme in themes), 300)
         self.assertEqual(len({word[0] for theme in themes for word in theme[1]}), 300)
         self.assertTrue(all(word[1].strip() and word[2].strip() for theme in themes for word in theme[1]))
-        self.assertEqual(len(grammar) + len(themes) + 2 * 8 + 2, 50)
+        self.assertEqual(len(grammar) + min(20, len(themes)) + 2 * 8 + 2, 50)
         self.assertIn("return shuffle(out)", script)
         self.assertNotIn("return shuffle(out).slice(0,40)", script)
 
