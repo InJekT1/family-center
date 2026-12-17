@@ -1907,11 +1907,15 @@ def home(
             "is_selected": family_car.id == car.id,
         })
 
+    # Unified maintenance history: completed services, parts/repairs and oil changes.
+    # Keep it separate from fuel and reserve movements; those remain in the general car log.
     car_service_logs = db.query(models.CarLog).filter(
         models.CarLog.family_id == family.id,
         models.CarLog.car_id == car.id,
-        models.CarLog.log_type == "service_complete",
-    ).order_by(models.CarLog.created_at.desc()).limit(12).all()
+        models.CarLog.log_type.in_(("service_complete", "parts", "oil_change")),
+    ).order_by(
+        models.CarLog.created_at.desc(), models.CarLog.id.desc()
+    ).limit(50).all()
 
     # Vehicle-only service costs: completed services and direct parts/oil expenses.
     # Fund deposits are deliberately excluded to avoid counting the same money twice.
