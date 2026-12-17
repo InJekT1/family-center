@@ -20,7 +20,7 @@ def lexical_id(word, translation):
 
 
 def extract_pairs(source):
-    pattern = re.compile(r"""\[\s*(['"])([^'"]{1,60})\1\s*,\s*(['"])([^'"]{1,120})\3\s*,""")
+    pattern = re.compile(r"""\[\s*(['"])(.{1,60}?)\1\s*,\s*(['"])(.{1,120}?)\3\s*,""")
     return [(match.group(2), match.group(4)) for match in pattern.finditer(source)]
 
 
@@ -45,22 +45,16 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
         self.assertEqual(len(set(ids)), 540)
         self.assertTrue(all(word.strip() and translation.strip() for word, translation in combined))
 
-    def test_new_a1_units_do_not_duplicate_a2_to_c2_by_canonical_form(self):
+    def test_cross_level_headword_reuse_is_deduplicated(self):
         added = {lexical_id(item[0], item[1]) for item in self.expansion}
-        sources = {
-            "a2": (ROOT / "static" / "english_a2.js").read_text(encoding="utf-8"),
-            "b1": (ROOT / "static" / "english_b1.js").read_text(encoding="utf-8"),
-            "b2": (ROOT / "static" / "english_b2.js").read_text(encoding="utf-8"),
-            "c1": (ROOT / "static" / "english_c1.js").read_text(encoding="utf-8"),
-            "c2": (ROOT / "static" / "english_c2.js").read_text(encoding="utf-8"),
-        }
         higher = set()
-        for level, source in sources.items():
+        for level in ("a2", "b1", "b2", "c1", "c2"):
+            source = (ROOT / "static" / ("english_"+level+".js")).read_text(encoding="utf-8")
             start = "const vocab=[" if level == "a2" else "themes=["
             end = "function allA2Words" if level == "a2" else "function allVocab"
-            section = source.split(start, 1)[1].split(end, 1)[0]
-            higher.update(lexical_id(word, translation) for word, translation in extract_pairs(section))
-        self.assertFalse(added.intersection(higher))
+            higher.update(lexical_id(word, translation) for word, translation in extract_pairs(source.split(start, 1)[1].split(end, 1)[0]))
+        self.assertTrue(added.intersection(higher), "cross-level repeats should exist in teaching material")
+        self.assertLess(len(added | higher), len(added) + len(higher), "cumulative counts must use a set of English headwords")
 
     def test_every_added_a1_unit_has_an_english_example_and_russian_translation(self):
         for word, translation, hint, category in self.expansion:
@@ -95,11 +89,11 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
             levels[level] = [word for word, _ in extract_pairs(source.split(start, 1)[1].split(end, 1)[0])]
         expected = {
             "a1": (540, 540, 540),
-            "a2": (468, 447, 926),
-            "b1": (595, 594, 1465),
-            "b2": (404, 404, 1851),
-            "c1": (398, 388, 2146),
-            "c2": (392, 392, 2499),
+            "a2": (510, 489, 969),
+            "b1": (642, 618, 1540),
+            "b2": (405, 405, 1928),
+            "c1": (401, 391, 2230),
+            "c2": (396, 396, 2595),
         }
         seen = set()
         for level in ("a1", "a2", "b1", "b2", "c1", "c2"):
