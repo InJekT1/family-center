@@ -160,8 +160,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('id="english-a2-exam-start"', template)
         self.assertIn("Уровень A2", path)
         self.assertIn("Новый материал A2", daily)
-        self.assertIn("english_a2.js?v=19", index)
-        self.assertIn("english_path.js?v=11", index)
+        self.assertIn("english_a2.js?v=20", index)
+        self.assertIn("english_path.js?v=12", index)
         self.assertIn("english_daily.js?v=8", index)
 
     def test_english_grammar_a1_covers_present_past_and_future_tenses(self):
@@ -2803,8 +2803,8 @@ class EnglishCourseIntegrationRegressionTests(unittest.TestCase):
             "english_b2.js?v=12",
             "english_c1.js?v=14",
             "english_c2.js?v=8",
-            "english_certificates.js?v=6",
-            "english_daily.js?v=19",
+            "english_certificates.js?v=7",
+            "english_daily.js?v=20",
         ):
             self.assertIn(asset, index)
 
@@ -2834,7 +2834,7 @@ class EnglishExamHistoryAndSpacedRepetitionTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         for asset in (
-            "english_a2.js?v=19",
+            "english_a2.js?v=20",
             "english_b1.js?v=9",
             "english_b2.js?v=12",
             "english_c1.js?v=14",
@@ -2910,7 +2910,7 @@ class EnglishCertificateCourseCompletionTests(unittest.TestCase):
     def test_certificate_cache_version_is_bumped_after_eligibility_change(self):
         root = Path(__file__).resolve().parents[1]
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
-        self.assertIn("english_certificates.js?v=6", index)
+        self.assertIn("english_certificates.js?v=7", index)
 
 
 class EnglishLearningPathExamStagesTests(unittest.TestCase):
@@ -2929,7 +2929,7 @@ class EnglishLearningPathExamStagesTests(unittest.TestCase):
     def test_learning_path_cache_version_matches_exam_stage_update(self):
         root = Path(__file__).resolve().parents[1]
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
-        self.assertIn("english_path.js?v=11", index)
+        self.assertIn("english_path.js?v=12", index)
 
 
 class EnglishBeginnerExamBlueprintTests(unittest.TestCase):
@@ -3023,7 +3023,7 @@ class EnglishExamAccessHardeningTests(unittest.TestCase):
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         for asset in (
             "english_exams.js?v=8",
-            "english_a2.js?v=19",
+            "english_a2.js?v=20",
             "english_b1.js?v=9",
             "english_b2.js?v=12",
             "english_c1.js?v=14",
