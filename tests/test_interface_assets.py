@@ -2670,7 +2670,7 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertIn("target:'english-c1'", path)
         self.assertIn("c1:'familyCenterEnglishC1Exam_v1'", cert)
 
-    def test_c1_has_original_advanced_grammar_and_three_hundred_vocabulary_items(self):
+    def test_c1_has_original_advanced_grammar_and_323_vocabulary_items(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / 'static' / 'english_c1.js').read_text(encoding='utf-8')
         grammar = json.loads(re.search(r"const grammar=(\[.*?\]),themes=", script, re.S).group(1))
@@ -2681,8 +2681,8 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertEqual(grammar[2]['title'], 'Formal subjunctive')
         self.assertEqual(len(themes), 20)
         words = [word[0] for theme in themes for word in theme[1]]
-        self.assertEqual(len(words), 300)
-        self.assertEqual(len(set(words)), 300)
+        self.assertEqual(len(words), 323)
+        self.assertEqual(len(set(words)), 323)
         self.assertEqual(themes[0][0], 'Rhetoric & argument')
         self.assertEqual(themes[9][0], 'Advanced collocations')
         self.assertTrue(all(len(word) >= 4 and word[2].strip() and word[3].strip() for theme in themes for word in theme[1]))
