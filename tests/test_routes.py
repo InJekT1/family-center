@@ -1918,9 +1918,48 @@ class RouteAuthorizationTests(unittest.TestCase):
             )
 
         page = self.client.get(f"/?tab=auto&car_id={car_id}")
-        self.assertIn("История ТО (1)", page.text)
+        self.assertIn("Обслуживание и ремонт (1)", page.text)
         self.assertIn("Следующая замена масла", page.text)
         self.assertIn("60120", page.text)
+
+
+    def test_maintenance_history_includes_service_parts_and_oil_but_excludes_fuel_deposits_and_other_cars(self):
+        now = realtime.now_msk()
+        with self.TestSessionLocal() as db:
+            car = models.CarProfile(family_id=self.family_a_id, car_name="Maintenance history")
+            other = models.CarProfile(family_id=self.family_a_id, car_name="Other maintenance history")
+            foreign = models.CarProfile(family_id=self.family_b_id, car_name="Foreign maintenance history")
+            db.add_all([car, other, foreign])
+            db.commit()
+            car_id, other_id, foreign_id = car.id, other.id, foreign.id
+            db.add_all([
+                models.CarLog(family_id=self.family_a_id, car_id=car_id, log_type="service_complete",
+                    title="Полное ТО", amount=4200, mileage_at=30000, created_at=now),
+                models.CarLog(family_id=self.family_a_id, car_id=car_id, log_type="parts",
+                    title="Замена тормозных колодок", amount=1800, mileage_at=30100, created_at=now + timedelta(seconds=1)),
+                models.CarLog(family_id=self.family_a_id, car_id=car_id, log_type="oil_change",
+                    title="Замена масла 5W-30", amount=2600, mileage_at=30500, created_at=now + timedelta(seconds=2)),
+                models.CarLog(family_id=self.family_a_id, car_id=car_id, log_type="fuel",
+                    title="Заправка", amount=3000, mileage_at=30600, created_at=now + timedelta(seconds=3)),
+                models.CarLog(family_id=self.family_a_id, car_id=car_id, log_type="deposit",
+                    title="Пополнение фонда", amount=10000, mileage_at=30600, created_at=now + timedelta(seconds=4)),
+                models.CarLog(family_id=self.family_a_id, car_id=other_id, log_type="parts",
+                    title="Другой автомобиль", amount=9000, mileage_at=1000, created_at=now),
+                models.CarLog(family_id=self.family_b_id, car_id=foreign_id, log_type="service_complete",
+                    title="Чужая семья", amount=50000, mileage_at=1000, created_at=now),
+            ])
+            db.commit()
+
+        page = self.client.get(f"/?tab=auto&car_id={car_id}")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("Обслуживание и ремонт (3)", page.text)
+        self.assertIn("Полное ТО", page.text)
+        self.assertIn("Замена тормозных колодок", page.text)
+        self.assertIn("Замена масла 5W-30", page.text)
+        self.assertNotIn("Заправка", page.text)
+        self.assertNotIn("Пополнение фонда", page.text)
+        self.assertNotIn("Другой автомобиль", page.text)
+        self.assertNotIn("Чужая семья", page.text)
 
     def test_car_service_date_reminder_and_per_vehicle_cost_summary(self):
         today = realtime.now_msk().date()
