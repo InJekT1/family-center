@@ -1917,6 +1917,57 @@ class RouteAuthorizationTests(unittest.TestCase):
         overdue_page = self.client.get(f"/?tab=auto&car_id={car_id}")
         self.assertIn("Срок ТО наступил или прошёл", overdue_page.text)
 
+    def test_vehicle_operating_cost_uses_logged_mileage_range_and_excludes_fund_transfers(self):
+        with self.TestSessionLocal() as db:
+            car = models.CarProfile(family_id=self.family_a_id, car_name="Analytics car")
+            other = models.CarProfile(family_id=self.family_a_id, car_name="Other analytics car")
+            db.add_all([car, other])
+            db.commit()
+            car_id, other_id = car.id, other.id
+            db.add_all([
+                models.CarLog(family_id=self.family_a_id, car_id=car_id, log_type="mileage",
+                    title="Start mileage", mileage_at=10000),
+                models.CarLog(family_id=self.family_a_id, car_id=car_id, log_type="fuel",
+                    title="Fuel", amount=3000, liters=40, mileage_at=12000),
+                models.CarLog(family_id=self.family_a_id, car_id=car_id, log_type="parts",
+                    title="Parts", amount=1000, mileage_at=14000),
+                models.CarLog(family_id=self.family_a_id, car_id=car_id, log_type="mileage",
+                    title="End mileage", mileage_at=15000),
+                models.CarLog(family_id=self.family_a_id, car_id=car_id, log_type="transfer",
+                    title="Fund transfer", amount=9000, mileage_at=15000),
+                models.CarLog(family_id=self.family_a_id, car_id=other_id, log_type="fuel",
+                    title="Other car fuel", amount=50000, mileage_at=15000),
+            ])
+            db.commit()
+
+        response = self.client.get(f"/?tab=auto&car_id={car_id}")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Стоимость эксплуатации", response.text)
+        self.assertIn("5 000 км", response.text)
+        self.assertIn("0,8 ₽", response.text)
+        self.assertIn("800 ₽", response.text)
+        self.assertIn("3 000 ₽", response.text)
+        self.assertIn("1 000 ₽", response.text)
+        self.assertNotIn("50 000 ₽", response.text)
+        self.assertNotIn("9 000 ₽", response.text)
+
+    def test_vehicle_operating_cost_is_not_estimated_without_two_mileage_points(self):
+        with self.TestSessionLocal() as db:
+            car = models.CarProfile(family_id=self.family_a_id, car_name="No baseline car")
+            db.add(car)
+            db.commit()
+            car_id = car.id
+            db.add(models.CarLog(
+                family_id=self.family_a_id, car_id=car_id, log_type="fuel",
+                title="Fuel without mileage baseline", amount=2500, mileage_at=12000,
+            ))
+            db.commit()
+
+        response = self.client.get(f"/?tab=auto&car_id={car_id}")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Для расчёта внесите пробег хотя бы в двух разных точках", response.text)
+        self.assertNotIn("На 1 000 км", response.text)
+
     def test_service_cost_month_chart_uses_selected_car_and_includes_zero_months(self):
         today = realtime.now_msk().date()
         with self.TestSessionLocal() as db:
