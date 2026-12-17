@@ -1371,7 +1371,12 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
             a1: []
         }));
         window.dispatchEvent(new CustomEvent('family-english-progress'));
+        window.dispatchEvent(new Event('storage'));
     }""")
+    page.wait_for_function(
+        "() => (document.querySelector('#english-daily-tasks')?.children.length || 0) >= 2",
+        timeout=10000,
+    )
     assert page.locator("#english-exam-levels button").nth(1).is_enabled()
     daily_plan = page.locator("#english-daily-tasks").inner_text()
     # All A0/A1 learning stages are complete, but only the A0 exam is
