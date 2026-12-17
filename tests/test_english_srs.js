@@ -33,7 +33,7 @@ const firstImport = srs.importLegacy('a1', a1, [{
 }]);
 assert.equal(firstImport.imported, 1);
 const secondImport = srs.importLegacy('a2', a2, [{
-  id: '2-0', repetitions: 3, attempts: 2, dueAt: now + 2 * 86400000
+  id: '2-0', repetitions: 2, interval: 3, attempts: 2, dueAt: now + 2 * 86400000
 }]);
 assert.equal(secondImport.imported, 1);
 assert.equal(srs.get(a2[0]).attempts, 4, 'repeated migration must not double-count the same legacy history');
