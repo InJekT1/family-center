@@ -216,7 +216,8 @@
   function connectorProgress(){const data=readConnectors();return data[connectorLevel]||{best:0,last:0,attempts:0,mistakes:[]};}
   function updateConnectorLevel(){
     const data=readConnectors();
-    $('english-connectors-record').textContent=['a0','a1'].map(l=>l.toUpperCase()+': '+(data[l]?.attempts||0)+' занятий · лучший результат '+(data[l]?.best||0)+'%').join('  |  ');
+    const record=$('english-connectors-record');
+    if(record)record.textContent=['a0','a1'].map(l=>l.toUpperCase()+': '+(data[l]?.attempts||0)+' занятий · лучший результат '+(data[l]?.best||0)+'%').join('  |  ');
     ['a0','a1'].forEach(l=>{const b=$('english-connectors-level-'+l);if(b){b.className=l===connectorLevel?'primary small':'secondary small';b.setAttribute('aria-pressed',String(l===connectorLevel));}});
   }
   function renderConnector(){
