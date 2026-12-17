@@ -126,9 +126,13 @@
       const old = read('familyCenterEnglish' + level + 'Words_v1') || {};
       Object.keys(old).forEach(sourceId => put(aliases.get(level + ':' + sourceId), old[sourceId], 'familyCenterEnglish' + level + 'Words_v1'));
     });
-    if (migrated) write(PROGRESS_KEY, progress);
-    write(STORAGE_KEY, { version: VERSION, migratedAt: new Date().toISOString(), migratedRecords: migrated, sourceLevels: LEVELS.slice() });
-    return migrated;
+    // Never mark migration complete unless the canonical progress snapshot was saved.
+    if (migrated && !write(PROGRESS_KEY, progress)) return 0;
+    const savedStatus = write(STORAGE_KEY, {
+      version: VERSION, migratedAt: new Date().toISOString(),
+      migratedRecords: migrated, sourceLevels: LEVELS.slice()
+    });
+    return savedStatus ? migrated : 0;
   }
 
   function audit() {
