@@ -1962,7 +1962,6 @@ def home(
             "car": car if user.show_auto else None, "cars": cars if user.show_auto else [], "mileage_due": mileage_due if user.show_auto else False, "car_logs": car_logs if user.show_auto else [],
             "today_iso": realtime.now_msk().date().isoformat(),
             "service_soon_date": (realtime.now_msk().date() + timedelta(days=14)).isoformat(),
-            "mileage_checked_at": car.last_mileage_check,
             "service_error": request.query_params.get("service_error", ""),
             "eng_lvl": eng_lvl if user.show_english else None, "all_words": all_words if user.show_english else [], "user_prog": user_prog if user.show_english else {},
             "available_stories": available_stories if user.show_english else [], "level_order": english_data.LEVEL_ORDER,
