@@ -411,6 +411,27 @@
         <form action="/car/settings" method="post" id="car-monthly-settings-form">
             <input type="hidden" name="car_id" value="{{ car.id }}">
             <input type="text" name="car_name" value="{{ car.car_name }}" placeholder="Название автомобиля" required>
+            <div style="font-size:12px;font-weight:700;margin:8px 0 5px;">Внешний вид</div>
+            <div class="grid-2">
+                <div><small>Тип автомобиля</small><select name="car_type" aria-label="Тип кузова">
+                    <option value="sedan" {% if car.car_type == 'sedan' %}selected{% endif %}>Седан</option>
+                    <option value="hatchback" {% if car.car_type == 'hatchback' %}selected{% endif %}>Хэтчбек</option>
+                    <option value="suv" {% if car.car_type == 'suv' %}selected{% endif %}>Внедорожник</option>
+                    <option value="wagon" {% if car.car_type == 'wagon' %}selected{% endif %}>Универсал</option>
+                    <option value="minivan" {% if car.car_type == 'minivan' %}selected{% endif %}>Минивэн</option>
+                    <option value="pickup" {% if car.car_type == 'pickup' %}selected{% endif %}>Пикап</option>
+                </select></div>
+                <div><small>Цвет</small><select name="car_color" aria-label="Цвет автомобиля">
+                    <option value="#64748b" {% if car.car_color == '#64748b' %}selected{% endif %}>Серый</option>
+                    <option value="#2563eb" {% if car.car_color == '#2563eb' %}selected{% endif %}>Синий</option>
+                    <option value="#16a34a" {% if car.car_color == '#16a34a' %}selected{% endif %}>Зелёный</option>
+                    <option value="#dc2626" {% if car.car_color == '#dc2626' %}selected{% endif %}>Красный</option>
+                    <option value="#9333ea" {% if car.car_color == '#9333ea' %}selected{% endif %}>Фиолетовый</option>
+                    <option value="#d97706" {% if car.car_color == '#d97706' %}selected{% endif %}>Оранжевый</option>
+                    <option value="#0f172a" {% if car.car_color == '#0f172a' %}selected{% endif %}>Чёрный</option>
+                    <option value="#e5e7eb" {% if car.car_color == '#e5e7eb' %}selected{% endif %}>Белый</option>
+                </select></div>
+            </div>
             <div class="grid-2">
                 <div><small>Текущий пробег, км</small><input type="number" min="0" name="current_mileage" value="{{ car.current_mileage }}" required></div>
                 <div><small>Пробег при замене масла, км</small><input type="number" min="0" name="last_oil_mileage" value="{{ car.last_oil_mileage }}" required></div>
