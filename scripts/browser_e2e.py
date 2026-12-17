@@ -1223,14 +1223,14 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
     open_more_section(page, "Английский", "english")
     assert page.locator("#english-units-list button").first.is_disabled()
 
-    # Seven reading lessons are not enough to unlock A1 vocabulary.
+    # Eleven reading lessons are not enough; all twelve must be complete.
     page.evaluate("""() => {
         const done = total => Object.fromEntries(
             Array.from({length: total}, (_, index) => [String(index), {
                 done: true, score: 5, completedAt: new Date().toISOString()
             }])
         );
-        localStorage.setItem('familyCenterEnglishReading_v1', JSON.stringify(done(8)));
+        localStorage.setItem('familyCenterEnglishReading_v1', JSON.stringify(done(12)));
     }""")
     page.reload(wait_until="domcontentloaded")
     page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
