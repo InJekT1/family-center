@@ -6,8 +6,8 @@
     .replace(/[’‘\u0060]/g,"'").replace(/[‐‑‒–—]/g,'-')
     .replace(/[^\p{L}\p{N}' -]+/gu,' ').replace(/\s+/g,' ').trim();
   const identity=(word,translation,senseId='')=>{
-    const lemma=normalize(word),sense=normalize(senseId||translation);
-    return lemma&&sense?'lex:'+encodeURIComponent(lemma)+'::'+encodeURIComponent(sense):'';
+    const lemma=normalize(word);
+    return lemma?'lex:'+encodeURIComponent(lemma):'';
   };
   const entries=new Map(),levels=new Map();
   function registerLevel(level,items){
@@ -18,7 +18,8 @@
       const translation=item.translation||item.ru;
       const id=item.canonicalId||identity(item.word,translation,item.senseId);
       if(!id)return;
-      const current=entries.get(id)||{id,word:item.word,translation,levels:[],aliases:[],examples:[]};
+      const current=entries.get(id)||{id,word:item.word,translation,translations:[],levels:[],aliases:[],examples:[]};
+      if(!current.translations.includes(translation))current.translations.push(translation);
       if(!current.levels.includes(level))current.levels.push(level);
       const alias=String(item.word);
       if(!current.aliases.includes(alias))current.aliases.push(alias);
