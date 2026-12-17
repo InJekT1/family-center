@@ -71,45 +71,30 @@
     {% set km_since_oil = car.current_mileage - car.last_oil_mileage %}
     {% set km_until_oil = car.oil_interval - km_since_oil %}
 
-    <div class="card" style="{% if mileage_due %}background:#fef3c7;border:1.5px solid #f59e0b;{% endif %}">
-        <div class="row" style="margin-bottom:6px;">
-            <div style="font-weight:700;font-size:14px;">📍 Еженедельный пробег</div>
-            {% if mileage_due %}<span style="font-size:11px;font-weight:700;color:#b45309;">Пора обновить</span>{% else %}<span style="font-size:11px;color:var(--muted);">Актуален</span>{% endif %}
-        </div>
-        <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Текущие показания: <b>{{ car.current_mileage | money }} км</b>
-            {% if car.last_mileage_check %} · Обновлено: {{ car.last_mileage_check.strftime('%d.%m.%Y') }}{% else %} · Дата внесения не указана{% endif %}
-        </div>
-        {% if mileage_due %}<div style="font-size:12px;color:#92400e;margin-bottom:8px;">Прошла неделя — внесите показания одометра, чтобы точнее рассчитывать сроки ТО.</div>{% endif %}
+    <div class="card" style="padding:10px 12px;{% if mileage_due %}background:#fef3c7;border:1.5px solid #f59e0b;{% endif %}">
         <details {% if mileage_due %}open{% endif %}>
-            <summary style="cursor:pointer;color:var(--primary);font-size:13px;font-weight:600;">＋ Внести пробег</summary>
+            <summary style="cursor:pointer;list-style:none;font-size:12px;font-weight:650;">📍 Пробег · {{ car.current_mileage | money }} км <span style="color:var(--muted);font-weight:500;">{% if mileage_due %}· пора обновить{% else %}· актуален{% endif %}</span></summary>
+            <div style="font-size:11px;color:var(--muted);margin:8px 0;">{% if car.last_mileage_check %}Последнее обновление: {{ car.last_mileage_check.strftime('%d.%m.%Y') }}{% else %}Дата внесения не указана{% endif %}</div>
+            {% if mileage_due %}<div style="font-size:12px;color:#92400e;margin-bottom:8px;">Прошла неделя — обновите показания одометра.</div>{% endif %}
             <form action="/car/mileage" method="post" class="row" style="margin:8px 0 0;gap:8px;">
                 <input type="hidden" name="car_id" value="{{ car.id }}">
-                <input type="number" name="new_mileage" min="{{ car.current_mileage }}" max="10000000" value="{{ car.current_mileage }}" placeholder="Пробег, км" aria-label="Текущий пробег автомобиля" style="margin:0;height:42px;flex:1;" required>
-                <button type="submit" class="small" style="height:42px;">Сохранить</button>
+                <input type="number" name="new_mileage" min="{{ car.current_mileage }}" max="10000000" value="{{ car.current_mileage }}" placeholder="Пробег, км" aria-label="Текущий пробег автомобиля" style="margin:0;height:40px;flex:1;" required>
+                <button type="submit" class="small" style="height:40px;">Сохранить</button>
             </form>
         </details>
     </div>
 
-    <!-- Единый Общий фонд Авто (бензин, амортизация, ТО и ремонт) -->
+    <!-- Единый компактный блок фонда, заправки и расчёта -->
     <div class="card" style="padding:12px;">
-        <div class="row" style="margin-bottom: 8px;">
-            <div>
-                <div style="font-size: 12px; opacity: 0.75;">Автомобиль</div>
-                <div style="font-size: 20px; font-weight: 800;">🚗 {{ car.car_name }}</div>
-            </div>
-            <button type="button" class="small" style="background: rgba(255,255,255,0.18);" onclick="openSheet('sheet-car-calc')">⚙️ Расчет</button>
+        <div class="row" style="align-items:center;margin-bottom:4px;">
+            <div style="font-size:12px;color:var(--muted);font-weight:650;">Фонд автомобиля</div>
+            <button type="button" class="secondary small" style="margin:0;" onclick="openSheet('sheet-car-calc')">⚙️ Настройки</button>
         </div>
-
-        <div style="background: rgba(255,255,255,0.12); border-radius: 16px; padding: 12px; margin-top: 10px;">
-            <div style="font-size: 12px; opacity: 0.85;">💰 Фонд автомобиля: бензин, ТО и ремонт</div>
-            <div style="font-size: 28px; font-weight: 800; color: #4ade80; margin: 4px 0;">{{ car.maintenance_fund | money }} ₽</div>
-            <div style="font-size: 12px; opacity: 0.85;">
-                План на бензин в мес.: <b>{{ car.fuel_budget_month | money }} ₽</b> • Потрачено на бензин: <b>{{ car.fuel_spent_month | money }} ₽</b>
-            </div>
-            <div class="grid-2" style="margin-top: 10px; gap: 6px;">
-                <button type="button" class="success" style="height: 40px; font-size: 13px;" onclick="openSheet('sheet-car-deposit')">+ Пополнить фонд</button>
-                <button type="button" style="background: #2563eb; height: 40px; font-size: 13px;" onclick="openSheet('sheet-car-fuel')">⛽ Заправка</button>
-            </div>
+        <div style="font-size:25px;font-weight:800;margin:3px 0;">{{ car.maintenance_fund | money }} ₽</div>
+        <div style="font-size:11px;color:var(--muted);">Бензин в месяц: {{ car.fuel_budget_month | money }} ₽ · Потрачено: {{ car.fuel_spent_month | money }} ₽</div>
+        <div class="grid-2" style="margin-top:8px;gap:6px;">
+            <button type="button" class="success small" style="height:36px;font-size:12px;" onclick="openSheet('sheet-car-deposit')">＋ Пополнить</button>
+            <button type="button" class="secondary small" style="height:36px;font-size:12px;" onclick="openSheet('sheet-car-fuel')">⛽ Заправка</button>
         </div>
     </div>
 
