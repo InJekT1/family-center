@@ -87,6 +87,10 @@
   }
 
   function migrateLegacyProgress() {
+    const priorStatus = read(STORAGE_KEY) || {};
+    if (Number(priorStatus.version) >= VERSION && priorStatus.migratedAt) return 0;
+    const loadedLevels = new Set(occurrences.map(row => row.level));
+    if (!LEVELS.every(level => loadedLevels.has(level))) return 0;
     const progress = read(PROGRESS_KEY) || {};
     let migrated = 0;
     const put = (id, value, legacyKey) => {
@@ -117,8 +121,7 @@
       Object.keys(old).forEach(sourceId => put(aliases.get(level + ':' + sourceId), old[sourceId], 'familyCenterEnglish' + level + 'Words_v1'));
     });
     if (migrated) write(PROGRESS_KEY, progress);
-    const status = read(STORAGE_KEY) || {};
-    write(STORAGE_KEY, { version: VERSION, migratedAt: status.migratedAt || new Date().toISOString(), migratedRecords: Math.max(Number(status.migratedRecords) || 0, migrated) });
+    write(STORAGE_KEY, { version: VERSION, migratedAt: new Date().toISOString(), migratedRecords: migrated, sourceLevels: LEVELS.slice() });
     return migrated;
   }
 
