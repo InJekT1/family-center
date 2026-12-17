@@ -1374,10 +1374,10 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
     unlock_local_vault(page)
     assert page.locator("#english-exam-levels button").nth(1).is_enabled()
     daily_plan = page.locator("#english-daily-tasks").inner_text()
-    # After A1 is passed, the daily plan correctly advances to A2 rather
-    # than continuing to show the completed A0/A1 exam-preparation tasks.
-    assert "Новый материал A2" in daily_plan
-    assert "Смешанная грамматика A2" in daily_plan
+    # All A0/A1 learning stages are complete, but only the A0 exam is
+    # passed above; the daily plan must therefore prepare the learner for A1.
+    assert "Подготовка к экзамену" in daily_plan
+    assert "Повторение перед экзаменом" in daily_plan
     assert int(page.locator("#english-week-tests").inner_text()) >= 2
 
     # A passed A1 attempt unlocks the corresponding course certificate.
