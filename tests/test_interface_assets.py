@@ -2734,3 +2734,45 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertIn("target:'english-c2'", path)
         self.assertIn("c2:'familyCenterEnglishC2Exam_v1'", cert)
         self.assertIn('familyCenterEnglishC2Exam_v1', daily)
+
+
+
+class EnglishCourseIntegrationRegressionTests(unittest.TestCase):
+    def test_daily_plan_and_certificate_use_the_current_b1_block_count(self):
+        root = Path(__file__).resolve().parents[1]
+        daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
+        certificates = (root / "static" / "english_certificates.js").read_text(encoding="utf-8")
+        self.assertIn("b1Done===64?'Все 64 блока B1 пройдены.", daily)
+        self.assertNotIn("b1Done===54", daily)
+        self.assertIn("после 64 блоков и экзамена", certificates)
+        self.assertNotIn("после 54 блоков и экзамена", certificates)
+
+    def test_advanced_levels_unlock_only_from_the_previous_level_exam(self):
+        root = Path(__file__).resolve().parents[1]
+        expectations = {
+            "english_b1.js": "familyCenterEnglishA2Exam_v1",
+            "english_b2.js": "familyCenterEnglishB1Exam_v1",
+            "english_c1.js": "familyCenterEnglishB2Exam_v1",
+            "english_c2.js": "familyCenterEnglishC1Exam_v1",
+        }
+        for filename, prerequisite in expectations.items():
+            script = (root / "static" / filename).read_text(encoding="utf-8")
+            self.assertIn(prerequisite, script, filename)
+            self.assertIn("function unlocked()", script, filename)
+            self.assertNotRegex(
+                script,
+                r"function unlocked\(\)\\{[^}]*read\\(EXAM",
+                filename,
+            )
+
+    def test_daily_plan_cache_versions_match_updated_assets(self):
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        for asset in (
+            "english_b2.js?v=8",
+            "english_c1.js?v=10",
+            "english_c2.js?v=4",
+            "english_certificates.js?v=5",
+            "english_daily.js?v=19",
+        ):
+            self.assertIn(asset, index)
