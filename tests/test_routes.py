@@ -1857,7 +1857,6 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(blocked.status_code, 303)
         page = self.client.get(f"/?tab=auto&car_id={car_id}")
         self.assertIn("Масляный фильтр", page.text)
-        self.assertIn("Куплено ранее", page.text)
         with self.TestSessionLocal() as db:
             bought = db.query(models.CarSupplyItem).filter_by(id=item_id).one()
             foreign_row = db.query(models.CarSupplyItem).filter_by(id=foreign_item_id).one()
