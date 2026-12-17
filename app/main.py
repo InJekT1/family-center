@@ -4867,6 +4867,49 @@ def save_car_service_plan(
     return RedirectResponse(url=f"/?tab=auto&car_id={car.id}", status_code=303)
 
 
+@app.post("/car/supplies/import-plan")
+def import_car_service_plan_supplies(
+    request: Request,
+    car_id: int = Form(0),
+    db: Session = Depends(database.get_db),
+):
+    user = get_current_user(request, db)
+    if not user or not user.show_auto:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
+    car = _get_family_car(db, user.family_id, car_id)
+    if not car:
+        return RedirectResponse(url="/?tab=auto&service_error=invalid_vehicle", status_code=303)
+
+    # Plan text is intentionally simple: comma, semicolon or newline separated.
+    # Normalize whitespace and compare case-insensitively to avoid active duplicates.
+    raw_items = (car.next_service_items or "").replace(";", ",").replace("\n", ",")
+    candidates = [" ".join(part.split()) for part in raw_items.split(",")]
+    candidates = [part[:120] for part in candidates if part][:30]
+    existing = db.query(models.CarSupplyItem).filter(
+        models.CarSupplyItem.family_id == user.family_id,
+        models.CarSupplyItem.car_id == car.id,
+        models.CarSupplyItem.is_archived.is_(False),
+    ).all()
+    known = {item.name.casefold() for item in existing}
+    added = 0
+    now = realtime.now_msk()
+    for name in candidates:
+        key = name.casefold()
+        if key in known:
+            continue
+        db.add(models.CarSupplyItem(
+            family_id=user.family_id, car_id=car.id, name=name,
+            quantity="", is_bought=False, is_archived=False, created_at=now,
+        ))
+        known.add(key)
+        added += 1
+    if added:
+        db.commit()
+    return RedirectResponse(
+        url=f"/?tab=auto&car_id={car.id}&supply_imported={added}", status_code=303
+    )
+
+
 @app.post("/car/supplies/add")
 def add_car_supply_item(
     request: Request,
