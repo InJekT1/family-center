@@ -1942,6 +1942,10 @@ def home(
             document.days_left = (date.fromisoformat(document.expires_on) - today).days
         except (TypeError, ValueError):
             document.days_left = None
+    documents_due_count = sum(
+        1 for document in car_documents
+        if document.days_left is not None and document.days_left <= document.remind_days
+    )
 
     # Unified maintenance history: completed services, parts/repairs and oil changes.
     # Keep it separate from fuel and reserve movements; those remain in the general car log.
@@ -2130,6 +2134,7 @@ def home(
             "car_seasonal_tasks": car_seasonal_tasks if user.show_auto else [],
             "car_seasonal_archive": car_seasonal_archive if user.show_auto else [],
             "car_documents": car_documents if user.show_auto else [],
+            "documents_due_count": documents_due_count if user.show_auto else 0,
             "seasonal_soon_date": (realtime.now_msk().date() + timedelta(days=30)).isoformat(),
             "car_service_cost_total": car_service_cost_total if user.show_auto else 0,
             "car_service_cost_year": car_service_cost_year if user.show_auto else 0,
