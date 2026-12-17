@@ -15,8 +15,9 @@ let queue=[],position=0,score=0,review=false,answered=false,current=null;
 function mistakes(){const v=read(MISTAKES,{items:[]});return Array.isArray(v.items)?v.items:[]}
 function renderSummary(){
 const state=read(KEY,{attempts:0,correct:0,best:0}),errors=mistakes();
-$('english-a2-sound-summary').textContent='Попыток: '+(state.attempts||0)+' · верных ответов: '+(state.correct||0)+' · в очереди повторения: '+errors.length;
-$('english-a2-sound-review').textContent='Повторить ошибки ('+errors.length+')';$('english-a2-sound-review').disabled=!errors.length;
+const summary=$('english-a2-sound-summary'),reviewButton=$('english-a2-sound-review');
+if(summary)summary.textContent='Попыток: '+(state.attempts||0)+' · верных ответов: '+(state.correct||0)+' · в очереди повторения: '+errors.length;
+if(reviewButton){reviewButton.textContent='Повторить ошибки ('+errors.length+')';reviewButton.disabled=!errors.length;}
 }
 function start(isReview=false){
 review=isReview;const errors=mistakes(),ids=new Set(errors.map(x=>x.id));
