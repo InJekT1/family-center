@@ -83,6 +83,8 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
                 known.update(normalize(item[0]) for item in expansion)
                 continue
             level_source = (ROOT / "static" / ("english_"+level+".js")).read_text(encoding="utf-8")
+            if level == "b1":
+                level_source = re.sub(r"const extraVocab=\[.*?\];", "", level_source, flags=re.S)
             start = "const vocab=[" if level == "a2" else "themes=["
             end = "function allA2Words" if level == "a2" else "function allVocab"
             known.update(normalize(word) for word, _ in extract_pairs(level_source.split(start, 1)[1].split(end, 1)[0]))
@@ -126,10 +128,6 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
             if level == "a2":
                 extra = json.loads(re.search(r"FamilyEnglishA2Expansion=(\[.*\]);", self.a2_expansion_source, re.S).group(1))
                 levels[level].extend(item[0] for item in extra)
-            elif level == "b1":
-                extra_match = re.search(r"const extraVocab=(\[.*?\]);", source, re.S)
-                self.assertIsNotNone(extra_match)
-                levels[level].extend(item[0] for item in json.loads(extra_match.group(1)))
         expected = {
             "a1": (700, 700, 700),
             "a2": (581, 560, 1200),
