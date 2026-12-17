@@ -1241,6 +1241,11 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
     assert exam_buttons.nth(0).is_enabled()
     assert exam_buttons.nth(1).is_disabled()
 
+    # The vocabulary unit lives inside a collapsed module panel. Expand it
+    # before interacting with the category buttons on the mobile viewport.
+    page.locator("#english-panel-english-vocabulary-units > summary").click()
+    page.locator("#english-units-list button").nth(7).wait_for(state="visible", timeout=10000)
+
     # The final vocabulary chunk contains one new word; its quiz must include
     # four previously studied words so the learner still gets five questions.
     page.locator("#english-units-list button").nth(7).click()
