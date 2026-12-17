@@ -2618,7 +2618,7 @@ class EnglishB2CompleteCourseTests(unittest.TestCase):
         self.assertIn("familyCenterEnglishB2_v1", path)
         self.assertIn("familyCenterEnglishB2Exam_v1", cert)
         self.assertIn("id:'b2'", cert)
-        self.assertIn("english_b2.js?v=26", index)
+        self.assertIn("english_b2.js?v=27", index)
 
     def test_b2_added_vocabulary_uses_individual_contextual_bilingual_examples(self):
         root = Path(__file__).resolve().parents[1]
@@ -2831,7 +2831,7 @@ class EnglishCourseIntegrationRegressionTests(unittest.TestCase):
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         for asset in (
             "english_b1.js?v=25",
-            "english_b2.js?v=26",
+            "english_b2.js?v=27",
             "english_c1.js?v=22",
             "english_c2.js?v=15",
             "english_certificates.js?v=8",
@@ -2867,7 +2867,7 @@ class EnglishExamHistoryAndSpacedRepetitionTests(unittest.TestCase):
         for asset in (
             "english_a2.js?v=29",
             "english_b1.js?v=25",
-            "english_b2.js?v=26",
+            "english_b2.js?v=27",
             "english_c1.js?v=22",
             "english_c2.js?v=15",
         ):
@@ -3036,7 +3036,7 @@ class EnglishAdvancedLevelUnlockCompletionTests(unittest.TestCase):
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         for asset in (
             "english_b1.js?v=25",
-            "english_b2.js?v=26",
+            "english_b2.js?v=27",
             "english_c1.js?v=22",
             "english_c2.js?v=15",
         ):
@@ -3069,7 +3069,7 @@ class EnglishExamAccessHardeningTests(unittest.TestCase):
             "english_exams.js?v=10",
             "english_a2.js?v=29",
             "english_b1.js?v=25",
-            "english_b2.js?v=26",
+            "english_b2.js?v=27",
             "english_c1.js?v=22",
             "english_c2.js?v=15",
         ):
