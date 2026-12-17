@@ -2855,8 +2855,8 @@ class EnglishFoundationExamHistoryTests(unittest.TestCase):
         exams = (root / "static" / "english_exams.js").read_text(encoding="utf-8")
         a2 = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
         certificates = (root / "static" / "english_certificates.js").read_text(encoding="utf-8")
-        self.assertIn("(state.a0||[]).some(x=>x.passed)", exams)
-        self.assertIn("(ex.a1||[]).some(x=>x.passed)", a2)
+        self.assertIn("(state.a0||[]).some(x=>x&&x.passed===true&&Number(x.percent)>=80)", exams)
+        self.assertIn("(ex.a1||[]).some(x=>x&&x.passed===true&&Number(x.percent)>=80)", a2)
         self.assertIn("const list=read(EXAMS,{})[level]||[]", certificates)
         self.assertIn("x&&x.passed&&Number(x.percent)>=80", certificates)
 
