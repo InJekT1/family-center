@@ -1388,7 +1388,7 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
     assert "Подготовка к экзамену" in daily_plan, (
         f"Expected exam preparation; daily plan={daily_plan!r}; "
         f"local progress snapshot={daily_progress!r}"
-    ), daily_plan
+    )
     assert "Повторение перед экзаменом" in daily_plan, daily_plan
     assert int(page.locator("#english-week-tests").inner_text()) >= 2
 
