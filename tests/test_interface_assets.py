@@ -3072,7 +3072,7 @@ class EnglishAdvancedExamBlueprintTests(unittest.TestCase):
             themes = json.loads(re.search(r",themes=(\[.*?\]),readings=", script, re.S).group(1))
             readings = json.loads(re.search(r",readings=(\[.*?\]),listening=", script, re.S).group(1))
             listening = json.loads(re.search(r",listening=(\[.*?\]),speaking=", script, re.S).group(1))
-            expected = len(grammar) + 20 + len(readings) + len(listening) + 2 + len(grammar)
+            expected = len(grammar) + 10 + len(readings) + len(listening) + 2 + len(grammar)
             self.assertEqual(expected, 44, level)
             self.assertIn("slice(0,10)", script, level)
             self.assertIn("return shuffle(out)", script, level)
