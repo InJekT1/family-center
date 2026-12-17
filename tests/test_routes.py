@@ -1938,6 +1938,78 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(other_task.completed_count, 0)
             self.assertEqual(foreign_task.completed_count, 0)
 
+    def test_seasonal_templates_add_expected_tasks_and_are_idempotent_per_vehicle(self):
+        with self.TestSessionLocal() as db:
+            car = models.CarProfile(family_id=self.family_a_id, car_name="Template car")
+            other = models.CarProfile(family_id=self.family_a_id, car_name="Other template car")
+            foreign = models.CarProfile(family_id=self.family_b_id, car_name="Foreign template car")
+            db.add_all([car, other, foreign])
+            db.commit()
+            car_id, other_id, foreign_id = car.id, other.id, foreign.id
+            existing = models.CarSeasonalTask(
+                family_id=self.family_a_id, car_id=car_id,
+                title="Проверить аккумулятор перед зимой", category="Аккумулятор",
+                due_date="2027-10-01", repeat_months=12,
+            )
+            db.add(existing)
+            db.commit()
+
+        winter = self.client.post("/car/seasonal/apply-template", data={
+            "car_id": str(car_id), "template_key": "winter",
+        }, follow_redirects=False)
+        self.assertEqual(winter.status_code, 303)
+        self.assertIn("seasonal_added=2", winter.headers["location"])
+        self.assertIn("seasonal_skipped=1", winter.headers["location"])
+
+        repeated = self.client.post("/car/seasonal/apply-template", data={
+            "car_id": str(car_id), "template_key": "winter",
+        }, follow_redirects=False)
+        self.assertEqual(repeated.status_code, 303)
+        self.assertIn("seasonal_added=0", repeated.headers["location"])
+        self.assertIn("seasonal_skipped=3", repeated.headers["location"])
+
+        summer = self.client.post("/car/seasonal/apply-template", data={
+            "car_id": str(car_id), "template_key": "summer",
+        }, follow_redirects=False)
+        self.assertEqual(summer.status_code, 303)
+        self.assertIn("seasonal_added=3", summer.headers["location"])
+
+        foreign_attempt = self.client.post("/car/seasonal/apply-template", data={
+            "car_id": str(foreign_id), "template_key": "winter",
+        }, follow_redirects=False)
+        self.assertEqual(foreign_attempt.status_code, 303)
+        invalid_template = self.client.post("/car/seasonal/apply-template", data={
+            "car_id": str(car_id), "template_key": "unknown",
+        }, follow_redirects=False)
+        self.assertIn("seasonal_error=invalid_template", invalid_template.headers["location"])
+
+        with self.TestSessionLocal() as db:
+            car_tasks = db.query(models.CarSeasonalTask).filter_by(
+                family_id=self.family_a_id, car_id=car_id, is_active=True,
+            ).all()
+            other_tasks = db.query(models.CarSeasonalTask).filter_by(
+                family_id=self.family_a_id, car_id=other_id,
+            ).all()
+            foreign_tasks = db.query(models.CarSeasonalTask).filter_by(
+                family_id=self.family_b_id, car_id=foreign_id,
+            ).all()
+            self.assertEqual(len(car_tasks), 6)
+            winter_tasks = [task for task in car_tasks if "зим" in task.title.casefold() or "омывающую" in task.title.casefold()]
+            summer_tasks = [task for task in car_tasks if task.title in {
+                "Переобуть автомобиль на летние шины", "Проверить кондиционер",
+                "Проверить охлаждающую жидкость",
+            }]
+            self.assertEqual(len(winter_tasks), 3)
+            self.assertEqual(len(summer_tasks), 3)
+            today = realtime.now_msk().date()
+            winter_due = main_module._next_seasonal_template_date(today, 10).isoformat()
+            summer_due = main_module._next_seasonal_template_date(today, 4).isoformat()
+            self.assertTrue(all(task.due_date == winter_due for task in winter_tasks))
+            self.assertTrue(all(task.due_date == summer_due for task in summer_tasks))
+            self.assertTrue(all(task.repeat_months == 12 for task in car_tasks))
+            self.assertEqual(len(other_tasks), 0)
+            self.assertEqual(len(foreign_tasks), 0)
+
     def test_seasonal_one_off_reminder_is_archived_when_completed(self):
         with self.TestSessionLocal() as db:
             car = models.CarProfile(
