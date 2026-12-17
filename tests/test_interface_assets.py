@@ -2594,7 +2594,7 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertIn('window.FamilyEnglishB2?.progress?.().examPassed===true', script)
         self.assertIn('familyCenterEnglishC1Exam_v1', script)
         self.assertIn('english-c1-exam-start', template)
-        self.assertIn('english_c1.js?v=6', index)
+        self.assertIn('english_c1.js?v=8', index)
         self.assertIn('Уровень C1 · Продвинутый', template)
         self.assertNotIn('Уровень C1 · Средний', template)
         self.assertIn('Экзамен B2 сдан. Можно начинать C1.', script)
@@ -2654,6 +2654,22 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertEqual(len({item['sample'] for item in writing}), 6)
 
 
+
+    def test_c1_grammar_questions_have_valid_options_and_contextual_prompts(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / 'static' / 'english_c1.js').read_text(encoding='utf-8')
+        grammar = json.loads(re.search(r"const grammar=(\\[.*?\\]),themes=", script, re.S).group(1))
+        questions = [question for lesson in grammar for question in lesson['qs']]
+        self.assertEqual(len(questions), 50)
+        for prompt, options, answer, explanation in questions:
+            self.assertTrue(prompt.strip())
+            self.assertEqual(len(options), 3)
+            self.assertEqual(len(set(options)), 3)
+            self.assertIn(answer, options)
+            self.assertTrue(explanation.strip())
+        self.assertIn('The first approach is costly. The second approach is ___', [q[0] for q in questions])
+        self.assertIn('The policy is effective ___ it is consistently enforced.', [q[0] for q in questions])
+        self.assertIn('The dataset differs from ___ collected previously.', [q[0] for q in questions])
 
     def test_c1_grammar_examples_are_contextual_and_not_repeated_placeholders(self):
         root = Path(__file__).resolve().parents[1]
