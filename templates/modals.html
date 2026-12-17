@@ -476,7 +476,7 @@
         <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">⛽ Внести заправку</h3><button class="secondary small" onclick="closeSheet('sheet-car-fuel')">✕</button></div>
         <form action="/car/fuel" method="post">
             <input type="hidden" name="car_id" value="{{ car.id }}">
-            <input type="hidden" name="operation_key" value="{{ budget_operation_token }}-car-fuel">
+            <input type="hidden" name="operation_key" value="{{ budget_operation_token }}-car-fuel-{{ car.id }}">
             <input type="number" step="0.01" name="amount" placeholder="Сумма по чеку ₽" style="font-size: 20px; font-weight: 700;" required>
             <input type="number" step="0.01" name="price_per_liter" value="{{ car.planned_fuel_price }}" placeholder="Цена за литр (напр. 74.38)" required>
             <input type="number" name="new_mileage" placeholder="Текущий пробег (необязательно)">
@@ -490,7 +490,7 @@
         <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">🔧 Запчасти / ТО</h3><button class="secondary small" onclick="closeSheet('sheet-car-maint')">✕</button></div>
         <form action="/car/maintenance" method="post">
             <input type="hidden" name="car_id" value="{{ car.id }}">
-            <input type="hidden" name="operation_key" value="{{ budget_operation_token }}-car-maintenance">
+            <input type="hidden" name="operation_key" value="{{ budget_operation_token }}-car-maintenance-{{ car.id }}">
             <select name="action_type">
                 <option value="parts">🛠 Купил запчасти / ремонт (списать из фонда ТО)</option>
                 <option value="oil_change">🛢 Заменил масло (сбросить счетчик + списать)</option>
@@ -508,7 +508,7 @@
         <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">💰 Пополнить фонд ТО</h3><button class="secondary small" onclick="closeSheet('sheet-car-deposit')">✕</button></div>
         <form action="/car/maintenance" method="post">
             <input type="hidden" name="car_id" value="{{ car.id }}">
-            <input type="hidden" name="operation_key" value="{{ budget_operation_token }}-car-deposit">
+            <input type="hidden" name="operation_key" value="{{ budget_operation_token }}-car-deposit-{{ car.id }}">
             <input type="hidden" name="action_type" value="deposit">
             <input type="number" step="0.01" name="amount" placeholder="Сумма взноса ₽" style="font-size: 20px; font-weight: 700;" required>
             <input type="text" name="title" value="Ежемесячный взнос на амортизацию" placeholder="Комментарий" required>
