@@ -1,0 +1,39 @@
+(() => {
+  'use strict';
+  const VERSION=1;
+  const TARGETS={a1:700,a2:1200,b1:2000,b2:4000,c1:6000,c2:8000};
+  const normalize=value=>String(value??'').normalize('NFKC').toLocaleLowerCase('en')
+    .replace(/[’‘\u0060]/g,"'").replace(/[‐‑‒–—]/g,'-')
+    .replace(/[^\p{L}\p{N}' -]+/gu,' ').replace(/\s+/g,' ').trim();
+  const identity=(word,translation,senseId='')=>{
+    const lemma=normalize(word),sense=normalize(senseId||translation);
+    return lemma&&sense?'lex:'+encodeURIComponent(lemma)+'::'+encodeURIComponent(sense):'';
+  };
+  const entries=new Map(),levels=new Map();
+  function registerLevel(level,items){
+    if(!TARGETS[level]||!Array.isArray(items))return {level,count:0,unique:0};
+    const ids=[];
+    items.forEach(item=>{
+      if(!item||!item.word||!(item.translation||item.ru))return;
+      const translation=item.translation||item.ru;
+      const id=item.canonicalId||identity(item.word,translation,item.senseId);
+      if(!id)return;
+      const current=entries.get(id)||{id,word:item.word,translation,levels:[],aliases:[],examples:[]};
+      if(!current.levels.includes(level))current.levels.push(level);
+      const alias=String(item.word);
+      if(!current.aliases.includes(alias))current.aliases.push(alias);
+      if(item.example)current.examples.push({level,text:item.example,translation:item.exampleRu||''});
+      entries.set(id,current);ids.push(id);
+    });
+    levels.set(level,ids);
+    return {level,count:items.length,unique:new Set(ids).size};
+  }
+  function uniqueCount(level){return new Set(levels.get(level)||[]).size;}
+  function cumulativeCount(level){
+    const order=['a1','a2','b1','b2','c1','c2'],end=order.indexOf(level);
+    if(end<0)return 0;
+    return new Set(order.slice(0,end+1).flatMap(key=>levels.get(key)||[])).size;
+  }
+  function snapshot(){return {version:VERSION,targets:{...TARGETS},levels:Object.fromEntries([...levels].map(([k,v])=>[k,{entries:v.length,unique:new Set(v).size}])),uniqueTotal:entries.size};}
+  window.FamilyEnglishWordRegistry={version:VERSION,targets:{...TARGETS},normalize,identity,registerLevel,uniqueCount,cumulativeCount,get:id=>entries.get(id)||null,snapshot};
+})();
