@@ -15,6 +15,7 @@
     let shoppingVisibleLimit = 50;
     let lockDbPromise = null;
     let syncRunning = false;
+    let syncRequested = false;
     let persistenceRequested = false;
     let retryTimer = null;
     let retryAttempt = 0;
@@ -316,51 +317,55 @@
         return Array.from(bytes, (b, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + b.toString(16).padStart(2, '0')).join('');
     }
     async function enqueue(taskId, desired) {
-        const snap = await currentSnapshot();
-        if (!snap || !snap.tasks.some(task => task.id === taskId)) throw new Error('Задача отсутствует в сохранённом списке. Подключитесь к интернету.');
-        const task = snap.tasks.find(item => item.id === taskId);
-        const operation = {
-            action_id: makeId(), user_id: snap.user_id, family_id: snap.family_id,
-            task_item_id: taskId, base_is_done: !!task.is_done,
-            base_updated_at: task.updated_at || null,
-            is_done: desired, created_at: new Date().toISOString()
-        };
-        await tx(QUEUE, 'readwrite', store => store.put(operation));
-        task.is_done = desired;
-        task.completed_at = desired ? operation.created_at : null;
-        await saveSnapshot(snap);
-        return operation;
+        return withQueueMutationLock(async () => {
+            const snap = await currentSnapshot();
+            if (!snap || !snap.tasks.some(task => task.id === taskId)) throw new Error('Задача отсутствует в сохранённом списке. Подключитесь к интернету.');
+            const task = snap.tasks.find(item => item.id === taskId);
+            const operation = {
+                action_id: makeId(), user_id: snap.user_id, family_id: snap.family_id,
+                task_item_id: taskId, base_is_done: !!task.is_done,
+                base_updated_at: task.updated_at || null,
+                is_done: desired, created_at: new Date().toISOString()
+            };
+            await tx(QUEUE, 'readwrite', store => store.put(operation));
+            task.is_done = desired;
+            task.completed_at = desired ? operation.created_at : null;
+            await saveSnapshot(snap);
+            return operation;
+        });
     }
     async function enqueueBudgetTransaction(payload) {
-        const snap = await currentSnapshot();
-        if (!snap || !snap.budget) throw new Error('Нет сохранённого бюджета. Откройте раздел с интернетом и повторите попытку.');
-        const validCategory = snap.budget.categories.some(item => item.type === payload.type && item.name === payload.category);
-        if (!validCategory) throw new Error('Категория отсутствует в сохранённом бюджете. Подключитесь к интернету и обновите категории.');
-        const operation = {
-            action_id: makeId(), kind: 'budget_transaction',
-            user_id: snap.user_id, family_id: snap.family_id,
-            operation_key: makeId(), payload: payload,
-            period_label: snap.budget.period_label || '',
-            created_at: new Date().toISOString(), status: 'pending'
-        };
-        await tx(QUEUE, 'readwrite', store => store.put(operation));
-        const budget = snap.budget;
-        const isVisibleInSnapshot = budget.budget_mode === 'personal'
-            ? !!payload.is_personal : !payload.is_personal;
-        if (isVisibleInSnapshot) {
-            budget.transactions.unshift({
-                id: 'local-' + operation.action_id, user_id: snap.user_id,
-                author_name: 'Вы (на устройстве)', type: payload.type,
-                category: payload.category, comment: payload.comment || '',
-                amount: Number(payload.amount), is_personal: !!payload.is_personal,
-                created_at: operation.created_at, pending: true
-            });
-            budget.totals[payload.type] = Number(budget.totals[payload.type] || 0) + Number(payload.amount);
-            budget.totals.balance = Number(budget.totals.income || 0) - Number(budget.totals.expense || 0);
-            await tx(SNAPSHOTS, 'readwrite', store => store.put(snap));
-            renderBudgetSnapshot(budget);
-        }
-        return operation;
+        return withQueueMutationLock(async () => {
+            const snap = await currentSnapshot();
+            if (!snap || !snap.budget) throw new Error('Нет сохранённого бюджета. Откройте раздел с интернетом и повторите попытку.');
+            const validCategory = snap.budget.categories.some(item => item.type === payload.type && item.name === payload.category);
+            if (!validCategory) throw new Error('Категория отсутствует в сохранённом бюджете. Подключитесь к интернету и обновите категории.');
+            const operation = {
+                action_id: makeId(), kind: 'budget_transaction',
+                user_id: snap.user_id, family_id: snap.family_id,
+                operation_key: makeId(), payload: payload,
+                period_label: snap.budget.period_label || '',
+                created_at: new Date().toISOString(), status: 'pending'
+            };
+            await tx(QUEUE, 'readwrite', store => store.put(operation));
+            const budget = snap.budget;
+            const isVisibleInSnapshot = budget.budget_mode === 'personal'
+                ? !!payload.is_personal : !payload.is_personal;
+            if (isVisibleInSnapshot) {
+                budget.transactions.unshift({
+                    id: 'local-' + operation.action_id, user_id: snap.user_id,
+                    author_name: 'Вы (на устройстве)', type: payload.type,
+                    category: payload.category, comment: payload.comment || '',
+                    amount: Number(payload.amount), is_personal: !!payload.is_personal,
+                    created_at: operation.created_at, pending: true
+                });
+                budget.totals[payload.type] = Number(budget.totals[payload.type] || 0) + Number(payload.amount);
+                budget.totals.balance = Number(budget.totals.income || 0) - Number(budget.totals.expense || 0);
+                await tx(SNAPSHOTS, 'readwrite', store => store.put(snap));
+                renderBudgetSnapshot(budget);
+            }
+            return operation;
+        });
     }
     async function enqueueShoppingOperation(type, fields) {
         return withQueueMutationLock(async () => {
@@ -1248,7 +1253,8 @@
     }
     async function syncQueue() {
         // Never prompt for a PIN or replay private operations from a backgrounded tab.
-        if (syncRunning || !navigator.onLine || document.hidden) return;
+        if (syncRunning) { syncRequested = true; return; }
+        if (!navigator.onLine || document.hidden) return;
         if (Date.now() < retryNotBefore) {
             if (retryTimer === null) {
                 retryTimer = window.setTimeout(() => {
@@ -1260,6 +1266,7 @@
         }
         if (retryTimer !== null) window.clearTimeout(retryTimer);
         retryTimer = null;
+        syncRequested = false;
         syncRunning = true;
         try {
             const acquired = await withSyncLock(async () => {
@@ -1412,7 +1419,15 @@
         } catch (error) {
             setStatus(error.message || 'Нет связи. Изменения сохранены на устройстве.');
             scheduleSyncRetry(error.message || 'Синхронизация временно недоступна.');
-        } finally { syncRunning = false; }
+        } finally {
+            syncRunning = false;
+            // An enqueue can finish while this tab is replaying an older queue snapshot.
+            // Run one more pass after releasing the shared lock so the new operation is not stranded.
+            if (syncRequested && navigator.onLine && !document.hidden && Date.now() >= retryNotBefore) {
+                syncRequested = false;
+                Promise.resolve().then(() => syncQueue());
+            }
+        }
     }
     function updateTaskRow(form, desired) {
         const row = form.closest('.today-task');
