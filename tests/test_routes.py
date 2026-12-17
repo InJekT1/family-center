@@ -1789,6 +1789,81 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(logs[0].car_id, second_id)
             self.assertEqual(logs[0].mileage_at, 34500)
 
+    def test_fuel_and_repair_are_charged_to_the_selected_car_only(self):
+        with self.TestSessionLocal() as db:
+            first = models.CarProfile(
+                family_id=self.family_a_id, car_name="First car",
+                current_mileage=10000, maintenance_fund=300,
+            )
+            second = models.CarProfile(
+                family_id=self.family_a_id, car_name="Second car",
+                current_mileage=20000, maintenance_fund=700,
+            )
+            db.add_all([first, second])
+            db.commit()
+            first_id, second_id = first.id, second.id
+
+        fuel_response = self.client.post(
+            "/car/fuel",
+            data={
+                "car_id": str(second_id), "price_per_liter": "60",
+                "amount": "120", "new_mileage": "20100",
+                "operation_key": "fuel-second-car-only",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(fuel_response.status_code, 303)
+
+        repair_response = self.client.post(
+            "/car/maintenance",
+            data={
+                "car_id": str(second_id), "action_type": "parts",
+                "title": "Brake pads", "amount": "200",
+                "new_mileage": "20100",
+                "operation_key": "repair-second-car-only",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(repair_response.status_code, 303)
+
+        with self.TestSessionLocal() as db:
+            first = db.query(models.CarProfile).filter_by(id=first_id).one()
+            second = db.query(models.CarProfile).filter_by(id=second_id).one()
+            self.assertEqual(first.maintenance_fund, 300)
+            self.assertEqual(first.fuel_spent_month, 0)
+            self.assertEqual(first.current_mileage, 10000)
+            self.assertEqual(second.maintenance_fund, 380)
+            self.assertEqual(second.fuel_spent_month, 120)
+            self.assertEqual(second.current_mileage, 20100)
+            logs = db.query(models.CarLog).filter_by(family_id=self.family_a_id).all()
+            self.assertEqual(len(logs), 2)
+            self.assertEqual({log.car_id for log in logs}, {second_id})
+
+    def test_budget_close_fingerprint_tracks_every_family_vehicle(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            db.add_all([
+                models.CarProfile(
+                    family_id=self.family_a_id, car_name="First car",
+                    maintenance_fund=150, fuel_spent_month=20,
+                ),
+                models.CarProfile(
+                    family_id=self.family_a_id, car_name="Second car",
+                    maintenance_fund=350, fuel_spent_month=80,
+                ),
+            ])
+            db.commit()
+            state = main_module._budget_close_state(db, family)
+            self.assertEqual(len(state["cars"]), 2)
+            self.assertEqual(
+                sum(item["maintenance_fund"] for item in state["cars"]),
+                500,
+            )
+            self.assertEqual(
+                sum(item["fuel_spent_month"] for item in state["cars"]),
+                100,
+            )
+
     def test_car_id_from_another_family_cannot_be_modified(self):
         with self.TestSessionLocal() as db:
             foreign = models.CarProfile(
