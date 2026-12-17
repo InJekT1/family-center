@@ -276,6 +276,20 @@ class CarLog(Base):
     mileage_at = Column(Integer, default=0)
     created_at = Column(DateTime, default=datetime.now)
 
+class CarSupplyItem(Base):
+    """Consumables shopping list scoped to one family vehicle."""
+    __tablename__ = "car_supply_items"
+    id = Column(Integer, primary_key=True, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"), index=True)
+    car_id = Column(Integer, ForeignKey("car_profiles.id"), index=True)
+    name = Column(String(120))
+    quantity = Column(String(40), default="")
+    is_bought = Column(Boolean, default=False)
+    is_archived = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=datetime.now)
+    bought_at = Column(DateTime, nullable=True)
+
+
 class EnglishWord(Base):
     __tablename__ = "english_words"
     id = Column(Integer, primary_key=True, index=True)
