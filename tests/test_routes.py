@@ -1545,6 +1545,54 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(db.query(models.CarLog).filter_by(family_id=self.family_a_id).count(), 0)
 
 
+    def test_car_reserve_deposit_is_shared_budget_expense_and_idempotent(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            db.add(models.Transaction(
+                family_id=self.family_a_id, user_id=self.user_a_id,
+                author_name="User A", type="income", category="Salary",
+                amount=5000, is_personal=False,
+                period_label=family.current_period, is_archived=False,
+            ))
+            car = models.CarProfile(
+                family_id=self.family_a_id, car_name="Reserve test car",
+                current_mileage=10000, maintenance_fund=250,
+            )
+            db.add(car)
+            db.commit()
+            car_id = car.id
+
+        payload = {
+            "action_type": "deposit", "title": "Monthly car reserve",
+            "amount": "1200", "new_mileage": "10000", "car_id": str(car_id),
+            "operation_key": "car-reserve-shared-budget-once",
+        }
+        first = self.client.post("/car/maintenance", data=payload, follow_redirects=False)
+        retry = self.client.post("/car/maintenance", data=payload, follow_redirects=False)
+        self.assertEqual(first.status_code, 303)
+        self.assertEqual(retry.status_code, 303)
+
+        with self.TestSessionLocal() as db:
+            car = db.query(models.CarProfile).filter_by(id=car_id).one()
+            self.assertEqual(car.maintenance_fund, 1450)
+            auto_expenses = db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id, type="expense", category="Авто",
+                is_personal=False,
+            ).all()
+            self.assertEqual(len(auto_expenses), 1)
+            self.assertEqual(auto_expenses[0].amount, 1200)
+            self.assertEqual(auto_expenses[0].period_label, "10.12.2026 – 09.01.2027")
+            deposits = db.query(models.CarLog).filter_by(
+                family_id=self.family_a_id, car_id=car_id, log_type="deposit",
+            ).all()
+            self.assertEqual(len(deposits), 1)
+            self.assertEqual(deposits[0].amount, 1200)
+            # Later spending is booked only against the vehicle reserve.
+            self.assertEqual(db.query(models.Transaction).filter_by(
+                family_id=self.family_a_id, type="expense", category="Авто",
+            ).count(), 1)
+
     def test_car_reserve_deposit_cannot_exceed_shared_free_budget(self):
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
