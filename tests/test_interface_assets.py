@@ -3189,3 +3189,36 @@ class EnglishAdvancedWritingSampleLengthTests(unittest.TestCase):
                 with self.subTest(level=level, task=index):
                     self.assertGreaterEqual(words, task["min"], f"sample has only {words} words")
                     self.assertLessEqual(words, task["max"], f"sample has {words} words")
+
+
+class EnglishCumulativeVocabularyRegistryTests(unittest.TestCase):
+    def test_registry_defines_cumulative_targets_and_sense_aware_canonical_ids(self):
+        root = Path(__file__).resolve().parents[1]
+        registry = (root / "static" / "english_vocabulary_registry.js").read_text(encoding="utf-8")
+        self.assertIn("a1:700,a2:1200,b1:2000,b2:4000,c1:6000,c2:8000", registry)
+        self.assertIn("function cumulativeCount(level)", registry)
+        self.assertIn("function registerLevel(level,items)", registry)
+        self.assertIn("normalize(item.word)", registry)
+        self.assertIn("normalize(senseId||translation)", registry)
+        self.assertIn("new Set(order.slice(0,end+1).flatMap", registry)
+
+    def test_a1_review_uses_canonical_ids_and_keeps_unbounded_history(self):
+        root = Path(__file__).resolve().parents[1]
+        units = (root / "static" / "english_units.js").read_text(encoding="utf-8")
+        course = (root / "static" / "english_course.js").read_text(encoding="utf-8")
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("Vocabulary.registerLevel('a1',API.words)", units)
+        self.assertIn("canonicalId:id", units)
+        self.assertIn("item.canonicalId||item.id", units)
+        self.assertNotIn("reviewItems.slice(-500)", units)
+        self.assertIn("canonicalId:window.FamilyEnglishWordRegistry?.identity", course)
+        self.assertLess(index.index("english_vocabulary_registry.js"), index.index("english_course.js"))
+        self.assertLess(index.index("english_course.js"), index.index("english_units.js"))
+
+    def test_old_a1_review_records_are_migrated_without_losing_attempt_history(self):
+        root = Path(__file__).resolve().parents[1]
+        units = (root / "static" / "english_units.js").read_text(encoding="utf-8")
+        self.assertIn("function migrateReviewItems()", units)
+        self.assertIn("previous.attempts=(previous.attempts||0)+(item.attempts||0)", units)
+        self.assertIn("previous.streak=Math.max", units)
+        self.assertIn("sourceLevel:'a1'", units)
