@@ -138,8 +138,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("const wordDue=", daily)
         self.assertIn("title:grammarDue?'Повторение грамматики':wordDue?'Повторение слов'", daily)
         self.assertIn("target:grammarDue?'english-grammar-a1':wordDue?'english-units-review-start'", daily)
-        self.assertIn("english_units.js?v=7", index)
-        self.assertIn("english_daily.js?v=25", index)
+        self.assertIn("english_units.js?v=18", index)
+        self.assertIn("english_daily.js?v=29", index)
 
     def test_english_a2_course_has_gated_grammar_vocabulary_reading_dialogues_and_exam(self):
         root = Path(__file__).resolve().parents[1]
@@ -161,8 +161,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("Уровень A2", path)
         self.assertIn("Новый материал A2", daily)
         self.assertIn("english_a2.js?v=29", index)
-        self.assertIn("english_path.js?v=14", index)
-        self.assertIn("english_daily.js?v=25", index)
+        self.assertIn("english_path.js?v=16", index)
+        self.assertIn("english_daily.js?v=29", index)
 
     def test_english_grammar_a1_covers_present_past_and_future_tenses(self):
         root = Path(__file__).resolve().parents[1]
@@ -2432,7 +2432,7 @@ class EnglishB1CompleteCourseTests(unittest.TestCase):
         self.assertEqual(len({word[0] for theme in themes for word in theme[1]}), 450)
         self.assertTrue(all(word[1].strip() and word[2].strip() for theme in themes for word in theme[1]))
         self.assertEqual(len(grammar) + min(20, len(themes)) + 2 * 8 + 2, 50)
-        self.assertIn("slice(0,20)", script)
+        self.assertIn("vocabularyExamQuestions(20)", script)
         self.assertIn("return shuffle(out)", script)
         self.assertNotIn("return shuffle(out).slice(0,40)", script)
 
@@ -2490,7 +2490,7 @@ class EnglishB1CompleteCourseTests(unittest.TestCase):
         self.assertIn("Аудирование B1", daily)
         self.assertIn("Письменная практика B1", daily)
         self.assertIn("familyCenterEnglishB1_v1", path)
-        self.assertIn("english_b1.js?v=14", index)
+        self.assertIn("english_b1.js?v=21", index)
 
 
 
@@ -2615,7 +2615,7 @@ class EnglishB2CompleteCourseTests(unittest.TestCase):
         self.assertIn("familyCenterEnglishB2_v1", path)
         self.assertIn("familyCenterEnglishB2Exam_v1", cert)
         self.assertIn("id:'b2'", cert)
-        self.assertIn("english_b2.js?v=17", index)
+        self.assertIn("english_b2.js?v=19", index)
 
 
 
@@ -2643,7 +2643,7 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertIn('previous.done===previous.total&&previous.examPassed===true', script)
         self.assertIn('familyCenterEnglishC1Exam_v1', script)
         self.assertIn('english-c1-exam-start', template)
-        self.assertIn('english_c1.js?v=19', index)
+        self.assertIn('english_c1.js?v=21', index)
         self.assertIn('Уровень C1 · Продвинутый', template)
         self.assertNotIn('Уровень C1 · Средний', template)
         self.assertIn('Экзамен B2 сдан. Можно начинать C1.', script)
@@ -2769,7 +2769,7 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertIn("previous.done===previous.total&&previous.examPassed===true", script)
         self.assertIn("familyCenterEnglishC2Exam_v1", script)
         self.assertIn('english-c2-exam-start', template)
-        self.assertIn('english_c2.js?v=12', index)
+        self.assertIn('english_c2.js?v=14', index)
         self.assertIn("target:'english-c2'", path)
         self.assertIn("c2:'familyCenterEnglishC2Exam_v1'", cert)
         self.assertIn('familyCenterEnglishC2Exam_v1', daily)
@@ -2811,12 +2811,12 @@ class EnglishCourseIntegrationRegressionTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         for asset in (
-            "english_b1.js?v=14",
-            "english_b2.js?v=17",
-            "english_c1.js?v=19",
-            "english_c2.js?v=12",
+            "english_b1.js?v=21",
+            "english_b2.js?v=19",
+            "english_c1.js?v=21",
+            "english_c2.js?v=14",
             "english_certificates.js?v=8",
-            "english_daily.js?v=25",
+            "english_daily.js?v=29",
         ):
             self.assertIn(asset, index)
 
@@ -2847,10 +2847,10 @@ class EnglishExamHistoryAndSpacedRepetitionTests(unittest.TestCase):
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         for asset in (
             "english_a2.js?v=29",
-            "english_b1.js?v=14",
-            "english_b2.js?v=17",
-            "english_c1.js?v=19",
-            "english_c2.js?v=12",
+            "english_b1.js?v=21",
+            "english_b2.js?v=19",
+            "english_c1.js?v=21",
+            "english_c2.js?v=14",
         ):
             self.assertIn(asset, index)
 
@@ -2941,7 +2941,7 @@ class EnglishLearningPathExamStagesTests(unittest.TestCase):
     def test_learning_path_cache_version_matches_exam_stage_update(self):
         root = Path(__file__).resolve().parents[1]
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
-        self.assertIn("english_path.js?v=14", index)
+        self.assertIn("english_path.js?v=16", index)
 
 
 class EnglishBeginnerExamBlueprintTests(unittest.TestCase):
@@ -2964,7 +2964,7 @@ class EnglishBeginnerExamBlueprintTests(unittest.TestCase):
         script = (root / "static" / "english_exams.js").read_text(encoding="utf-8")
         self.assertIn("I’d like a cup of tea, please.", script)
         self.assertIn("I’d like… — вежливый способ попросить", script)
-        self.assertIn("english_exams.js?v=9", (root / "templates" / "index.html").read_text(encoding="utf-8"))
+        self.assertIn("english_exams.js?v=10", (root / "templates" / "index.html").read_text(encoding="utf-8"))
 
 
 class EnglishA1ListeningPrerequisiteCopyTests(unittest.TestCase):
@@ -3016,10 +3016,10 @@ class EnglishAdvancedLevelUnlockCompletionTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         for asset in (
-            "english_b1.js?v=14",
-            "english_b2.js?v=17",
-            "english_c1.js?v=19",
-            "english_c2.js?v=12",
+            "english_b1.js?v=21",
+            "english_b2.js?v=19",
+            "english_c1.js?v=21",
+            "english_c2.js?v=14",
         ):
             self.assertIn(asset, index)
 
@@ -3049,10 +3049,10 @@ class EnglishExamAccessHardeningTests(unittest.TestCase):
         for asset in (
             "english_exams.js?v=10",
             "english_a2.js?v=29",
-            "english_b1.js?v=14",
-            "english_b2.js?v=17",
-            "english_c1.js?v=19",
-            "english_c2.js?v=12",
+            "english_b1.js?v=21",
+            "english_b2.js?v=19",
+            "english_c1.js?v=21",
+            "english_c2.js?v=14",
         ):
             self.assertIn(asset, index)
 
@@ -3067,7 +3067,7 @@ class EnglishAdvancedExamBlueprintTests(unittest.TestCase):
         listening = json.loads(re.search(r",listening=(\[.*?\]),speaking=", script, re.S).group(1))
         expected = len(grammar) + 20 + len(readings) + len(listening) + 2
         self.assertEqual(expected, 50)
-        self.assertIn("slice(0,20)", script)
+        self.assertIn("vocabularyExamQuestions(20)", script)
         self.assertIn("return shuffle(out)", script)
         self.assertNotIn("slice(0,40)", script)
 
@@ -3120,13 +3120,13 @@ class EnglishAdvancedDailyVocabularyReviewTests(unittest.TestCase):
         self.assertIn("Math.max(0,200-c2WordItems.length)", daily)
         self.assertIn("c2WordDue&&c1ExamPassed?'Повторение слов C2'", daily)
         self.assertIn("'english-c2-word-review'", daily)
-        self.assertIn("english_daily.js?v=25", index)
+        self.assertIn("english_daily.js?v=29", index)
 
     def test_c1_word_review_displays_the_russian_example_once(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_c1.js").read_text(encoding="utf-8")
         self.assertEqual(script.count("+(w.exampleRu?'\\n'+w.exampleRu:'')"), 1)
-        self.assertIn("english_c1.js?v=19", (root / "templates" / "index.html").read_text(encoding="utf-8"))
+        self.assertIn("english_c1.js?v=21", (root / "templates" / "index.html").read_text(encoding="utf-8"))
 
 
 class EnglishAdvancedQuestionQualityTests(unittest.TestCase):
@@ -3234,10 +3234,10 @@ class EnglishVocabularyLevelRegistrationTests(unittest.TestCase):
         daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         self.assertIn("registerLevel('a2',allA2Words())", a2)
-        self.assertIn("uniqueCount('a2')", daily)
+        self.assertIn("dueCount('a2')", daily)
         self.assertNotIn("Math.max(0,350-a2WordItems.length)", daily)
         for level in ("b1", "b2", "c1", "c2"):
-            self.assertIn(f"uniqueCount('{level}')", daily)
+            self.assertIn(f"dueCount('{level}')", daily)
         self.assertNotIn("Math.max(0,450-b1WordItems.length)", daily)
         self.assertNotIn("Math.max(0,300-b2WordItems.length)", daily)
         self.assertNotIn("Math.max(0,300-c1WordItems.length)", daily)
