@@ -2068,5 +2068,5 @@ $('english-b2-word-know')?.addEventListener('click',()=>rateWord(true));
 $('english-b2-word-repeat')?.addEventListener('click',()=>rateWord(false));
 $('english-b2-writing-close')?.addEventListener('click',closeWriting);
 document.addEventListener('DOMContentLoaded',render);window.addEventListener('family-english-progress',render);window.addEventListener('storage',render);window.addEventListener('beforeunload',()=>{recognition?.abort();window.speechSynthesis?.cancel()});render();
-window.FamilyEnglishB2={ready:unlocked,progress:()=>({done:count(),total,examPassed:read(EXAM).passed===true&&Number(read(EXAM).percent)>=80}),refresh:render};
+window.FamilyEnglishB2={ready:unlocked,progress:()=>({done:count(),total,examPassed:read(EXAM).passed===true&&Number(read(EXAM).percent)>=80}),refresh:render,vocabulary:()=>allVocab()};
 })();
