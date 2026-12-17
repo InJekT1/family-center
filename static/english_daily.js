@@ -31,7 +31,8 @@
     const foundationsDone=s[2].done===s[2].total,vocabDone=s[3].done===s[3].total,grammarDone=s[4].done===s[4].total;
     const a1Exam=(read('familyCenterEnglishExams_v1').a1||[]).some(x=>x.passed);
     const a2State=read('familyCenterEnglishA2_v1'),a2Progress=a2State.progress||{};
-    const a2Done=Object.keys(a2Progress).filter(k=>a2Progress[k]?.done).length;
+    const a2RequiredKeys=[...Array.from({length:8},(_,i)=>'g'+i),...Array.from({length:14},(_,i)=>'v'+i),...Array.from({length:3},(_,i)=>'r'+i),...Array.from({length:3},(_,i)=>'d'+i),'writing0','writing1','open-reading','open-roleplay','listening'];
+    const a2Done=a2RequiredKeys.filter(k=>a2Progress[k]?.done===true).length;
     const a2ExamPassed=read('familyCenterEnglishA2Exam_v1').passed===true;
     const b1Progress=read('familyCenterEnglishB1_v1').progress||{},b1Done=Object.keys(b1Progress).filter(k=>b1Progress[k]?.done).length,b1ExamPassed=read('familyCenterEnglishB1Exam_v1').passed===true,b1Mistakes=read('familyCenterEnglishB1Mistakes_v1'),b1MistakeCount=Array.isArray(b1Mistakes.items)?b1Mistakes.items.length:0,b1WordData=read('familyCenterEnglishB1Words_v1'),b1WordItems=Object.values(b1WordData),b1WordDue=Math.max(0,240-b1WordItems.length)+b1WordItems.filter(item=>item&&Number(item.dueAt)<=Date.now()).length;
     const b2Progress=read('familyCenterEnglishB2_v1').progress||{},b2Done=Object.keys(b2Progress).filter(k=>b2Progress[k]?.done).length,b2ExamPassed=read('familyCenterEnglishB2Exam_v1').passed===true,b2Mistakes=read('familyCenterEnglishB2Mistakes_v1'),b2MistakeCount=Array.isArray(b2Mistakes.items)?b2Mistakes.items.length:0,b2WordData=read('familyCenterEnglishB2Words_v1'),b2WordItems=Object.values(b2WordData),b2WordDue=Math.max(0,100-b2WordItems.length)+b2WordItems.filter(item=>item&&Number(item.dueAt)<=Date.now()).length;
@@ -49,7 +50,7 @@
       :courseComplete&&a1Exam&&a2ExamPassed&&!b1ExamPassed
       ?{title:b1Done===64?'Итоговый экзамен B1':'Новый материал B1',detail:b1Done===64?'Все 64 блока B1 пройдены. Проверь знания на итоговом экзамене.':'Продолжи программу B1: грамматика, словарь, чтение, аудирование, говорение и письмо.',target:b1MistakeCount?'english-b1-review':'english-b1'}
       :courseComplete&&a1Exam&&(!a2ExamPassed)
-      ?{title:a2Done===23?'Итоговый экзамен A2':'Новый материал A2',detail:a2Done===23?'Все 23 учебных блока A2 пройдены. Проверь знания на итоговом экзамене.':'Продолжи следующий урок уровня A2: грамматика, словарь, чтение или диалог.',target:a2Mistakes?'english-a2-review-start':'english-a2'}
+      ?{title:a2Done===33?'Итоговый экзамен A2':'Новый материал A2',detail:a2Done===23?'Все 33 обязательных блока A2 пройдены. Проверь знания на итоговом экзамене.':'Продолжи следующий урок уровня A2: грамматика, словарь, чтение или диалог.',target:a2Mistakes?'english-a2-review-start':'english-a2'}
       :courseComplete
       ?{title:'Подготовка к экзамену',detail:'Повтори основные темы и пройди итоговую проверку A0 или A1.',target:'english-final-exams'}
       :{title:'Новый материал',detail:next.detail,target:next.target};
