@@ -194,6 +194,16 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
         self.assertIn("concat(extraVocab.map((w,wi)=>({id:'v-extra-'+wi", source)
         self.assertIn("registerLevel('b2',allVocab())", source)
 
+    def test_b2_expansion_russian_examples_match_each_new_headword(self):
+        source = (ROOT / "static" / "english_b2.js").read_text(encoding="utf-8")
+        items = json.loads(re.search(r"const extraVocab=(\\[.*?\\]);", source, re.S).group(1))
+        additions = items[41:]
+        self.assertEqual(len(additions), 118)
+        for word, translation, example, example_ru in additions:
+            self.assertIn(word, example)
+            self.assertIn(f"«{word}»", example_ru)
+            self.assertGreaterEqual(len(example_ru.split()), 7)
+
     def test_b2_new_words_do_not_duplicate_any_existing_level(self):
         source = (ROOT / "static" / "english_b2.js").read_text(encoding="utf-8")
         items = json.loads(re.search(r"const extraVocab=(\[.*?\]);", source, re.S).group(1))
