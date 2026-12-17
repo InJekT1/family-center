@@ -2,24 +2,29 @@
     {% if car_error == 'invalid_vehicle' %}
     <div class="card" role="alert" style="border: 1px solid var(--danger); color: var(--danger);">Проверьте название автомобиля и пробег.</div>
     {% endif %}
-    <div class="card" style="padding:12px; margin-bottom:12px;">
-        <div style="font-size:12px; color:var(--muted); margin-bottom:6px;">Автомобиль семьи</div>
-        <form method="get" action="/" class="row" style="margin:0; gap:8px;">
-            <input type="hidden" name="tab" value="auto">
-            <select name="car_id" aria-label="Выбрать автомобиль" id="car-vehicle-select" style="margin:0; flex:1;">
-                {% for item in cars %}
-                <option value="{{ item.id }}" {% if item.id == car.id %}selected{% endif %}>{{ item.car_name }}</option>
-                {% endfor %}
-            </select>
-        </form>
-        <details style="margin-top:8px;">
-            <summary style="cursor:pointer; color:var(--primary); font-size:13px; font-weight:600;">＋ Добавить автомобиль</summary>
-            <form action="/car/add" method="post" style="margin-top:10px;">
-                <input type="text" name="car_name" maxlength="60" placeholder="Например, Семейный автомобиль" required>
-                <input type="number" name="current_mileage" min="0" value="0" placeholder="Текущий пробег, км">
-                <button type="submit" class="small">Добавить автомобиль</button>
+    <div class="card" style="padding:10px 12px;margin-bottom:10px;">
+        <div class="row" style="align-items:center;margin-bottom:8px;">
+            <div style="font-size:12px;color:var(--muted);font-weight:650;">Мои автомобили</div>
+            <details style="margin-left:auto;">
+                <summary style="cursor:pointer;color:var(--primary);font-size:12px;font-weight:650;list-style:none;">＋ Добавить</summary>
+                <form action="/car/add" method="post" style="margin-top:8px;min-width:220px;">
+                    <input type="text" name="car_name" maxlength="60" placeholder="Название автомобиля" required>
+                    <input type="number" name="current_mileage" min="0" value="0" placeholder="Пробег, км">
+                    <button type="submit" class="small">Добавить</button>
+                </form>
+            </details>
+        </div>
+        <div style="display:flex;gap:8px;overflow-x:auto;padding:2px 1px 5px;scroll-snap-type:x mandatory;">
+            {% for item in cars %}
+            <form method="get" action="/" style="margin:0;flex:0 0 88px;scroll-snap-align:start;">
+                <input type="hidden" name="tab" value="auto">
+                <button type="submit" name="car_id" value="{{ item.id }}" aria-label="Выбрать {{ item.car_name }}" aria-current="{{ 'true' if item.id == car.id else 'false' }}" style="width:100%;min-height:78px;padding:8px 5px;border-radius:13px;border:1px solid {{ 'var(--primary)' if item.id == car.id else 'var(--border)' }};background:{{ 'var(--surface-2)' if item.id == car.id else 'transparent' }};color:var(--text);box-shadow:none;">
+                    <span style="display:flex;width:38px;height:34px;margin:0 auto 5px;align-items:center;justify-content:center;border-radius:11px;background:{{ item.car_color or '#64748b' }}22;font-size:25px;line-height:1;">{{ {'sedan':'🚘','hatchback':'🚗','suv':'🚙','wagon':'🚘','minivan':'🚐','pickup':'🛻'}.get(item.car_type or 'sedan','🚘') }}</span>
+                    <span style="display:block;font-size:10px;line-height:1.2;font-weight:{{ '750' if item.id == car.id else '550' }};white-space:normal;overflow-wrap:anywhere;">{{ item.car_name }}</span>
+                </button>
             </form>
-        </details>
+            {% endfor %}
+        </div>
     </div>
     {% if fuel_error == 'insufficient_auto_fund' %}
     <div class="card" role="alert" style="border: 1px solid var(--danger); color: var(--danger);">
@@ -86,7 +91,7 @@
     </div>
 
     <!-- Единый Общий фонд Авто (бензин, амортизация, ТО и ремонт) -->
-    <div class="hero-card" style="background: linear-gradient(135deg, #0f172a 0%, #334155 100%);">
+    <div class="card" style="padding:12px;">
         <div class="row" style="margin-bottom: 8px;">
             <div>
                 <div style="font-size: 12px; opacity: 0.75;">Автомобиль</div>
@@ -124,8 +129,8 @@
     <div class="card" role="alert" style="border:1px solid var(--danger);color:var(--danger);">Проверьте название расходника и количество.</div>
     {% endif %}
     <div class="card">
-        <details open>
-            <summary style="cursor:pointer;font-size:14px;font-weight:700;">🛒 Расходники для {{ car.car_name }} ({{ car_supply_items | length }})</summary>
+        <details>
+            <summary style="cursor:pointer;font-size:13px;font-weight:700;">🛒 Расходники для {{ car.car_name }} ({{ car_supply_items | length }})</summary>
             <div style="margin-top:10px;">
                 <form action="/car/supplies/add" method="post" style="display:grid;grid-template-columns:minmax(0,1fr) 92px auto;gap:6px;align-items:center;">
                     <input type="hidden" name="car_id" value="{{ car.id }}">
