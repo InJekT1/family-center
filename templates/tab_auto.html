@@ -57,6 +57,9 @@
         В фонде этого автомобиля недостаточно средств. Напоминание не отмечено выполненным.
     </div>
     {% endif %}
+    {% if document_error == 'invalid_document' %}
+    <div class="card" role="alert" style="border:1px solid var(--danger);color:var(--danger);">Проверьте название документа и дату окончания.</div>
+    {% endif %}
     {% if seasonal_error == 'invalid_task' %}
     <div class="card" role="alert" style="border:1px solid var(--danger);color:var(--danger);">Проверьте название, категорию, дату и интервал напоминания.</div>
     {% elif seasonal_error == 'invalid_cost' %}
@@ -96,6 +99,47 @@
             <button type="button" class="success small" style="height:36px;font-size:12px;" onclick="openSheet('sheet-car-deposit')">＋ Пополнить</button>
             <button type="button" class="secondary small" style="height:36px;font-size:12px;" onclick="openSheet('sheet-car-fuel')">⛽ Заправка</button>
         </div>
+    </div>
+
+    <div class="card" style="padding:10px 12px;">
+        <details>
+            <summary style="cursor:pointer;font-size:13px;font-weight:700;">📄 Документы · {{ car_documents | length }}</summary>
+            <div style="margin-top:8px;">
+                {% for document in car_documents %}
+                <div style="padding:8px 0;border-bottom:1px solid var(--border);">
+                    <div class="row" style="align-items:center;gap:8px;">
+                        <div style="font-size:12px;font-weight:650;flex:1;">{{ document.title }}</div>
+                        <div style="font-size:11px;font-weight:700;color:{% if document.days_left < 0 %}var(--danger){% elif document.days_left <= document.remind_days %}#b45309{% else %}var(--muted){% endif %};">
+                            {% if document.days_left < 0 %}Просрочен · {{ document.expires_on }}{% elif document.days_left == 0 %}Истекает сегодня{% elif document.days_left <= document.remind_days %}Через {{ document.days_left }} дн.{% else %}До {{ document.expires_on }}{% endif %}
+                        </div>
+                    </div>
+                    <details style="margin-top:5px;">
+                        <summary style="font-size:11px;color:var(--primary);cursor:pointer;">Обновить дату</summary>
+                        <form action="/car/documents/{{ document.id }}/renew" method="post" class="row" style="margin:6px 0 0;gap:6px;">
+                            <input type="hidden" name="car_id" value="{{ car.id }}">
+                            <input type="date" name="expires_on" value="{{ document.expires_on }}" aria-label="Новая дата окончания документа" required style="margin:0;min-width:0;flex:1;">
+                            <button type="submit" class="small" style="margin:0;">Сохранить</button>
+                        </form>
+                    </details>
+                </div>
+                {% else %}
+                <div style="font-size:12px;color:var(--muted);padding:4px 0 8px;">Добавьте ОСАГО, КАСКО или техосмотр — напомним до окончания срока.</div>
+                {% endfor %}
+                <details style="margin-top:8px;">
+                    <summary style="font-size:12px;color:var(--primary);cursor:pointer;">＋ Добавить документ</summary>
+                    <form action="/car/documents/add" method="post" style="margin-top:8px;">
+                        <input type="hidden" name="car_id" value="{{ car.id }}">
+                        <input type="text" name="title" maxlength="60" placeholder="ОСАГО, КАСКО, техосмотр..." required>
+                        <div class="grid-2">
+                            <div><small>Действует до</small><input type="date" name="expires_on" required></div>
+                            <div><small>Предупредить за</small><select name="remind_days" style="margin:0;"><option value="7">7 дней</option><option value="14">14 дней</option><option value="30" selected>30 дней</option><option value="45">45 дней</option><option value="60">60 дней</option></select></div>
+                        </div>
+                        <button type="submit" class="secondary small" style="margin-top:8px;">Сохранить</button>
+                    </form>
+                </details>
+                <div style="font-size:10px;color:var(--muted);margin-top:7px;">Храним только название и дату окончания — без номеров полисов и документов.</div>
+            </div>
+        </details>
     </div>
 
     <!-- Напоминание о покупке расходников заранее -->
