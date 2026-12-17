@@ -46,6 +46,15 @@
     <div class="card" role="alert" style="border: 1px solid var(--danger); color: var(--danger);">
         В общем бюджете недостаточно средств для пополнения автомобильного фонда.
     </div>
+    {% elif fund_error == 'insufficient_auto_fund' %}
+    <div class="card" role="alert" style="border: 1px solid var(--danger); color: var(--danger);">
+        В фонде этого автомобиля недостаточно средств. Напоминание не отмечено выполненным.
+    </div>
+    {% endif %}
+    {% if seasonal_error == 'invalid_task' %}
+    <div class="card" role="alert" style="border:1px solid var(--danger);color:var(--danger);">Проверьте название, категорию, дату и интервал напоминания.</div>
+    {% elif seasonal_error == 'invalid_cost' %}
+    <div class="card" role="alert" style="border:1px solid var(--danger);color:var(--danger);">Проверьте стоимость обслуживания.</div>
     {% endif %}
     {% set km_since_oil = car.current_mileage - car.last_oil_mileage %}
     {% set km_until_oil = car.oil_interval - km_since_oil %}
