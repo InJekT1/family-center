@@ -1797,6 +1797,30 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertIn("Еженедельный пробег", log.title)
             self.assertLess((realtime.now_msk() - car.last_mileage_check).total_seconds(), 60)
 
+    def test_service_purchase_alert_appears_at_1000_km_and_disappears_above_threshold(self):
+        with self.TestSessionLocal() as db:
+            car = models.CarProfile(
+                family_id=self.family_a_id, car_name="Service alert car",
+                current_mileage=9000, next_service_title="Большое ТО",
+                next_service_mileage=10000, next_service_items="Масло и фильтры",
+            )
+            db.add(car)
+            db.commit()
+            car_id = car.id
+
+        page_at_threshold = self.client.get(f"/?tab=auto&car_id={car_id}")
+        self.assertEqual(page_at_threshold.status_code, 200)
+        self.assertIn("Пора подготовить всё для ТО", page_at_threshold.text)
+        self.assertIn("Осталось 1000 км", page_at_threshold.text)
+        self.assertIn("Масло и фильтры", page_at_threshold.text)
+
+        with self.TestSessionLocal() as db:
+            car = db.query(models.CarProfile).filter_by(id=car_id).one()
+            car.current_mileage = 8999
+            db.commit()
+        page_above_threshold = self.client.get(f"/?tab=auto&car_id={car_id}")
+        self.assertNotIn("Пора подготовить всё для ТО", page_above_threshold.text)
+
     def test_weekly_mileage_rejects_decrease_and_unreasonable_values(self):
         with self.TestSessionLocal() as db:
             car = models.CarProfile(family_id=self.family_a_id, current_mileage=12000)
