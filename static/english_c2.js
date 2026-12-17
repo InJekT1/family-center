@@ -671,8 +671,7 @@ const grammar=[
     "Consistent with — согласующийся с."
    ]
   ]
- }
-],themes=[
+ }],themes=[
  [
   "Governance & institutions",
   [
@@ -1872,8 +1871,7 @@ const grammar=[
     "Соглашение направлено на укрепление стратегической автономии."
    ]
   ]
- ]
-],readings=[
+ ]],readings=[
  {
   "title": "When a model becomes an authority",
   "text": "A predictive model can help institutions allocate attention, but its apparent precision may conceal choices that are neither neutral nor inevitable. Training data reflect past decisions; categories encode assumptions; and the threshold for intervention determines whose circumstances receive scrutiny. These choices do not make automated analysis useless. They make governance indispensable. A responsible institution should document the model's intended purpose, test performance across relevant groups, and provide a route for challenging consequential decisions. It should also distinguish between a signal that warrants investigation and evidence sufficient to justify action. The temptation to treat a numerical output as an answer is strongest when workloads are high and accountability is diffuse. Yet delegating judgement does not remove responsibility. It merely makes the chain of responsibility harder to see. Effective oversight therefore requires technical expertise, public explanation and the willingness to suspend a system when its limitations outweigh its benefits.",
@@ -2209,8 +2207,7 @@ const grammar=[
     "The final sentence summarises the aim."
    ]
   ]
- }
-],listening=[
+ }],listening=[
  {
   "title": "A review under pressure",
   "lines": [
@@ -2744,8 +2741,7 @@ const grammar=[
     "The final line describes the action."
    ]
   ]
- }
-],speaking=[
+ }],speaking=[
  {
   "title": "Challenge an overconfident claim",
   "turns": [
@@ -3105,8 +3101,7 @@ const grammar=[
     "Offer a neutral process with shared responsibility."
    ]
   ]
- }
-],writing=[
+ }],writing=[
  {
   "title": "Policy brief with competing priorities",
   "min": 250,
