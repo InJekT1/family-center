@@ -67,6 +67,31 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
         self.assertTrue(all(len(item) == 4 and all(str(value).strip() for value in item) for item in items))
         self.assertTrue(all(re.search(r"\b[A-Z][^.!?]*[.!?]", item[2]) for item in items), "each unit needs a contextual English sentence")
 
+    def test_b1_expansion_has_no_headword_collision_with_any_existing_level(self):
+        source = (ROOT / "static" / "english_b1.js").read_text(encoding="utf-8")
+        items = json.loads(re.search(r"const extraVocab=(\[.*?\]);", source, re.S).group(1))
+        additions = {normalize(item[0]) for item in items}
+        self.assertEqual(len(additions), 230)
+        known = set()
+        for level in ("a1", "a2", "b1", "b2", "c1", "c2"):
+            if level == "a1":
+                course = (ROOT / "static" / "english_course.js").read_text(encoding="utf-8")
+                base = extract_pairs(course.split("const words = [", 1)[1].split("\n  ];", 1)[0])
+                expansion_source = (ROOT / "static" / "english_a1_expansion.js").read_text(encoding="utf-8")
+                expansion = json.loads(re.search(r"FamilyEnglishA1Expansion=(\[.*\]);", expansion_source, re.S).group(1))
+                known.update(normalize(word) for word, _ in base)
+                known.update(normalize(item[0]) for item in expansion)
+                continue
+            level_source = (ROOT / "static" / ("english_"+level+".js")).read_text(encoding="utf-8")
+            start = "const vocab=[" if level == "a2" else "themes=["
+            end = "function allA2Words" if level == "a2" else "function allVocab"
+            known.update(normalize(word) for word, _ in extract_pairs(level_source.split(start, 1)[1].split(end, 1)[0]))
+            if level == "a2":
+                expansion_source = (ROOT / "static" / "english_a2_expansion.js").read_text(encoding="utf-8")
+                extra = json.loads(re.search(r"FamilyEnglishA2Expansion=(\[.*\]);", expansion_source, re.S).group(1))
+                known.update(normalize(item[0]) for item in extra)
+        self.assertFalse(additions.intersection(known))
+
     def test_every_added_a1_unit_has_an_english_example_and_russian_translation(self):
         for word, translation, hint, category in self.expansion:
             self.assertTrue(hint.strip())
@@ -101,6 +126,10 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
             if level == "a2":
                 extra = json.loads(re.search(r"FamilyEnglishA2Expansion=(\[.*\]);", self.a2_expansion_source, re.S).group(1))
                 levels[level].extend(item[0] for item in extra)
+            elif level == "b1":
+                extra_match = re.search(r"const extraVocab=(\[.*?\]);", source, re.S)
+                self.assertIsNotNone(extra_match)
+                levels[level].extend(item[0] for item in json.loads(extra_match.group(1)))
         expected = {
             "a1": (700, 700, 700),
             "a2": (581, 560, 1200),
