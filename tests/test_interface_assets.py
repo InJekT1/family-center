@@ -3198,7 +3198,7 @@ class EnglishCumulativeVocabularyRegistryTests(unittest.TestCase):
         self.assertIn("a1:700,a2:1200,b1:2000,b2:4000,c1:6000,c2:8000", registry)
         self.assertIn("function cumulativeCount(level)", registry)
         self.assertIn("function registerLevel(level,items)", registry)
-        self.assertIn("normalize(item.word)", registry)
+        self.assertIn("const lemma=normalize(word)", registry)
         self.assertIn("normalize(senseId||translation)", registry)
         self.assertIn("new Set(order.slice(0,end+1).flatMap", registry)
 
