@@ -492,6 +492,40 @@
     </div>
 </div>
 
+<div id="sheet-car-add" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-car-add')">
+    <div class="sheet" style="max-height:88vh;overflow-y:auto;">
+        <div class="row" style="margin-bottom:12px;"><h3 style="margin:0;">＋ Добавить в обслуживание</h3><button type="button" class="secondary small" onclick="closeSheet('sheet-car-add')">✕</button></div>
+        <details open style="padding:8px 0;border-bottom:1px solid var(--border);">
+            <summary style="cursor:pointer;font-weight:700;font-size:13px;">🛒 Расходник или запчасть</summary>
+            <form action="/car/supplies/add" method="post" style="margin-top:10px;">
+                <input type="hidden" name="car_id" value="{{ car.id }}">
+                <input type="text" name="name" maxlength="120" placeholder="Масло, фильтр, лампа..." required>
+                <input type="text" name="quantity" maxlength="40" placeholder="Количество (необязательно)">
+                <button type="submit">Добавить в список покупок</button>
+            </form>
+        </details>
+        <details style="padding:10px 0;">
+            <summary style="cursor:pointer;font-weight:700;font-size:13px;">🌦 Напоминание об обслуживании</summary>
+            <form action="/car/seasonal/add" method="post" style="margin-top:10px;">
+                <input type="hidden" name="car_id" value="{{ car.id }}">
+                <input type="text" name="title" maxlength="80" placeholder="Например, переобуть автомобиль" required>
+                <div class="grid-2">
+                    <select name="category" aria-label="Категория сезонного обслуживания" style="margin:0;">
+                        <option>Шины</option><option>Аккумулятор</option><option>Жидкости</option><option>Страховка</option><option>Техосмотр</option><option>Другое</option>
+                    </select>
+                    <input type="date" name="due_date" aria-label="Дата напоминания" required style="margin:0;">
+                </div>
+                <div class="grid-2" style="margin-top:8px;">
+                    <select name="repeat_months" aria-label="Повторение" style="margin:0;">
+                        <option value="0">Без повтора</option><option value="3">Каждые 3 месяца</option><option value="6">Каждые 6 месяцев</option><option value="12" selected>Каждый год</option><option value="24">Каждые 2 года</option>
+                    </select>
+                    <button type="submit" class="secondary" style="margin:0;">Сохранить напоминание</button>
+                </div>
+            </form>
+        </details>
+    </div>
+</div>
+
 <div id="sheet-car-fuel" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-car-fuel')">
     <div class="sheet">
         <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">⛽ Внести заправку</h3><button class="secondary small" onclick="closeSheet('sheet-car-fuel')">✕</button></div>
