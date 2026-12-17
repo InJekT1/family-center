@@ -2490,6 +2490,61 @@ class EnglishB1ExamRetentionTests(unittest.TestCase):
         self.assertNotIn("x.title+' · 4 реплики'", script)
 
 
+
+class EnglishB2CompleteCourseTests(unittest.TestCase):
+    def test_b2_has_ten_advanced_grammar_lessons_and_one_hundred_vocabulary_items(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_b2.js").read_text(encoding="utf-8")
+        grammar = json.loads(re.search(r"const grammar=(\\[.*?\\]),themes=", script, re.S).group(1))
+        themes = json.loads(re.search(r",themes=(\\[.*?\\]),readings=", script, re.S).group(1))
+        self.assertEqual(len(grammar), 10)
+        self.assertTrue(all(len(item["qs"]) == 5 for item in grammar))
+        self.assertEqual(len(themes), 10)
+        self.assertEqual(sum(len(theme[1]) for theme in themes), 100)
+        self.assertEqual(len({word[0] for theme in themes for word in theme[1]}), 100)
+
+    def test_b2_has_six_reading_listening_speaking_and_writing_units(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_b2.js").read_text(encoding="utf-8")
+        readings = json.loads(re.search(r",readings=(\\[.*?\\]),listening=", script, re.S).group(1))
+        listening = json.loads(re.search(r",listening=(\\[.*?\\]),speaking=", script, re.S).group(1))
+        speaking = json.loads(re.search(r",speaking=(\\[.*?\\]),writing=", script, re.S).group(1))
+        writing = json.loads(re.search(r",writing=(\\[.*?\\]);", script, re.S).group(1))
+        self.assertEqual(len(readings), 6)
+        self.assertTrue(all(len(item["qs"]) == 5 and len(item["text"].split()) >= 100 for item in readings))
+        self.assertEqual(len(listening), 6)
+        self.assertTrue(all(len(item["qs"]) == 5 and len(item["lines"]) >= 8 for item in listening))
+        self.assertEqual(len(speaking), 6)
+        self.assertTrue(all(len(item["turns"]) == 5 for item in speaking))
+        self.assertEqual(len(writing), 6)
+        self.assertTrue(all(item["min"] >= 120 and len(item["criteria"]) == 4 for item in writing))
+
+    def test_b2_unlock_requires_b1_exam_and_exam_gate_is_forty_four_blocks(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_b2.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        self.assertIn("window.FamilyEnglishB1?.progress?.().examPassed===true", script)
+        self.assertIn("const total=44", script)
+        self.assertIn("english-b2-exam-start", template)
+        self.assertIn("44 блоков", template)
+        self.assertIn("familyCenterEnglishB2Exam_v1", script)
+
+    def test_b2_daily_plan_learning_path_and_certificate_are_integrated(self):
+        root = Path(__file__).resolve().parents[1]
+        daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
+        path = (root / "static" / "english_path.js").read_text(encoding="utf-8")
+        cert = (root / "static" / "english_certificates.js").read_text(encoding="utf-8")
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("familyCenterEnglishB2_v1", daily)
+        self.assertIn("Итоговый экзамен B2", daily)
+        self.assertIn("familyCenterEnglishB2_v1", path)
+        self.assertIn("familyCenterEnglishB2Exam_v1", cert)
+        self.assertIn("id:'b2'", cert)
+        self.assertIn("english_b2.js?v=2", index)
+
+
+
+
 class EnglishB1CertificateTests(unittest.TestCase):
     def test_a2_and_b1_certificates_require_their_own_passed_exam(self):
         root = Path(__file__).resolve().parents[1]
