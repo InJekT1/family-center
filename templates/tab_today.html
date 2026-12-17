@@ -153,7 +153,7 @@
             {% if not active_today_tasks %}
             <div class="today-done">Все задачи на сегодня выполнены.</div>
             {% endif %}
-            {% for t in today_tasks %}
+            {% for t in displayed_today_tasks %}
             <div class="today-task{% if t.is_done %} is-complete{% endif %}">
                 <form action="/taskitem/toggle/{{ t.id }}" method="post" style="margin:0;">
                     <input type="hidden" name="return_tab" value="today">
@@ -165,6 +165,9 @@
                 </div>
             </div>
             {% endfor %}
+            {% if today_tasks | length > (displayed_today_tasks | length) %}
+            <div class="today-muted" style="padding:7px 0 2px;">И ещё {{ today_tasks | length - (displayed_today_tasks | length) }} задач — полный список в разделе «Дела».</div>
+            {% endif %}
 
         {% endif %}
         {% if user.show_tasks or has_assigned_tasks %}
