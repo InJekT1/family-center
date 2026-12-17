@@ -16,7 +16,7 @@ def normalize(value):
 
 
 def lexical_id(word, translation):
-    return normalize(word) + "::" + normalize(translation)
+    return normalize(word)
 
 
 def extract_pairs(source):
