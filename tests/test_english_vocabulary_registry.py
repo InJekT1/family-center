@@ -46,10 +46,11 @@ global.localStorage = {
 };
 window.FamilyEnglishVocabulary = {
   words: [{word:'home',translation:'дом',category:'Базовые слова',index:0}],
-  getProgress: () => ({0:{step:2,seen:4,due:'2030-01-01'}})
+  getProgress: () => JSON.parse(store.get('familyCenterEnglishVocab_v1'))
 };
+store.set('familyCenterEnglishVocab_v1', JSON.stringify({0:{step:2,seen:4,due:'2030-01-01'}}));
 window.FamilyEnglishA2 = { vocabulary: () => [
-  {id:'0-0',word:'home',translation:'дом',example:'I am at home.'},
+  {id:'0-0',word:'HOME',translation:'дом',example:'I am at home.'},
   {id:'0-1',word:'get up',translation:'вставать',example:'I get up early.'}
 ]};
 window.FamilyEnglishB1 = { vocabulary: () => [
@@ -78,7 +79,7 @@ if (!home || home.levels.length !== 3) throw new Error('home was not merged acro
 if (!phrase || phrase.word !== 'get up') throw new Error('multiword expression was not preserved');
 if (p.step !== 4 || p.seen !== 4 || p.attempts !== 6) throw new Error('legacy progress was not merged');
 if (p.dueAt !== 1700000000000) throw new Error('earliest due date was not preserved');
-if (store.has('familyCenterEnglishVocab_v1')) throw new Error('test unexpectedly wrote or removed old progress');
+if (!store.has('familyCenterEnglishVocab_v1')) throw new Error('legacy progress was deleted');
 console.log(JSON.stringify({uniqueUnits:audit.uniqueUnits,duplicates:audit.duplicateOccurrences,homeId:home.id,progress:p}));
 """
         result = subprocess.run(
