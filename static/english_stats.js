@@ -41,6 +41,12 @@
       if(minutes>=100)feedback+='Отличный темп — продолжай регулярно!';
       else feedback+='Попробуй постепенно приблизиться к 20 минутам в день.';}
     if(tests.length)feedback+=' Средний результат тестов — '+accuracy+'% ('+tests.length+' попыток).';
+    const registry=window.FamilyEnglishWordRegistry;
+    if(registry){
+      const levels=['a1','a2','b1','b2','c1','c2'];
+      const vocabulary=levels.map(level=>level.toUpperCase()+' '+registry.uniqueCount(level)+' / '+registry.targets[level]).join(' · ');
+      feedback+=' Уникальные учебные единицы по уровням: '+vocabulary+'. Всего без повторного зачёта между уровнями: '+registry.cumulativeCount('c2')+'.';
+    }
     $('english-week-feedback').textContent=feedback;
   }
   window.FamilyEnglishStats={record,refresh:render};
