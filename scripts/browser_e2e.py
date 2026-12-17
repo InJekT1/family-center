@@ -1404,9 +1404,22 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
     page.reload(wait_until="domcontentloaded")
     page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
     unlock_local_vault(page)
-    # Seed after vault migration so the passed A1 result is not overwritten.
+    # Seed all certificate prerequisites after vault migration so neither
+    # the A0 prerequisite nor the A1 result is overwritten on this reload.
     page.evaluate("""() => {
+        const done = total => Object.fromEntries(
+            Array.from({length: total}, (_, index) => [String(index), {
+                done: true, score: 5, completedAt: new Date().toISOString()
+            }])
+        );
+        localStorage.setItem('familyCenterEnglishA0_v1', JSON.stringify(done(7)));
+        localStorage.setItem('familyCenterEnglishReading_v1', JSON.stringify(done(12)));
+        localStorage.setItem('familyCenterEnglishFoundationsA0_v1', JSON.stringify(done(10)));
+        localStorage.setItem('familyCenterEnglishUnitsA1_v1', JSON.stringify(done(11)));
+        localStorage.setItem('familyCenterEnglishGrammarA1_v1', JSON.stringify(done(18)));
+        localStorage.setItem('familyCenterEnglishDialogsA1_v1', JSON.stringify(done(10)));
         const exams = JSON.parse(localStorage.getItem('familyCenterEnglishExams_v1') || '{}');
+        exams.a0 = [{score: 18, total: 18, percent: 100, passed: true, at: new Date().toISOString()}];
         exams.a1 = [{score: 28, total: 28, percent: 100, passed: true, at: new Date().toISOString()}];
         localStorage.setItem('familyCenterEnglishExams_v1', JSON.stringify(exams));
         window.dispatchEvent(new CustomEvent('family-english-progress'));
