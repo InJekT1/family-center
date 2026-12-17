@@ -2135,6 +2135,7 @@ def home(
             "service_error": request.query_params.get("service_error", ""),
             "supply_error": request.query_params.get("supply_error", ""),
             "supply_imported": request.query_params.get("supply_imported", ""),
+            "seasonal_error": request.query_params.get("seasonal_error", ""),
             "eng_lvl": eng_lvl if user.show_english else None, "all_words": all_words if user.show_english else [], "user_prog": user_prog if user.show_english else {},
             "available_stories": available_stories if user.show_english else [], "level_order": english_data.LEVEL_ORDER,
             "chat_rooms": visible_rooms if user.show_chat else [], "active_room": active_room if user.show_chat else None, "active_room_grouped": active_room_grouped if user.show_chat else [],
