@@ -2396,9 +2396,10 @@ class EnglishB1CompleteCourseTests(unittest.TestCase):
         themes = json.loads(re.search(r",themes=(\[.*?\]),readings=", script, re.S).group(1))
         self.assertEqual(len(grammar), 12)
         self.assertTrue(all(len(item["qs"]) == 5 for item in grammar))
-        self.assertEqual(len(themes), 10)
-        self.assertEqual(sum(len(theme[1]) for theme in themes), 120)
-        self.assertEqual(len({word[0] for theme in themes for word in theme[1]}), 120)
+        self.assertEqual(len(themes), 20)
+        self.assertEqual(sum(len(theme[1]) for theme in themes), 240)
+        self.assertEqual(len({word[0] for theme in themes for word in theme[1]}), 240)
+        self.assertTrue(all(word[1].strip() and word[2].strip() for theme in themes for word in theme[1]))
         self.assertEqual(len(grammar) + len(themes) + 2 * 8 + 2, 40)
 
     def test_b1_has_eight_five_question_reading_and_listening_units(self):
