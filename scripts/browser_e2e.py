@@ -1268,6 +1268,10 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
     page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
     unlock_local_vault(page)
 
+    # Grammar lessons are also inside a collapsed module panel; expand it
+    # before selecting the first lesson on the mobile viewport.
+    page.locator("#english-panel-english-grammar-a1 > summary").click()
+    page.locator("#grammar-list button").first.wait_for(state="visible", timeout=10000)
     page.locator("#grammar-list button").first.click()
     page.locator("#grammar-stage").wait_for(state="visible")
     wrong_answers = ["they", "he", "we", "he", "you"]
