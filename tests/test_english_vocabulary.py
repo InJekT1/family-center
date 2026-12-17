@@ -164,9 +164,9 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
             "a1": (700, 700, 700),
             "a2": (581, 560, 1207),
             "b1": (852, 850, 2009),
-            "b2": (663, 663, 2652),
-            "c1": (300, 300, 2921),
-            "c2": (300, 300, 3183),
+            "b2": (800, 800, 2789),
+            "c1": (300, 300, 3058),
+            "c2": (300, 300, 3320),
         }
         seen = set()
         for level in ("a1", "a2", "b1", "b2", "c1", "c2"):
@@ -181,12 +181,12 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
 
 
 
-    def test_b2_expansion_has_243_unique_bilingual_contextual_items(self):
+    def test_b2_expansion_has_380_unique_bilingual_contextual_items(self):
         source = (ROOT / "static" / "english_b2.js").read_text(encoding="utf-8")
         match = re.search(r"const extraVocab=(\[.*?\]);", source, re.S)
         self.assertIsNotNone(match)
         items = json.loads(match.group(1))
-        self.assertEqual(len(items), 243)
+        self.assertEqual(len(items), 380)
         self.assertEqual(len({normalize(item[0]) for item in items}), 243)
         self.assertTrue(all(len(item) == 4 and all(str(value).strip() for value in item) for item in items))
         self.assertEqual(len({item[2] for item in items}), 243)
@@ -198,7 +198,7 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
         source = (ROOT / "static" / "english_b2.js").read_text(encoding="utf-8")
         items = json.loads(re.search(r"const extraVocab=(\[.*?\]);", source, re.S).group(1))
         additions = items[41:]
-        self.assertEqual(len(additions), 202)
+        self.assertEqual(len(additions), 339)
         self.assertEqual(len({item[2] for item in additions}), 202)
         for word, translation, example, example_ru in additions:
             self.assertGreaterEqual(len(example.split()), 8)
@@ -210,7 +210,7 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
     def test_all_b2_vocabulary_examples_meet_minimum_context_quality(self):
         source = (ROOT / "static" / "english_b2.js").read_text(encoding="utf-8")
         items = re.findall(r'\["([^"]+)","([^"]+)","([^"]+)","([^"]+)"\]', source)
-        self.assertEqual(len(items), 663)
+        self.assertEqual(len(items), 800)
         self.assertEqual(len({item[2] for item in items}), len(items))
         for word, translation, example, example_ru in items:
             self.assertGreaterEqual(len(example.split()), 6, word)
