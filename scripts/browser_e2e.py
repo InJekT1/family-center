@@ -1314,6 +1314,19 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
         localStorage.setItem('familyCenterEnglishGrammarA1_v1', JSON.stringify(done(17)));
     }""")
     page.reload(wait_until="domcontentloaded")
+    page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+    assert page.locator("#dialogue-list button").first.is_disabled()
+
+    page.evaluate("""() => {
+        const done = total => Object.fromEntries(
+            Array.from({length: total}, (_, index) => [String(index), {
+                done: true, score: 5, completedAt: new Date().toISOString()
+            }])
+        );
+        localStorage.setItem('familyCenterEnglishGrammarA1_v1', JSON.stringify(done(18)));
+    }""")
+    page.reload(wait_until="domcontentloaded")
     # Navigation preserves the selected tab in the URL, so reload returns to English.
     page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
     unlock_local_vault(page)
