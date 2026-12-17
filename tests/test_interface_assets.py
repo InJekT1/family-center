@@ -160,7 +160,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('id="english-a2-exam-start"', template)
         self.assertIn("Уровень A2", path)
         self.assertIn("Новый материал A2", daily)
-        self.assertIn("english_a2.js?v=2", index)
+        self.assertIn("english_a2.js?v=19", index)
         self.assertIn("english_path.js?v=11", index)
         self.assertIn("english_daily.js?v=8", index)
 
@@ -2457,7 +2457,7 @@ class EnglishB1CompleteCourseTests(unittest.TestCase):
         self.assertIn("Аудирование B1", daily)
         self.assertIn("Письменная практика B1", daily)
         self.assertIn("familyCenterEnglishB1_v1", path)
-        self.assertIn("english_b1.js?v=7", index)
+        self.assertIn("english_b1.js?v=8", index)
 
 
 
@@ -2581,7 +2581,7 @@ class EnglishB2CompleteCourseTests(unittest.TestCase):
         self.assertIn("familyCenterEnglishB2_v1", path)
         self.assertIn("familyCenterEnglishB2Exam_v1", cert)
         self.assertIn("id:'b2'", cert)
-        self.assertIn("english_b2.js?v=10", index)
+        self.assertIn("english_b2.js?v=11", index)
 
 
 
@@ -2609,7 +2609,7 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertIn('previous.done===previous.total&&previous.examPassed===true', script)
         self.assertIn('familyCenterEnglishC1Exam_v1', script)
         self.assertIn('english-c1-exam-start', template)
-        self.assertIn('english_c1.js?v=12', index)
+        self.assertIn('english_c1.js?v=13', index)
         self.assertIn('Уровень C1 · Продвинутый', template)
         self.assertNotIn('Уровень C1 · Средний', template)
         self.assertIn('Экзамен B2 сдан. Можно начинать C1.', script)
@@ -2730,7 +2730,7 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertIn("previous.done===previous.total&&previous.examPassed===true", script)
         self.assertIn("familyCenterEnglishC2Exam_v1", script)
         self.assertIn('english-c2-exam-start', template)
-        self.assertIn('english_c2.js?v=6', index)
+        self.assertIn('english_c2.js?v=7', index)
         self.assertIn("target:'english-c2'", path)
         self.assertIn("c2:'familyCenterEnglishC2Exam_v1'", cert)
         self.assertIn('familyCenterEnglishC2Exam_v1', daily)
@@ -2768,10 +2768,10 @@ class EnglishCourseIntegrationRegressionTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         for asset in (
-            "english_b1.js?v=7",
-            "english_b2.js?v=10",
-            "english_c1.js?v=12",
-            "english_c2.js?v=6",
+            "english_b1.js?v=8",
+            "english_b2.js?v=11",
+            "english_c1.js?v=13",
+            "english_c2.js?v=7",
             "english_certificates.js?v=6",
             "english_daily.js?v=19",
         ):
@@ -2803,11 +2803,11 @@ class EnglishExamHistoryAndSpacedRepetitionTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         for asset in (
-            "english_a2.js?v=18",
-            "english_b1.js?v=7",
-            "english_b2.js?v=10",
-            "english_c1.js?v=12",
-            "english_c2.js?v=6",
+            "english_a2.js?v=19",
+            "english_b1.js?v=8",
+            "english_b2.js?v=11",
+            "english_c1.js?v=13",
+            "english_c2.js?v=7",
         ):
             self.assertIn(asset, index)
 
@@ -2863,7 +2863,7 @@ class EnglishFoundationExamHistoryTests(unittest.TestCase):
     def test_foundation_exam_asset_cache_is_bumped(self):
         root = Path(__file__).resolve().parents[1]
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
-        self.assertIn("english_exams.js?v=7", index)
+        self.assertIn("english_exams.js?v=8", index)
 
 
 class EnglishCertificateCourseCompletionTests(unittest.TestCase):
@@ -2940,9 +2940,42 @@ class EnglishAdvancedLevelUnlockCompletionTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         for asset in (
-            "english_b1.js?v=7",
-            "english_b2.js?v=10",
-            "english_c1.js?v=12",
-            "english_c2.js?v=6",
+            "english_b1.js?v=8",
+            "english_b2.js?v=11",
+            "english_c1.js?v=13",
+            "english_c2.js?v=7",
+        ):
+            self.assertIn(asset, index)
+
+
+class EnglishExamAccessHardeningTests(unittest.TestCase):
+    def test_a0_a1_exam_launch_rechecks_course_completion_and_pass_threshold(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_exams.js").read_text(encoding="utf-8")
+        self.assertIn("x&&x.passed===true&&Number(x.percent)>=80", script)
+        self.assertIn("if(id==='a0'?!p.a0:!p.a0||!p.passedA0||!p.a1)", script)
+        self.assertIn("questions=shuffle(bank[id].concat(listeningBank[id]))", script)
+        self.assertNotIn("sort(()=>Math.random()-.5)", script)
+
+    def test_a2_and_b1_to_c2_exam_launches_recheck_their_unlock_conditions(self):
+        root = Path(__file__).resolve().parents[1]
+        a2 = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        self.assertIn("function startExam(){if(!ready()){render();return;}", a2)
+        self.assertIn("x&&x.passed===true&&Number(x.percent)>=80", a2)
+        for filename in ("english_b1.js", "english_b2.js", "english_c1.js", "english_c2.js"):
+            script = (root / "static" / filename).read_text(encoding="utf-8")
+            self.assertIn("if(kind==='exam'&&!unlocked()){render();return;}", script, filename)
+            self.assertIn("Number(read(EXAM).percent)>=80", script, filename)
+
+    def test_exam_and_level_asset_cache_versions_are_current(self):
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        for asset in (
+            "english_exams.js?v=8",
+            "english_a2.js?v=19",
+            "english_b1.js?v=8",
+            "english_b2.js?v=11",
+            "english_c1.js?v=13",
+            "english_c2.js?v=7",
         ):
             self.assertIn(asset, index)
