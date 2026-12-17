@@ -47,7 +47,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("Письменная практика", template)
         self.assertIn("Начать занятие · 8 фраз", template)
         daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
-        self.assertIn("title:'Письменная практика'", daily)
+        self.assertIn("a2ExamPassed?'Письменная практика B1':'Письменная практика'", daily)
         self.assertIn("target:'english-writing'", daily)
 
     def test_english_writing_has_sentence_builder_and_error_correction_banks(self):
@@ -137,7 +137,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("К повторению сейчас:", script)
         self.assertIn("const wordDue=", daily)
         self.assertIn("grammarDue?'Повторение грамматики':wordDue?'Повторение слов A1'", daily)
-        self.assertIn("target:grammarDue?'english-grammar-a1':wordDue?'english-units-review-start'", daily)
+        self.assertIn("target:grammarDue?'english-grammar-a1':wordDue?'english-vocabulary-review'", daily)
         self.assertIn("english_units.js?v=20", index)
         self.assertIn("english_daily.js?v=29", index)
 
@@ -155,7 +155,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("function ready()", script)
         self.assertIn("Array.from({length:11},(_,i)=>u[i]?.done).every(Boolean)", script)
         self.assertIn("blockFinished=true;blockPassed=passed", script)
-        self.assertIn("EXAM='familyCenterEnglishA2Exam_v1'", script)
+        self.assertIn("a2:'familyCenterEnglishA2Exam_v1'", script)
         self.assertIn('id="english-a2-grammar-list"', template)
         self.assertIn('id="english-a2-exam-start"', template)
         self.assertIn("Уровень A2", path)
@@ -459,7 +459,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertEqual(grammar.count("questions:["), 18)
         self.assertEqual(exams.count("['Грамматика'"), 18)
         self.assertIn("familyCenterEnglishGrammarA1_v1',18", exams)
-        self.assertIn("34 вопроса", exams)
+        self.assertIn("35 вопросов", exams)
         self.assertIn("count(g,18)", daily)
         self.assertIn("Is she at home?", exams)
         self.assertEqual(dialogues.count("{title:'"), 10)
@@ -2625,7 +2625,7 @@ class EnglishB1CertificateTests(unittest.TestCase):
     def test_a2_and_b1_certificates_require_their_own_passed_exam(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_certificates.js").read_text(encoding="utf-8")
-        self.assertIn("EXAM='familyCenterEnglishA2Exam_v1'", script)
+        self.assertIn("a2:'familyCenterEnglishA2Exam_v1'", script)
         self.assertIn("familyCenterEnglishB1Exam_v1", script)
         self.assertIn("id:'a2'", script)
         self.assertIn("id:'b1'", script)
