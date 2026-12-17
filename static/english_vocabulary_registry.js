@@ -190,7 +190,8 @@
       const progress = read(PROGRESS_KEY) || {};
       return Array.from(registry.values()).filter(item => {
         const state = progress[item.id] || {};
-        return !state.dueAt || Number(state.dueAt) <= now;
+        const dueAt = Number(state.dueAt) || (state.due ? Date.parse(String(state.due) + 'T00:00:00') : 0);
+        return !dueAt || dueAt <= now;
       }).map(item => ({ ...item, progress: progress[item.id] || {} }));
     },
     getAudit: audit,
