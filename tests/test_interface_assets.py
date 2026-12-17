@@ -2865,7 +2865,7 @@ class EnglishFoundationExamHistoryTests(unittest.TestCase):
     def test_foundation_exam_asset_cache_is_bumped(self):
         root = Path(__file__).resolve().parents[1]
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
-        self.assertIn("english_exams.js?v=8", index)
+        self.assertIn("english_exams.js?v=9", index)
 
 
 class EnglishCertificateCourseCompletionTests(unittest.TestCase):
