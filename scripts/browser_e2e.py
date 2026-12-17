@@ -1350,14 +1350,16 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
     assert page.locator("#dialogue-stage").is_visible()
 
     # The A1 exam opens only after all ten dialogues and a passed A0 exam.
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+    # Seed after vault unlock: legacy migration may rewrite local progress keys.
     page.evaluate("""() => {
         const done = total => Object.fromEntries(
             Array.from({length: total}, (_, index) => [String(index), {
                 done: true, score: 5, completedAt: new Date().toISOString()
             }])
         );
-        // Seed every A0/A1 prerequisite so this assertion tests the exam-ready
-        // daily-plan state rather than depending on progress from earlier steps.
         localStorage.setItem('familyCenterEnglishA0_v1', JSON.stringify(done(7)));
         localStorage.setItem('familyCenterEnglishReading_v1', JSON.stringify(done(12)));
         localStorage.setItem('familyCenterEnglishFoundationsA0_v1', JSON.stringify(done(10)));
@@ -1368,16 +1370,14 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
             a0: [{score: 18, total: 18, percent: 100, passed: true}],
             a1: []
         }));
+        window.dispatchEvent(new CustomEvent('family-english-progress'));
     }""")
-    page.reload(wait_until="domcontentloaded")
-    page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
-    unlock_local_vault(page)
     assert page.locator("#english-exam-levels button").nth(1).is_enabled()
     daily_plan = page.locator("#english-daily-tasks").inner_text()
     # All A0/A1 learning stages are complete, but only the A0 exam is
     # passed above; the daily plan must therefore prepare the learner for A1.
-    assert "Подготовка к экзамену" in daily_plan
-    assert "Повторение перед экзаменом" in daily_plan
+    assert "Подготовка к экзамену" in daily_plan, daily_plan
+    assert "Повторение перед экзаменом" in daily_plan, daily_plan
     assert int(page.locator("#english-week-tests").inner_text()) >= 2
 
     # A passed A1 attempt unlocks the corresponding course certificate.
