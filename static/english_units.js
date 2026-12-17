@@ -36,7 +36,7 @@
     const button=$('english-units-review-start'),status=$('english-units-review-status');
     const due=window.FamilyEnglishSRS?.dueCount('a1')??reviewItems.filter(item=>(item.dueAt||0)<=Date.now()).length;
     if(button){button.textContent='Повторить слова ('+due+')';button.disabled=!due;}
-    if(status)status.textContent='К повторению сейчас: '+due+' · слов в очереди: '+reviewItems.length;
+    if(status){const stats=window.FamilyEnglishSRS?.stats('a1');status.textContent=stats?'К повторению сейчас: '+due+' · изучено: '+stats.learned+' из '+stats.total+'.':'К повторению сейчас: '+due+'.';}
   }
   function updateWordReview(word,known){
     if(!word)return;
