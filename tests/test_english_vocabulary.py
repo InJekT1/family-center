@@ -84,9 +84,9 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
     def test_all_levels_report_unique_headwords_and_cumulative_totals(self):
         course = (ROOT / "static" / "english_course.js").read_text(encoding="utf-8")
         expansion_source = (ROOT / "static" / "english_a1_expansion.js").read_text(encoding="utf-8")
-        base_section = course.split("const words = [", 1)[1].split("\\n  ];", 1)[0]
-        base = [match.group(1) for match in re.finditer(r'\\["([^"]+)","([^"]+)","([^"]+)","([^"]+)"\\]', base_section)]
-        expansion = json.loads(re.search(r"FamilyEnglishA1Expansion=(\\[.*\\]);", expansion_source, re.S).group(1))
+        base_section = course.split("const words = [", 1)[1].split("\n  ];", 1)[0]
+        base = [match.group(1) for match in re.finditer(r'\["([^"]+)","([^"]+)","([^"]+)","([^"]+)"\]', base_section)]
+        expansion = json.loads(re.search(r"FamilyEnglishA1Expansion=(\[.*\]);", expansion_source, re.S).group(1))
         levels = {"a1": base + [item[0] for item in expansion]}
         for level in ("a2", "b1", "b2", "c1", "c2"):
             source = (ROOT / "static" / ("english_"+level+".js")).read_text(encoding="utf-8")
