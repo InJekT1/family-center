@@ -2464,6 +2464,22 @@ class EnglishB1CourseQualityTests(unittest.TestCase):
         self.assertIn("count()===total", script)
 
 
+class EnglishB1ExamRetentionTests(unittest.TestCase):
+    def test_b1_exam_keeps_best_result_and_preserves_a_previous_pass_on_retake(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_b1.js").read_text(encoding="utf-8")
+        self.assertIn("const prior=read(EXAM,null),attempt=", script)
+        self.assertIn("best=prior&&Number(prior.percent)>pct?prior:attempt", script)
+        self.assertIn("passed:Boolean(best.passed||passed)", script)
+        self.assertIn("lastAttempt:attempt", script)
+
+    def test_b1_speaking_ui_reports_five_turns_and_not_four(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_b1.js").read_text(encoding="utf-8")
+        self.assertIn("x.title+' · 5 реплик'", script)
+        self.assertNotIn("x.title+' · 4 реплики'", script)
+
+
 class EnglishB1CertificateTests(unittest.TestCase):
     def test_a2_and_b1_certificates_require_their_own_passed_exam(self):
         root = Path(__file__).resolve().parents[1]
