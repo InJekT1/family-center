@@ -15,11 +15,16 @@ const context = {
 };
 vm.createContext(context);
 vm.runInContext(fs.readFileSync('static/english_vocabulary_registry.js', 'utf8'), context);
+const now = Date.now();
+const oldCanonical = 'lex:get%20up::%D0%B2%D1%81%D1%82%D0%B0%D0%B2%D0%B0%D1%82%D1%8C';
+storage.set('familyCenterEnglishSRS_v1', JSON.stringify({
+  version: 1,
+  items: { [oldCanonical]: { id: oldCanonical, word: 'get up', translation: 'вставать', step: 2, attempts: 5, dueAt: now + 86400000 } },
+  imports: {}
+}));
 vm.runInContext(fs.readFileSync('static/english_srs.js', 'utf8'), context);
 const registry = context.window.FamilyEnglishWordRegistry;
 const srs = context.window.FamilyEnglishSRS;
-const now = Date.now();
-
 const a1 = [{ word: 'get up', translation: 'вставать' }];
 const a2 = [{ id: '2-0', word: 'get up', translation: 'подниматься' }];
 registry.registerLevel('a1', a1);
@@ -28,6 +33,7 @@ assert.equal(registry.cumulativeCount('a2'), 1, 'same headword with a different 
 assert.equal(srs.idOf(a1[0]), srs.idOf(a2[0]));
 
 const canonical = registry.identity('get up', 'вставать');
+assert.ok(srs.get({ word: 'get up', translation: 'вставать' }), 'existing translation-sensitive SRS IDs must be rekeyed');
 const firstImport = srs.importLegacy('a1', a1, [{
   id: canonical, canonicalId: canonical, word: 'get up', translation: 'вставать',
   interval: 2, streak: 2, attempts: 4, dueAt: now + 86400000
