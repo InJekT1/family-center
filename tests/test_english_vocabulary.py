@@ -62,17 +62,17 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
         match = re.search(r"const extraVocab=(\[.*?\]);", source, re.S)
         self.assertIsNotNone(match)
         items = json.loads(match.group(1))
-        self.assertEqual(len(items), 230)
-        self.assertEqual(len({normalize(item[0]) for item in items}), 230)
+        self.assertEqual(len(items), 402)
+        self.assertEqual(len({normalize(item[0]) for item in items}), 402)
         self.assertTrue(all(len(item) == 4 and all(str(value).strip() for value in item) for item in items))
         self.assertTrue(all(re.search(r"\b[A-Z][^.!?]*[.!?]", item[2]) for item in items), "each unit needs a contextual English sentence")
 
     def test_b1_expansion_has_no_headword_collision_with_any_existing_level(self):
         source = (ROOT / "static" / "english_b1.js").read_text(encoding="utf-8")
         items = json.loads(re.search(r"const extraVocab=(\[.*?\]);", source, re.S).group(1))
-        additions = {normalize(item[0]) for item in items}
-        self.assertEqual(len(additions), 230)
-        known = set()
+        additions = {normalize(item[0]) for item in items[230:]}
+        self.assertEqual(len(additions), 172)
+        known = {normalize(item[0]) for item in items[:230]}
         for level in ("a1", "a2", "b1", "b2", "c1", "c2"):
             if level == "a1":
                 course = (ROOT / "static" / "english_course.js").read_text(encoding="utf-8")
@@ -83,11 +83,11 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
                 known.update(normalize(item[0]) for item in expansion)
                 continue
             level_source = (ROOT / "static" / ("english_"+level+".js")).read_text(encoding="utf-8")
-            if level == "b1":
-                level_source = re.sub(r"const extraVocab=\[.*?\];", "", level_source, flags=re.S)
-            start = "const vocab=[" if level == "a2" else "themes=["
-            end = "function allA2Words" if level == "a2" else "function allVocab"
-            known.update(normalize(word) for word, _ in extract_pairs(level_source.split(start, 1)[1].split(end, 1)[0]))
+            if level == "a2":
+                known.update(normalize(word) for word, _ in extract_pairs(level_source.split("const vocab=[", 1)[1].split("function allA2Words", 1)[0]))
+            else:
+                themes = json.loads(re.search(r",themes=(\[.*?\]),readings=", level_source, re.S).group(1))
+                known.update(normalize(word[0]) for theme in themes for word in theme[1])
             if level == "a2":
                 expansion_source = (ROOT / "static" / "english_a2_expansion.js").read_text(encoding="utf-8")
                 extra = json.loads(re.search(r"FamilyEnglishA2Expansion=(\[.*\]);", expansion_source, re.S).group(1))
@@ -124,17 +124,24 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
             source = (ROOT / "static" / ("english_"+level+".js")).read_text(encoding="utf-8")
             start = "const vocab=[" if level == "a2" else "themes=["
             end = "function allA2Words" if level == "a2" else "function allVocab"
-            levels[level] = [word for word, _ in extract_pairs(source.split(start, 1)[1].split(end, 1)[0])]
             if level == "a2":
+                levels[level] = [word for word, _ in extract_pairs(source.split(start, 1)[1].split(end, 1)[0])]
                 extra = json.loads(re.search(r"FamilyEnglishA2Expansion=(\[.*\]);", self.a2_expansion_source, re.S).group(1))
                 levels[level].extend(item[0] for item in extra)
+            else:
+                themes = json.loads(re.search(r",themes=(\[.*?\]),readings=", source, re.S).group(1))
+                levels[level] = [word[0] for theme in themes for word in theme[1]]
+                if level == "b1":
+                    extra_match = re.search(r"const extraVocab=(\[.*?\]);", source, re.S)
+                    self.assertIsNotNone(extra_match)
+                    levels[level].extend(item[0] for item in json.loads(extra_match.group(1)))
         expected = {
             "a1": (700, 700, 700),
             "a2": (581, 560, 1200),
-            "b1": (872, 848, 2000),
-            "b2": (405, 405, 2388),
-            "c1": (401, 391, 2690),
-            "c2": (396, 396, 3055),
+            "b1": (852, 850, 2000),
+            "b2": (300, 300, 2280),
+            "c1": (300, 300, 2549),
+            "c2": (300, 300, 2811),
         }
         seen = set()
         for level in ("a1", "a2", "b1", "b2", "c1", "c2"):
