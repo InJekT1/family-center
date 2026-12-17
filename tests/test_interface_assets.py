@@ -2662,7 +2662,7 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertIn('previous.done===previous.total&&previous.examPassed===true', script)
         self.assertIn('familyCenterEnglishC1Exam_v1', script)
         self.assertIn('english-c1-exam-start', template)
-        self.assertIn('english_c1.js?v=23', index)
+        self.assertIn('english_c1.js?v=24', index)
         self.assertIn('Уровень C1 · Продвинутый', template)
         self.assertNotIn('Уровень C1 · Средний', template)
         self.assertIn('Экзамен B2 сдан. Можно начинать C1.', script)
@@ -2792,7 +2792,7 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertIn("target:'english-c2'", path)
         self.assertIn("c2:'familyCenterEnglishC2Exam_v1'", cert)
         self.assertIn('familyCenterEnglishC2Exam_v1', daily)
-        self.assertIn('Словарь C1 · 300 слов в 20 темах', template)
+        self.assertIn('Словарь C1 · 323 слов в 20 темах', template)
         self.assertIn('Словарь C2 · 300 слов в 20 темах', template)
         self.assertIn("dueCount('c1')", daily)
         self.assertIn("dueCount('c2')", daily)
@@ -2832,7 +2832,7 @@ class EnglishCourseIntegrationRegressionTests(unittest.TestCase):
         for asset in (
             "english_b1.js?v=25",
             "english_b2.js?v=33",
-            "english_c1.js?v=23",
+            "english_c1.js?v=24",
             "english_c2.js?v=16",
             "english_certificates.js?v=8",
             "english_daily.js?v=29",
@@ -2868,7 +2868,7 @@ class EnglishExamHistoryAndSpacedRepetitionTests(unittest.TestCase):
             "english_a2.js?v=29",
             "english_b1.js?v=25",
             "english_b2.js?v=33",
-            "english_c1.js?v=23",
+            "english_c1.js?v=24",
             "english_c2.js?v=16",
         ):
             self.assertIn(asset, index)
@@ -3037,7 +3037,7 @@ class EnglishAdvancedLevelUnlockCompletionTests(unittest.TestCase):
         for asset in (
             "english_b1.js?v=25",
             "english_b2.js?v=33",
-            "english_c1.js?v=23",
+            "english_c1.js?v=24",
             "english_c2.js?v=16",
         ):
             self.assertIn(asset, index)
@@ -3070,7 +3070,7 @@ class EnglishExamAccessHardeningTests(unittest.TestCase):
             "english_a2.js?v=29",
             "english_b1.js?v=25",
             "english_b2.js?v=33",
-            "english_c1.js?v=23",
+            "english_c1.js?v=24",
             "english_c2.js?v=16",
         ):
             self.assertIn(asset, index)
@@ -3145,7 +3145,7 @@ class EnglishAdvancedDailyVocabularyReviewTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_c1.js").read_text(encoding="utf-8")
         self.assertEqual(script.count("+(w.exampleRu?'\\n'+w.exampleRu:'')"), 1)
-        self.assertIn("english_c1.js?v=23", (root / "templates" / "index.html").read_text(encoding="utf-8"))
+        self.assertIn("english_c1.js?v=24", (root / "templates" / "index.html").read_text(encoding="utf-8"))
 
 
 class EnglishAdvancedQuestionQualityTests(unittest.TestCase):
