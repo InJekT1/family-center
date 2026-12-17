@@ -1818,6 +1818,53 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn("2027-03-15", page.text)
         self.assertIn("Масло 5 л, масляный фильтр", page.text)
 
+    def test_import_service_plan_supplies_adds_only_missing_items_for_selected_vehicle(self):
+        with self.TestSessionLocal() as db:
+            car = models.CarProfile(
+                family_id=self.family_a_id, car_name="Plan import car",
+                next_service_items="Масло 5 л, масляный фильтр; Воздушный фильтр\\nСалонный фильтр",
+            )
+            other = models.CarProfile(
+                family_id=self.family_a_id, car_name="Other plan import car",
+                next_service_items="Чужой плановый фильтр",
+            )
+            db.add_all([car, other])
+            db.commit()
+            car_id, other_id = car.id, other.id
+            db.add(models.CarSupplyItem(
+                family_id=self.family_a_id, car_id=car_id, name="Масло 5 л",
+            ))
+            db.commit()
+
+        first = self.client.post(
+            "/car/supplies/import-plan", data={"car_id": str(car_id)},
+            follow_redirects=False,
+        )
+        self.assertEqual(first.status_code, 303)
+        self.assertIn("supply_imported=3", first.headers.get("location", ""))
+        second = self.client.post(
+            "/car/supplies/import-plan", data={"car_id": str(car_id)},
+            follow_redirects=False,
+        )
+        self.assertEqual(second.status_code, 303)
+        self.assertIn("supply_imported=0", second.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            items = db.query(models.CarSupplyItem).filter_by(
+                family_id=self.family_a_id, car_id=car_id,
+                is_archived=False,
+            ).all()
+            other_items = db.query(models.CarSupplyItem).filter_by(
+                family_id=self.family_a_id, car_id=other_id,
+            ).all()
+            names = {item.name for item in items}
+            self.assertEqual(names, {
+                "Масло 5 л", "масляный фильтр",
+                "Воздушный фильтр", "Салонный фильтр",
+            })
+            self.assertEqual(len(items), 4)
+            self.assertEqual(len(other_items), 0)
+            self.assertTrue(all(not item.is_bought for item in items))
+
     def test_car_supply_items_are_vehicle_scoped_and_purchase_state_can_be_toggled(self):
         with self.TestSessionLocal() as db:
             car = models.CarProfile(family_id=self.family_a_id, car_name="Supply car")
