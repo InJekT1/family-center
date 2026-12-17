@@ -156,6 +156,7 @@ def run_auto_migrations(target_engine=engine, create_backup=True):
         "ALTER TABLE tasks ADD COLUMN remind_before_mins INTEGER DEFAULT 0",
         "ALTER TABLE task_lists ADD COLUMN is_archived BOOLEAN DEFAULT 0",
         "ALTER TABLE car_profiles ADD COLUMN last_mileage_check DATETIME",
+        "ALTER TABLE car_logs ADD COLUMN car_id INTEGER REFERENCES car_profiles(id)",
         "ALTER TABLE chat_rooms ADD COLUMN owner_id INTEGER",
         "ALTER TABLE chat_messages ADD COLUMN owner_id INTEGER",
         "ALTER TABLE chat_messages ADD COLUMN room_id INTEGER",
@@ -203,6 +204,7 @@ def run_auto_migrations(target_engine=engine, create_backup=True):
         "CREATE INDEX IF NOT EXISTS ix_chat_rooms_family_type_updated ON chat_rooms (family_id, chat_type, updated_at)",
         "CREATE INDEX IF NOT EXISTS ix_birthdays_family_date ON birthdays (family_id, birth_date)",
         "CREATE INDEX IF NOT EXISTS ix_car_logs_family_created ON car_logs (family_id, created_at)",
+        "CREATE INDEX IF NOT EXISTS ix_car_logs_car_created ON car_logs (car_id, created_at)",
         "CREATE INDEX IF NOT EXISTS ix_active_treatments_family_active_dose ON active_treatments (family_id, is_active, next_dose_at)",
         "CREATE INDEX IF NOT EXISTS ix_doctor_appointments_family_completed_visit ON doctor_appointments (family_id, is_completed, visit_at)",
         "CREATE INDEX IF NOT EXISTS ix_active_treatments_patient_user ON active_treatments (patient_user_id)",
@@ -241,6 +243,18 @@ def run_auto_migrations(target_engine=engine, create_backup=True):
                 # Повторный запуск миграций штатен; остальные ошибки нельзя скрывать.
                 if "duplicate column name" not in str(exc).lower():
                     raise
+        # Attach legacy family-level car history to the family's first existing vehicle.
+        # New records always carry an explicit car_id; this one-time backfill preserves
+        # the historical association without copying or deleting any log rows.
+        conn.execute(text(
+            "UPDATE car_logs SET car_id = ("
+            "SELECT car_profiles.id FROM car_profiles "
+            "WHERE car_profiles.family_id = car_logs.family_id "
+            "ORDER BY car_profiles.id LIMIT 1"
+            ") WHERE car_id IS NULL AND EXISTS ("
+            "SELECT 1 FROM car_profiles WHERE car_profiles.family_id = car_logs.family_id"
+            ")"
+        ))
         # Preserve the originally selected day for reminders created before this field existed.
         conn.execute(text(
             "UPDATE calendar_reminders "
