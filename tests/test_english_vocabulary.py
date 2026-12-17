@@ -164,9 +164,9 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
             "a1": (700, 700, 700),
             "a2": (581, 560, 1207),
             "b1": (852, 850, 2009),
-            "b2": (619, 619, 2608),
-            "c1": (300, 300, 2877),
-            "c2": (300, 300, 3139),
+            "b2": (663, 663, 2652),
+            "c1": (300, 300, 2921),
+            "c2": (300, 300, 3183),
         }
         seen = set()
         for level in ("a1", "a2", "b1", "b2", "c1", "c2"):
@@ -181,7 +181,7 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
 
 
 
-    def test_b2_expansion_has_199_unique_bilingual_contextual_items(self):
+    def test_b2_expansion_has_243_unique_bilingual_contextual_items(self):
         source = (ROOT / "static" / "english_b2.js").read_text(encoding="utf-8")
         match = re.search(r"const extraVocab=(\[.*?\]);", source, re.S)
         self.assertIsNotNone(match)
