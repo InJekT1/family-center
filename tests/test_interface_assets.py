@@ -3310,3 +3310,13 @@ class EnglishA1VocabularyExpansionTests(unittest.TestCase):
         units = (root / "static" / "english_units.js").read_text(encoding="utf-8")
         for item in items:
             self.assertIn('"' + item[0] + '":', units)
+
+
+class EnglishA1DailyVocabularyReviewTests(unittest.TestCase):
+    def test_daily_plan_reads_due_count_from_the_full_a1_dictionary(self):
+        root = Path(__file__).resolve().parents[1]
+        course = (root / "static" / "english_course.js").read_text(encoding="utf-8")
+        daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
+        self.assertIn("getDueCount:()=>dueIndices().length", course)
+        self.assertIn("window.FamilyEnglishVocabulary?.getDueCount?.()??legacyWordDue", daily)
+        self.assertIn("'english-vocabulary-review'", daily)
