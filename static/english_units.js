@@ -774,6 +774,12 @@
     "sponge":["I cleaned the table with a wet sponge.","Я вытер стол влажной губкой."],
     "whisk":["Beat the eggs with a whisk.","Взбей яйца венчиком."],
     "bucket":["The bucket is full of clean water.","Ведро наполнено чистой водой."]
+,
+    "scissors":["These scissors are very sharp.","Эти ножницы очень острые."],
+    "screwdriver":["I need a screwdriver to fix the handle.","Мне нужна отвёртка, чтобы починить ручку."],
+    "paintbrush":["She used a paintbrush to paint the wall.","Она использовала кисть, чтобы покрасить стену."],
+    "stapler":["The stapler is next to the computer.","Степлер лежит рядом с компьютером."],
+    "tape":["Use some tape to close the box.","Используй скотч, чтобы заклеить коробку."]
 
   };
   const CHUNK_SIZE=8;
