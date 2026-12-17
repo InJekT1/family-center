@@ -2861,3 +2861,19 @@ class EnglishFoundationExamHistoryTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         self.assertIn("english_exams.js?v=7", index)
+
+
+class EnglishCertificateCourseCompletionTests(unittest.TestCase):
+    def test_certificates_also_require_all_mandatory_learning_blocks(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_certificates.js").read_text(encoding="utf-8")
+        for level, total in (("a0", 7), ("a1", 11), ("a2", 23), ("b1", 64), ("b2", 44), ("c1", 44), ("c2", 44)):
+            self.assertIn(level + ":[", script)
+            self.assertIn(str(total) + "]", script)
+        self.assertIn("if(!completed(level))return null", script)
+        self.assertIn("if(level==='a1'&&!best('a0'))return null", script)
+
+    def test_certificate_cache_version_is_bumped_after_eligibility_change(self):
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("english_certificates.js?v=6", index)
