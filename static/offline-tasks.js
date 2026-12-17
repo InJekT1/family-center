@@ -1229,8 +1229,11 @@
     async function withSyncLock(work) {
         if (navigator.locks && typeof navigator.locks.request === 'function') {
             let acquired = false;
-            await navigator.locks.request(SYNC_LOCK_NAME, { ifAvailable: true }, async lock => {
-                if (!lock) return;
+            // Wait for the active tab's replay or queue mutation to finish. An
+            // ifAvailable miss can otherwise strand work when the caller's retry
+            // races with the next mutation on the same origin.
+            await navigator.locks.request(SYNC_LOCK_NAME, async () => {
+                if (!navigator.onLine || document.hidden) return;
                 acquired = true;
                 await work();
             });
