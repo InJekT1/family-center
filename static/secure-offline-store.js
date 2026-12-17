@@ -76,6 +76,11 @@
     }
 
     function createIndexedDbAdapter() {
+        function trace(event, details = {}) {
+            if (typeof window === 'undefined' || !window.__FC_E2E__) return;
+            const events = window.__fcOfflineStoreDebug || (window.__fcOfflineStoreDebug = []);
+            events.push({ event, at: Date.now(), ...details });
+        }
         let secureDbPromise;
         async function secureDb() {
             if (!secureDbPromise) {
@@ -115,10 +120,17 @@
             await transactionDone(tx);
         }
         async function deleteMany(storeName, keys) {
+            trace('idb-delete-start', { storeName, keys });
             const db = await secureDb();
+            trace('idb-delete-db-ready', { storeName });
             const tx = db.transaction(storeName, 'readwrite');
-            for (const key of keys) tx.objectStore(storeName).delete(key);
+            const requests = keys.map(key => tx.objectStore(storeName).delete(key));
+            trace('idb-delete-requests-created', { storeName, count: requests.length });
+            tx.oncomplete = () => trace('idb-delete-transaction-complete', { storeName });
+            tx.onerror = () => trace('idb-delete-transaction-error', { storeName, message: tx.error?.message });
+            tx.onabort = () => trace('idb-delete-transaction-abort', { storeName, message: tx.error?.message });
             await transactionDone(tx);
+            trace('idb-delete-finished', { storeName });
         }
         return Object.freeze({
             getMeta: key => readOne(META, key),
