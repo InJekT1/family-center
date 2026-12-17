@@ -11,7 +11,7 @@
       a0:[['familyCenterEnglishA0_v1',7],['familyCenterEnglishReading_v1',12],['familyCenterEnglishFoundationsA0_v1',10]],
       a1:[['familyCenterEnglishUnitsA1_v1',11],['familyCenterEnglishGrammarA1_v1',18],['familyCenterEnglishDialogsA1_v1',10]],
       a2:[['familyCenterEnglishA2_v1',33]],
-      b1:[['familyCenterEnglishB1_v1',64]],
+      b1:[['familyCenterEnglishB1_v1',69]],
       b2:[['familyCenterEnglishB2_v1',44]],
       c1:[['familyCenterEnglishC1_v1',44]],
       c2:[['familyCenterEnglishC2_v1',44]]
@@ -46,7 +46,7 @@
   function render(){
     const root=$('english-certificate-list');if(!root)return;
     const name=$('english-certificate-name')?.value||'';
-    const levels=[{id:'a0',title:'Сертификат A0',desc:'Основы английского языка'},{id:'a1',title:'Сертификат A1',desc:'Начальный уровень английского'},{id:'a2',title:'Сертификат A2',desc:'Элементарный уровень · после 33 обязательных блоков и экзамена'},{id:'b1',title:'Сертификат B1',desc:'Средний уровень · после 64 блоков и экзамена'},{id:'b2',title:'Сертификат B2',desc:'Продвинутый уровень · после 44 блоков и экзамена'},{id:'c1',title:'Сертификат C1',desc:'Высокий уровень · после 44 блоков и экзамена'},{id:'c2',title:'Сертификат C2',desc:'Экспертный уровень · после 44 блоков и экзамена'}];
+    const levels=[{id:'a0',title:'Сертификат A0',desc:'Основы английского языка'},{id:'a1',title:'Сертификат A1',desc:'Начальный уровень английского'},{id:'a2',title:'Сертификат A2',desc:'Элементарный уровень · после 33 обязательных блоков и экзамена'},{id:'b1',title:'Сертификат B1',desc:'Средний уровень · после 69 блоков и экзамена'},{id:'b2',title:'Сертификат B2',desc:'Продвинутый уровень · после 44 блоков и экзамена'},{id:'c1',title:'Сертификат C1',desc:'Высокий уровень · после 44 блоков и экзамена'},{id:'c2',title:'Сертификат C2',desc:'Экспертный уровень · после 44 блоков и экзамена'}];
     root.innerHTML='';
     levels.forEach(item=>{
       const result=best(item.id),card=document.createElement('div');
