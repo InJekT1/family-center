@@ -119,7 +119,7 @@ class EnglishA2VocabularyExpansionTests(unittest.TestCase):
         items = json.loads(match.group(1))
         self.assertEqual(len(items), 71)
         self.assertEqual(len({normalize(item[0]) for item in items}), 71)
-        self.assertTrue(all(len(item) == 3 and all(str(value).strip() for value in item) for item in items))
+        self.assertTrue(all(len(item) == 4 and all(str(value).strip() for value in item) for item in items))
 
     def test_a2_expansion_has_no_headword_collision_with_any_existing_level(self):
         source = (ROOT / "static" / "english_a2_expansion.js").read_text(encoding="utf-8")
