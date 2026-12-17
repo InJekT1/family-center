@@ -1919,6 +1919,83 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(len(other_items), 0)
             self.assertTrue(all(not item.is_bought for item in items))
 
+    def test_car_documents_are_vehicle_scoped_and_renewal_is_recorded(self):
+        today = realtime.now_msk().date()
+        expiry = (today + timedelta(days=10)).isoformat()
+        renewed_expiry = (today + timedelta(days=365)).isoformat()
+        with self.TestSessionLocal() as db:
+            car = models.CarProfile(family_id=self.family_a_id, car_name="Document car", current_mileage=34000)
+            other = models.CarProfile(family_id=self.family_a_id, car_name="Other document car")
+            foreign = models.CarProfile(family_id=self.family_b_id, car_name="Foreign document car")
+            db.add_all([car, other, foreign])
+            db.commit()
+            car_id, other_id, foreign_id = car.id, other.id, foreign.id
+            document = models.CarDocument(
+                family_id=self.family_a_id, car_id=car_id, title="ОСАГО",
+                expires_on=expiry, remind_days=30,
+            )
+            other_doc = models.CarDocument(
+                family_id=self.family_a_id, car_id=other_id, title="Чужое КАСКО",
+                expires_on=expiry, remind_days=30,
+            )
+            foreign_doc = models.CarDocument(
+                family_id=self.family_b_id, car_id=foreign_id, title="Чужой техосмотр",
+                expires_on=expiry, remind_days=30,
+            )
+            db.add_all([document, other_doc, foreign_doc])
+            db.commit()
+            document_id, other_doc_id, foreign_doc_id = document.id, other_doc.id, foreign_doc.id
+
+        page = self.client.get(f"/?tab=auto&car_id={car_id}")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("ОСАГО", page.text)
+        self.assertNotIn("Чужое КАСКО", page.text)
+        self.assertNotIn("Чужой техосмотр", page.text)
+        self.assertIn("Через 10 дн.", page.text)
+
+        renewed = self.client.post(
+            f"/car/documents/{document_id}/renew",
+            data={"car_id": str(car_id), "expires_on": renewed_expiry},
+            follow_redirects=False,
+        )
+        self.assertEqual(renewed.status_code, 303)
+        foreign_attempt = self.client.post(
+            f"/car/documents/{foreign_doc_id}/renew",
+            data={"car_id": str(car_id), "expires_on": renewed_expiry},
+            follow_redirects=False,
+        )
+        self.assertEqual(foreign_attempt.status_code, 303)
+        with self.TestSessionLocal() as db:
+            saved = db.query(models.CarDocument).filter_by(id=document_id).one()
+            other_saved = db.query(models.CarDocument).filter_by(id=other_doc_id).one()
+            foreign_saved = db.query(models.CarDocument).filter_by(id=foreign_doc_id).one()
+            logs = db.query(models.CarLog).filter_by(
+                family_id=self.family_a_id, car_id=car_id, log_type="document_renewal",
+            ).all()
+            self.assertEqual(saved.expires_on, renewed_expiry)
+            self.assertEqual(other_saved.expires_on, expiry)
+            self.assertEqual(foreign_saved.expires_on, expiry)
+            self.assertEqual(len(logs), 1)
+            self.assertIn(expiry, logs[0].title)
+
+    def test_car_document_add_rejects_invalid_date_and_reminder_interval(self):
+        with self.TestSessionLocal() as db:
+            car = models.CarProfile(family_id=self.family_a_id, car_name="Document validation car")
+            db.add(car)
+            db.commit()
+            car_id = car.id
+
+        bad_date = self.client.post("/car/documents/add", data={
+            "car_id": str(car_id), "title": "ОСАГО", "expires_on": "2026-99-99", "remind_days": "30",
+        }, follow_redirects=False)
+        bad_interval = self.client.post("/car/documents/add", data={
+            "car_id": str(car_id), "title": "ОСАГО", "expires_on": "2027-12-31", "remind_days": "999",
+        }, follow_redirects=False)
+        self.assertIn("document_error=invalid_document", bad_date.headers.get("location", ""))
+        self.assertIn("document_error=invalid_document", bad_interval.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.CarDocument).filter_by(car_id=car_id).count(), 0)
+
     def test_seasonal_maintenance_reminders_are_vehicle_scoped_and_repeat_after_completion(self):
         with self.TestSessionLocal() as db:
             car = models.CarProfile(
