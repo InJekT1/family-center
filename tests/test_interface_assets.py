@@ -2059,7 +2059,7 @@ class EnglishA2VocabularySpacedRepetitionTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
         vocab = script[script.index("const vocab=["):script.index("const reading=[")]
-        entries = re.findall(r"\\['([^']+)','([^']+)','([^']+)'\\]", vocab)
+        entries = re.findall(r"\['([^']+)','([^']+)','([^']+)'\]", vocab)
         words = [entry[0].casefold() for entry in entries]
         self.assertEqual(len(entries), 168)
         self.assertEqual(len(set(words)), 168)
