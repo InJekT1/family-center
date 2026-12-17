@@ -31,6 +31,9 @@
         Новый пробег не может быть меньше текущего значения одометра.
     </div>
     {% endif %}
+    {% if service_error == 'invalid_plan' %}
+    <div class="card" role="alert" style="border:1px solid var(--danger);color:var(--danger);">Проверьте название обслуживания и дату или пробег следующего ТО.</div>
+    {% endif %}
     {% if fund_error == 'insufficient_budget' %}
     <div class="card" role="alert" style="border: 1px solid var(--danger); color: var(--danger);">
         В общем бюджете недостаточно средств для пополнения автомобильного фонда.
@@ -63,7 +66,7 @@
         </div>
 
         <div style="background: rgba(255,255,255,0.12); border-radius: 16px; padding: 12px; margin-top: 10px;">
-            <div style="font-size: 12px; opacity: 0.85;">💰 Общий фонд Авто (бензин, ТО, амортизация, ремонт)</div>
+            <div style="font-size: 12px; opacity: 0.85;">💰 Фонд автомобиля: бензин, ТО и ремонт</div>
             <div style="font-size: 28px; font-weight: 800; color: #4ade80; margin: 4px 0;">{{ car.maintenance_fund | money }} ₽</div>
             <div style="font-size: 12px; opacity: 0.85;">
                 План на бензин в мес.: <b>{{ car.fuel_budget_month | money }} ₽</b> • Потрачено на бензин: <b>{{ car.fuel_spent_month | money }} ₽</b>
@@ -73,6 +76,43 @@
                 <button type="button" style="background: #2563eb; height: 40px; font-size: 13px;" onclick="openSheet('sheet-car-fuel')">⛽ Заправка</button>
             </div>
         </div>
+    </div>
+
+    <!-- Плановое обслуживание выбранного автомобиля -->
+    <div class="card">
+        <div class="row" style="margin-bottom:8px;">
+            <h3 style="margin:0;">🗓 Следующее обслуживание</h3>
+            {% if car.next_service_title %}
+                {% if (car.next_service_mileage is not none and car.current_mileage >= car.next_service_mileage) or (car.next_service_date and car.next_service_date <= today_iso) %}
+                <span style="font-size:11px;font-weight:700;color:var(--danger);">Пора выполнить</span>
+                {% elif (car.next_service_mileage is not none and car.next_service_mileage - car.current_mileage <= 500) or (car.next_service_date and car.next_service_date <= today_iso) %}
+                <span style="font-size:11px;font-weight:700;color:#b45309;">Скоро</span>
+                {% endif %}
+            {% endif %}
+        </div>
+        {% if car.next_service_title %}
+        <div style="font-weight:650;">{{ car.next_service_title }}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:4px;">
+            {% if car.next_service_mileage is not none %}Пробег: {{ car.current_mileage | money }} / {{ car.next_service_mileage | money }} км{% endif %}
+            {% if car.next_service_mileage is not none and car.next_service_date %} · {% endif %}
+            {% if car.next_service_date %}Дата: {{ car.next_service_date }}{% endif %}
+        </div>
+        {% else %}
+        <div style="font-size:13px;color:var(--muted);">Пока не запланировано. Добавьте замену фильтров, шин, диагностику или другое ТО.</div>
+        {% endif %}
+        <details style="margin-top:10px;">
+            <summary style="cursor:pointer;color:var(--primary);font-size:13px;font-weight:600;">{% if car.next_service_title %}Изменить план{% else %}＋ Запланировать ТО{% endif %}</summary>
+            <form action="/car/service-plan" method="post" style="margin-top:10px;">
+                <input type="hidden" name="car_id" value="{{ car.id }}">
+                <input type="text" name="next_service_title" maxlength="80" value="{{ car.next_service_title or '' }}" placeholder="Например, заменить фильтры" aria-label="Что нужно обслужить">
+                <div class="grid-2">
+                    <div><small>На пробеге, км</small><input type="number" min="0" max="10000000" name="next_service_mileage" value="{{ car.next_service_mileage if car.next_service_mileage is not none else '' }}" placeholder="Необязательно"></div>
+                    <div><small>Или до даты</small><input type="date" name="next_service_date" value="{{ car.next_service_date or '' }}"></div>
+                </div>
+                <div style="font-size:11px;color:var(--muted);margin:4px 0 8px;">Можно указать пробег, дату или оба условия. Чтобы удалить план, очистите все поля и сохраните.</div>
+                <button type="submit" class="secondary">Сохранить план</button>
+            </form>
+        </details>
     </div>
 
     <!-- Контроль замены масла и ремонт -->
