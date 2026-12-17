@@ -2400,7 +2400,8 @@ class EnglishB1CompleteCourseTests(unittest.TestCase):
         self.assertEqual(sum(len(theme[1]) for theme in themes), 240)
         self.assertEqual(len({word[0] for theme in themes for word in theme[1]}), 240)
         self.assertTrue(all(word[1].strip() and word[2].strip() for theme in themes for word in theme[1]))
-        self.assertEqual(len(grammar) + len(themes) + 2 * 8 + 2, 40)
+        self.assertEqual(len(grammar) + len(themes) + 2 * 8 + 2, 50)
+        self.assertIn("return shuffle(out).slice(0,40)", script)
 
     def test_b1_has_eight_five_question_reading_and_listening_units(self):
         root = Path(__file__).resolve().parents[1]
