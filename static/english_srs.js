@@ -26,7 +26,7 @@
     const attempts=Number(item.attempts)||Number(item.seen)||0;
     if(!attempts&&!step&&!Number(item.streak||item.repetitions||0))return null;
     const rawDue=item.dueAt??item.due??0;
-    const parsedDue=typeof rawDue==='string'?(/^\\d{4}-\\d{2}-\\d{2}$/.test(rawDue)?Date.parse(rawDue+'T12:00:00'):Date.parse(rawDue)):Number(rawDue);
+    const parsedDue=typeof rawDue==='string'?(/^\d{4}-\d{2}-\d{2}$/.test(rawDue)?Date.parse(rawDue+'T12:00:00'):Date.parse(rawDue)):Number(rawDue);
     return {id:idOf(word),word:word.word,translation:word.translation||word.ru||'',step,streak:Number(item.streak||item.repetitions||step)||0,attempts,intervalDays:Number(item.intervalDays)||INTERVALS[Math.max(0,step-1)]||0,dueAt:Number.isFinite(parsedDue)?parsedDue:0,lastReviewedAt:item.lastReviewedAt||item.updatedAt||'',levels:[level],updatedAt:item.updatedAt||item.lastReviewedAt||new Date().toISOString(),migrated:true};
   }
   function importLegacy(level,words,legacy){
