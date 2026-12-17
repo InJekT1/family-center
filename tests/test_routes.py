@@ -1890,7 +1890,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             )
             db.add_all([task, other_task, foreign_task])
             db.commit()
-            task_id, foreign_task_id = task.id, foreign_task.id
+            task_id, other_task_id, foreign_task_id = task.id, other_task.id, foreign_task.id
 
         page = self.client.get(f"/?tab=auto&car_id={car_id}")
         self.assertEqual(page.status_code, 200)
@@ -1921,7 +1921,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         with self.TestSessionLocal() as db:
             car = db.query(models.CarProfile).filter_by(id=car_id).one()
             task = db.query(models.CarSeasonalTask).filter_by(id=task_id).one()
-            other_task = db.query(models.CarSeasonalTask).filter_by(id=other_task.id).one()
+            other_task = db.query(models.CarSeasonalTask).filter_by(id=other_task_id).one()
             foreign_task = db.query(models.CarSeasonalTask).filter_by(id=foreign_task_id).one()
             logs = db.query(models.CarLog).filter_by(
                 family_id=self.family_a_id, car_id=car_id, log_type="service_complete",
@@ -1929,7 +1929,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(car.maintenance_fund, 1350)
             self.assertEqual(task.completed_count, 1)
             self.assertIsNotNone(task.last_completed_at)
-            expected_due = (realtime.now_msk().date().replace(year=realtime.now_msk().date().year + 1)).isoformat()
+            expected_due = main_module._add_months_to_date(realtime.now_msk().date(), 12).isoformat()
             self.assertEqual(task.due_date, expected_due)
             self.assertTrue(task.is_active)
             self.assertEqual(len(logs), 1)
