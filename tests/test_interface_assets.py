@@ -2552,13 +2552,13 @@ class EnglishB2CompleteCourseTests(unittest.TestCase):
         themes = json.loads(re.search(r",themes=(\[.*?\]),readings=", script, re.S).group(1))
         self.assertEqual(len(grammar), 10)
         self.assertTrue(all(len(item["qs"]) == 5 for item in grammar))
-        self.assertEqual(len(themes), 20)
-        self.assertEqual(sum(len(theme[1]) for theme in themes), 300)
-        self.assertEqual(len({word[0].casefold() for theme in themes for word in theme[1]}), 300)
+        self.assertEqual(len(themes), 30)
+        self.assertEqual(sum(len(theme[1]) for theme in themes), 420)
+        self.assertEqual(len({word[0].casefold() for theme in themes for word in theme[1]}), 420)
         vocabulary = [word for theme in themes for word in theme[1]]
         self.assertTrue(all(len(word) >= 4 and word[2].strip() and word[3].strip() for word in vocabulary))
         examples = [word[2] for word in vocabulary]
-        self.assertEqual(len(set(examples)), 300)
+        self.assertEqual(len(set(examples)), 420)
         self.assertTrue(all(len(example.split()) >= 5 for example in examples))
         self.assertFalse(any(example.startswith("The term ") for example in examples))
         self.assertIn("exampleRu:w[3]", script)
@@ -2618,7 +2618,7 @@ class EnglishB2CompleteCourseTests(unittest.TestCase):
         self.assertIn("familyCenterEnglishB2_v1", path)
         self.assertIn("familyCenterEnglishB2Exam_v1", cert)
         self.assertIn("id:'b2'", cert)
-        self.assertIn("english_b2.js?v=20", index)
+        self.assertIn("english_b2.js?v=21", index)
 
 
 
@@ -2815,7 +2815,7 @@ class EnglishCourseIntegrationRegressionTests(unittest.TestCase):
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         for asset in (
             "english_b1.js?v=25",
-            "english_b2.js?v=20",
+            "english_b2.js?v=21",
             "english_c1.js?v=22",
             "english_c2.js?v=15",
             "english_certificates.js?v=8",
@@ -2851,7 +2851,7 @@ class EnglishExamHistoryAndSpacedRepetitionTests(unittest.TestCase):
         for asset in (
             "english_a2.js?v=29",
             "english_b1.js?v=25",
-            "english_b2.js?v=20",
+            "english_b2.js?v=21",
             "english_c1.js?v=22",
             "english_c2.js?v=15",
         ):
@@ -3020,7 +3020,7 @@ class EnglishAdvancedLevelUnlockCompletionTests(unittest.TestCase):
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         for asset in (
             "english_b1.js?v=25",
-            "english_b2.js?v=20",
+            "english_b2.js?v=21",
             "english_c1.js?v=22",
             "english_c2.js?v=15",
         ):
@@ -3053,7 +3053,7 @@ class EnglishExamAccessHardeningTests(unittest.TestCase):
             "english_exams.js?v=10",
             "english_a2.js?v=29",
             "english_b1.js?v=25",
-            "english_b2.js?v=20",
+            "english_b2.js?v=21",
             "english_c1.js?v=22",
             "english_c2.js?v=15",
         ):
