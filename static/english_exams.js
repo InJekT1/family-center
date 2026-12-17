@@ -121,9 +121,18 @@
     });
     historyText();
   }
+  function a1VocabularyQuestions(){
+    const vocab=window.FamilyEnglishVocabulary?.words||[];
+    if(!vocab.length)return bank.a1.filter(q=>q[0]==='Словарь');
+    return shuffle(vocab).slice(0,5).map(item=>{
+      const answer=item.translation;
+      const wrong=shuffle([...new Set(vocab.filter(word=>word.translation&&word.translation!==answer).map(word=>word.translation))]).slice(0,3);
+      return ['Словарь','Что означает «'+item.word+'»?',shuffle([answer,...wrong]),answer,item.word+' — '+answer+'.'];
+    });
+  }
   function start(id){
     const p=progress();if(id==='a0'?!p.a0:!p.a0||!p.passedA0||!p.a1){renderLevels();return;}
-    stopExamSpeech();level=id;questions=shuffle(bank[id].concat(listeningBank[id]));index=0;score=0;answered=false;
+    stopExamSpeech();level=id;const core=id==='a1'?bank.a1.filter(q=>q[0]!=='Словарь').concat(a1VocabularyQuestions()):bank[id];questions=shuffle(core.concat(listeningBank[id]));index=0;score=0;answered=false;
     $('english-exam-stage').style.display='block';$('english-exam-title').textContent=id==='a0'?'Экзамен A0 · Основы':'Экзамен A1 · Начальный уровень';
     $('english-exam-next').style.display='none';showQuestion();$('english-exam-stage').scrollIntoView({behavior:'smooth',block:'start'});
   }
