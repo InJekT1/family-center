@@ -159,6 +159,7 @@ def run_auto_migrations(target_engine=engine, create_backup=True):
         "ALTER TABLE car_profiles ADD COLUMN next_service_title VARCHAR DEFAULT ''",
         "ALTER TABLE car_profiles ADD COLUMN next_service_mileage INTEGER",
         "ALTER TABLE car_profiles ADD COLUMN next_service_date VARCHAR DEFAULT ''",
+        "ALTER TABLE car_profiles ADD COLUMN next_service_items VARCHAR DEFAULT ''",
         "ALTER TABLE car_logs ADD COLUMN car_id INTEGER REFERENCES car_profiles(id)",
         "ALTER TABLE chat_rooms ADD COLUMN owner_id INTEGER",
         "ALTER TABLE chat_messages ADD COLUMN owner_id INTEGER",
