@@ -81,6 +81,35 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
         self.assertIn("window.FamilyEnglishVocabulary?.words||[]", exams)
         self.assertIn("a1VocabularyQuestions()", exams)
 
+    def test_all_levels_report_unique_headwords_and_cumulative_totals(self):
+        course = (ROOT / "static" / "english_course.js").read_text(encoding="utf-8")
+        expansion_source = (ROOT / "static" / "english_a1_expansion.js").read_text(encoding="utf-8")
+        base_section = course.split("const words = [", 1)[1].split("\\n  ];", 1)[0]
+        base = [match.group(1) for match in re.finditer(r'\\["([^"]+)","([^"]+)","([^"]+)","([^"]+)"\\]', base_section)]
+        expansion = json.loads(re.search(r"FamilyEnglishA1Expansion=(\\[.*\\]);", expansion_source, re.S).group(1))
+        levels = {"a1": base + [item[0] for item in expansion]}
+        for level in ("a2", "b1", "b2", "c1", "c2"):
+            source = (ROOT / "static" / ("english_"+level+".js")).read_text(encoding="utf-8")
+            start = "const vocab=[" if level == "a2" else "themes=["
+            end = "function allA2Words" if level == "a2" else "function allVocab"
+            levels[level] = [word for word, _ in extract_pairs(source.split(start, 1)[1].split(end, 1)[0])]
+        expected = {
+            "a1": (540, 540, 540),
+            "a2": (468, 447, 926),
+            "b1": (595, 594, 1465),
+            "b2": (404, 404, 1851),
+            "c1": (398, 388, 2146),
+            "c2": (392, 392, 2499),
+        }
+        seen = set()
+        for level in ("a1", "a2", "b1", "b2", "c1", "c2"):
+            unique = set(normalize(word) for word in levels[level])
+            seen.update(unique)
+            rows, within, cumulative = expected[level]
+            self.assertEqual(len(levels[level]), rows, level)
+            self.assertEqual(len(unique), within, level)
+            self.assertEqual(len(seen), cumulative, level)
+
 
 class EnglishUnifiedSRSSourceTests(unittest.TestCase):
     def test_shared_srs_is_loaded_before_every_level(self):
