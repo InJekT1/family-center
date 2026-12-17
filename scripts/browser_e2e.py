@@ -1396,6 +1396,8 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
         f"local progress snapshot={daily_progress!r}"
     )
     assert "Повторение перед экзаменом" in daily_plan, daily_plan
+    page.locator("#english-panel-english-weekly-report").evaluate("(panel) => { panel.open = true; }")
+    page.locator("#english-week-tests").wait_for(state="visible", timeout=10000)
     assert int(page.locator("#english-week-tests").inner_text()) >= 2
 
     # A passed A1 attempt unlocks the corresponding course certificate.
