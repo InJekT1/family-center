@@ -148,6 +148,25 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
 
 
 
+class EnglishB1VocabularyIntegrationTests(unittest.TestCase):
+    def test_expanded_words_are_registered_for_review_and_exams(self):
+        source = (ROOT / "static" / "english_b1.js").read_text(encoding="utf-8")
+        self.assertIn("concat(extraVocab.map((w,wi)=>({id:'v-extra-'+wi", source)
+        self.assertIn("registerLevel('b1',allVocab())", source)
+        self.assertIn("FamilyEnglishSRS?.importLegacy('b1',allVocab(),read(WORDS,{}))", source)
+        self.assertIn("function uniqueVocab(){return window.FamilyEnglishWordRegistry?.uniqueWords(allVocab())||allVocab();}", source)
+        self.assertIn("function reviewWords(){const all=allVocab()", source)
+        self.assertIn("function vocabularyExamQuestions(count){const all=uniqueVocab()", source)
+
+    def test_b1_expansion_preserves_stable_ids_for_the_original_92_units(self):
+        source = (ROOT / "static" / "english_b1.js").read_text(encoding="utf-8")
+        match = re.search(r"const extraVocab=(\[.*?\]);", source, re.S)
+        items = json.loads(match.group(1))
+        self.assertEqual(len(items), 230)
+        self.assertEqual([item[0] for item in items[:92]][0], "approach")
+        self.assertEqual([item[0] for item in items[:92]][-1], "commitment")
+        self.assertEqual([item[0] for item in items[92:]][0], "abnormal")
+
 class EnglishA2VocabularyExpansionTests(unittest.TestCase):
     def test_expansion_adds_71_distinct_a2_headwords(self):
         source = (ROOT / "static" / "english_a2_expansion.js").read_text(encoding="utf-8")
