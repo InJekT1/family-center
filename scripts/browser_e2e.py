@@ -1041,11 +1041,19 @@ def run_mobile(browser, base_url: str) -> None:
     offline_page.wait_for_timeout(150)
     queued_during_replay = offline_page.evaluate("""async () => {
         const store = await window.FamilyCenterSecureSession.getStore();
-        return (await store.list('queue')).filter(item => item.user_id === 1 && item.family_id === 1).length;
+        const queue = (await store.list('queue')).filter(
+            item => item.user_id === 1 && item.family_id === 1
+        );
+        return {
+            total: queue.length,
+            tasks: queue.filter(item => !item.kind || item.kind === 'task').length,
+            budget: queue.filter(item => item.kind === 'budget_transaction').length
+        };
     }""")
-    assert queued_during_replay == 3, (
+    assert queued_during_replay == {"total": 4, "tasks": 3, "budget": 1}, (
         "A task mutation must wait while another tab is replaying the queue; "
-        f"found {queued_during_replay} queued operations before releasing the snapshot"
+        "the three original task changes and one budget transaction must remain unchanged, "
+        f"got {queued_during_replay!r}"
     )
     offline_page.evaluate("() => window.__releaseSnapshot()")
     offline_page.wait_for_function(
