@@ -101,6 +101,49 @@
     </div>
     {% endif %}
 
+    {% if supply_error == 'invalid_item' %}
+    <div class="card" role="alert" style="border:1px solid var(--danger);color:var(--danger);">Проверьте название расходника и количество.</div>
+    {% endif %}
+    <div class="card">
+        <details open>
+            <summary style="cursor:pointer;font-size:14px;font-weight:700;">🛒 Расходники для {{ car.car_name }} ({{ car_supply_items | length }})</summary>
+            <div style="margin-top:10px;">
+                <form action="/car/supplies/add" method="post" style="display:grid;grid-template-columns:minmax(0,1fr) 92px auto;gap:6px;align-items:center;">
+                    <input type="hidden" name="car_id" value="{{ car.id }}">
+                    <input type="text" name="name" maxlength="120" placeholder="Масло, фильтр..." aria-label="Название расходника" required style="margin:0;min-width:0;">
+                    <input type="text" name="quantity" maxlength="40" placeholder="Кол-во" aria-label="Количество расходника" style="margin:0;min-width:0;">
+                    <button type="submit" class="small" style="margin:0;">＋</button>
+                </form>
+                {% if car_supply_items %}
+                    {% for item in car_supply_items %}
+                    <div class="row" style="gap:8px;padding:9px 0;border-bottom:1px solid var(--border);">
+                        <form action="/car/supplies/{{ item.id }}/toggle" method="post" style="margin:0;display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
+                            <input type="hidden" name="car_id" value="{{ car.id }}">
+                            <button type="submit" class="secondary" aria-label="{{ 'Отметить некупленным' if item.is_bought else 'Отметить купленным' }}" style="width:28px;height:28px;min-width:28px;padding:0;border-radius:8px;">{{ '✓' if item.is_bought else '○' }}</button>
+                            <span style="font-size:13px;{% if item.is_bought %}text-decoration:line-through;color:var(--muted);{% endif %}">{{ item.name }}{% if item.quantity %} <span style="color:var(--muted);">· {{ item.quantity }}</span>{% endif %}</span>
+                        </form>
+                        <form action="/car/supplies/{{ item.id }}/delete" method="post" style="margin:0;">
+                            <input type="hidden" name="car_id" value="{{ car.id }}">
+                            <button type="submit" class="secondary" aria-label="Удалить расходник" style="width:30px;height:30px;padding:0;color:var(--muted);">×</button>
+                        </form>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div style="font-size:12px;color:var(--muted);padding:10px 0;">Список пока пуст. Добавьте масло, фильтры и другие нужные детали.</div>
+                {% endif %}
+                <div style="font-size:11px;color:var(--muted);margin-top:8px;">После записи выполненного ТО купленные позиции уйдут в архив. Незакупленные останутся в списке, чтобы вы не потеряли их.</div>
+                {% if car_supply_archive %}
+                <details style="margin-top:10px;">
+                    <summary style="cursor:pointer;font-size:12px;color:var(--muted);">Куплено ранее ({{ car_supply_archive | length }})</summary>
+                    {% for item in car_supply_archive %}
+                    <div style="font-size:12px;color:var(--muted);padding:6px 0;border-bottom:1px solid var(--border);">{{ item.name }}{% if item.quantity %} · {{ item.quantity }}{% endif %}{% if item.bought_at %} · {{ item.bought_at | date_ru }}{% endif %}</div>
+                    {% endfor %}
+                </details>
+                {% endif %}
+            </div>
+        </details>
+    </div>
+
     <!-- Плановое обслуживание выбранного автомобиля -->
     <div class="card">
         <div class="row" style="margin-bottom:8px;">
