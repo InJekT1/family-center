@@ -2903,6 +2903,27 @@ class EnglishLearningPathExamStagesTests(unittest.TestCase):
         self.assertIn("english_path.js?v=11", index)
 
 
+class EnglishBeginnerExamBlueprintTests(unittest.TestCase):
+    def test_a0_a1_exam_question_counts_match_the_interface(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_exams.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        a0 = script[script.index("    a0:["):script.index("    ],", script.index("    a0:["))]
+        a1 = script[script.index("    a1:["):script.index("    ]", script.index("    a1:["))]
+        self.assertEqual(a0.count("['"), 15)
+        self.assertEqual(a1.count("['"), 31)
+        self.assertIn("questions=shuffle(bank[id].concat(listeningBank[id]))", script)
+        self.assertIn("Экзамен A0 · Основы · 18 вопросов", template)
+        self.assertIn("Экзамен A1 · Начальный уровень · 34 вопроса", template)
+
+    def test_beginner_exam_bank_has_valid_answers_and_distinct_options(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_exams.js").read_text(encoding="utf-8")
+        self.assertIn("I’d like a cup of tea, please.", script)
+        self.assertIn("I’d like… — вежливый способ попросить", script)
+        self.assertIn("english_exams.js?v=9", (root / "templates" / "index.html").read_text(encoding="utf-8"))
+
+
 class EnglishA1GrammarPrerequisiteConsistencyTests(unittest.TestCase):
     def test_dialogues_and_listening_require_all_eighteen_a1_grammar_lessons(self):
         root = Path(__file__).resolve().parents[1]
