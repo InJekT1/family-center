@@ -404,32 +404,69 @@
 
 <!-- ШТОРКИ АВТО -->
 <div id="sheet-car-calc" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-car-calc')">
-    <div class="sheet">
-        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">⚙️ Калькулятор бензина и ТО</h3><button class="secondary small" onclick="closeSheet('sheet-car-calc')">✕</button></div>
-        <form action="/car/settings" method="post">
-            <input type="text" name="car_name" value="{{ car.car_name }}" placeholder="Модель авто" required>
+    <div class="sheet" style="max-height:88vh; overflow-y:auto;">
+        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">⚙️ Расчёты автомобиля</h3><button class="secondary small" onclick="closeSheet('sheet-car-calc')">✕</button></div>
+
+        <div style="font-weight:700; margin-bottom:8px;">Месячный бюджет на бензин</div>
+        <form action="/car/settings" method="post" id="car-monthly-settings-form">
+            <input type="text" name="car_name" value="{{ car.car_name }}" placeholder="Название автомобиля" required>
             <div class="grid-2">
-                <div><small>Текущий пробег (км)</small><input type="number" name="current_mileage" value="{{ car.current_mileage }}" required></div>
-                <div><small>Масло меняли на (км)</small><input type="number" name="last_oil_mileage" value="{{ car.last_oil_mileage }}" required></div>
+                <div><small>Текущий пробег, км</small><input type="number" min="0" name="current_mileage" value="{{ car.current_mileage }}" required></div>
+                <div><small>Пробег при замене масла, км</small><input type="number" min="0" name="last_oil_mileage" value="{{ car.last_oil_mileage }}" required></div>
             </div>
             <div class="grid-2">
-                <div><small>Интервал масла (км)</small><input type="number" name="oil_interval" value="{{ car.oil_interval }}" required></div>
-                <div><small>Расход (л/100 км)</small><input type="number" step="0.1" name="avg_consumption" value="{{ car.avg_consumption }}" required></div>
+                <div><small>Интервал замены масла, км</small><input type="number" min="1000" max="30000" name="oil_interval" value="{{ car.oil_interval }}" required></div>
+                <div><small>Средний расход, л/100 км</small><input id="car-month-consumption" type="number" min="1" max="100" step="0.1" name="avg_consumption" value="{{ car.avg_consumption }}" required></div>
             </div>
             <div class="grid-2">
-                <div><small>Рабочих дней в мес.</small><input type="number" name="work_days" value="{{ car.work_days }}" required></div>
-                <div><small>Путь туда-обратно (км)</small><input type="number" step="0.5" name="work_dist_roundtrip" value="{{ car.work_dist_roundtrip }}" required></div>
+                <div><small>Рабочих дней в месяц</small><input id="car-work-days" type="number" min="0" max="31" name="work_days" value="{{ car.work_days }}" required></div>
+                <div><small>До работы и обратно, км</small><input id="car-work-distance" type="number" min="0" max="5000" step="0.5" name="work_dist_roundtrip" value="{{ car.work_dist_roundtrip }}" required></div>
             </div>
             <div class="grid-2">
-                <div><small>Выходных дней в мес.</small><input type="number" name="weekend_days" value="{{ car.weekend_days }}" required></div>
-                <div><small>Дела/магазины в день (км)</small><input type="number" step="0.5" name="weekend_dist_per_day" value="{{ car.weekend_dist_per_day }}" required></div>
+                <div><small>Дней с поездками в выходные</small><input id="car-weekend-days" type="number" min="0" max="31" name="weekend_days" value="{{ car.weekend_days }}" required></div>
+                <div><small>Км за один выходной день</small><input id="car-weekend-distance" type="number" min="0" max="5000" step="0.5" name="weekend_dist_per_day" value="{{ car.weekend_dist_per_day }}" required></div>
             </div>
             <div class="grid-2">
-                <div><small>Цена бензина (₽/л)</small><input type="number" step="0.01" name="planned_fuel_price" value="{{ car.planned_fuel_price }}" required></div>
-                <div><small>Запас сверху (%)</small><input type="number" step="1" name="buffer_percent" value="{{ car.buffer_percent }}" required></div>
+                <div><small>Цена бензина, ₽/л</small><input id="car-month-price" type="number" min="0.01" max="10000" step="0.01" name="planned_fuel_price" value="{{ car.planned_fuel_price }}" required></div>
+                <div><small>Запас на непредвиденные поездки</small><input type="text" value="10% — автоматически" readonly aria-label="Резерв 10 процентов"></div>
             </div>
-            <button type="submit">Рассчитать бюджет</button>
+            <input type="hidden" name="buffer_percent" value="10">
+            <div style="background:var(--surface-2, #f3f4f6); border-radius:14px; padding:12px; margin:10px 0;">
+                <div style="font-size:12px; color:var(--muted);">Рекомендуемый бюджет на месяц с запасом 10%</div>
+                <div id="car-month-total" style="font-size:25px; font-weight:800; margin:4px 0;">— ₽</div>
+                <div class="grid-2" style="font-size:12px; gap:8px;">
+                    <div>Пробег: <b id="car-month-km">— км</b></div>
+                    <div>Бензин: <b id="car-month-litres">— л</b></div>
+                    <div>Расчётная стоимость: <b id="car-month-base">— ₽</b></div>
+                    <div>Резерв 10%: <b id="car-month-buffer">— ₽</b></div>
+                </div>
+            </div>
+            <button type="submit">Сохранить параметры и бюджет</button>
         </form>
+
+        <div style="border-top:1px solid var(--border, #e5e7eb); margin:18px 0 14px;"></div>
+        <div style="font-weight:700; margin-bottom:4px;">Дальняя поездка</div>
+        <div style="font-size:12px; color:var(--muted); margin-bottom:10px;">Расчёт предполагает полный бак в начале пути и запас топлива 15% перед каждой заправкой.</div>
+        <div class="grid-2">
+            <div><small>Объём бака, л</small><input id="car-trip-tank" type="number" min="1" max="300" step="0.1" value="50"></div>
+            <div><small>Расстояние поездки, км</small><input id="car-trip-distance" type="number" min="1" max="100000" step="1" value="1000"></div>
+        </div>
+        <div class="grid-2">
+            <div><small>Средний расход, л/100 км</small><input id="car-trip-consumption" type="number" min="1" max="100" step="0.1" value="{{ car.avg_consumption }}"></div>
+            <div><small>Цена бензина, ₽/л</small><input id="car-trip-price" type="number" min="0.01" max="10000" step="0.01" value="{{ car.planned_fuel_price }}"></div>
+        </div>
+        <div style="background:var(--surface-2, #f3f4f6); border-radius:14px; padding:12px; margin-top:10px;">
+            <div style="font-size:12px; color:var(--muted);">Ориентировочная стоимость топлива на всю поездку</div>
+            <div id="car-trip-cost" style="font-size:24px; font-weight:800; margin:4px 0;">— ₽</div>
+            <div class="grid-2" style="font-size:12px; gap:8px;">
+                <div>Расход топлива: <b id="car-trip-litres">— л</b></div>
+                <div>Запас хода полного бака: <b id="car-trip-full-range">— км</b></div>
+                <div>Безопасный отрезок: <b id="car-trip-safe-range">— км</b></div>
+                <div>Остановок на заправку: <b id="car-trip-stops">—</b></div>
+            </div>
+            <div id="car-trip-advice" style="font-size:12px; margin-top:10px; line-height:1.45;"></div>
+        </div>
+        <div style="font-size:11px; color:var(--muted); margin-top:8px;">Количество остановок рассчитано с резервом 15%. Если на маршруте разная цена топлива, итоговая стоимость изменится. Частые остановки сами по себе не уменьшают расход — сравнивать нужно цену за литр и безопасный запас хода.</div>
     </div>
 </div>
 
