@@ -2760,16 +2760,19 @@ class EnglishCourseIntegrationRegressionTests(unittest.TestCase):
             self.assertIn(prerequisite, script, filename)
             self.assertIn("function unlocked()", script, filename)
             unlock_line = next(line for line in script.splitlines() if "function unlocked()" in line)
-            self.assertNotIn("||read(EXAM", unlock_line, filename)
+            self.assertIn("previous.done===previous.total", unlock_line, filename)
+            self.assertIn("previous.examPassed===true", unlock_line, filename)
+            self.assertNotIn("||read(", unlock_line, filename)
 
     def test_daily_plan_cache_versions_match_updated_assets(self):
         root = Path(__file__).resolve().parents[1]
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         for asset in (
-            "english_b2.js?v=8",
-            "english_c1.js?v=10",
-            "english_c2.js?v=4",
-            "english_certificates.js?v=5",
+            "english_b1.js?v=7",
+            "english_b2.js?v=10",
+            "english_c1.js?v=12",
+            "english_c2.js?v=6",
+            "english_certificates.js?v=6",
             "english_daily.js?v=19",
         ):
             self.assertIn(asset, index)
@@ -2914,3 +2917,32 @@ class EnglishA1GrammarPrerequisiteConsistencyTests(unittest.TestCase):
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         self.assertIn("english_dialogues.js?v=5", index)
         self.assertIn("english_listening.js?v=12", index)
+
+
+class EnglishAdvancedLevelUnlockCompletionTests(unittest.TestCase):
+    def test_next_level_requires_every_previous_block_and_a_passed_exam(self):
+        root = Path(__file__).resolve().parents[1]
+        previous_levels = {
+            "english_b1.js": "FamilyEnglishA2",
+            "english_b2.js": "FamilyEnglishB1",
+            "english_c1.js": "FamilyEnglishB2",
+            "english_c2.js": "FamilyEnglishC1",
+        }
+        for filename, previous in previous_levels.items():
+            script = (root / "static" / filename).read_text(encoding="utf-8")
+            unlock_line = next(line for line in script.splitlines() if "function unlocked()" in line)
+            self.assertIn("window." + previous + "?.progress?.()", unlock_line, filename)
+            self.assertIn("previous.done===previous.total", unlock_line, filename)
+            self.assertIn("previous.examPassed===true", unlock_line, filename)
+            self.assertNotIn("||read(", unlock_line, filename)
+
+    def test_advanced_level_cache_versions_match_unlock_gate_changes(self):
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        for asset in (
+            "english_b1.js?v=7",
+            "english_b2.js?v=10",
+            "english_c1.js?v=12",
+            "english_c2.js?v=6",
+        ):
+            self.assertIn(asset, index)
