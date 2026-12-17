@@ -10688,6 +10688,78 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(bank.current_amount, 300)
 
 
+    def test_weekly_mileage_reminder_clears_after_update_and_is_vehicle_scoped(self):
+        now = realtime.now_msk()
+        with self.TestSessionLocal() as db:
+            due_car = models.CarProfile(
+                family_id=self.family_a_id, car_name="Weekly mileage due",
+                current_mileage=50000, last_mileage_check=now - timedelta(days=7),
+            )
+            recent_car = models.CarProfile(
+                family_id=self.family_a_id, car_name="Weekly mileage recent",
+                current_mileage=20000, last_mileage_check=now - timedelta(days=6),
+            )
+            db.add_all([due_car, recent_car])
+            db.commit()
+            due_car_id, recent_car_id = due_car.id, recent_car.id
+
+        due_page = self.client.get(f"/?tab=auto&car_id={due_car_id}")
+        self.assertEqual(due_page.status_code, 200)
+        self.assertIn("Пора обновить", due_page.text)
+
+        saved = self.client.post(
+            "/car/mileage",
+            data={"car_id": str(due_car_id), "new_mileage": "50250"},
+            follow_redirects=False,
+        )
+        self.assertEqual(saved.status_code, 303)
+        self.assertIn(f"car_id={due_car_id}", saved.headers.get("location", ""))
+
+        with self.TestSessionLocal() as db:
+            due_car = db.query(models.CarProfile).filter_by(id=due_car_id).one()
+            recent_car = db.query(models.CarProfile).filter_by(id=recent_car_id).one()
+            self.assertEqual(due_car.current_mileage, 50250)
+            self.assertGreaterEqual(due_car.last_mileage_check, now)
+            self.assertEqual(recent_car.current_mileage, 20000)
+            self.assertEqual(recent_car.last_mileage_check, now - timedelta(days=6))
+            mileage_log = db.query(models.CarLog).filter_by(
+                family_id=self.family_a_id, car_id=due_car_id, log_type="mileage",
+            ).one()
+            self.assertEqual(mileage_log.mileage_at, 50250)
+
+        refreshed_page = self.client.get(f"/?tab=auto&car_id={due_car_id}")
+        self.assertIn("Актуален", refreshed_page.text)
+        self.assertNotIn("Пора обновить", refreshed_page.text)
+        other_page = self.client.get(f"/?tab=auto&car_id={recent_car_id}")
+        self.assertIn("Актуален", other_page.text)
+        self.assertNotIn("Пора обновить", other_page.text)
+
+    def test_service_purchase_reminder_appears_at_1000_km_and_hides_above_threshold(self):
+        with self.TestSessionLocal() as db:
+            car = models.CarProfile(
+                family_id=self.family_a_id, car_name="Parts reminder car",
+                current_mileage=50000, next_service_title="Плановое ТО",
+                next_service_mileage=51000,
+                next_service_items="Масло 5 л, масляный фильтр, воздушный фильтр",
+            )
+            db.add(car)
+            db.commit()
+            car_id = car.id
+
+        reminder_page = self.client.get(f"/?tab=auto&car_id={car_id}")
+        self.assertIn("Пора подготовить всё для ТО", reminder_page.text)
+        self.assertIn("Осталось 1000 км", reminder_page.text)
+        self.assertIn("Масло 5 л, масляный фильтр, воздушный фильтр", reminder_page.text)
+
+        with self.TestSessionLocal() as db:
+            car = db.query(models.CarProfile).filter_by(id=car_id).one()
+            car.next_service_mileage = 51001
+            db.commit()
+
+        not_yet_page = self.client.get(f"/?tab=auto&car_id={car_id}")
+        self.assertNotIn("Пора подготовить всё для ТО", not_yet_page.text)
+
+
 class FrontendContractTests(unittest.TestCase):
     def test_chat_template_handlers_are_defined(self):
         templates_dir = Path("templates")
