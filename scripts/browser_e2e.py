@@ -1200,7 +1200,7 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
             complete: words.every(item => item.word && item.translation && item.hint && item.category)
         };
     }""")
-    assert vocabulary == {"count": 250, "unique": 250, "complete": True}, (
+    assert vocabulary == {"count": 700, "unique": 700, "complete": True}, (
         f"English vocabulary runtime data is incomplete: {vocabulary!r}"
     )
 
