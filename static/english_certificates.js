@@ -18,7 +18,8 @@
     }[level]||[];
     return requirements.length>0&&requirements.every(([key,total])=>{
       const progress=read(key,{});
-      const items=key==='familyCenterEnglishA2_v1'?Object.values(progress.progress||{}):key.startsWith('familyCenterEnglishB')||key.startsWith('familyCenterEnglishC')?Object.values(progress.progress||{}):Object.values(progress);
+      if(key==='familyCenterEnglishA2_v1'){const required=[...Array.from({length:8},(_,i)=>'g'+i),...Array.from({length:14},(_,i)=>'v'+i),...Array.from({length:3},(_,i)=>'r'+i),...Array.from({length:3},(_,i)=>'d'+i),'writing0','writing1','open-reading','open-roleplay','listening'];return required.every(k=>progress.progress?.[k]?.done===true);}
+      const items=key.startsWith('familyCenterEnglishB')||key.startsWith('familyCenterEnglishC')?Object.values(progress.progress||{}):Object.values(progress);
       return items.filter(x=>x&&x.done===true).length>=total;
     });
   }
