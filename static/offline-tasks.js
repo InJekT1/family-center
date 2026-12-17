@@ -1104,15 +1104,19 @@
                     retry.disabled = true;
                     try {
                         // Explicit user choice rebases this un-applied operation onto the
-                        // exact server revision returned with the conflict.
-                        operation.action_id = makeId();
-                        operation.base_is_done = operation.server_state.current_is_done;
-                        operation.base_updated_at = operation.server_state.current_updated_at;
-                        operation.status = 'pending';
-                        delete operation.error_code;
-                        delete operation.error_status;
-                        delete operation.server_state;
-                        await tx(QUEUE, 'readwrite', store => store.put(operation));
+                        // exact server revision returned with the conflict. The server stores
+                        // no receipt for a rejected conflict, so retain its stable action ID.
+                        await withQueueMutationLock(async () => {
+                            const current = await tx(QUEUE, 'readonly', store => store.get(operation.action_id));
+                            if (!current || current.status !== 'blocked' || !current.server_state) return;
+                            current.base_is_done = current.server_state.current_is_done;
+                            current.base_updated_at = current.server_state.current_updated_at;
+                            current.status = 'pending';
+                            delete current.error_code;
+                            delete current.error_status;
+                            delete current.server_state;
+                            await tx(QUEUE, 'readwrite', store => store.put(current));
+                        });
                         await updateQueueStatus();
                         if (navigator.onLine) syncQueue();
                     } catch (error) {
@@ -1129,11 +1133,13 @@
             discard.addEventListener('click', async () => {
                 discard.disabled = true;
                 try {
-                    await tx(QUEUE, 'readwrite', store => store.delete(operation.action_id));
-                    await updateQueueStatus();
-                    if (navigator.onLine && operation.kind !== 'budget_transaction') {
-                        try { await refreshSnapshot(); } catch (_) { /* Keep the last safe snapshot. */ }
-                    }
+                    await withQueueMutationLock(async () => {
+                        await tx(QUEUE, 'readwrite', store => store.delete(operation.action_id));
+                        await updateQueueStatus();
+                        if (navigator.onLine && operation.kind !== 'budget_transaction') {
+                            try { await refreshSnapshot(); } catch (_) { /* Keep the last safe snapshot. */ }
+                        }
+                    });
                 } catch (error) {
                     setStatus(error.message || 'Не удалось удалить локальное изменение.');
                     discard.disabled = false;
