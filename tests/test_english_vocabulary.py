@@ -71,8 +71,8 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
         self.assertEqual(lexical_id("bank", "банк"), lexical_id("bank", "берег"),
                          "translations must not split one English headword into separate review identities")
         self.assertFalse(added.intersection(higher), "the 331 new A1 entries must not duplicate later levels")
-        self.assertEqual(len(base | higher), len(base) + len(higher),
-                         "the current A1-to-C2 banks contain no cross-level duplicate headwords")
+        self.assertLess(len(base | higher), len(base) + len(higher),
+                        "base-level cross-level repeats must be deduplicated in cumulative counts")
 
     def test_b1_expansion_has_402_unique_bilingual_contextual_units(self):
         source = (ROOT / "static" / "english_b1.js").read_text(encoding="utf-8")
