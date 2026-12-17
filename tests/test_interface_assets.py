@@ -2529,6 +2529,17 @@ class EnglishB2CompleteCourseTests(unittest.TestCase):
         self.assertIn("44 блоков", template)
         self.assertIn("familyCenterEnglishB2Exam_v1", script)
 
+
+    def test_b2_exam_has_forty_questions_eighty_percent_threshold_and_best_result_retention(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_b2.js").read_text(encoding="utf-8")
+        self.assertIn("return shuffle(out).slice(0,40)", script)
+        self.assertIn("count()===total", script)
+        self.assertIn("score>=Math.ceil(questions.length*.8)", script)
+        self.assertIn("best=prior&&Number(prior.percent)>pct?prior:attempt", script)
+        self.assertIn("passed:Boolean(best.passed||passed)", script)
+        self.assertIn("lastAttempt:attempt", script)
+
     def test_b2_daily_plan_learning_path_and_certificate_are_integrated(self):
         root = Path(__file__).resolve().parents[1]
         daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
