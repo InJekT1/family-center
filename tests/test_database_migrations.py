@@ -496,8 +496,14 @@ class DatabaseMigrationSafetyTests(unittest.TestCase):
                 models.Base.metadata.create_all(bind=test_engine)
                 with test_engine.begin() as conn:
                     # Recreate the legacy schema where car logs belong only to a family.
-                    conn.exec_driver_sql("DROP INDEX IF EXISTS ix_car_logs_car_id")
-                    conn.exec_driver_sql("ALTER TABLE car_logs DROP COLUMN car_id")
+                    conn.exec_driver_sql("DROP TABLE car_logs")
+                    conn.exec_driver_sql(
+                        "CREATE TABLE car_logs ("
+                        "id INTEGER PRIMARY KEY, family_id INTEGER, log_type VARCHAR, "
+                        "title VARCHAR, liters FLOAT DEFAULT 0.0, price_per_liter FLOAT DEFAULT 0.0, "
+                        "amount FLOAT DEFAULT 0.0, mileage_at INTEGER DEFAULT 0, created_at DATETIME, "
+                        "FOREIGN KEY(family_id) REFERENCES families(id))"
+                    )
                     conn.exec_driver_sql(
                         "INSERT INTO families (name, invite_code) VALUES ('Car migration', 'car-migration')"
                     )
