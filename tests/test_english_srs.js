@@ -30,6 +30,7 @@ const a2 = [{ id: '2-0', word: 'get up', translation: 'подниматься' }
 registry.registerLevel('a1', a1);
 registry.registerLevel('a2', a2);
 assert.equal(registry.cumulativeCount('a2'), 1, 'same headword with a different translation must not be counted twice');
+assert.equal(registry.uniqueWords(a1.concat(a2)).length, 1, 'exam vocabulary pool must deduplicate translation variants');
 assert.equal(srs.idOf(a1[0]), srs.idOf(a2[0]));
 
 const canonical = registry.identity('get up', 'вставать');
