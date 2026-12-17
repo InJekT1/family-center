@@ -57,6 +57,16 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
         self.assertTrue(added.intersection(higher), "cross-level repeats should exist in teaching material")
         self.assertLess(len(added | higher), len(added) + len(higher), "cumulative counts must use a set of English headwords")
 
+    def test_b1_expansion_has_32_unique_bilingual_contextual_units(self):
+        source = (ROOT / "static" / "english_b1.js").read_text(encoding="utf-8")
+        match = re.search(r"const extraVocab=(\[.*?\]);", source, re.S)
+        self.assertIsNotNone(match)
+        items = json.loads(match.group(1))
+        self.assertEqual(len(items), 32)
+        self.assertEqual(len({normalize(item[0]) for item in items}), 32)
+        self.assertTrue(all(len(item) == 4 and all(str(value).strip() for value in item) for item in items))
+        self.assertTrue(all(re.search(r"\b[A-Z][^.!?]*[.!?]", item[2]) for item in items), "each unit needs a contextual English sentence")
+
     def test_every_added_a1_unit_has_an_english_example_and_russian_translation(self):
         for word, translation, hint, category in self.expansion:
             self.assertTrue(hint.strip())
@@ -94,10 +104,10 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
         expected = {
             "a1": (700, 700, 700),
             "a2": (581, 560, 1200),
-            "b1": (642, 618, 1770),
-            "b2": (405, 405, 2158),
-            "c1": (401, 391, 2460),
-            "c2": (396, 396, 2825),
+            "b1": (674, 650, 1802),
+            "b2": (405, 405, 2190),
+            "c1": (401, 391, 2492),
+            "c2": (396, 396, 2857),
         }
         seen = set()
         for level in ("a1", "a2", "b1", "b2", "c1", "c2"):
