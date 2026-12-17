@@ -73,7 +73,7 @@
 
     <div class="card" style="padding:10px 12px;{% if mileage_due %}background:#fef3c7;border:1.5px solid #f59e0b;{% endif %}">
         <details {% if mileage_due %}open{% endif %}>
-            <summary style="cursor:pointer;list-style:none;font-size:12px;font-weight:650;">📍 Пробег · {{ car.current_mileage | money }} км <span style="color:var(--muted);font-weight:500;">{% if mileage_due %}· пора обновить{% else %}· актуален{% endif %}</span></summary>
+            <summary style="cursor:pointer;list-style:none;font-size:12px;font-weight:650;">📍 Еженедельный пробег · {{ car.current_mileage | money }} км <span style="color:var(--muted);font-weight:500;">{% if mileage_due %}· Пора обновить{% else %}· Актуален{% endif %}</span></summary>
             <div style="font-size:11px;color:var(--muted);margin:8px 0;">{% if car.last_mileage_check %}Последнее обновление: {{ car.last_mileage_check.strftime('%d.%m.%Y') }}{% else %}Дата внесения не указана{% endif %}</div>
             {% if mileage_due %}<div style="font-size:12px;color:#92400e;margin-bottom:8px;">Прошла неделя — обновите показания одометра.</div>{% endif %}
             <form action="/car/mileage" method="post" class="row" style="margin:8px 0 0;gap:8px;">
