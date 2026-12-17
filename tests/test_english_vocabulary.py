@@ -182,7 +182,7 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
 
     def test_b2_expansion_adds_120_unique_contextual_items(self):
         source = (ROOT / "static" / "english_b2.js").read_text(encoding="utf-8")
-        themes = json.loads(re.search(r",themes=(\\[.*?\\]),readings=", source, re.S).group(1))
+        themes = json.loads(re.search(r",themes=(\[.*?\]),readings=", source, re.S).group(1))
         self.assertEqual(len(themes), 30)
         added = [word for theme in themes[20:] for word in theme[1]]
         self.assertEqual(len(added), 120)
