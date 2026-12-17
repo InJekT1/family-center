@@ -17,7 +17,7 @@
   let progress={};try{progress=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){progress={};}
   let active=0,questionIndex=0,correct=0,answered=false,playing=false,resultShown=false,speechRecognition=null,speakingLine=0,roleplayIndex=0,roleplayScore=0,roleplayAnswered=false;
   function save(){try{localStorage.setItem(KEY,JSON.stringify(progress));}catch(e){}window.dispatchEvent(new CustomEvent('family-english-progress'));}
-  function grammarDone(){try{const p=JSON.parse(localStorage.getItem(GRAMMAR)||'{}')||{};return Array.from({length:12},(_,i)=>!!(p[i]&&p[i].done)).every(Boolean);}catch(e){return false;}}
+  function grammarDone(){try{const p=JSON.parse(localStorage.getItem(GRAMMAR)||'{}')||{};return Array.from({length:18},(_,i)=>!!(p[i]&&p[i].done)).every(Boolean);}catch(e){return false;}}
   function speak(text){return new Promise(resolve=>{if(!('speechSynthesis'in window)){resolve(false);return;}const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=.82;const v=speechSynthesis.getVoices().find(x=>/^en(-|_)/i.test(x.lang));if(v)u.voice=v;u.onend=()=>resolve(true);u.onerror=()=>resolve(false);speechSynthesis.speak(u);});}
   function stop(){const current=speechRecognition;speechRecognition=null;if(current){current.onresult=null;current.onerror=null;current.onend=null;try{current.abort();}catch(e){}}if('speechSynthesis'in window)speechSynthesis.cancel();playing=false;const b=$('dialogue-play');if(b)b.textContent='🔊 Прослушать диалог';}
   function render(){
