@@ -2052,7 +2052,7 @@ class EnglishA2VocabularySpacedRepetitionTests(unittest.TestCase):
         self.assertIn("WORD_INTERVALS=[1,3,7,14,30]", script)
         self.assertIn("old.dueAt=Date.now()+old.interval*86400000", script)
         self.assertIn("old.dueAt=Date.now()+10*60000", script)
-        self.assertEqual(script.count("items:[["), 14)
+        self.assertEqual(len(re.findall(r'(?:items|\"items\"):\[\[', script)), 18)
         self.assertIn("id=\"english-a2-words-review-start\"", template)
         self.assertIn("id=\"english-a2-words-review-status\"", template)
 
@@ -2060,11 +2060,11 @@ class EnglishA2VocabularySpacedRepetitionTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
         vocab = script[script.index("const vocab=["):script.index("const reading=[")]
-        entries = re.findall(r"\['([^']+)','([^']+)','([^']+)'\]", vocab)
+        entries = re.findall(r"[\"']([^\"']+)[\"'],[\"']([^\"']+)[\"'],[\"']([^\"']+)[\"']", vocab)
         words = [entry[0].casefold() for entry in entries]
         self.assertEqual(len(entries), 224)
         self.assertEqual(len(set(words)), 224)
-        self.assertEqual(vocab.count("items:[["), 18)
+        self.assertEqual(len(re.findall(r'(?:items|\"items\"):\[\[', vocab)), 18)
         self.assertTrue(all(entry[1].strip() and entry[2].strip() for entry in entries))
 
     def test_a2_word_review_requires_reveal_and_is_separate_from_exam_progress(self):
@@ -2432,6 +2432,7 @@ class EnglishB1CompleteCourseTests(unittest.TestCase):
         self.assertEqual(len({word[0] for theme in themes for word in theme[1]}), 300)
         self.assertTrue(all(word[1].strip() and word[2].strip() for theme in themes for word in theme[1]))
         self.assertEqual(len(grammar) + min(20, len(themes)) + 2 * 8 + 2, 50)
+        self.assertIn("slice(0,20)", script)
         self.assertIn("return shuffle(out)", script)
         self.assertNotIn("return shuffle(out).slice(0,40)", script)
 
@@ -2908,7 +2909,7 @@ class EnglishCertificateCourseCompletionTests(unittest.TestCase):
     def test_certificates_also_require_all_mandatory_learning_blocks(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_certificates.js").read_text(encoding="utf-8")
-        for level, total in (("a0", 7), ("a1", 11), ("a2", 33), ("b1", 69), ("b2", 44), ("c1", 44), ("c2", 44)):
+        for level, total in (("a0", 7), ("a1", 11), ("a2", 37), ("b1", 69), ("b2", 54), ("c1", 54), ("c2", 54)):
             self.assertIn(level + ":[", script)
             self.assertIn(str(total) + "]", script)
         self.assertIn("if(!completed(level))return null", script)
