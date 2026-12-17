@@ -1156,6 +1156,9 @@ def run_mobile(browser, base_url: str) -> None:
         const queue = await store.list('queue');
         return queue.length === 0;
     }""", timeout=8000)
+    task_sync_action_ids = offline_page.evaluate(
+        "() => window.__syncReplayMock.task_state.map(item => item.action_id)"
+    )
     assert task_sync_action_ids[-2:] == [original_action_id, original_action_id], (
         "Rebasing a rejected task operation must preserve its action ID and must not leave a duplicate queue row: "
         f"{task_sync_action_ids[-2:]!r}"
