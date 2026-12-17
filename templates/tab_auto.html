@@ -54,7 +54,7 @@
             {% if mileage_due %}<span style="font-size:11px;font-weight:700;color:#b45309;">Пора обновить</span>{% else %}<span style="font-size:11px;color:var(--muted);">Актуален</span>{% endif %}
         </div>
         <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Текущие показания: <b>{{ car.current_mileage | money }} км</b>
-            {% if mileage_checked_at %} · Обновлено: {{ mileage_checked_at.strftime('%d.%m.%Y') }}{% else %} · Дата внесения не указана{% endif %}
+            {% if car.last_mileage_check %} · Обновлено: {{ car.last_mileage_check.strftime('%d.%m.%Y') }}{% else %} · Дата внесения не указана{% endif %}
         </div>
         {% if mileage_due %}<div style="font-size:12px;color:#92400e;margin-bottom:8px;">Прошла неделя — внесите показания одометра, чтобы точнее рассчитывать сроки ТО.</div>{% endif %}
         <details {% if mileage_due %}open{% endif %}>
