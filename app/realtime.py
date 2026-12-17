@@ -155,6 +155,8 @@ def run_auto_migrations(target_engine=engine, create_backup=True):
         "ALTER TABLE tasks ADD COLUMN is_archived BOOLEAN DEFAULT 0",
         "ALTER TABLE tasks ADD COLUMN remind_before_mins INTEGER DEFAULT 0",
         "ALTER TABLE task_lists ADD COLUMN is_archived BOOLEAN DEFAULT 0",
+        "ALTER TABLE car_profiles ADD COLUMN car_type VARCHAR(20) DEFAULT 'sedan'",
+        "ALTER TABLE car_profiles ADD COLUMN car_color VARCHAR(20) DEFAULT '#64748b'",
         "ALTER TABLE car_profiles ADD COLUMN last_mileage_check DATETIME",
         "ALTER TABLE car_profiles ADD COLUMN next_service_title VARCHAR DEFAULT ''",
         "ALTER TABLE car_profiles ADD COLUMN next_service_mileage INTEGER",
