@@ -114,6 +114,12 @@
             {% endif %}
         </div>
         {% if car.next_service_title %}
+        {% if car.next_service_date and service_date_days_left is not none and service_date_days_left <= 14 %}
+        <div role="status" style="margin:8px 0;padding:9px 10px;border-radius:10px;background:{{ '#fff1f2' if service_date_days_left <= 0 else '#fff7ed' }};color:{{ '#be123c' if service_date_days_left <= 0 else '#9a3412' }};font-size:12px;font-weight:650;">
+            {% if service_date_days_left <= 0 %}⏰ Срок ТО наступил или прошёл — {{ car.next_service_date }}.
+            {% else %}⏰ Напоминание: ТО через {{ service_date_days_left }} дн. — {{ car.next_service_date }}.{% endif %}
+        </div>
+        {% endif %}
         <div style="font-weight:650;">{{ car.next_service_title }}</div>
         <div style="font-size:12px;color:var(--muted);margin-top:4px;">
             {% if car.next_service_mileage is not none %}Пробег: {{ car.current_mileage | money }} / {{ car.next_service_mileage | money }} км{% endif %}
@@ -169,6 +175,23 @@
                 <button type="submit" class="success">Сохранить выполненное ТО</button>
                 <div style="font-size:11px;color:var(--muted);margin-top:6px;">Стоимость спишется только из фонда этого автомобиля. Повторного расхода в семейном бюджете не будет.</div>
             </form>
+        </details>
+    </div>
+
+    <div class="card">
+        <details>
+            <summary style="cursor:pointer;font-size:14px;font-weight:700;">📊 Расходы на обслуживание</summary>
+            <div style="margin-top:10px;">
+                <div class="row" style="padding:6px 0;">
+                    <span style="font-size:12px;color:var(--muted);">За всё время</span>
+                    <b>{{ car_service_cost_total | money }} ₽</b>
+                </div>
+                <div class="row" style="padding:6px 0;">
+                    <span style="font-size:12px;color:var(--muted);">С начала {{ today_iso[:4] }} года</span>
+                    <b>{{ car_service_cost_year | money }} ₽</b>
+                </div>
+                <div style="font-size:11px;color:var(--muted);margin-top:5px;">Включены выполненное ТО, запчасти и замена масла. Пополнение фонда не считается расходом повторно.</div>
+            </div>
         </details>
     </div>
 
