@@ -196,13 +196,17 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
 
     def test_b2_expansion_russian_examples_match_each_new_headword(self):
         source = (ROOT / "static" / "english_b2.js").read_text(encoding="utf-8")
-        items = json.loads(re.search(r"const extraVocab=(\[.*?\]);", source, re.S).group(1))
+        items = json.loads(re.search(r"const extraVocab=(\\[.*?\\]);", source, re.S).group(1))
         additions = items[41:]
         self.assertEqual(len(additions), 118)
+        self.assertEqual(len({item[2] for item in additions}), 118)
         for word, translation, example, example_ru in additions:
-            self.assertIn(word, example)
-            self.assertIn(f"«{word}»", example_ru)
-            self.assertGreaterEqual(len(example_ru.split()), 7)
+            self.assertIn(word.lower(), example.lower())
+            self.assertGreaterEqual(len(example.split()), 8)
+            self.assertGreaterEqual(len(example_ru.split()), 5)
+            self.assertNotIn("the analyst used", example.lower())
+            self.assertNotIn("использовал термин", example_ru.lower())
+            self.assertNotIn(f"«{word}»", example_ru)
 
     def test_b2_new_words_do_not_duplicate_any_existing_level(self):
         source = (ROOT / "static" / "english_b2.js").read_text(encoding="utf-8")
