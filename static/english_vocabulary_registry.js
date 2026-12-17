@@ -5,9 +5,11 @@
   const normalize=value=>String(value??'').normalize('NFKC').toLocaleLowerCase('en')
     .replace(/[’‘\u0060]/g,"'").replace(/[‐‑‒–—]/g,'-')
     .replace(/[^\p{L}\p{N}' -]+/gu,' ').replace(/\s+/g,' ').trim();
+  // One canonical learning identity per headword. Alternate translations and
+  // examples are retained on the registry entry instead of creating duplicates.
   const identity=(word,translation,senseId='')=>{
-    const lemma=normalize(word),sense=normalize(senseId||translation);
-    return lemma?'lex:'+encodeURIComponent(lemma)+'|sense:'+encodeURIComponent(sense):'';
+    const lemma=normalize(word);
+    return lemma?'lex:'+encodeURIComponent(lemma):'';
   };
   const entries=new Map(),levels=new Map();
   function registerLevel(level,items){
