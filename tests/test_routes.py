@@ -1781,6 +1781,12 @@ class RouteAuthorizationTests(unittest.TestCase):
             follow_redirects=False,
         )
         self.assertIn("service_error=invalid_plan", invalid.headers.get("location", ""))
+        missing_title = self.client.post(
+            "/car/service-plan",
+            data={"car_id": str(car_id), "next_service_title": "", "next_service_mileage": "50000"},
+            follow_redirects=False,
+        )
+        self.assertIn("service_error=invalid_plan", missing_title.headers.get("location", ""))
         foreign_response = self.client.post(
             "/car/service-plan",
             data={"car_id": str(foreign_id), "next_service_title": "ТО", "next_service_mileage": "50000"},
