@@ -1048,6 +1048,10 @@ def run_mobile(browser, base_url: str) -> None:
         f"found {queued_during_replay} queued operations before releasing the snapshot"
     )
     offline_page.evaluate("() => window.__releaseSnapshot()")
+    offline_page.wait_for_function(
+        "() => document.querySelector('#offline-task-list input[type=checkbox]')?.checked === false",
+        timeout=8000,
+    )
     offline_page.wait_for_function("""async () => {
         const store = await window.FamilyCenterSecureSession.getStore();
         const queue = await store.list('queue');
