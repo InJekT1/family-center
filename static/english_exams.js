@@ -55,7 +55,8 @@
       ['Грамматика','Yesterday she ___ at home.',['was','were','is','did'],'was','С she в прошедшем времени to be используем was.'],
       ['Грамматика','___ you visit your friend yesterday?',['Did','Do','Were','Are'],'Did','Вопрос Past Simple: Did + подлежащее + начальная форма.'],
       ['Грамматика','We ___ to the park last Sunday.',['went','goed','go','gone'],'went','Go — неправильный глагол, Past Simple — went.'],
-      ['Грамматика','I think I ___ help you.',['will','am will','will to','wills'],'will','После will ставим глагол без to и окончаний.']
+      ['Грамматика','I think I ___ help you.',['will','am will','will to','wills'],'will','После will ставим глагол без to и окончаний.'],
+      ['Функции','Как вежливо заказать чашку чая?',['I’d like a cup of tea, please.','I like cup tea yesterday.','Give me tea now.','I am tea, please.'],'I’d like a cup of tea, please.','I’d like… — вежливый способ попросить или заказать что-либо.']
     ]
   };
   const listeningBank={
