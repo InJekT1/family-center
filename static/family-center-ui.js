@@ -72,46 +72,7 @@
     if (document.getElementById('shopping')) switchShoppingView('list');
   });
 
-  const sectionMeta = {
-    shopping: { icon: '🛒', eyebrow: 'ПЛАНИРОВАНИЕ', title: 'Покупки', description: 'Список продуктов, меню и расходы на покупки.' },
-    budget: { icon: '💰', eyebrow: 'ФИНАНСЫ', title: 'Семейный бюджет', description: 'Доходы, расходы, обязательные платежи и накопления.' },
-    tasks: { icon: '📅', eyebrow: 'СЕМЕЙНЫЕ ДЕЛА', title: 'Дела и расписание', description: 'Задачи, напоминания и важные даты семьи.' },
-    chat: { icon: '💬', eyebrow: 'ОБЩЕНИЕ', title: 'Семейный чат', description: 'Сообщения и общение с участниками семьи.' },
-    auto: { icon: '🚗', eyebrow: 'ОБСЛУЖИВАНИЕ', title: 'Автомобиль', description: 'Пробег, обслуживание и расходы на автомобиль.' },
-    english: { icon: '🇬🇧', eyebrow: 'ОБУЧЕНИЕ', title: 'Английский язык', description: 'Уроки, практика и отслеживание прогресса.' },
-    health: { icon: '🩺', eyebrow: 'ЗДОРОВЬЕ', title: 'Здоровье семьи', description: 'Медицинские записи, лечение и визиты к врачу.' },
-    storage: { icon: '📦', eyebrow: 'ДОМ', title: 'Хранение вещей', description: 'Каталог вещей и мест их хранения.' },
-    profile: { icon: '👤', eyebrow: 'АККАУНТ', title: 'Профиль', description: 'Личные данные и участие в семье.' },
-    settings: { icon: '⚙️', eyebrow: 'ПРИЛОЖЕНИЕ', title: 'Настройки', description: 'Внешний вид, уведомления и параметры приложения.' }
-  };
-  function addSectionHeadings() {
-    Object.entries(sectionMeta).forEach(([id, meta]) => {
-      const section = document.getElementById(id);
-      if (!section || section.querySelector(':scope > .fc-section-heading')) return;
-      const heading = document.createElement('header');
-      heading.className = 'fc-section-heading';
-      const icon = document.createElement('div');
-      icon.className = 'fc-section-icon';
-      icon.setAttribute('aria-hidden', 'true');
-      icon.textContent = meta.icon;
-      const copy = document.createElement('div');
-      copy.className = 'fc-section-copy';
-      const eyebrow = document.createElement('div');
-      eyebrow.className = 'fc-section-eyebrow';
-      eyebrow.textContent = meta.eyebrow;
-      const title = document.createElement('h1');
-      title.className = 'fc-section-title';
-      title.textContent = meta.title;
-      const description = document.createElement('p');
-      description.className = 'fc-section-description';
-      description.textContent = meta.description;
-      copy.append(eyebrow, title, description);
-      heading.append(icon, copy);
-      section.insertBefore(heading, section.firstChild);
-    });
-  }
   document.addEventListener('DOMContentLoaded', () => {
-    addSectionHeadings();
     const fromUrl = new URLSearchParams(location.search).get('tab');
     const initial = fromUrl || window.activeTabName || 'today';
     if (knownTabs.has(initial) && document.getElementById(initial)) activateTab(initial, null, false);
