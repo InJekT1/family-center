@@ -1428,11 +1428,14 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
     page.locator("#english-panel-english-certificates").evaluate("(panel) => { panel.open = true; }")
     certificates = page.locator("#english-certificate-list button")
     page.wait_for_function(
-        "() => document.querySelectorAll('#english-certificate-list button').length === 2",
+        "() => document.querySelectorAll('#english-certificate-list button').length === 7",
         timeout=10000,
     )
+    assert certificates.count() == 7
     assert certificates.nth(0).is_enabled()
     assert certificates.nth(1).is_enabled()
+    for index in range(2, 7):
+        assert certificates.nth(index).is_disabled()
 
     assert not page_errors, f"English learning flow raised browser errors: {page_errors!r}"
     print("PASS English learning: sequential unlocks and retry after failed grammar/dialogue tests")
