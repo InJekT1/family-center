@@ -126,9 +126,9 @@
             const tx = db.transaction(storeName, 'readwrite');
             const requests = keys.map(key => tx.objectStore(storeName).delete(key));
             trace('idb-delete-requests-created', { storeName, count: requests.length });
-            tx.oncomplete = () => trace('idb-delete-transaction-complete', { storeName });
-            tx.onerror = () => trace('idb-delete-transaction-error', { storeName, message: tx.error?.message });
-            tx.onabort = () => trace('idb-delete-transaction-abort', { storeName, message: tx.error?.message });
+            tx.addEventListener('complete', () => trace('idb-delete-transaction-complete', { storeName }));
+            tx.addEventListener('error', () => trace('idb-delete-transaction-error', { storeName, message: tx.error?.message }));
+            tx.addEventListener('abort', () => trace('idb-delete-transaction-abort', { storeName, message: tx.error?.message }));
             await transactionDone(tx);
             trace('idb-delete-finished', { storeName });
         }
