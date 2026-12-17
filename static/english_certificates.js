@@ -6,10 +6,29 @@
   const $=id=>document.getElementById(id);
   const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key)||JSON.stringify(fallback));}catch(e){return fallback;}};
   const escapeHtml=value=>String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  function completed(level){
+    const requirements={
+      a0:[['familyCenterEnglishA0_v1',7],['familyCenterEnglishReading_v1',12],['familyCenterEnglishFoundationsA0_v1',10]],
+      a1:[['familyCenterEnglishUnitsA1_v1',11],['familyCenterEnglishGrammarA1_v1',18],['familyCenterEnglishDialogsA1_v1',10]],
+      a2:[['familyCenterEnglishA2_v1',23]],
+      b1:[['familyCenterEnglishB1_v1',64]],
+      b2:[['familyCenterEnglishB2_v1',44]],
+      c1:[['familyCenterEnglishC1_v1',44]],
+      c2:[['familyCenterEnglishC2_v1',44]]
+    }[level]||[];
+    return requirements.length>0&&requirements.every(([key,total])=>{
+      const progress=read(key,{});
+      const items=key==='familyCenterEnglishA2_v1'?Object.values(progress.progress||{}):key.startsWith('familyCenterEnglishB')||key.startsWith('familyCenterEnglishC')?Object.values(progress.progress||{}):Object.values(progress);
+      return items.filter(x=>x&&x.done===true).length>=total;
+    });
+  }
   function best(level){
-    if(LEVEL_EXAMS[level]){const result=read(LEVEL_EXAMS[level],null);return result&&result.passed&&Number(result.percent)>=80?result:null;}
+    if(!completed(level))return null;
+    const passedResult=x=>x&&x.passed&&Number(x.percent)>=80;
+    if(level==='a1'&&!best('a0'))return null;
+    if(LEVEL_EXAMS[level]){const result=read(LEVEL_EXAMS[level],null);return passedResult(result)?result:null;}
     const list=read(EXAMS,{})[level]||[];
-    const passed=list.filter(x=>x&&x.passed&&Number(x.percent)>=80);
+    const passed=list.filter(passedResult);
     return passed.sort((a,b)=>Number(b.percent)-Number(a.percent)||new Date(b.at)-new Date(a.at))[0]||null;
   }
   function dateLabel(value){
