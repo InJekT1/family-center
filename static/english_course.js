@@ -618,6 +618,7 @@
     ["dangerous","опасный","дэйнджэрэс","Описание и общение"],
     ["quiet","тихий","куайэт","Описание и общение"],
     ["noisy","шумный","нойзи","Описание и общение"],
+    ...(window.FamilyEnglishA1Expansion||[]),
   ];
   const key='familyCenterEnglishVocab_v1';
   let progress={};
