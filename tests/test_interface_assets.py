@@ -3234,6 +3234,12 @@ class EnglishVocabularyLevelRegistrationTests(unittest.TestCase):
         self.assertIn("uniqueCount('a2')", daily)
         self.assertNotIn("Math.max(0,350-a2WordItems.length)", daily)
         for level in ("b1", "b2", "c1", "c2"):
+            self.assertIn(f"uniqueCount('{level}')", daily)
+        self.assertNotIn("Math.max(0,450-b1WordItems.length)", daily)
+        self.assertNotIn("Math.max(0,300-b2WordItems.length)", daily)
+        self.assertNotIn("Math.max(0,300-c1WordItems.length)", daily)
+        self.assertNotIn("Math.max(0,300-c2WordItems.length)", daily)
+        for level in ("b1", "b2", "c1", "c2"):
             script = (root / "static" / f"english_{level}.js").read_text(encoding="utf-8")
             self.assertIn(f"registerLevel('{level}',allVocab())", script)
         self.assertLess(index.index("english_vocabulary_registry.js"), index.index("english_a2.js"))
