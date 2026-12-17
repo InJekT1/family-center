@@ -488,5 +488,58 @@ class DatabaseMigrationSafetyTests(unittest.TestCase):
                     restore_database_backup(source, destination)
             self.assertFalse(destination.exists())
 
+    def test_car_log_car_id_migrates_and_legacy_logs_are_attached_without_loss(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database_path = Path(temp_dir) / "car-log-migration.db"
+            test_engine = create_engine(f"sqlite:///{database_path}")
+            try:
+                models.Base.metadata.create_all(bind=test_engine)
+                with test_engine.begin() as conn:
+                    # Recreate the legacy schema where car logs belong only to a family.
+                    conn.exec_driver_sql("DROP INDEX IF EXISTS ix_car_logs_car_id")
+                    conn.exec_driver_sql("ALTER TABLE car_logs DROP COLUMN car_id")
+                    conn.exec_driver_sql(
+                        "INSERT INTO families (name, invite_code) VALUES ('Car migration', 'car-migration')"
+                    )
+                    family_id = conn.exec_driver_sql(
+                        "SELECT id FROM families WHERE invite_code = 'car-migration'"
+                    ).scalar_one()
+                    conn.exec_driver_sql(
+                        "INSERT INTO car_profiles (family_id, car_name, current_mileage) "
+                        "VALUES (?, 'Primary car', 42000)",
+                        (family_id,),
+                    )
+                    conn.exec_driver_sql(
+                        "INSERT INTO car_logs (family_id, log_type, title, mileage_at) "
+                        "VALUES (?, 'fuel', 'Legacy refueling', 41900)",
+                        (family_id,),
+                    )
+
+                run_auto_migrations(target_engine=test_engine, create_backup=False)
+                columns = {column["name"] for column in inspect(test_engine).get_columns("car_logs")}
+                self.assertIn("car_id", columns)
+                indexes = {item["name"] for item in inspect(test_engine).get_indexes("car_logs")}
+                self.assertIn("ix_car_logs_car_created", indexes)
+                with test_engine.connect() as conn:
+                    row = conn.exec_driver_sql(
+                        "SELECT car_logs.title, car_logs.mileage_at, car_profiles.car_name "
+                        "FROM car_logs JOIN car_profiles ON car_profiles.id = car_logs.car_id"
+                    ).one()
+                    self.assertEqual(row, ("Legacy refueling", 41900, "Primary car"))
+
+                # A second migration run is safe and does not change the association.
+                run_auto_migrations(target_engine=test_engine, create_backup=False)
+                with test_engine.connect() as conn:
+                    self.assertEqual(
+                        conn.exec_driver_sql("SELECT COUNT(*) FROM car_logs").scalar_one(),
+                        1,
+                    )
+                    self.assertEqual(
+                        conn.exec_driver_sql("SELECT car_id FROM car_logs").scalar_one(),
+                        conn.exec_driver_sql("SELECT id FROM car_profiles").scalar_one(),
+                    )
+            finally:
+                test_engine.dispose()
+
 if __name__ == "__main__":
     unittest.main()
