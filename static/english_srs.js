@@ -54,6 +54,12 @@
     state.imports[level]={at:new Date().toISOString(),count:imported};
     persist();return {imported,skipped:false};
   }
+  function rekeyExisting(){
+    const previous=Object.entries(state.items||{});state.items={};
+    previous.forEach(([oldId,record])=>{const id=idOf(record)||oldId;mergeRecord(id,{...record,id});});
+    persist();
+  }
+  rekeyExisting();
   function get(word){const id=idOf(word);return id?state.items[id]||null:null;}
   function isDue(word,now=Date.now()){const record=get(word);return !record||Number(record.dueAt||0)<=now;}
   function due(words,now=Date.now()){const seen=new Set();return (words||[]).filter(word=>{const id=idOf(word);if(!id||seen.has(id))return false;seen.add(id);return isDue(word,now);});}
