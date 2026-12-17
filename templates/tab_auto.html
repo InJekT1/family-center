@@ -213,6 +213,28 @@
                 {% else %}
                 <div style="font-size:12px;color:var(--muted);">Для расчёта внесите пробег хотя бы в двух разных точках. После этого стоимость километра будет считаться по журналу расходов.</div>
                 {% endif %}
+                {% if cars | length > 1 %}
+                <div style="border-top:1px solid var(--border);margin-top:12px;padding-top:10px;">
+                    <div style="font-size:12px;font-weight:700;margin-bottom:6px;">Сравнение автомобилей семьи</div>
+                    {% for item in car_operating_comparison %}
+                    <div style="padding:8px 0;border-bottom:1px solid var(--border);">
+                        <div class="row" style="align-items:center;">
+                            <span style="font-size:12px;font-weight:650;">{{ item.name }}{% if item.is_selected %} · выбран{% endif %}</span>
+                            {% if item.cost_per_1000_km is not none %}
+                            <b style="font-size:12px;">{{ item.cost_per_1000_km | money }} ₽ / 1 000 км</b>
+                            {% else %}
+                            <span style="font-size:11px;color:var(--muted);">Недостаточно данных</span>
+                            {% endif %}
+                        </div>
+                        {% if item.distance_km > 0 %}
+                        <div style="font-size:10px;color:var(--muted);margin-top:3px;">Пробег {{ item.distance_km | money }} км · топливо {{ item.fuel_cost | money }} ₽ · ТО и ремонт {{ item.maintenance_cost | money }} ₽</div>
+                        {% else %}
+                        <div style="font-size:10px;color:var(--muted);margin-top:3px;">Нужно внести минимум два разных показания пробега.</div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
             </div>
         </details>
     </div>
