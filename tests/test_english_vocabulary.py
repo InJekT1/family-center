@@ -164,9 +164,9 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
             "a1": (700, 700, 700),
             "a2": (581, 560, 1207),
             "b1": (852, 850, 2009),
-            "b2": (461, 461, 2450),
-            "c1": (300, 300, 2719),
-            "c2": (300, 300, 2981),
+            "b2": (579, 579, 2568),
+            "c1": (300, 300, 2837),
+            "c2": (300, 300, 3099),
         }
         seen = set()
         for level in ("a1", "a2", "b1", "b2", "c1", "c2"):
@@ -186,10 +186,10 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
         match = re.search(r"const extraVocab=(\[.*?\]);", source, re.S)
         self.assertIsNotNone(match)
         items = json.loads(match.group(1))
-        self.assertEqual(len(items), 41)
-        self.assertEqual(len({normalize(item[0]) for item in items}), 41)
+        self.assertEqual(len(items), 159)
+        self.assertEqual(len({normalize(item[0]) for item in items}), 159)
         self.assertTrue(all(len(item) == 4 and all(str(value).strip() for value in item) for item in items))
-        self.assertEqual(len({item[2] for item in items}), 41)
+        self.assertEqual(len({item[2] for item in items}), 159)
         self.assertTrue(all(len(item[2].split()) >= 8 for item in items))
         self.assertIn("concat(extraVocab.map((w,wi)=>({id:'v-extra-'+wi", source)
         self.assertIn("registerLevel('b2',allVocab())", source)
