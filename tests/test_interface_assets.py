@@ -2035,7 +2035,7 @@ class EnglishA2ListeningTests(unittest.TestCase):
         self.assertIn("!allRequiredDone()", script)
         self.assertIn("total:REQUIRED_TOTAL", script)
         path = (root / "static" / "english_path.js").read_text(encoding="utf-8")
-        self.assertIn("total:REQUIRED_TOTAL", path)
+        self.assertIn("total:33", path)
         self.assertIn("Пройдено: 0 из 33 блоков", template)
         self.assertIn("a2Done===33", daily)
 
@@ -2316,6 +2316,7 @@ class EnglishA2RequiredBlockGateTests(unittest.TestCase):
         self.assertIn("a2Done===33", daily)
         self.assertIn("total:33", path)
         self.assertIn("a2:[['familyCenterEnglishA2_v1',33]]", certificates)
+        self.assertIn("return required.every(k=>progress.progress?.[k]?.done===true)", certificates)
         self.assertIn("Пройдено: 0 из 33 блоков", template)
         self.assertIn("english_a2.js?v=20", index)
 
