@@ -224,9 +224,11 @@ class VapidKeyPersistenceTests(unittest.TestCase):
                 original_link(source, destination)
                 raise FileExistsError(destination)
 
-            with patch.object(push_service, "KEYS_PATH", path), \\
-                 patch.object(push_service.os, "link", side_effect=publish_then_report_race), \\
-                 patch.object(push_service.os, "unlink", side_effect=OSError("cleanup race")):
+            with (
+                patch.object(push_service, "KEYS_PATH", path),
+                patch.object(push_service.os, "link", side_effect=publish_then_report_race),
+                patch.object(push_service.os, "unlink", side_effect=OSError("cleanup race")),
+            ):
                 keys = push_service.get_vapid_keys()
 
             self.assertEqual(push_service._read_vapid_keys(path), keys)
