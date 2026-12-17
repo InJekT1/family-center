@@ -12,6 +12,9 @@
     'familyCenterEnglishCertificateName_v1',
     'familyCenterEnglishListeningA0_v1','familyCenterEnglishListeningA1_v1',
     'familyCenterEnglishGames_v1','familyCenterEnglishFoundationsA0_v1',
+    'familyCenterEnglishWordReview_v1','familyCenterEnglishA2WordReview_v1',
+    'familyCenterEnglishB1Words_v1','familyCenterEnglishB2Words_v1',
+    'familyCenterEnglishC1Words_v1','familyCenterEnglishC2Words_v1',
     'familyCenterEnglishVocabularyRegistry_v1','familyCenterEnglishVocabularyProgress_v1'
   ];
   // Course scripts keep their familiar logical keys, but each account gets a
@@ -151,6 +154,8 @@
   // device its owner cannot be inferred. The signed-in user must explicitly
   // inspect and confirm the one-time import into this account's namespace.
   const hasLegacyCandidate=KEYS.some(key=>originalGetItem.call(localStorage,key)!==null);
+  // Never import unscoped progress silently: the learner must confirm ownership first.
+  window.FamilyEnglishLegacyImportPending=hasLegacyCandidate;
   if(status&&hasLegacyCandidate){
     const recovery=document.createElement('details');
     recovery.id='english-legacy-recovery';
@@ -198,6 +203,8 @@
         catch(_){result.textContent='Не удалось сохранить данные. Освободи место на устройстве и повтори.';}
       });
       legacySnapshot=null; confirm.hidden=true;
+      window.FamilyEnglishLegacyImportPending=false;
+      window.dispatchEvent(new CustomEvent('family-english-legacy-imported'));
       result.textContent='Импортировано разделов: '+imported+'. Старые исходные записи не удалены. Синхронизируем прогресс этого аккаунта…';
       schedule();
     });
@@ -211,7 +218,14 @@
     revision=Number(server.revision)||0;
     lastServerUpdated=server.updated_at||'';
     ready=true;
+    window.FamilyEnglishSyncReady=true;
+    window.dispatchEvent(new CustomEvent('family-english-sync-ready'));
     await syncNow();
     window.setInterval(poll,45000);
-  }).catch(error=>{ready=true;say('Синхронизация недоступна: '+(error.message||'проверь подключение')) ;});
+  }).catch(error=>{
+    ready=true;
+    window.FamilyEnglishSyncReady=true;
+    window.dispatchEvent(new CustomEvent('family-english-sync-ready'));
+    say('Синхронизация недоступна: '+(error.message||'проверь подключение'));
+  });
 })();
