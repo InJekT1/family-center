@@ -22,7 +22,7 @@
     const grammarDue=Array.isArray(grammarReview)?grammarReview.filter(item=>item&&Number(item.dueAt)<=Date.now()).length:0;
     const wordReview=read('familyCenterEnglishWordReview_v1');
     const wordDue=Array.isArray(wordReview)?wordReview.filter(item=>item&&Number(item.dueAt)<=Date.now()).length:0;
-    const a2WordReview=read('familyCenterEnglishA2WordReview_v1'),a2WordItems=Array.isArray(a2WordReview.items)?a2WordReview.items:[],a2WordDue=Math.max(0,48-a2WordItems.length)+a2WordItems.filter(item=>item&&Number(item.dueAt)<=Date.now()).length;
+    const a2WordReview=read('familyCenterEnglishA2WordReview_v1'),a2WordItems=Array.isArray(a2WordReview.items)?a2WordReview.items:[],a2WordDue=Math.max(0,168-a2WordItems.length)+a2WordItems.filter(item=>item&&Number(item.dueAt)<=Date.now()).length;
     const a2MistakeState=read('familyCenterEnglishA2Mistakes_v1');
     const a2RoleplayMistakes=read('familyCenterEnglishA2RoleplayMistakes_v1');
     const a2PronunciationState=read('familyCenterEnglishA2Pronunciation_v1'),a2PronunciationDone=Object.keys(a2PronunciationState).filter(k=>a2PronunciationState[k]?.attempts>0).length;
