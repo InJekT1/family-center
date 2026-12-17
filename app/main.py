@@ -5461,7 +5461,20 @@ def reopen_budget_period(request: Request, db: Session = Depends(database.get_db
                 ),
                 status_code=303,
             )
-        if _budget_close_state(db, family) != post_close_state:
+        current_close_state = _budget_close_state(db, family)
+        if "cars" not in post_close_state:
+            # Older snapshots only knew about the family's first car. Preserve
+            # safe reopening for those snapshots, but refuse if extra cars now
+            # exist because their balances were not captured at close time.
+            if len(current_close_state.get("cars", [])) > 1:
+                return RedirectResponse(
+                    url="/?tab=budget&err=" + quote(
+                        "Это закрытие создано до поддержки нескольких автомобилей. Отмена небезопасна, потому что снимок не содержит фонды всех машин."
+                    ),
+                    status_code=303,
+                )
+            current_close_state.pop("cars", None)
+        if current_close_state != post_close_state:
             return RedirectResponse(
                 url="/?tab=budget&err=" + quote(
                     "После закрытия уже изменились финансовые данные. Отмена остановлена, чтобы не потерять новые операции или пополнения."
