@@ -2626,7 +2626,7 @@ class EnglishC1StageTests(unittest.TestCase):
     def test_c1_grammar_examples_are_contextual_and_not_repeated_placeholders(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / 'static' / 'english_c1.js').read_text(encoding='utf-8')
-        grammar = json.loads(re.search(r"const grammar=(\\[.*?\\]),themes=", script, re.S).group(1))
+        grammar = json.loads(re.search(r"const grammar=(\[.*?\]),themes=", script, re.S).group(1))
         examples = [example[0] for lesson in grammar for example in lesson['examples']]
         self.assertEqual(len(examples), 20)
         self.assertEqual(len(set(examples)), 20)
