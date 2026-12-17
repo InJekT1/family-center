@@ -1,0 +1,71 @@
+(() => {
+  'use strict';
+  const KEY='familyCenterEnglishSRS_v1',INTERVALS=[1,3,7,14,30],RETRY_MS=10*60*1000;
+  const registry=()=>window.FamilyEnglishWordRegistry;
+  const read=()=>{try{const value=JSON.parse(localStorage.getItem(KEY)||'null');return value&&value.items?value:{version:1,items:{},imports:{}};}catch(e){return {version:1,items:{},imports:{}};}};
+  let state=read();
+  const idOf=word=>word&&(word.canonicalId||(registry()?.identity(word.word,word.translation||word.ru,word.senseId)))||'';
+  const clone=value=>JSON.parse(JSON.stringify(value));
+  function persist(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
+  function mergeRecord(id,record){
+    const old=state.items[id];
+    if(!old){state.items[id]=record;return;}
+    old.attempts=(Number(old.attempts)||0)+(Number(record.attempts)||0);
+    old.step=Math.max(Number(old.step)||0,Number(record.step)||0);
+    old.streak=Math.max(Number(old.streak)||0,Number(record.streak)||0);
+    old.intervalDays=Math.max(Number(old.intervalDays)||0,Number(record.intervalDays)||0);
+    const dates=[Number(old.dueAt)||0,Number(record.dueAt)||0].filter(x=>x>0);
+    old.dueAt=dates.length?Math.min(...dates):0;
+    old.lastReviewedAt=[old.lastReviewedAt,record.lastReviewedAt].filter(Boolean).sort().at(-1)||'';
+    old.levels=[...new Set([...(old.levels||[]),...(record.levels||[])])];
+    old.updatedAt=new Date().toISOString();
+  }
+  function fromLegacy(item,word,level){
+    const rawStep=Number(item.step??item.interval??Math.max(0,Number(item.repetitions||0)-1)??0);
+    const step=Math.max(0,Math.min(INTERVALS.length,rawStep));
+    return {id:idOf(word),word:word.word,translation:word.translation||word.ru||'',step,streak:Number(item.streak||item.repetitions||step)||0,attempts:Number(item.attempts)||0,intervalDays:Number(item.intervalDays)||INTERVALS[Math.max(0,step-1)]||0,dueAt:Number(item.dueAt)||0,lastReviewedAt:item.lastReviewedAt||item.updatedAt||'',levels:[level],updatedAt:new Date().toISOString(),migrated:true};
+  }
+  function importLegacy(level,words,legacy){
+    if(state.imports[level])return {imported:0,skipped:true};
+    const byLocal=new Map((words||[]).map(word=>[String(word.id??''),word]));
+    const byCanonical=new Map((words||[]).map(word=>[idOf(word),word]));
+    let imported=0;
+    if(Array.isArray(legacy)){
+      legacy.forEach(item=>{
+        if(!item)return;
+        const word=byCanonical.get(String(item.canonicalId||item.id||''))||byLocal.get(String(item.id||''))||(words||[]).find(w=>w.word===item.word&&(!item.translation||item.translation===(w.translation||w.ru)));
+        if(!word)return;const id=idOf(word);if(!id)return;
+        mergeRecord(id,fromLegacy(item,word,level));imported++;
+      });
+    }else if(legacy&&typeof legacy==='object'){
+      Object.entries(legacy).forEach(([localId,item])=>{
+        if(!item||typeof item!=='object')return;
+        const word=byLocal.get(String(localId));if(!word)return;
+        const id=idOf(word);if(!id)return;
+        mergeRecord(id,fromLegacy(item,word,level));imported++;
+      });
+    }
+    state.imports[level]={at:new Date().toISOString(),count:imported};
+    persist();return {imported,skipped:false};
+  }
+  function get(word){const id=idOf(word);return id?state.items[id]||null:null;}
+  function isDue(word,now=Date.now()){const record=get(word);return !record||Number(record.dueAt||0)<=now;}
+  function due(words,now=Date.now()){const seen=new Set();return (words||[]).filter(word=>{const id=idOf(word);if(!id||seen.has(id))return false;seen.add(id);return isDue(word,now);});}
+  function rate(word,known,now=Date.now()){
+    const id=idOf(word);if(!id)return null;
+    const old=state.items[id]||{id,word:word.word,translation:word.translation||word.ru||'',step:0,streak:0,attempts:0,levels:[]};
+    old.word=word.word;old.translation=word.translation||word.ru||old.translation;old.attempts=(Number(old.attempts)||0)+1;
+    if(known){old.step=Math.min(INTERVALS.length,Math.max(0,Number(old.step)||0)+1);old.streak=(Number(old.streak)||0)+1;old.intervalDays=INTERVALS[Math.max(0,old.step-1)];old.dueAt=now+old.intervalDays*86400000;}
+    else{old.step=0;old.streak=0;old.intervalDays=0;old.dueAt=now+RETRY_MS;}
+    old.lastReviewedAt=new Date(now).toISOString();old.updatedAt=old.lastReviewedAt;
+    old.levels=[...new Set([...(old.levels||[]),...(word.level?[word.level]:[])])];
+    state.items[id]=old;persist();window.dispatchEvent(new Event('family-english-progress'));return clone(old);
+  }
+  function stats(level){
+    const words=level?registry()?.wordsForLevel(level)||[]:registry()?.allUniqueWords()||[];
+    const ids=[...new Set(words.map(idOf).filter(Boolean))],learned=ids.filter(id=>!!state.items[id]).length,dueCount=ids.filter(id=>!state.items[id]||Number(state.items[id].dueAt||0)<=Date.now()).length;
+    return {total:ids.length,learned,due:dueCount,unique:ids.length};
+  }
+  function dueCount(level){return stats(level).due;}
+  window.FamilyEnglishSRS={key:KEY,intervals:INTERVALS.slice(),idOf,importLegacy,get,isDue,due,rate,stats,dueCount,snapshot:()=>clone(state)};
+})();
