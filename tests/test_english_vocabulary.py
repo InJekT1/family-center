@@ -207,6 +207,14 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
             self.assertNotIn("использовал термин", example_ru.lower())
             self.assertNotIn(f"«{word}»", example_ru)
 
+    def test_all_b2_vocabulary_examples_meet_minimum_context_quality(self):
+        source = (ROOT / "static" / "english_b2.js").read_text(encoding="utf-8")
+        items = re.findall(r'\["([^"]+)","([^"]+)","([^"]+)","([^"]+)"\]', source)
+        self.assertEqual(len(items), 579)
+        self.assertEqual(len({item[2] for item in items}), len(items))
+        for word, translation, example, example_ru in items:
+            self.assertGreaterEqual(len(example.split()), 6, word)
+            self.assertGreaterEqual(len(example_ru.split()), 4, word)
     def test_b2_core_examples_do_not_reuse_the_generic_report_template(self):
         source = (ROOT / "static" / "english_b2.js").read_text(encoding="utf-8")
         self.assertNotIn("The report explains how", source)
