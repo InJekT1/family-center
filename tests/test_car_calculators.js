@@ -48,8 +48,8 @@ test("monthly fuel budget combines commute and weekend mileage with exactly 10% 
     assert.equal(result.distance, 1240);
     assert.equal(result.litres, 99.2);
     assert.equal(result.base, 6944);
-    assert.equal(result.reserve, 694.4000000000001);
-    assert.equal(result.total, 7638.4);
+    assert.ok(Math.abs(result.reserve - 694.4) < 1e-9);
+    assert.ok(Math.abs(result.total - 7638.4) < 1e-9);
 });
 
 test("monthly calculator treats missing, zero, and negative inputs as zero", () => {
@@ -103,5 +103,5 @@ test("trip calculator updates its result when an input changes", () => {
     input.value = "1200";
     input.listeners.input();
     assert.equal(elements.get("car-trip-stops").textContent, "2");
-    assert.equal(elements.get("car-trip-cost").textContent.includes("6 720"), true);
+    assert.equal(elements.get("car-trip-cost").textContent.replace(/\\D/g, ""), "6720");
 });
