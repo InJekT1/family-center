@@ -88,6 +88,9 @@ jobs:
             node --check "$file"
           done
 
+      - name: Test shared English vocabulary SRS
+        run: node tests/test_english_srs.js
+
       - name: Check inline JavaScript syntax
         run: |
           python - <<'PY'
