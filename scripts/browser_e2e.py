@@ -1376,7 +1376,19 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
     daily_plan = page.locator("#english-daily-tasks").inner_text()
     # All A0/A1 learning stages are complete, but only the A0 exam is
     # passed above; the daily plan must therefore prepare the learner for A1.
-    assert "Подготовка к экзамену" in daily_plan, daily_plan
+    daily_progress = page.evaluate("""() => Object.fromEntries([
+        'familyCenterEnglishA0_v1',
+        'familyCenterEnglishReading_v1',
+        'familyCenterEnglishFoundationsA0_v1',
+        'familyCenterEnglishUnitsA1_v1',
+        'familyCenterEnglishGrammarA1_v1',
+        'familyCenterEnglishDialogsA1_v1',
+        'familyCenterEnglishExams_v1'
+    ].map(key => [key, localStorage.getItem(key)]))""")
+    assert "Подготовка к экзамену" in daily_plan, (
+        f"Expected exam preparation; daily plan={daily_plan!r}; "
+        f"local progress snapshot={daily_progress!r}"
+    ), daily_plan
     assert "Повторение перед экзаменом" in daily_plan, daily_plan
     assert int(page.locator("#english-week-tests").inner_text()) >= 2
 
