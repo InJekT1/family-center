@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const API=window.FamilyEnglishVocabulary;
+  const API=window.FamilyEnglishVocabulary,Vocabulary=window.FamilyEnglishWordRegistry;
   const $=id=>document.getElementById(id);
   const KEY='familyCenterEnglishUnitsA1_v1';
   const categories=['Базовые слова','Семья','Дом','Работа','Покупки','Еда','Числа','Даты и время','Каждый день','Места и транспорт','Описание и общение'];
@@ -30,7 +30,7 @@
     reviewItems=Array.from(merged.values());
     try{localStorage.setItem(REVIEW_KEY,JSON.stringify(reviewItems));}catch(e){}
   }
-  if(Vocabulary&&API){Vocabulary.registerLevel('a1',API.words);migrateReviewItems();}
+  
   function saveWordReview(){try{localStorage.setItem(REVIEW_KEY,JSON.stringify(reviewItems));}catch(e){}renderReviewControls();window.dispatchEvent(new CustomEvent('family-english-progress'));}
   function renderReviewControls(){
     const button=$('english-units-review-start'),status=$('english-units-review-status');
@@ -436,6 +436,7 @@
   };
   const CHUNK_SIZE=8;
   const words=()=>API?API.words:[];
+  if(Vocabulary&&API){Vocabulary.registerLevel('a1',API.words);migrateReviewItems();}
   const groupWords=i=>words().filter(w=>w.category===categories[i]);
   const sessionWords=()=>reviewSession?reviewQueue:groupWords(active).slice(chunkStart,chunkStart+CHUNK_SIZE);
   const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}')||{};}catch(e){return {}; }};
