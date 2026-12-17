@@ -31,6 +31,8 @@ class EnglishCumulativeVocabularyRegistryTests(unittest.TestCase):
         sync = (self.root / "static" / "english_sync.js").read_text(encoding="utf-8")
         self.assertIn("familyCenterEnglishVocabularyRegistry_v1", sync)
         self.assertIn("familyCenterEnglishVocabularyProgress_v1", sync)
+        self.assertIn("FamilyEnglishLegacyImportPending", sync)
+        self.assertIn("family-english-legacy-imported", sync)
 
     @unittest.skipUnless(shutil.which("node"), "Node.js is required for executable JavaScript registry tests")
     def test_deduplication_stable_ids_and_legacy_progress_migration(self):
@@ -39,6 +41,10 @@ class EnglishCumulativeVocabularyRegistryTests(unittest.TestCase):
 global.window = global;
 global.CustomEvent = class CustomEvent { constructor(type, options) { this.type = type; this.detail = options && options.detail; } };
 global.dispatchEvent = () => true;
+global.addEventListener = () => true;
+global.document = {body:{dataset:{userId:'1',familyId:'1'}}};
+window.FamilyEnglishSyncReady = true;
+window.FamilyEnglishLegacyImportPending = false;
 const store = new Map();
 global.localStorage = {
   getItem: key => store.has(key) ? store.get(key) : null,
