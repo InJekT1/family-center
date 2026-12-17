@@ -9,9 +9,13 @@
     .replace(/[’‘]/g, "'").replace(/^[\s"'“”([{]+|[\s"'“”.,!?;:)}\]]+$/g, '')
     .replace(/\s+/g, ' ').trim();
   const hash = value => {
-    let h = 2166136261;
-    for (let i = 0; i < value.length; i++) { h ^= value.charCodeAt(i); h = Math.imul(h, 16777619); }
-    return (h >>> 0).toString(36);
+    let h = 2166136261, g = 0x9e3779b9;
+    for (let i = 0; i < value.length; i++) {
+      const code = value.charCodeAt(i);
+      h ^= code; h = Math.imul(h, 16777619);
+      g = Math.imul(g ^ code, 0x85ebca6b);
+    }
+    return (h >>> 0).toString(36) + (g >>> 0).toString(36);
   };
   const keyOf = row => normalize(row.word) + '::' + normalize(row.senseId || 'default');
   const read = key => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { return null; } };
@@ -164,6 +168,21 @@
     getAll: () => Array.from(registry.values()).map(item => ({ ...item, levels: item.levels.slice(), sources: item.sources.slice(), translations: item.translations.slice() })),
     getById: id => { const item = Array.from(registry.values()).find(x => x.id === id); return item ? { ...item } : null; },
     getProgress: () => read(PROGRESS_KEY) || {},
+    saveProgress: (id, patch) => {
+      if (!Array.from(registry.values()).some(item => item.id === id)) return false;
+      const progress = read(PROGRESS_KEY) || {};
+      progress[id] = { ...(progress[id] || {}), ...(patch || {}), updatedAt: new Date().toISOString() };
+      if (!write(PROGRESS_KEY, progress)) return false;
+      window.dispatchEvent(new CustomEvent('family-english-progress'));
+      return true;
+    },
+    getDue: (now = Date.now()) => {
+      const progress = read(PROGRESS_KEY) || {};
+      return Array.from(registry.values()).filter(item => {
+        const state = progress[item.id] || {};
+        return !state.dueAt || Number(state.dueAt) <= now;
+      }).map(item => ({ ...item, progress: progress[item.id] || {} }));
+    },
     getAudit: audit,
     getMigratedRecordCount: () => Number((read(STORAGE_KEY) || {}).migratedRecords) || migratedRecords,
     resolveLegacyId: (level, sourceId) => aliases.get(level + ':' + String(sourceId)) || null,
