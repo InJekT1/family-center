@@ -26,7 +26,7 @@ Legacy keys are read-only migration sources:
 - A2 word review: `familyCenterEnglishA2WordReview_v1`
 - B1-C2 word review: `familyCenterEnglish{LEVEL}Words_v1`
 
-Migrated progress is merged by canonical ID into `familyCenterEnglishVocabularyProgress_v1`. Higher repetition/knowledge counters are retained and the original stores are never deleted or overwritten. A migration-version marker makes the migration one-time; future schema changes must increment the registry version and add an explicit migration.
+Migrated progress is merged by canonical ID into `familyCenterEnglishVocabularyProgress_v1`. Higher repetition/knowledge counters are retained and the original stores are never deleted or overwritten. Legacy keys are included in account-scoped sync, but unscoped device data is imported only after the learner explicitly confirms ownership in the existing recovery prompt. The registry waits for the account snapshot and that consent step before migration, preventing one family member's local history from being silently attached to another account. A migration-version marker makes the migration one-time; future schema changes must increment the registry version and add an explicit migration.
 
 The registry metadata is stored in `familyCenterEnglishVocabularyRegistry_v1`. Both canonical keys are included in account-scoped English sync.
 
@@ -41,3 +41,20 @@ The registry metadata is stored in `familyCenterEnglishVocabularyRegistry_v1`. B
 - `levels.{LEVEL}.cumulativeUnique` is the running total of unique units first introduced up to that level.
 
 A row count is never presented as a unique vocabulary count. A1's 700-unit target must be validated against A1's own unique identities, not the total number of rows or the cumulative total.
+
+
+## Initial source inventory
+
+A static extraction of the current level banks on this branch gives the following baseline. These are source entries before cross-level deduplication:
+
+| Level | Source entries | Unique within level | New unique units after earlier levels |
+|---|---:|---:|---:|
+| A1 | 369 | 369 | 369 |
+| A2 | 168 | 168 | 132 |
+| B1 | 450 | 450 | 426 |
+| B2 | 300 | 300 | 283 |
+| C1 | 300 | 300 | 269 |
+| C2 | 300 | 300 | 262 |
+| **Total** | **1,887** | **1,887** | **1,741** |
+
+The initial cross-level overlap is 146 occurrences. A1 currently has 369 unique units, so it needs 331 additional unique units to reach the 700-unit target. These figures are a source-bank baseline; the browser registry audit remains the authoritative runtime check.
