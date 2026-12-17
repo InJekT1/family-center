@@ -1818,6 +1818,101 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn("2027-03-15", page.text)
         self.assertIn("Масло 5 л, масляный фильтр", page.text)
 
+    def test_car_supply_items_are_vehicle_scoped_and_purchase_state_can_be_toggled(self):
+        with self.TestSessionLocal() as db:
+            car = models.CarProfile(family_id=self.family_a_id, car_name="Supply car")
+            other = models.CarProfile(family_id=self.family_a_id, car_name="Other supply car")
+            foreign = models.CarProfile(family_id=self.family_b_id, car_name="Foreign supply car")
+            db.add_all([car, other, foreign])
+            db.commit()
+            car_id, other_id, foreign_id = car.id, other.id, foreign.id
+            foreign_item = models.CarSupplyItem(
+                family_id=self.family_b_id, car_id=foreign_id, name="Чужой фильтр"
+            )
+            db.add(foreign_item)
+            db.commit()
+            foreign_item_id = foreign_item.id
+
+        added = self.client.post("/car/supplies/add", data={
+            "car_id": str(car_id), "name": "  Масляный   фильтр ", "quantity": "1 шт.",
+        }, follow_redirects=False)
+        self.assertEqual(added.status_code, 303)
+        with self.TestSessionLocal() as db:
+            item = db.query(models.CarSupplyItem).filter_by(
+                family_id=self.family_a_id, car_id=car_id
+            ).one()
+            item_id = item.id
+            self.assertEqual(item.name, "Масляный фильтр")
+            self.assertEqual(item.quantity, "1 шт.")
+
+        toggled = self.client.post(
+            f"/car/supplies/{item_id}/toggle", data={"car_id": str(car_id)},
+            follow_redirects=False,
+        )
+        self.assertEqual(toggled.status_code, 303)
+        blocked = self.client.post(
+            f"/car/supplies/{foreign_item_id}/toggle", data={"car_id": str(car_id)},
+            follow_redirects=False,
+        )
+        self.assertEqual(blocked.status_code, 303)
+        page = self.client.get(f"/?tab=auto&car_id={car_id}")
+        self.assertIn("Масляный фильтр", page.text)
+        self.assertIn("Куплено ранее", page.text)
+        with self.TestSessionLocal() as db:
+            bought = db.query(models.CarSupplyItem).filter_by(id=item_id).one()
+            foreign_row = db.query(models.CarSupplyItem).filter_by(id=foreign_item_id).one()
+            self.assertTrue(bought.is_bought)
+            self.assertIsNotNone(bought.bought_at)
+            self.assertFalse(bought.is_archived)
+            self.assertFalse(foreign_row.is_bought)
+            self.assertEqual(db.query(models.CarSupplyItem).filter_by(
+                family_id=self.family_a_id, car_id=other_id
+            ).count(), 0)
+
+    def test_service_completion_archives_purchased_supplies_and_preserves_unpurchased_items(self):
+        with self.TestSessionLocal() as db:
+            car = models.CarProfile(
+                family_id=self.family_a_id, car_name="Service supply car",
+                current_mileage=42000, maintenance_fund=0,
+            )
+            other = models.CarProfile(family_id=self.family_a_id, car_name="Other service supply car")
+            db.add_all([car, other])
+            db.commit()
+            car_id, other_id = car.id, other.id
+            bought = models.CarSupplyItem(
+                family_id=self.family_a_id, car_id=car_id, name="Масло 5 л",
+                is_bought=True, bought_at=realtime.now_msk(),
+            )
+            pending = models.CarSupplyItem(
+                family_id=self.family_a_id, car_id=car_id, name="Воздушный фильтр",
+            )
+            other_bought = models.CarSupplyItem(
+                family_id=self.family_a_id, car_id=other_id, name="Фильтр другого авто",
+                is_bought=True, bought_at=realtime.now_msk(),
+            )
+            db.add_all([bought, pending, other_bought])
+            db.commit()
+            bought_id, pending_id, other_bought_id = bought.id, pending.id, other_bought.id
+
+        response = self.client.post("/car/service-complete", data={
+            "car_id": str(car_id), "service_title": "Плановое ТО",
+            "service_cost": "0", "service_mileage": "42000",
+            "operation_key": "service-supply-archive-once",
+        }, follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            bought = db.query(models.CarSupplyItem).filter_by(id=bought_id).one()
+            pending = db.query(models.CarSupplyItem).filter_by(id=pending_id).one()
+            other_bought = db.query(models.CarSupplyItem).filter_by(id=other_bought_id).one()
+            self.assertTrue(bought.is_archived)
+            self.assertTrue(bought.is_bought)
+            self.assertFalse(pending.is_archived)
+            self.assertFalse(pending.is_bought)
+            self.assertFalse(other_bought.is_archived)
+        page = self.client.get(f"/?tab=auto&car_id={car_id}")
+        self.assertIn("Воздушный фильтр", page.text)
+        self.assertIn("Куплено ранее", page.text)
+
     def test_service_completion_preserves_selected_date_and_rejects_future_date(self):
         with self.TestSessionLocal() as db:
             car = models.CarProfile(
