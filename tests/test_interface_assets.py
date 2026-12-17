@@ -2621,3 +2621,14 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertTrue(all(item['min'] == 180 and item['max'] == 250 for item in writing))
         self.assertTrue(all(len(item['criteria']) == 4 for item in writing))
 
+
+
+    def test_c1_grammar_examples_are_contextual_and_not_repeated_placeholders(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / 'static' / 'english_c1.js').read_text(encoding='utf-8')
+        grammar = json.loads(re.search(r"const grammar=(\\[.*?\\]),themes=", script, re.S).group(1))
+        examples = [example[0] for lesson in grammar for example in lesson['examples']]
+        self.assertEqual(len(examples), 20)
+        self.assertEqual(len(set(examples)), 20)
+        self.assertTrue(all(len(example.split()) >= 8 for example in examples))
+        self.assertNotIn('This structure is common in nuanced academic and professional English.', examples)
