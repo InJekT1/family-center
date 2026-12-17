@@ -3,6 +3,7 @@
   const KEY='familyCenterEnglishExams_v1';
   const $=id=>document.getElementById(id);
   const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}')||{};}catch(e){return {};}};
+  const shuffle=items=>{const out=items.slice();for(let i=out.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[out[i],out[j]]=[out[j],out[i]];}return out;};
   const save=s=>{try{localStorage.setItem(KEY,JSON.stringify(s));}catch(e){}};
   const countDone=(key,total)=>{const p=read(key);let n=0;for(let i=0;i<total;i++)if(p[i]&&p[i].done)n++;return n===total;};
   const bank={
@@ -94,7 +95,7 @@
   function progress(){
     const a0=countDone('familyCenterEnglishA0_v1',7)&&countDone('familyCenterEnglishReading_v1',12)&&countDone('familyCenterEnglishFoundationsA0_v1',10);
     const a1=countDone('familyCenterEnglishUnitsA1_v1',11)&&countDone('familyCenterEnglishGrammarA1_v1',18)&&countDone('familyCenterEnglishDialogsA1_v1',10);
-    const state=read(KEY),passedA0=(state.a0||[]).some(x=>x.passed);
+    const state=read(KEY),passedA0=(state.a0||[]).some(x=>x&&x.passed===true&&Number(x.percent)>=80);
     return {a0,a1,passedA0};
   }
   function historyText(){
@@ -120,7 +121,8 @@
     historyText();
   }
   function start(id){
-    stopExamSpeech();level=id;questions=bank[id].concat(listeningBank[id]).sort(()=>Math.random()-.5);index=0;score=0;answered=false;
+    const p=progress();if(id==='a0'?!p.a0:!p.a0||!p.passedA0||!p.a1){renderLevels();return;}
+    stopExamSpeech();level=id;questions=shuffle(bank[id].concat(listeningBank[id]));index=0;score=0;answered=false;
     $('english-exam-stage').style.display='block';$('english-exam-title').textContent=id==='a0'?'Экзамен A0 · Основы':'Экзамен A1 · Начальный уровень';
     $('english-exam-next').style.display='none';showQuestion();$('english-exam-stage').scrollIntoView({behavior:'smooth',block:'start'});
   }
@@ -135,7 +137,7 @@
     $('english-exam-play').disabled=!('speechSynthesis'in window);$('english-exam-play-slow').disabled=!('speechSynthesis'in window);
     $('english-exam-next').style.display='none';$('english-exam-next').textContent=index===questions.length-1?'Завершить экзамен':'Следующий вопрос';
     const box=$('english-exam-options');box.innerHTML='';
-    q[2].slice().sort(()=>Math.random()-.5).forEach(option=>{
+    shuffle(q[2]).forEach(option=>{
       const b=document.createElement('button');b.type='button';b.className='secondary';b.style.cssText='height:auto;min-height:44px;text-align:left;padding:10px;';b.textContent=option;
       b.onclick=()=>answer(option,b);box.appendChild(b);
     });
