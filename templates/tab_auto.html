@@ -157,7 +157,11 @@
     {% if supply_error == 'invalid_item' %}
     <div class="card" role="alert" style="border:1px solid var(--danger);color:var(--danger);">Проверьте название расходника и количество.</div>
     {% endif %}
-    <div class="card">
+    <div class="card" style="padding:10px 12px;">
+    <details>
+        <summary style="cursor:pointer;font-size:13px;font-weight:750;">🔧 Обслуживание <span style="color:var(--muted);font-weight:500;">· {{ car_supply_items | length }} расходников · {{ car_seasonal_tasks | length }} напоминаний · {{ car_service_logs | length }} записей</span></summary>
+        <div style="margin-top:8px;">
+<div style="padding:10px 0;border-bottom:1px solid var(--border);">
         <details>
             <summary style="cursor:pointer;font-size:13px;font-weight:700;">🛒 Расходники для {{ car.car_name }} ({{ car_supply_items | length }})</summary>
             <div style="margin-top:10px;">
@@ -198,7 +202,7 @@
     </div>
 
     <!-- Плановое обслуживание выбранного автомобиля -->
-    <div class="card">
+    <div style="padding:10px 0;border-bottom:1px solid var(--border);">
         <div class="row" style="margin-bottom:8px;">
             <h3 style="margin:0;">🗓 Следующее обслуживание</h3>
             {% if car.next_service_title %}
@@ -248,7 +252,7 @@
     </div>
 
     <!-- Сезонное обслуживание и календарные напоминания -->
-    <div class="card">
+    <div style="padding:10px 0;border-bottom:1px solid var(--border);">
         <details>
             <summary style="cursor:pointer;font-size:14px;font-weight:700;">🌦 Сезонное обслуживание ({{ car_seasonal_tasks | length }})</summary>
             <div style="margin-top:10px;">
@@ -329,7 +333,7 @@
     </div>
 
     <!-- Завершение ТО и формирование следующего интервала -->
-    <div class="card">
+    <div style="padding:10px 0;border-bottom:1px solid var(--border);">
         <details>
             <summary style="cursor:pointer;color:var(--primary);font-size:14px;font-weight:700;">✓ Отметить ТО выполненным</summary>
             <form action="/car/service-complete" method="post" style="margin-top:12px;">
@@ -361,7 +365,7 @@
         </details>
     </div>
 
-    <div class="card">
+    <div style="padding:10px 0;border-bottom:1px solid var(--border);">
         <details>
             <summary style="cursor:pointer;font-size:14px;font-weight:700;">📈 Стоимость эксплуатации</summary>
             <div style="margin-top:10px;">
@@ -422,7 +426,7 @@
         </details>
     </div>
 
-    <div class="card">
+    <div style="padding:10px 0;border-bottom:1px solid var(--border);">
         <details>
             <summary style="cursor:pointer;font-size:14px;font-weight:700;">📊 Расходы на обслуживание</summary>
             <div style="margin-top:10px;">
@@ -452,7 +456,7 @@
     </div>
 
     {% if car_service_logs %}
-    <div class="card">
+    <div style="padding:10px 0;border-bottom:1px solid var(--border);">
         <details>
             <summary style="cursor:pointer;font-size:14px;font-weight:700;">🧾 Обслуживание и ремонт ({{ car_service_logs | length }})</summary>
             <div style="margin-top:10px;">
@@ -475,7 +479,7 @@
     {% endif %}
 
     <!-- Контроль замены масла и ремонт -->
-    <div class="card">
+    <div style="padding:10px 0;border-bottom:1px solid var(--border);">
         <div class="row" style="margin-bottom: 8px;">
             <h3 style="margin: 0;">🛢 Замена масла и ремонт</h3>
             <span style="font-size: 13px; color: var(--muted);">Пробег: <b>{{ car.current_mileage | money }} км</b></span>
@@ -496,7 +500,7 @@
     </div>
 
     <!-- Журнал автомобиля (сворачиваемый список, как в остальных разделах) -->
-    <div class="card">
+    <div style="padding:10px 0;border-bottom:1px solid var(--border);">
         <details>
             <summary style="cursor: pointer; list-style: none;">
                 <div class="row">
@@ -521,5 +525,9 @@
             </div>
         </details>
     </div>
+        </div>
+    </details>
+</div>
+
 </div>
 
