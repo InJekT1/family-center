@@ -4685,11 +4685,12 @@ def save_car_service_plan(
         return RedirectResponse(
             url=f"/?tab=auto&car_id={car.id}&service_error=invalid_plan", status_code=303
         )
+    has_due_condition = due_mileage is not None or parsed_date is not None
     valid = (
         len(title) <= 80
         and (due_mileage is None or 0 <= due_mileage <= 10_000_000)
-        and (not due_date or parsed_date is not None)
-        and (not title or due_mileage is not None or parsed_date is not None)
+        and (not due_date or (parsed_date is not None and parsed_date.isoformat() == due_date))
+        and ((not title and not has_due_condition) or (bool(title) and has_due_condition))
     )
     if not valid:
         return RedirectResponse(
