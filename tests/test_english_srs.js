@@ -21,10 +21,11 @@ const srs = context.window.FamilyEnglishSRS;
 const now = Date.now();
 
 const a1 = [{ word: 'get up', translation: 'вставать' }];
-const a2 = [{ id: '2-0', word: 'get up', translation: 'вставать' }];
+const a2 = [{ id: '2-0', word: 'get up', translation: 'подниматься' }];
 registry.registerLevel('a1', a1);
 registry.registerLevel('a2', a2);
-assert.equal(registry.cumulativeCount('a2'), 1, 'same lexical unit must not be counted twice');
+assert.equal(registry.cumulativeCount('a2'), 1, 'same headword with a different translation must not be counted twice');
+assert.equal(srs.idOf(a1[0]), srs.idOf(a2[0]));
 
 const canonical = registry.identity('get up', 'вставать');
 const firstImport = srs.importLegacy('a1', a1, [{
@@ -37,6 +38,7 @@ const secondImport = srs.importLegacy('a2', a2, [{
 }]);
 assert.equal(secondImport.imported, 1);
 assert.equal(srs.get(a2[0]).attempts, 4, 'repeated migration must not double-count the same legacy history');
+assert.deepEqual(Array.from(registry.get(canonical).translations).sort(), ['вставать', 'подниматься'].sort());
 assert.equal(srs.get(a2[0]).step, 2, 'A1 and A2 progress must merge using the strongest interval');
 srs.importLegacy('a2', a2, [{ id: '2-0', repetitions: 2, interval: 3, attempts: 4, dueAt: now + 3 * 86400000 }]);
 assert.equal(srs.get(a2[0]).attempts, 4, 're-import must be idempotent');
