@@ -1748,6 +1748,7 @@ class RouteAuthorizationTests(unittest.TestCase):
                 "next_service_title": "  Замена   фильтров  ",
                 "next_service_mileage": "36000",
                 "next_service_date": "2027-03-15",
+                "next_service_items": "Масло 5 л, масляный фильтр",
             },
             follow_redirects=False,
         )
@@ -1761,11 +1762,56 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(second.next_service_title, "Замена фильтров")
             self.assertEqual(second.next_service_mileage, 36000)
             self.assertEqual(second.next_service_date, "2027-03-15")
+            self.assertEqual(second.next_service_items, "Масло 5 л, масляный фильтр")
 
         page = self.client.get(f"/?tab=auto&car_id={second_id}")
         self.assertEqual(page.status_code, 200)
         self.assertIn("Замена фильтров", page.text)
         self.assertIn("2027-03-15", page.text)
+        self.assertIn("Масло 5 л, масляный фильтр", page.text)
+
+    def test_weekly_mileage_update_records_odometer_history_and_refreshes_due_date(self):
+        with self.TestSessionLocal() as db:
+            car = models.CarProfile(
+                family_id=self.family_a_id, car_name="Weekly car", current_mileage=12000,
+                last_mileage_check=realtime.now_msk() - timedelta(days=8),
+            )
+            db.add(car)
+            db.commit()
+            car_id = car.id
+
+        page = self.client.get(f"/?tab=auto&car_id={car_id}")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("Пора обновить", page.text)
+        response = self.client.post(
+            "/car/mileage", data={"car_id": str(car_id), "new_mileage": "12125"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertIn(f"car_id={car_id}", response.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            car = db.query(models.CarProfile).filter_by(id=car_id).one()
+            log = db.query(models.CarLog).filter_by(car_id=car_id, log_type="mileage").one()
+            self.assertEqual(car.current_mileage, 12125)
+            self.assertEqual(log.mileage_at, 12125)
+            self.assertIn("Еженедельный пробег", log.title)
+            self.assertLess((realtime.now_msk() - car.last_mileage_check).total_seconds(), 60)
+
+    def test_weekly_mileage_rejects_decrease_and_unreasonable_values(self):
+        with self.TestSessionLocal() as db:
+            car = models.CarProfile(family_id=self.family_a_id, current_mileage=12000)
+            db.add(car)
+            db.commit()
+            car_id = car.id
+
+        lower = self.client.post("/car/mileage", data={"car_id": str(car_id), "new_mileage": "11999"}, follow_redirects=False)
+        too_high = self.client.post("/car/mileage", data={"car_id": str(car_id), "new_mileage": "10000001"}, follow_redirects=False)
+        self.assertIn("mileage_error=lower_than_current", lower.headers.get("location", ""))
+        self.assertIn("mileage_error=invalid_value", too_high.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            car = db.query(models.CarProfile).filter_by(id=car_id).one()
+            self.assertEqual(car.current_mileage, 12000)
+            self.assertEqual(db.query(models.CarLog).filter_by(car_id=car_id, log_type="mileage").count(), 0)
 
     def test_car_service_plan_rejects_invalid_date_and_foreign_vehicle(self):
         with self.TestSessionLocal() as db:
