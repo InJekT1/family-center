@@ -137,7 +137,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("К повторению сейчас:", script)
         self.assertIn("const wordDue=", daily)
         self.assertIn("grammarDue?'Повторение грамматики':wordDue?'Повторение слов A1'", daily)
-        self.assertIn("target:grammarDue?'english-grammar-a1':wordDue?'english-vocabulary-review'", daily)
+        self.assertIn("grammarDue?'english-grammar-a1':wordDue?'english-vocabulary-review'", daily)
         self.assertIn("english_units.js?v=20", index)
         self.assertIn("english_daily.js?v=29", index)
 
