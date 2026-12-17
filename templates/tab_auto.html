@@ -271,17 +271,21 @@
     {% if car_service_logs %}
     <div class="card">
         <details>
-            <summary style="cursor:pointer;font-size:14px;font-weight:700;">🧾 История ТО ({{ car_service_logs | length }})</summary>
+            <summary style="cursor:pointer;font-size:14px;font-weight:700;">🧾 Обслуживание и ремонт ({{ car_service_logs | length }})</summary>
             <div style="margin-top:10px;">
                 {% for service in car_service_logs %}
-                <div style="padding:9px 0;border-bottom:1px solid var(--border);">
-                    <div class="row" style="align-items:flex-start;">
-                        <div style="font-size:13px;font-weight:650;flex:1;">{{ service.title }}</div>
-                        {% if service.amount > 0 %}<b style="font-size:13px;white-space:nowrap;">{{ service.amount | money }} ₽</b>{% endif %}
+                <div style="padding:10px 0;border-bottom:1px solid var(--border);">
+                    <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:4px;">
+                        <span style="font-size:10px;font-weight:700;color:var(--primary);background:var(--surface-2);border-radius:6px;padding:3px 6px;white-space:nowrap;">{{ {'service_complete': 'ТО', 'parts': 'Ремонт / детали', 'oil_change': 'Замена масла'}.get(service.log_type, 'Обслуживание') }}</span>
+                        {% if service.amount > 0 %}<b style="font-size:13px;white-space:nowrap;margin-left:auto;">{{ service.amount | money }} ₽</b>{% endif %}
                     </div>
+                    <div style="font-size:13px;font-weight:650;">{{ service.title }}</div>
                     <div style="font-size:11px;color:var(--muted);margin-top:3px;">{{ service.created_at | date_ru }} · {{ service.mileage_at | money }} км</div>
                 </div>
                 {% endfor %}
+                {% if car_service_logs | length == 50 %}
+                <div style="font-size:11px;color:var(--muted);padding-top:8px;">Показаны последние 50 записей обслуживания. Остальная история доступна в общем журнале автомобиля.</div>
+                {% endif %}
             </div>
         </details>
     </div>
