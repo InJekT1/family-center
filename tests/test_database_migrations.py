@@ -16,6 +16,30 @@ def run_backup(target_engine):
 
 
 class DatabaseMigrationSafetyTests(unittest.TestCase):
+    def test_car_service_plan_columns_migrate_and_preserve_existing_vehicle_data(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            test_engine = create_engine(f"sqlite:///{Path(temp_dir) / 'car-service.db'}")
+            try:
+                models.Base.metadata.create_all(bind=test_engine)
+                with test_engine.begin() as conn:
+                    conn.exec_driver_sql("ALTER TABLE car_profiles DROP COLUMN next_service_title")
+                    conn.exec_driver_sql("ALTER TABLE car_profiles DROP COLUMN next_service_mileage")
+                    conn.exec_driver_sql("ALTER TABLE car_profiles DROP COLUMN next_service_date")
+                    conn.exec_driver_sql(
+                        "INSERT INTO car_profiles (family_id, car_name, current_mileage) VALUES (1, 'Legacy car', 42000)"
+                    )
+                run_auto_migrations(target_engine=test_engine, create_backup=False)
+                run_auto_migrations(target_engine=test_engine, create_backup=False)
+                columns = {item["name"] for item in inspect(test_engine).get_columns("car_profiles")}
+                self.assertTrue({"next_service_title", "next_service_mileage", "next_service_date"}.issubset(columns))
+                with test_engine.connect() as conn:
+                    row = conn.exec_driver_sql(
+                        "SELECT car_name, current_mileage, next_service_title, next_service_mileage, next_service_date FROM car_profiles WHERE family_id = 1"
+                    ).one()
+                self.assertEqual(row, ("Legacy car", 42000, "", None, ""))
+            finally:
+                test_engine.dispose()
+
     def test_family_scoped_checkup_and_storage_indexes_are_migrated(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             database_path = Path(temp_dir) / "indexes.db"
