@@ -1846,6 +1846,25 @@ def home(
         float(row.amount or 0) for row in car_service_cost_rows
         if row.created_at and row.created_at.year == realtime.now_msk().year
     ), 2)
+
+    # Last six calendar months, including zero-cost months, for the selected car only.
+    month_names = ("янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек")
+    current_month = realtime.now_msk().date().replace(day=1)
+    service_cost_months = []
+    for offset in range(5, -1, -1):
+        month_index = current_month.month - 1 - offset
+        year = current_month.year + month_index // 12
+        month = month_index % 12 + 1
+        month_total = round(sum(
+            float(row.amount or 0) for row in car_service_cost_rows
+            if row.created_at and row.created_at.year == year and row.created_at.month == month
+        ), 2)
+        service_cost_months.append({
+            "label": month_names[month - 1],
+            "year": year,
+            "amount": month_total,
+        })
+    service_cost_month_max = max((item["amount"] for item in service_cost_months), default=0)
     try:
         service_date_days_left = (
             (date.fromisoformat(car.next_service_date) - realtime.now_msk().date()).days
@@ -1989,6 +2008,8 @@ def home(
             "car": car if user.show_auto else None, "cars": cars if user.show_auto else [], "mileage_due": mileage_due if user.show_auto else False, "car_logs": car_logs if user.show_auto else [], "car_service_logs": car_service_logs if user.show_auto else [],
             "car_service_cost_total": car_service_cost_total if user.show_auto else 0,
             "car_service_cost_year": car_service_cost_year if user.show_auto else 0,
+            "service_cost_months": service_cost_months if user.show_auto else [],
+            "service_cost_month_max": service_cost_month_max if user.show_auto else 0,
             "service_date_days_left": service_date_days_left if user.show_auto else None,
             "today_iso": realtime.now_msk().date().isoformat(),
             "service_soon_date": (realtime.now_msk().date() + timedelta(days=14)).isoformat(),
