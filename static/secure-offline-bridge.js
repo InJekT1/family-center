@@ -6,6 +6,11 @@
     'use strict';
 
     const ALLOWED_STORES = ['snapshots', 'queue'];
+    function trace(event, details = {}) {
+        if (typeof window === 'undefined' || !window.__FC_E2E__) return;
+        const events = window.__fcOfflineBridgeDebug || (window.__fcOfflineBridgeDebug = []);
+        events.push({ event, at: Date.now(), ...details });
+    }
 
     function createEncryptedTransactionBridge(getRepository) {
         if (typeof getRepository !== 'function') throw new Error('A repository provider is required.');
@@ -15,7 +20,9 @@
             if (!['readonly', 'readwrite'].includes(mode)) throw new Error('Unsupported transaction mode.');
             if (typeof action !== 'function') throw new Error('A transaction callback is required.');
 
+            trace('bridge-start', { storeName, mode });
             const repository = await getRepository();
+            trace('repository-ready', { storeName, mode });
             const reads = [];
             const puts = [];
             const deletes = [];
@@ -49,12 +56,17 @@
             // Run the legacy-shaped callback first, but do not persist anything until it
             // has completed successfully. Reads resolve before the staged batch is committed.
             const result = action(store);
+            trace('callback-staged', { storeName, mode, puts: puts.length, deletes: deletes.length, reads: reads.length });
             await Promise.all(reads);
             if (puts.length && deletes.length) {
                 throw new Error('A transaction cannot mix encrypted puts and deletes.');
             }
             if (puts.length) await repository.putMany(storeName, puts);
-            if (deletes.length) await repository.deleteMany(storeName, deletes);
+            if (deletes.length) {
+                trace('repository-delete-start', { storeName, deletes });
+                await repository.deleteMany(storeName, deletes);
+                trace('repository-delete-complete', { storeName, deletes });
+            }
             return result && result.result !== undefined ? result.result : result;
         }
 
