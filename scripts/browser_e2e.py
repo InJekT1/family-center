@@ -1115,6 +1115,8 @@ def run_mobile(browser, base_url: str) -> None:
     sync_debug = {
         "offline": offline_page.evaluate("() => window.__fcOfflineSyncDebug || []"),
         "parallel": parallel_offline_page.evaluate("() => window.__fcOfflineSyncDebug || []"),
+        "bridge": offline_page.evaluate("() => window.__fcOfflineBridgeDebug || []"),
+        "store": offline_page.evaluate("() => window.__fcOfflineStoreDebug || []"),
     }
     sync_payloads = offline_page.evaluate("() => window.__syncReplayMock")
     sync_calls["task_state"] = len(sync_payloads["task_state"])
