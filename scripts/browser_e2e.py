@@ -1401,16 +1401,23 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
     assert int(page.locator("#english-week-tests").inner_text()) >= 2
 
     # A passed A1 attempt unlocks the corresponding course certificate.
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+    # Seed after vault migration so the passed A1 result is not overwritten.
     page.evaluate("""() => {
         const exams = JSON.parse(localStorage.getItem('familyCenterEnglishExams_v1') || '{}');
         exams.a1 = [{score: 28, total: 28, percent: 100, passed: true, at: new Date().toISOString()}];
         localStorage.setItem('familyCenterEnglishExams_v1', JSON.stringify(exams));
+        window.dispatchEvent(new CustomEvent('family-english-progress'));
+        window.dispatchEvent(new Event('storage'));
     }""")
-    page.reload(wait_until="domcontentloaded")
-    page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
-    unlock_local_vault(page)
+    page.locator("#english-panel-english-certificates").evaluate("(panel) => { panel.open = true; }")
     certificates = page.locator("#english-certificate-list button")
-    assert certificates.count() == 2
+    page.wait_for_function(
+        "() => document.querySelectorAll('#english-certificate-list button').length === 2",
+        timeout=10000,
+    )
     assert certificates.nth(0).is_enabled()
     assert certificates.nth(1).is_enabled()
 
