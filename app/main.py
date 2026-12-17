@@ -1907,6 +1907,18 @@ def home(
             "is_selected": family_car.id == car.id,
         })
 
+    # Active and archived consumables are always isolated by family and selected vehicle.
+    car_supply_items = db.query(models.CarSupplyItem).filter(
+        models.CarSupplyItem.family_id == family.id,
+        models.CarSupplyItem.car_id == car.id,
+        models.CarSupplyItem.is_archived.is_(False),
+    ).order_by(models.CarSupplyItem.is_bought.asc(), models.CarSupplyItem.created_at.asc()).all()
+    car_supply_archive = db.query(models.CarSupplyItem).filter(
+        models.CarSupplyItem.family_id == family.id,
+        models.CarSupplyItem.car_id == car.id,
+        models.CarSupplyItem.is_archived.is_(True),
+    ).order_by(models.CarSupplyItem.bought_at.desc(), models.CarSupplyItem.id.desc()).limit(30).all()
+
     # Unified maintenance history: completed services, parts/repairs and oil changes.
     # Keep it separate from fuel and reserve movements; those remain in the general car log.
     car_service_logs = db.query(models.CarLog).filter(
@@ -2089,6 +2101,8 @@ def home(
             "upcoming_visits_today": upcoming_visits_today if user.show_health else [], "recommended_checkups": recommended_checkups if user.show_health else [],
             "storage_items": storage_items if user.show_storage else [],
             "car": car if user.show_auto else None, "cars": cars if user.show_auto else [], "mileage_due": mileage_due if user.show_auto else False, "car_logs": car_logs if user.show_auto else [], "car_service_logs": car_service_logs if user.show_auto else [],
+            "car_supply_items": car_supply_items if user.show_auto else [],
+            "car_supply_archive": car_supply_archive if user.show_auto else [],
             "car_service_cost_total": car_service_cost_total if user.show_auto else 0,
             "car_service_cost_year": car_service_cost_year if user.show_auto else 0,
             "service_cost_months": service_cost_months if user.show_auto else [],
@@ -4852,6 +4866,82 @@ def save_car_service_plan(
     return RedirectResponse(url=f"/?tab=auto&car_id={car.id}", status_code=303)
 
 
+@app.post("/car/supplies/add")
+def add_car_supply_item(
+    request: Request,
+    name: str = Form(...),
+    quantity: str = Form(""),
+    car_id: int = Form(0),
+    db: Session = Depends(database.get_db),
+):
+    user = get_current_user(request, db)
+    if not user or not user.show_auto:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
+    car = _get_family_car(db, user.family_id, car_id)
+    clean_name = " ".join((name or "").split())
+    clean_quantity = " ".join((quantity or "").split())
+    if not car:
+        return RedirectResponse(url="/?tab=auto&service_error=invalid_vehicle", status_code=303)
+    if not clean_name or len(clean_name) > 120 or len(clean_quantity) > 40:
+        return RedirectResponse(url=f"/?tab=auto&car_id={car.id}&supply_error=invalid_item", status_code=303)
+    db.add(models.CarSupplyItem(
+        family_id=user.family_id, car_id=car.id, name=clean_name,
+        quantity=clean_quantity, created_at=realtime.now_msk(),
+    ))
+    db.commit()
+    return RedirectResponse(url=f"/?tab=auto&car_id={car.id}", status_code=303)
+
+
+@app.post("/car/supplies/{item_id}/toggle")
+def toggle_car_supply_item(
+    item_id: int,
+    request: Request,
+    car_id: int = Form(0),
+    db: Session = Depends(database.get_db),
+):
+    user = get_current_user(request, db)
+    if not user or not user.show_auto:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
+    car = _get_family_car(db, user.family_id, car_id)
+    if not car:
+        return RedirectResponse(url="/?tab=auto&service_error=invalid_vehicle", status_code=303)
+    item = db.query(models.CarSupplyItem).filter(
+        models.CarSupplyItem.id == item_id,
+        models.CarSupplyItem.family_id == user.family_id,
+        models.CarSupplyItem.car_id == car.id,
+        models.CarSupplyItem.is_archived.is_(False),
+    ).first()
+    if item:
+        item.is_bought = not item.is_bought
+        item.bought_at = realtime.now_msk() if item.is_bought else None
+        db.commit()
+    return RedirectResponse(url=f"/?tab=auto&car_id={car.id}", status_code=303)
+
+
+@app.post("/car/supplies/{item_id}/delete")
+def delete_car_supply_item(
+    item_id: int,
+    request: Request,
+    car_id: int = Form(0),
+    db: Session = Depends(database.get_db),
+):
+    user = get_current_user(request, db)
+    if not user or not user.show_auto:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
+    car = _get_family_car(db, user.family_id, car_id)
+    if not car:
+        return RedirectResponse(url="/?tab=auto&service_error=invalid_vehicle", status_code=303)
+    item = db.query(models.CarSupplyItem).filter(
+        models.CarSupplyItem.id == item_id,
+        models.CarSupplyItem.family_id == user.family_id,
+        models.CarSupplyItem.car_id == car.id,
+    ).first()
+    if item:
+        db.delete(item)
+        db.commit()
+    return RedirectResponse(url=f"/?tab=auto&car_id={car.id}", status_code=303)
+
+
 @app.post("/car/service-complete")
 def complete_car_service(
     request: Request,
@@ -4936,6 +5026,13 @@ def complete_car_service(
             return RedirectResponse(
                 url=f"/?tab=auto&car_id={car.id}&fund_error=insufficient_auto_fund", status_code=303
             )
+
+    db.query(models.CarSupplyItem).filter(
+        models.CarSupplyItem.family_id == user.family_id,
+        models.CarSupplyItem.car_id == car.id,
+        models.CarSupplyItem.is_archived.is_(False),
+        models.CarSupplyItem.is_bought.is_(True),
+    ).update({models.CarSupplyItem.is_archived: True}, synchronize_session=False)
 
     car.current_mileage = service_mileage
     car.last_mileage_check = realtime.now_msk()
