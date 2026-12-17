@@ -2424,7 +2424,7 @@ class EnglishB1CompleteCourseTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_b1.js").read_text(encoding="utf-8")
         template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
-        self.assertIn("window.FamilyEnglishA2?.progress?.().examPassed===true", script)
+        self.assertIn("previous.done===previous.total&&previous.examPassed===true", script)
         self.assertIn("const total=64", script)
         self.assertIn("count()===total", script)
         self.assertIn("english-b1-exam-start", template)
@@ -2457,7 +2457,7 @@ class EnglishB1CompleteCourseTests(unittest.TestCase):
         self.assertIn("Аудирование B1", daily)
         self.assertIn("Письменная практика B1", daily)
         self.assertIn("familyCenterEnglishB1_v1", path)
-        self.assertIn("english_b1.js?v=5", index)
+        self.assertIn("english_b1.js?v=7", index)
 
 
 
@@ -2553,7 +2553,7 @@ class EnglishB2CompleteCourseTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_b2.js").read_text(encoding="utf-8")
         template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
-        self.assertIn("window.FamilyEnglishB1?.progress?.().examPassed===true", script)
+        self.assertIn("previous.done===previous.total&&previous.examPassed===true", script)
         self.assertIn("const total=44", script)
         self.assertIn("english-b2-exam-start", template)
         self.assertIn("44 блоков", template)
@@ -2581,7 +2581,7 @@ class EnglishB2CompleteCourseTests(unittest.TestCase):
         self.assertIn("familyCenterEnglishB2_v1", path)
         self.assertIn("familyCenterEnglishB2Exam_v1", cert)
         self.assertIn("id:'b2'", cert)
-        self.assertIn("english_b2.js?v=7", index)
+        self.assertIn("english_b2.js?v=10", index)
 
 
 
@@ -2606,10 +2606,10 @@ class EnglishC1StageTests(unittest.TestCase):
         index = (root / 'templates' / 'index.html').read_text(encoding='utf-8')
         path = (root / 'static' / 'english_path.js').read_text(encoding='utf-8')
         cert = (root / 'static' / 'english_certificates.js').read_text(encoding='utf-8')
-        self.assertIn('window.FamilyEnglishB2?.progress?.().examPassed===true', script)
+        self.assertIn('previous.done===previous.total&&previous.examPassed===true', script)
         self.assertIn('familyCenterEnglishC1Exam_v1', script)
         self.assertIn('english-c1-exam-start', template)
-        self.assertIn('english_c1.js?v=9', index)
+        self.assertIn('english_c1.js?v=12', index)
         self.assertIn('Уровень C1 · Продвинутый', template)
         self.assertNotIn('Уровень C1 · Средний', template)
         self.assertIn('Экзамен B2 сдан. Можно начинать C1.', script)
@@ -2727,10 +2727,10 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertEqual(len(writing), 6)
         self.assertTrue(all(item['min'] == 250 and item['max'] == 350 and len(item['criteria']) == 4 for item in writing))
         self.assertTrue(all(item['min'] <= len(item['sample'].split()) <= item['max'] for item in writing))
-        self.assertIn("window.FamilyEnglishC1?.progress?.().examPassed===true", script)
+        self.assertIn("previous.done===previous.total&&previous.examPassed===true", script)
         self.assertIn("familyCenterEnglishC2Exam_v1", script)
         self.assertIn('english-c2-exam-start', template)
-        self.assertIn('english_c2.js?v=3', index)
+        self.assertIn('english_c2.js?v=6', index)
         self.assertIn("target:'english-c2'", path)
         self.assertIn("c2:'familyCenterEnglishC2Exam_v1'", cert)
         self.assertIn('familyCenterEnglishC2Exam_v1', daily)
@@ -2804,10 +2804,10 @@ class EnglishExamHistoryAndSpacedRepetitionTests(unittest.TestCase):
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         for asset in (
             "english_a2.js?v=18",
-            "english_b1.js?v=6",
-            "english_b2.js?v=9",
-            "english_c1.js?v=11",
-            "english_c2.js?v=5",
+            "english_b1.js?v=7",
+            "english_b2.js?v=10",
+            "english_c1.js?v=12",
+            "english_c2.js?v=6",
         ):
             self.assertIn(asset, index)
 
