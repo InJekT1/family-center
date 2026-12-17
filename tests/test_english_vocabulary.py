@@ -140,6 +140,13 @@ class EnglishA2VocabularyExpansionTests(unittest.TestCase):
             known.update(normalize(word) for word, _ in extract_pairs(source_level.split(start, 1)[1].split(end, 1)[0]))
         self.assertFalse(expansion.intersection(known))
 
+    def test_bilingual_examples_are_used_in_vocab_cards_review_and_exam(self):
+        a2 = (ROOT / "static" / "english_a2.js").read_text(encoding="utf-8")
+        self.assertIn("exampleRu:word[3]||''", a2)
+        self.assertIn("(x[3]?' · '+x[3]:'')", a2)
+        self.assertIn("if(item.exampleRu)", a2)
+        self.assertIn("word.exampleRu?' · '+word.exampleRu:''", a2)
+
     def test_a2_expansion_loads_before_module_and_is_included_in_review_registry(self):
         index = (ROOT / "templates" / "index.html").read_text(encoding="utf-8")
         a2 = (ROOT / "static" / "english_a2.js").read_text(encoding="utf-8")
