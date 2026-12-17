@@ -2662,7 +2662,7 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertIn('previous.done===previous.total&&previous.examPassed===true', script)
         self.assertIn('familyCenterEnglishC1Exam_v1', script)
         self.assertIn('english-c1-exam-start', template)
-        self.assertIn('english_c1.js?v=25', index)
+        self.assertIn('english_c1.js?v=26', index)
         self.assertIn('Уровень C1 · Продвинутый', template)
         self.assertNotIn('Уровень C1 · Средний', template)
         self.assertIn('Экзамен B2 сдан. Можно начинать C1.', script)
@@ -2670,7 +2670,7 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertIn("target:'english-c1'", path)
         self.assertIn("c1:'familyCenterEnglishC1Exam_v1'", cert)
 
-    def test_c1_has_original_advanced_grammar_and_323_vocabulary_items(self):
+    def test_c1_has_original_advanced_grammar_and_352_vocabulary_items(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / 'static' / 'english_c1.js').read_text(encoding='utf-8')
         grammar = json.loads(re.search(r"const grammar=(\[.*?\]),themes=", script, re.S).group(1))
@@ -2681,7 +2681,7 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertEqual(grammar[2]['title'], 'Formal subjunctive')
         self.assertEqual(len(themes), 20)
         words = [word[0] for theme in themes for word in theme[1]]
-        self.assertEqual(len(words), 323)
+        self.assertEqual(len(words), 352)
         self.assertEqual(len(set(words)), 323)
         self.assertEqual(themes[0][0], 'Rhetoric & argument')
         self.assertEqual(themes[9][0], 'Advanced collocations')
@@ -2792,7 +2792,7 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertIn("target:'english-c2'", path)
         self.assertIn("c2:'familyCenterEnglishC2Exam_v1'", cert)
         self.assertIn('familyCenterEnglishC2Exam_v1', daily)
-        self.assertIn('Словарь C1 · 323 слова в 20 темах', template)
+        self.assertIn('Словарь C1 · 352 слова в 20 темах', template)
         self.assertIn('Словарь C2 · 300 слов в 20 темах', template)
         self.assertIn("dueCount('c1')", daily)
         self.assertIn("dueCount('c2')", daily)
