@@ -1855,7 +1855,7 @@ class EnglishA2AudioAndRandomizationTests(unittest.TestCase):
         script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
         self.assertIn("function shuffle(items)", script)
         self.assertIn("questions=shuffle(item.qs)", script)
-        self.assertIn("questions=shuffle(exam)", script)
+        self.assertIn("questions=shuffle(buildA2Exam())", script)
         self.assertNotIn("sort(()=>Math.random()-.5)", script)
 
 
@@ -1875,7 +1875,7 @@ class EnglishA2MistakeReviewTests(unittest.TestCase):
     def test_a2_review_does_not_count_as_completing_course_units(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
-        self.assertIn("if(mode==='review')", script)
+        self.assertIn("if(listeningReview)", script)
         self.assertIn("Повторение завершено", script)
 
 
@@ -1895,7 +1895,7 @@ class EnglishA2WritingPracticeTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
         self.assertIn("const writingBank=[", script)
-        self.assertEqual(script.count("{id:'w"), 16)
+        self.assertEqual(script.count("{id:'w"), 21)
         self.assertIn("function normAnswer(v)", script)
         self.assertIn("function checkWriting(value)", script)
         self.assertIn("item.answers.some(x=>normAnswer(x)===answer)", script)
@@ -1928,7 +1928,7 @@ class EnglishA2OpenResponseTests(unittest.TestCase):
         self.assertIn("const openPractice=", script)
         self.assertIn("reading:{title:'Понимание прочитанного'", script)
         self.assertIn("roleplay:{title:'Самостоятельные реплики'", script)
-        self.assertEqual(script.count("id:'r"), 6)
+        self.assertEqual(script.split("reading:{title:'Понимание прочитанного'", 1)[1].split("]},", 1)[0].count("id:'r"), 6)
         self.assertEqual(script.count("id:'p"), 6)
 
     def test_open_response_mistakes_are_persisted_and_reviewed(self):
@@ -1958,7 +1958,7 @@ class EnglishA2WritingPortfolioTests(unittest.TestCase):
         script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
         template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
         self.assertIn("const writingProjects=[", script)
-        self.assertEqual(script.count("{id:'email-"), 2)
+        self.assertEqual(script.count("type:'Email'"), 2)
         self.assertEqual(script.count("{id:'weekend-message'"), 1)
         self.assertEqual(script.count("{id:'work-message'"), 1)
         self.assertEqual(script.count("{id:'travel-postcard'"), 1)
@@ -1990,7 +1990,7 @@ class EnglishA2ListeningTests(unittest.TestCase):
         script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
         template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
         self.assertIn("const listeningPractice=[", script)
-        self.assertEqual(script.count("id:'l"), 18)
+        self.assertEqual(script.count("id:'l"), 30)
         self.assertIn("function listeningQuestion()", script)
         self.assertIn("function checkListening(value)", script)
         self.assertIn("Текст диалога:", script)
@@ -2024,7 +2024,7 @@ class EnglishA2ListeningTests(unittest.TestCase):
         daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
         self.assertIn("familyCenterEnglishA2ListeningMistakes_v1", script)
         self.assertIn("function saveListeningMistakes(items)", script)
-        self.assertIn("function startListening(review=false)", script)
+        self.assertIn("function startListening(review=false,extended=false)", script)
         self.assertIn("startListening(true)", script)
         self.assertIn("familyCenterEnglishA2ListeningMistakes_v1", daily)
 
@@ -2082,8 +2082,8 @@ class EnglishA2VocabularySpacedRepetitionTests(unittest.TestCase):
     def test_daily_plan_prioritizes_new_and_due_a2_vocabulary(self):
         root = Path(__file__).resolve().parents[1]
         daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
-        self.assertIn("familyCenterEnglishA2WordReview_v1", daily)
-        self.assertIn("350-a2WordItems.length", daily)
+        self.assertIn("FamilyEnglishSRS?.dueCount('a2')", daily)
+        self.assertIn("a2WordDue&&a2ReviewAvailable", daily)
         self.assertIn("english-a2-words-review-start", daily)
         self.assertIn("Повторение слов A2", daily)
 
@@ -2097,7 +2097,7 @@ class EnglishA2GrammarWorkshopTests(unittest.TestCase):
         end = script.index("\n];", start)
         bank = script[start:end]
         self.assertEqual(bank.count("],\n["), 29)
-        for topic in ("more useful", "How ___ people", "mustn’t", "enjoys ___", "Have you ever", "since 2021", "If it", "enough", "who", "are checked", "used to"):
+        for topic in ("cheaper", "How ___ people", "mustn’t", "enjoys ___", "Have you ever", "since 2021", "If it", "enough", "who", "are checked", "used to"):
             self.assertIn(topic, bank)
         self.assertIn('id="english-a2-grammar-workshop"', template)
 
@@ -2147,7 +2147,7 @@ class EnglishA2ExtendedReadingListeningTests(unittest.TestCase):
         self.assertIn("startListening(false,true)", script)
         self.assertIn("item.extended?extendedListeningDialogues", script)
         self.assertIn("!listeningExtended", script)
-        self.assertIn("Дополнительное аудирование", template)
+        self.assertIn("Аудирование · 3 основных диалога + 3 дополнительных", template)
 
 
 class EnglishA2RoleplayConversationTests(unittest.TestCase):
@@ -2218,7 +2218,7 @@ class EnglishA2RoleplaySpeechRecognitionTests(unittest.TestCase):
         self.assertIn("function roleplayQuestion(){stopRoleplayRecognition();", script)
         self.assertIn("function nextRoleplay(){stopRoleplayRecognition();", script)
         self.assertIn("function finishRoleplay(){stopRoleplayRecognition();", script)
-        self.assertIn("stopRoleplayRecognition();$('english-a2-stage').style.display='none'", script)
+        self.assertIn("function nextRoleplay(){stopRoleplayRecognition();if(blockFinished)", script)
 
 
 class EnglishA2FreeRoleplayTests(unittest.TestCase):
@@ -2229,7 +2229,7 @@ class EnglishA2FreeRoleplayTests(unittest.TestCase):
         self.assertEqual(script.count("id:'cafe"), 3)
         self.assertEqual(script.count("id:'station"), 3)
         self.assertEqual(script.count("id:'neighbor"), 3)
-        self.assertEqual(script.count("id:'work"), 3)
+        self.assertEqual(script.count("id:'work"), 4)
         self.assertIn("Свободный диалог · ответь своими словами", script)
         self.assertIn("model:item.model", script)
 
@@ -2261,7 +2261,7 @@ class EnglishA2BranchingConversationTests(unittest.TestCase):
         self.assertEqual(script.count("{ id:'"), 4)
         self.assertEqual(script.count("choices:["), 16)
         self.assertEqual(script.count("text:'"), 48)
-        self.assertEqual(script.count("next:null"), 4)
+        self.assertEqual(script.count("next:null"), 12)
         for scenario in ("В отеле: проблема с номером", "В поездке: опоздавший поезд", "У врача: уточнить лечение", "На работе: согласовать сроки"):
             self.assertIn(scenario, script)
         self.assertIn("english-a2-branching-list", template)
