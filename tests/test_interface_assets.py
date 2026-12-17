@@ -3330,8 +3330,8 @@ class EnglishA1DailyVocabularyReviewTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         course = (root / "static" / "english_course.js").read_text(encoding="utf-8")
         daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
-        self.assertIn("getDueCount:()=>dueIndices().length", course)
-        self.assertIn("window.FamilyEnglishVocabulary?.getDueCount?.()??legacyWordDue", daily)
+        self.assertIn("getDueCount:()=>window.FamilyEnglishSRS?.dueCount('a1')??dueIndices().length", course)
+        self.assertIn("window.FamilyEnglishSRS?.dueCount('a1')??window.FamilyEnglishVocabulary?.getDueCount?.()??legacyWordDue", daily)
         self.assertIn("'english-vocabulary-review'", daily)
 
 
