@@ -1828,6 +1828,43 @@ def home(
         models.CarLog.car_id == car.id,
     ).order_by(models.CarLog.created_at.desc()).limit(20).all()
 
+    # Эксплуатационная аналитика строится по реально внесённому диапазону одометра.
+    # Не используем current_mileage как начальную точку: без истории это создало бы ложную точность.
+    car_analytics_logs = db.query(models.CarLog).filter(
+        models.CarLog.family_id == family.id,
+        models.CarLog.car_id == car.id,
+    ).all()
+    mileage_points = sorted({
+        int(row.mileage_at or 0) for row in car_analytics_logs
+        if int(row.mileage_at or 0) > 0
+    })
+    analytics_distance_km = (
+        mileage_points[-1] - mileage_points[0] if len(mileage_points) >= 2 else 0
+    )
+    analytics_cost_rows = [
+        row for row in car_analytics_logs
+        if row.log_type in ("fuel", "service_complete", "parts", "oil_change")
+        and int(row.mileage_at or 0) > 0
+        and len(mileage_points) >= 2
+        and mileage_points[0] <= int(row.mileage_at) <= mileage_points[-1]
+    ]
+    analytics_fuel_cost = round(sum(
+        float(row.amount or 0) for row in analytics_cost_rows if row.log_type == "fuel"
+    ), 2)
+    analytics_maintenance_cost = round(sum(
+        float(row.amount or 0) for row in analytics_cost_rows
+        if row.log_type in ("service_complete", "parts", "oil_change")
+    ), 2)
+    analytics_total_cost = round(analytics_fuel_cost + analytics_maintenance_cost, 2)
+    analytics_cost_per_km = (
+        round(analytics_total_cost / analytics_distance_km, 2)
+        if analytics_distance_km > 0 else None
+    )
+    analytics_cost_per_1000_km = (
+        round(analytics_total_cost * 1000 / analytics_distance_km, 2)
+        if analytics_distance_km > 0 else None
+    )
+
     car_service_logs = db.query(models.CarLog).filter(
         models.CarLog.family_id == family.id,
         models.CarLog.car_id == car.id,
@@ -2010,6 +2047,12 @@ def home(
             "car_service_cost_year": car_service_cost_year if user.show_auto else 0,
             "service_cost_months": service_cost_months if user.show_auto else [],
             "service_cost_month_max": service_cost_month_max if user.show_auto else 0,
+            "analytics_distance_km": analytics_distance_km if user.show_auto else 0,
+            "analytics_fuel_cost": analytics_fuel_cost if user.show_auto else 0,
+            "analytics_maintenance_cost": analytics_maintenance_cost if user.show_auto else 0,
+            "analytics_total_cost": analytics_total_cost if user.show_auto else 0,
+            "analytics_cost_per_km": analytics_cost_per_km if user.show_auto else None,
+            "analytics_cost_per_1000_km": analytics_cost_per_1000_km if user.show_auto else None,
             "service_date_days_left": service_date_days_left if user.show_auto else None,
             "today_iso": realtime.now_msk().date().isoformat(),
             "service_soon_date": (realtime.now_msk().date() + timedelta(days=14)).isoformat(),
