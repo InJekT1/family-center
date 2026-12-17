@@ -148,6 +148,7 @@
                 <input type="hidden" name="operation_key" value="{{ budget_operation_token }}">
                 <label style="font-size:12px;color:var(--muted);">Что выполнено</label>
                 <input type="text" name="service_title" maxlength="80" required value="{{ car.next_service_title or '' }}" placeholder="Например, замена масла и фильтров">
+                <div style="margin:8px 0;"><small>Дата выполнения ТО</small><input type="date" name="service_date" value="{{ today_iso }}" max="{{ today_iso }}" required></div>
                 <div class="grid-2">
                     <div><small>Фактический пробег, км</small><input type="number" name="service_mileage" min="{{ car.current_mileage }}" max="10000000" value="{{ car.current_mileage }}" required></div>
                     <div><small>Стоимость, ₽ (из фонда авто)</small><input type="number" name="service_cost" min="0" max="10000000" step="0.01" value="0" required></div>
