@@ -2551,7 +2551,7 @@ class EnglishB2CompleteCourseTests(unittest.TestCase):
         self.assertTrue(all(len(item["qs"]) == 5 for item in grammar))
         self.assertEqual(len(themes), 20)
         self.assertEqual(sum(len(theme[1]) for theme in themes), 300)
-        self.assertEqual(len({word[0] for theme in themes for word in theme[1]}), 300)
+        self.assertEqual(len({word[0].casefold() for theme in themes for word in theme[1]}), 300)
         vocabulary = [word for theme in themes for word in theme[1]]
         self.assertTrue(all(len(word) >= 4 and word[2].strip() and word[3].strip() for word in vocabulary))
         examples = [word[2] for word in vocabulary]
