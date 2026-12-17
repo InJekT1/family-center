@@ -1865,6 +1865,111 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(len(other_items), 0)
             self.assertTrue(all(not item.is_bought for item in items))
 
+    def test_seasonal_maintenance_reminders_are_vehicle_scoped_and_repeat_after_completion(self):
+        with self.TestSessionLocal() as db:
+            car = models.CarProfile(
+                family_id=self.family_a_id, car_name="Seasonal car",
+                current_mileage=54000, maintenance_fund=1800,
+            )
+            other = models.CarProfile(family_id=self.family_a_id, car_name="Other seasonal car")
+            foreign = models.CarProfile(family_id=self.family_b_id, car_name="Foreign seasonal car")
+            db.add_all([car, other, foreign])
+            db.commit()
+            car_id, other_id, foreign_id = car.id, other.id, foreign.id
+            task = models.CarSeasonalTask(
+                family_id=self.family_a_id, car_id=car_id, title="Проверить аккумулятор",
+                category="Аккумулятор", due_date="2026-12-01", repeat_months=12,
+            )
+            other_task = models.CarSeasonalTask(
+                family_id=self.family_a_id, car_id=other_id, title="Чужие шины",
+                category="Шины", due_date="2026-12-20", repeat_months=6,
+            )
+            foreign_task = models.CarSeasonalTask(
+                family_id=self.family_b_id, car_id=foreign_id, title="Чужой техосмотр",
+                category="Техосмотр", due_date="2026-12-20", repeat_months=12,
+            )
+            db.add_all([task, other_task, foreign_task])
+            db.commit()
+            task_id, foreign_task_id = task.id, foreign_task.id
+
+        page = self.client.get(f"/?tab=auto&car_id={car_id}")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("Проверить аккумулятор", page.text)
+        self.assertIn("Срок наступил или просрочен", page.text)
+        self.assertNotIn("Чужие шины", page.text)
+        self.assertNotIn("Чужой техосмотр", page.text)
+
+        response = self.client.post(
+            f"/car/seasonal/{task_id}/complete",
+            data={"car_id": str(car_id), "cost": "450", "operation_key": "seasonal-complete-once"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        repeated = self.client.post(
+            f"/car/seasonal/{task_id}/complete",
+            data={"car_id": str(car_id), "cost": "450", "operation_key": "seasonal-complete-once"},
+            follow_redirects=False,
+        )
+        self.assertEqual(repeated.status_code, 303)
+        foreign_attempt = self.client.post(
+            f"/car/seasonal/{foreign_task_id}/complete",
+            data={"car_id": str(car_id), "cost": "0", "operation_key": "seasonal-foreign-attempt"},
+            follow_redirects=False,
+        )
+        self.assertEqual(foreign_attempt.status_code, 303)
+
+        with self.TestSessionLocal() as db:
+            car = db.query(models.CarProfile).filter_by(id=car_id).one()
+            task = db.query(models.CarSeasonalTask).filter_by(id=task_id).one()
+            other_task = db.query(models.CarSeasonalTask).filter_by(id=other_task.id).one()
+            foreign_task = db.query(models.CarSeasonalTask).filter_by(id=foreign_task_id).one()
+            logs = db.query(models.CarLog).filter_by(
+                family_id=self.family_a_id, car_id=car_id, log_type="service_complete",
+            ).all()
+            self.assertEqual(car.maintenance_fund, 1350)
+            self.assertEqual(task.completed_count, 1)
+            self.assertIsNotNone(task.last_completed_at)
+            expected_due = (realtime.now_msk().date().replace(year=realtime.now_msk().date().year + 1)).isoformat()
+            self.assertEqual(task.due_date, expected_due)
+            self.assertTrue(task.is_active)
+            self.assertEqual(len(logs), 1)
+            self.assertEqual(logs[0].amount, 450)
+            self.assertEqual(logs[0].mileage_at, 54000)
+            self.assertEqual(other_task.completed_count, 0)
+            self.assertEqual(foreign_task.completed_count, 0)
+
+    def test_seasonal_one_off_reminder_is_archived_when_completed(self):
+        with self.TestSessionLocal() as db:
+            car = models.CarProfile(
+                family_id=self.family_a_id, car_name="One-off seasonal car",
+                maintenance_fund=0,
+            )
+            db.add(car)
+            db.commit()
+            car_id = car.id
+            task = models.CarSeasonalTask(
+                family_id=self.family_a_id, car_id=car_id, title="Пройти техосмотр",
+                category="Техосмотр", due_date="2026-12-17", repeat_months=0,
+            )
+            db.add(task)
+            db.commit()
+            task_id = task.id
+
+        response = self.client.post(
+            f"/car/seasonal/{task_id}/complete",
+            data={"car_id": str(car_id), "cost": "0", "operation_key": "seasonal-one-off"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            task = db.query(models.CarSeasonalTask).filter_by(id=task_id).one()
+            self.assertFalse(task.is_active)
+            self.assertEqual(task.completed_count, 1)
+            self.assertIsNotNone(task.last_completed_at)
+            self.assertEqual(db.query(models.CarLog).filter_by(
+                car_id=car_id, log_type="service_complete",
+            ).count(), 1)
+
     def test_car_supply_items_are_vehicle_scoped_and_purchase_state_can_be_toggled(self):
         with self.TestSessionLocal() as db:
             car = models.CarProfile(family_id=self.family_a_id, car_name="Supply car")
