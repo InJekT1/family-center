@@ -21,6 +21,15 @@
     let retryTimer = null;
     let retryAttempt = 0;
     let retryNotBefore = 0;
+    function recordSyncDebug(event, details = {}) {
+        if (!window.__FC_E2E__) return;
+        const events = window.__fcOfflineSyncDebug || (window.__fcOfflineSyncDebug = []);
+        events.push({
+            event, online: navigator.onLine, hidden: document.hidden,
+            at: Date.now(), ...details
+        });
+        if (events.length > 100) events.shift();
+    }
 
     function requestPersistentStorage() {
         if (persistenceRequested) return;
@@ -1262,8 +1271,9 @@
         setStatus((reason ? reason + ' ' : 'Сервер временно недоступен. ') + 'Повторная попытка через ' + Math.ceil(delay / 1000) + ' сек. Изменения сохранены на устройстве.');
     }
     async function syncQueue() {
+        recordSyncDebug('called', { running: syncRunning, requested: syncRequested });
         // Never prompt for a PIN or replay private operations from a backgrounded tab.
-        if (syncRunning) { syncRequested = true; return; }
+        if (syncRunning) { recordSyncDebug('coalesced'); syncRequested = true; return; }
         if (syncLockRetryTimer !== null) {
             window.clearTimeout(syncLockRetryTimer);
             syncLockRetryTimer = null;
@@ -1282,16 +1292,20 @@
         retryTimer = null;
         syncRequested = false;
         syncRunning = true;
+        recordSyncDebug('started');
         let syncLockUnavailable = false;
         try {
             const acquired = await withSyncLock(async () => {
+                recordSyncDebug('lock-acquired');
                 // A shared origin-wide lock prevents two tabs/PWA windows from replaying
                 // the same IndexedDB queue at the same time.
                 // Revalidate the active server session before sending queued work.
                 await refreshSnapshot();
+                recordSyncDebug('snapshot-refreshed');
                 const operations = (await pendingOperations()).sort((left, right) =>
                     String(left.created_at || '').localeCompare(String(right.created_at || '')) ||
                     String(left.action_id || '').localeCompare(String(right.action_id || '')));
+                recordSyncDebug('queue-loaded', { count: operations.length, kinds: operations.map(item => item.kind || 'task') });
                 let shoppingQueuePaused = false;
                 for (const operation of operations) {
                     if (!identity || operation.user_id !== identity.user_id || operation.family_id !== identity.family_id) continue;
@@ -1335,6 +1349,7 @@
                         continue;
                     }
                     if (operation.kind === 'budget_transaction') {
+                        recordSyncDebug('budget-started', { action_id: operation.action_id });
                         // Older queued entries predate period pinning. Recover their original
                         // period from the preserved budget snapshot; never guess the new period.
                         const savedBudget = await currentBudgetSnapshot();
@@ -1374,6 +1389,7 @@
                         await tx(QUEUE, 'readwrite', store => store.delete(operation.action_id));
                         continue;
                     }
+                    recordSyncDebug('task-started', { action_id: operation.action_id, is_done: operation.is_done });
                     const response = await fetch('/api/offline/task-state', {
                         method: 'POST', credentials: 'same-origin', cache: 'no-store',
                         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
@@ -1411,6 +1427,7 @@
                     }
                     if (!response.ok) throw new Error('Синхронизация временно недоступна');
                     await tx(QUEUE, 'readwrite', store => store.delete(operation.action_id));
+                    recordSyncDebug('task-applied', { action_id: operation.action_id });
                 }
                 if (navigator.onLine) {
                     await refreshSnapshot();
@@ -1428,6 +1445,7 @@
                     await updateQueueStatus();
                 }
             });
+            recordSyncDebug('lock-finished', { acquired });
             if (!acquired) {
                 // Another tab owns the queue. Do not silently abandon this pass:
                 // retry after a short pause so pending work is replayed after its lock is released.
@@ -1438,9 +1456,11 @@
             retryAttempt = 0;
             retryNotBefore = 0;
         } catch (error) {
+            recordSyncDebug('error', { message: error.message || String(error) });
             setStatus(error.message || 'Нет связи. Изменения сохранены на устройстве.');
             scheduleSyncRetry(error.message || 'Синхронизация временно недоступна.');
         } finally {
+            recordSyncDebug('finally', { requested: syncRequested, lockUnavailable: syncLockUnavailable });
             syncRunning = false;
             // An enqueue can finish while this tab is replaying an older queue snapshot.
             // Run one more pass after releasing the shared lock so the new operation is not stranded.
