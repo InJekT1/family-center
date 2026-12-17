@@ -165,8 +165,8 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
             "a2": (581, 560, 1207),
             "b1": (852, 850, 2009),
             "b2": (800, 800, 2789),
-            "c1": (323, 323, 3081),
-            "c2": (300, 300, 3343),
+            "c1": (352, 352, 3110),
+            "c2": (300, 300, 3372),
         }
         seen = set()
         for level in ("a1", "a2", "b1", "b2", "c1", "c2"):
@@ -223,7 +223,7 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
     def test_c1_vocabulary_examples_are_full_contextual_bilingual_sentences(self):
         source = (ROOT / "static" / "english_c1.js").read_text(encoding="utf-8")
         items = re.findall(r'\["([^"]+)","([^"]+)","([^"]+)","([^"]+)"\]', source)
-        self.assertEqual(len(items), 323)
+        self.assertEqual(len(items), 352)
         self.assertEqual(len({item[2] for item in items}), len(items))
         for word, translation, example, example_ru in items:
             self.assertGreaterEqual(len(example.split()), 6, word)
