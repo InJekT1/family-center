@@ -213,6 +213,25 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
         self.assertNotIn("The report explains how", source)
         self.assertNotIn("can affect the final decision", source)
         self.assertNotIn("понятие «", source)
+    def test_c1_vocabulary_examples_are_full_contextual_bilingual_sentences(self):
+        source = (ROOT / "static" / "english_c1.js").read_text(encoding="utf-8")
+        items = re.findall(r'\["([^"]+)","([^"]+)","([^"]+)","([^"]+)"\]', source)
+        self.assertEqual(len(items), 300)
+        self.assertEqual(len({item[2] for item in items}), len(items))
+        for word, translation, example, example_ru in items:
+            self.assertGreaterEqual(len(example.split()), 8, word)
+            self.assertGreaterEqual(len(example_ru.split()), 5, word)
+            self.assertIn(word.lower(), example.lower())
+
+    def test_c2_vocabulary_examples_are_full_contextual_bilingual_sentences(self):
+        source = (ROOT / "static" / "english_c2.js").read_text(encoding="utf-8")
+        items = re.findall(r'\["([^"]+)","([^"]+)","([^"]+)","([^"]+)"\]', source)
+        self.assertEqual(len(items), 100)
+        self.assertEqual(len({item[2] for item in items}), len(items))
+        for word, translation, example, example_ru in items:
+            self.assertGreaterEqual(len(example.split()), 8, word)
+            self.assertGreaterEqual(len(example_ru.split()), 5, word)
+            self.assertIn(word.lower(), example.lower())
     def test_b2_new_words_do_not_duplicate_any_existing_level(self):
         source = (ROOT / "static" / "english_b2.js").read_text(encoding="utf-8")
         items = json.loads(re.search(r"const extraVocab=(\[.*?\]);", source, re.S).group(1))
