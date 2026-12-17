@@ -2518,6 +2518,14 @@ class EnglishB2CompleteCourseTests(unittest.TestCase):
         self.assertEqual(len(themes), 10)
         self.assertEqual(sum(len(theme[1]) for theme in themes), 100)
         self.assertEqual(len({word[0] for theme in themes for word in theme[1]}), 100)
+        vocabulary = [word for theme in themes for word in theme[1]]
+        self.assertTrue(all(len(word) >= 4 and word[2].strip() and word[3].strip() for word in vocabulary))
+        examples = [word[2] for word in vocabulary]
+        self.assertEqual(len(set(examples)), 100)
+        self.assertTrue(all(len(example.split()) >= 8 for example in examples))
+        self.assertFalse(any(example.startswith("The term ") for example in examples))
+        self.assertIn("exampleRu:w[3]", script)
+        self.assertIn("('+w[3]+')", script)
         examples = [example[0] for lesson in grammar for example in lesson["examples"]]
         self.assertEqual(len(examples), 20)
         self.assertEqual(len(set(examples)), 20)
@@ -2573,7 +2581,7 @@ class EnglishB2CompleteCourseTests(unittest.TestCase):
         self.assertIn("familyCenterEnglishB2_v1", path)
         self.assertIn("familyCenterEnglishB2Exam_v1", cert)
         self.assertIn("id:'b2'", cert)
-        self.assertIn("english_b2.js?v=5", index)
+        self.assertIn("english_b2.js?v=7", index)
 
 
 
@@ -2722,7 +2730,7 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertIn("window.FamilyEnglishC1?.progress?.().examPassed===true", script)
         self.assertIn("familyCenterEnglishC2Exam_v1", script)
         self.assertIn('english-c2-exam-start', template)
-        self.assertIn('english_c2.js?v=2', index)
+        self.assertIn('english_c2.js?v=3', index)
         self.assertIn("target:'english-c2'", path)
         self.assertIn("c2:'familyCenterEnglishC2Exam_v1'", cert)
         self.assertIn('familyCenterEnglishC2Exam_v1', daily)
