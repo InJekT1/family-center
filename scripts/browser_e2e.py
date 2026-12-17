@@ -1212,6 +1212,7 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
         );
         localStorage.setItem('familyCenterEnglishA0_v1', JSON.stringify(done(7)));
         localStorage.setItem('familyCenterEnglishReading_v1', JSON.stringify(done(7)));
+        localStorage.setItem('familyCenterEnglishFoundationsA0_v1', JSON.stringify(done(10)));
         const units = done(11);
         units["7"] = {done: false, offset: 32};
         localStorage.setItem('familyCenterEnglishUnitsA1_v1', JSON.stringify(units));
