@@ -2540,7 +2540,7 @@ class EnglishB2CompleteCourseTests(unittest.TestCase):
         self.assertIn("familyCenterEnglishB2_v1", path)
         self.assertIn("familyCenterEnglishB2Exam_v1", cert)
         self.assertIn("id:'b2'", cert)
-        self.assertIn("english_b2.js?v=3", index)
+        self.assertIn("english_b2.js?v=4", index)
 
 
 
