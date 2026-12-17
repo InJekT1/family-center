@@ -77,13 +77,14 @@
   function mergeProgress(target, incoming) {
     const next = { ...(target || {}) };
     const source = incoming || {};
-    ['step', 'seen', 'attempts', 'repetitions', 'mistakes'].forEach(k => {
+    ['step', 'seen', 'attempts', 'repetitions', 'mistakes', 'interval', 'streak', 'correct', 'total'].forEach(k => {
       if (Number.isFinite(Number(source[k]))) next[k] = Math.max(Number(next[k]) || 0, Number(source[k]) || 0);
     });
     ['dueAt', 'due'].forEach(k => {
       const values = [Number(next[k]) || 0, Number(source[k]) || 0].filter(Boolean);
       if (values.length) next[k] = Math.min(...values);
     });
+    if (source.due && (!next.due || String(source.due) < String(next.due))) next.due = source.due;
     if (source.lastReviewedAt && (!next.lastReviewedAt || source.lastReviewedAt > next.lastReviewedAt)) next.lastReviewedAt = source.lastReviewedAt;
     if (source.updatedAt && (!next.updatedAt || source.updatedAt > next.updatedAt)) next.updatedAt = source.updatedAt;
     next.migratedFrom = Array.from(new Set([...(next.migratedFrom || []), ...(source.migratedFrom || [])]));
