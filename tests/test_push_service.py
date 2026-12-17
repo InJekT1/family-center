@@ -184,5 +184,146 @@ class VapidKeyPersistenceTests(unittest.TestCase):
         ))
 
 
+    def test_endpoint_allowlist_rejects_invalid_values_and_malformed_ports(self):
+        self.assertFalse(push_service.is_trusted_push_endpoint(None))
+        self.assertFalse(push_service.is_trusted_push_endpoint(""))
+        self.assertFalse(push_service.is_trusted_push_endpoint("https://fcm.googleapis.com/" + "x" * 2050))
+        self.assertFalse(push_service.is_trusted_push_endpoint("https://fcm.googleapis.com:invalid/send"))
+
+    def test_vapid_reader_rejects_non_object_and_mismatched_key_pairs(self):
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from cryptography.hazmat.primitives import serialization
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "vapid.json")
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump([], handle)
+            with self.assertRaisesRegex(RuntimeError, "VAPID key file"):
+                push_service._read_vapid_keys(path)
+
+            with patch.object(push_service, "KEYS_PATH", path):
+                valid = push_service.get_vapid_keys()
+            other = ec.generate_private_key(ec.SECP256R1())
+            other_public = other.public_key().public_bytes(
+                encoding=serialization.Encoding.X962,
+                format=serialization.PublicFormat.UncompressedPoint,
+            )
+            valid["public_key"] = __import__("base64").urlsafe_b64encode(other_public).decode().rstrip("=")
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump(valid, handle)
+            with self.assertRaisesRegex(RuntimeError, "VAPID key file"):
+                push_service._read_vapid_keys(path)
+
+    def test_vapid_creation_race_keeps_the_winning_file_and_ignores_temp_cleanup_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "vapid.json")
+            original_link = os.link
+
+            def publish_then_report_race(source, destination):
+                original_link(source, destination)
+                raise FileExistsError(destination)
+
+            with patch.object(push_service, "KEYS_PATH", path), \\
+                 patch.object(push_service.os, "link", side_effect=publish_then_report_race), \\
+                 patch.object(push_service.os, "unlink", side_effect=OSError("cleanup race")):
+                keys = push_service.get_vapid_keys()
+
+            self.assertEqual(push_service._read_vapid_keys(path), keys)
+
+    def test_send_push_to_users_returns_without_query_for_empty_recipient_list(self):
+        self.assertIsNone(push_service.send_push_to_users([], "Title", "Body", "/", None))
+
+    def test_untrusted_legacy_subscriptions_are_deleted_without_loading_vapid_keys(self):
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+        from sqlalchemy.pool import StaticPool
+        from app import models
+
+        engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        models.Base.metadata.create_all(bind=engine)
+        Session = sessionmaker(bind=engine)
+        try:
+            with Session() as db:
+                family = models.Family(name="Untrusted endpoint test")
+                db.add(family)
+                db.flush()
+                user = models.User(username="untrusted-push-user", family_id=family.id, push_enabled=True)
+                db.add(user)
+                db.flush()
+                sub = models.PushSubscription(
+                    user_id=user.id, endpoint="https://attacker.example/push",
+                    p256dh="abcdefghijklmnop", auth="abcdefghijklmnop",
+                )
+                db.add(sub)
+                db.commit()
+                with patch.object(push_service, "get_vapid_keys", side_effect=AssertionError("must not load keys")):
+                    delivered = push_service.send_push_to_users([user.id], "Title", "Body", "/", db)
+                self.assertEqual(delivered, set())
+                self.assertEqual(db.query(models.PushSubscription).count(), 0)
+        finally:
+            engine.dispose()
+
+    def test_disabled_and_muted_users_are_skipped(self):
+        from datetime import timedelta
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+        from sqlalchemy.pool import StaticPool
+        from app import models
+
+        engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        models.Base.metadata.create_all(bind=engine)
+        Session = sessionmaker(bind=engine)
+        try:
+            with Session() as db:
+                family = models.Family(name="Muted push test")
+                db.add(family)
+                db.flush()
+                disabled = models.User(username="push-disabled", family_id=family.id, push_enabled=False)
+                muted = models.User(username="push-muted", family_id=family.id, push_enabled=True, mute_until=push_service.realtime.now_msk()+timedelta(days=1))
+                db.add_all([disabled, muted])
+                db.flush()
+                db.add_all([
+                    models.PushSubscription(user_id=user.id, endpoint=f"https://fcm.googleapis.com/subscription/{user.username}", p256dh="abcdefghijklmnop", auth="abcdefghijklmnop")
+                    for user in (disabled, muted)
+                ])
+                db.commit()
+                with patch.object(push_service, "get_vapid_keys", return_value={"private_key":"private", "public_key":"public"}), patch.object(push_service, "webpush") as send:
+                    delivered = push_service.send_push_to_users([disabled.id, muted.id], "Title", "Body", "/", db)
+                self.assertEqual(delivered, set())
+                send.assert_not_called()
+        finally:
+            engine.dispose()
+
+    def test_send_push_to_family_excludes_the_requesting_user(self):
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+        from sqlalchemy.pool import StaticPool
+        from app import models
+
+        engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        models.Base.metadata.create_all(bind=engine)
+        Session = sessionmaker(bind=engine)
+        try:
+            with Session() as db:
+                family = models.Family(name="Family push test")
+                db.add(family)
+                db.flush()
+                first = models.User(username="family-push-first", family_id=family.id, push_enabled=True)
+                second = models.User(username="family-push-second", family_id=family.id, push_enabled=True)
+                db.add_all([first, second])
+                db.flush()
+                db.add_all([
+                    models.PushSubscription(user_id=user.id, endpoint=f"https://fcm.googleapis.com/subscription/{user.username}", p256dh="abcdefghijklmnop", auth="abcdefghijklmnop")
+                    for user in (first, second)
+                ])
+                db.commit()
+                with patch.object(push_service, "get_vapid_keys", return_value={"private_key":"private", "public_key":"public"}), patch.object(push_service, "webpush") as send:
+                    delivered = push_service.send_push_to_family(family.id, first.id, "Title", "Body", "/", db)
+                self.assertEqual(delivered, {second.id})
+                self.assertEqual(send.call_count, 1)
+                self.assertIn(second.username, send.call_args.kwargs["subscription_info"]["endpoint"])
+        finally:
+            engine.dispose()
+
 if __name__ == "__main__":
     unittest.main()
