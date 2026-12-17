@@ -608,7 +608,7 @@
   };
   const CHUNK_SIZE=8;
   const words=()=>API?API.words:[];
-  if(Vocabulary&&API){Vocabulary.registerLevel('a1',API.words);migrateReviewItems();window.FamilyEnglishSRS?.importLegacy('a1',API.words,reviewItems);}
+  if(Vocabulary&&API){Vocabulary.registerLevel('a1',API.words);migrateReviewItems();window.FamilyEnglishSRS?.importLegacy('a1',API.words,reviewItems);window.FamilyEnglishSRS?.importLegacy('a1-course',API.words,API.getProgress());}
   const groupWords=i=>words().filter(w=>w.category===categories[i]);
   const sessionWords=()=>reviewSession?reviewQueue:groupWords(active).slice(chunkStart,chunkStart+CHUNK_SIZE);
   const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}')||{};}catch(e){return {}; }};
