@@ -338,6 +338,24 @@ def run_no_javascript_navigation(browser, base_url: str) -> None:
     print("PASS no-JavaScript: primary navigation links open all core sections")
 
 
+def assert_compact_section_headers(page) -> None:
+    section_ids = ["today", "shopping", "budget", "tasks", "chat", "auto", "english", "health", "storage", "profile", "settings"]
+    for section_id in section_ids:
+        state = page.evaluate("""sectionId => {
+            window.showTab(sectionId, null, false);
+            const section = document.getElementById(sectionId);
+            return {
+                exists: !!section,
+                headingCount: section?.querySelectorAll(':scope > .fc-section-heading').length ?? -1,
+                top: section?.getBoundingClientRect().top ?? Infinity
+            };
+        }""", section_id)
+        assert state["exists"], f"Expected section {section_id!r} to exist"
+        assert state["headingCount"] == 0, f"Redundant title banner remained in {section_id}: {state!r}"
+        assert state["top"] <= 12, f"Section {section_id!r} does not start near the top: {state!r}"
+    page.evaluate("window.showTab('today', null, false)")
+
+
 def run_desktop(browser, base_url: str) -> None:
     context = browser.new_context(viewport={"width": 1440, "height": 1000})
     page = context.new_page()
@@ -414,6 +432,7 @@ def run_desktop(browser, base_url: str) -> None:
     ) if message.type == "error" else None)
 
     login(page, base_url)
+    assert_compact_section_headers(page)
     assert_shopping_subviews(page)
 
     # Another tab may replace the shared session cookie while this page is still
@@ -666,6 +685,7 @@ def run_mobile(browser, base_url: str) -> None:
     ) if message.type == "error" else None)
 
     login(page, base_url)
+    assert_compact_section_headers(page)
     assert_shopping_subviews(page)
     nav = page.locator(".bottom-nav")
     assert nav.is_visible(), "Bottom navigation is not visible on mobile"
