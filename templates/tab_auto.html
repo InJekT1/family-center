@@ -6,7 +6,7 @@
         <div style="font-size:12px; color:var(--muted); margin-bottom:6px;">Автомобиль семьи</div>
         <form method="get" action="/" class="row" style="margin:0; gap:8px;">
             <input type="hidden" name="tab" value="auto">
-            <select name="car_id" aria-label="Выбрать автомобиль" onchange="this.form.submit()" style="margin:0; flex:1;">
+            <select name="car_id" aria-label="Выбрать автомобиль" id="car-vehicle-select" style="margin:0; flex:1;">
                 {% for item in cars %}
                 <option value="{{ item.id }}" {% if item.id == car.id %}selected{% endif %}>{{ item.car_name }}</option>
                 {% endfor %}
