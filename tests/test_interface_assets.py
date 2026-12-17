@@ -326,7 +326,7 @@ class InterfaceAssetTests(unittest.TestCase):
         import json
         root = Path(__file__).resolve().parents[1]
         listening = (root / "static" / "english_listening.js").read_text(encoding="utf-8")
-        raw = listening.split("const dialogueBanks=", 1)[1].split(";\n  let level=", 1)[0]
+        raw = listening.split("const dialogueBanks=", 1)[1].split("\n  };", 1)[0] + "}"
         raw = raw.replace("a0:[", '"a0":[').replace("a1:[", '"a1":[')
         banks = json.loads(raw)
         self.assertEqual(set(banks), {"a0", "a1"})
@@ -3294,6 +3294,7 @@ class EnglishVocabularyProgressSyncTests(unittest.TestCase):
 class EnglishA1VocabularyExpansionTests(unittest.TestCase):
     def test_expansion_adds_331_distinct_lexical_units(self):
         import json, re
+        root = Path(__file__).resolve().parents[1]
         source = (root / "static" / "english_a1_expansion.js").read_text(encoding="utf-8")
         match = re.search(r"FamilyEnglishA1Expansion=(\[.*\]);", source, re.S)
         self.assertIsNotNone(match)
