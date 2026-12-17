@@ -2615,7 +2615,7 @@ class EnglishB2CompleteCourseTests(unittest.TestCase):
         self.assertIn("familyCenterEnglishB2_v1", path)
         self.assertIn("familyCenterEnglishB2Exam_v1", cert)
         self.assertIn("id:'b2'", cert)
-        self.assertIn("english_b2.js?v=14", index)
+        self.assertIn("english_b2.js?v=15", index)
 
 
 
@@ -2643,7 +2643,7 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertIn('previous.done===previous.total&&previous.examPassed===true', script)
         self.assertIn('familyCenterEnglishC1Exam_v1', script)
         self.assertIn('english-c1-exam-start', template)
-        self.assertIn('english_c1.js?v=16', index)
+        self.assertIn('english_c1.js?v=17', index)
         self.assertIn('Уровень C1 · Продвинутый', template)
         self.assertNotIn('Уровень C1 · Средний', template)
         self.assertIn('Экзамен B2 сдан. Можно начинать C1.', script)
@@ -2769,7 +2769,7 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertIn("previous.done===previous.total&&previous.examPassed===true", script)
         self.assertIn("familyCenterEnglishC2Exam_v1", script)
         self.assertIn('english-c2-exam-start', template)
-        self.assertIn('english_c2.js?v=10', index)
+        self.assertIn('english_c2.js?v=11', index)
         self.assertIn("target:'english-c2'", path)
         self.assertIn("c2:'familyCenterEnglishC2Exam_v1'", cert)
         self.assertIn('familyCenterEnglishC2Exam_v1', daily)
@@ -2808,9 +2808,9 @@ class EnglishCourseIntegrationRegressionTests(unittest.TestCase):
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         for asset in (
             "english_b1.js?v=12",
-            "english_b2.js?v=14",
-            "english_c1.js?v=16",
-            "english_c2.js?v=10",
+            "english_b2.js?v=15",
+            "english_c1.js?v=17",
+            "english_c2.js?v=11",
             "english_certificates.js?v=8",
             "english_daily.js?v=21",
         ):
@@ -2844,9 +2844,9 @@ class EnglishExamHistoryAndSpacedRepetitionTests(unittest.TestCase):
         for asset in (
             "english_a2.js?v=21",
             "english_b1.js?v=12",
-            "english_b2.js?v=14",
-            "english_c1.js?v=16",
-            "english_c2.js?v=10",
+            "english_b2.js?v=15",
+            "english_c1.js?v=17",
+            "english_c2.js?v=11",
         ):
             self.assertIn(asset, index)
 
@@ -3010,9 +3010,9 @@ class EnglishAdvancedLevelUnlockCompletionTests(unittest.TestCase):
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         for asset in (
             "english_b1.js?v=12",
-            "english_b2.js?v=14",
-            "english_c1.js?v=16",
-            "english_c2.js?v=10",
+            "english_b2.js?v=15",
+            "english_c1.js?v=17",
+            "english_c2.js?v=11",
         ):
             self.assertIn(asset, index)
 
@@ -3043,9 +3043,9 @@ class EnglishExamAccessHardeningTests(unittest.TestCase):
             "english_exams.js?v=8",
             "english_a2.js?v=21",
             "english_b1.js?v=12",
-            "english_b2.js?v=14",
-            "english_c1.js?v=16",
-            "english_c2.js?v=10",
+            "english_b2.js?v=15",
+            "english_c1.js?v=17",
+            "english_c2.js?v=11",
         ):
             self.assertIn(asset, index)
 
