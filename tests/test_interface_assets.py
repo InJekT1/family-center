@@ -160,7 +160,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('id="english-a2-exam-start"', template)
         self.assertIn("Уровень A2", path)
         self.assertIn("Новый материал A2", daily)
-        self.assertIn("english_a2.js?v=21", index)
+        self.assertIn("english_a2.js?v=22", index)
         self.assertIn("english_path.js?v=13", index)
         self.assertIn("english_daily.js?v=21", index)
 
@@ -2319,7 +2319,7 @@ class EnglishA2RequiredBlockGateTests(unittest.TestCase):
         self.assertIn("a2:[['familyCenterEnglishA2_v1',37]]", certificates)
         self.assertIn("return required.every(k=>progress.progress?.[k]?.done===true)", certificates)
         self.assertIn("Пройдено: 0 из 37 блоков", template)
-        self.assertIn("english_a2.js?v=21", index)
+        self.assertIn("english_a2.js?v=22", index)
 
 
 class EnglishA2ExamRetentionTests(unittest.TestCase):
@@ -2842,7 +2842,7 @@ class EnglishExamHistoryAndSpacedRepetitionTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         for asset in (
-            "english_a2.js?v=21",
+            "english_a2.js?v=22",
             "english_b1.js?v=12",
             "english_b2.js?v=15",
             "english_c1.js?v=17",
@@ -3041,7 +3041,7 @@ class EnglishExamAccessHardeningTests(unittest.TestCase):
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         for asset in (
             "english_exams.js?v=8",
-            "english_a2.js?v=21",
+            "english_a2.js?v=22",
             "english_b1.js?v=12",
             "english_b2.js?v=15",
             "english_c1.js?v=17",
