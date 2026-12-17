@@ -3292,14 +3292,14 @@ class EnglishVocabularyProgressSyncTests(unittest.TestCase):
 
 
 class EnglishA1VocabularyExpansionTests(unittest.TestCase):
-    def test_expansion_adds_141_distinct_lexical_units(self):
+    def test_expansion_adds_171_distinct_lexical_units(self):
         import json, re
         source = (root / "static" / "english_a1_expansion.js").read_text(encoding="utf-8")
         match = re.search(r"FamilyEnglishA1Expansion=(\[.*\]);", source, re.S)
         self.assertIsNotNone(match)
         items = json.loads(match.group(1))
-        self.assertEqual(len(items), 141)
-        self.assertEqual(len({item[0].casefold() for item in items}), 141)
+        self.assertEqual(len(items), 171)
+        self.assertEqual(len({item[0].casefold() for item in items}), 171)
         self.assertTrue(all(len(item) == 4 and all(str(value).strip() for value in item) for item in items))
         base = (root / "static" / "english_course.js").read_text(encoding="utf-8")
         base_section = base.split("const words = [", 1)[1].split("\n  ];", 1)[0]
@@ -3307,7 +3307,7 @@ class EnglishA1VocabularyExpansionTests(unittest.TestCase):
         self.assertFalse(base_words.intersection(item[0].casefold() for item in items))
         added_words = {item[0].casefold() for item in items}
         self.assertEqual(len(base_words), 369)
-        self.assertEqual(len(base_words | added_words), 510)
+        self.assertEqual(len(base_words | added_words), 540)
         higher_level_files = ("english_a2.js", "english_b1.js", "english_b2.js", "english_c1.js", "english_c2.js")
         higher_words = set()
         for filename in higher_level_files:
