@@ -10,15 +10,15 @@
     const requirements={
       a0:[['familyCenterEnglishA0_v1',7],['familyCenterEnglishReading_v1',12],['familyCenterEnglishFoundationsA0_v1',10]],
       a1:[['familyCenterEnglishUnitsA1_v1',11],['familyCenterEnglishGrammarA1_v1',18],['familyCenterEnglishDialogsA1_v1',10]],
-      a2:[['familyCenterEnglishA2_v1',33]],
+      a2:[['familyCenterEnglishA2_v1',37]],
       b1:[['familyCenterEnglishB1_v1',69]],
-      b2:[['familyCenterEnglishB2_v1',44]],
-      c1:[['familyCenterEnglishC1_v1',44]],
-      c2:[['familyCenterEnglishC2_v1',44]]
+      b2:[['familyCenterEnglishB2_v1',54]],
+      c1:[['familyCenterEnglishC1_v1',54]],
+      c2:[['familyCenterEnglishC2_v1',54]]
     }[level]||[];
     return requirements.length>0&&requirements.every(([key,total])=>{
       const progress=read(key,{});
-      if(key==='familyCenterEnglishA2_v1'){const required=[...Array.from({length:8},(_,i)=>'g'+i),...Array.from({length:14},(_,i)=>'v'+i),...Array.from({length:3},(_,i)=>'r'+i),...Array.from({length:3},(_,i)=>'d'+i),'writing0','writing1','open-reading','open-roleplay','listening'];return required.every(k=>progress.progress?.[k]?.done===true);}
+      if(key==='familyCenterEnglishA2_v1'){const required=[...Array.from({length:8},(_,i)=>'g'+i),...Array.from({length:18},(_,i)=>'v'+i),...Array.from({length:3},(_,i)=>'r'+i),...Array.from({length:3},(_,i)=>'d'+i),'writing0','writing1','open-reading','open-roleplay','listening'];return required.every(k=>progress.progress?.[k]?.done===true);}
       const items=key.startsWith('familyCenterEnglishB')||key.startsWith('familyCenterEnglishC')?Object.values(progress.progress||{}):Object.values(progress);
       return items.filter(x=>x&&x.done===true).length>=total;
     });
