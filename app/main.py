@@ -1798,14 +1798,26 @@ def home(
     recommended_checkups = health_ai.get_recommended_checkups(family_members, done_chk, today)
     storage_items = db.query(models.StorageItem).filter(models.StorageItem.family_id == family.id).order_by(models.StorageItem.id.desc()).all()
 
-    car = db.query(models.CarProfile).filter(models.CarProfile.family_id == family.id).first()
-    if not car:
+    cars = db.query(models.CarProfile).filter(
+        models.CarProfile.family_id == family.id
+    ).order_by(models.CarProfile.id.asc()).all()
+    if not cars:
         car = models.CarProfile(family_id=family.id, last_mileage_check=realtime.now_msk())
         db.add(car)
         db.commit()
         db.refresh(car)
+        cars = [car]
+    requested_car_id = request.query_params.get("car_id", "")
+    try:
+        requested_car_id = int(requested_car_id)
+    except (TypeError, ValueError):
+        requested_car_id = 0
+    car = next((item for item in cars if item.id == requested_car_id), cars[0])
     mileage_due = (not car.last_mileage_check or (realtime.now_msk() - car.last_mileage_check).days >= 7)
-    car_logs = db.query(models.CarLog).filter(models.CarLog.family_id == family.id).order_by(models.CarLog.created_at.desc()).limit(20).all()
+    car_logs = db.query(models.CarLog).filter(
+        models.CarLog.family_id == family.id,
+        models.CarLog.car_id == car.id,
+    ).order_by(models.CarLog.created_at.desc()).limit(20).all()
 
     eng_lvl = db.query(models.UserEnglishLevel).filter(models.UserEnglishLevel.user_id == user.id).first()
     if not eng_lvl:
@@ -1938,7 +1950,7 @@ def home(
             "upcoming_visits": upcoming_visits if user.show_health else [], "completed_visits": completed_visits if user.show_health else [],
             "upcoming_visits_today": upcoming_visits_today if user.show_health else [], "recommended_checkups": recommended_checkups if user.show_health else [],
             "storage_items": storage_items if user.show_storage else [],
-            "car": car if user.show_auto else None, "mileage_due": mileage_due if user.show_auto else False, "car_logs": car_logs if user.show_auto else [],
+            "car": car if user.show_auto else None, "cars": cars if user.show_auto else [], "mileage_due": mileage_due if user.show_auto else False, "car_logs": car_logs if user.show_auto else [],
             "eng_lvl": eng_lvl if user.show_english else None, "all_words": all_words if user.show_english else [], "user_prog": user_prog if user.show_english else {},
             "available_stories": available_stories if user.show_english else [], "level_order": english_data.LEVEL_ORDER,
             "chat_rooms": visible_rooms if user.show_chat else [], "active_room": active_room if user.show_chat else None, "active_room_grouped": active_room_grouped if user.show_chat else [],
@@ -4427,18 +4439,54 @@ async def api_send_chat_voice(request: Request, room_id: int = Form(...), durati
         return {"status": "ok", "message": payload}
     return {"status": "error"}
 
+def _get_family_car(db: Session, family_id: int, car_id: int = 0):
+    """Return only a vehicle owned by this family; never fall back from an invalid explicit ID."""
+    query = db.query(models.CarProfile).filter(
+        models.CarProfile.family_id == family_id
+    )
+    if car_id and car_id > 0:
+        return query.filter(models.CarProfile.id == car_id).first()
+    return query.order_by(models.CarProfile.id.asc()).first()
+
+
+@app.post("/car/add")
+def add_car_profile(
+    request: Request,
+    car_name: str = Form(...),
+    current_mileage: int = Form(0),
+    db: Session = Depends(database.get_db),
+):
+    user = get_current_user(request, db)
+    if not user or not user.show_auto:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
+    name = car_name.strip()
+    if not name or len(name) > 60 or current_mileage < 0:
+        return RedirectResponse(url="/?tab=auto&car_error=invalid_vehicle", status_code=303)
+    car = models.CarProfile(
+        family_id=user.family_id,
+        car_name=name,
+        current_mileage=current_mileage,
+        last_oil_mileage=0,
+        last_mileage_check=realtime.now_msk(),
+    )
+    db.add(car)
+    db.commit()
+    db.refresh(car)
+    return RedirectResponse(url=f"/?tab=auto&car_id={car.id}", status_code=303)
+
+
 # --- МОДУЛЬ 3: АВТО И ЕЖЕНЕДЕЛЬНЫЙ ПРОБЕГ ---
 @app.post("/car/settings")
-def update_car_settings(request: Request, car_name: str = Form(...), current_mileage: int = Form(...), last_oil_mileage: int = Form(...), oil_interval: int = Form(7500), work_days: int = Form(15), work_dist_roundtrip: float = Form(75.0), weekend_days: int = Form(15), weekend_dist_per_day: float = Form(20.0), avg_consumption: float = Form(10.5), planned_fuel_price: float = Form(75.0), buffer_percent: float = Form(10.0), db: Session = Depends(database.get_db)):
+def update_car_settings(request: Request, car_name: str = Form(...), current_mileage: int = Form(...), last_oil_mileage: int = Form(...), oil_interval: int = Form(7500), work_days: int = Form(15), work_dist_roundtrip: float = Form(75.0), weekend_days: int = Form(15), weekend_dist_per_day: float = Form(20.0), avg_consumption: float = Form(10.5), planned_fuel_price: float = Form(75.0), buffer_percent: float = Form(10.0), car_id: int = Form(0), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if not user or not user.show_auto:
         return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
-    car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
+    car = _get_family_car(db, user.family_id, car_id)
     if car and current_mileage < car.current_mileage:
         return RedirectResponse(
-            url="/?tab=auto&mileage_error=lower_than_current", status_code=303
+            url=f"/?tab=auto&car_id={car.id}&mileage_error=lower_than_current", status_code=303
         )
     numeric_values = (work_dist_roundtrip, weekend_dist_per_day, avg_consumption, planned_fuel_price, buffer_percent)
     valid_settings = (
@@ -4472,30 +4520,30 @@ def update_car_settings(request: Request, car_name: str = Form(...), current_mil
         liters_needed = (total_km / 100.0) * avg_consumption
         car.fuel_budget_month = round((liters_needed * planned_fuel_price) * (1 + buffer_percent / 100.0), 2)
         db.commit()
-    return RedirectResponse(url="/?tab=auto", status_code=303)
+    return RedirectResponse(url=f"/?tab=auto&car_id={car.id}" if car else "/?tab=auto", status_code=303)
 
 @app.post("/car/mileage")
-def update_car_mileage(request: Request, new_mileage: int = Form(...), db: Session = Depends(database.get_db)):
+def update_car_mileage(request: Request, new_mileage: int = Form(...), car_id: int = Form(0), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if not user or not user.show_auto:
         return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
-    car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
+    car = _get_family_car(db, user.family_id, car_id)
     if user and car:
         if new_mileage <= 0 or new_mileage < car.current_mileage:
             return RedirectResponse(
-                url="/?tab=auto&mileage_error=lower_than_current", status_code=303
+                url=f"/?tab=auto&car_id={car.id}&mileage_error=lower_than_current", status_code=303
             )
         car.current_mileage = new_mileage
         car.last_mileage_check = realtime.now_msk()
         db.add(models.CarLog(
-            family_id=user.family_id, log_type="mileage",
+            family_id=user.family_id, car_id=car.id, log_type="mileage",
             title=f"Еженедельный пробег: {new_mileage} км",
             mileage_at=new_mileage, created_at=realtime.now_msk(),
         ))
         db.commit()
-    return RedirectResponse(url="/?tab=auto", status_code=303)
+    return RedirectResponse(url=f"/?tab=auto&car_id={car.id}" if car else "/?tab=auto", status_code=303)
 
 @app.post("/car/fuel")
 def add_car_fuel(
@@ -4504,6 +4552,7 @@ def add_car_fuel(
     amount: float = Form(...),
     new_mileage: int = Form(0),
     operation_key: str = Form(""),
+    car_id: int = Form(0),
     db: Session = Depends(database.get_db),
 ):
     user = get_current_user(request, db)
@@ -4512,9 +4561,7 @@ def add_car_fuel(
     if not user:
         return RedirectResponse(url="/", status_code=303)
     _lock_family_budget(db, user.family_id)
-    car = db.query(models.CarProfile).filter(
-        models.CarProfile.family_id == user.family_id
-    ).first()
+    car = _get_family_car(db, user.family_id, car_id)
     if (
         car
         and math.isfinite(amount)
@@ -4525,13 +4572,13 @@ def add_car_fuel(
     ):
         if amount > car.maintenance_fund + 0.005:
             return RedirectResponse(
-                url="/?tab=auto&fuel_error=insufficient_auto_fund",
+                url=f"/?tab=auto&car_id={car.id}&fuel_error=insufficient_auto_fund",
                 status_code=303,
             )
         if not _claim_budget_operation(
             db, user.family_id, user.id, operation_key, "car_fuel"
         ):
-            return RedirectResponse(url="/?tab=auto", status_code=303)
+            return RedirectResponse(url=f"/?tab=auto&car_id={car.id}", status_code=303)
 
         # Apply the reserve deduction and monthly spend in one conditional UPDATE.
         # If another family member has already used the balance, this update
@@ -4546,7 +4593,7 @@ def add_car_fuel(
         if changed != 1:
             db.rollback()
             return RedirectResponse(
-                url="/?tab=auto&fuel_error=insufficient_auto_fund",
+                url=f"/?tab=auto&car_id={car.id}&fuel_error=insufficient_auto_fund",
                 status_code=303,
             )
         db.refresh(car)
@@ -4556,6 +4603,7 @@ def add_car_fuel(
             car.last_mileage_check = realtime.now_msk()
         db.add(models.CarLog(
             family_id=user.family_id,
+            car_id=car.id,
             log_type="fuel",
             title=f"Заправка ({liters} л по {price_per_liter} ₽)",
             liters=liters,
@@ -4565,17 +4613,17 @@ def add_car_fuel(
             created_at=realtime.now_msk(),
         ))
         db.commit()
-    return RedirectResponse(url="/?tab=auto", status_code=303)
+    return RedirectResponse(url=f"/?tab=auto&car_id={car.id}" if car else "/?tab=auto", status_code=303)
 
 @app.post("/car/transfer_remainder")
-def transfer_fuel_remainder(request: Request, db: Session = Depends(database.get_db)):
+def transfer_fuel_remainder(request: Request, car_id: int = Form(0), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if not user or not user.show_auto:
         return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     _lock_family_budget(db, user.family_id)
-    car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
+    car = _get_family_car(db, user.family_id, car_id)
     if user and car:
         rem = car.fuel_budget_month - car.fuel_spent_month
         if rem > 0:
@@ -4593,21 +4641,21 @@ def transfer_fuel_remainder(request: Request, db: Session = Depends(database.get
             }, synchronize_session=False)
             if changed == 1:
                 db.refresh(car)
-                db.add(models.CarLog(family_id=user.family_id, log_type="transfer", title="Перевод остатка бензина в фонд ТО", amount=rem, mileage_at=car.current_mileage, created_at=realtime.now_msk()))
+                db.add(models.CarLog(family_id=user.family_id, car_id=car.id, log_type="transfer", title="Перевод остатка бензина в фонд ТО", amount=rem, mileage_at=car.current_mileage, created_at=realtime.now_msk()))
                 db.commit()
             else:
                 db.rollback()
-    return RedirectResponse(url="/?tab=auto", status_code=303)
+    return RedirectResponse(url=f"/?tab=auto&car_id={car.id}" if car else "/?tab=auto", status_code=303)
 
 @app.post("/car/maintenance")
-async def add_car_maintenance(request: Request, action_type: str = Form(...), title: str = Form(...), amount: float = Form(0.0), new_mileage: int = Form(0), operation_key: str = Form(""), db: Session = Depends(database.get_db)):
+async def add_car_maintenance(request: Request, action_type: str = Form(...), title: str = Form(...), amount: float = Form(0.0), new_mileage: int = Form(0), operation_key: str = Form(""), car_id: int = Form(0), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if not user or not user.show_auto:
         return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not user:
         return RedirectResponse(url="/", status_code=303)
     _lock_family_budget(db, user.family_id)
-    car = db.query(models.CarProfile).filter(models.CarProfile.family_id == user.family_id).first()
+    car = _get_family_car(db, user.family_id, car_id)
     allowed_actions = {"deposit", "parts", "oil_change"}
     if (
         user and car and action_type in allowed_actions
@@ -4620,7 +4668,7 @@ async def add_car_maintenance(request: Request, action_type: str = Form(...), ti
             f"{operation_key}-{action_type}" if operation_key else "",
             "car_maintenance",
         ):
-            return RedirectResponse(url="/?tab=auto", status_code=303)
+            return RedirectResponse(url=f"/?tab=auto&car_id={car.id}", status_code=303)
         if action_type == "deposit":
             active_shared = db.query(models.Transaction).filter(
                 models.Transaction.family_id == user.family_id,
@@ -4667,16 +4715,16 @@ async def add_car_maintenance(request: Request, action_type: str = Form(...), ti
             )
         if changed != 1:
             db.rollback()
-            return RedirectResponse(url="/?tab=auto&fund_error=insufficient_auto_fund", status_code=303)
+            return RedirectResponse(url=f"/?tab=auto&car_id={car.id}&fund_error=insufficient_auto_fund", status_code=303)
         db.refresh(car)
         if new_mileage > car.current_mileage:
             car.current_mileage = new_mileage
             car.last_mileage_check = realtime.now_msk()
         if action_type == "oil_change":
             car.last_oil_mileage = car.current_mileage
-        db.add(models.CarLog(family_id=user.family_id, log_type=action_type, title=log_title, amount=amount, mileage_at=car.current_mileage, created_at=realtime.now_msk()))
+        db.add(models.CarLog(family_id=user.family_id, car_id=car.id, log_type=action_type, title=log_title, amount=amount, mileage_at=car.current_mileage, created_at=realtime.now_msk()))
         db.commit()
-    return RedirectResponse(url="/?tab=auto", status_code=303)
+    return RedirectResponse(url=f"/?tab=auto&car_id={car.id}" if car else "/?tab=auto", status_code=303)
 
 # Полный прогресс нового интерактивного курса хранится отдельно для каждого аккаунта.
 ENGLISH_COURSE_PROGRESS_KEYS = {
