@@ -2424,7 +2424,7 @@ class EnglishB1CompleteCourseTests(unittest.TestCase):
         script = (root / "static" / "english_b1.js").read_text(encoding="utf-8")
         template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
         self.assertIn("window.FamilyEnglishA2?.progress?.().examPassed===true", script)
-        self.assertIn("const total=54", script)
+        self.assertIn("const total=64", script)
         self.assertIn("count()===total", script)
         self.assertIn("english-b1-exam-start", template)
         self.assertIn("54 блоков", template)
