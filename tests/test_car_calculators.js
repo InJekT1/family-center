@@ -103,5 +103,5 @@ test("trip calculator updates its result when an input changes", () => {
     input.value = "1200";
     input.listeners.input();
     assert.equal(elements.get("car-trip-stops").textContent, "2");
-    assert.equal(elements.get("car-trip-cost").textContent.replace(/\\D/g, ""), "6720");
+    assert.equal(elements.get("car-trip-cost").textContent.replace(/\D/g, ""), "6720");
 });
