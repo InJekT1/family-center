@@ -50,11 +50,11 @@ A static extraction of the current level banks on this branch gives the followin
 | Level | Source entries | Unique within level | New unique units after earlier levels |
 |---|---:|---:|---:|
 | A1 | 369 | 369 | 369 |
-| A2 | 168 | 168 | 132 |
-| B1 | 450 | 450 | 426 |
+| A2 | 350 | 350 | 307 |
+| B1 | 450 | 450 | 402 |
 | B2 | 300 | 300 | 283 |
 | C1 | 300 | 300 | 269 |
 | C2 | 300 | 300 | 262 |
-| **Total** | **1,887** | **1,887** | **1,741** |
+| **Total** | **2,069** | **2,069** | **1,892** |
 
-The initial cross-level overlap is 146 occurrences. A1 currently has 369 unique units, so it needs 331 additional unique units to reach the 700-unit target. These figures are a source-bank baseline; the browser registry audit remains the authoritative runtime check.
+The initial cross-level overlap is 177 occurrences. A2 includes both its original vocabulary bank and the appended theme/phrase extensions; both are included in these counts. A1 currently has 369 unique units, so it needs 331 additional unique units to reach the 700-unit target. These figures are a source-bank baseline; the browser registry audit remains the authoritative runtime check.
