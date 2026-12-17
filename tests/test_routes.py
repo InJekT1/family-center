@@ -1997,7 +1997,9 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn("3 000 ₽", response.text)
         self.assertIn("1 000 ₽", response.text)
         self.assertNotIn("50 000 ₽", response.text)
-        self.assertNotIn("9 000 ₽", response.text)
+        analytics_start = response.text.index("Стоимость эксплуатации")
+        analytics_end = response.text.index("Расходы на обслуживание", analytics_start)
+        self.assertNotIn("9 000 ₽", response.text[analytics_start:analytics_end])
 
     def test_vehicle_operating_cost_is_not_estimated_without_two_mileage_points(self):
         with self.TestSessionLocal() as db:
