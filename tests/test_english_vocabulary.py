@@ -20,7 +20,7 @@ def lexical_id(word, translation):
 
 
 def extract_pairs(source):
-    pattern = re.compile(r"""\[\s*(['"])([^'"]{2,60})\1\s*,\s*(['"])([^'"]{2,120})\3\s*,""")
+    pattern = re.compile(r"""\[\s*(['"])([^'"]{1,60})\1\s*,\s*(['"])([^'"]{1,120})\3\s*,""")
     return [(match.group(2), match.group(4)) for match in pattern.finditer(source)]
 
 
