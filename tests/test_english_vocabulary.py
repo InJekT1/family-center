@@ -138,3 +138,14 @@ class EnglishVocabularyExamDeduplicationTests(unittest.TestCase):
             self.assertIn("function uniqueVocab()", source)
             self.assertIn("function vocabularyExamQuestions(count)", source)
             self.assertIn("out.push(...vocabularyExamQuestions(", source)
+
+
+class EnglishVocabularyStatisticsConsistencyTests(unittest.TestCase):
+    def test_a1_and_a2_review_counters_use_unique_shared_srs_totals(self):
+        root = Path(__file__).resolve().parents[1]
+        course = (root / "static" / "english_course.js").read_text(encoding="utf-8")
+        units = (root / "static" / "english_units.js").read_text(encoding="utf-8")
+        a2 = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        self.assertIn("getLearnedCount:()=>window.FamilyEnglishSRS?.stats('a1').learned", course)
+        self.assertIn("stats.learned+' из '+stats.total", units)
+        self.assertIn("total=stats?.total??uniqueA2Words().length", a2)
