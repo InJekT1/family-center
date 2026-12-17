@@ -196,7 +196,7 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
 
     def test_b2_expansion_russian_examples_match_each_new_headword(self):
         source = (ROOT / "static" / "english_b2.js").read_text(encoding="utf-8")
-        items = json.loads(re.search(r"const extraVocab=(\\[.*?\\]);", source, re.S).group(1))
+        items = json.loads(re.search(r"const extraVocab=(\[.*?\]);", source, re.S).group(1))
         additions = items[41:]
         self.assertEqual(len(additions), 118)
         self.assertEqual(len({item[2] for item in additions}), 118)
