@@ -1373,6 +1373,7 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
         window.dispatchEvent(new CustomEvent('family-english-progress'));
         window.dispatchEvent(new Event('storage'));
     }""")
+    page.locator("#english-panel-english-daily-plan").evaluate("(panel) => { panel.open = true; }")
     page.wait_for_function(
         "() => (document.querySelector('#english-daily-tasks')?.children.length || 0) >= 2",
         timeout=10000,
