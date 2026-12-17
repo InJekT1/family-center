@@ -1012,10 +1012,12 @@ def run_mobile(browser, base_url: str) -> None:
         if contract_errors:
             route_errors.append({"errors": contract_errors, "payload": payload})
             route.fulfill(status=500, json={"error": "browser_e2e_contract_failure"})
+            route_errors.append({"fulfilled": "contract-error", "payload": payload})
             return
         task_sync_action_ids.append(payload["action_id"])
         if reject_identity_sync["enabled"]:
             route.fulfill(status=409, json={"error": "identity_mismatch"})
+            route_errors.append({"fulfilled": "identity-mismatch", "payload": payload})
             return
         if reject_task_conflict["enabled"]:
             reject_task_conflict["enabled"] = False
@@ -1023,9 +1025,11 @@ def run_mobile(browser, base_url: str) -> None:
                 "error": "task_state_conflict", "current_is_done": True,
                 "current_updated_at": "2026-12-15T12:05:00"
             })
+            route_errors.append({"fulfilled": "task-conflict", "payload": payload})
             return
         task_sync_order.append(payload["is_done"])
         route.fulfill(status=200, json={"status": "applied", "action_id": payload["action_id"]})
+        route_errors.append({"fulfilled": "applied", "payload": payload})
 
     def accept_budget_sync(route):
         sync_calls["budget_transaction"] += 1
