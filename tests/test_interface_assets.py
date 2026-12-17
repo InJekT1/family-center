@@ -48,7 +48,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("Начать занятие · 8 фраз", template)
         daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
         self.assertIn("a2ExamPassed?'Письменная практика B1':'Письменная практика'", daily)
-        self.assertIn("target:'english-writing'", daily)
+        self.assertIn("target:b1ExamPassed?'english-b2-writing-list':a2ExamPassed?'english-b1-writing-list':'english-writing'", daily)
 
     def test_english_writing_has_sentence_builder_and_error_correction_banks(self):
         root = Path(__file__).resolve().parents[1]
@@ -138,7 +138,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("const wordDue=", daily)
         self.assertIn("grammarDue?'Повторение грамматики':wordDue?'Повторение слов A1'", daily)
         self.assertIn("grammarDue?'english-grammar-a1':wordDue?'english-vocabulary-review'", daily)
-        self.assertIn("english_units.js?v=20", index)
+        self.assertIn("english_units.js?v=21", index)
         self.assertIn("english_daily.js?v=29", index)
 
     def test_english_a2_course_has_gated_grammar_vocabulary_reading_dialogues_and_exam(self):
@@ -155,7 +155,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("function ready()", script)
         self.assertIn("Array.from({length:11},(_,i)=>u[i]?.done).every(Boolean)", script)
         self.assertIn("blockFinished=true;blockPassed=passed", script)
-        self.assertIn("a2:'familyCenterEnglishA2Exam_v1'", script)
+        self.assertIn("EXAM='familyCenterEnglishA2Exam_v1'", script)
         self.assertIn('id="english-a2-grammar-list"', template)
         self.assertIn('id="english-a2-exam-start"', template)
         self.assertIn("Уровень A2", path)
@@ -481,7 +481,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("Экзамен A0", exams)
         self.assertIn("Экзамен A1", exams)
         self.assertIn("18 вопросов", exams)  # 15 core + 3 listening
-        self.assertIn("28 вопросов", exams)  # 25 core + 3 listening
+        self.assertIn("35 вопросов", exams)  # 32 core + 3 listening
         bank = exams.split("const bank={", 1)[1].split("const listeningBank=", 1)[0]
         listening_bank = exams.split("const listeningBank=", 1)[1].split("let level=", 1)[0]
         a0_bank = bank.split("a0:[", 1)[1].split("\n    ]", 1)[0]
@@ -2625,7 +2625,7 @@ class EnglishB1CertificateTests(unittest.TestCase):
     def test_a2_and_b1_certificates_require_their_own_passed_exam(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_certificates.js").read_text(encoding="utf-8")
-        self.assertIn("a2:'familyCenterEnglishA2Exam_v1'", script)
+        self.assertIn("EXAM='familyCenterEnglishA2Exam_v1'", script)
         self.assertIn("familyCenterEnglishB1Exam_v1", script)
         self.assertIn("id:'a2'", script)
         self.assertIn("id:'b1'", script)
