@@ -3222,3 +3222,19 @@ class EnglishCumulativeVocabularyRegistryTests(unittest.TestCase):
         self.assertIn("previous.attempts=(previous.attempts||0)+(item.attempts||0)", units)
         self.assertIn("previous.streak=Math.max", units)
         self.assertIn("sourceLevel:'a1'", units)
+
+
+class EnglishVocabularyLevelRegistrationTests(unittest.TestCase):
+    def test_a2_and_advanced_banks_register_before_daily_reporting(self):
+        root = Path(__file__).resolve().parents[1]
+        a2 = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("registerLevel('a2',allA2Words())", a2)
+        self.assertIn("uniqueCount('a2')", daily)
+        self.assertNotIn("Math.max(0,350-a2WordItems.length)", daily)
+        for level in ("b1", "b2", "c1", "c2"):
+            script = (root / "static" / f"english_{level}.js").read_text(encoding="utf-8")
+            self.assertIn(f"registerLevel('{level}',allVocab())", script)
+        self.assertLess(index.index("english_vocabulary_registry.js"), index.index("english_a2.js"))
+        self.assertLess(index.index("english_a2.js"), index.index("english_daily.js"))
