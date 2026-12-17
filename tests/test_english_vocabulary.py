@@ -40,9 +40,9 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
         combined = base + added
         ids = [lexical_id(word, translation) for word, translation in combined]
         self.assertEqual(len(base), 369)
-        self.assertEqual(len(added), 171)
-        self.assertEqual(len(combined), 540)
-        self.assertEqual(len(set(ids)), 540)
+        self.assertEqual(len(added), 251)
+        self.assertEqual(len(combined), 620)
+        self.assertEqual(len(set(ids)), 620)
         self.assertTrue(all(word.strip() and translation.strip() for word, translation in combined))
 
     def test_cross_level_headword_reuse_is_deduplicated(self):
@@ -69,8 +69,8 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
     def test_a1_counters_and_exam_use_the_live_expanded_dictionary(self):
         tab = (ROOT / "templates" / "tab_english.html").read_text(encoding="utf-8")
         exams = (ROOT / "static" / "english_exams.js").read_text(encoding="utf-8")
-        self.assertIn("540 слов и выражений", tab)
-        self.assertIn("Выучено: 0 / 540", tab)
+        self.assertIn("620 слов и выражений", tab)
+        self.assertIn("Выучено: 0 / 620", tab)
         self.assertIn("function a1VocabularyQuestions()", exams)
         self.assertIn("window.FamilyEnglishVocabulary?.words||[]", exams)
         self.assertIn("a1VocabularyQuestions()", exams)
@@ -88,12 +88,12 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
             end = "function allA2Words" if level == "a2" else "function allVocab"
             levels[level] = [word for word, _ in extract_pairs(source.split(start, 1)[1].split(end, 1)[0])]
         expected = {
-            "a1": (540, 540, 540),
-            "a2": (510, 489, 969),
-            "b1": (642, 618, 1540),
-            "b2": (405, 405, 1928),
-            "c1": (401, 391, 2230),
-            "c2": (396, 396, 2595),
+            "a1": (620, 620, 620),
+            "a2": (510, 489, 1049),
+            "b1": (642, 618, 1620),
+            "b2": (405, 405, 2008),
+            "c1": (401, 391, 2310),
+            "c2": (396, 396, 2675),
         }
         seen = set()
         for level in ("a1", "a2", "b1", "b2", "c1", "c2"):
