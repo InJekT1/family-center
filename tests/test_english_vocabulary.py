@@ -124,3 +124,17 @@ class EnglishUnifiedSRSSourceTests(unittest.TestCase):
         self.assertIn("familyCenterEnglishSRS_v1", client)
         self.assertIn('"familyCenterEnglishSRS_v1"', server)
 
+
+
+class EnglishVocabularyExamDeduplicationTests(unittest.TestCase):
+    def test_a2_and_advanced_exams_draw_vocabulary_from_unique_headwords(self):
+        root = Path(__file__).resolve().parents[1]
+        a2 = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        self.assertIn("function uniqueA2Words()", a2)
+        self.assertIn("function buildA2Exam()", a2)
+        self.assertIn("questions=shuffle(buildA2Exam())", a2)
+        for level in ("b1", "b2", "c1", "c2"):
+            source = (root / "static" / ("english_"+level+".js")).read_text(encoding="utf-8")
+            self.assertIn("function uniqueVocab()", source)
+            self.assertIn("function vocabularyExamQuestions(count)", source)
+            self.assertIn("out.push(...vocabularyExamQuestions(", source)
