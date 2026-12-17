@@ -1,0 +1,56 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const storage = new Map();
+const context = {
+  window: { dispatchEvent() {} },
+  localStorage: {
+    getItem(key) { return storage.has(key) ? storage.get(key) : null; },
+    setItem(key, value) { storage.set(key, String(value)); }
+  },
+  Event: function Event(type) { this.type = type; },
+  Date,
+  console
+};
+vm.createContext(context);
+vm.runInContext(fs.readFileSync('static/english_vocabulary_registry.js', 'utf8'), context);
+vm.runInContext(fs.readFileSync('static/english_srs.js', 'utf8'), context);
+const registry = context.window.FamilyEnglishWordRegistry;
+const srs = context.window.FamilyEnglishSRS;
+const now = Date.now();
+
+const a1 = [{ word: 'get up', translation: 'вставать' }];
+const a2 = [{ id: '2-0', word: 'get up', translation: 'вставать' }];
+registry.registerLevel('a1', a1);
+registry.registerLevel('a2', a2);
+assert.equal(registry.cumulativeCount('a2'), 1, 'same lexical unit must not be counted twice');
+
+const canonical = registry.identity('get up', 'вставать');
+const firstImport = srs.importLegacy('a1', a1, [{
+  id: canonical, canonicalId: canonical, word: 'get up', translation: 'вставать',
+  interval: 2, streak: 2, attempts: 4, dueAt: now + 86400000
+}]);
+assert.equal(firstImport.imported, 1);
+const secondImport = srs.importLegacy('a2', a2, [{
+  id: '2-0', repetitions: 3, attempts: 2, dueAt: now + 2 * 86400000
+}]);
+assert.equal(secondImport.imported, 1);
+assert.equal(srs.get(a2[0]).attempts, 6, 'legacy attempts should merge without losing history');
+assert.equal(srs.get(a2[0]).step, 2, 'migration must keep the strongest learning interval');
+assert.equal(srs.importLegacy('a2', a2, [{ id: '2-0', attempts: 99 }]).skipped, true, 'migration must be idempotent');
+assert.equal(srs.stats('a1').total, 1);
+assert.equal(srs.stats('a2').total, 1);
+assert.equal(srs.due(a1.concat(a2), now).length, 0, 'a shared item should appear once and obey its due date');
+
+const apple = { word: 'apple', translation: 'яблоко' };
+registry.registerLevel('b1', [apple]);
+const rated = srs.rate(apple, true, now);
+assert.equal(rated.step, 1);
+assert.equal(rated.dueAt, now + 86400000);
+assert.equal(srs.due([apple], now).length, 0);
+assert.equal(srs.due([apple], now + 2 * 86400000).length, 1);
+const retry = srs.rate(apple, false, now + 2 * 86400000);
+assert.equal(retry.step, 0);
+assert.equal(retry.dueAt, now + 2 * 86400000 + 10 * 60 * 1000);
+console.log('Shared English SRS tests passed: canonical deduplication, migration, idempotency, intervals, and retry scheduling.');
