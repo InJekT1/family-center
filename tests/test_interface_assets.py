@@ -67,7 +67,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("english-writing-mode-build", template)
         self.assertIn("english-writing-mode-fix", template)
         self.assertIn("exerciseCount:", script)
-        self.assertIn("english_writing.js?v=2", (root / "templates" / "index.html").read_text(encoding="utf-8"))
+        self.assertIn("english_writing.js?v=6", (root / "templates" / "index.html").read_text(encoding="utf-8"))
         path_script = (root / "static" / "english_path.js").read_text(encoding="utf-8")
         self.assertIn("Письменная практика", path_script)
         self.assertIn("a0.modes?.[mode]?.attempts", path_script)
@@ -107,7 +107,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("english-micro-check-4", template)
         self.assertIn("english-micro-complete", template)
         self.assertIn("english-micro-answer", template)
-        self.assertIn("english_writing.js?v=4", (root / "templates" / "index.html").read_text(encoding="utf-8"))
+        self.assertIn("english_writing.js?v=6", (root / "templates" / "index.html").read_text(encoding="utf-8"))
         path_script = (root / "static" / "english_path.js").read_text(encoding="utf-8")
         self.assertIn("english-microtexts", path_script)
 
@@ -241,7 +241,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("english-connectors-feedback", template)
         self.assertIn("english-connectors-level-a1", template)
         self.assertIn("english-connectors", path_script)
-        self.assertIn("english_writing.js?v=5", (root / "templates" / "index.html").read_text(encoding="utf-8"))
+        self.assertIn("english_writing.js?v=6", (root / "templates" / "index.html").read_text(encoding="utf-8"))
 
     def test_english_connector_bank_has_unique_ids_and_expected_connectors(self):
         root = Path(__file__).resolve().parents[1]
@@ -2984,7 +2984,7 @@ class EnglishA1GrammarPrerequisiteConsistencyTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         self.assertIn("english_dialogues.js?v=5", index)
-        self.assertIn("english_listening.js?v=12", index)
+        self.assertIn("english_listening.js?v=13", index)
 
 
 class EnglishAdvancedLevelUnlockCompletionTests(unittest.TestCase):
