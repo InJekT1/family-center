@@ -3292,15 +3292,15 @@ class EnglishA1VocabularyExpansionTests(unittest.TestCase):
     def test_expansion_adds_40_distinct_lexical_units(self):
         import json, re
         source = (root / "static" / "english_a1_expansion.js").read_text(encoding="utf-8")
-        match = re.search(r"FamilyEnglishA1Expansion=(\\[.*\\]);", source, re.S)
+        match = re.search(r"FamilyEnglishA1Expansion=(\[.*\]);", source, re.S)
         self.assertIsNotNone(match)
         items = json.loads(match.group(1))
         self.assertEqual(len(items), 40)
         self.assertEqual(len({item[0].casefold() for item in items}), 40)
         self.assertTrue(all(len(item) == 4 and all(str(value).strip() for value in item) for item in items))
         base = (root / "static" / "english_course.js").read_text(encoding="utf-8")
-        base_section = base.split("const words = [", 1)[1].split("\\n  ];", 1)[0]
-        base_words = {match.group(1).casefold() for match in re.finditer(r'\\["([^"]+)",', base_section)}
+        base_section = base.split("const words = [", 1)[1].split("\n  ];", 1)[0]
+        base_words = {match.group(1).casefold() for match in re.finditer(r'\["([^"]+)",', base_section)}
         self.assertFalse(base_words.intersection(item[0].casefold() for item in items))
         self.assertIn("...(window.FamilyEnglishA1Expansion||[])", base)
         self.assertIn("english_a1_expansion.js", (root / "templates" / "index.html").read_text(encoding="utf-8"))
