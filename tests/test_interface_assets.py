@@ -3301,6 +3301,8 @@ class EnglishA1VocabularyExpansionTests(unittest.TestCase):
         self.assertEqual(len(items), 331)
         self.assertEqual(len({item[0].casefold() for item in items}), 331)
         self.assertTrue(all(len(item) == 4 and all(str(value).strip() for value in item) for item in items))
+        allowed_categories = {"Базовые слова", "Семья", "Дом", "Работа", "Покупки", "Еда", "Числа", "Даты и время", "Каждый день", "Места и транспорт", "Описание и общение"}
+        self.assertTrue({item[3] for item in items}.issubset(allowed_categories))
         base = (root / "static" / "english_course.js").read_text(encoding="utf-8")
         base_section = base.split("const words = [", 1)[1].split("\n  ];", 1)[0]
         base_words = {match.group(1).casefold() for match in re.finditer(r'\["([^"]+)",', base_section)}
