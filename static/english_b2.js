@@ -6,7 +6,7 @@ const grammar=[{"title":"Mixed conditionals","goal":"Связывай прошл
 let state=read(KEY,{progress:{},attempts:{}});state.progress=state.progress||{};state.attempts=state.attempts||{};
 let mode='',active=0,questions=[],qi=0,score=0,finished=false,passed=false,summaryShown=false,current=null,recognition=null,writeActive=-1,writeDraft='',writeChecks=[];
 const total=44,requiredKeys=[...grammar.map((_,i)=>'g'+i),...themes.map((_,i)=>'v'+i),...readings.map((_,i)=>'r'+i),...listening.map((_,i)=>'l'+i),...speaking.map((_,i)=>'s'+i),...writing.map((_,i)=>'w'+i)];
-function unlocked(){return window.FamilyEnglishB1?.progress?.().examPassed===true||read('familyCenterEnglishB1Exam_v1',null)?.passed===true}
+function unlocked(){const previous=window.FamilyEnglishB1?.progress?.();return !!previous&&previous.done===previous.total&&previous.examPassed===true}
 function count(){return requiredKeys.filter(k=>state.progress[k]?.done).length}
 function allVocab(){return themes.flatMap((t,ti)=>t[1].map((w,wi)=>({id:'v'+ti+'-'+wi,word:w[0],ru:w[1],example:w[2],exampleRu:w[3],theme:t[0]})))}
 function vocabQuestions(index){const all=allVocab(),items=themes[index][1];return shuffle(items).slice(0,5).map((w,n)=>{const wrong=shuffle([...new Set(all.filter(x=>x.ru!==w[1]).map(x=>x.ru))]).slice(0,2),opts=shuffle([w[1],...wrong]);return{id:'v'+index+'-'+n,prompt:'Что означает слово “'+w[0]+'”?',options:opts,answer:w[1],explain:w[0]+' — '+w[1]+'. Пример: '+w[2]+' ('+w[3]+')'};})}
