@@ -47,7 +47,7 @@
       :courseComplete&&a1Exam&&a2ExamPassed&&b1ExamPassed&&!b2ExamPassed
       ?{title:b2Done===44?'Итоговый экзамен B2':'Новый материал B2',detail:b2Done===44?'Все 44 блока B2 пройдены. Проверь знания на итоговом экзамене.':'Продолжи программу B2: продвинутая грамматика, академический словарь, чтение, аудирование, речь и письмо.',target:b2MistakeCount?'english-b2-review':'english-b2'}
       :courseComplete&&a1Exam&&a2ExamPassed&&!b1ExamPassed
-      ?{title:b1Done===54?'Итоговый экзамен B1':'Новый материал B1',detail:b1Done===54?'Все 54 блока B1 пройдены. Проверь знания на итоговом экзамене.':'Продолжи программу B1: грамматика, словарь, чтение, аудирование, говорение и письмо.',target:b1MistakeCount?'english-b1-review':'english-b1'}
+      ?{title:b1Done===64?'Итоговый экзамен B1':'Новый материал B1',detail:b1Done===54?'Все 64 блока B1 пройдены. Проверь знания на итоговом экзамене.':'Продолжи программу B1: грамматика, словарь, чтение, аудирование, говорение и письмо.',target:b1MistakeCount?'english-b1-review':'english-b1'}
       :courseComplete&&a1Exam&&(!a2ExamPassed)
       ?{title:a2Done===23?'Итоговый экзамен A2':'Новый материал A2',detail:a2Done===23?'Все 23 учебных блока A2 пройдены. Проверь знания на итоговом экзамене.':'Продолжи следующий урок уровня A2: грамматика, словарь, чтение или диалог.',target:a2Mistakes?'english-a2-review-start':'english-a2'}
       :courseComplete
