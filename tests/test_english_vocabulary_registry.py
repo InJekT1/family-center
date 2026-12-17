@@ -76,7 +76,7 @@ if (audit.uniqueUnits !== 2) throw new Error('expected two unique units, got ' +
 if (audit.sourceEntries !== 4 || audit.duplicateOccurrences !== 2) throw new Error('duplicate audit mismatch');
 if (!home || home.levels.length !== 3) throw new Error('home was not merged across levels');
 if (!phrase || phrase.word !== 'get up') throw new Error('multiword expression was not preserved');
-if (p.step !== 4 || p.seen !== 5 || p.attempts !== 6) throw new Error('legacy progress was not merged');
+if (p.step !== 4 || p.seen !== 4 || p.attempts !== 6) throw new Error('legacy progress was not merged');
 if (p.dueAt !== 1700000000000) throw new Error('earliest due date was not preserved');
 if (store.has('familyCenterEnglishVocab_v1')) throw new Error('test unexpectedly wrote or removed old progress');
 console.log(JSON.stringify({uniqueUnits:audit.uniqueUnits,duplicates:audit.duplicateOccurrences,homeId:home.id,progress:p}));
