@@ -138,7 +138,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("const wordDue=", daily)
         self.assertIn("title:grammarDue?'Повторение грамматики':wordDue?'Повторение слов'", daily)
         self.assertIn("target:grammarDue?'english-grammar-a1':wordDue?'english-units-review-start'", daily)
-        self.assertIn("english_units.js?v=18", index)
+        self.assertIn("english_units.js?v=19", index)
         self.assertIn("english_daily.js?v=29", index)
 
     def test_english_a2_course_has_gated_grammar_vocabulary_reading_dialogues_and_exam(self):
