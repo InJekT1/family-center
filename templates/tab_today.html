@@ -30,10 +30,15 @@
         #today .today-event:last-child { border-bottom:0; padding-bottom:0; }
         #today .today-event-icon { width:32px; height:32px; flex:0 0 32px; display:grid; place-items:center; background:var(--surface-2, var(--bg)); border-radius:10px; font-size:15px; }
         #today .today-muted { color:var(--muted); font-size:12px; }
-        #today .today-task { display:flex; align-items:center; gap:8px; padding:5px 0; border-bottom:1px solid var(--border); font-size:13px; min-width:0; }
+        #today .today-task { display:flex; align-items:center; gap:9px; padding:4px 0; border-bottom:1px solid var(--border); font-size:13px; min-width:0; }
         #today .today-task:last-child { border-bottom:0; }
         #today .today-task > div { min-width:0; overflow-wrap:anywhere; }
-        #today .today-check { width:25px; height:25px; min-width:25px; flex:0 0 25px; padding:0; border-radius:50%; border:1.7px solid var(--primary); background:transparent; color:var(--primary); font-size:14px; font-weight:850; line-height:1; display:grid; place-items:center; box-shadow:none; }
+        #today .today-check { width:23px; height:23px; min-width:23px; flex:0 0 23px; padding:0; border-radius:8px; border:1.5px solid var(--primary); background:var(--surface-2,var(--bg)); color:var(--primary); font-size:13px; font-weight:850; line-height:1; display:grid; place-items:center; box-shadow:none; transition:background .15s ease, transform .15s ease; }
+        #today .today-check:active { transform:scale(.94); }
+        #today .today-task.is-complete { opacity:.72; }
+        #today .today-completed-fold { margin-top:7px; border-top:1px solid var(--border); padding-top:6px; }
+        #today .today-completed-fold > summary { cursor:pointer; color:var(--muted); font-size:11px; font-weight:650; list-style:none; }
+        #today .today-completed-fold > summary::-webkit-details-marker { display:none; }
         #today .today-check:focus-visible { outline:3px solid var(--primary); outline-offset:2px; }
         #today .today-progress { margin:0 0 8px; padding:10px 11px; border-radius:12px; background:var(--surface-2, var(--bg)); }
         #today .today-progress-track { height:7px; overflow:hidden; border-radius:99px; background:var(--border); }
@@ -152,18 +157,37 @@
             {% if not active_today_tasks %}
             <div class="today-done">Все задачи на сегодня выполнены.</div>
             {% endif %}
-            {% for t in today_tasks %}
-            <div class="today-task{% if t.is_done %} is-complete{% endif %}">
+            {% for t in active_today_tasks %}
+            <div class="today-task">
                 <form action="/taskitem/toggle/{{ t.id }}" method="post" style="margin:0;">
                     <input type="hidden" name="return_tab" value="today">
-                    <button type="submit" class="secondary today-check" aria-label="{% if t.is_done %}Вернуть в работу{% else %}Отметить выполненной{% endif %}: {{ t.title }}" title="{% if t.is_done %}Вернуть в работу{% else %}Отметить выполненной{% endif %}">{% if t.is_done %}✓{% endif %}</button>
+                    <button type="submit" class="secondary today-check" aria-label="Отметить выполненной: {{ t.title }}" title="Выполнить">✓</button>
                 </form>
                 <div style="flex:1;min-width:0;">
-                    {% if t.time_slot %}<div style="font-size:11px;color:var(--primary);font-weight:750;">{{ t.time_slot }}</div>{% endif %}
-                    <div style="font-weight:600;{% if t.is_done %}text-decoration:line-through;color:var(--muted);{% endif %}">{{ t.title }}</div>
+                    {% if t.time_slot %}<div style="font-size:10px;color:var(--primary);font-weight:750;">{{ t.time_slot }}</div>{% endif %}
+                    <div style="font-weight:600;">{{ t.title }}</div>
                 </div>
             </div>
             {% endfor %}
+            {% if completed_today_tasks %}
+            <details class="today-completed-fold">
+                <summary>Выполнено сегодня · {{ completed_today_tasks | length }}</summary>
+                <div style="padding-top:4px;">
+                    {% for t in completed_today_tasks %}
+                    <div class="today-task is-complete">
+                        <form action="/taskitem/toggle/{{ t.id }}" method="post" style="margin:0;">
+                            <input type="hidden" name="return_tab" value="today">
+                            <button type="submit" class="secondary today-check" aria-label="Вернуть в работу: {{ t.title }}" title="Вернуть в работу">✓</button>
+                        </form>
+                        <div style="flex:1;min-width:0;">
+                            {% if t.time_slot %}<div style="font-size:10px;color:var(--muted);font-weight:650;">{{ t.time_slot }}</div>{% endif %}
+                            <div style="font-weight:550;text-decoration:line-through;color:var(--muted);">{{ t.title }}</div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </details>
+            {% endif %}
 
         {% endif %}
         {% if user.show_tasks or has_assigned_tasks %}
