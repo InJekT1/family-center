@@ -69,9 +69,9 @@ window.FamilyEnglishA2 = { vocabulary: () => [
 window.FamilyEnglishB1 = { vocabulary: () => [
   {id:'v0-0',word:'home',ru:'дом',example:'They returned home.'}
 ]};
-window.FamilyEnglishB2 = { vocabulary: () => [] };
-window.FamilyEnglishC1 = { vocabulary: () => [] };
-window.FamilyEnglishC2 = { vocabulary: () => [] };
+window.FamilyEnglishB2 = { vocabulary: () => [{id:'v0-0',word:'home',ru:'дом'}] };
+window.FamilyEnglishC1 = { vocabulary: () => [{id:'v0-0',word:'home',ru:'дом'}] };
+window.FamilyEnglishC2 = { vocabulary: () => [{id:'v0-0',word:'home',ru:'дом'}] };
 store.set('familyCenterEnglishWordReview_v1', JSON.stringify([
   {id:'Базовые слова::home',word:'home',category:'Базовые слова',step:3,seen:5,dueAt:1900000000000}
 ]));
@@ -87,10 +87,11 @@ const home = all.find(x => x.word === 'home');
 const phrase = all.find(x => x.word === 'get up');
 const p = api.getProgress()[home.id];
 if (audit.uniqueUnits !== 2) throw new Error('expected two unique units, got ' + audit.uniqueUnits);
-if (audit.sourceEntries !== 4 || audit.duplicateOccurrences !== 2) throw new Error('duplicate audit mismatch');
-if (!home || home.levels.length !== 3) throw new Error('home was not merged across levels');
+if (audit.sourceEntries !== 7 || audit.duplicateOccurrences !== 5) throw new Error('duplicate audit mismatch');
+if (!home || home.levels.length !== 6) throw new Error('home was not merged across levels');
+if (api.resolveLegacyId('A2','0-0') !== home.id) throw new Error('legacy alias did not resolve to the canonical ID');
 if (!phrase || phrase.word !== 'get up') throw new Error('multiword expression was not preserved');
-if (p.step !== 4 || p.seen !== 4 || p.attempts !== 6) throw new Error('legacy progress was not merged');
+if (p.step !== 4 || p.seen !== 5 || p.attempts !== 6) throw new Error('legacy progress was not merged');
 if (p.dueAt !== 1700000000000) throw new Error('earliest due date was not preserved');
 if (!store.has('familyCenterEnglishVocab_v1')) throw new Error('legacy progress was deleted');
 console.log(JSON.stringify({uniqueUnits:audit.uniqueUnits,duplicates:audit.duplicateOccurrences,homeId:home.id,progress:p}));
@@ -105,4 +106,4 @@ console.log(JSON.stringify({uniqueUnits:audit.uniqueUnits,duplicates:audit.dupli
         self.assertEqual(result.returncode, 0, result.stderr)
         payload = json.loads(result.stdout.strip().splitlines()[-1])
         self.assertEqual(payload["uniqueUnits"], 2)
-        self.assertEqual(payload["duplicates"], 2)
+        self.assertEqual(payload["duplicates"], 5)
