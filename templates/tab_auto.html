@@ -30,6 +30,10 @@
     <div class="card" role="alert" style="border: 1px solid var(--danger); color: var(--danger);">
         Новый пробег не может быть меньше текущего значения одометра.
     </div>
+    {% elif mileage_error == 'invalid_value' %}
+    <div class="card" role="alert" style="border: 1px solid var(--danger); color: var(--danger);">
+        Проверьте показания одометра: значение слишком большое.
+    </div>
     {% endif %}
     {% if service_error == 'invalid_plan' %}
     <div class="card" role="alert" style="border:1px solid var(--danger);color:var(--danger);">Проверьте название обслуживания и дату или пробег следующего ТО.</div>
@@ -44,18 +48,24 @@
     {% set km_since_oil = car.current_mileage - car.last_oil_mileage %}
     {% set km_until_oil = car.oil_interval - km_since_oil %}
 
-    {% if mileage_due %}
-    <div class="card" style="background: #fef3c7; border: 1.5px solid #f59e0b;">
-        <div style="font-weight: 700; color: #b45309; font-size: 14px; margin-bottom: 6px;">
-            ⚠️ Пора внести показания пробега! (прошла неделя)
+    <div class="card" style="{% if mileage_due %}background:#fef3c7;border:1.5px solid #f59e0b;{% endif %}">
+        <div class="row" style="margin-bottom:6px;">
+            <div style="font-weight:700;font-size:14px;">📍 Еженедельный пробег</div>
+            {% if mileage_due %}<span style="font-size:11px;font-weight:700;color:#b45309;">Пора обновить</span>{% else %}<span style="font-size:11px;color:var(--muted);">Актуален</span>{% endif %}
         </div>
-        <form action="/car/mileage" method="post" class="row" style="margin-bottom: 0;">
-            <input type="hidden" name="car_id" value="{{ car.id }}">
-            <input type="number" name="new_mileage" value="{{ car.current_mileage }}" placeholder="Текущий пробег (км)" style="margin: 0; height: 42px;" required>
-            <button type="submit" class="small" style="height: 42px; background: #d97706;">Обновить</button>
-        </form>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Текущие показания: <b>{{ car.current_mileage | money }} км</b>
+            {% if mileage_checked_at %} · Обновлено: {{ mileage_checked_at.strftime('%d.%m.%Y') }}{% else %} · Дата внесения не указана{% endif %}
+        </div>
+        {% if mileage_due %}<div style="font-size:12px;color:#92400e;margin-bottom:8px;">Прошла неделя — внесите показания одометра, чтобы точнее рассчитывать сроки ТО.</div>{% endif %}
+        <details {% if mileage_due %}open{% endif %}>
+            <summary style="cursor:pointer;color:var(--primary);font-size:13px;font-weight:600;">＋ Внести пробег</summary>
+            <form action="/car/mileage" method="post" class="row" style="margin:8px 0 0;gap:8px;">
+                <input type="hidden" name="car_id" value="{{ car.id }}">
+                <input type="number" name="new_mileage" min="{{ car.current_mileage }}" max="10000000" value="{{ car.current_mileage }}" placeholder="Пробег, км" aria-label="Текущий пробег автомобиля" style="margin:0;height:42px;flex:1;" required>
+                <button type="submit" class="small" style="height:42px;">Сохранить</button>
+            </form>
+        </details>
     </div>
-    {% endif %}
 
     <!-- Единый Общий фонд Авто (бензин, амортизация, ТО и ремонт) -->
     <div class="hero-card" style="background: linear-gradient(135deg, #0f172a 0%, #334155 100%);">
@@ -79,6 +89,15 @@
             </div>
         </div>
     </div>
+
+    <!-- Напоминание о покупке расходников заранее -->
+    {% if car.next_service_title and car.next_service_mileage is not none and 0 < (car.next_service_mileage - car.current_mileage) <= 1000 %}
+    <div class="card" role="status" style="background:#fff7ed;border:1.5px solid #f59e0b;">
+        <div style="font-weight:750;color:#9a3412;font-size:14px;">🛒 Пора подготовить всё для ТО</div>
+        <div style="font-size:12px;color:#9a3412;margin-top:4px;">До «{{ car.next_service_title }}» осталось {{ car.next_service_mileage - car.current_mileage }} км. Закажите расходники и запчасти заранее, чтобы к сроку всё было готово.</div>
+        {% if car.next_service_items %}<div style="font-size:12px;margin-top:8px;"><b>Что купить:</b> {{ car.next_service_items }}</div>{% endif %}
+    </div>
+    {% endif %}
 
     <!-- Плановое обслуживание выбранного автомобиля -->
     <div class="card">
@@ -111,6 +130,7 @@
                     <div><small>На пробеге, км</small><input type="number" min="0" max="10000000" name="next_service_mileage" value="{{ car.next_service_mileage if car.next_service_mileage is not none else '' }}" placeholder="Необязательно"></div>
                     <div><small>Или до даты</small><input type="date" name="next_service_date" value="{{ car.next_service_date or '' }}"></div>
                 </div>
+                <div style="margin-top:8px;"><small>Что нужно купить для ТО</small><textarea name="next_service_items" rows="2" maxlength="500" placeholder="Например: масло 5 л, масляный фильтр, воздушный фильтр, салонный фильтр">{{ car.next_service_items or '' }}</textarea></div>
                 <div style="font-size:11px;color:var(--muted);margin:4px 0 8px;">Можно указать пробег, дату или оба условия. Чтобы удалить план, очистите все поля и сохраните.</div>
                 <button type="submit" class="secondary">Сохранить план</button>
             </form>
