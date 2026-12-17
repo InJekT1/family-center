@@ -1770,6 +1770,51 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn("2027-03-15", page.text)
         self.assertIn("Масло 5 л, масляный фильтр", page.text)
 
+    def test_service_completion_preserves_selected_date_and_rejects_future_date(self):
+        with self.TestSessionLocal() as db:
+            car = models.CarProfile(
+                family_id=self.family_a_id, car_name="Dated service car",
+                current_mileage=30000, maintenance_fund=0,
+            )
+            db.add(car)
+            db.commit()
+            car_id = car.id
+
+        today = realtime.now_msk().date()
+        service_day = today - timedelta(days=4)
+        base_payload = {
+            "car_id": str(car_id),
+            "service_title": "Замена тормозной жидкости",
+            "service_mileage": "30000",
+            "service_cost": "0",
+        }
+        saved = self.client.post(
+            "/car/service-complete",
+            data={**base_payload, "service_date": service_day.isoformat()},
+            follow_redirects=False,
+        )
+        self.assertEqual(saved.status_code, 303)
+        with self.TestSessionLocal() as db:
+            record = db.query(models.CarLog).filter_by(
+                car_id=car_id, log_type="service_complete"
+            ).one()
+            self.assertEqual(record.created_at.date(), service_day)
+
+        future = self.client.post(
+            "/car/service-complete",
+            data={**base_payload, "service_date": (today + timedelta(days=1)).isoformat()},
+            follow_redirects=False,
+        )
+        self.assertEqual(future.status_code, 303)
+        self.assertIn("invalid_completion", future.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            self.assertEqual(
+                db.query(models.CarLog).filter_by(
+                    car_id=car_id, log_type="service_complete"
+                ).count(),
+                1,
+            )
+
     def test_service_completion_records_history_debits_only_selected_car_fund_and_sets_next_interval(self):
         with self.TestSessionLocal() as db:
             car = models.CarProfile(
