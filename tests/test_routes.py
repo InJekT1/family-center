@@ -10618,13 +10618,10 @@ class RouteAuthorizationTests(unittest.TestCase):
 
 
 
-    def test_period_close_carries_each_vehicle_maintenance_fund_forward_and_reopen_restores_monthly_counters(self):
+    def test_period_close_transfers_all_vehicle_funds_once_and_reopen_restores_each_car(self):
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
             family.current_period = "10.12.2026 – 09.01.2027"
-            for user_id in (self.user_a_id, self.user_b_id):
-                user = db.query(models.User).filter_by(id=user_id).one()
-                user.salary_day = None
             first_car = models.CarProfile(
                 family_id=self.family_a_id, car_name="Family car A",
                 current_mileage=42000, maintenance_fund=850,
@@ -10635,17 +10632,21 @@ class RouteAuthorizationTests(unittest.TestCase):
                 current_mileage=78000, maintenance_fund=1250,
                 fuel_spent_month=470,
             )
-            db.add_all([first_car, second_car])
+            bank = models.PiggyBank(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                name="Family reserve", current_amount=300, is_shared=True,
+            )
+            db.add_all([first_car, second_car, bank])
             db.commit()
-            first_id, second_id = first_car.id, second_car.id
+            first_id, second_id, bank_id = first_car.id, second_car.id, bank.id
 
         closed = self.client.post(
             "/budget/close_month_distribute",
             data={
                 "target_food": "keep_next",
                 "target_household": "keep_next",
-                "target_auto": "keep_next",
-                "operation_key": "multi-car-maintenance-carry-forward",
+                "target_auto": f"bank_{bank_id}",
+                "operation_key": "multi-car-maintenance-transfer-once",
             },
             follow_redirects=False,
         )
@@ -10656,11 +10657,19 @@ class RouteAuthorizationTests(unittest.TestCase):
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
             first_car = db.query(models.CarProfile).filter_by(id=first_id).one()
             second_car = db.query(models.CarProfile).filter_by(id=second_id).one()
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
+            movements = db.query(models.PiggyBankOperation).filter_by(
+                family_id=self.family_a_id, bank_id=bank_id
+            ).all()
             self.assertEqual(family.current_period, "10.01.2027 – 09.02.2027")
-            self.assertEqual(first_car.maintenance_fund, 850)
-            self.assertEqual(second_car.maintenance_fund, 1250)
+            self.assertEqual(first_car.maintenance_fund, 0)
+            self.assertEqual(second_car.maintenance_fund, 0)
             self.assertEqual(first_car.fuel_spent_month, 0)
             self.assertEqual(second_car.fuel_spent_month, 0)
+            self.assertEqual(bank.current_amount, 2400)
+            self.assertEqual(len(movements), 1)
+            self.assertEqual(movements[0].amount, 2100)
+            self.assertEqual(movements[0].balance_after, 2400)
 
         reopened = self.client.post("/budget/reopen_period", follow_redirects=False)
         self.assertEqual(reopened.status_code, 303)
@@ -10670,11 +10679,14 @@ class RouteAuthorizationTests(unittest.TestCase):
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
             first_car = db.query(models.CarProfile).filter_by(id=first_id).one()
             second_car = db.query(models.CarProfile).filter_by(id=second_id).one()
+            bank = db.query(models.PiggyBank).filter_by(id=bank_id).one()
             self.assertEqual(family.current_period, "10.12.2026 – 09.01.2027")
             self.assertEqual(first_car.maintenance_fund, 850)
             self.assertEqual(second_car.maintenance_fund, 1250)
             self.assertEqual(first_car.fuel_spent_month, 320)
             self.assertEqual(second_car.fuel_spent_month, 470)
+            self.assertEqual(bank.current_amount, 300)
+
 
 class FrontendContractTests(unittest.TestCase):
     def test_chat_template_handlers_are_defined(self):
