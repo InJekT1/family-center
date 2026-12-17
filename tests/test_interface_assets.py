@@ -2835,3 +2835,29 @@ class EnglishCertificateEligibilityTests(unittest.TestCase):
         for level in ("a0", "a1", "a2", "b1", "b2", "c1", "c2"):
             self.assertIn("id:'" + level + "'", script)
         self.assertIn("не является документом об образовании", script)
+
+
+class EnglishFoundationExamHistoryTests(unittest.TestCase):
+    def test_a0_a1_history_keeps_best_passed_attempt_after_many_failed_retakes(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_exams.js").read_text(encoding="utf-8")
+        self.assertIn("bestPassed=history.filter(x=>x&&x.passed&&Number(x.percent)>=80)", script)
+        self.assertIn("latest=history.slice(-49)", script)
+        self.assertIn("[bestPassed,...latest]", script)
+        self.assertIn("history.slice(-50)", script)
+        self.assertNotIn("state[level]=state[level].slice(-20)", script)
+
+    def test_foundation_exam_history_remains_compatible_with_unlocks_and_certificates(self):
+        root = Path(__file__).resolve().parents[1]
+        exams = (root / "static" / "english_exams.js").read_text(encoding="utf-8")
+        a2 = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        certificates = (root / "static" / "english_certificates.js").read_text(encoding="utf-8")
+        self.assertIn("(state.a0||[]).some(x=>x.passed)", exams)
+        self.assertIn("(ex.a1||[]).some(x=>x.passed)", a2)
+        self.assertIn("const list=read(EXAMS,{})[level]||[]", certificates)
+        self.assertIn("x&&x.passed&&Number(x.percent)>=80", certificates)
+
+    def test_foundation_exam_asset_cache_is_bumped(self):
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("english_exams.js?v=7", index)
