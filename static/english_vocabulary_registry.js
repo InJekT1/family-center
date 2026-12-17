@@ -34,6 +34,8 @@
     if(end<0)return 0;
     return new Set(order.slice(0,end+1).flatMap(key=>levels.get(key)||[])).size;
   }
+  function wordsForLevel(level){return [...new Set(levels.get(level)||[])].map(id=>entries.get(id)).filter(Boolean);}
+  function allUniqueWords(){return [...entries.values()];}
   function snapshot(){return {version:VERSION,targets:{...TARGETS},levels:Object.fromEntries([...levels].map(([k,v])=>[k,{entries:v.length,unique:new Set(v).size}])),uniqueTotal:entries.size};}
-  window.FamilyEnglishWordRegistry={version:VERSION,targets:{...TARGETS},normalize,identity,registerLevel,uniqueCount,cumulativeCount,get:id=>entries.get(id)||null,snapshot};
+  window.FamilyEnglishWordRegistry={version:VERSION,targets:{...TARGETS},normalize,identity,registerLevel,uniqueCount,cumulativeCount,wordsForLevel,allUniqueWords,get:id=>entries.get(id)||null,snapshot};
 })();
