@@ -4664,7 +4664,7 @@ def add_car_profile(
 
 # --- МОДУЛЬ 3: АВТО И ЕЖЕНЕДЕЛЬНЫЙ ПРОБЕГ ---
 @app.post("/car/settings")
-def update_car_settings(request: Request, car_name: str = Form(...), current_mileage: int = Form(...), last_oil_mileage: int = Form(...), oil_interval: int = Form(7500), work_days: int = Form(15), work_dist_roundtrip: float = Form(75.0), weekend_days: int = Form(15), weekend_dist_per_day: float = Form(20.0), avg_consumption: float = Form(10.5), planned_fuel_price: float = Form(75.0), buffer_percent: float = Form(10.0), car_id: int = Form(0), db: Session = Depends(database.get_db)):
+def update_car_settings(request: Request, car_name: str = Form(...), current_mileage: int = Form(...), last_oil_mileage: int = Form(...), oil_interval: int = Form(7500), work_days: int = Form(15), work_dist_roundtrip: float = Form(75.0), weekend_days: int = Form(15), weekend_dist_per_day: float = Form(20.0), avg_consumption: float = Form(10.5), planned_fuel_price: float = Form(75.0), buffer_percent: float = Form(10.0), car_id: int = Form(0), car_type: str = Form("sedan"), car_color: str = Form("#64748b"), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
     if not user or not user.show_auto:
         return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
@@ -4676,9 +4676,13 @@ def update_car_settings(request: Request, car_name: str = Form(...), current_mil
             url=f"/?tab=auto&car_id={car.id}&mileage_error=lower_than_current", status_code=303
         )
     numeric_values = (work_dist_roundtrip, weekend_dist_per_day, avg_consumption, planned_fuel_price, buffer_percent)
+    allowed_car_types = {"sedan", "hatchback", "suv", "wagon", "minivan", "pickup"}
+    allowed_car_colors = {"#64748b", "#2563eb", "#16a34a", "#dc2626", "#9333ea", "#d97706", "#0f172a", "#e5e7eb"}
     valid_settings = (
         all(math.isfinite(value) for value in numeric_values)
         and bool(car_name.strip())
+        and car_type in allowed_car_types
+        and car_color in allowed_car_colors
         and current_mileage >= 0
         and 0 <= last_oil_mileage <= current_mileage
         and 1000 <= oil_interval <= 30000
@@ -4692,6 +4696,8 @@ def update_car_settings(request: Request, car_name: str = Form(...), current_mil
     )
     if user and car and valid_settings:
         car.car_name = car_name.strip()
+        car.car_type = car_type
+        car.car_color = car_color
         car.current_mileage = current_mileage
         car.last_oil_mileage = last_oil_mileage
         car.oil_interval = oil_interval
