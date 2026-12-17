@@ -1733,6 +1733,59 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(car.current_mileage, 10000)
             self.assertEqual(db.query(models.CarLog).count(), 0)
 
+    def test_car_service_plan_is_saved_and_scoped_to_selected_family_vehicle(self):
+        with self.TestSessionLocal() as db:
+            first = models.CarProfile(family_id=self.family_a_id, car_name="First", current_mileage=12000)
+            second = models.CarProfile(family_id=self.family_a_id, car_name="Second", current_mileage=34000)
+            db.add_all([first, second])
+            db.commit()
+            first_id, second_id = first.id, second.id
+
+        response = self.client.post(
+            "/car/service-plan",
+            data={
+                "car_id": str(second_id),
+                "next_service_title": "  Замена   фильтров  ",
+                "next_service_mileage": "36000",
+                "next_service_date": "2027-03-15",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertIn(f"car_id={second_id}", response.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            first = db.query(models.CarProfile).filter_by(id=first_id).one()
+            second = db.query(models.CarProfile).filter_by(id=second_id).one()
+            self.assertEqual(first.next_service_title, "")
+            self.assertIsNone(first.next_service_mileage)
+            self.assertEqual(second.next_service_title, "Замена фильтров")
+            self.assertEqual(second.next_service_mileage, 36000)
+            self.assertEqual(second.next_service_date, "2027-03-15")
+
+    def test_car_service_plan_rejects_invalid_date_and_foreign_vehicle(self):
+        with self.TestSessionLocal() as db:
+            car = models.CarProfile(family_id=self.family_a_id, car_name="Owned car")
+            foreign = models.CarProfile(family_id=self.family_b_id, car_name="Foreign car")
+            db.add_all([car, foreign])
+            db.commit()
+            car_id, foreign_id = car.id, foreign.id
+
+        invalid = self.client.post(
+            "/car/service-plan",
+            data={"car_id": str(car_id), "next_service_title": "ТО", "next_service_date": "not-a-date"},
+            follow_redirects=False,
+        )
+        self.assertIn("service_error=invalid_plan", invalid.headers.get("location", ""))
+        foreign_response = self.client.post(
+            "/car/service-plan",
+            data={"car_id": str(foreign_id), "next_service_title": "ТО", "next_service_mileage": "50000"},
+            follow_redirects=False,
+        )
+        self.assertIn("service_error=invalid_vehicle", foreign_response.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            car = db.query(models.CarProfile).filter_by(id=car_id).one()
+            self.assertEqual(car.next_service_title, "")
+
     def test_family_can_add_a_second_car_without_overwriting_the_first(self):
         with self.TestSessionLocal() as db:
             first = models.CarProfile(
