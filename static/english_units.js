@@ -764,7 +764,17 @@
     "careful":["Be careful with the hot tea.","Осторожно с горячим чаем."],
     "dangerous":["This road is dangerous at night.","Эта дорога опасна ночью."],
     "quiet":["The room is quiet now.","Сейчас в комнате тихо."],
-    "noisy":["The street is noisy in the morning.","Утром на улице шумно."]
+    "noisy":["The street is noisy in the morning.","Утром на улице шумно."],
+    "broom":["I keep the broom behind the kitchen door.","Я храню метлу за кухонной дверью."],
+    "dustpan":["Use the dustpan to collect the dust.","Используй совок, чтобы собрать пыль."],
+    "hammer":["He used a hammer to fix the chair.","Он использовал молоток, чтобы починить стул."],
+    "kettle":["The kettle is boiling in the kitchen.","Чайник кипит на кухне."],
+    "ladle":["She served the soup with a ladle.","Она разлила суп половником."],
+    "mop":["Please wash the floor with a mop.","Пожалуйста, вымой пол шваброй."],
+    "sponge":["I cleaned the table with a wet sponge.","Я вытер стол влажной губкой."],
+    "whisk":["Beat the eggs with a whisk.","Взбей яйца венчиком."],
+    "bucket":["The bucket is full of clean water.","Ведро наполнено чистой водой."]
+
   };
   const CHUNK_SIZE=8;
   const words=()=>API?API.words:[];
