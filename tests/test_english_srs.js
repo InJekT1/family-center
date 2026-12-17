@@ -36,9 +36,12 @@ const secondImport = srs.importLegacy('a2', a2, [{
   id: '2-0', repetitions: 3, attempts: 2, dueAt: now + 2 * 86400000
 }]);
 assert.equal(secondImport.imported, 1);
-assert.equal(srs.get(a2[0]).attempts, 6, 'legacy attempts should merge without losing history');
-assert.equal(srs.get(a2[0]).step, 2, 'migration must keep the strongest learning interval');
-assert.equal(srs.importLegacy('a2', a2, [{ id: '2-0', attempts: 99 }]).skipped, true, 'migration must be idempotent');
+assert.equal(srs.get(a2[0]).attempts, 4, 'repeated migration must not double-count the same legacy history');
+assert.equal(srs.get(a2[0]).step, 2, 'A1 and A2 progress must merge using the strongest interval');
+srs.importLegacy('a2', a2, [{ id: '2-0', repetitions: 2, interval: 3, attempts: 4, dueAt: now + 3 * 86400000 }]);
+assert.equal(srs.get(a2[0]).attempts, 4, 're-import must be idempotent');
+assert.equal(srs.get(a2[0]).step, 2, 'A2 interval in days must be converted to the shared step correctly');
+assert.equal(srs.get(a2[0]).dueAt, now + 3 * 86400000, 'migration must preserve the latest scheduled review');
 assert.equal(srs.stats('a1').total, 1);
 assert.equal(srs.stats('a2').total, 1);
 assert.equal(srs.due(a1.concat(a2), now).length, 0, 'a shared item should appear once and obey its due date');
