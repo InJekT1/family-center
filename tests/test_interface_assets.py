@@ -3307,7 +3307,7 @@ class EnglishA1VocabularyExpansionTests(unittest.TestCase):
         self.assertFalse(base_words.intersection(item[0].casefold() for item in items))
         added_words = {item[0].casefold() for item in items}
         self.assertEqual(len(base_words), 369)
-        self.assertEqual(len(base_words | added_words), 540)
+        self.assertEqual(len(base_words | added_words), 700)
         higher_level_files = ("english_a2.js", "english_b1.js", "english_b2.js", "english_c1.js", "english_c2.js")
         higher_words = set()
         for filename in higher_level_files:
