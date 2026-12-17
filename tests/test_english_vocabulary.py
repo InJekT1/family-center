@@ -208,6 +208,11 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
             self.assertNotIn("использовал термин", example_ru.lower())
             self.assertNotIn(f"«{word}»", example_ru)
 
+    def test_b2_core_examples_do_not_reuse_the_generic_report_template(self):
+        source = (ROOT / "static" / "english_b2.js").read_text(encoding="utf-8")
+        self.assertNotIn("The report explains how", source)
+        self.assertNotIn("can affect the final decision", source)
+        self.assertNotIn("понятие «", source)
     def test_b2_new_words_do_not_duplicate_any_existing_level(self):
         source = (ROOT / "static" / "english_b2.js").read_text(encoding="utf-8")
         items = json.loads(re.search(r"const extraVocab=(\[.*?\]);", source, re.S).group(1))
