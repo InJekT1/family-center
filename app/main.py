@@ -1919,6 +1919,18 @@ def home(
         models.CarSupplyItem.is_archived.is_(True),
     ).order_by(models.CarSupplyItem.bought_at.desc(), models.CarSupplyItem.id.desc()).limit(30).all()
 
+    # Seasonal reminders are isolated by family and selected vehicle.
+    car_seasonal_tasks = db.query(models.CarSeasonalTask).filter(
+        models.CarSeasonalTask.family_id == family.id,
+        models.CarSeasonalTask.car_id == car.id,
+        models.CarSeasonalTask.is_active.is_(True),
+    ).order_by(models.CarSeasonalTask.due_date.asc(), models.CarSeasonalTask.id.asc()).all()
+    car_seasonal_archive = db.query(models.CarSeasonalTask).filter(
+        models.CarSeasonalTask.family_id == family.id,
+        models.CarSeasonalTask.car_id == car.id,
+        models.CarSeasonalTask.is_active.is_(False),
+    ).order_by(models.CarSeasonalTask.last_completed_at.desc(), models.CarSeasonalTask.id.desc()).limit(20).all()
+
     # Unified maintenance history: completed services, parts/repairs and oil changes.
     # Keep it separate from fuel and reserve movements; those remain in the general car log.
     car_service_logs = db.query(models.CarLog).filter(
@@ -2103,6 +2115,9 @@ def home(
             "car": car if user.show_auto else None, "cars": cars if user.show_auto else [], "mileage_due": mileage_due if user.show_auto else False, "car_logs": car_logs if user.show_auto else [], "car_service_logs": car_service_logs if user.show_auto else [],
             "car_supply_items": car_supply_items if user.show_auto else [],
             "car_supply_archive": car_supply_archive if user.show_auto else [],
+            "car_seasonal_tasks": car_seasonal_tasks if user.show_auto else [],
+            "car_seasonal_archive": car_seasonal_archive if user.show_auto else [],
+            "seasonal_soon_date": (realtime.now_msk().date() + timedelta(days=30)).isoformat(),
             "car_service_cost_total": car_service_cost_total if user.show_auto else 0,
             "car_service_cost_year": car_service_cost_year if user.show_auto else 0,
             "service_cost_months": service_cost_months if user.show_auto else [],
@@ -4865,6 +4880,152 @@ def save_car_service_plan(
     car.next_service_date = due_date if title else ""
     car.next_service_items = items if title else ""
     db.commit()
+    return RedirectResponse(url=f"/?tab=auto&car_id={car.id}", status_code=303)
+
+
+def _add_months_to_date(source_date: date, months: int) -> date:
+    """Advance a date by calendar months, clamping to the target month's last day."""
+    month_index = source_date.month - 1 + months
+    year = source_date.year + month_index // 12
+    month = month_index % 12 + 1
+    day_value = min(source_date.day, calendar.monthrange(year, month)[1])
+    return date(year, month, day_value)
+
+
+@app.post("/car/seasonal/add")
+def add_car_seasonal_task(
+    request: Request,
+    title: str = Form(...),
+    category: str = Form("Прочее"),
+    due_date: str = Form(...),
+    repeat_months: int = Form(12),
+    car_id: int = Form(0),
+    db: Session = Depends(database.get_db),
+):
+    user = get_current_user(request, db)
+    if not user or not user.show_auto:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
+    car = _get_family_car(db, user.family_id, car_id)
+    if not car:
+        return RedirectResponse(url="/?tab=auto&service_error=invalid_vehicle", status_code=303)
+
+    clean_title = " ".join((title or "").split())
+    clean_category = " ".join((category or "").split())
+    try:
+        parsed_due_date = date.fromisoformat((due_date or "").strip())
+    except (TypeError, ValueError):
+        parsed_due_date = None
+    allowed_categories = {"Шины", "Аккумулятор", "Жидкости", "Страховка", "Техосмотр", "Другое"}
+    if (
+        not clean_title or len(clean_title) > 80
+        or clean_category not in allowed_categories
+        or not parsed_due_date or parsed_due_date.isoformat() != (due_date or "").strip()
+        or repeat_months not in {0, 3, 6, 12, 24}
+    ):
+        return RedirectResponse(
+            url=f"/?tab=auto&car_id={car.id}&seasonal_error=invalid_task", status_code=303
+        )
+    db.add(models.CarSeasonalTask(
+        family_id=user.family_id, car_id=car.id, title=clean_title,
+        category=clean_category, due_date=parsed_due_date.isoformat(),
+        repeat_months=repeat_months, is_active=True, created_at=realtime.now_msk(),
+    ))
+    db.commit()
+    return RedirectResponse(url=f"/?tab=auto&car_id={car.id}", status_code=303)
+
+
+@app.post("/car/seasonal/{task_id}/complete")
+def complete_car_seasonal_task(
+    task_id: int,
+    request: Request,
+    cost: float = Form(0.0),
+    operation_key: str = Form(""),
+    car_id: int = Form(0),
+    db: Session = Depends(database.get_db),
+):
+    user = get_current_user(request, db)
+    if not user or not user.show_auto:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
+    _lock_family_budget(db, user.family_id)
+    car = _get_family_car(db, user.family_id, car_id)
+    if not car:
+        return RedirectResponse(url="/?tab=auto&service_error=invalid_vehicle", status_code=303)
+    task = db.query(models.CarSeasonalTask).filter(
+        models.CarSeasonalTask.id == task_id,
+        models.CarSeasonalTask.family_id == user.family_id,
+        models.CarSeasonalTask.car_id == car.id,
+        models.CarSeasonalTask.is_active.is_(True),
+    ).first()
+    if not task:
+        return RedirectResponse(url=f"/?tab=auto&car_id={car.id}", status_code=303)
+    if not math.isfinite(cost) or cost < 0 or cost > 10_000_000:
+        return RedirectResponse(
+            url=f"/?tab=auto&car_id={car.id}&seasonal_error=invalid_cost", status_code=303
+        )
+    if cost > float(car.maintenance_fund or 0) + 0.005:
+        return RedirectResponse(
+            url=f"/?tab=auto&car_id={car.id}&fund_error=insufficient_auto_fund", status_code=303
+        )
+    if not _claim_budget_operation(
+        db, user.family_id, user.id,
+        f"{operation_key}-seasonal-{task.id}" if operation_key else "",
+        "car_seasonal_complete",
+    ):
+        return RedirectResponse(url=f"/?tab=auto&car_id={car.id}", status_code=303)
+
+    now = realtime.now_msk()
+    if cost > 0:
+        changed = db.query(models.CarProfile).filter(
+            models.CarProfile.id == car.id,
+            models.CarProfile.family_id == user.family_id,
+            models.CarProfile.maintenance_fund >= cost - 0.005,
+        ).update({
+            models.CarProfile.maintenance_fund: models.CarProfile.maintenance_fund - cost,
+        }, synchronize_session=False)
+        if changed != 1:
+            db.rollback()
+            return RedirectResponse(
+                url=f"/?tab=auto&car_id={car.id}&fund_error=insufficient_auto_fund", status_code=303
+            )
+        db.refresh(car)
+
+    task.completed_count = int(task.completed_count or 0) + 1
+    task.last_completed_at = now
+    if task.repeat_months:
+        task.due_date = _add_months_to_date(now.date(), task.repeat_months).isoformat()
+    else:
+        task.is_active = False
+    db.add(models.CarLog(
+        family_id=user.family_id, car_id=car.id, log_type="service_complete",
+        title=f"Сезонное обслуживание: {task.title}",
+        amount=round(cost, 2), mileage_at=car.current_mileage, created_at=now,
+    ))
+    db.commit()
+    return RedirectResponse(url=f"/?tab=auto&car_id={car.id}", status_code=303)
+
+
+@app.post("/car/seasonal/{task_id}/delete")
+def delete_car_seasonal_task(
+    task_id: int,
+    request: Request,
+    car_id: int = Form(0),
+    db: Session = Depends(database.get_db),
+):
+    user = get_current_user(request, db)
+    if not user or not user.show_auto:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
+    car = _get_family_car(db, user.family_id, car_id)
+    if not car:
+        return RedirectResponse(url="/?tab=auto&service_error=invalid_vehicle", status_code=303)
+    task = db.query(models.CarSeasonalTask).filter(
+        models.CarSeasonalTask.id == task_id,
+        models.CarSeasonalTask.family_id == user.family_id,
+        models.CarSeasonalTask.car_id == car.id,
+        models.CarSeasonalTask.is_active.is_(True),
+    ).first()
+    if task:
+        db.delete(task)
+        db.commit()
     return RedirectResponse(url=f"/?tab=auto&car_id={car.id}", status_code=303)
 
 
