@@ -2906,7 +2906,7 @@ class EnglishFoundationExamHistoryTests(unittest.TestCase):
     def test_foundation_exam_asset_cache_is_bumped(self):
         root = Path(__file__).resolve().parents[1]
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
-        self.assertIn("english_exams.js?v=9", index)
+        self.assertIn("english_exams.js?v=10", index)
 
 
 class EnglishCertificateCourseCompletionTests(unittest.TestCase):
@@ -2952,7 +2952,10 @@ class EnglishBeginnerExamBlueprintTests(unittest.TestCase):
         a1 = script[script.index("    a1:["):script.index("    ]", script.index("    a1:["))]
         self.assertEqual(len(re.findall(r"^      \[", a0, re.M)), 15)
         self.assertEqual(len(re.findall(r"^      \[", a1, re.M)), 32)
-        self.assertIn("questions=shuffle(bank[id].concat(listeningBank[id]))", script)
+        self.assertIn("function a1VocabularyQuestions()", script)
+        self.assertIn("window.FamilyEnglishVocabulary?.words||[]", script)
+        self.assertIn("bank.a1.filter(q=>q[0]!=='Словарь').concat(a1VocabularyQuestions())", script)
+        self.assertIn("questions=shuffle(core.concat(listeningBank[id]))", script)
         self.assertIn("Алфавит, звуки, чтение и первые фразы · 18 вопросов", script)
         self.assertIn("Словарь, грамматика, чтение и диалоги · 35 вопросов", script)
 
@@ -3044,7 +3047,7 @@ class EnglishExamAccessHardeningTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         for asset in (
-            "english_exams.js?v=8",
+            "english_exams.js?v=10",
             "english_a2.js?v=23",
             "english_b1.js?v=14",
             "english_b2.js?v=17",
