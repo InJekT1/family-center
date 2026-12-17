@@ -2807,3 +2807,31 @@ class EnglishExamHistoryAndSpacedRepetitionTests(unittest.TestCase):
             "english_c2.js?v=5",
         ):
             self.assertIn(asset, index)
+
+
+
+class EnglishCertificateEligibilityTests(unittest.TestCase):
+    def test_certificates_require_a_passed_exam_with_at_least_80_percent(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_certificates.js").read_text(encoding="utf-8")
+        self.assertIn("result&&result.passed&&Number(result.percent)>=80", script)
+        self.assertIn("x&&x.passed&&Number(x.percent)>=80", script)
+        self.assertIn("const LEVEL_EXAMS={a2:", script)
+        for level in ("a2", "b1", "b2", "c1", "c2"):
+            self.assertIn(level + ":'familyCenterEnglish" + level.upper() + "Exam_v1'", script)
+        self.assertIn("const list=read(EXAMS,{})[level]||[]", script)
+        self.assertIn("button.disabled=!result", script)
+
+    def test_certificate_name_is_escaped_before_insertion_into_print_document(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_certificates.js").read_text(encoding="utf-8")
+        self.assertIn("const safeName=escapeHtml(name||'Участник курса')", script)
+        self.assertIn("'+safeName+'", script)
+        self.assertNotIn("'+name+'", script)
+
+    def test_all_seven_levels_are_represented_in_certificate_list(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_certificates.js").read_text(encoding="utf-8")
+        for level in ("a0", "a1", "a2", "b1", "b2", "c1", "c2"):
+            self.assertIn("id:'" + level + "'", script)
+        self.assertIn("не является документом об образовании", script)
