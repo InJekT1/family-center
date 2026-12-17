@@ -2280,6 +2280,16 @@ class EnglishA2BranchingConversationTests(unittest.TestCase):
         self.assertIn("english_a2_branching.js?v=1", index)
 
 
+class EnglishA2ExamRetentionTests(unittest.TestCase):
+    def test_a2_exam_keeps_best_result_and_previous_pass_after_retake(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        self.assertIn("const prior=read(EXAM,null),attempt=", script)
+        self.assertIn("best=prior&&Number(prior.percent)>pct?prior:attempt", script)
+        self.assertIn("passed:Boolean(best.passed||passed)", script)
+        self.assertIn("lastAttempt:attempt", script)
+
+
 class EnglishA2PronunciationPracticeTests(unittest.TestCase):
     def test_pronunciation_bank_covers_six_practical_sound_groups(self):
         root = Path(__file__).resolve().parents[1]
