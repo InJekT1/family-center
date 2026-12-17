@@ -2665,6 +2665,8 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertEqual(len(set(words)), 150)
         self.assertEqual(themes[0][0], 'Rhetoric & argument')
         self.assertEqual(themes[9][0], 'Advanced collocations')
+        self.assertTrue(all(len(word) >= 4 and word[2].strip() and word[3].strip() for theme in themes for word in theme[1]))
+        self.assertFalse(any('Use “' in word[2] for theme in themes for word in theme[1]))
 
     def test_c1_authored_reading_and_writing_material(self):
         root = Path(__file__).resolve().parents[1]
@@ -2751,6 +2753,9 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertEqual(len(themes), 15)
         self.assertEqual(len(words), 150)
         self.assertEqual(len(set(words)), 150)
+        added_vocabulary = [word for theme in themes[-5:] for word in theme[1]]
+        self.assertEqual(len(added_vocabulary), 50)
+        self.assertTrue(all(len(word) >= 4 and word[2].strip() and word[3].strip() for word in added_vocabulary))
         self.assertEqual(len(readings), 6)
         self.assertTrue(all(len(item['text'].split()) >= 100 for item in readings))
         self.assertEqual(len(listening), 6)
