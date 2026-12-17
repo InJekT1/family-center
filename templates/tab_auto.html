@@ -103,7 +103,7 @@
 
     <div class="card" style="padding:10px 12px;">
         <details>
-            <summary style="cursor:pointer;font-size:13px;font-weight:700;">📄 Документы · {{ car_documents | length }}</summary>
+            <summary style="cursor:pointer;font-size:13px;font-weight:700;">📄 Документы · {{ car_documents | length }}{% if documents_due_count %} <span style="color:#b45309;">· {{ documents_due_count }} требуют внимания</span>{% endif %}</summary>
             <div style="margin-top:8px;">
                 {% for document in car_documents %}
                 <div style="padding:8px 0;border-bottom:1px solid var(--border);">
@@ -112,6 +112,10 @@
                         <div style="font-size:11px;font-weight:700;color:{% if document.days_left < 0 %}var(--danger){% elif document.days_left <= document.remind_days %}#b45309{% else %}var(--muted){% endif %};">
                             {% if document.days_left < 0 %}Просрочен · {{ document.expires_on }}{% elif document.days_left == 0 %}Истекает сегодня{% elif document.days_left <= document.remind_days %}Через {{ document.days_left }} дн.{% else %}До {{ document.expires_on }}{% endif %}
                         </div>
+                        <form action="/car/documents/{{ document.id }}/delete" method="post" style="margin:0;">
+                            <input type="hidden" name="car_id" value="{{ car.id }}">
+                            <button type="submit" class="secondary" aria-label="Удалить документ" style="width:28px;height:28px;padding:0;color:var(--muted);">×</button>
+                        </form>
                     </div>
                     <details style="margin-top:5px;">
                         <summary style="font-size:11px;color:var(--primary);cursor:pointer;">Обновить дату</summary>
@@ -231,6 +235,11 @@
         {% endif %}
         <details style="margin-top:10px;">
             <summary style="cursor:pointer;color:var(--primary);font-size:13px;font-weight:600;">{% if car.next_service_title %}Изменить план{% else %}＋ Запланировать ТО{% endif %}</summary>
+            {% if car.next_service_items %}
+            <form id="import-car-plan-{{ car.id }}" action="/car/supplies/import-plan" method="post" style="margin:0;">
+                <input type="hidden" name="car_id" value="{{ car.id }}">
+            </form>
+            {% endif %}
             <form action="/car/service-plan" method="post" style="margin-top:10px;">
                 <input type="hidden" name="car_id" value="{{ car.id }}">
                 <input type="text" name="next_service_title" maxlength="80" value="{{ car.next_service_title or '' }}" placeholder="Например, заменить фильтры" aria-label="Что нужно обслужить">
@@ -240,10 +249,7 @@
                 </div>
                 <div style="margin-top:8px;"><small>Что нужно купить для ТО</small><textarea name="next_service_items" rows="2" maxlength="500" placeholder="Например: масло 5 л, масляный фильтр, воздушный фильтр, салонный фильтр">{{ car.next_service_items or '' }}</textarea></div>
                 {% if car.next_service_items %}
-                <form action="/car/supplies/import-plan" method="post" style="margin:8px 0;">
-                    <input type="hidden" name="car_id" value="{{ car.id }}">
-                    <button type="submit" class="secondary small">＋ Добавить позиции плана в покупки</button>
-                </form>
+                <button type="submit" form="import-car-plan-{{ car.id }}" class="secondary small" style="margin:8px 0;">＋ Добавить позиции плана в покупки</button>
                 {% endif %}
                 <div style="font-size:11px;color:var(--muted);margin:4px 0 8px;">Можно указать пробег, дату или оба условия. Чтобы удалить план, очистите все поля и сохраните.</div>
                 <button type="submit" class="secondary">Сохранить план</button>
