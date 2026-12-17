@@ -197,6 +197,72 @@
         </details>
     </div>
 
+    <!-- Сезонное обслуживание и календарные напоминания -->
+    <div class="card">
+        <details>
+            <summary style="cursor:pointer;font-size:14px;font-weight:700;">🌦 Сезонное обслуживание ({{ car_seasonal_tasks | length }})</summary>
+            <div style="margin-top:10px;">
+                {% if car_seasonal_tasks %}
+                    {% for task in car_seasonal_tasks %}
+                    <div style="padding:10px 0;border-bottom:1px solid var(--border);">
+                        <div class="row" style="gap:8px;align-items:flex-start;">
+                            <div style="flex:1;min-width:0;">
+                                <div style="font-size:13px;font-weight:650;">{{ task.title }}</div>
+                                <div style="font-size:11px;color:var(--muted);margin-top:3px;">{{ task.category }} · {{ task.due_date }}{% if task.repeat_months %} · повтор каждые {{ task.repeat_months }} мес.{% else %} · разово{% endif %}</div>
+                                {% if task.due_date <= today_iso %}
+                                <div role="status" style="font-size:11px;color:var(--danger);font-weight:700;margin-top:4px;">Срок наступил или просрочен</div>
+                                {% elif task.due_date <= seasonal_soon_date %}
+                                <div role="status" style="font-size:11px;color:#b45309;font-weight:700;margin-top:4px;">Скоро — в ближайшие 30 дней</div>
+                                {% endif %}
+                                {% if task.completed_count %}<div style="font-size:10px;color:var(--muted);margin-top:3px;">Выполнено раз: {{ task.completed_count }} · последнее: {{ task.last_completed_at | date_ru }}</div>{% endif %}
+                            </div>
+                            <form action="/car/seasonal/{{ task.id }}/delete" method="post" style="margin:0;">
+                                <input type="hidden" name="car_id" value="{{ car.id }}">
+                                <button type="submit" class="secondary" aria-label="Удалить напоминание" style="width:30px;height:30px;padding:0;color:var(--muted);">×</button>
+                            </form>
+                        </div>
+                        <form action="/car/seasonal/{{ task.id }}/complete" method="post" style="margin:7px 0 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;">
+                            <input type="hidden" name="car_id" value="{{ car.id }}">
+                            <input type="hidden" name="operation_key" value="{{ budget_operation_token }}">
+                            <input type="number" name="cost" min="0" max="10000000" step="0.01" value="0" aria-label="Стоимость сезонного обслуживания из фонда автомобиля" style="margin:0;">
+                            <button type="submit" class="small success" style="margin:0;">✓ Выполнено</button>
+                        </form>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                <div style="font-size:12px;color:var(--muted);padding:4px 0 10px;">Добавьте напоминания о шинах, аккумуляторе, жидкостях, страховке или техосмотре.</div>
+                {% endif %}
+                <details style="margin-top:8px;">
+                    <summary style="cursor:pointer;color:var(--primary);font-size:13px;font-weight:600;">＋ Добавить напоминание</summary>
+                    <form action="/car/seasonal/add" method="post" style="margin-top:10px;">
+                        <input type="hidden" name="car_id" value="{{ car.id }}">
+                        <input type="text" name="title" maxlength="80" placeholder="Например, переобуть автомобиль" required>
+                        <div class="grid-2">
+                            <select name="category" aria-label="Категория сезонного обслуживания" style="margin:0;">
+                                <option>Шины</option><option>Аккумулятор</option><option>Жидкости</option><option>Страховка</option><option>Техосмотр</option><option>Другое</option>
+                            </select>
+                            <input type="date" name="due_date" aria-label="Дата напоминания" required style="margin:0;">
+                        </div>
+                        <div class="grid-2" style="margin-top:8px;">
+                            <select name="repeat_months" aria-label="Повторение" style="margin:0;">
+                                <option value="0">Без повтора</option><option value="3">Каждые 3 месяца</option><option value="6">Каждые 6 месяцев</option><option value="12" selected>Каждый год</option><option value="24">Каждые 2 года</option>
+                            </select>
+                            <button type="submit" class="secondary" style="margin:0;">Сохранить</button>
+                        </div>
+                    </form>
+                </details>
+                {% if car_seasonal_archive %}
+                <details style="margin-top:10px;">
+                    <summary style="cursor:pointer;font-size:12px;color:var(--muted);">Разовые выполненные напоминания ({{ car_seasonal_archive | length }})</summary>
+                    {% for task in car_seasonal_archive %}
+                    <div style="font-size:12px;color:var(--muted);padding:6px 0;border-bottom:1px solid var(--border);">{{ task.title }} · {{ task.last_completed_at | date_ru }}</div>
+                    {% endfor %}
+                </details>
+                {% endif %}
+            </div>
+        </details>
+    </div>
+
     <!-- Завершение ТО и формирование следующего интервала -->
     <div class="card">
         <details>
