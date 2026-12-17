@@ -2566,3 +2566,19 @@ class EnglishB1CertificateTests(unittest.TestCase):
         self.assertIn("id:'b1'", script)
         self.assertIn("Средний уровень английского языка · B1", script)
         self.assertIn("result.passed&&Number(result.percent)>=80", script)
+
+
+class EnglishC1StageTests(unittest.TestCase):
+    def test_c1_stage_is_added_and_gated_by_b2_exam(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / 'static' / 'english_c1.js').read_text(encoding='utf-8')
+        template = (root / 'templates' / 'tab_english.html').read_text(encoding='utf-8')
+        index = (root / 'templates' / 'index.html').read_text(encoding='utf-8')
+        path = (root / 'static' / 'english_path.js').read_text(encoding='utf-8')
+        cert = (root / 'static' / 'english_certificates.js').read_text(encoding='utf-8')
+        self.assertIn('window.FamilyEnglishB2?.progress?.().examPassed===true', script)
+        self.assertIn('familyCenterEnglishC1Exam_v1', script)
+        self.assertIn('english-c1-exam-start', template)
+        self.assertIn('english_c1.js?v=1', index)
+        self.assertIn("target:'english-c1'", path)
+        self.assertIn("c1:'familyCenterEnglishC1Exam_v1'", cert)
