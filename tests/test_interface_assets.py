@@ -2567,7 +2567,7 @@ class EnglishB2CompleteCourseTests(unittest.TestCase):
         self.assertIn("familyCenterEnglishB2_v1", path)
         self.assertIn("familyCenterEnglishB2Exam_v1", cert)
         self.assertIn("id:'b2'", cert)
-        self.assertIn("english_b2.js?v=4", index)
+        self.assertIn("english_b2.js?v=5", index)
 
 
 
@@ -2595,7 +2595,7 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertIn('window.FamilyEnglishB2?.progress?.().examPassed===true', script)
         self.assertIn('familyCenterEnglishC1Exam_v1', script)
         self.assertIn('english-c1-exam-start', template)
-        self.assertIn('english_c1.js?v=8', index)
+        self.assertIn('english_c1.js?v=9', index)
         self.assertIn('Уровень C1 · Продвинутый', template)
         self.assertNotIn('Уровень C1 · Средний', template)
         self.assertIn('Экзамен B2 сдан. Можно начинать C1.', script)
