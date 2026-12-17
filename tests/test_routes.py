@@ -10693,3 +10693,60 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("user_id=", cookie_header)
         self.assertIn("Max-Age=0", cookie_header)
 
+    def test_period_close_carries_each_vehicle_maintenance_fund_forward_and_reopen_restores_monthly_counters(self):
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            family.current_period = "10.12.2026 – 09.01.2027"
+            for user_id in (self.user_a_id, self.user_b_id):
+                user = db.query(models.User).filter_by(id=user_id).one()
+                user.salary_day = None
+            first_car = models.CarProfile(
+                family_id=self.family_a_id, car_name="Family car A",
+                current_mileage=42000, maintenance_fund=850,
+                fuel_spent_month=320,
+            )
+            second_car = models.CarProfile(
+                family_id=self.family_a_id, car_name="Family car B",
+                current_mileage=78000, maintenance_fund=1250,
+                fuel_spent_month=470,
+            )
+            db.add_all([first_car, second_car])
+            db.commit()
+            first_id, second_id = first_car.id, second_car.id
+
+        closed = self.client.post(
+            "/budget/close_month_distribute",
+            data={
+                "target_food": "keep_next",
+                "target_household": "keep_next",
+                "target_auto": "keep_next",
+                "operation_key": "multi-car-maintenance-carry-forward",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(closed.status_code, 303)
+        self.assertIn("period_closed=1", closed.headers.get("location", ""))
+
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            first_car = db.query(models.CarProfile).filter_by(id=first_id).one()
+            second_car = db.query(models.CarProfile).filter_by(id=second_id).one()
+            self.assertEqual(family.current_period, "10.01.2027 – 09.02.2027")
+            self.assertEqual(first_car.maintenance_fund, 850)
+            self.assertEqual(second_car.maintenance_fund, 1250)
+            self.assertEqual(first_car.fuel_spent_month, 0)
+            self.assertEqual(second_car.fuel_spent_month, 0)
+
+        reopened = self.client.post("/budget/reopen_period", follow_redirects=False)
+        self.assertEqual(reopened.status_code, 303)
+        self.assertIn("period_reopened=1", reopened.headers.get("location", ""))
+
+        with self.TestSessionLocal() as db:
+            family = db.query(models.Family).filter_by(id=self.family_a_id).one()
+            first_car = db.query(models.CarProfile).filter_by(id=first_id).one()
+            second_car = db.query(models.CarProfile).filter_by(id=second_id).one()
+            self.assertEqual(family.current_period, "10.12.2026 – 09.01.2027")
+            self.assertEqual(first_car.maintenance_fund, 850)
+            self.assertEqual(second_car.maintenance_fund, 1250)
+            self.assertEqual(first_car.fuel_spent_month, 320)
+            self.assertEqual(second_car.fuel_spent_month, 470)
