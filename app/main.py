@@ -628,9 +628,10 @@ def _record_piggy_operation(
 
 def _budget_close_state(db: Session, family):
     """Financial state fingerprint used to prevent destructive undo after new activity."""
-    car = db.query(models.CarProfile).filter(
+    cars = db.query(models.CarProfile).filter(
         models.CarProfile.family_id == family.id
-    ).first()
+    ).order_by(models.CarProfile.id.asc()).all()
+    car = cars[0] if cars else None
     banks = db.query(models.PiggyBank).filter(
         models.PiggyBank.family_id == family.id,
         models.PiggyBank.is_shared == True,
@@ -659,6 +660,14 @@ def _budget_close_state(db: Session, family):
             "maintenance_fund": car.maintenance_fund,
             "fuel_spent_month": car.fuel_spent_month,
         } if car else None),
+        "cars": [
+            {
+                "id": item.id,
+                "maintenance_fund": item.maintenance_fund,
+                "fuel_spent_month": item.fuel_spent_month,
+            }
+            for item in cars
+        ],
         "banks": [
             {"id": bank.id, "current_amount": bank.current_amount}
             for bank in banks
@@ -1296,10 +1305,10 @@ def home(
                         models.MandatoryPayment.is_shared == True,
                     ).all():
                         payment.is_paid_this_month = False
-                    car_for_rollover = db.query(models.CarProfile).filter(
+                    cars_for_rollover = db.query(models.CarProfile).filter(
                         models.CarProfile.family_id == family.id
-                    ).first()
-                    if car_for_rollover:
+                    ).all()
+                    for car_for_rollover in cars_for_rollover:
                         car_for_rollover.fuel_spent_month = 0.0
                     family.current_period = next_period
                     db.commit()
@@ -5261,7 +5270,10 @@ async def close_month_distribute(request: Request, db: Session = Depends(databas
 
     form = await request.form()
     operation_key = (form.get("operation_key", "") or "").strip()
-    car = db.query(models.CarProfile).filter(models.CarProfile.family_id == family.id).first()
+    cars = db.query(models.CarProfile).filter(
+        models.CarProfile.family_id == family.id
+    ).order_by(models.CarProfile.id.asc()).all()
+    car = cars[0] if cars else None
     transactions = db.query(models.Transaction).filter(
         models.Transaction.family_id == family.id,
         models.Transaction.is_archived == False,
@@ -5279,7 +5291,7 @@ async def close_month_distribute(request: Request, db: Session = Depends(databas
     fund_targets = {
         "food": max(family.food_fund_budget - family.food_fund_spent, 0.0),
         "household": max(family.household_fund_budget - family.household_fund_spent, 0.0),
-        "auto": max(car.maintenance_fund, 0.0) if car else 0.0,
+        "auto": sum(max(item.maintenance_fund or 0.0, 0.0) for item in cars),
     }
     for fund_key, remaining in fund_targets.items():
         target = str(form.get(f"target_{fund_key}", "keep_next") or "keep_next").strip()
@@ -5310,6 +5322,14 @@ async def close_month_distribute(request: Request, db: Session = Depends(databas
             "maintenance_fund": car.maintenance_fund,
             "fuel_spent_month": car.fuel_spent_month,
         } if car else None),
+        "cars": [
+            {
+                "id": item.id,
+                "maintenance_fund": item.maintenance_fund,
+                "fuel_spent_month": item.fuel_spent_month,
+            }
+            for item in cars
+        ],
         "banks": [{"id": b.id, "current_amount": b.current_amount} for b in banks if b.is_shared],
         "mandatory": [{"id": mp.id, "is_paid_this_month": bool(mp.is_paid_this_month)} for mp in mandatory_payments],
         "transactions": [
@@ -5332,7 +5352,7 @@ async def close_month_distribute(request: Request, db: Session = Depends(databas
     sources = [
         ("food", max(family.food_fund_budget - family.food_fund_spent, 0.0)),
         ("household", max(family.household_fund_budget - family.household_fund_spent, 0.0)),
-        ("auto", max(car.maintenance_fund, 0.0) if car else 0.0),
+        ("auto", sum(max(item.maintenance_fund or 0.0, 0.0) for item in cars)),
     ]
     for key, rem in sources:
         if rem <= 0:
@@ -5380,8 +5400,9 @@ async def close_month_distribute(request: Request, db: Session = Depends(databas
                 elif key == "household":
                     family.household_fund_budget = 0.0
                     family.household_fund_spent = 0.0
-                elif key == "auto" and car:
-                    car.maintenance_fund = 0.0
+                elif key == "auto":
+                    for item in cars:
+                        item.maintenance_fund = 0.0
             else:
                 target = "keep_next"
         if target == "keep_next":
@@ -5398,8 +5419,8 @@ async def close_month_distribute(request: Request, db: Session = Depends(databas
             transaction.period_label = previous_period
     for payment in mandatory_payments:
         payment.is_paid_this_month = False
-    if car:
-        car.fuel_spent_month = 0.0
+    for item in cars:
+        item.fuel_spent_month = 0.0
     family.current_period = next_period
     # Store the exact post-close state. Reopening is safe only while no new
     # financial activity has changed the balances or period since this snapshot.
@@ -5454,15 +5475,27 @@ def reopen_budget_period(request: Request, db: Session = Depends(database.get_db
         family.household_fund_budget = family_state["household_fund_budget"]
         family.household_fund_spent = family_state["household_fund_spent"]
 
-        car_state = snapshot.get("car")
-        if car_state:
-            car = db.query(models.CarProfile).filter(
-                models.CarProfile.id == car_state["id"],
-                models.CarProfile.family_id == user.family_id
-            ).first()
-            if car:
-                car.maintenance_fund = car_state["maintenance_fund"]
-                car.fuel_spent_month = car_state["fuel_spent_month"]
+        car_states = snapshot.get("cars")
+        if car_states is not None:
+            for car_state in car_states:
+                car = db.query(models.CarProfile).filter(
+                    models.CarProfile.id == car_state["id"],
+                    models.CarProfile.family_id == user.family_id
+                ).first()
+                if car:
+                    car.maintenance_fund = car_state["maintenance_fund"]
+                    car.fuel_spent_month = car_state["fuel_spent_month"]
+        else:
+            # Backward compatibility with snapshots created before multi-car support.
+            car_state = snapshot.get("car")
+            if car_state:
+                car = db.query(models.CarProfile).filter(
+                    models.CarProfile.id == car_state["id"],
+                    models.CarProfile.family_id == user.family_id
+                ).first()
+                if car:
+                    car.maintenance_fund = car_state["maintenance_fund"]
+                    car.fuel_spent_month = car_state["fuel_spent_month"]
 
         for item in snapshot.get("banks", []):
             bank = db.query(models.PiggyBank).filter(
