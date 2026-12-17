@@ -16,6 +16,7 @@
     let lockDbPromise = null;
     let syncRunning = false;
     let syncRequested = false;
+    let syncLockRetryTimer = null;
     let persistenceRequested = false;
     let retryTimer = null;
     let retryAttempt = 0;
@@ -1260,6 +1261,10 @@
     async function syncQueue() {
         // Never prompt for a PIN or replay private operations from a backgrounded tab.
         if (syncRunning) { syncRequested = true; return; }
+        if (syncLockRetryTimer !== null) {
+            window.clearTimeout(syncLockRetryTimer);
+            syncLockRetryTimer = null;
+        }
         if (!navigator.onLine || document.hidden) return;
         if (Date.now() < retryNotBefore) {
             if (retryTimer === null) {
@@ -1274,6 +1279,7 @@
         retryTimer = null;
         syncRequested = false;
         syncRunning = true;
+        let syncLockUnavailable = false;
         try {
             const acquired = await withSyncLock(async () => {
                 // A shared origin-wide lock prevents two tabs/PWA windows from replaying
@@ -1419,7 +1425,13 @@
                     await updateQueueStatus();
                 }
             });
-            if (!acquired) return;
+            if (!acquired) {
+                // Another tab owns the queue. Do not silently abandon this pass:
+                // retry after a short pause so pending work is replayed after its lock is released.
+                syncLockUnavailable = true;
+                syncRequested = true;
+                return;
+            }
             retryAttempt = 0;
             retryNotBefore = 0;
         } catch (error) {
@@ -1431,7 +1443,16 @@
             // Run one more pass after releasing the shared lock so the new operation is not stranded.
             if (syncRequested && navigator.onLine && !document.hidden && Date.now() >= retryNotBefore) {
                 syncRequested = false;
-                Promise.resolve().then(() => syncQueue());
+                if (syncLockUnavailable) {
+                    if (syncLockRetryTimer === null) {
+                        syncLockRetryTimer = window.setTimeout(() => {
+                            syncLockRetryTimer = null;
+                            syncQueue();
+                        }, 250);
+                    }
+                } else {
+                    Promise.resolve().then(() => syncQueue());
+                }
             }
         }
     }
