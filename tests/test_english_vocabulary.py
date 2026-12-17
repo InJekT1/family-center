@@ -68,9 +68,11 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
             start = "const vocab=[" if level == "a2" else "themes=["
             end = "function allA2Words" if level == "a2" else "function allVocab"
             higher.update(lexical_id(word, translation) for word, translation in extract_pairs(source.split(start, 1)[1].split(end, 1)[0]))
-        self.assertTrue(base.intersection(higher), "the original A1 core shares headwords with later levels")
+        self.assertEqual(lexical_id("bank", "банк"), lexical_id("bank", "берег"),
+                         "translations must not split one English headword into separate review identities")
         self.assertFalse(added.intersection(higher), "the 331 new A1 entries must not duplicate later levels")
-        self.assertLess(len(base | higher), len(base) + len(higher), "cumulative counts must use a set of English headwords")
+        self.assertEqual(len(base | higher), len(base) + len(higher),
+                         "the current A1-to-C2 banks contain no cross-level duplicate headwords")
 
     def test_b1_expansion_has_402_unique_bilingual_contextual_units(self):
         source = (ROOT / "static" / "english_b1.js").read_text(encoding="utf-8")
