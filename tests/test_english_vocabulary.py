@@ -154,11 +154,11 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
                     levels[level].extend(item[0] for item in json.loads(extra_match.group(1)))
         expected = {
             "a1": (700, 700, 700),
-            "a2": (581, 560, 1200),
-            "b1": (852, 850, 2000),
-            "b2": (300, 300, 2280),
-            "c1": (300, 300, 2549),
-            "c2": (300, 300, 2811),
+            "a2": (581, 560, 1207),
+            "b1": (852, 850, 2009),
+            "b2": (300, 300, 2289),
+            "c1": (300, 300, 2558),
+            "c2": (300, 300, 2820),
         }
         seen = set()
         for level in ("a1", "a2", "b1", "b2", "c1", "c2"):
