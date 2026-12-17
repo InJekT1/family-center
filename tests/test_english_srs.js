@@ -46,6 +46,18 @@ assert.equal(srs.stats('a1').total, 1);
 assert.equal(srs.stats('a2').total, 1);
 assert.equal(srs.due(a1.concat(a2), now).length, 0, 'a shared item should appear once and obey its due date');
 
+
+const a1ProgressImport = srs.importLegacy('a1-course', [{ index: 0, word: 'get up', translation: 'вставать' }], {
+  0: { step: 4, due: '2026-12-20', seen: 7 }
+});
+assert.equal(a1ProgressImport.imported, 1, 'legacy A1 course progress must migrate by word index');
+assert.equal(srs.get(a1[0]).step, 4);
+assert.ok(srs.get(a1[0]).dueAt > now, 'legacy YYYY-MM-DD due date must be converted');
+const untouchedImport = srs.importLegacy('a1-untouched', [{ index: 0, word: 'book', translation: 'книга' }], {
+  0: { step: 0, due: '2026-12-17', seen: 0 }
+});
+assert.equal(untouchedImport.imported, 0, 'default unstudied rows must not count as learned');
+
 const apple = { word: 'apple', translation: 'яблоко' };
 registry.registerLevel('b1', [apple]);
 const rated = srs.rate(apple, true, now);
