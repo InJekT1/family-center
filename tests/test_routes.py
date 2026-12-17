@@ -1917,6 +1917,35 @@ class RouteAuthorizationTests(unittest.TestCase):
         overdue_page = self.client.get(f"/?tab=auto&car_id={car_id}")
         self.assertIn("Срок ТО наступил или прошёл", overdue_page.text)
 
+    def test_service_cost_month_chart_uses_selected_car_and_includes_zero_months(self):
+        today = realtime.now_msk().date()
+        with self.TestSessionLocal() as db:
+            car = models.CarProfile(family_id=self.family_a_id, car_name="Chart car")
+            other = models.CarProfile(family_id=self.family_a_id, car_name="Other chart car")
+            db.add_all([car, other])
+            db.commit()
+            car_id, other_id = car.id, other.id
+            def month_start(offset):
+                index = today.year * 12 + today.month - 1 - offset
+                return datetime(index // 12, index % 12 + 1, 5, 12, 0)
+            db.add_all([
+                models.CarLog(family_id=self.family_a_id, car_id=car_id, log_type="parts",
+                    title="Recent parts", amount=1200, mileage_at=100, created_at=month_start(0)),
+                models.CarLog(family_id=self.family_a_id, car_id=car_id, log_type="service_complete",
+                    title="Earlier service", amount=800, mileage_at=100, created_at=month_start(2)),
+                models.CarLog(family_id=self.family_a_id, car_id=car_id, log_type="deposit",
+                    title="Fund deposit", amount=9000, mileage_at=100, created_at=month_start(0)),
+                models.CarLog(family_id=self.family_a_id, car_id=other_id, log_type="parts",
+                    title="Other car cost", amount=50000, mileage_at=100, created_at=month_start(0)),
+            ])
+            db.commit()
+        response = self.client.get(f"/?tab=auto&car_id={car_id}")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Последние 6 месяцев", response.text)
+        self.assertIn("1 200", response.text)
+        self.assertIn("800", response.text)
+        self.assertNotIn("50 000", response.text)
+
     def test_service_completion_is_idempotent_and_clears_old_plan_when_no_next_interval(self):
         with self.TestSessionLocal() as db:
             car = models.CarProfile(
