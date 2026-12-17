@@ -290,6 +290,22 @@ class CarSupplyItem(Base):
     bought_at = Column(DateTime, nullable=True)
 
 
+class CarSeasonalTask(Base):
+    """Recurring or one-off seasonal maintenance reminder for a single family vehicle."""
+    __tablename__ = "car_seasonal_tasks"
+    id = Column(Integer, primary_key=True, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"), index=True)
+    car_id = Column(Integer, ForeignKey("car_profiles.id"), index=True)
+    title = Column(String(80))
+    category = Column(String(32), default="Прочее")
+    due_date = Column(String(10), index=True)
+    repeat_months = Column(Integer, default=12)
+    is_active = Column(Boolean, default=True, index=True)
+    completed_count = Column(Integer, default=0)
+    last_completed_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.now)
+
+
 class EnglishWord(Base):
     __tablename__ = "english_words"
     id = Column(Integer, primary_key=True, index=True)
