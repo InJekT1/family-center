@@ -101,8 +101,8 @@
     </div>
     {% endif %}
 
-    {% if request.query_params.get('supply_imported') is not none %}
-    <div class="card" role="status" style="font-size:12px;">Добавлено из плана ТО: {{ request.query_params.get('supply_imported') }}. Уже находившиеся в списке позиции не дублировались.</div>
+    {% if supply_imported != '' %}
+    <div class="card" role="status" style="font-size:12px;">Добавлено из плана ТО: {{ supply_imported }}. Уже находившиеся в списке позиции не дублировались.</div>
     {% endif %}
     {% if supply_error == 'invalid_item' %}
     <div class="card" role="alert" style="border:1px solid var(--danger);color:var(--danger);">Проверьте название расходника и количество.</div>
