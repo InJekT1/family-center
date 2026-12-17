@@ -267,6 +267,7 @@ let openQueue=[],openIndex=0,openScore=0,openKind='reading',openReview=false,ope
 const WORD_REVIEW='familyCenterEnglishA2WordReview_v1',WORD_INTERVALS=[1,3,7,14,30];
 function wordReviewState(){const value=read(WORD_REVIEW);return Array.isArray(value.items)?value.items:[];}
 function saveWordReview(items){try{localStorage.setItem(WORD_REVIEW,JSON.stringify({items,updatedAt:new Date().toISOString()}));}catch(e){}renderWordReview();window.dispatchEvent(new Event('family-english-progress'));}
+if(Array.isArray(window.FamilyEnglishA2Expansion)&&window.FamilyEnglishA2Expansion.length)vocab.push({title:'Дополнительная лексика A2',items:window.FamilyEnglishA2Expansion});
 function allA2Words(){return vocab.flatMap((group,groupIndex)=>group.items.map((word,wordIndex)=>({id:groupIndex+'-'+wordIndex,group:group.title,word:word[0],translation:word[1],example:word[2]})));}
 function uniqueA2Words(){return window.FamilyEnglishWordRegistry?.uniqueWords(allA2Words())||allA2Words();}
 function buildA2Exam(){const pool=uniqueA2Words(),base=exam.filter(question=>question[0]!=='Словарь'),vocabQuestions=shuffle(pool).slice(0,4).map(word=>{const wrong=shuffle([...new Set(pool.filter(item=>item.word!==word.word).map(item=>item.translation))]).slice(0,2),options=shuffle([word.translation,...wrong]);return ['Словарь','Что означает слово «'+word.word+'»?',options,word.translation,word.word+' — '+word.translation+'. Пример: '+word.example];});return base.concat(vocabQuestions);}
