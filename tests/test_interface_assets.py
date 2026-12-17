@@ -2579,7 +2579,7 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertIn('window.FamilyEnglishB2?.progress?.().examPassed===true', script)
         self.assertIn('familyCenterEnglishC1Exam_v1', script)
         self.assertIn('english-c1-exam-start', template)
-        self.assertIn('english_c1.js?v=1', index)
+        self.assertIn('english_c1.js?v=3', index)
         self.assertIn("target:'english-c1'", path)
         self.assertIn("c1:'familyCenterEnglishC1Exam_v1'", cert)
 
