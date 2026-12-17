@@ -430,7 +430,7 @@ class InterfaceAssetTests(unittest.TestCase):
         for pattern in ("ph обычно звучит", "ai, ay, ee, ea, oa и ow", "ar, or, er, ir и ur", "Урок 12. Ударение"):
             self.assertIn(pattern, reading)
         words_section = course.split("const words = [", 1)[1].split("\n  ];", 1)[0]
-        self.assertEqual(sum(line.strip().startswith("[") for line in words_section.splitlines()), 369)
+        self.assertEqual(sum(line.strip().startswith("[") for line in words_section.splitlines()), 409)
         vocabulary = [
             line.strip().split('",', 1)[0].lstrip('["')
             for line in words_section.splitlines() if line.strip().startswith("[")
