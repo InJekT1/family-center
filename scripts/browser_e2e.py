@@ -1356,6 +1356,13 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
                 done: true, score: 5, completedAt: new Date().toISOString()
             }])
         );
+        // Seed every A0/A1 prerequisite so this assertion tests the exam-ready
+        // daily-plan state rather than depending on progress from earlier steps.
+        localStorage.setItem('familyCenterEnglishA0_v1', JSON.stringify(done(7)));
+        localStorage.setItem('familyCenterEnglishReading_v1', JSON.stringify(done(12)));
+        localStorage.setItem('familyCenterEnglishFoundationsA0_v1', JSON.stringify(done(10)));
+        localStorage.setItem('familyCenterEnglishUnitsA1_v1', JSON.stringify(done(11)));
+        localStorage.setItem('familyCenterEnglishGrammarA1_v1', JSON.stringify(done(18)));
         localStorage.setItem('familyCenterEnglishDialogsA1_v1', JSON.stringify(done(10)));
         localStorage.setItem('familyCenterEnglishExams_v1', JSON.stringify({
             a0: [{score: 18, total: 18, percent: 100, passed: true}],
