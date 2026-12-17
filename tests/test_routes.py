@@ -1874,6 +1874,49 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn("Следующая замена масла", page.text)
         self.assertIn("60120", page.text)
 
+    def test_car_service_date_reminder_and_per_vehicle_cost_summary(self):
+        today = realtime.now_msk().date()
+        with self.TestSessionLocal() as db:
+            car = models.CarProfile(
+                family_id=self.family_a_id, car_name="Cost summary car",
+                current_mileage=15000, next_service_title="Большое ТО",
+                next_service_date=(today + timedelta(days=10)).isoformat(),
+            )
+            other = models.CarProfile(family_id=self.family_a_id, car_name="Other vehicle")
+            db.add_all([car, other])
+            db.commit()
+            car_id, other_id = car.id, other.id
+            db.add_all([
+                models.CarLog(family_id=self.family_a_id, car_id=car_id, log_type="service_complete",
+                    title="ТО", amount=1200, mileage_at=15000, created_at=realtime.now_msk()),
+                models.CarLog(family_id=self.family_a_id, car_id=car_id, log_type="parts",
+                    title="Запчасти", amount=2500, mileage_at=15000, created_at=realtime.now_msk()),
+                models.CarLog(family_id=self.family_a_id, car_id=car_id, log_type="oil_change",
+                    title="Масло", amount=800, mileage_at=15000, created_at=realtime.now_msk()),
+                models.CarLog(family_id=self.family_a_id, car_id=car_id, log_type="deposit",
+                    title="Пополнение фонда", amount=7000, mileage_at=15000, created_at=realtime.now_msk()),
+                models.CarLog(family_id=self.family_a_id, car_id=car_id, log_type="parts",
+                    title="Старые запчасти", amount=9000, mileage_at=10000,
+                    created_at=datetime(today.year - 1, 6, 1)),
+                models.CarLog(family_id=self.family_a_id, car_id=other_id, log_type="parts",
+                    title="Чужая машина", amount=50000, mileage_at=1000, created_at=realtime.now_msk()),
+            ])
+            db.commit()
+
+        page = self.client.get(f"/?tab=auto&car_id={car_id}")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("ТО через 10 дн.", page.text)
+        self.assertIn("13 500", page.text)
+        self.assertIn("4 500", page.text)
+        self.assertNotIn("50 000", page.text)
+
+        with self.TestSessionLocal() as db:
+            car = db.query(models.CarProfile).filter_by(id=car_id).one()
+            car.next_service_date = (today - timedelta(days=1)).isoformat()
+            db.commit()
+        overdue_page = self.client.get(f"/?tab=auto&car_id={car_id}")
+        self.assertIn("Срок ТО наступил или прошёл", overdue_page.text)
+
     def test_service_completion_is_idempotent_and_clears_old_plan_when_no_next_interval(self):
         with self.TestSessionLocal() as db:
             car = models.CarProfile(
