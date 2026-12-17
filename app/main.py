@@ -2136,6 +2136,8 @@ def home(
             "supply_error": request.query_params.get("supply_error", ""),
             "supply_imported": request.query_params.get("supply_imported", ""),
             "seasonal_error": request.query_params.get("seasonal_error", ""),
+            "seasonal_added": request.query_params.get("seasonal_added", ""),
+            "seasonal_skipped": request.query_params.get("seasonal_skipped", ""),
             "eng_lvl": eng_lvl if user.show_english else None, "all_words": all_words if user.show_english else [], "user_prog": user_prog if user.show_english else {},
             "available_stories": available_stories if user.show_english else [], "level_order": english_data.LEVEL_ORDER,
             "chat_rooms": visible_rooms if user.show_chat else [], "active_room": active_room if user.show_chat else None, "active_room_grouped": active_room_grouped if user.show_chat else [],
@@ -4933,6 +4935,89 @@ def add_car_seasonal_task(
     ))
     db.commit()
     return RedirectResponse(url=f"/?tab=auto&car_id={car.id}", status_code=303)
+
+
+_SEASONAL_TEMPLATES = {
+    "winter": {
+        "label": "Подготовка к зиме",
+        "month": 10,
+        "tasks": [
+            ("Переобуть автомобиль на зимние шины", "Шины"),
+            ("Проверить аккумулятор перед зимой", "Аккумулятор"),
+            ("Залить зимнюю стеклоомывающую жидкость", "Жидкости"),
+        ],
+    },
+    "summer": {
+        "label": "Подготовка к лету",
+        "month": 4,
+        "tasks": [
+            ("Переобуть автомобиль на летние шины", "Шины"),
+            ("Проверить кондиционер", "Другое"),
+            ("Проверить охлаждающую жидкость", "Жидкости"),
+        ],
+    },
+}
+
+
+def _next_seasonal_template_date(today: date, month: int) -> date:
+    """Return the next annual preparation date, never a date in the past."""
+    candidate = date(today.year, month, 1)
+    if candidate < today:
+        candidate = date(today.year + 1, month, 1)
+    return candidate
+
+
+@app.post("/car/seasonal/apply-template")
+def apply_car_seasonal_template(
+    request: Request,
+    template_key: str = Form(...),
+    car_id: int = Form(0),
+    db: Session = Depends(database.get_db),
+):
+    user = get_current_user(request, db)
+    if not user or not user.show_auto:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
+    car = _get_family_car(db, user.family_id, car_id)
+    if not car:
+        return RedirectResponse(url="/?tab=auto&service_error=invalid_vehicle", status_code=303)
+    template = _SEASONAL_TEMPLATES.get((template_key or "").strip())
+    if not template:
+        return RedirectResponse(
+            url=f"/?tab=auto&car_id={car.id}&seasonal_error=invalid_template", status_code=303
+        )
+
+    today = realtime.now_msk().date()
+    due_date = _next_seasonal_template_date(today, template["month"]).isoformat()
+    existing_titles = {
+        " ".join((task.title or "").split()).casefold()
+        for task in db.query(models.CarSeasonalTask).filter(
+            models.CarSeasonalTask.family_id == user.family_id,
+            models.CarSeasonalTask.car_id == car.id,
+            models.CarSeasonalTask.is_active.is_(True),
+        ).all()
+    }
+    added = 0
+    for title, category in template["tasks"]:
+        if title.casefold() in existing_titles:
+            continue
+        db.add(models.CarSeasonalTask(
+            family_id=user.family_id,
+            car_id=car.id,
+            title=title,
+            category=category,
+            due_date=due_date,
+            repeat_months=12,
+            is_active=True,
+            created_at=realtime.now_msk(),
+        ))
+        existing_titles.add(title.casefold())
+        added += 1
+    db.commit()
+    skipped = len(template["tasks"]) - added
+    return RedirectResponse(
+        url=f"/?tab=auto&car_id={car.id}&seasonal_added={added}&seasonal_skipped={skipped}",
+        status_code=303,
+    )
 
 
 @app.post("/car/seasonal/{task_id}/complete")
