@@ -3305,6 +3305,19 @@ class EnglishA1VocabularyExpansionTests(unittest.TestCase):
         base_section = base.split("const words = [", 1)[1].split("\n  ];", 1)[0]
         base_words = {match.group(1).casefold() for match in re.finditer(r'\["([^"]+)",', base_section)}
         self.assertFalse(base_words.intersection(item[0].casefold() for item in items))
+        added_words = {item[0].casefold() for item in items}
+        self.assertEqual(len(base_words), 369)
+        self.assertEqual(len(base_words | added_words), 510)
+        higher_level_files = ("english_a2.js", "english_b1.js", "english_b2.js", "english_c1.js", "english_c2.js")
+        higher_words = set()
+        for filename in higher_level_files:
+            source = (root / "static" / filename).read_text(encoding="utf-8")
+            if filename == "english_a2.js":
+                source = source.split("const vocab=[", 1)[1].split("function allA2Words", 1)[0]
+            else:
+                source = source.split("themes=", 1)[1].split("function allVocab", 1)[0]
+            higher_words.update(match.group(1).casefold() for match in re.finditer(r'\\[\\s*[\'"]([^\'"]{2,60})[\'"]\\s*,\\s*[\'"]([^\'"]{2,80})[\'"]\\s*,', source))
+        self.assertFalse(added_words.intersection(higher_words))
         self.assertIn("...(window.FamilyEnglishA1Expansion||[])", base)
         self.assertIn("english_a1_expansion.js", (root / "templates" / "index.html").read_text(encoding="utf-8"))
         units = (root / "static" / "english_units.js").read_text(encoding="utf-8")
