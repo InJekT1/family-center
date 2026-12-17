@@ -1944,7 +1944,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("Стоимость эксплуатации", response.text)
         self.assertIn("5 000 км", response.text)
-        self.assertIn("0,8 ₽", response.text)
+        self.assertIn("0.80 ₽", response.text)
         self.assertIn("800 ₽", response.text)
         self.assertIn("3 000 ₽", response.text)
         self.assertIn("1 000 ₽", response.text)
