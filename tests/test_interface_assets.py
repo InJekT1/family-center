@@ -2051,9 +2051,20 @@ class EnglishA2VocabularySpacedRepetitionTests(unittest.TestCase):
         self.assertIn("WORD_INTERVALS=[1,3,7,14,30]", script)
         self.assertIn("old.dueAt=Date.now()+old.interval*86400000", script)
         self.assertIn("old.dueAt=Date.now()+10*60000", script)
-        self.assertEqual(script.count("items:[["), 4)
+        self.assertEqual(script.count("items:[["), 14)
         self.assertIn("id=\"english-a2-words-review-start\"", template)
         self.assertIn("id=\"english-a2-words-review-status\"", template)
+
+    def test_a2_vocabulary_has_168_unique_contextual_items_across_fourteen_themes(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        vocab = script[script.index("const vocab=["):script.index("const reading=[")]
+        entries = re.findall(r"\\['([^']+)','([^']+)','([^']+)'\\]", vocab)
+        words = [entry[0].casefold() for entry in entries]
+        self.assertEqual(len(entries), 168)
+        self.assertEqual(len(set(words)), 168)
+        self.assertEqual(vocab.count("items:[["), 14)
+        self.assertTrue(all(entry[1].strip() and entry[2].strip() for entry in entries))
 
     def test_a2_word_review_requires_reveal_and_is_separate_from_exam_progress(self):
         root = Path(__file__).resolve().parents[1]
@@ -2071,7 +2082,7 @@ class EnglishA2VocabularySpacedRepetitionTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
         self.assertIn("familyCenterEnglishA2WordReview_v1", daily)
-        self.assertIn("48-a2WordItems.length", daily)
+        self.assertIn("168-a2WordItems.length", daily)
         self.assertIn("english-a2-words-review-start", daily)
         self.assertIn("Повторение слов A2", daily)
 
