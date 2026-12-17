@@ -1834,6 +1834,27 @@ def home(
         models.CarLog.log_type == "service_complete",
     ).order_by(models.CarLog.created_at.desc()).limit(12).all()
 
+    # Vehicle-only service costs: completed services and direct parts/oil expenses.
+    # Fund deposits are deliberately excluded to avoid counting the same money twice.
+    car_service_cost_rows = db.query(models.CarLog).filter(
+        models.CarLog.family_id == family.id,
+        models.CarLog.car_id == car.id,
+        models.CarLog.log_type.in_(("service_complete", "parts", "oil_change")),
+    ).all()
+    car_service_cost_total = round(sum(float(row.amount or 0) for row in car_service_cost_rows), 2)
+    car_service_cost_year = round(sum(
+        float(row.amount or 0) for row in car_service_cost_rows
+        if row.created_at and row.created_at.year == realtime.now_msk().year
+    ), 2)
+    try:
+        service_date_days_left = (
+            (date.fromisoformat(car.next_service_date) - realtime.now_msk().date()).days
+            if car.next_service_date else None
+        )
+    except (TypeError, ValueError):
+        service_date_days_left = None
+
+
     eng_lvl = db.query(models.UserEnglishLevel).filter(models.UserEnglishLevel.user_id == user.id).first()
     if not eng_lvl:
         eng_lvl = models.UserEnglishLevel(user_id=user.id, unlocked_level="A0", unlocked_block=1)
@@ -1966,6 +1987,9 @@ def home(
             "upcoming_visits_today": upcoming_visits_today if user.show_health else [], "recommended_checkups": recommended_checkups if user.show_health else [],
             "storage_items": storage_items if user.show_storage else [],
             "car": car if user.show_auto else None, "cars": cars if user.show_auto else [], "mileage_due": mileage_due if user.show_auto else False, "car_logs": car_logs if user.show_auto else [], "car_service_logs": car_service_logs if user.show_auto else [],
+            "car_service_cost_total": car_service_cost_total if user.show_auto else 0,
+            "car_service_cost_year": car_service_cost_year if user.show_auto else 0,
+            "service_date_days_left": service_date_days_left if user.show_auto else None,
             "today_iso": realtime.now_msk().date().isoformat(),
             "service_soon_date": (realtime.now_msk().date() + timedelta(days=14)).isoformat(),
             "service_error": request.query_params.get("service_error", ""),
