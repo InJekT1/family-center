@@ -671,8 +671,7 @@ const grammar=[
     "После until — Present Simple."
    ]
   ]
- }
-],themes=[
+ }],themes=[
  [
   "Leadership & strategy",
   [
@@ -1972,8 +1971,7 @@ const grammar=[
     "В принципе мы согласны, но детали ещё нужно обсудить."
    ]
   ]
- ]
-],readings=[
+ ]],readings=[
  {
   "title": "Evidence, uncertainty and public trust",
   "text": "Public debate often treats scientific conclusions as either certain or unreliable, leaving little room for degrees of confidence. Research, however, rarely progresses in such absolute terms. A well-designed study may provide compelling evidence for a narrow claim while remaining unable to answer broader questions. Its sample may be limited, its conditions unusual, or its results yet to be independently replicated. These constraints do not invalidate the work; they define the boundaries within which it can be interpreted. When institutions communicate those boundaries clearly, audiences can understand why recommendations evolve. Concealing uncertainty may appear persuasive in the short term, but it can damage credibility when new findings emerge. Responsible communication therefore distinguishes established evidence from plausible explanations and open questions. It also acknowledges disagreement when experts reasonably interpret the same data differently. The aim is not to weaken a message, but to make public trust more resilient by showing how conclusions are reached and revised.",
@@ -2309,8 +2307,7 @@ const grammar=[
     "Final paragraph makes the positive case."
    ]
   ]
- }
-],listening=[
+ }],listening=[
  {
   "title": "Reviewing an evidence-based proposal",
   "lines": [
@@ -2844,8 +2841,7 @@ const grammar=[
     "Director’s instruction."
    ]
   ]
- }
-],speaking=[
+ }],speaking=[
  {
   "title": "Presenting a nuanced argument",
   "turns": [
@@ -3205,8 +3201,7 @@ const grammar=[
     "Design responsibility."
    ]
   ]
- }
-],writing=[
+ }],writing=[
  {
   "title": "Analytical opinion essay",
   "min": 120,
