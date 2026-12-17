@@ -3304,3 +3304,6 @@ class EnglishA1VocabularyExpansionTests(unittest.TestCase):
         self.assertFalse(base_words.intersection(item[0].casefold() for item in items))
         self.assertIn("...(window.FamilyEnglishA1Expansion||[])", base)
         self.assertIn("english_a1_expansion.js", (root / "templates" / "index.html").read_text(encoding="utf-8"))
+        units = (root / "static" / "english_units.js").read_text(encoding="utf-8")
+        for item in items:
+            self.assertIn('"' + item[0] + '":', units)
