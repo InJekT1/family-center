@@ -3011,6 +3011,15 @@ class EnglishAdvancedExamBlueprintTests(unittest.TestCase):
             self.assertIn("exam-extra-fixed-1", script, level)
             self.assertIn("exam-extra-fixed-2", script, level)
             self.assertIn("id:'exam-extra-'+i", script, level)
+            generated_ids = (
+                [f"exam-g{i}" for i in range(len(grammar))]
+                + [f"exam-v{i}" for i in range(len(themes))]
+                + [f"exam-r{i}" for i in range(len(readings))]
+                + [f"exam-l{i}" for i in range(len(listening))]
+                + ["exam-extra-fixed-1", "exam-extra-fixed-2"]
+                + [f"exam-extra-{i}" for i in range(len(grammar))]
+            )
+            self.assertEqual(len(generated_ids), len(set(generated_ids)), level)
 
 
 class EnglishAdvancedExamUiCountTests(unittest.TestCase):
