@@ -1733,6 +1733,82 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(car.current_mileage, 10000)
             self.assertEqual(db.query(models.CarLog).count(), 0)
 
+    def test_family_can_add_a_second_car_without_overwriting_the_first(self):
+        with self.TestSessionLocal() as db:
+            first = models.CarProfile(
+                family_id=self.family_a_id, car_name="First car", current_mileage=12000
+            )
+            db.add(first)
+            db.commit()
+            first_id = first.id
+
+        response = self.client.post(
+            "/car/add",
+            data={"car_name": "Second car", "current_mileage": "34000"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("car_id=", response.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            cars = db.query(models.CarProfile).filter_by(
+                family_id=self.family_a_id
+            ).order_by(models.CarProfile.id).all()
+            self.assertEqual(len(cars), 2)
+            self.assertEqual(cars[0].id, first_id)
+            self.assertEqual(cars[0].car_name, "First car")
+            self.assertEqual(cars[0].current_mileage, 12000)
+            self.assertEqual(cars[1].car_name, "Second car")
+            self.assertEqual(cars[1].current_mileage, 34000)
+
+    def test_selected_car_mileage_and_history_are_isolated(self):
+        with self.TestSessionLocal() as db:
+            first = models.CarProfile(
+                family_id=self.family_a_id, car_name="First car", current_mileage=12000
+            )
+            second = models.CarProfile(
+                family_id=self.family_a_id, car_name="Second car", current_mileage=34000
+            )
+            db.add_all([first, second])
+            db.commit()
+            first_id, second_id = first.id, second.id
+
+        response = self.client.post(
+            "/car/mileage",
+            data={"car_id": str(second_id), "new_mileage": "34500"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertIn(f"car_id={second_id}", response.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            first = db.query(models.CarProfile).filter_by(id=first_id).one()
+            second = db.query(models.CarProfile).filter_by(id=second_id).one()
+            self.assertEqual(first.current_mileage, 12000)
+            self.assertEqual(second.current_mileage, 34500)
+            logs = db.query(models.CarLog).filter_by(family_id=self.family_a_id).all()
+            self.assertEqual(len(logs), 1)
+            self.assertEqual(logs[0].car_id, second_id)
+            self.assertEqual(logs[0].mileage_at, 34500)
+
+    def test_car_id_from_another_family_cannot_be_modified(self):
+        with self.TestSessionLocal() as db:
+            foreign = models.CarProfile(
+                family_id=self.family_b_id, car_name="Foreign car", current_mileage=9000
+            )
+            db.add(foreign)
+            db.commit()
+            foreign_id = foreign.id
+
+        response = self.client.post(
+            "/car/mileage",
+            data={"car_id": str(foreign_id), "new_mileage": "9500"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            foreign = db.query(models.CarProfile).filter_by(id=foreign_id).one()
+            self.assertEqual(foreign.current_mileage, 9000)
+            self.assertEqual(db.query(models.CarLog).count(), 0)
+
     def test_storage_item_can_be_added_with_validated_fields(self):
         response = self.client.post(
             "/storage/add",
