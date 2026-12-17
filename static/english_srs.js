@@ -23,11 +23,15 @@
   function fromLegacy(item,word,level){
     const rawStep=level==='a2'?(Number(item.repetitions)||Math.max(0,INTERVALS.indexOf(Number(item.interval))+1)):(item.step!==undefined?Number(item.step):item.interval!==undefined?Number(item.interval):Number(item.repetitions)||0);
     const step=Math.max(0,Math.min(INTERVALS.length,rawStep));
-    return {id:idOf(word),word:word.word,translation:word.translation||word.ru||'',step,streak:Number(item.streak||item.repetitions||step)||0,attempts:Number(item.attempts)||0,intervalDays:Number(item.intervalDays)||INTERVALS[Math.max(0,step-1)]||0,dueAt:Number(item.dueAt)||0,lastReviewedAt:item.lastReviewedAt||item.updatedAt||'',levels:[level],updatedAt:new Date().toISOString(),migrated:true};
+    const attempts=Number(item.attempts)||Number(item.seen)||0;
+    if(!attempts&&!step&&!Number(item.streak||item.repetitions||0))return null;
+    const rawDue=item.dueAt??item.due??0;
+    const parsedDue=typeof rawDue==='string'&&!/^\\d+$/.test(rawDue)?Date.parse(rawDue+'T12:00:00'):Number(rawDue);
+    return {id:idOf(word),word:word.word,translation:word.translation||word.ru||'',step,streak:Number(item.streak||item.repetitions||step)||0,attempts,intervalDays:Number(item.intervalDays)||INTERVALS[Math.max(0,step-1)]||0,dueAt:Number.isFinite(parsedDue)?parsedDue:0,lastReviewedAt:item.lastReviewedAt||item.updatedAt||'',levels:[level],updatedAt:item.updatedAt||item.lastReviewedAt||new Date().toISOString(),migrated:true};
   }
   function importLegacy(level,words,legacy){
     
-    const byLocal=new Map((words||[]).map(word=>[String(word.id??''),word]));
+    const byLocal=new Map((words||[]).map(word=>[String(word.id??word.index??''),word]));
     const byCanonical=new Map((words||[]).map(word=>[idOf(word),word]));
     let imported=0;
     if(Array.isArray(legacy)){
@@ -35,14 +39,16 @@
         if(!item)return;
         const word=byCanonical.get(String(item.canonicalId||item.id||''))||byLocal.get(String(item.id||''))||(words||[]).find(w=>w.word===item.word&&(!item.translation||item.translation===(w.translation||w.ru)));
         if(!word)return;const id=idOf(word);if(!id)return;
-        mergeRecord(id,fromLegacy(item,word,level));imported++;
+        const record=fromLegacy(item,word,level);if(!record)return;
+        mergeRecord(id,record);imported++;
       });
     }else if(legacy&&typeof legacy==='object'){
       Object.entries(legacy).forEach(([localId,item])=>{
         if(!item||typeof item!=='object')return;
         const word=byLocal.get(String(localId));if(!word)return;
         const id=idOf(word);if(!id)return;
-        mergeRecord(id,fromLegacy(item,word,level));imported++;
+        const record=fromLegacy(item,word,level);if(!record)return;
+        mergeRecord(id,record);imported++;
       });
     }
     state.imports[level]={at:new Date().toISOString(),count:imported};
@@ -63,7 +69,7 @@
   }
   function stats(level){
     const words=level?registry()?.wordsForLevel(level)||[]:registry()?.allUniqueWords()||[];
-    const ids=[...new Set(words.map(idOf).filter(Boolean))],learned=ids.filter(id=>!!state.items[id]).length,dueCount=ids.filter(id=>!state.items[id]||Number(state.items[id].dueAt||0)<=Date.now()).length;
+    const ids=[...new Set(words.map(idOf).filter(Boolean))],learned=ids.filter(id=>Number(state.items[id]?.step||0)>0||Number(state.items[id]?.streak||0)>0).length,dueCount=ids.filter(id=>!state.items[id]||Number(state.items[id].dueAt||0)<=Date.now()).length;
     return {total:ids.length,learned,due:dueCount,unique:ids.length};
   }
   function dueCount(level){return stats(level).due;}
