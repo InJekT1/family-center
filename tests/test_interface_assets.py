@@ -449,7 +449,7 @@ class InterfaceAssetTests(unittest.TestCase):
         )
         self.assertIn("a1Words=registry?.uniqueCount('a1')||0", read("english_path.js"))
         template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
-        self.assertIn("409 слов", template)
+        self.assertIn("700 слов", template)
         word_rows = [line.strip() for line in words_section.splitlines() if line.strip().startswith("[")]
         self.assertTrue(all(line.endswith(",") for line in word_rows[:-1]))
         self.assertTrue(word_rows[-1].endswith("]"))
@@ -3292,14 +3292,14 @@ class EnglishVocabularyProgressSyncTests(unittest.TestCase):
 
 
 class EnglishA1VocabularyExpansionTests(unittest.TestCase):
-    def test_expansion_adds_171_distinct_lexical_units(self):
+    def test_expansion_adds_331_distinct_lexical_units(self):
         import json, re
         source = (root / "static" / "english_a1_expansion.js").read_text(encoding="utf-8")
         match = re.search(r"FamilyEnglishA1Expansion=(\[.*\]);", source, re.S)
         self.assertIsNotNone(match)
         items = json.loads(match.group(1))
-        self.assertEqual(len(items), 171)
-        self.assertEqual(len({item[0].casefold() for item in items}), 171)
+        self.assertEqual(len(items), 331)
+        self.assertEqual(len({item[0].casefold() for item in items}), 331)
         self.assertTrue(all(len(item) == 4 and all(str(value).strip() for value in item) for item in items))
         base = (root / "static" / "english_course.js").read_text(encoding="utf-8")
         base_section = base.split("const words = [", 1)[1].split("\n  ];", 1)[0]
