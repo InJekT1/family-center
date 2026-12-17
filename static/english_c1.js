@@ -671,8 +671,7 @@ const grammar=[
     "Contrast."
    ]
   ]
- }
-],themes=[
+ }],themes=[
  [
   "Rhetoric & argument",
   [
@@ -1972,8 +1971,7 @@ const grammar=[
     "Эта политика поднимает вопросы справедливости между поколениями."
    ]
   ]
- ]
-],readings=[
+ ]],readings=[
  {
   "title": "When metrics become targets",
   "text": "Performance indicators can make institutional activity visible, yet their precision may be misleading. Once a measure becomes a target, teams may optimise the number rather than the service it represents. A hospital judged by waiting times, for example, might prioritise cases that are easiest to process. Measurement is not inherently harmful; it must be interpreted alongside qualitative evidence. Evaluators should disclose how indicators are chosen, who bears their consequences and whether unintended incentives have emerged. Periodic review matters because a measure useful at one stage may distort behaviour later. Accountability depends not on the volume of data collected, but on the judgement applied to it.",
@@ -2309,8 +2307,7 @@ const grammar=[
     "The final sentence rejects immobility."
    ]
   ]
- }
-],listening=[
+ }],listening=[
  {
   "title": "Evaluating a city pilot",
   "lines": [
@@ -2844,8 +2841,7 @@ const grammar=[
     "Director’s instruction."
    ]
   ]
- }
-],speaking=[
+ }],speaking=[
  {
   "title": "Qualifying a research claim",
   "turns": [
@@ -3205,8 +3201,7 @@ const grammar=[
     "Design responsibility."
    ]
   ]
- }
-],writing=[
+ }],writing=[
  {
   "title": "Analytical opinion essay",
   "min": 180,
