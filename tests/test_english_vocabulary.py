@@ -165,8 +165,8 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
             "a2": (581, 560, 1207),
             "b1": (852, 850, 2009),
             "b2": (800, 800, 2789),
-            "c1": (300, 300, 3058),
-            "c2": (300, 300, 3320),
+            "c1": (323, 323, 3081),
+            "c2": (300, 300, 3343),
         }
         seen = set()
         for level in ("a1", "a2", "b1", "b2", "c1", "c2"):
