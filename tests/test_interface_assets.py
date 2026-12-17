@@ -547,7 +547,7 @@ class InterfaceAssetTests(unittest.TestCase):
         script_url = "/static/offline-tasks.js?v=41"
         self.assertIn(f'src="{script_url}"', offline_html)
         self.assertIn(f"'{script_url}'", service_worker)
-        self.assertIn("family-center-shell-v77", service_worker)
+        self.assertIn("family-center-shell-v79", service_worker)
         # Shared cookies can change in another tab while this page remains bound
         # to its original rendered identity. Never persist a mismatched snapshot.
         self.assertIn("const expectedIdentity = identity ? { ...identity } : null;", offline_bundle)
@@ -912,7 +912,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("store.delete(operation.action_id)", client)
         self.assertIn("await repository.deleteProfile()", client)
         self.assertIn("await secureStore()", client)
-        self.assertIn("family-center-shell-v77", worker)
+        self.assertIn("family-center-shell-v79", worker)
         self.assertIn("family-center-ui.js?v=9", worker)
         self.assertIn("/static/offline-tasks.js?v=41", worker)
         self.assertIn("if (!navigator.onLine)", client)
@@ -1339,7 +1339,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("family-center-ui.css?v=19", index)
         self.assertIn("family-center-ui.js?v=9", index)
         self.assertIn("family-center-ui.css?v=19", service_worker)
-        self.assertIn("family-center-shell-v77", service_worker)
+        self.assertIn("family-center-shell-v79", service_worker)
         self.assertNotIn("z-index: 140 !important", css)
         self.assertIn("z-index: 110 !important", css)
 
@@ -1468,7 +1468,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('body[data-theme="tg_dark"]', css)
         self.assertIn("family-center-ui.css?v=19", index)
         self.assertIn("family-center-ui.css?v=19", worker)
-        self.assertIn("family-center-shell-v77", worker)
+        self.assertIn("family-center-shell-v79", worker)
 
 
 
@@ -1549,7 +1549,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("family-center-ui.css?v=19", index)
         self.assertIn("family-center-ui.css?v=19", worker)
         self.assertNotIn("family-center-ui.css?v=11", worker)
-        self.assertIn("family-center-shell-v77", worker)
+        self.assertIn("family-center-shell-v79", worker)
 
 
     def test_shopping_inner_navigation_keeps_no_javascript_fallback(self):
@@ -1583,7 +1583,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("family-center-ui.js?v=9", index)
         self.assertIn("family-center-ui.css?v=19", worker)
         self.assertIn("family-center-ui.js?v=9", worker)
-        self.assertIn("family-center-shell-v77", worker)
+        self.assertIn("family-center-shell-v79", worker)
 
     def test_primary_navigation_uses_progressive_links_without_javascript(self):
         root = Path(__file__).resolve().parents[1]
