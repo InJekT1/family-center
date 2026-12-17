@@ -780,7 +780,8 @@
     "paintbrush":["She used a paintbrush to paint the wall.","Она использовала кисть, чтобы покрасить стену."],
     "stapler":["The stapler is next to the computer.","Степлер лежит рядом с компьютером."],
     "tape":["Use some tape to close the box.","Используй скотч, чтобы заклеить коробку."]
-
+,
+    "apron":["She put on an apron before cooking.","Она надела фартук перед приготовлением еды."]
   };
   const CHUNK_SIZE=8;
   const words=()=>API?API.words:[];
