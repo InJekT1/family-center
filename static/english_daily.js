@@ -50,7 +50,7 @@
       :courseComplete&&a1Exam&&a2ExamPassed&&!b1ExamPassed
       ?{title:b1Done===64?'Итоговый экзамен B1':'Новый материал B1',detail:b1Done===64?'Все 64 блока B1 пройдены. Проверь знания на итоговом экзамене.':'Продолжи программу B1: грамматика, словарь, чтение, аудирование, говорение и письмо.',target:b1MistakeCount?'english-b1-review':'english-b1'}
       :courseComplete&&a1Exam&&(!a2ExamPassed)
-      ?{title:a2Done===33?'Итоговый экзамен A2':'Новый материал A2',detail:a2Done===23?'Все 33 обязательных блока A2 пройдены. Проверь знания на итоговом экзамене.':'Продолжи следующий урок уровня A2: грамматика, словарь, чтение или диалог.',target:a2Mistakes?'english-a2-review-start':'english-a2'}
+      ?{title:a2Done===33?'Итоговый экзамен A2':'Новый материал A2',detail:a2Done===33?'Все 33 обязательных блока A2 пройдены. Проверь знания на итоговом экзамене.':'Продолжи следующий урок уровня A2: грамматика, словарь, чтение или диалог.',target:a2Mistakes?'english-a2-review-start':'english-a2'}
       :courseComplete
       ?{title:'Подготовка к экзамену',detail:'Повтори основные темы и пройди итоговую проверку A0 или A1.',target:'english-final-exams'}
       :{title:'Новый материал',detail:next.detail,target:next.target};
