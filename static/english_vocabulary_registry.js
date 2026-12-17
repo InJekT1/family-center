@@ -35,8 +35,9 @@
     if(end<0)return 0;
     return new Set(order.slice(0,end+1).flatMap(key=>levels.get(key)||[])).size;
   }
+  function uniqueWords(items){const seen=new Set();return (items||[]).filter(item=>{const id=identity(item&&item.word,item&&(item.translation||item.ru),item&&item.senseId);if(!id||seen.has(id))return false;seen.add(id);return true;});}
   function wordsForLevel(level){return [...new Set(levels.get(level)||[])].map(id=>entries.get(id)).filter(Boolean);}
   function allUniqueWords(){return [...entries.values()];}
   function snapshot(){return {version:VERSION,targets:{...TARGETS},levels:Object.fromEntries([...levels].map(([k,v])=>[k,{entries:v.length,unique:new Set(v).size}])),uniqueTotal:entries.size};}
-  window.FamilyEnglishWordRegistry={version:VERSION,targets:{...TARGETS},normalize,identity,registerLevel,uniqueCount,cumulativeCount,wordsForLevel,allUniqueWords,get:id=>entries.get(id)||null,snapshot};
+  window.FamilyEnglishWordRegistry={version:VERSION,targets:{...TARGETS},normalize,identity,registerLevel,uniqueCount,cumulativeCount,uniqueWords,wordsForLevel,allUniqueWords,get:id=>entries.get(id)||null,snapshot};
 })();
