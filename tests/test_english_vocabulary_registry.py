@@ -26,6 +26,8 @@ class EnglishCumulativeVocabularyRegistryTests(unittest.TestCase):
         self.assertIn("familyCenterEnglishVocabularyProgress_v1", registry)
         self.assertIn("migrateLegacyProgress()", registry)
         self.assertIn("Legacy stores remain intact", registry)
+        self.assertIn("!window.FamilyEnglishSyncReady", registry)
+        self.assertIn("family-english-sync-ready", registry)
 
     def test_registry_and_progress_are_in_account_sync_namespace(self):
         sync = (self.root / "static" / "english_sync.js").read_text(encoding="utf-8")
