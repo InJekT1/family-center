@@ -964,11 +964,6 @@ def run_mobile(browser, base_url: str) -> None:
     offline_checkbox = offline_page.locator("#offline-task-list input[type=checkbox]")
 
     sync_calls = {"tasks": 0, "task_state": 0, "budget": 0, "budget_transaction": 0}
-    reject_identity_sync = {"enabled": False}
-    reject_task_conflict = {"enabled": False}
-    task_sync_order = []
-    task_sync_action_ids = []
-    route_errors = []
 
     def serve_offline_tasks(route):
         sync_calls["tasks"] += 1
@@ -995,58 +990,65 @@ def run_mobile(browser, base_url: str) -> None:
             "totals": {"income": 0, "expense": 125.5, "balance": -125.5}
         })
 
-    def accept_task_sync(route):
-        sync_calls["task_state"] += 1
-        payload = route.request.post_data_json
-        contract_errors = []
-        if payload.get("task_item_id") != 7001:
-            contract_errors.append("unexpected task_item_id")
-        if payload.get("expected_user_id") != 1 or payload.get("expected_family_id") != 1:
-            contract_errors.append("unexpected identity")
-        if not isinstance(payload.get("base_is_done"), bool):
-            contract_errors.append("base_is_done is not boolean")
-        if payload.get("base_updated_at") not in (
-            "2026-12-15T12:00:00", "2026-12-15T12:05:00"
-        ):
-            contract_errors.append("unexpected base_updated_at")
-        if contract_errors:
-            route_errors.append({"errors": contract_errors, "payload": payload})
-            route.fulfill(status=500, json={"error": "browser_e2e_contract_failure"})
-            route_errors.append({"fulfilled": "contract-error", "payload": payload})
-            return
-        task_sync_action_ids.append(payload["action_id"])
-        if reject_identity_sync["enabled"]:
-            route.fulfill(status=409, json={"error": "identity_mismatch"})
-            route_errors.append({"fulfilled": "identity-mismatch", "payload": payload})
-            return
-        if reject_task_conflict["enabled"]:
-            reject_task_conflict["enabled"] = False
-            route.fulfill(status=409, json={
-                "error": "task_state_conflict", "current_is_done": True,
-                "current_updated_at": "2026-12-15T12:05:00"
-            })
-            route_errors.append({"fulfilled": "task-conflict", "payload": payload})
-            return
-        task_sync_order.append(payload["is_done"])
-        route.fulfill(status=200, json={"status": "applied", "action_id": payload["action_id"]})
-        route_errors.append({"fulfilled": "applied", "payload": payload})
-
-    def accept_budget_sync(route):
-        sync_calls["budget_transaction"] += 1
-        payload = route.request.post_data_json
-        assert payload["category"] == "Продукты" and payload["amount"] == 125.5
-        assert payload["expected_period_label"] == "10.12.2026 – 09.01.2027"
-        assert payload["expected_user_id"] == 1 and payload["expected_family_id"] == 1
-        route.fulfill(status=200, json={"status": "applied", "operation_key": payload["operation_key"]})
-
     offline_page.route("**/api/offline/tasks", serve_offline_tasks)
     parallel_offline_page.route("**/api/offline/tasks", serve_offline_tasks)
     parallel_offline_page.route(lambda url: url.endswith("/api/offline/budget?b_mode=shared"), serve_offline_budget)
-    parallel_offline_page.route("**/api/offline/task-state", accept_task_sync)
-    parallel_offline_page.route("**/api/offline/budget/transaction", accept_budget_sync)
     offline_page.route(lambda url: url.endswith("/api/offline/budget?b_mode=shared"), serve_offline_budget)
-    offline_page.route("**/api/offline/task-state", accept_task_sync)
-    offline_page.route("**/api/offline/budget/transaction", accept_budget_sync)
+
+    sync_mock_script = """() => {
+        window.__syncReplayMock = { task_state: [], budget_transaction: [], errors: [] };
+        window.__rejectTaskConflict = false;
+        window.__rejectIdentitySync = false;
+        const originalFetch = window.fetch.bind(window);
+        const jsonResponse = (body, status = 200) => new Response(JSON.stringify(body), {
+            status, headers: { 'Content-Type': 'application/json' }
+        });
+        window.fetch = async (input, init) => {
+            const url = typeof input === 'string' ? input : input.url;
+            const body = init?.body ? JSON.parse(init.body) : {};
+            if (url.includes('/api/offline/task-state')) {
+                window.__syncReplayMock.task_state.push(body);
+                const errors = [];
+                if (body.task_item_id !== 7001) errors.push('unexpected task_item_id');
+                if (body.expected_user_id !== 1 || body.expected_family_id !== 1) errors.push('unexpected identity');
+                if (typeof body.base_is_done !== 'boolean') errors.push('base_is_done is not boolean');
+                if (!['2026-12-15T12:00:00', '2026-12-15T12:05:00'].includes(body.base_updated_at)) {
+                    errors.push('unexpected base_updated_at');
+                }
+                if (errors.length) {
+                    window.__syncReplayMock.errors.push({ endpoint: 'task-state', errors, payload: body });
+                    return jsonResponse({ error: 'browser_e2e_contract_failure' }, 500);
+                }
+                if (window.__rejectIdentitySync) {
+                    return jsonResponse({ error: 'identity_mismatch' }, 409);
+                }
+                if (window.__rejectTaskConflict) {
+                    window.__rejectTaskConflict = false;
+                    return jsonResponse({
+                        error: 'task_state_conflict', current_is_done: true,
+                        current_updated_at: '2026-12-15T12:05:00'
+                    }, 409);
+                }
+                return jsonResponse({ status: 'applied', action_id: body.action_id });
+            }
+            if (url.includes('/api/offline/budget/transaction')) {
+                window.__syncReplayMock.budget_transaction.push(body);
+                const errors = [];
+                if (body.category !== 'Продукты' || body.amount !== 125.5) errors.push('unexpected category or amount');
+                if (body.expected_period_label !== '10.12.2026 – 09.01.2027') errors.push('unexpected period');
+                if (body.expected_user_id !== 1 || body.expected_family_id !== 1) errors.push('unexpected budget identity');
+                if (errors.length) {
+                    window.__syncReplayMock.errors.push({ endpoint: 'budget-transaction', errors, payload: body });
+                    return jsonResponse({ error: 'browser_e2e_contract_failure' }, 500);
+                }
+                return jsonResponse({ status: 'applied', operation_key: body.operation_key });
+            }
+            return originalFetch(input, init);
+        };
+    }"""
+    offline_page.evaluate(sync_mock_script)
+    parallel_offline_page.evaluate(sync_mock_script)
+
     # Hold an actual queue replay inside its snapshot request. A new task change
     # must wait for the replay lock and then trigger a second pass instead of being stranded.
     offline_page.evaluate("""() => {
@@ -1114,10 +1116,16 @@ def run_mobile(browser, base_url: str) -> None:
         "offline": offline_page.evaluate("() => window.__fcOfflineSyncDebug || []"),
         "parallel": parallel_offline_page.evaluate("() => window.__fcOfflineSyncDebug || []"),
     }
+    sync_payloads = offline_page.evaluate("() => window.__syncReplayMock")
+    sync_calls["task_state"] = len(sync_payloads["task_state"])
+    sync_calls["budget_transaction"] = len(sync_payloads["budget_transaction"])
+    task_sync_order = [item["is_done"] for item in sync_payloads["task_state"]]
+    task_sync_action_ids = [item["action_id"] for item in sync_payloads["task_state"]]
+    assert sync_payloads["errors"] == [], f"Offline sync request contract errors: {sync_payloads['errors']!r}"
     assert sync_calls == {"tasks": 4, "task_state": 4, "budget": 2, "budget_transaction": 1}, (
         "Reconnect should replay the original queue, then replay the task enqueued during "
         f"the first pass; got {sync_calls}; status={status_text!r}; queue={queue_state!r}; "
-        f"sync_debug={sync_debug!r}; route_errors={route_errors!r}"
+        f"sync_debug={sync_debug!r}; sync_payloads={sync_payloads!r}"
     )
     assert queue_state == [], f"Successfully synced operations should be removed; got {queue_state!r}"
     assert task_sync_order == [True, False, True, False], (
@@ -1125,7 +1133,7 @@ def run_mobile(browser, base_url: str) -> None:
     )
 
     # A task conflict must retain one stable queue key when the user explicitly rebases it.
-    reject_task_conflict["enabled"] = True
+    offline_page.evaluate("() => { window.__rejectTaskConflict = true; }")
     offline_checkbox.check()
     offline_page.wait_for_function("""() => {
         const panel = document.getElementById('offline-conflict-panel');
@@ -1155,7 +1163,7 @@ def run_mobile(browser, base_url: str) -> None:
 
     # A session change after the initial snapshot must leave the operation retryable,
     # not mark it as a permanent data conflict.
-    reject_identity_sync["enabled"] = True
+    offline_page.evaluate("() => { window.__rejectIdentitySync = true; }")
     offline_checkbox.uncheck()
     offline_page.wait_for_function("""() => {
         const status = document.getElementById('offline-sync-status')?.textContent || '';
