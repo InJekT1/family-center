@@ -2759,11 +2759,8 @@ class EnglishCourseIntegrationRegressionTests(unittest.TestCase):
             script = (root / "static" / filename).read_text(encoding="utf-8")
             self.assertIn(prerequisite, script, filename)
             self.assertIn("function unlocked()", script, filename)
-            self.assertNotRegex(
-                script,
-                r"function unlocked\(\)\\{[^}]*read\\(EXAM",
-                filename,
-            )
+            unlock_line = next(line for line in script.splitlines() if "function unlocked()" in line)
+            self.assertNotIn("||read(EXAM", unlock_line, filename)
 
     def test_daily_plan_cache_versions_match_updated_assets(self):
         root = Path(__file__).resolve().parents[1]
