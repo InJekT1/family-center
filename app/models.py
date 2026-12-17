@@ -263,6 +263,7 @@ class CarLog(Base):
     __tablename__ = "car_logs"
     id = Column(Integer, primary_key=True, index=True)
     family_id = Column(Integer, ForeignKey("families.id"))
+    car_id = Column(Integer, ForeignKey("car_profiles.id"), nullable=True, index=True)
     log_type = Column(String)
     title = Column(String)
     liters = Column(Float, default=0.0)
