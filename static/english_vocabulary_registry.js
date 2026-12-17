@@ -40,6 +40,7 @@
           translations: translation ? [translation] : [],
           hint: String(row.hint || ''), partOfSpeech: String(row.partOfSpeech || ''),
           example: String(row.example || ''), exampleRu: String(row.exampleRu || ''),
+          category: String(row.category || row.group || row.theme || ''),
           firstLevel: level, levels: [], sources: [], sourceIds: []
         };
         registry.set(key, item);
@@ -49,6 +50,7 @@
         if (!item.example && row.example) item.example = String(row.example);
         if (!item.exampleRu && row.exampleRu) item.exampleRu = String(row.exampleRu);
         if (!item.hint && row.hint) item.hint = String(row.hint);
+        if (!item.category && (row.category || row.group || row.theme)) item.category = String(row.category || row.group || row.theme);
       }
       if (!item.levels.includes(level)) item.levels.push(level);
       const sourceId = row.id !== undefined ? String(row.id) : (row.index !== undefined ? String(row.index) : String(index));
