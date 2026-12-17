@@ -21,8 +21,8 @@
       {title:'10. Уровень A2',detail:'37 обязательных блоков · грамматика, словарь, чтение, письмо, диалоги и аудирование',done:(()=>{const a=read('familyCenterEnglishA2_v1').progress||{};const keys=[...Array.from({length:8},(_,i)=>'g'+i),...Array.from({length:18},(_,i)=>'v'+i),...Array.from({length:3},(_,i)=>'r'+i),...Array.from({length:3},(_,i)=>'d'+i),'writing0','writing1','open-reading','open-roleplay','listening'];return keys.filter(k=>a[k]?.done===true).length;})(),total:37,target:'english-a2'},
       {title:'11. Уровень B1',detail:'69 блоков · 12 грамматических уроков, 450 слов, чтение, аудирование, речь и письмо',done:Object.keys(b1).filter(k=>b1[k]?.done).length,total:69,target:'english-b1'},
       {title:'12. Уровень B2',detail:'54 блока · продвинутая грамматика, 300 слов, чтение, аудирование, речь и письмо',done:(()=>{const b2=read('familyCenterEnglishB2_v1').progress||{};return Object.keys(b2).filter(k=>b2[k]?.done).length;})(),total:54,target:'english-b2'},
-      {title:'13. Уровень C1',detail:'54 блока · академическая аргументация, сложные тексты, речь и письмо',done:(()=>{const c1=read('familyCenterEnglishC1_v1').progress||{};return Object.keys(c1).filter(k=>c1[k]?.done).length;})(),total:54,target:'english-c1'},
-      {title:'14. Уровень C2',detail:'54 блока · экспертная аргументация, нюансы языка, сложные тексты и профессиональная коммуникация',done:(()=>{const c2=read('familyCenterEnglishC2_v1').progress||{};return Object.keys(c2).filter(k=>c2[k]?.done).length;})(),total:54,target:'english-c2'}
+      {title:'13. Уровень C1',detail:'54 блока · 300 слов, академическая аргументация, сложные тексты, речь и письмо',done:(()=>{const c1=read('familyCenterEnglishC1_v1').progress||{};return Object.keys(c1).filter(k=>c1[k]?.done).length;})(),total:54,target:'english-c1'},
+      {title:'14. Уровень C2',detail:'54 блока · 300 слов, экспертная аргументация, нюансы языка, сложные тексты и профессиональная коммуникация',done:(()=>{const c2=read('familyCenterEnglishC2_v1').progress||{};return Object.keys(c2).filter(k=>c2[k]?.done).length;})(),total:54,target:'english-c2'}
     ];
   }
   function render(){
