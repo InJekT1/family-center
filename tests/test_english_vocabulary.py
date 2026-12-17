@@ -156,7 +156,7 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
             else:
                 themes = json.loads(re.search(r",themes=(\[.*?\]),readings=", source, re.S).group(1))
                 levels[level] = [word[0] for theme in themes for word in theme[1]]
-                if level == "b1":
+                if level in ("b1", "b2"):
                     extra_match = re.search(r"const extraVocab=(\[.*?\]);", source, re.S)
                     self.assertIsNotNone(extra_match)
                     levels[level].extend(item[0] for item in json.loads(extra_match.group(1)))
@@ -164,9 +164,9 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
             "a1": (700, 700, 700),
             "a2": (581, 560, 1207),
             "b1": (852, 850, 2009),
-            "b2": (420, 420, 2409),
-            "c1": (300, 300, 2678),
-            "c2": (300, 300, 2940),
+            "b2": (461, 461, 2450),
+            "c1": (300, 300, 2719),
+            "c2": (300, 300, 2981),
         }
         seen = set()
         for level in ("a1", "a2", "b1", "b2", "c1", "c2"):
@@ -179,6 +179,42 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
 
 
 
+
+
+    def test_b2_expansion_adds_41_unique_bilingual_contextual_items(self):
+        source = (ROOT / "static" / "english_b2.js").read_text(encoding="utf-8")
+        match = re.search(r"const extraVocab=(\[.*?\]);", source, re.S)
+        self.assertIsNotNone(match)
+        items = json.loads(match.group(1))
+        self.assertEqual(len(items), 41)
+        self.assertEqual(len({normalize(item[0]) for item in items}), 41)
+        self.assertTrue(all(len(item) == 4 and all(str(value).strip() for value in item) for item in items))
+        self.assertEqual(len({item[2] for item in items}), 41)
+        self.assertTrue(all(len(item[2].split()) >= 8 for item in items))
+        self.assertIn("concat(extraVocab.map((w,wi)=>({id:'v-extra-'+wi", source)
+        self.assertIn("registerLevel('b2',allVocab())", source)
+
+    def test_b2_new_words_do_not_duplicate_any_existing_level(self):
+        source = (ROOT / "static" / "english_b2.js").read_text(encoding="utf-8")
+        items = json.loads(re.search(r"const extraVocab=(\[.*?\]);", source, re.S).group(1))
+        additions = {normalize(item[0]) for item in items}
+        known = set()
+        course = (ROOT / "static" / "english_course.js").read_text(encoding="utf-8")
+        known.update(normalize(word) for word, _ in extract_pairs(course.split("const words = [", 1)[1].split("\n  ];", 1)[0]))
+        a1 = (ROOT / "static" / "english_a1_expansion.js").read_text(encoding="utf-8")
+        known.update(normalize(item[0]) for item in json.loads(re.search(r"FamilyEnglishA1Expansion=(\[.*\]);", a1, re.S).group(1)))
+        a2 = (ROOT / "static" / "english_a2.js").read_text(encoding="utf-8")
+        known.update(normalize(word) for word, _ in extract_pairs(a2.split("const vocab=[", 1)[1].split("function allA2Words", 1)[0]))
+        a2x = (ROOT / "static" / "english_a2_expansion.js").read_text(encoding="utf-8")
+        known.update(normalize(item[0]) for item in json.loads(re.search(r"FamilyEnglishA2Expansion=(\[.*\]);", a2x, re.S).group(1)))
+        for level in ("b1", "b2", "c1", "c2"):
+            level_source = (ROOT / "static" / ("english_"+level+".js")).read_text(encoding="utf-8")
+            themes = json.loads(re.search(r",themes=(\[.*?\]),readings=", level_source, re.S).group(1))
+            known.update(normalize(word[0]) for theme in themes for word in theme[1])
+            if level == "b1":
+                extra = json.loads(re.search(r"const extraVocab=(\[.*?\]);", level_source, re.S).group(1))
+                known.update(normalize(item[0]) for item in extra)
+        self.assertFalse(additions.intersection(known))
 
     def test_b2_expansion_adds_120_unique_contextual_items(self):
         source = (ROOT / "static" / "english_b2.js").read_text(encoding="utf-8")
