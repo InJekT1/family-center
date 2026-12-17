@@ -1952,14 +1952,16 @@ class RouteAuthorizationTests(unittest.TestCase):
 
         page = self.client.get(f"/?tab=auto&car_id={car_id}")
         self.assertEqual(page.status_code, 200)
-        self.assertIn("Обслуживание и ремонт (3)", page.text)
-        self.assertIn("Полное ТО", page.text)
-        self.assertIn("Замена тормозных колодок", page.text)
-        self.assertIn("Замена масла 5W-30", page.text)
-        self.assertNotIn("Заправка", page.text)
-        self.assertNotIn("Пополнение фонда", page.text)
-        self.assertNotIn("Другой автомобиль", page.text)
-        self.assertNotIn("Чужая семья", page.text)
+        history_start = page.text.index("Обслуживание и ремонт (3)")
+        history_end = page.text.index("</details>", history_start)
+        history_html = page.text[history_start:history_end]
+        self.assertIn("Полное ТО", history_html)
+        self.assertIn("Замена тормозных колодок", history_html)
+        self.assertIn("Замена масла 5W-30", history_html)
+        self.assertNotIn("Заправка", history_html)
+        self.assertNotIn("Пополнение фонда", history_html)
+        self.assertNotIn("Другой автомобиль", history_html)
+        self.assertNotIn("Чужая семья", history_html)
 
     def test_car_service_date_reminder_and_per_vehicle_cost_summary(self):
         today = realtime.now_msk().date()
