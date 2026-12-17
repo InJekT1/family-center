@@ -96,7 +96,7 @@
     {% if car.next_service_title and car.next_service_mileage is not none and 0 < (car.next_service_mileage - car.current_mileage) <= 1000 %}
     <div class="card" role="status" style="background:#fff7ed;border:1.5px solid #f59e0b;">
         <div style="font-weight:750;color:#9a3412;font-size:14px;">🛒 Пора подготовить всё для ТО</div>
-        <div style="font-size:12px;color:#9a3412;margin-top:4px;">До «{{ car.next_service_title }}» — осталось {{ car.next_service_mileage - car.current_mileage }} км. Закажите расходники и запчасти заранее, чтобы к сроку всё было готово.</div>
+        <div style="font-size:12px;color:#9a3412;margin-top:4px;">До «{{ car.next_service_title }}». Осталось {{ car.next_service_mileage - car.current_mileage }} км. Закажите расходники и запчасти заранее, чтобы к сроку всё было готово.</div>
         {% if car.next_service_items %}<div style="font-size:12px;margin-top:8px;"><b>Что купить:</b> {{ car.next_service_items }}</div>{% endif %}
     </div>
     {% endif %}
