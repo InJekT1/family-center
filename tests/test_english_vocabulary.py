@@ -57,7 +57,7 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
         self.assertTrue(added.intersection(higher), "cross-level repeats should exist in teaching material")
         self.assertLess(len(added | higher), len(added) + len(higher), "cumulative counts must use a set of English headwords")
 
-    def test_b1_expansion_has_230_unique_bilingual_contextual_units(self):
+    def test_b1_expansion_has_402_unique_bilingual_contextual_units(self):
         source = (ROOT / "static" / "english_b1.js").read_text(encoding="utf-8")
         match = re.search(r"const extraVocab=(\[.*?\]);", source, re.S)
         self.assertIsNotNone(match)
@@ -169,7 +169,7 @@ class EnglishB1VocabularyIntegrationTests(unittest.TestCase):
         source = (ROOT / "static" / "english_b1.js").read_text(encoding="utf-8")
         match = re.search(r"const extraVocab=(\[.*?\]);", source, re.S)
         items = json.loads(match.group(1))
-        self.assertEqual(len(items), 230)
+        self.assertEqual(len(items), 402)
         self.assertEqual([item[0] for item in items[:92]][0], "approach")
         self.assertEqual([item[0] for item in items[:92]][-1], "commitment")
         self.assertEqual([item[0] for item in items[92:]][0], "abnormal")
