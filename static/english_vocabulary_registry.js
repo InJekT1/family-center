@@ -166,7 +166,7 @@
   let migratedRecords = 0;
   const maybeMigrateLegacyProgress = () => {
     if (!document.body?.dataset.userId || !document.body?.dataset.familyId) return;
-    if (window.FamilyEnglishLegacyImportPending) return;
+    if (!window.FamilyEnglishSyncReady || window.FamilyEnglishLegacyImportPending) return;
     migratedRecords = migrateLegacyProgress();
   };
   if (window.FamilyEnglishSyncReady) maybeMigrateLegacyProgress();
