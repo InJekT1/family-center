@@ -3,11 +3,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from sqlalchemy import create_engine, inspect
+from sqlalchemy import create_engine, inspect, event
 from sqlalchemy.orm import sessionmaker
 
 from app import models
-from app.realtime import create_daily_database_backup, restore_database_backup, run_auto_migrations
+from app.realtime import _backup_sqlite_database, create_daily_database_backup, restore_database_backup, run_auto_migrations
 
 
 def run_backup(target_engine):
@@ -271,6 +271,104 @@ class DatabaseMigrationSafetyTests(unittest.TestCase):
             finally:
                 test_engine.dispose()
 
+
+    def test_backup_skips_memory_missing_empty_and_non_sqlite_databases(self):
+        from types import SimpleNamespace
+
+        unsupported = SimpleNamespace(
+            dialect=SimpleNamespace(name="postgresql"),
+            url=SimpleNamespace(database="unused"),
+        )
+        self.assertIsNone(_backup_sqlite_database(unsupported))
+        self.assertIsNone(create_daily_database_backup(unsupported))
+
+        memory_engine = create_engine("sqlite:///:memory:")
+        try:
+            self.assertIsNone(_backup_sqlite_database(memory_engine))
+            self.assertIsNone(create_daily_database_backup(memory_engine))
+        finally:
+            memory_engine.dispose()
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            missing_engine = create_engine(f"sqlite:///{Path(temp_dir) / 'missing.db'}")
+            try:
+                self.assertIsNone(_backup_sqlite_database(missing_engine))
+                self.assertIsNone(create_daily_database_backup(missing_engine))
+            finally:
+                missing_engine.dispose()
+
+            empty_path = Path(temp_dir) / "empty.db"
+            empty_path.touch()
+            empty_engine = create_engine(f"sqlite:///{empty_path}")
+            try:
+                self.assertIsNone(_backup_sqlite_database(empty_engine))
+                self.assertIsNone(create_daily_database_backup(empty_engine))
+            finally:
+                empty_engine.dispose()
+
+    def test_backup_destination_must_stay_inside_backup_directory(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database_path = Path(temp_dir) / "family.db"
+            outside_path = Path(temp_dir) / "outside.sqlite3"
+            test_engine = create_engine(f"sqlite:///{database_path}")
+            try:
+                models.Base.metadata.create_all(bind=test_engine)
+                with self.assertRaisesRegex(ValueError, "inside the database backup directory"):
+                    _backup_sqlite_database(test_engine, backup_path=outside_path)
+            finally:
+                test_engine.dispose()
+
+    def test_corrupt_daily_backup_is_replaced_and_old_backups_are_pruned(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database_path = Path(temp_dir) / "family.db"
+            test_engine = create_engine(f"sqlite:///{database_path}")
+            try:
+                models.Base.metadata.create_all(bind=test_engine)
+                backup_dir = database_path.parent / "backups"
+                backup_dir.mkdir()
+                daily_path = backup_dir / f"family-{__import__('datetime').datetime.now(__import__('datetime').timezone.utc).strftime('%Y%m%d')}-daily.sqlite3"
+                daily_path.write_bytes(b"not a sqlite database")
+                for index in range(3):
+                    (backup_dir / f"family-old-{index}.sqlite3").write_bytes(b"old backup")
+
+                backup = create_daily_database_backup(test_engine, retention=2)
+
+                self.assertTrue(backup.is_file())
+                with sqlite3.connect(str(backup)) as check:
+                    self.assertEqual(check.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+                self.assertEqual(len(list(backup_dir.glob("family-*.sqlite3"))), 2)
+            finally:
+                test_engine.dispose()
+
+    def test_restore_rejects_corrupt_backup_and_removes_partial_destination(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            broken = Path(temp_dir) / "broken.sqlite3"
+            destination = Path(temp_dir) / "restored" / "new.sqlite3"
+            broken.write_bytes(b"not a sqlite database")
+
+            with self.assertRaises(sqlite3.DatabaseError):
+                restore_database_backup(broken, destination)
+
+            self.assertFalse(destination.exists())
+
+    def test_migrations_propagate_unexpected_alter_errors(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            test_engine = create_engine(f"sqlite:///{Path(temp_dir) / 'migration-error.db'}")
+            try:
+                models.Base.metadata.create_all(bind=test_engine)
+
+                def reject_first_alter(conn, cursor, statement, parameters, context, executemany):
+                    if statement.startswith("ALTER TABLE families ADD COLUMN food_fund_budget"):
+                        raise RuntimeError("unexpected migration failure")
+
+                event.listen(test_engine, "before_cursor_execute", reject_first_alter)
+                try:
+                    with self.assertRaisesRegex(RuntimeError, "unexpected migration failure"):
+                        run_auto_migrations(target_engine=test_engine, create_backup=False)
+                finally:
+                    event.remove(test_engine, "before_cursor_execute", reject_first_alter)
+            finally:
+                test_engine.dispose()
 
 if __name__ == "__main__":
     unittest.main()
