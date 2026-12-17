@@ -2786,7 +2786,7 @@ class EnglishExamHistoryAndSpacedRepetitionTests(unittest.TestCase):
             self.assertIn("attemptCount:", script, filename)
             self.assertIn("lastAttempt:attempt", script, filename)
             self.assertIn("best,passed:Boolean(best.passed||passed)", script, filename)
-            self.assertIn("history].slice(-50)", script, filename)
+            self.assertIn("attempt].slice(-50)", script, filename)
 
     def test_advanced_vocabulary_review_can_reach_the_full_30_day_interval(self):
         root = Path(__file__).resolve().parents[1]
