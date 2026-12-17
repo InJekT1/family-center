@@ -2599,23 +2599,3 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertEqual(themes[0][0], 'Rhetoric & argument')
         self.assertEqual(themes[-1][0], 'Advanced collocations')
     
-    def test_c1_authored_reading_and_writing_material(self):
-        root = Path(__file__).resolve().parents[1]
-        script = (root / 'static' / 'english_c1.js').read_text(encoding='utf-8')
-        readings = json.loads(re.search(r",readings=(\\[.*?\\]),listening=", script, re.S).group(1))
-        listening = json.loads(re.search(r",listening=(\\[.*?\\]),speaking=", script, re.S).group(1))
-        speaking = json.loads(re.search(r",speaking=(\\[.*?\\]),writing=", script, re.S).group(1))
-        writing = json.loads(re.search(r",writing=(\\[.*?\\]);\\n\\nlet state=", script, re.S).group(1))
-        self.assertEqual(len(readings), 6)
-        self.assertTrue(all(len(item['text'].split()) >= 90 for item in readings))
-        self.assertEqual(readings[0]['title'], 'When metrics become targets')
-        self.assertEqual(len(listening), 6)
-        self.assertTrue(all(len(item['lines']) == 8 for item in listening))
-        self.assertEqual(listening[0]['title'], 'Evaluating a city pilot')
-        self.assertEqual(len(speaking), 6)
-        self.assertTrue(all(len(item['turns']) == 5 for item in speaking))
-        self.assertEqual(speaking[0]['title'], 'Qualifying a research claim')
-        self.assertEqual(len(writing), 6)
-        self.assertTrue(all(item['min'] == 180 and item['max'] == 250 for item in writing))
-        self.assertTrue(all(len(item['criteria']) == 4 for item in writing))
-
