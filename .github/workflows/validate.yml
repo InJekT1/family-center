@@ -60,11 +60,12 @@ jobs:
           VOICE_UPLOAD_DIR: /tmp/family-center-voice
         run: python -m unittest tests.test_helpers -v
 
-      - name: Run interface and course regression tests
+      - name: Run English vocabulary regression tests
         env:
           SESSION_SECRET: ci-only-session-secret
           VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_interface_assets -v
+        run: python -m unittest tests.test_english_vocabulary -v
+
 
       - name: Run route authorization tests
         env:
