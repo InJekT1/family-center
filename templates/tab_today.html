@@ -30,10 +30,10 @@
         #today .today-event:last-child { border-bottom:0; padding-bottom:0; }
         #today .today-event-icon { width:32px; height:32px; flex:0 0 32px; display:grid; place-items:center; background:var(--surface-2, var(--bg)); border-radius:10px; font-size:15px; }
         #today .today-muted { color:var(--muted); font-size:12px; }
-        #today .today-task { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--border); font-size:14px; min-width:0; }
+        #today .today-task { display:flex; align-items:center; gap:8px; padding:5px 0; border-bottom:1px solid var(--border); font-size:13px; min-width:0; }
         #today .today-task:last-child { border-bottom:0; }
         #today .today-task > div { min-width:0; overflow-wrap:anywhere; }
-        #today .today-check { width:30px; height:30px; min-width:30px; flex:0 0 30px; padding:0; border-radius:9px; border:1.5px solid var(--muted); background:transparent; color:var(--primary); font-size:17px; font-weight:800; line-height:1; display:grid; place-items:center; }
+        #today .today-check { width:25px; height:25px; min-width:25px; flex:0 0 25px; padding:0; border-radius:50%; border:1.7px solid var(--primary); background:transparent; color:var(--primary); font-size:14px; font-weight:850; line-height:1; display:grid; place-items:center; box-shadow:none; }
         #today .today-check:focus-visible { outline:3px solid var(--primary); outline-offset:2px; }
         #today .today-progress { margin:0 0 8px; padding:10px 11px; border-radius:12px; background:var(--surface-2, var(--bg)); }
         #today .today-progress-track { height:7px; overflow:hidden; border-radius:99px; background:var(--border); }
@@ -45,6 +45,12 @@
         #today .today-stat-actions button { min-height:34px; height:34px; width:auto; padding:0 9px; font-size:12px; }
         #today .today-stat[role="button"]:focus-visible { outline:3px solid var(--primary); outline-offset:2px; }
         #today .today-empty { color:var(--muted); font-size:13px; padding:7px 0; }
+        #today .today-fold { margin:0; }
+        #today .today-fold > summary { display:flex; align-items:center; justify-content:space-between; gap:8px; cursor:pointer; list-style:none; min-height:32px; }
+        #today .today-fold > summary::-webkit-details-marker { display:none; }
+        #today .today-fold > summary::after { content:"⌄"; color:var(--muted); font-size:17px; transition:transform .15s ease; }
+        #today .today-fold[open] > summary::after { transform:rotate(180deg); }
+        #today .today-count { display:inline-flex; min-width:22px; height:22px; align-items:center; justify-content:center; padding:0 6px; border-radius:99px; background:var(--surface-2,var(--bg)); color:var(--text); font-size:11px; font-weight:750; }
         #today .today-done { color:var(--success,var(--primary)); font-size:13px; font-weight:650; padding:8px 0 2px; }
         @media (max-width:360px) {
             #today .today-title {font-size:19px;}
@@ -69,11 +75,11 @@
     {% set completed_today_tasks = today_tasks | selectattr('is_done', 'equalto', True) | list %}
     {% set displayed_today_tasks = (active_today_tasks + completed_today_tasks)[:5] %}
     {% set has_events = upcoming_visits_today or active_treatments or (bdays | selectattr('days_left', 'le', 7) | list) %}
-    <section class="card">
-        <div class="today-section-head">
-            <h3>Ближайшие события</h3>
-            <span class="today-muted">Сегодня и далее</span>
-        </div>
+    {% set today_event_count = (upcoming_visits_today | length) + (active_treatments | length) + (bdays | selectattr('days_left', 'le', 7) | list | length) %}
+    <section class="card" style="padding:12px 14px;">
+        <details class="today-fold">
+            <summary><span style="font-size:14px;font-weight:750;">Ближайшие события</span><span class="today-count" aria-label="{{ today_event_count }} событий">{{ today_event_count }}</span></summary>
+            <div style="padding-top:7px;">
 
         {% if active_treatments %}
             {% for tr in active_treatments %}
@@ -122,15 +128,14 @@
         {% if user.show_health or user.show_bdays %}
         <button type="button" class="secondary today-link" style="margin-top:10px;" onclick="showTab('health', null)">Открыть здоровье и события →</button>
         {% endif %}
+            </div>
+        </details>
     </section>
 
-    <section class="card">
-        <div class="today-section-head">
-            <h3>Задачи</h3>
-            {% if user.show_tasks or has_assigned_tasks %}
-            <button type="button" class="secondary today-link" onclick="showTab('tasks', document.getElementById('nav-tasks'))">Все дела →</button>
-            {% endif %}
-        </div>
+    <section class="card" style="padding:12px 14px;">
+        <details class="today-fold">
+            <summary><span style="font-size:14px;font-weight:750;">Задачи</span><span style="display:flex;align-items:center;gap:8px;"><span class="today-count" aria-label="{{ active_today_tasks | length }} активных задач">{{ active_today_tasks | length }}</span>{% if user.show_tasks or has_assigned_tasks %}<span class="today-muted" style="font-size:11px;">Все дела →</span>{% endif %}</span></summary>
+            <div style="padding-top:7px;">
         {% if today_tasks %}
         <div class="today-progress" aria-label="Прогресс задач за сегодня">
             <div class="row" style="justify-content:space-between;gap:8px;margin-bottom:7px;">
@@ -148,7 +153,7 @@
             {% if not active_today_tasks %}
             <div class="today-done">Все задачи на сегодня выполнены.</div>
             {% endif %}
-            {% for t in displayed_today_tasks %}
+            {% for t in today_tasks %}
             <div class="today-task{% if t.is_done %} is-complete{% endif %}">
                 <form action="/taskitem/toggle/{{ t.id }}" method="post" style="margin:0;">
                     <input type="hidden" name="return_tab" value="today">
@@ -160,10 +165,13 @@
                 </div>
             </div>
             {% endfor %}
-            {% if today_tasks | length > (displayed_today_tasks | length) %}
-            <div class="today-muted" style="padding-top:8px;">И ещё {{ today_tasks | length - (displayed_today_tasks | length) }} задач в разделе «Дела».</div>
-            {% endif %}
+
         {% endif %}
+        {% if user.show_tasks or has_assigned_tasks %}
+        <button type="button" class="secondary today-link" style="margin-top:8px;" onclick="showTab('tasks', document.getElementById('nav-tasks'))">Открыть все дела →</button>
+        {% endif %}
+            </div>
+        </details>
     </section>
 
     <div class="today-stat-grid">
