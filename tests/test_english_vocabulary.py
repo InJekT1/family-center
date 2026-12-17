@@ -60,14 +60,17 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
 
     def test_cross_level_headword_reuse_is_deduplicated(self):
         added = {lexical_id(item[0], item[1]) for item in self.expansion}
+        base_section = self.course.split("const words = [", 1)[1].split("\n  ];", 1)[0]
+        base = {lexical_id(word, translation) for word, translation in extract_pairs(base_section)}
         higher = set()
         for level in ("a2", "b1", "b2", "c1", "c2"):
             source = (ROOT / "static" / ("english_"+level+".js")).read_text(encoding="utf-8")
             start = "const vocab=[" if level == "a2" else "themes=["
             end = "function allA2Words" if level == "a2" else "function allVocab"
             higher.update(lexical_id(word, translation) for word, translation in extract_pairs(source.split(start, 1)[1].split(end, 1)[0]))
-        self.assertTrue(added.intersection(higher), "cross-level repeats should exist in teaching material")
-        self.assertLess(len(added | higher), len(added) + len(higher), "cumulative counts must use a set of English headwords")
+        self.assertTrue(base.intersection(higher), "the original A1 core shares headwords with later levels")
+        self.assertFalse(added.intersection(higher), "the 331 new A1 entries must not duplicate later levels")
+        self.assertLess(len(base | higher), len(base) + len(higher), "cumulative counts must use a set of English headwords")
 
     def test_b1_expansion_has_402_unique_bilingual_contextual_units(self):
         source = (ROOT / "static" / "english_b1.js").read_text(encoding="utf-8")
