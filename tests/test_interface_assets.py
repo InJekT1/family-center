@@ -3316,7 +3316,7 @@ class EnglishA1VocabularyExpansionTests(unittest.TestCase):
                 source = source.split("const vocab=[", 1)[1].split("function allA2Words", 1)[0]
             else:
                 source = source.split("themes=", 1)[1].split("function allVocab", 1)[0]
-            higher_words.update(match.group(1).casefold() for match in re.finditer(r'\\[\\s*[\'"]([^\'"]{2,60})[\'"]\\s*,\\s*[\'"]([^\'"]{2,80})[\'"]\\s*,', source))
+            higher_words.update(match.group(2).casefold() for match in re.finditer(r"\[\s*([\"'])([^\"']{2,60})\1\s*,", source))
         self.assertFalse(added_words.intersection(higher_words))
         self.assertIn("...(window.FamilyEnglishA1Expansion||[])", base)
         self.assertIn("english_a1_expansion.js", (root / "templates" / "index.html").read_text(encoding="utf-8"))
