@@ -10,23 +10,23 @@
   function mergeRecord(id,record){
     const old=state.items[id];
     if(!old){state.items[id]=record;return;}
-    old.attempts=(Number(old.attempts)||0)+(Number(record.attempts)||0);
+    old.attempts=Math.max(Number(old.attempts)||0,Number(record.attempts)||0);
     old.step=Math.max(Number(old.step)||0,Number(record.step)||0);
     old.streak=Math.max(Number(old.streak)||0,Number(record.streak)||0);
     old.intervalDays=Math.max(Number(old.intervalDays)||0,Number(record.intervalDays)||0);
     const dates=[Number(old.dueAt)||0,Number(record.dueAt)||0].filter(x=>x>0);
-    old.dueAt=dates.length?Math.min(...dates):0;
+    old.dueAt=dates.length?Math.max(...dates):0;
     old.lastReviewedAt=[old.lastReviewedAt,record.lastReviewedAt].filter(Boolean).sort().at(-1)||'';
     old.levels=[...new Set([...(old.levels||[]),...(record.levels||[])])];
     old.updatedAt=new Date().toISOString();
   }
   function fromLegacy(item,word,level){
-    const rawStep=Number(item.step??item.interval??Math.max(0,Number(item.repetitions||0)-1)??0);
+    const rawStep=level==='a2'?(Number(item.repetitions)||Math.max(0,INTERVALS.indexOf(Number(item.interval))+1)):(item.step!==undefined?Number(item.step):item.interval!==undefined?Number(item.interval):Number(item.repetitions)||0);
     const step=Math.max(0,Math.min(INTERVALS.length,rawStep));
     return {id:idOf(word),word:word.word,translation:word.translation||word.ru||'',step,streak:Number(item.streak||item.repetitions||step)||0,attempts:Number(item.attempts)||0,intervalDays:Number(item.intervalDays)||INTERVALS[Math.max(0,step-1)]||0,dueAt:Number(item.dueAt)||0,lastReviewedAt:item.lastReviewedAt||item.updatedAt||'',levels:[level],updatedAt:new Date().toISOString(),migrated:true};
   }
   function importLegacy(level,words,legacy){
-    if(state.imports[level])return {imported:0,skipped:true};
+    
     const byLocal=new Map((words||[]).map(word=>[String(word.id??''),word]));
     const byCanonical=new Map((words||[]).map(word=>[idOf(word),word]));
     let imported=0;
