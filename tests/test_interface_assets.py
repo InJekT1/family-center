@@ -2792,7 +2792,7 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertIn("target:'english-c2'", path)
         self.assertIn("c2:'familyCenterEnglishC2Exam_v1'", cert)
         self.assertIn('familyCenterEnglishC2Exam_v1', daily)
-        self.assertIn('Словарь C1 · 323 слов в 20 темах', template)
+        self.assertIn('Словарь C1 · 323 слова в 20 темах', template)
         self.assertIn('Словарь C2 · 300 слов в 20 темах', template)
         self.assertIn("dueCount('c1')", daily)
         self.assertIn("dueCount('c2')", daily)
