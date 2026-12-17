@@ -708,6 +708,7 @@ def run_mobile(browser, base_url: str) -> None:
     # The standalone offline shell has no authenticated-page data attributes.
     # It must still initialize from the account-scoped IndexedDB snapshot.
     offline_page = context.new_page()
+    offline_page.add_init_script("window.__FC_E2E__ = true;")
     offline_page_errors: list[str] = []
     offline_page.on("pageerror", lambda error: offline_page_errors.append(str(error)))
     offline_page.add_init_script("""
@@ -749,6 +750,7 @@ def run_mobile(browser, base_url: str) -> None:
     offline_page.goto(base_url + "/static/offline.html", wait_until="domcontentloaded")
     reveal_offline_data(offline_page)
     parallel_offline_page = context.new_page()
+    parallel_offline_page.add_init_script("window.__FC_E2E__ = true;")
     parallel_offline_page.add_init_script("""
         Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
         Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
@@ -1092,9 +1094,14 @@ def run_mobile(browser, base_url: str) -> None:
         const queue = await store.list('queue');
         return queue.map(item => ({ kind: item.kind || 'task', status: item.status || 'pending' }));
     }""")
+    sync_debug = {
+        "offline": offline_page.evaluate("() => window.__fcOfflineSyncDebug || []"),
+        "parallel": parallel_offline_page.evaluate("() => window.__fcOfflineSyncDebug || []"),
+    }
     assert sync_calls == {"tasks": 4, "task_state": 4, "budget": 2, "budget_transaction": 1}, (
         "Reconnect should replay the original queue, then replay the task enqueued during "
-        f"the first pass; got {sync_calls}; status={status_text!r}; queue={queue_state!r}"
+        f"the first pass; got {sync_calls}; status={status_text!r}; queue={queue_state!r}; "
+        f"sync_debug={sync_debug!r}"
     )
     assert queue_state == [], f"Successfully synced operations should be removed; got {queue_state!r}"
     assert task_sync_order == [True, False, True, False], (
