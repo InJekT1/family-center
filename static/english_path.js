@@ -5,20 +5,24 @@
   const count=(obj,n,pred)=>Array.from({length:n},(_,i)=>i).filter(i=>pred(obj[i])).length;
   function stages(){
     const a=read('familyCenterEnglishA0_v1'),r=read('familyCenterEnglishReading_v1'),f=read('familyCenterEnglishFoundationsA0_v1'),u=read('familyCenterEnglishUnitsA1_v1'),g=read('familyCenterEnglishGrammarA1_v1'),d=read('familyCenterEnglishDialogsA1_v1');
+    const exams=read('familyCenterEnglishExams_v1');
+    const examPassed=items=>Array.isArray(items)&&items.some(x=>x&&x.passed&&Number(x.percent)>=80);
     const b1=read('familyCenterEnglishB1_v1').progress||{};
     return [
       {title:'1. Алфавит',detail:'7 уроков • буквы и названия',done:count(a,7,x=>x&&x.done),total:7,target:'english-course'},
       {title:'2. Звуки и чтение',detail:'12 уроков • звуки, сочетания и чтение',done:count(r,12,x=>x&&x.done),total:12,target:'english-reading-course'},
       {title:'3. Первые фразы и общение A0',detail:'10 уроков • знакомство, вопросы и простые предложения',done:count(f,10,x=>x&&x.done),total:10,target:'english-foundations-a0'},
-      {title:'4. Словарь A1',detail:'369 слов • 11 последовательных тем',done:count(u,11,x=>x&&x.done),total:11,target:'english-vocabulary-units'},
-      {title:'5. Грамматика A1',detail:'18 уроков • базовые времена, вопросы и отрицания',done:count(g,18,x=>x&&x.done),total:18,target:'english-grammar-a1'},
-      {title:'6. Диалоги и аудирование',detail:'10 ситуаций • понимание речи',done:count(d,10,x=>x&&x.done),total:10,target:'english-dialogues-a1'},
-      {title:'8. Письменная практика',detail:'4 навыка • фразы, конструктор, исправление и мини-тексты',done:(()=>{const progress=read('familyCenterEnglishWriting_v1'),a0=progress.a0||{},a1=progress.a1||{},micro=read('familyCenterEnglishMicrotexts_v1');const modes=['translate','build','fix'].filter(mode=>{const attempts=mode==='translate'?(a0.modes?.translate?.attempts||a0.attempts||a1.modes?.translate?.attempts||a1.attempts||0):(a0.modes?.[mode]?.attempts||a1.modes?.[mode]?.attempts||0);return attempts>0;}).length;const textDone=(micro.a0?.completed?.length||0)+(micro.a1?.completed?.length||0);const connectorDone=(read('familyCenterEnglishConnectors_v1').a0?.attempts||0)+(read('familyCenterEnglishConnectors_v1').a1?.attempts||0);return modes+(textDone>0?1:0)+(connectorDone>0?1:0);})(),total:5,target:'english-connectors'},
-      {title:'9. Уровень A2',detail:'23 блока · грамматика, словарь, чтение, письмо, диалоги и аудирование',done:(()=>{const a=read('familyCenterEnglishA2_v1').progress||{};return Object.keys(a).filter(k=>a[k]?.done).length;})(),total:23,target:'english-a2'},
-      {title:'10. Уровень B1',detail:'64 блока · 12 грамматических уроков, 240 слов, чтение, аудирование, речь и письмо',done:Object.keys(b1).filter(k=>b1[k]?.done).length,total:64,target:'english-b1'}
-      ,{title:'11. Уровень B2',detail:'44 блока · продвинутая грамматика, 100 слов, чтение, аудирование, речь и письмо',done:(()=>{const b2=read('familyCenterEnglishB2_v1').progress||{};return Object.keys(b2).filter(k=>b2[k]?.done).length;})(),total:44,target:'english-b2'}
-      ,{title:'12. Уровень C1',detail:'44 блока · академическая аргументация, сложные тексты, речь и письмо',done:(()=>{const c1=read('familyCenterEnglishC1_v1').progress||{};return Object.keys(c1).filter(k=>c1[k]?.done).length;})(),total:44,target:'english-c1'}
-      ,{title:'13. Уровень C2',detail:'44 блока · экспертная аргументация, нюансы языка, сложные тексты и профессиональная коммуникация',done:(()=>{const c2=read('familyCenterEnglishC2_v1').progress||{};return Object.keys(c2).filter(k=>c2[k]?.done).length;})(),total:44,target:'english-c2'}
+      {title:'4. Итоговый экзамен A0',detail:'Контроль основ • зачёт от 80%',done:examPassed(exams.a0)?1:0,total:1,target:'english-exam-levels'},
+      {title:'5. Словарь A1',detail:'369 слов • 11 последовательных тем',done:count(u,11,x=>x&&x.done),total:11,target:'english-vocabulary-units'},
+      {title:'6. Грамматика A1',detail:'18 уроков • базовые времена, вопросы и отрицания',done:count(g,18,x=>x&&x.done),total:18,target:'english-grammar-a1'},
+      {title:'7. Диалоги и аудирование',detail:'10 ситуаций • понимание речи',done:count(d,10,x=>x&&x.done),total:10,target:'english-dialogues-a1'},
+      {title:'8. Итоговый экзамен A1',detail:'Проверка словаря, грамматики, чтения и диалогов • от 80%',done:examPassed(exams.a1)?1:0,total:1,target:'english-exam-levels'},
+      {title:'9. Письменная практика',detail:'5 практик • перевод, конструктор, исправление, мини-тексты и связки',done:(()=>{const progress=read('familyCenterEnglishWriting_v1'),a0=progress.a0||{},a1=progress.a1||{},micro=read('familyCenterEnglishMicrotexts_v1');const modes=['translate','build','fix'].filter(mode=>{const attempts=mode==='translate'?(a0.modes?.translate?.attempts||a0.attempts||a1.modes?.translate?.attempts||a1.attempts||0):(a0.modes?.[mode]?.attempts||a1.modes?.[mode]?.attempts||0);return attempts>0;}).length;const textDone=(micro.a0?.completed?.length||0)+(micro.a1?.completed?.length||0);const connectorDone=(read('familyCenterEnglishConnectors_v1').a0?.attempts||0)+(read('familyCenterEnglishConnectors_v1').a1?.attempts||0);return modes+(textDone>0?1:0)+(connectorDone>0?1:0);})(),total:5,target:'english-connectors'},
+      {title:'10. Уровень A2',detail:'23 блока · грамматика, словарь, чтение, письмо, диалоги и аудирование',done:(()=>{const a=read('familyCenterEnglishA2_v1').progress||{};return Object.keys(a).filter(k=>a[k]?.done).length;})(),total:23,target:'english-a2'},
+      {title:'11. Уровень B1',detail:'64 блока · 12 грамматических уроков, 240 слов, чтение, аудирование, речь и письмо',done:Object.keys(b1).filter(k=>b1[k]?.done).length,total:64,target:'english-b1'},
+      {title:'12. Уровень B2',detail:'44 блока · продвинутая грамматика, 100 слов, чтение, аудирование, речь и письмо',done:(()=>{const b2=read('familyCenterEnglishB2_v1').progress||{};return Object.keys(b2).filter(k=>b2[k]?.done).length;})(),total:44,target:'english-b2'},
+      {title:'13. Уровень C1',detail:'44 блока · академическая аргументация, сложные тексты, речь и письмо',done:(()=>{const c1=read('familyCenterEnglishC1_v1').progress||{};return Object.keys(c1).filter(k=>c1[k]?.done).length;})(),total:44,target:'english-c1'},
+      {title:'14. Уровень C2',detail:'44 блока · экспертная аргументация, нюансы языка, сложные тексты и профессиональная коммуникация',done:(()=>{const c2=read('familyCenterEnglishC2_v1').progress||{};return Object.keys(c2).filter(k=>c2[k]?.done).length;})(),total:44,target:'english-c2'}
     ];
   }
   function render(){
