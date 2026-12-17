@@ -2488,6 +2488,7 @@ class EnglishB1CourseQualityTests(unittest.TestCase):
         self.assertIn('{"title":"Present Perfect и Past Simple"', script)
         self.assertIn("const total=64", script)
         self.assertIn("return shuffle(out)", script)
+        self.assertNotIn("slice(0,40)", script)
         self.assertIn("count()===total", script)
 
 
@@ -2561,7 +2562,7 @@ class EnglishB2CompleteCourseTests(unittest.TestCase):
         self.assertIn("familyCenterEnglishB2Exam_v1", script)
 
 
-    def test_b2_exam_has_forty_questions_eighty_percent_threshold_and_best_result_retention(self):
+    def test_b2_exam_keeps_all_forty_four_questions_eighty_percent_threshold_and_best_result(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_b2.js").read_text(encoding="utf-8")
         self.assertIn("return shuffle(out)", script)
@@ -3010,3 +3011,12 @@ class EnglishAdvancedExamBlueprintTests(unittest.TestCase):
             self.assertIn("exam-extra-fixed-1", script, level)
             self.assertIn("exam-extra-fixed-2", script, level)
             self.assertIn("id:'exam-extra-'+i", script, level)
+
+
+class EnglishAdvancedExamUiCountTests(unittest.TestCase):
+    def test_advanced_exam_ui_displays_the_actual_question_bank_sizes(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        self.assertIn("Итоговый экзамен B1 · 50 вопросов", template)
+        for level in ("B2", "C1", "C2"):
+            self.assertIn(f"Итоговый экзамен {level} · 44 вопроса", template)
