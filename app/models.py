@@ -244,6 +244,8 @@ class CarProfile(Base):
     id = Column(Integer, primary_key=True, index=True)
     family_id = Column(Integer, ForeignKey("families.id"))
     car_name = Column(String, default="Мой автомобиль")
+    car_type = Column(String(20), default="sedan")
+    car_color = Column(String(20), default="#64748b")
     current_mileage = Column(Integer, default=0)
     last_oil_mileage = Column(Integer, default=0)
     oil_interval = Column(Integer, default=7500)
