@@ -55,6 +55,13 @@
     <div class="card" role="alert" style="border:1px solid var(--danger);color:var(--danger);">Проверьте название, категорию, дату и интервал напоминания.</div>
     {% elif seasonal_error == 'invalid_cost' %}
     <div class="card" role="alert" style="border:1px solid var(--danger);color:var(--danger);">Проверьте стоимость обслуживания.</div>
+    {% elif seasonal_error == 'invalid_template' %}
+    <div class="card" role="alert" style="border:1px solid var(--danger);color:var(--danger);">Не удалось применить шаблон обслуживания.</div>
+    {% endif %}
+    {% if seasonal_added or seasonal_skipped %}
+    <div class="card" role="status" style="font-size:12px;">
+        Добавлено напоминаний: <b>{{ seasonal_added or 0 }}</b>{% if seasonal_skipped %} · Уже были в списке: {{ seasonal_skipped }}{% endif %}
+    </div>
     {% endif %}
     {% set km_since_oil = car.current_mileage - car.last_oil_mileage %}
     {% set km_until_oil = car.oil_interval - km_since_oil %}
@@ -241,8 +248,23 @@
                 {% else %}
                 <div style="font-size:12px;color:var(--muted);padding:4px 0 10px;">Добавьте напоминания о шинах, аккумуляторе, жидкостях, страховке или техосмотре.</div>
                 {% endif %}
+                <div style="margin:8px 0;padding:9px;background:var(--surface-secondary,rgba(127,127,127,.07));border-radius:10px;">
+                    <div style="font-size:11px;color:var(--muted);margin-bottom:7px;">Быстро добавить готовый набор</div>
+                    <div class="grid-2" style="gap:7px;">
+                        <form action="/car/seasonal/apply-template" method="post" style="margin:0;">
+                            <input type="hidden" name="car_id" value="{{ car.id }}">
+                            <input type="hidden" name="template_key" value="winter">
+                            <button type="submit" class="secondary" style="width:100%;margin:0;">❄️ К зиме</button>
+                        </form>
+                        <form action="/car/seasonal/apply-template" method="post" style="margin:0;">
+                            <input type="hidden" name="car_id" value="{{ car.id }}">
+                            <input type="hidden" name="template_key" value="summer">
+                            <button type="submit" class="secondary" style="width:100%;margin:0;">☀️ К лету</button>
+                        </form>
+                    </div>
+                </div>
                 <details style="margin-top:8px;">
-                    <summary style="cursor:pointer;color:var(--primary);font-size:13px;font-weight:600;">＋ Добавить напоминание</summary>
+                    <summary style="cursor:pointer;color:var(--primary);font-size:13px;font-weight:600;">＋ Добавить напоминание вручную</summary>
                     <form action="/car/seasonal/add" method="post" style="margin-top:10px;">
                         <input type="hidden" name="car_id" value="{{ car.id }}">
                         <input type="text" name="title" maxlength="80" placeholder="Например, переобуть автомобиль" required>
