@@ -2586,8 +2586,8 @@ class EnglishC1StageTests(unittest.TestCase):
     def test_c1_has_original_advanced_grammar_and_vocabulary(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / 'static' / 'english_c1.js').read_text(encoding='utf-8')
-        grammar = json.loads(re.search(r"const grammar=(\\[.*?\\]),themes=", script, re.S).group(1))
-        themes = json.loads(re.search(r",themes=(\\[.*?\\]),readings=", script, re.S).group(1))
+        grammar = json.loads(re.search(r"const grammar=(\[.*?\]),themes=", script, re.S).group(1))
+        themes = json.loads(re.search(r",themes=(\[.*?\]),readings=", script, re.S).group(1))
         self.assertEqual(len(grammar), 10)
         self.assertTrue(all(len(item['qs']) == 5 for item in grammar))
         self.assertEqual(grammar[0]['title'], 'Inversion for emphasis')
