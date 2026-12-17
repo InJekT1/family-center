@@ -31,8 +31,13 @@ class EnglishCumulativeVocabularyRegistryTests(unittest.TestCase):
         sync = (self.root / "static" / "english_sync.js").read_text(encoding="utf-8")
         self.assertIn("familyCenterEnglishVocabularyRegistry_v1", sync)
         self.assertIn("familyCenterEnglishVocabularyProgress_v1", sync)
+        for key in ("familyCenterEnglishWordReview_v1", "familyCenterEnglishA2WordReview_v1",
+                    "familyCenterEnglishB1Words_v1", "familyCenterEnglishB2Words_v1",
+                    "familyCenterEnglishC1Words_v1", "familyCenterEnglishC2Words_v1"):
+            self.assertIn(key, sync)
         self.assertIn("FamilyEnglishLegacyImportPending", sync)
         self.assertIn("family-english-legacy-imported", sync)
+        self.assertIn("window.FamilyEnglishSyncReady", sync)
 
     @unittest.skipUnless(shutil.which("node"), "Node.js is required for executable JavaScript registry tests")
     def test_deduplication_stable_ids_and_legacy_progress_migration(self):
