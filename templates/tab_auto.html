@@ -507,25 +507,24 @@
     {% endif %}
 
     <!-- Контроль замены масла и ремонт -->
-    <div style="padding:10px 0;border-bottom:1px solid var(--border);">
-        <div class="row" style="margin-bottom: 8px;">
-            <h3 style="margin: 0;">🛢 Замена масла и ремонт</h3>
-            <span style="font-size: 13px; color: var(--muted);">Пробег: <b>{{ car.current_mileage | money }} км</b></span>
-        </div>
-
-        {% set oil_pct = (km_since_oil / car.oil_interval * 100) | round if car.oil_interval > 0 else 0 %}
-        <div style="background: #f8fafc; border-radius: 14px; padding: 12px; margin-bottom: 10px;">
-            <div class="row" style="font-size: 14px;">
-                <span>До замены масла:</span>
-                <b style="color: {{ 'var(--danger)' if km_until_oil <= 1000 else 'var(--success)' }};">
-                    {{ km_until_oil if km_until_oil > 0 else 0 }} км
-                </b>
+    <details style="padding:8px 0;border-bottom:1px solid var(--border);">
+        <summary style="cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:700;">
+            <span>🛢 Замена масла и ремонт</span>
+            <span style="font-size:11px;font-weight:650;color:{{ 'var(--danger)' if km_until_oil <= 1000 else 'var(--muted)' }};">{{ km_until_oil if km_until_oil > 0 else 0 }} км до замены</span>
+        </summary>
+        <div style="padding-top:10px;">
+            <div style="font-size:11px;color:var(--muted);margin-bottom:7px;">Текущий пробег: {{ car.current_mileage | money }} км</div>
+            {% set oil_pct = (km_since_oil / car.oil_interval * 100) | round if car.oil_interval > 0 else 0 %}
+            <div style="background:var(--surface-2,var(--bg));border-radius:11px;padding:10px;margin-bottom:9px;">
+                <div class="row" style="font-size:12px;">
+                    <span>Интервал замены</span>
+                    <b style="color:{{ 'var(--danger)' if km_until_oil <= 1000 else 'var(--success)' }};">{{ km_until_oil if km_until_oil > 0 else 0 }} км осталось</b>
+                </div>
+                <div class="progress-bg"><div class="progress-fill" style="width:{{ oil_pct if oil_pct <= 100 else 100 }}%;background:{{ 'var(--danger)' if km_until_oil <= 1000 else 'var(--primary)' }};"></div></div>
             </div>
-            <div class="progress-bg"><div class="progress-fill" style="width: {{ oil_pct if oil_pct <= 100 else 100 }}%; background: {{ 'var(--danger)' if km_until_oil <= 1000 else 'var(--primary)' }};"></div></div>
+            <button type="button" class="secondary small" style="height:36px;font-size:12px;" onclick="openSheet('sheet-car-maint')">＋ Записать ремонт или замену масла</button>
         </div>
-
-        <button type="button" class="secondary" style="height: 42px; font-size: 13px;" onclick="openSheet('sheet-car-maint')">🔧 Списать на запчасти / Замену масла</button>
-    </div>
+    </details>
 
     <!-- Журнал автомобиля (сворачиваемый список, как в остальных разделах) -->
     <div style="padding:10px 0;border-bottom:1px solid var(--border);">
