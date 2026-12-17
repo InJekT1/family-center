@@ -2419,7 +2419,7 @@ class EnglishB1CompleteCourseTests(unittest.TestCase):
         self.assertEqual(len(writing), 8)
         self.assertTrue(all(item["min"] >= 90 and len(item["criteria"]) == 4 for item in writing))
 
-    def test_b1_unlocks_only_after_a2_exam_and_has_fifty_four_block_gate(self):
+    def test_b1_unlocks_only_after_a2_exam_and_has_sixty_four_block_gate(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_b1.js").read_text(encoding="utf-8")
         template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
@@ -2637,6 +2637,9 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertEqual(len(writing), 6)
         self.assertTrue(all(item['min'] == 180 and item['max'] == 250 for item in writing))
         self.assertTrue(all(len(item['criteria']) == 4 for item in writing))
+        sample_lengths = [len(item['sample'].split()) for item in writing]
+        self.assertTrue(all(180 <= length <= 250 for length in sample_lengths))
+        self.assertEqual(len({item['sample'] for item in writing}), 6)
 
 
 
