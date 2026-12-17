@@ -6303,6 +6303,29 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn("Completed single task", today_html)
         self.assertIn("Completed list task", today_html)
 
+    def test_today_shows_all_tasks_in_collapsible_compact_list(self):
+        now = main_module.realtime.now_msk()
+        with self.TestSessionLocal() as db:
+            db.add_all([
+                models.TaskItem(
+                    family_id=self.family_a_id, owner_id=self.user_a_id,
+                    title=f"Dashboard task {index}", is_shared=True,
+                    is_done=False, due_date="",
+                )
+                for index in range(1, 9)
+            ])
+            db.commit()
+
+        response = self.client.get("/?tab=today")
+        self.assertEqual(response.status_code, 200)
+        today_html = response.text.split('<div id="today"', 1)[1].split('<div id="shopping"', 1)[0]
+        self.assertIn('aria-label="8 активных задач">8</span>', today_html)
+        self.assertIn('<details class="today-fold">', today_html)
+        for index in range(1, 9):
+            self.assertIn(f"Dashboard task {index}", today_html)
+        self.assertNotIn("displayed_today_tasks", today_html)
+        self.assertIn('class="secondary today-check"', today_html)
+
     def test_home_does_not_expose_private_recipe_through_meal_plans(self):
         with self.TestSessionLocal() as db:
             recipe = models.Recipe(
