@@ -1865,6 +1865,48 @@ def home(
         if analytics_distance_km > 0 else None
     )
 
+    # Сравнение автомобилей семьи: один общий запрос журнала и отдельные расчёты по car_id.
+    family_car_logs = db.query(models.CarLog).filter(
+        models.CarLog.family_id == family.id,
+        models.CarLog.car_id.in_([item.id for item in cars]),
+    ).all() if cars else []
+    logs_by_car = {}
+    for row in family_car_logs:
+        logs_by_car.setdefault(row.car_id, []).append(row)
+    car_operating_comparison = []
+    for family_car in cars:
+        rows = logs_by_car.get(family_car.id, [])
+        points = sorted({
+            int(row.mileage_at or 0) for row in rows
+            if int(row.mileage_at or 0) > 0
+        })
+        distance = points[-1] - points[0] if len(points) >= 2 else 0
+        cost_rows = [
+            row for row in rows
+            if row.log_type in ("fuel", "service_complete", "parts", "oil_change")
+            and int(row.mileage_at or 0) > 0
+            and distance > 0
+            and points[0] <= int(row.mileage_at) <= points[-1]
+        ]
+        fuel_cost = round(sum(
+            float(row.amount or 0) for row in cost_rows if row.log_type == "fuel"
+        ), 2)
+        maintenance_cost = round(sum(
+            float(row.amount or 0) for row in cost_rows
+            if row.log_type in ("service_complete", "parts", "oil_change")
+        ), 2)
+        total_cost = round(fuel_cost + maintenance_cost, 2)
+        car_operating_comparison.append({
+            "id": family_car.id,
+            "name": family_car.car_name or "Автомобиль",
+            "distance_km": distance,
+            "fuel_cost": fuel_cost,
+            "maintenance_cost": maintenance_cost,
+            "total_cost": total_cost,
+            "cost_per_1000_km": round(total_cost * 1000 / distance, 2) if distance > 0 else None,
+            "is_selected": family_car.id == car.id,
+        })
+
     car_service_logs = db.query(models.CarLog).filter(
         models.CarLog.family_id == family.id,
         models.CarLog.car_id == car.id,
@@ -2053,6 +2095,7 @@ def home(
             "analytics_total_cost": analytics_total_cost if user.show_auto else 0,
             "analytics_cost_per_km": analytics_cost_per_km if user.show_auto else None,
             "analytics_cost_per_1000_km": analytics_cost_per_1000_km if user.show_auto else None,
+            "car_operating_comparison": car_operating_comparison if user.show_auto else [],
             "service_date_days_left": service_date_days_left if user.show_auto else None,
             "today_iso": realtime.now_msk().date().isoformat(),
             "service_soon_date": (realtime.now_msk().date() + timedelta(days=14)).isoformat(),
