@@ -139,7 +139,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("title:grammarDue?'Повторение грамматики':wordDue?'Повторение слов'", daily)
         self.assertIn("target:grammarDue?'english-grammar-a1':wordDue?'english-units-review-start'", daily)
         self.assertIn("english_units.js?v=7", index)
-        self.assertIn("english_daily.js?v=8", index)
+        self.assertIn("english_daily.js?v=20", index)
 
     def test_english_a2_course_has_gated_grammar_vocabulary_reading_dialogues_and_exam(self):
         root = Path(__file__).resolve().parents[1]
@@ -162,7 +162,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("Новый материал A2", daily)
         self.assertIn("english_a2.js?v=20", index)
         self.assertIn("english_path.js?v=12", index)
-        self.assertIn("english_daily.js?v=8", index)
+        self.assertIn("english_daily.js?v=20", index)
 
     def test_english_grammar_a1_covers_present_past_and_future_tenses(self):
         root = Path(__file__).resolve().parents[1]
