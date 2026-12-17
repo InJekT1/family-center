@@ -62,7 +62,9 @@
             Number(activeIdentity.family_id) !== expected.family_id) {
             await session.initialize(expected);
         } else if (!session.isUnlocked()) {
+            recordSyncDebug('secure-store-unlock-required', { identity: expected });
             await session.ensureUnlocked();
+            recordSyncDebug('secure-store-unlocked', { identity: expected });
         }
         // PIN dialogs and IndexedDB opens are asynchronous. Never let a completed
         // old-account unlock authorize a later operation after this page changed identity.
@@ -1403,6 +1405,7 @@
                             expected_family_id: operation.family_id
                         })
                     });
+                    recordSyncDebug('task-response', { status: response.status, ok: response.ok, unlocked: window.FamilyCenterSecureSession?.isUnlocked?.() });
                     if (response.status === 401) throw new Error('Сеанс завершён. Очередь сохранена на устройстве.');
                     if (await isIdentityMismatch(response)) {
                         throw new Error('Аккаунт изменился во время синхронизации. Изменение задачи сохранено в очереди; вернитесь в исходный аккаунт.');
@@ -1426,7 +1429,9 @@
                         continue;
                     }
                     if (!response.ok) throw new Error('Синхронизация временно недоступна');
+                    recordSyncDebug('task-before-delete', { action_id: operation.action_id });
                     await tx(QUEUE, 'readwrite', store => store.delete(operation.action_id));
+                    recordSyncDebug('task-after-delete', { action_id: operation.action_id });
                     recordSyncDebug('task-applied', { action_id: operation.action_id });
                 }
                 if (navigator.onLine) {
