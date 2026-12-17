@@ -929,6 +929,7 @@ def run_mobile(browser, base_url: str) -> None:
     offline_page.close()
     parallel_offline_page.close()
     offline_page = context.new_page()
+    offline_page.add_init_script("window.__FC_E2E__ = true;")
     offline_page.add_init_script("""
         Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
         Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
@@ -951,6 +952,7 @@ def run_mobile(browser, base_url: str) -> None:
 
     # Reopen a second app window after the restart to exercise the shared-origin queue lock.
     parallel_offline_page = context.new_page()
+    parallel_offline_page.add_init_script("window.__FC_E2E__ = true;")
     parallel_offline_page.add_init_script("""
         Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
         Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
