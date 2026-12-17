@@ -161,7 +161,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("Уровень A2", path)
         self.assertIn("Новый материал A2", daily)
         self.assertIn("english_a2.js?v=2", index)
-        self.assertIn("english_path.js?v=6", index)
+        self.assertIn("english_path.js?v=11", index)
         self.assertIn("english_daily.js?v=8", index)
 
     def test_english_grammar_a1_covers_present_past_and_future_tenses(self):
@@ -2877,3 +2877,22 @@ class EnglishCertificateCourseCompletionTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         self.assertIn("english_certificates.js?v=6", index)
+
+
+class EnglishLearningPathExamStagesTests(unittest.TestCase):
+    def test_a0_and_a1_exams_are_explicit_progress_stages(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_path.js").read_text(encoding="utf-8")
+        self.assertIn("familyCenterEnglishExams_v1", script)
+        self.assertIn("examPassed(exams.a0)", script)
+        self.assertIn("examPassed(exams.a1)", script)
+        self.assertIn("title:'4. Итоговый экзамен A0'", script)
+        self.assertIn("title:'8. Итоговый экзамен A1'", script)
+        self.assertIn("total:1,target:'english-exam-levels'", script)
+        self.assertIn("title:'14. Уровень C2'", script)
+        self.assertNotIn("title:'8. Письменная практика'", script)
+
+    def test_learning_path_cache_version_matches_exam_stage_update(self):
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("english_path.js?v=11", index)
