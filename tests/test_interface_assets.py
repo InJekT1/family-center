@@ -818,8 +818,10 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('id="sheet-car-add"', modals)
         self.assertIn('action="/car/supplies/add"', modals)
         self.assertIn('action="/car/seasonal/add"', modals)
+        self.assertIn('action="/car/documents/add"', modals)
         self.assertNotIn('action="/car/supplies/add"', auto)
         self.assertNotIn('action="/car/seasonal/add"', auto)
+        self.assertNotIn('action="/car/documents/add"', auto)
         self.assertIn('aria-label="Тип кузова"', modals)
         self.assertIn('aria-label="Цвет автомобиля"', modals)
 
