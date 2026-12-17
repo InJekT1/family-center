@@ -2834,7 +2834,7 @@ class EnglishCourseIntegrationRegressionTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         for asset in (
-            "english_b1.js?v=21",
+            "english_b1.js?v=22",
             "english_b2.js?v=19",
             "english_c1.js?v=21",
             "english_c2.js?v=14",
@@ -2870,7 +2870,7 @@ class EnglishExamHistoryAndSpacedRepetitionTests(unittest.TestCase):
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         for asset in (
             "english_a2.js?v=29",
-            "english_b1.js?v=21",
+            "english_b1.js?v=22",
             "english_b2.js?v=19",
             "english_c1.js?v=21",
             "english_c2.js?v=14",
@@ -3039,7 +3039,7 @@ class EnglishAdvancedLevelUnlockCompletionTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         for asset in (
-            "english_b1.js?v=21",
+            "english_b1.js?v=22",
             "english_b2.js?v=19",
             "english_c1.js?v=21",
             "english_c2.js?v=14",
@@ -3072,7 +3072,7 @@ class EnglishExamAccessHardeningTests(unittest.TestCase):
         for asset in (
             "english_exams.js?v=10",
             "english_a2.js?v=29",
-            "english_b1.js?v=21",
+            "english_b1.js?v=22",
             "english_b2.js?v=19",
             "english_c1.js?v=21",
             "english_c2.js?v=14",
