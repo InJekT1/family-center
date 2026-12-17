@@ -74,8 +74,10 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
         items = json.loads(match.group(1))
         self.assertEqual(len(items), 402)
         self.assertEqual(len({normalize(item[0]) for item in items}), 402)
-        self.assertTrue(all(len(item) == 4 and all(str(value).strip() for value in item) for item in items))
+        self.assertTrue(all(len(item) == 4 and all(str(value).strip() for value in item) for item in items[:230]))
+        self.assertTrue(all(len(item) == 5 and all(str(value).strip() for value in item) for item in items[230:]))
         self.assertTrue(all(re.search(r"\b[A-Z][^.!?]*[.!?]", item[2]) for item in items), "each unit needs a contextual English sentence")
+        self.assertTrue(all(item[4].strip() for item in items[230:]), "new B1 units need Russian example translations")
         added_examples = [item[2] for item in items[230:]]
         self.assertEqual(len(set(added_examples)), 172, "new B1 units must not share one placeholder example")
         self.assertFalse(any("teacher explained the term" in example.lower() for example in added_examples))
