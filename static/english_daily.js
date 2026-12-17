@@ -33,10 +33,17 @@
     const a2State=read('familyCenterEnglishA2_v1'),a2Progress=a2State.progress||{};
     const a2Done=Object.keys(a2Progress).filter(k=>a2Progress[k]?.done).length;
     const a2ExamPassed=read('familyCenterEnglishA2Exam_v1').passed===true;
-    const b1Progress=read('familyCenterEnglishB1_v1').progress||{},b1Done=Object.keys(b1Progress).filter(k=>b1Progress[k]?.done).length,b1ExamPassed=read('familyCenterEnglishB1Exam_v1').passed===true,b1Mistakes=read('familyCenterEnglishB1Mistakes_v1'),b1MistakeCount=Array.isArray(b1Mistakes.items)?b1Mistakes.items.length:0,b1WordData=read('familyCenterEnglishB1Words_v1'),b1WordItems=Object.values(b1WordData),b1WordDue=Math.max(0,120-b1WordItems.length)+b1WordItems.filter(item=>item&&Number(item.dueAt)<=Date.now()).length;b2Progress=read('familyCenterEnglishB2_v1').progress||{},b2Done=Object.keys(b2Progress).filter(k=>b2Progress[k]?.done).length,b2ExamPassed=read('familyCenterEnglishB2Exam_v1').passed===true,b2Mistakes=read('familyCenterEnglishB2Mistakes_v1'),b2MistakeCount=Array.isArray(b2Mistakes.items)?b2Mistakes.items.length:0,b2WordData=read('familyCenterEnglishB2Words_v1'),b2WordItems=Object.values(b2WordData),b2WordDue=Math.max(0,100-b2WordItems.length)+b2WordItems.filter(item=>item&&Number(item.dueAt)<=Date.now()).length;
+    const b1Progress=read('familyCenterEnglishB1_v1').progress||{},b1Done=Object.keys(b1Progress).filter(k=>b1Progress[k]?.done).length,b1ExamPassed=read('familyCenterEnglishB1Exam_v1').passed===true,b1Mistakes=read('familyCenterEnglishB1Mistakes_v1'),b1MistakeCount=Array.isArray(b1Mistakes.items)?b1Mistakes.items.length:0,b1WordData=read('familyCenterEnglishB1Words_v1'),b1WordItems=Object.values(b1WordData),b1WordDue=Math.max(0,120-b1WordItems.length)+b1WordItems.filter(item=>item&&Number(item.dueAt)<=Date.now()).length;
+    const b2Progress=read('familyCenterEnglishB2_v1').progress||{},b2Done=Object.keys(b2Progress).filter(k=>b2Progress[k]?.done).length,b2ExamPassed=read('familyCenterEnglishB2Exam_v1').passed===true,b2Mistakes=read('familyCenterEnglishB2Mistakes_v1'),b2MistakeCount=Array.isArray(b2Mistakes.items)?b2Mistakes.items.length:0,b2WordData=read('familyCenterEnglishB2Words_v1'),b2WordItems=Object.values(b2WordData),b2WordDue=Math.max(0,100-b2WordItems.length)+b2WordItems.filter(item=>item&&Number(item.dueAt)<=Date.now()).length;
+    const c1Progress=read('familyCenterEnglishC1_v1').progress||{},c1Done=Object.keys(c1Progress).filter(k=>c1Progress[k]?.done).length,c1ExamPassed=read('familyCenterEnglishC1Exam_v1').passed===true,c1Mistakes=read('familyCenterEnglishC1Mistakes_v1'),c1MistakeCount=Array.isArray(c1Mistakes.items)?c1Mistakes.items.length:0;
+    const c2Progress=read('familyCenterEnglishC2_v1').progress||{},c2Done=Object.keys(c2Progress).filter(k=>c2Progress[k]?.done).length,c2ExamPassed=read('familyCenterEnglishC2Exam_v1').passed===true,c2Mistakes=read('familyCenterEnglishC2Mistakes_v1'),c2MistakeCount=Array.isArray(c2Mistakes.items)?c2Mistakes.items.length:0;
     const dialoguesDone=s[5].done===s[5].total,courseComplete=s.every(x=>x.done===x.total),a2ReviewAvailable=courseComplete&&a1Exam;
-    const newTask=courseComplete&&a1Exam&&a2ExamPassed&&b1ExamPassed&&b2ExamPassed
-      ?{title:'Уровень B2 пройден',detail:'Поддерживай продвинутый уровень: повторяй ошибки и используй формальный английский.',target:'english-b2'}
+    const newTask=courseComplete&&a1Exam&&a2ExamPassed&&b1ExamPassed&&b2ExamPassed&&c1ExamPassed&&c2ExamPassed
+      ?{title:'Уровень C2 пройден',detail:'Поддерживай экспертный уровень: анализируй сложные тексты, аргументируй и повторяй ошибки.',target:'english-c2'}
+      :courseComplete&&a1Exam&&a2ExamPassed&&b1ExamPassed&&b2ExamPassed&&c1ExamPassed&&!c2ExamPassed
+      ?{title:c2Done===44?'Итоговый экзамен C2':'Новый материал C2',detail:c2Done===44?'Все 44 блока C2 пройдены. Проверь знания на итоговом экзамене.':'Продолжи программу C2: точность, нюансы, сложная аргументация, чтение, аудирование, речь и письмо.',target:c2MistakeCount?'english-c2-review':'english-c2'}
+      :courseComplete&&a1Exam&&a2ExamPassed&&b1ExamPassed&&b2ExamPassed&&!c1ExamPassed
+      ?{title:c1Done===44?'Итоговый экзамен C1':'Новый материал C1',detail:c1Done===44?'Все 44 блока C1 пройдены. Проверь знания на итоговом экзамене.':'Продолжи программу C1: академическая аргументация, сложные тексты и профессиональная речь.',target:c1MistakeCount?'english-c1-review':'english-c1'}
       :courseComplete&&a1Exam&&a2ExamPassed&&b1ExamPassed&&!b2ExamPassed
       ?{title:b2Done===44?'Итоговый экзамен B2':'Новый материал B2',detail:b2Done===44?'Все 44 блока B2 пройдены. Проверь знания на итоговом экзамене.':'Продолжи программу B2: продвинутая грамматика, академический словарь, чтение, аудирование, речь и письмо.',target:b2MistakeCount?'english-b2-review':'english-b2'}
       :courseComplete&&a1Exam&&a2ExamPassed&&!b1ExamPassed
@@ -46,7 +53,13 @@
       :courseComplete
       ?{title:'Подготовка к экзамену',detail:'Повтори основные темы и пройди итоговую проверку A0 или A1.',target:'english-final-exams'}
       :{title:'Новый материал',detail:next.detail,target:next.target};
-    const reinforcement=a2ExamPassed&&b1ExamPassed&&b2ExamPassed
+    const reinforcement=a2ExamPassed&&b1ExamPassed&&b2ExamPassed&&c1ExamPassed&&c2ExamPassed
+      ?{title:'Закрепление уровня C2',detail:'Повтори лексику C2 и потренируй сложную аргументацию.',target:'english-c2'}
+      :a2ExamPassed&&b1ExamPassed&&b2ExamPassed&&c1ExamPassed&&!c2ExamPassed
+      ?{title:c2MistakeCount?'Повторение ошибок C2':'Практика уровня C2',detail:c2MistakeCount?'Вернись к заданиям C2, в которых ошибался.':'Закрепляй точность, идиомы и сложные речевые конструкции C2.',target:c2MistakeCount?'english-c2-review':'english-c2'}
+      :a2ExamPassed&&b1ExamPassed&&b2ExamPassed&&!c1ExamPassed
+      ?{title:c1MistakeCount?'Повторение ошибок C1':'Практика уровня C1',detail:c1MistakeCount?'Вернись к заданиям C1, в которых ошибался.':'Закрепляй академическую аргументацию и профессиональную речь C1.',target:c1MistakeCount?'english-c1-review':'english-c1'}
+      :a2ExamPassed&&b1ExamPassed&&b2ExamPassed
       ?{title:'Закрепление уровня B2',detail:'Повтори продвинутую лексику и выбери сложную тему B2.',target:'english-b2'}
       :a2ExamPassed&&b1ExamPassed&&!b2ExamPassed
       ?{title:b2MistakeCount?'Повторение ошибок B2':'Практика уровня B2',detail:b2MistakeCount?'Вернись к заданиям B2, в которых ошибался.':'Закрепляй продвинутую грамматику, лексику и навыки B2.',target:b2MistakeCount?'english-b2-review':'english-b2'}
