@@ -165,7 +165,7 @@
     getById: id => { const item = Array.from(registry.values()).find(x => x.id === id); return item ? { ...item } : null; },
     getProgress: () => read(PROGRESS_KEY) || {},
     getAudit: audit,
-    getMigratedRecordCount: () => migratedRecords,
+    getMigratedRecordCount: () => Number((read(STORAGE_KEY) || {}).migratedRecords) || migratedRecords,
     resolveLegacyId: (level, sourceId) => aliases.get(level + ':' + String(sourceId)) || null,
     isReady: () => registry.size > 0
   };
