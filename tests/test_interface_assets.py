@@ -2627,8 +2627,8 @@ class EnglishB2CompleteCourseTests(unittest.TestCase):
         self.assertIsNotNone(match)
         items = json.loads(match.group(1))
         additions = items[41:]
-        self.assertEqual(len(additions), 118)
-        self.assertEqual(len({item[2] for item in additions}), 118)
+        self.assertEqual(len(additions), 158)
+        self.assertEqual(len({item[2] for item in additions}), 158)
         for word, translation, example, example_ru in additions:
             self.assertIn(word.lower(), example.lower())
             self.assertGreaterEqual(len(example.split()), 8)
