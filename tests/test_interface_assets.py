@@ -2414,6 +2414,7 @@ class EnglishB1CompleteCourseTests(unittest.TestCase):
         self.assertTrue(all(len(item["qs"]) == 5 and len(item["text"].split()) >= 100 for item in readings))
         self.assertEqual(len(listening), 8)
         self.assertTrue(all(len(item["qs"]) == 5 and len(item["lines"]) >= 8 for item in listening))
+        self.assertTrue(all(all(len(line) == 2 and ":" not in line[0] for line in item["lines"]) for item in listening))
         self.assertEqual(len(speaking), 8)
         self.assertTrue(all(len(item["turns"]) == 5 for item in speaking))
         self.assertEqual(len(writing), 8)
@@ -2636,6 +2637,7 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertEqual(readings[0]['title'], 'When metrics become targets')
         self.assertEqual(len(listening), 6)
         self.assertTrue(all(len(item['lines']) == 8 for item in listening))
+        self.assertTrue(all(all(len(line) == 2 and ':' not in line[0] for line in item['lines']) for item in listening))
         for item in listening:
             for prompt, options, answer, explanation in item['qs']:
                 self.assertEqual(len(options), 3)
@@ -2658,7 +2660,7 @@ class EnglishC1StageTests(unittest.TestCase):
     def test_c1_grammar_questions_have_valid_options_and_contextual_prompts(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / 'static' / 'english_c1.js').read_text(encoding='utf-8')
-        grammar = json.loads(re.search(r"const grammar=(\\[.*?\\]),themes=", script, re.S).group(1))
+        grammar = json.loads(re.search(r"const grammar=(\[.*?\]),themes=", script, re.S).group(1))
         questions = [question for lesson in grammar for question in lesson['qs']]
         self.assertEqual(len(questions), 50)
         for prompt, options, answer, explanation in questions:
