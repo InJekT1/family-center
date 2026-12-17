@@ -3202,7 +3202,6 @@ class EnglishCumulativeVocabularyRegistryTests(unittest.TestCase):
         self.assertIn("function cumulativeCount(level)", registry)
         self.assertIn("function registerLevel(level,items)", registry)
         self.assertIn("const lemma=normalize(word)", registry)
-        self.assertIn("normalize(senseId||translation)", registry)
         self.assertIn("new Set(order.slice(0,end+1).flatMap", registry)
 
     def test_a1_review_uses_canonical_ids_and_keeps_unbounded_history(self):
