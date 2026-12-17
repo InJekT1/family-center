@@ -1762,6 +1762,11 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(second.next_service_mileage, 36000)
             self.assertEqual(second.next_service_date, "2027-03-15")
 
+        page = self.client.get(f"/?tab=auto&car_id={second_id}")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("Замена фильтров", page.text)
+        self.assertIn("2027-03-15", page.text)
+
     def test_car_service_plan_rejects_invalid_date_and_foreign_vehicle(self):
         with self.TestSessionLocal() as db:
             car = models.CarProfile(family_id=self.family_a_id, car_name="Owned car")
