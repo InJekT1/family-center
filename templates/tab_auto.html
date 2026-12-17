@@ -1,4 +1,17 @@
 <div id="auto" class="section {% if active_tab == 'auto' %}active{% endif %}">
+    <style>
+        #auto .card { border-radius:14px; }
+        #auto details > summary { line-height:1.35; }
+        #auto details[open] > summary { margin-bottom:5px; }
+        #auto details details > summary { font-size:12px !important; }
+        #auto details details[open] { padding-top:2px; }
+        @media (max-width:380px) {
+            #auto .auto-car-picker { gap:6px !important; }
+            #auto .auto-car-picker form { flex-basis:76px !important; }
+            #auto .auto-car-picker button { min-height:67px !important;padding:6px 4px !important; }
+            #auto .auto-car-picker svg { width:43px !important;height:34px !important; }
+        }
+    </style>
     {% if car_error == 'invalid_vehicle' %}
     <div class="card" role="alert" style="border: 1px solid var(--danger); color: var(--danger);">Проверьте название автомобиля и пробег.</div>
     {% endif %}
@@ -15,12 +28,12 @@
                 </form>
             </details>
         </div>
-        <div style="display:flex;gap:8px;overflow-x:auto;padding:2px 1px 5px;scroll-snap-type:x mandatory;">
+        <div style="display:flex;gap:6px;overflow-x:auto;padding:2px 1px 5px;scroll-snap-type:x mandatory;" class="auto-car-picker">
             {% for item in cars %}
-            <form method="get" action="/" style="margin:0;flex:0 0 88px;scroll-snap-align:start;">
+            <form method="get" action="/" style="margin:0;flex:0 0 76px;scroll-snap-align:start;">
                 <input type="hidden" name="tab" value="auto">
-                <button type="submit" name="car_id" value="{{ item.id }}" aria-label="Выбрать {{ item.car_name }}" aria-current="{{ 'true' if item.id == car.id else 'false' }}" style="width:100%;min-height:78px;padding:8px 5px;border-radius:13px;border:1px solid {{ 'var(--primary)' if item.id == car.id else 'var(--border)' }};background:{{ 'var(--surface-2)' if item.id == car.id else 'transparent' }};color:var(--text);box-shadow:none;">
-                    <svg viewBox="0 0 76 60" width="50" height="39" role="img" aria-label="{{ {'sedan':'Седан','hatchback':'Хэтчбек','suv':'Внедорожник','wagon':'Универсал','minivan':'Минивэн','pickup':'Пикап'}.get(item.car_type or 'sedan','Автомобиль') }}" style="display:block;margin:0 auto 4px;overflow:visible;">
+                <button type="submit" name="car_id" value="{{ item.id }}" aria-label="Выбрать {{ item.car_name }}" aria-current="{{ 'true' if item.id == car.id else 'false' }}" style="width:100%;min-height:67px;padding:6px 4px;border-radius:13px;border:1px solid {{ 'var(--primary)' if item.id == car.id else 'var(--border)' }};background:{{ 'var(--surface-2)' if item.id == car.id else 'transparent' }};color:var(--text);box-shadow:none;">
+                    <svg viewBox="0 0 76 60" width="43" height="34" role="img" aria-label="{{ {'sedan':'Седан','hatchback':'Хэтчбек','suv':'Внедорожник','wagon':'Универсал','minivan':'Минивэн','pickup':'Пикап'}.get(item.car_type or 'sedan','Автомобиль') }}" style="display:block;margin:0 auto 4px;overflow:visible;">
                         {% if item.car_type == 'suv' %}
                         <path d="M8 39 L16 39 L21 23 Q22 20 27 20 H48 Q53 20 55 26 L61 39 H67 Q69 40 69 44 V51 H7 V43 Q7 39 8 39Z" fill="{{ item.car_color or '#64748b' }}" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
                         <path d="M24 25 Q25 22 29 22 H46 Q50 22 52 27 L55 36 H19Z" fill="#dbeafe" stroke="currentColor" stroke-width="1" opacity=".9"/>
@@ -98,7 +111,7 @@
     {% set km_until_oil = car.oil_interval - km_since_oil %}
 
     <div class="card" style="padding:10px 12px;{% if mileage_due %}background:#fef3c7;border:1.5px solid #f59e0b;{% endif %}">
-        <details {% if mileage_due %}open{% endif %}>
+        <details>
             <summary style="cursor:pointer;list-style:none;font-size:12px;font-weight:650;">📍 Еженедельный пробег · {{ car.current_mileage | money }} км <span style="color:var(--muted);font-weight:500;">{% if mileage_due %}· Пора обновить{% else %}· Актуален{% endif %}</span></summary>
             <div style="font-size:11px;color:var(--muted);margin:8px 0;">{% if car.last_mileage_check %}Последнее обновление: {{ car.last_mileage_check.strftime('%d.%m.%Y') }}{% else %}Дата внесения не указана{% endif %}</div>
             {% if mileage_due %}<div style="font-size:12px;color:#92400e;margin-bottom:8px;">Прошла неделя — обновите показания одометра.</div>{% endif %}
@@ -115,7 +128,7 @@
         <div class="row" style="align-items:center;margin-bottom:4px;">
             <div style="font-size:12px;color:var(--muted);font-weight:650;">Фонд автомобиля</div>
         </div>
-        <div style="font-size:25px;font-weight:800;margin:3px 0;">{{ car.maintenance_fund | money }} ₽</div>
+        <div style="font-size:22px;font-weight:800;margin:2px 0;">{{ car.maintenance_fund | money }} ₽</div>
         <div style="font-size:11px;color:var(--muted);">Бензин в месяц: {{ car.fuel_budget_month | money }} ₽ · Потрачено: {{ car.fuel_spent_month | money }} ₽</div>
         <div class="grid-2" style="margin-top:8px;gap:6px;">
             <button type="button" class="success small" style="height:36px;font-size:12px;" onclick="openSheet('sheet-car-deposit')">＋ Пополнить</button>
