@@ -2389,7 +2389,7 @@ class EnglishA2SoundDiscriminationDailyPlanTests(unittest.TestCase):
 
 
 class EnglishB1CompleteCourseTests(unittest.TestCase):
-    def test_b1_has_twelve_grammar_lessons_and_one_hundred_twenty_vocabulary_items(self):
+    def test_b1_has_twelve_grammar_lessons_and_two_hundred_forty_vocabulary_items(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_b1.js").read_text(encoding="utf-8")
         grammar = json.loads(re.search(r"const grammar=(\[.*?\]),themes=", script, re.S).group(1))
@@ -2447,13 +2447,15 @@ class EnglishB1CompleteCourseTests(unittest.TestCase):
         path = (root / "static" / "english_path.js").read_text(encoding="utf-8")
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         self.assertIn("familyCenterEnglishB1_v1", daily)
+        self.assertIn("240-b1WordItems.length", daily)
+        self.assertIn("Словарь B1 · 240 слов в 20 темах", (root / "templates" / "tab_english.html").read_text(encoding="utf-8"))
         self.assertIn("Итоговый экзамен B1", daily)
         self.assertIn("Повторение ошибок B1", daily)
         self.assertIn("Повторение слов B1", daily)
         self.assertIn("Аудирование B1", daily)
         self.assertIn("Письменная практика B1", daily)
         self.assertIn("familyCenterEnglishB1_v1", path)
-        self.assertIn("english_b1.js?v=2", index)
+        self.assertIn("english_b1.js?v=5", index)
 
 
 
