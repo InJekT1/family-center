@@ -1931,6 +1931,18 @@ def home(
         models.CarSeasonalTask.is_active.is_(False),
     ).order_by(models.CarSeasonalTask.last_completed_at.desc(), models.CarSeasonalTask.id.desc()).limit(20).all()
 
+    # Document reminders are scoped to the selected family vehicle.
+    car_documents = db.query(models.CarDocument).filter(
+        models.CarDocument.family_id == family.id,
+        models.CarDocument.car_id == car.id,
+        models.CarDocument.is_active.is_(True),
+    ).order_by(models.CarDocument.expires_on.asc(), models.CarDocument.id.asc()).all()
+    for document in car_documents:
+        try:
+            document.days_left = (date.fromisoformat(document.expires_on) - today).days
+        except (TypeError, ValueError):
+            document.days_left = None
+
     # Unified maintenance history: completed services, parts/repairs and oil changes.
     # Keep it separate from fuel and reserve movements; those remain in the general car log.
     car_service_logs = db.query(models.CarLog).filter(
@@ -2117,6 +2129,7 @@ def home(
             "car_supply_archive": car_supply_archive if user.show_auto else [],
             "car_seasonal_tasks": car_seasonal_tasks if user.show_auto else [],
             "car_seasonal_archive": car_seasonal_archive if user.show_auto else [],
+            "car_documents": car_documents if user.show_auto else [],
             "seasonal_soon_date": (realtime.now_msk().date() + timedelta(days=30)).isoformat(),
             "car_service_cost_total": car_service_cost_total if user.show_auto else 0,
             "car_service_cost_year": car_service_cost_year if user.show_auto else 0,
@@ -4899,6 +4912,111 @@ def _add_months_to_date(source_date: date, months: int) -> date:
     month = month_index % 12 + 1
     day_value = min(source_date.day, calendar.monthrange(year, month)[1])
     return date(year, month, day_value)
+
+
+
+@app.post("/car/documents/add")
+def add_car_document(
+    request: Request,
+    title: str = Form(...),
+    expires_on: str = Form(...),
+    remind_days: int = Form(30),
+    car_id: int = Form(0),
+    db: Session = Depends(database.get_db),
+):
+    user = get_current_user(request, db)
+    if not user or not user.show_auto:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
+    car = _get_family_car(db, user.family_id, car_id)
+    if not car:
+        return RedirectResponse(url="/?tab=auto&service_error=invalid_vehicle", status_code=303)
+    clean_title = " ".join((title or "").split())
+    try:
+        expiry = date.fromisoformat((expires_on or "").strip())
+    except (TypeError, ValueError):
+        expiry = None
+    if (
+        not clean_title or len(clean_title) > 60 or expiry is None
+        or expiry.isoformat() != (expires_on or "").strip()
+        or remind_days not in {7, 14, 30, 45, 60}
+    ):
+        return RedirectResponse(
+            url=f"/?tab=auto&car_id={car.id}&document_error=invalid_document", status_code=303
+        )
+    db.add(models.CarDocument(
+        family_id=user.family_id, car_id=car.id, title=clean_title,
+        expires_on=expiry.isoformat(), remind_days=remind_days,
+        is_active=True, created_at=realtime.now_msk(),
+    ))
+    db.commit()
+    return RedirectResponse(url=f"/?tab=auto&car_id={car.id}", status_code=303)
+
+
+@app.post("/car/documents/{document_id}/renew")
+def renew_car_document(
+    document_id: int,
+    request: Request,
+    expires_on: str = Form(...),
+    car_id: int = Form(0),
+    db: Session = Depends(database.get_db),
+):
+    user = get_current_user(request, db)
+    if not user or not user.show_auto:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
+    car = _get_family_car(db, user.family_id, car_id)
+    if not car:
+        return RedirectResponse(url="/?tab=auto&service_error=invalid_vehicle", status_code=303)
+    document = db.query(models.CarDocument).filter(
+        models.CarDocument.id == document_id,
+        models.CarDocument.family_id == user.family_id,
+        models.CarDocument.car_id == car.id,
+        models.CarDocument.is_active.is_(True),
+    ).first()
+    if not document:
+        return RedirectResponse(url=f"/?tab=auto&car_id={car.id}", status_code=303)
+    try:
+        expiry = date.fromisoformat((expires_on or "").strip())
+    except (TypeError, ValueError):
+        expiry = None
+    if expiry is None or expiry.isoformat() != (expires_on or "").strip():
+        return RedirectResponse(
+            url=f"/?tab=auto&car_id={car.id}&document_error=invalid_document", status_code=303
+        )
+    old_expiry = document.expires_on
+    document.expires_on = expiry.isoformat()
+    document.updated_at = realtime.now_msk()
+    db.add(models.CarLog(
+        family_id=user.family_id, car_id=car.id, log_type="document_renewal",
+        title=f"Обновлён документ: {document.title} (ранее до {old_expiry})",
+        amount=0, mileage_at=car.current_mileage, created_at=realtime.now_msk(),
+    ))
+    db.commit()
+    return RedirectResponse(url=f"/?tab=auto&car_id={car.id}", status_code=303)
+
+
+@app.post("/car/documents/{document_id}/delete")
+def delete_car_document(
+    document_id: int,
+    request: Request,
+    car_id: int = Form(0),
+    db: Session = Depends(database.get_db),
+):
+    user = get_current_user(request, db)
+    if not user or not user.show_auto:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
+    car = _get_family_car(db, user.family_id, car_id)
+    if not car:
+        return RedirectResponse(url="/?tab=auto&service_error=invalid_vehicle", status_code=303)
+    document = db.query(models.CarDocument).filter(
+        models.CarDocument.id == document_id,
+        models.CarDocument.family_id == user.family_id,
+        models.CarDocument.car_id == car.id,
+        models.CarDocument.is_active.is_(True),
+    ).first()
+    if document:
+        document.is_active = False
+        db.commit()
+    return RedirectResponse(url=f"/?tab=auto&car_id={car.id}", status_code=303)
 
 
 @app.post("/car/seasonal/add")
