@@ -34,16 +34,17 @@
   function saveWordReview(){try{localStorage.setItem(REVIEW_KEY,JSON.stringify(reviewItems));}catch(e){}renderReviewControls();window.dispatchEvent(new CustomEvent('family-english-progress'));}
   function renderReviewControls(){
     const button=$('english-units-review-start'),status=$('english-units-review-status');
-    const due=reviewItems.filter(item=>(item.dueAt||0)<=Date.now()).length;
+    const due=window.FamilyEnglishSRS?.dueCount('a1')??reviewItems.filter(item=>(item.dueAt||0)<=Date.now()).length;
     if(button){button.textContent='Повторить слова ('+due+')';button.disabled=!due;}
     if(status)status.textContent='К повторению сейчас: '+due+' · слов в очереди: '+reviewItems.length;
   }
   function updateWordReview(word,known){
     if(!word)return;
-    const id=wordId(word),index=reviewItems.findIndex(item=>(item.canonicalId||item.id)===id);
+    const id=wordId(word),shared=window.FamilyEnglishSRS?.rate(word,known),index=reviewItems.findIndex(item=>(item.canonicalId||item.id)===id);
     const item=index>=0?reviewItems[index]:{id,canonicalId:id,sourceLevel:'a1',word:word.word,hint:word.hint,translation:word.translation,category:word.category,interval:0,streak:0,attempts:0};
-    item.word=word.word;item.hint=word.hint;item.translation=word.translation;item.category=word.category;item.attempts=(item.attempts||0)+1;
-    if(known){
+    item.word=word.word;item.hint=word.hint;item.translation=word.translation;item.category=word.category;item.attempts=shared?.attempts??((item.attempts||0)+1);
+    if(shared){item.interval=shared.step;item.streak=shared.streak;item.dueAt=shared.dueAt;}
+    else if(known){
       const step=Math.min(reviewIntervals.length-1,item.interval||0);
       item.dueAt=Date.now()+reviewIntervals[step]*86400000;
       item.interval=Math.min(reviewIntervals.length-1,step+1);item.streak=(item.streak||0)+1;
@@ -55,9 +56,9 @@
     saveWordReview();
   }
   function startWordReview(){
-    const due=reviewItems.filter(item=>(item.dueAt||0)<=Date.now()).sort((a,b)=>(a.dueAt||0)-(b.dueAt||0)).slice(0,20);
+    const due=window.FamilyEnglishSRS?.due(words())||reviewItems.filter(item=>(item.dueAt||0)<=Date.now()).map(item=>({...item,index:words().findIndex(w=>wordId(w)===(item.canonicalId||item.id))})).sort((a,b)=>(a.dueAt||0)-(b.dueAt||0)).slice(0,20);
     if(!due.length)return;
-    reviewSession=true;reviewQueue=due.map(item=>({...item,index:words().findIndex(w=>wordId(w)===(item.canonicalId||item.id))})).filter(item=>item.index>=0);
+    reviewSession=true;reviewQueue=due.map(item=>({...item,index:words().findIndex(w=>wordId(w)===wordId(item))})).filter(item=>item.index>=0);
     if(!reviewQueue.length){reviewSession=false;return;}
     active=0;cardIndex=0;chunkStart=0;phase='cards';revealed=false;
     $('english-units-stage').style.display='block';$('english-units-title').textContent='Повторение слов A1';
@@ -607,7 +608,7 @@
   };
   const CHUNK_SIZE=8;
   const words=()=>API?API.words:[];
-  if(Vocabulary&&API){Vocabulary.registerLevel('a1',API.words);migrateReviewItems();}
+  if(Vocabulary&&API){Vocabulary.registerLevel('a1',API.words);migrateReviewItems();window.FamilyEnglishSRS?.importLegacy('a1',API.words,reviewItems);}
   const groupWords=i=>words().filter(w=>w.category===categories[i]);
   const sessionWords=()=>reviewSession?reviewQueue:groupWords(active).slice(chunkStart,chunkStart+CHUNK_SIZE);
   const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}')||{};}catch(e){return {}; }};
