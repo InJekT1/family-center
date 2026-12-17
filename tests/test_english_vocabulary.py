@@ -164,7 +164,7 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
             "a1": (700, 700, 700),
             "a2": (581, 560, 1207),
             "b1": (852, 850, 2009),
-            "b2": (300, 300, 2289),
+            "b2": (420, 420, 2409),
             "c1": (300, 300, 2558),
             "c2": (300, 300, 2820),
         }
@@ -179,6 +179,16 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
 
 
 
+
+    def test_b2_expansion_adds_120_unique_contextual_items(self):
+        source = (ROOT / "static" / "english_b2.js").read_text(encoding="utf-8")
+        themes = json.loads(re.search(r",themes=(\\[.*?\\]),readings=", source, re.S).group(1))
+        self.assertEqual(len(themes), 30)
+        added = [word for theme in themes[20:] for word in theme[1]]
+        self.assertEqual(len(added), 120)
+        self.assertEqual(len({normalize(item[0]) for item in added}), 120)
+        self.assertTrue(all(len(item) == 4 and all(str(value).strip() for value in item) for item in added))
+        self.assertTrue(all(len(item[2].split()) >= 8 and len(item[3].strip()) > 10 for item in added))
 
 class EnglishB1VocabularyIntegrationTests(unittest.TestCase):
     def test_expanded_words_are_registered_for_review_and_exams(self):
