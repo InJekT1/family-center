@@ -1914,9 +1914,9 @@ class EnglishA2WritingPracticeTests(unittest.TestCase):
         template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
         daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
         self.assertIn("writing0", script)\n        self.assertIn("writing1", script)
-        self.assertIn("total:23", script)
+        self.assertIn("total:REQUIRED_TOTAL", script)
         self.assertIn('id="english-a2-writing-list"', template)
-        self.assertIn("a2Done===23", daily)
+        self.assertIn("a2Done===33", daily)
         self.assertIn("familyCenterEnglishA2WritingMistakes_v1", daily)
 
 
@@ -1943,11 +1943,11 @@ class EnglishA2OpenResponseTests(unittest.TestCase):
         script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
         template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
         daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
-        self.assertIn("done()!==23", script)
-        self.assertIn("total:23", script)
+        self.assertIn("!allRequiredDone()", script)
+        self.assertIn("total:REQUIRED_TOTAL", script)
         self.assertIn('id="english-a2-open-reading-list"', template)
         self.assertIn('id="english-a2-roleplay-list"', template)
-        self.assertIn("a2Done===23", daily)
+        self.assertIn("a2Done===33", daily)
         self.assertIn("familyCenterEnglishA2OpenMistakes_v1", daily)
 
 
@@ -1978,9 +1978,9 @@ class EnglishA2WritingPortfolioTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
         self.assertIn("localStorage.setItem(WRITING_PORTFOLIO", script)
-        self.assertIn("total:23", script)
-        self.assertIn("done()!==23", script)
-        self.assertIn("progress:()=>({done:done(),total:23", script)
+        self.assertIn("total:REQUIRED_TOTAL", script)
+        self.assertIn("!allRequiredDone()", script)
+        self.assertIn("progress:()=>({done:done(),total:REQUIRED_TOTAL", script)
 
 
 class EnglishA2ListeningTests(unittest.TestCase):
@@ -2032,12 +2032,12 @@ class EnglishA2ListeningTests(unittest.TestCase):
         script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
         template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
         daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
-        self.assertIn("done()!==23", script)
-        self.assertIn("total:23", script)
+        self.assertIn("!allRequiredDone()", script)
+        self.assertIn("total:REQUIRED_TOTAL", script)
         path = (root / "static" / "english_path.js").read_text(encoding="utf-8")
-        self.assertIn("total:23", path)
-        self.assertIn("Пройдено: 0 из 23 блоков", template)
-        self.assertIn("a2Done===23", daily)
+        self.assertIn("total:REQUIRED_TOTAL", path)
+        self.assertIn("Пройдено: 0 из 33 блоков", template)
+        self.assertIn("a2Done===33", daily)
 
 
 class EnglishA2VocabularySpacedRepetitionTests(unittest.TestCase):
@@ -2074,8 +2074,8 @@ class EnglishA2VocabularySpacedRepetitionTests(unittest.TestCase):
         self.assertIn("if(!wordRevealed)return", script)
         self.assertIn("function finishWordReview()", script)
         self.assertIn("renderWordReview();$('english-a2-exam-start')", script)
-        self.assertIn("total:23", script)
-        self.assertIn("done()!==23", script)
+        self.assertIn("total:REQUIRED_TOTAL", script)
+        self.assertIn("!allRequiredDone()", script)
         self.assertIn("word-review", script)
 
     def test_daily_plan_prioritizes_new_and_due_a2_vocabulary(self):
@@ -2108,8 +2108,8 @@ class EnglishA2GrammarWorkshopTests(unittest.TestCase):
         self.assertIn("if(mode==='review'||mode==='grammar-workshop')", script)
         self.assertIn("Практика завершена. Ошибки сохранены", script)
         self.assertIn("mode==='review'&&ok", script)
-        self.assertIn("total:23", script)
-        self.assertIn("done()!==23", script)
+        self.assertIn("total:REQUIRED_TOTAL", script)
+        self.assertIn("!allRequiredDone()", script)
 
 
 class EnglishA2GrammarWorkshopDailyPlanTests(unittest.TestCase):
@@ -2289,6 +2289,35 @@ class EnglishA2BranchingConversationTests(unittest.TestCase):
         self.assertNotIn("state.progress", script)
         self.assertNotIn("save(state)", script)
         self.assertIn("english_a2_branching.js?v=1", index)
+
+
+class EnglishA2RequiredBlockGateTests(unittest.TestCase):
+    def test_a2_exam_gate_counts_only_the_thirty_three_required_blocks(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_a2.js").read_text(encoding="utf-8")
+        self.assertIn("const REQUIRED_BLOCK_KEYS=", script)
+        self.assertIn("Array.from({length:8},(_,i)=>'g'+i)", script)
+        self.assertIn("Array.from({length:14},(_,i)=>'v'+i)", script)
+        self.assertIn("Array.from({length:3},(_,i)=>'r'+i)", script)
+        self.assertIn("Array.from({length:3},(_,i)=>'d'+i)", script)
+        self.assertIn("'writing0','writing1','open-reading','open-roleplay','listening'", script)
+        self.assertIn("const REQUIRED_TOTAL=REQUIRED_BLOCK_KEYS.length", script)
+        self.assertIn("function done(){return REQUIRED_BLOCK_KEYS.filter(k=>state.progress?.[k]?.done===true).length;}", script)
+        self.assertIn("function allRequiredDone(){return done()===REQUIRED_TOTAL;}", script)
+        self.assertIn("if(!ready()||!allRequiredDone())", script)
+
+    def test_a2_completion_consumers_share_the_thirty_three_block_total(self):
+        root = Path(__file__).resolve().parents[1]
+        daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
+        path = (root / "static" / "english_path.js").read_text(encoding="utf-8")
+        certificates = (root / "static" / "english_certificates.js").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("a2Done===33", daily)
+        self.assertIn("total:33", path)
+        self.assertIn("a2:[['familyCenterEnglishA2_v1',33]]", certificates)
+        self.assertIn("Пройдено: 0 из 33 блоков", template)
+        self.assertIn("english_a2.js?v=20", index)
 
 
 class EnglishA2ExamRetentionTests(unittest.TestCase):
@@ -2872,7 +2901,7 @@ class EnglishCertificateCourseCompletionTests(unittest.TestCase):
     def test_certificates_also_require_all_mandatory_learning_blocks(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_certificates.js").read_text(encoding="utf-8")
-        for level, total in (("a0", 7), ("a1", 11), ("a2", 23), ("b1", 64), ("b2", 44), ("c1", 44), ("c2", 44)):
+        for level, total in (("a0", 7), ("a1", 11), ("a2", 33), ("b1", 64), ("b2", 44), ("c1", 44), ("c2", 44)):
             self.assertIn(level + ":[", script)
             self.assertIn(str(total) + "]", script)
         self.assertIn("if(!completed(level))return null", script)
