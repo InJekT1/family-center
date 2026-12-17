@@ -187,9 +187,9 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
         self.assertIsNotNone(match)
         items = json.loads(match.group(1))
         self.assertEqual(len(items), 380)
-        self.assertEqual(len({normalize(item[0]) for item in items}), 243)
+        self.assertEqual(len({normalize(item[0]) for item in items}), 380)
         self.assertTrue(all(len(item) == 4 and all(str(value).strip() for value in item) for item in items))
-        self.assertEqual(len({item[2] for item in items}), 243)
+        self.assertEqual(len({item[2] for item in items}), 380)
         self.assertTrue(all(len(item[2].split()) >= 8 for item in items))
         self.assertIn("concat(extraVocab.map((w,wi)=>({id:'v-extra-'+wi", source)
         self.assertIn("registerLevel('b2',allVocab())", source)
@@ -199,7 +199,7 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
         items = json.loads(re.search(r"const extraVocab=(\[.*?\]);", source, re.S).group(1))
         additions = items[41:]
         self.assertEqual(len(additions), 339)
-        self.assertEqual(len({item[2] for item in additions}), 202)
+        self.assertEqual(len({item[2] for item in additions}), 339)
         for word, translation, example, example_ru in additions:
             self.assertGreaterEqual(len(example.split()), 8)
             self.assertGreaterEqual(len(example_ru.split()), 5)
