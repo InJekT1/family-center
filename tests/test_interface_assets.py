@@ -2909,11 +2909,11 @@ class EnglishBeginnerExamBlueprintTests(unittest.TestCase):
         script = (root / "static" / "english_exams.js").read_text(encoding="utf-8")
         a0 = script[script.index("    a0:["):script.index("    ],", script.index("    a0:["))]
         a1 = script[script.index("    a1:["):script.index("    ]", script.index("    a1:["))]
-        self.assertEqual(a0.count("['"), 15)
-        self.assertEqual(a1.count("['"), 31)
+        self.assertEqual(len(re.findall(r"^      \[", a0, re.M)), 15)
+        self.assertEqual(len(re.findall(r"^      \[", a1, re.M)), 32)
         self.assertIn("questions=shuffle(bank[id].concat(listeningBank[id]))", script)
         self.assertIn("Алфавит, звуки, чтение и первые фразы · 18 вопросов", script)
-        self.assertIn("Словарь, грамматика, чтение и диалоги · 34 вопроса", script)
+        self.assertIn("Словарь, грамматика, чтение и диалоги · 35 вопросов", script)
 
     def test_beginner_exam_bank_has_valid_answers_and_distinct_options(self):
         root = Path(__file__).resolve().parents[1]
