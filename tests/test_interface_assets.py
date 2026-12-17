@@ -2427,7 +2427,7 @@ class EnglishB1CompleteCourseTests(unittest.TestCase):
         self.assertIn("const total=64", script)
         self.assertIn("count()===total", script)
         self.assertIn("english-b1-exam-start", template)
-        self.assertIn("54 блоков", template)
+        self.assertIn("64 блоков", template)
 
     def test_b1_persists_mistakes_writing_drafts_and_word_review_locally(self):
         root = Path(__file__).resolve().parents[1]
@@ -2594,7 +2594,9 @@ class EnglishC1StageTests(unittest.TestCase):
         self.assertIn('window.FamilyEnglishB2?.progress?.().examPassed===true', script)
         self.assertIn('familyCenterEnglishC1Exam_v1', script)
         self.assertIn('english-c1-exam-start', template)
-        self.assertIn('english_c1.js?v=5', index)
+        self.assertIn('english_c1.js?v=6', index)
+        self.assertIn('Уровень C1 · Продвинутый', template)
+        self.assertNotIn('Уровень C1 · Средний', template)
         self.assertIn('Экзамен B2 сдан. Можно начинать C1.', script)
         self.assertIn('C1 откроется после успешной сдачи экзамена B2.', script)
         self.assertIn("target:'english-c1'", path)
