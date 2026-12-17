@@ -18,6 +18,7 @@
       {title:'10. Уровень B1',detail:'54 блока · 12 грамматических уроков, 120 слов, чтение, аудирование, речь и письмо',done:Object.keys(b1).filter(k=>b1[k]?.done).length,total:54,target:'english-b1'}
       ,{title:'11. Уровень B2',detail:'44 блока · продвинутая грамматика, 100 слов, чтение, аудирование, речь и письмо',done:(()=>{const b2=read('familyCenterEnglishB2_v1').progress||{};return Object.keys(b2).filter(k=>b2[k]?.done).length;})(),total:44,target:'english-b2'}
       ,{title:'12. Уровень C1',detail:'44 блока · академическая аргументация, сложные тексты, речь и письмо',done:(()=>{const c1=read('familyCenterEnglishC1_v1').progress||{};return Object.keys(c1).filter(k=>c1[k]?.done).length;})(),total:44,target:'english-c1'}
+      ,{title:'13. Уровень C2',detail:'44 блока · экспертная аргументация, нюансы языка, сложные тексты и профессиональная коммуникация',done:(()=>{const c2=read('familyCenterEnglishC2_v1').progress||{};return Object.keys(c2).filter(k=>c2[k]?.done).length;})(),total:44,target:'english-c2'}
     ];
   }
   function render(){
