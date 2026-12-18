@@ -3837,6 +3837,51 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertIsNone(course.pending_dose_at)
             self.assertEqual(json.loads(course.logs_json)[0]["status"], "confirmed")
 
+    def test_medication_reminders_repeat_until_dose_is_confirmed(self):
+        import json
+        from datetime import timedelta
+        from unittest.mock import patch
+
+        now = main_module.realtime.now_msk().replace(second=0, microsecond=0)
+        with self.TestSessionLocal() as db:
+            course = models.ActiveTreatmentCourse(
+                family_id=self.family_a_id, created_by_user_id=self.user_a_id,
+                patient_user_id=self.user_a_id, patient_name="User A",
+                medicine_name="Reminder medicine", dosage="1 tablet",
+                interval_hours=24, next_dose_at=now - timedelta(minutes=1),
+                schedule_json=json.dumps([(now - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%S")]),
+                next_dose_index=0, reminder_interval_minutes=15,
+                pending_dose_at=None, reminder_count=0, is_active=True,
+            )
+            db.add(course)
+            db.commit()
+            course_id = course.id
+
+        with patch.object(main_module.realtime, "now_msk", return_value=now), patch.object(
+            main_module, "_dispatch_scheduled_pushes", return_value=None
+        ):
+            main_module._run_scheduled_push_tick()
+
+        with self.TestSessionLocal() as db:
+            course = db.query(models.ActiveTreatmentCourse).filter_by(id=course_id).one()
+            self.assertEqual(course.reminder_count, 1)
+            self.assertEqual(course.pending_dose_at, now + timedelta(minutes=15))
+            keys = [row.event_key for row in db.query(models.ScheduledPushDelivery).all()]
+            self.assertTrue(any("dose_0_initial" in key for key in keys))
+
+        repeat_at = now + timedelta(minutes=15)
+        with patch.object(main_module.realtime, "now_msk", return_value=repeat_at), patch.object(
+            main_module, "_dispatch_scheduled_pushes", return_value=None
+        ):
+            main_module._run_scheduled_push_tick()
+
+        with self.TestSessionLocal() as db:
+            course = db.query(models.ActiveTreatmentCourse).filter_by(id=course_id).one()
+            self.assertEqual(course.reminder_count, 2)
+            self.assertEqual(course.pending_dose_at, repeat_at + timedelta(minutes=15))
+            keys = [row.event_key for row in db.query(models.ScheduledPushDelivery).all()]
+            self.assertTrue(any("dose_0_repeat_1" in key for key in keys))
+
     def test_treatment_rejects_non_positive_interval(self):
         response = self.client.post(
             "/health/treatment/add",
