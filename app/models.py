@@ -413,11 +413,19 @@ class ActiveTreatmentCourse(Base):
     patient_name = Column(String)
     medicine_name = Column(String)
     dosage = Column(String)
-    interval_hours = Column(Float, default=6.0)
+    interval_hours = Column(Float, default=6.0)  # legacy compatibility
     next_dose_at = Column(DateTime)
     last_temp = Column(String, default="")
     is_active = Column(Boolean, default=True)
     logs_json = Column(String, default="[]")
+    course_start_at = Column(DateTime, nullable=True)
+    duration_days = Column(Integer, default=1)
+    doses_per_day = Column(Integer, default=1)
+    meal_relation = Column(String, default="with")  # before, after, with, fasting
+    schedule_json = Column(String, default="[]")  # ordered ISO timestamps for planned doses
+    next_dose_index = Column(Integer, default=0)
+    reminder_interval_minutes = Column(Integer, default=30)
+    pending_dose_at = Column(DateTime, nullable=True)
 
 class DoctorAppointment(Base):
     """Запись к врачу и архив здоровья"""
@@ -609,3 +617,26 @@ Index("ix_dated_meal_plans_family_date", DatedMealPlan.family_id, DatedMealPlan.
 Index("ix_medicine_cabinet_family_category", MedicineCabinetItem.family_id, MedicineCabinetItem.category)
 Index("ix_checkup_history_family_code", CheckupHistory.family_id, CheckupHistory.checkup_code)
 Index("ix_storage_items_family_id_id", StorageItem.family_id, StorageItem.id.desc())
+\n\nclass ChildProfile(Base):
+    """Family child profile for growth measurements and clothing-size context."""
+    __tablename__ = "child_profiles"
+    id = Column(Integer, primary_key=True, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"), index=True)
+    name = Column(String, nullable=False)
+    birth_date = Column(String, default="")  # YYYY-MM-DD
+    gender = Column(String, default="")  # optional, used only for informational growth context
+    notes = Column(String, default="")
+    created_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+
+
+class ChildGrowthRecord(Base):
+    """Dated height and weight measurements; append-only history."""
+    __tablename__ = "child_growth_records"
+    id = Column(Integer, primary_key=True, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"), index=True)
+    child_id = Column(Integer, ForeignKey("child_profiles.id"), index=True)
+    measured_at = Column(String, nullable=False)  # YYYY-MM-DD
+    height_cm = Column(Float, nullable=True)
+    weight_kg = Column(Float, nullable=True)
+    notes = Column(String, default="")
+    created_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
