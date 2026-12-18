@@ -258,7 +258,7 @@
             panel.hidden=true;panel.setAttribute('aria-hidden','true');document.body.style.overflow='';
             window.__todayQuickPanelState=null;window.scrollTo(0,state.scrollY);
         };
-        document.getElementById('today-quick-panel-body')?.addEventListener('submit',async event=>{
+        document.addEventListener('submit',async event=>{
             if(event.defaultPrevented)return;
             const form=event.target;
             const state=window.__todayQuickPanelState;
@@ -290,6 +290,7 @@
                     state.node.replaceWith(refreshed);state.node=refreshed;
                 }
                 refreshed.querySelectorAll('input[name="return_tab"]').forEach(input=>input.value='today');
+                document.querySelectorAll('.sheet.open').forEach(sheet=>sheet.classList.remove('open'));
                 const body=document.getElementById('today-quick-panel-body');
                 if(body)body.scrollTop=0;
             }catch(error){
