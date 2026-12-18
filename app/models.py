@@ -617,7 +617,9 @@ Index("ix_dated_meal_plans_family_date", DatedMealPlan.family_id, DatedMealPlan.
 Index("ix_medicine_cabinet_family_category", MedicineCabinetItem.family_id, MedicineCabinetItem.category)
 Index("ix_checkup_history_family_code", CheckupHistory.family_id, CheckupHistory.checkup_code)
 Index("ix_storage_items_family_id_id", StorageItem.family_id, StorageItem.id.desc())
-\n\nclass ChildProfile(Base):
+
+
+class ChildProfile(Base):
     """Family child profile for growth measurements and clothing-size context."""
     __tablename__ = "child_profiles"
     id = Column(Integer, primary_key=True, index=True)
