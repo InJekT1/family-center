@@ -1,4 +1,12 @@
-<div id="budget" class="section {% if active_tab == 'budget' %}active{% endif %}">
+<div id="budget" class="section {% if active_tab == 'budget' %}active{% endif %}" aria-labelledby="fc-section-title-budget">
+    <header class="fc-section-heading">
+        <span class="fc-section-icon" aria-hidden="true">💰</span>
+        <div class="fc-section-heading-copy">
+            <div class="fc-section-eyebrow">FAMILY CENTER</div>
+            <h1 class="fc-section-title" id="fc-section-title-budget">Семейный бюджет</h1>
+            <p class="fc-section-description">Доходы, расходы и накопления в одном месте</p>
+        </div>
+    </header>
     {% if request.query_params.get("close_error") == "income_pending" %}
     <div class="card" role="alert" style="border:1px solid var(--warning);">
         Нельзя закрыть период: не все участники подтвердили доходы. Каждый может отметить, что все поступления внесены, либо что в этом периоде доходов не будет.
