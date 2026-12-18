@@ -66,12 +66,14 @@
         <button type="button" class="fc-shopping-tile active" role="tab" aria-selected="true" aria-controls="shopping-view-list" id="shopping-tab-list" data-shopping-tab="list" onclick="switchShoppingView('list')">
             <span class="fc-shopping-tile-icon" style="--tile-accent:#0D9488">🛒</span><span><strong>Списки</strong><small>{{ unbought_count }} товаров к покупке</small></span><span class="fc-shopping-tile-arrow">›</span>
         </button>
-        <button type="button" class="fc-shopping-tile" role="tab" aria-selected="false" aria-controls="shopping-view-mealplan" id="shopping-tab-mealplan" data-shopping-tab="mealplan" onclick="switchShoppingView('mealplan')"{% if not user.show_recipes %} disabled{% endif %}>
+        {% if user.show_recipes %}
+        <button type="button" class="fc-shopping-tile" role="tab" aria-selected="false" aria-controls="shopping-view-mealplan" id="shopping-tab-mealplan" data-shopping-tab="mealplan" onclick="switchShoppingView('mealplan')">
             <span class="fc-shopping-tile-icon" style="--tile-accent:#2563EB">🗓️</span><span><strong>Меню</strong><small>План питания на неделю</small></span><span class="fc-shopping-tile-arrow">›</span>
         </button>
-        <button type="button" class="fc-shopping-tile" role="tab" aria-selected="false" aria-controls="shopping-view-recipes" id="shopping-tab-recipes" data-shopping-tab="recipes" onclick="switchShoppingView('recipes')"{% if not user.show_recipes %} disabled{% endif %}>
+        <button type="button" class="fc-shopping-tile" role="tab" aria-selected="false" aria-controls="shopping-view-recipes" id="shopping-tab-recipes" data-shopping-tab="recipes" onclick="switchShoppingView('recipes')">
             <span class="fc-shopping-tile-icon" style="--tile-accent:#D97706">🍳</span><span><strong>Рецепты</strong><small>Коллекция семейных блюд</small></span><span class="fc-shopping-tile-arrow">›</span>
         </button>
+        {% endif %}
         <button type="button" class="fc-shopping-tile" role="tab" aria-selected="false" aria-controls="shopping-view-history" id="shopping-tab-history" data-shopping-tab="history" onclick="switchShoppingView('history')">
             <span class="fc-shopping-tile-icon" style="--tile-accent:#7C3AED">🧾</span><span><strong>История</strong><small>{{ purchase_receipts | length }} закрытых чеков</small></span><span class="fc-shopping-tile-arrow">›</span>
         </button>
