@@ -463,6 +463,21 @@ def run_desktop(browser, base_url: str) -> None:
     assert_compact_section_headers(page)
     assert_shopping_subviews(page)
 
+    # The Today quick action must open the task form directly and preserve
+    # the dashboard as the post-create destination instead of merely navigating away.
+    page.locator("#today-quick-fab").click()
+    page.get_by_role("button", name="＋ Новая задача").click()
+    task_sheet = page.locator("#sheet-tasklist")
+    task_sheet.wait_for(state="visible", timeout=5000)
+    assert task_sheet.locator("#task-return-tab").input_value() == "today", (
+        "Creating a task from the Today quick menu must return to the Today dashboard"
+    )
+    assert task_sheet.locator("#task-main-title").count() == 1, (
+        "The Today quick action must open the actual task creation form"
+    )
+    task_sheet.locator("button").filter(has_text="✕").click()
+    assert task_sheet.is_hidden(), "The task sheet should close cleanly after the quick-add check"
+
     # Another tab may replace the shared session cookie while this page is still
     # rendered for the original account. A foreign snapshot must never be adopted.
     page.wait_for_function("() => document.body.dataset.userId && document.body.dataset.familyId")
