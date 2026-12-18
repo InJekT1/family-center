@@ -205,6 +205,7 @@ def run_auto_migrations(target_engine=engine, create_backup=True):
         "ALTER TABLE active_treatments ADD COLUMN next_dose_index INTEGER DEFAULT 0",
         "ALTER TABLE active_treatments ADD COLUMN reminder_interval_minutes INTEGER DEFAULT 30",
         "ALTER TABLE active_treatments ADD COLUMN pending_dose_at DATETIME",
+        "ALTER TABLE active_treatments ADD COLUMN reminder_count INTEGER DEFAULT 0",
         "ALTER TABLE doctor_appointments ADD COLUMN patient_user_id INTEGER",
 
     ]
