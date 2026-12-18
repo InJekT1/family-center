@@ -6504,7 +6504,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         today_html = response.text.split('<div id="today"', 1)[1].split('<div id="shopping"', 1)[0]
         self.assertIn('aria-label="8 активных задач">8</span>', today_html)
-        self.assertIn('<details class="today-fold">', today_html)
+        self.assertIn('<details class="today-fold"', today_html)
         for index in range(1, 9):
             self.assertIn(f"Dashboard task {index}", today_html)
         self.assertNotIn("displayed_today_tasks", today_html)
