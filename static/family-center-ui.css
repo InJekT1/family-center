@@ -1276,3 +1276,35 @@ body .bottom-nav .nav-item.active{background:var(--accent-soft)!important;color:
 #family-growth .fc-growth-history{display:grid;gap:6px;margin-top:10px}
 #family-growth .fc-growth-entry{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:11px;background:var(--bg-secondary,var(--border));font-size:12px}
 @media(max-width:360px){#family .fc-family-grid{gap:8px}#family .fc-family-tile{padding:10px;gap:8px;min-height:82px}#family .fc-family-tile-icon{width:37px;height:37px;flex-basis:37px}}
+
+
+/* Shopping hub: four compact navigation tiles and always-visible fund balances. */
+#shopping .fc-shopping-funds-top{display:flex;flex-direction:column;gap:10px;margin:0 0 2px}
+#shopping .fc-shopping-funds-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#shopping .fc-shopping-funds-heading h2{font-size:15px;margin:0;font-weight:800}
+#shopping .fc-shopping-funds-heading p{font-size:11px;color:var(--muted);margin:3px 0 0}
+#shopping .fc-shopping-funds-heading button{flex:0 0 auto;min-height:32px;padding:0 10px;font-size:12px}
+#shopping .fc-shopping-fund-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#shopping .fc-shopping-fund-card{min-width:0;padding:11px;border:1px solid var(--border);border-radius:16px;background:var(--card);box-shadow:0 3px 12px rgba(15,23,42,.03)}
+#shopping .fc-shopping-fund-topline{display:flex;align-items:center;gap:7px;min-width:0}
+#shopping .fc-shopping-fund-topline strong{font-size:12px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+#shopping .fc-shopping-fund-icon{display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border-radius:10px;background:color-mix(in srgb,var(--fund-accent) 13%,var(--card));font-size:16px}
+#shopping .fc-shopping-fund-action{width:28px;min-width:28px;height:28px;min-height:28px;padding:0;border-radius:9px;font-size:18px;background:var(--bg-secondary,var(--border));color:var(--text-primary)}
+#shopping .fc-shopping-fund-balance{font-size:19px;line-height:1.2;font-weight:850;letter-spacing:-.03em;margin-top:8px;font-variant-numeric:tabular-nums}
+#shopping .fc-shopping-fund-caption{font-size:10px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#shopping .fc-shopping-fund-card .progress-bg{height:5px;margin:8px 0 5px}
+#shopping .fc-shopping-fund-foot{display:flex;justify-content:space-between;gap:4px;color:var(--muted);font-size:9px;line-height:1.3}
+#shopping .fc-shopping-fund-controls{display:flex;gap:6px;margin-top:8px}
+#shopping .fc-shopping-fund-controls form{flex:1}
+#shopping .fc-shopping-fund-controls button{width:100%;min-height:29px;height:29px;padding:0 7px;font-size:10px}
+#shopping .fc-shopping-hub{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0 12px}
+#shopping .fc-shopping-tile{display:flex;align-items:center;gap:10px;min-width:0;min-height:78px;padding:11px;border:1px solid var(--border);border-radius:17px;background:var(--card);color:var(--text-primary);text-align:left;box-shadow:0 3px 12px rgba(15,23,42,.035);transition:transform .15s ease,border-color .15s ease}
+#shopping .fc-shopping-tile:active{transform:scale(.985)}
+#shopping .fc-shopping-tile[aria-selected="true"]{border-color:var(--primary);box-shadow:0 0 0 1px color-mix(in srgb,var(--primary) 22%,transparent)}
+#shopping .fc-shopping-tile:disabled{opacity:.42}
+#shopping .fc-shopping-tile-icon{display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;border-radius:13px;background:color-mix(in srgb,var(--tile-accent) 13%,var(--card));font-size:20px}
+#shopping .fc-shopping-tile>span:nth-child(2){display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+#shopping .fc-shopping-tile strong{font-size:13px;line-height:1.15}
+#shopping .fc-shopping-tile small{font-size:10px;line-height:1.25;color:var(--muted)}
+#shopping .fc-shopping-tile-arrow{margin-left:auto;color:var(--muted);font-size:18px}
+@media(max-width:360px){#shopping .fc-shopping-fund-grid{gap:7px}#shopping .fc-shopping-fund-card{padding:9px}#shopping .fc-shopping-fund-balance{font-size:17px}#shopping .fc-shopping-tile{gap:7px;padding:9px;min-height:72px}#shopping .fc-shopping-tile-icon{width:35px;height:35px;flex-basis:35px}}
