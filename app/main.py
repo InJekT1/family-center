@@ -6687,6 +6687,8 @@ def _build_treatment_schedule(start_date, duration_days, doses_per_day, meal_rel
     for value in (breakfast_time, lunch_time, dinner_time):
         parsed = datetime.strptime(value, "%H:%M").time()
         meals.append(parsed.hour * 60 + parsed.minute)
+    if not (meals[0] < meals[1] < meals[2]):
+        raise ValueError("meal times must be increasing")
     if doses_per_day <= 3:
         anchors = {1: [meals[0]], 2: [meals[0], meals[2]], 3: meals}[doses_per_day]
     else:
