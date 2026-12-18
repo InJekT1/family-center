@@ -1775,6 +1775,18 @@ def home(
             models.ActiveTreatmentCourse.is_active == True,
         ).all() if can_access_health_record(row, user)
     ]
+    for treatment in active_treatments:
+        try:
+            treatment_schedule = json.loads(treatment.schedule_json or "[]")
+        except (TypeError, ValueError):
+            treatment_schedule = []
+        try:
+            treatment_history = json.loads(treatment.logs_json or "[]")
+        except (TypeError, ValueError):
+            treatment_history = []
+        treatment.planned_dose_count = len(treatment_schedule)
+        treatment.confirmed_dose_count = sum(1 for entry in treatment_history if entry.get("status") == "confirmed")
+        treatment.dose_history = list(reversed(treatment_history[-10:]))
     raw_meds = db.query(models.MedicineCabinetItem).filter(models.MedicineCabinetItem.family_id == family.id).all()
     medicine_items = []
     current_month_str = today.strftime("%Y-%m")
