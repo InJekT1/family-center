@@ -759,7 +759,20 @@ def run_mobile(browser, base_url: str) -> None:
     parallel_offline_page.goto(base_url + "/static/offline.html", wait_until="domcontentloaded")
     reveal_offline_data(parallel_offline_page)
     reveal_offline_data(offline_page)
-    parallel_offline_page.get_by_text("E2E offline task", exact=True).wait_for(state="visible", timeout=5000)
+    try:
+        parallel_offline_page.get_by_text("E2E offline task", exact=True).wait_for(state="visible", timeout=5000)
+    except Exception as error:
+        diagnostics = parallel_offline_page.evaluate("""() => ({
+            status: document.querySelector('#offline-sync-status')?.textContent || '',
+            taskList: document.querySelector('#offline-task-list')?.innerText || '',
+            taskListHidden: document.querySelector('#offline-task-list')?.hidden,
+            accessGateHidden: document.querySelector('#offline-access-gate')?.hidden,
+            identity: localStorage.getItem('fc_offline_identity'),
+            sessionIdentity: window.FamilyCenterSecureSession?.getIdentity() || null,
+            unlocked: window.FamilyCenterSecureSession?.isUnlocked() || false,
+            pageErrors: window.__browserWindowErrors || []
+        })""")
+        raise AssertionError(f"Parallel offline snapshot did not render: {diagnostics}") from error
     offline_page.get_by_text("E2E offline task", exact=True).wait_for(state="visible", timeout=5000)
     assert offline_page.get_by_text("E2E foreign account task", exact=True).count() == 0, "Offline page leaked another account snapshot"
     offline_page.evaluate("""() => {
