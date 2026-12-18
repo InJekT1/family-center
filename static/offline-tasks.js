@@ -961,6 +961,11 @@
         return tx(QUEUE, 'readonly', store => store.getAll());
     }
     async function withQueueMutationLock(work) {
+        // A mutation may be queued behind an active replay lock. Remember that
+        // new work exists before waiting, so the replay owner schedules another
+        // pass after releasing its lock instead of treating its old queue snapshot
+        // as the complete set of pending operations.
+        if (syncRunning && navigator.onLine && !document.hidden) syncRequested = true;
         // Serialize the complete read-modify-write cycle across tabs and against queue replay.
         if (navigator.locks && typeof navigator.locks.request === 'function') {
             return navigator.locks.request(SYNC_LOCK_NAME, work);
