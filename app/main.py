@@ -1531,6 +1531,17 @@ def home(
         if can_user_see(r, user.id):
             recipes_by_cat.setdefault(r.category, []).append(r)
 
+    # Пользовательские фонды покупок. Системные «Продукты» и «Быт / Дети»
+    # остаются в полях Family для обратной совместимости со старой историей.
+    shopping_funds = db.query(models.ShoppingFund).filter(
+        models.ShoppingFund.family_id == family.id,
+        models.ShoppingFund.is_active == True,
+    ).order_by(models.ShoppingFund.created_at.asc(), models.ShoppingFund.id.asc()).all()
+    all_shopping_funds = db.query(models.ShoppingFund).filter(
+        models.ShoppingFund.family_id == family.id
+    ).all()
+    shopping_fund_names = {item.id: item.name for item in all_shopping_funds}
+
     # Закрытые чеки покупок (День -> Магазин -> Товары)
     raw_receipts = db.query(models.PurchaseReceipt).filter(models.PurchaseReceipt.family_id == family.id, models.PurchaseReceipt.is_archived == False).order_by(models.PurchaseReceipt.created_at.desc()).all()
     purchase_receipts = []
@@ -1542,7 +1553,8 @@ def home(
         grouped = {}
         for pi in items_list:
             grouped.setdefault(pi.get("store", "Любой"), []).append(pi)
-        purchase_receipts.append({"created_at": rc.created_at, "total_amount": rc.total_amount, "fund_type": rc.fund_type, "grouped_items": grouped})
+        fund_label = ("🍏 Продукты" if rc.fund_type == "food" else "🧸 Быт / Дети" if rc.fund_type == "household" else shopping_fund_names.get(int(rc.fund_type.split(":")[1]), "Удалённый фонд") if str(rc.fund_type).startswith("custom:") and str(rc.fund_type).split(":")[1].isdigit() else "Фонд")
+        purchase_receipts.append({"created_at": rc.created_at, "total_amount": rc.total_amount, "fund_type": rc.fund_type, "fund_label": fund_label, "grouped_items": grouped})
 
     # Меню на неделю (Пн–Вс) и сводные ингредиенты.
     meal_today = realtime.now_msk().date()
@@ -2155,6 +2167,7 @@ def home(
             "shopping_by_store": shopping_by_store if user.show_shopping else {}, "shopping_sections_by_store": shopping_sections_by_store if user.show_shopping else {}, "shopping_base": shopping_base if user.show_shopping else [],
             "shopping_archive": shopping_archive if user.show_shopping else [], "unbought_count": unbought_count if user.show_shopping else 0,
             "purchase_receipts": purchase_receipts if user.show_shopping else [],
+            "shopping_funds": shopping_funds if user.show_shopping else [],
             "recipes_by_cat": recipes_by_cat if user.show_recipes else {}, "weekly_plan_map": weekly_plan_map if user.show_recipes else {}, "selected_week_plan_map": selected_week_plan_map if user.show_recipes else {}, "dated_week_map": dated_week_map if user.show_recipes else {}, "weekly_day_dates": weekly_day_dates if user.show_recipes else [], "meal_today": meal_today if user.show_recipes else None, "meal_week_label": meal_week_label if user.show_recipes else "", "meal_min_date": current_week_start.strftime("%Y-%m-%d") if user.show_recipes else "", "meal_max_date": plans_until.strftime("%Y-%m-%d") if user.show_recipes else "", "selected_week_start": selected_week_start if user.show_recipes else None, "previous_meal_week": previous_meal_week if user.show_recipes else None, "next_meal_week": next_meal_week if user.show_recipes else None, "has_previous_meal_week": has_previous_meal_week if user.show_recipes else False, "has_next_meal_week": has_next_meal_week if user.show_recipes else False, "is_current_meal_week": is_current_meal_week if user.show_recipes else True, "weekly_ingredients": weekly_ing_set if user.show_recipes else [], "weekly_ingredients_in_cart": weekly_ingredients_in_cart if user.show_recipes else set(), "weekly_meals_filled": weekly_meals_filled if user.show_recipes else 0, "weekly_ingredients_already_count": weekly_ingredients_already_count if user.show_recipes else 0, "weekly_ingredients_to_buy_count": weekly_ingredients_to_buy_count if user.show_recipes else 0, "dated_meal_plans": dated_meal_plans if user.show_recipes else [], "meal_calendar_weeks": meal_calendar_weeks if user.show_recipes else [], "meal_calendar_month_label": meal_calendar_month_label if user.show_recipes else "", "weekly_cost_estimate": weekly_cost_estimate if user.show_recipes else {"items": [], "total": 0, "priced_count": 0, "unpriced_count": 0, "item_count": 0},
             "single_tasks": single_tasks, "today_single_tasks": today_single_tasks, "today_tasks": today_tasks, "archived_tasks": archived_tasks,
             "task_lists_data": task_lists_data, "cal_reminders": cal_reminders,
