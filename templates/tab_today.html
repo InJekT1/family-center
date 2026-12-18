@@ -220,7 +220,6 @@
             const panel=document.getElementById('today-quick-panel');
             const body=document.getElementById('today-quick-panel-body');
             const title=document.getElementById('today-quick-panel-title');
-            const section=document.getElementById(name);
             const names={shopping:'Покупки',auto:'Автомобиль',tasks:'Дела на сегодня', 'tasks-full':'Все задачи',budget:'Семейный бюджет'};
             if(!panel||!body||!names[name])return;
             if(window.__todayQuickPanelState)window.closeTodayQuickPanel();
