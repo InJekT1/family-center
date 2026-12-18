@@ -459,7 +459,8 @@ textarea { min-height: 88px; }
 /* Home dashboard: keep budget and shopping actions comfortable on phones. */
 @media (max-width: 420px) {
   #today .today-stat-grid {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
   }
   #today .today-stat {
     padding: 14px 15px;
@@ -1231,4 +1232,17 @@ body .bottom-nav .nav-item.active{background:var(--accent-soft)!important;color:
 @media (max-width: 380px) {
   #budget .fc-budget-income-status { padding-inline: 8px; }
   #budget .fc-budget-income-status > summary { gap: 6px; font-size: 10px; }
+}
+
+
+/* Reference-aligned Today dashboard: compact two-column summary on phones. */
+@media (max-width: 420px) {
+  #today .today-stat-grid { gap: 9px; }
+  #today .today-stat { min-height: 112px; padding: 13px 12px; }
+  #today .today-stat-value { font-size: clamp(18px, 5vw, 21px); line-height: 1.15; }
+  #today .today-stat-actions { grid-template-columns: 1fr; gap: 6px; }
+  #today .today-stat-actions button { min-height: 34px; height: auto; }
+}
+@media (max-width: 360px) {
+  #today .today-stat-grid { grid-template-columns: minmax(0, 1fr); }
 }
