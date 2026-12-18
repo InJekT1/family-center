@@ -1073,6 +1073,12 @@ def run_mobile(browser, base_url: str) -> None:
             requests.push({ kind, body, at: Date.now() });
             localStorage.setItem('__fc_e2e_sync_requests', JSON.stringify(requests));
         };
+        const recordSyncError = error => {
+            window.__syncReplayMock.errors.push(error);
+            const requests = JSON.parse(localStorage.getItem('__fc_e2e_sync_requests') || '[]');
+            requests.push({ kind: 'error', body: error, at: Date.now() });
+            localStorage.setItem('__fc_e2e_sync_requests', JSON.stringify(requests));
+        };
         window.__rejectTaskConflict = false;
         window.__rejectIdentitySync = false;
         const originalFetch = window.fetch.bind(window);
@@ -1092,7 +1098,7 @@ def run_mobile(browser, base_url: str) -> None:
                     errors.push('unexpected base_updated_at');
                 }
                 if (errors.length) {
-                    window.__syncReplayMock.errors.push({ endpoint: 'task-state', errors, payload: body });
+                    recordSyncError({ endpoint: 'task-state', errors, payload: body });
                     return jsonResponse({ error: 'browser_e2e_contract_failure' }, 500);
                 }
                 if (window.__rejectIdentitySync) {
@@ -1114,7 +1120,7 @@ def run_mobile(browser, base_url: str) -> None:
                 if (body.expected_period_label !== '10.12.2026 – 09.01.2027') errors.push('unexpected period');
                 if (body.expected_user_id !== 1 || body.expected_family_id !== 1) errors.push('unexpected budget identity');
                 if (errors.length) {
-                    window.__syncReplayMock.errors.push({ endpoint: 'budget-transaction', errors, payload: body });
+                    recordSyncError({ endpoint: 'budget-transaction', errors, payload: body });
                     return jsonResponse({ error: 'browser_e2e_contract_failure' }, 500);
                 }
                 return jsonResponse({ status: 'applied', operation_key: body.operation_key });
@@ -1206,9 +1212,7 @@ def run_mobile(browser, base_url: str) -> None:
         return {
             task_state: requests.filter(item => item.kind === 'task_state').map(item => item.body),
             budget_transaction: requests.filter(item => item.kind === 'budget_transaction').map(item => item.body),
-            errors: [
-                ...(window.__syncReplayMock?.errors || []),
-            ]
+            errors: requests.filter(item => item.kind === 'error').map(item => item.body)
         };
     }""")
     sync_calls["task_state"] = len(sync_payloads["task_state"])
