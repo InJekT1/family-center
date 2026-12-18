@@ -16,13 +16,61 @@
         Недостаточно свободных средств в общем бюджете для такого пополнения.
     </div>
     {% endif %}
-    <div class="fc-shopping-tabs" role="tablist" aria-label="Разделы покупок">
-        <button type="button" class="fc-shopping-tab active" role="tab" aria-selected="true" aria-controls="shopping-view-list" id="shopping-tab-list" data-shopping-tab="list" onclick="switchShoppingView('list')">🛒 Список</button>
-        {% if user.show_recipes %}
-        <button type="button" class="fc-shopping-tab" role="tab" aria-selected="false" aria-controls="shopping-view-mealplan" id="shopping-tab-mealplan" data-shopping-tab="mealplan" onclick="switchShoppingView('mealplan')">🗓 Меню</button>
-        <button type="button" class="fc-shopping-tab" role="tab" aria-selected="false" aria-controls="shopping-view-recipes" id="shopping-tab-recipes" data-shopping-tab="recipes" onclick="switchShoppingView('recipes')">🍳 Рецепты</button>
-        {% endif %}
-        <button type="button" class="fc-shopping-tab" role="tab" aria-selected="false" aria-controls="shopping-view-history" id="shopping-tab-history" data-shopping-tab="history" onclick="switchShoppingView('history')">🧾 История</button>
+    <section class="fc-shopping-funds-top" aria-label="Лимиты и фонды покупок">
+        <div class="fc-shopping-funds-heading">
+            <div><h2>Лимиты и фонды</h2><p>Остатки и доступные суммы на покупки</p></div>
+            <button type="button" class="secondary small" onclick="openCreateShoppingFund()">＋ Фонд</button>
+        </div>
+        <div class="fc-shopping-fund-grid">
+            {% set food_rem = family.food_fund_budget - family.food_fund_spent %}
+            {% set food_pct = (family.food_fund_spent / family.food_fund_budget * 100) | round if family.food_fund_budget > 0 else 0 %}
+            <article class="fc-shopping-fund-card">
+                <div class="fc-shopping-fund-topline"><span class="fc-shopping-fund-icon" style="--fund-accent:#16A34A">🍏</span><strong>Продукты</strong><button type="button" class="fc-shopping-fund-action" onclick="openFundModal('food')" aria-label="Пополнить фонд продуктов">＋</button></div>
+                <div class="fc-shopping-fund-balance">{{ food_rem | money }} ₽</div>
+                <div class="fc-shopping-fund-caption">Остаток · из {{ family.food_fund_budget | money }} ₽</div>
+                <div class="progress-bg"><div class="progress-fill" style="width:{{ [food_pct, 100] | min }}%;"></div></div>
+                <div class="fc-shopping-fund-foot"><span>Потрачено {{ family.food_fund_spent | money }} ₽</span><span>Лимит {{ family.food_fund_budget | money }} ₽</span></div>
+            </article>
+            {% set house_rem = family.household_fund_budget - family.household_fund_spent %}
+            {% set house_pct = (family.household_fund_spent / family.household_fund_budget * 100) | round if family.household_fund_budget > 0 else 0 %}
+            <article class="fc-shopping-fund-card">
+                <div class="fc-shopping-fund-topline"><span class="fc-shopping-fund-icon" style="--fund-accent:#D97706">🧸</span><strong>Быт / Дети</strong><button type="button" class="fc-shopping-fund-action" onclick="openFundModal('household')" aria-label="Пополнить фонд быта и детей">＋</button></div>
+                <div class="fc-shopping-fund-balance">{{ house_rem | money }} ₽</div>
+                <div class="fc-shopping-fund-caption">Остаток · из {{ family.household_fund_budget | money }} ₽</div>
+                <div class="progress-bg"><div class="progress-fill" style="width:{{ [house_pct, 100] | min }}%;"></div></div>
+                <div class="fc-shopping-fund-foot"><span>Потрачено {{ family.household_fund_spent | money }} ₽</span><span>Лимит {{ family.household_fund_budget | money }} ₽</span></div>
+            </article>
+            {% for fund in shopping_funds %}
+            {% set fund_rem = fund.budget - fund.spent %}
+            {% set fund_pct = (fund.spent / fund.budget * 100) | round if fund.budget > 0 else 0 %}
+            <article class="fc-shopping-fund-card">
+                <div class="fc-shopping-fund-topline"><span class="fc-shopping-fund-icon" style="--fund-accent:#6366F1">💰</span><strong>{{ fund.name }}</strong><button type="button" class="fc-shopping-fund-action" onclick="openCustomFundTopup({{ fund.id }}, {{ fund.name | tojson | forceescape }})" aria-label="Пополнить фонд {{ fund.name }}">＋</button></div>
+                <div class="fc-shopping-fund-balance">{{ fund_rem | money }} ₽</div>
+                <div class="fc-shopping-fund-caption">Остаток · из {{ fund.budget | money }} ₽</div>
+                <div class="progress-bg"><div class="progress-fill" style="width:{{ [fund_pct, 100] | min }}%;"></div></div>
+                <div class="fc-shopping-fund-foot"><span>Потрачено {{ fund.spent | money }} ₽</span><span>Лимит {{ fund.budget | money }} ₽</span></div>
+                <div class="fc-shopping-fund-controls">
+                    <button type="button" class="secondary small" onclick="openEditShoppingFund({{ fund.id }}, {{ fund.name | tojson | forceescape }}, {{ fund.budget }})">Изменить</button>
+                    <form action="/shopping/fund/delete/{{ fund.id }}" method="post" onsubmit="return confirm('Удалить фонд «{{ fund.name }}»? История чеков сохранится.');"><button type="submit" class="danger-soft small">Удалить</button></form>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+
+    <div class="fc-shopping-hub" role="tablist" aria-label="Разделы покупок">
+        <button type="button" class="fc-shopping-tile active" role="tab" aria-selected="true" aria-controls="shopping-view-list" id="shopping-tab-list" data-shopping-tab="list" onclick="switchShoppingView('list')">
+            <span class="fc-shopping-tile-icon" style="--tile-accent:#0D9488">🛒</span><span><strong>Списки</strong><small>{{ unbought_count }} товаров к покупке</small></span><span class="fc-shopping-tile-arrow">›</span>
+        </button>
+        <button type="button" class="fc-shopping-tile" role="tab" aria-selected="false" aria-controls="shopping-view-mealplan" id="shopping-tab-mealplan" data-shopping-tab="mealplan" onclick="switchShoppingView('mealplan')"{% if not user.show_recipes %} disabled{% endif %}>
+            <span class="fc-shopping-tile-icon" style="--tile-accent:#2563EB">🗓️</span><span><strong>Меню</strong><small>План питания на неделю</small></span><span class="fc-shopping-tile-arrow">›</span>
+        </button>
+        <button type="button" class="fc-shopping-tile" role="tab" aria-selected="false" aria-controls="shopping-view-recipes" id="shopping-tab-recipes" data-shopping-tab="recipes" onclick="switchShoppingView('recipes')"{% if not user.show_recipes %} disabled{% endif %}>
+            <span class="fc-shopping-tile-icon" style="--tile-accent:#D97706">🍳</span><span><strong>Рецепты</strong><small>Коллекция семейных блюд</small></span><span class="fc-shopping-tile-arrow">›</span>
+        </button>
+        <button type="button" class="fc-shopping-tile" role="tab" aria-selected="false" aria-controls="shopping-view-history" id="shopping-tab-history" data-shopping-tab="history" onclick="switchShoppingView('history')">
+            <span class="fc-shopping-tile-icon" style="--tile-accent:#7C3AED">🧾</span><span><strong>История</strong><small>{{ purchase_receipts | length }} закрытых чеков</small></span><span class="fc-shopping-tile-arrow">›</span>
+        </button>
     </div>
     <div id="shopping-view-list" role="tabpanel" aria-labelledby="shopping-tab-list" tabindex="0" class="fc-shopping-view active" data-shopping-view="list">
     <!-- Бюджет покупок скрыт в компактном раскрывающемся блоке -->
