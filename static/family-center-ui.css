@@ -1085,3 +1085,15 @@ body .bottom-nav .nav-item.active{background:var(--accent-soft)!important;color:
 #today .today-progress{background:var(--bg-card-secondary)}
 #today .today-progress-track span{background:var(--accent)}
 @media(max-width:380px){#today .today-stat:first-child{align-items:flex-start;flex-direction:column}}
+
+/* Iconography and theme swatches stay vector and inherit active accent. */
+.bottom-nav .nav-item .icon{display:inline-flex;align-items:center;justify-content:center;color:var(--accent);line-height:0}
+.bottom-nav .nav-item .icon svg{width:20px;height:20px;stroke:currentColor}
+#today [data-theme-choice]{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;line-height:1.2}
+#today [data-theme-choice]::before{content:"";width:28px;height:28px;display:block;border-radius:50%;border:2px solid var(--border-card);box-shadow:0 2px 6px rgba(0,0,0,.08)}
+#today [data-theme-choice="light-air"]::before{background:linear-gradient(135deg,#F3F5F9 50%,#4F46E5 50%)}
+#today [data-theme-choice="warm-sand"]::before{background:linear-gradient(135deg,#F7F4EF 50%,#D97706 50%)}
+#today [data-theme-choice="soft-lavender"]::before{background:linear-gradient(135deg,#F4F1FA 50%,#7C3AED 50%)}
+#today [data-theme-choice="nordic-sage"]::before{background:linear-gradient(135deg,#EFF4F1 50%,#059669 50%)}
+#today [data-theme-choice="oled-dark"]::before{background:linear-gradient(135deg,#0F1115 50%,#60A5FA 50%)}
+#today [data-theme-choice="midnight-ocean"]::before{background:linear-gradient(135deg,#0B132B 50%,#38BDF8 50%)}
