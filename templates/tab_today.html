@@ -54,7 +54,7 @@
         }
 
         #today .today-hero { padding:14px 16px; }
-        #today .today-stat-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; }
+        #today .today-stat-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
         #today .today-quick-tile { min-width:0; min-height:82px; padding:8px 3px; border:1px solid var(--border-card); border-radius:15px; background:var(--bg-card); color:var(--text-primary); box-shadow:var(--shadow-card); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; }
         #today .today-quick-icon { width:32px; height:32px; display:grid; place-items:center; border-radius:10px; background:var(--bg-card-secondary,var(--surface-2,var(--bg))); font-size:17px; }
         #today .today-quick-label { font-size:10px; line-height:1.15; font-weight:750; }
@@ -99,13 +99,37 @@
                 <div class="today-date">{{ today_label or 'Ваш план на сегодня' }}</div>
             </div>
         </div>
+        {% if user.show_statuses %}
+        <details class="today-fold today-status-fold" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
+            <summary><span style="font-size:12px;font-weight:750;">⚡ Статусы семьи</span><span class="today-count">{{ family_statuses | length }}</span></summary>
+            <div style="padding-top:8px;">
+                {% if family_statuses %}
+                <div style="padding:8px 10px;border-radius:12px;background:var(--surface-2,var(--bg));margin-bottom:8px;">
+                    {% for st in family_statuses %}
+                    <div class="row" style="gap:8px;margin-bottom:4px;font-size:12px;"><span><b>{{ st.user_name }}</b>: {{ st.status_text }}</span><span class="today-muted">{{ st.updated_at.strftime('%H:%M') if st.updated_at else '' }}</span></div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                <div class="today-status-actions" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;">
+                    {% for btn in status_buttons %}
+                    <form action="/status/send" method="post" style="margin:0;">
+                        <input type="hidden" name="status_text" value="{{ btn.emoji }} {{ btn.label }}">
+                        <button type="submit" class="secondary" style="height:36px;min-height:36px;font-size:11px;justify-content:flex-start;padding:0 8px;">{{ btn.emoji }} {{ btn.label }}</button>
+                    </form>
+                    {% endfor %}
+                </div>
+                <button type="button" class="secondary small" style="margin-top:8px;height:30px;" onclick="showTab('settings', null)">Настроить статусы</button>
+            </div>
+        </details>
+        {% endif %}
+
     </section>
     {% set active_today_tasks = today_tasks | selectattr('is_done', 'equalto', False) | list %}
     {% set completed_today_tasks = today_tasks | selectattr('is_done', 'equalto', True) | list %}
     {% set has_events = upcoming_visits_today or active_treatments or (bdays | selectattr('days_left', 'le', 7) | list) %}
     {% set today_event_count = (upcoming_visits_today | length) + (active_treatments | length) + (bdays | selectattr('days_left', 'le', 7) | list | length) %}
     <section class="card today-events-card" style="padding:12px 14px;">
-        <details class="today-fold">
+        <details class="today-fold" open>
             <summary><span class="today-events-heading"><span class="today-events-icon" aria-hidden="true">🗓</span><span>Ближайшие события</span></span><span class="today-count" aria-label="{{ today_event_count }} событий">{{ today_event_count }}</span></summary>
             <div style="padding-top:7px;">
 
@@ -208,10 +232,16 @@
             </div>
         </div>
     </div>
-    <div id="today-quick-sheet" hidden style="position:fixed;right:14px;bottom:calc(142px + env(safe-area-inset-bottom));z-index:101;width:min(240px,calc(100vw - 28px));padding:10px;background:var(--bg-card);border:1px solid var(--border-card);border-radius:18px;box-shadow:var(--shadow-card);">
-        <button type="button" style="width:100%;text-align:left;background:transparent;color:var(--text-primary);border:0;" onclick="closeTodayQuickSheet();openTxModal('expense')">＋ Добавить расход</button>
-        <button type="button" style="width:100%;text-align:left;background:transparent;color:var(--text-primary);border:0;" onclick="closeTodayQuickSheet();showTab('shopping',document.getElementById('nav-shopping'))">＋ Добавить покупку</button>
-        <button type="button" style="width:100%;text-align:left;background:transparent;color:var(--text-primary);border:0;" onclick="closeTodayQuickSheet();openSmartTaskModal('today')">＋ Новая задача</button>
+    <div id="today-quick-sheet" hidden style="position:fixed;right:14px;bottom:calc(142px + env(safe-area-inset-bottom));z-index:121;width:min(310px,calc(100vw - 28px));padding:10px;background:var(--bg-card);border:1px solid var(--border-card);border-radius:18px;box-shadow:var(--shadow-card);">
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;">
+            <button type="button" class="secondary" style="min-height:42px;height:auto;font-size:12px;" onclick="openTodayQuickAction('expense')">➖ Расход</button>
+            <button type="button" class="secondary" style="min-height:42px;height:auto;font-size:12px;" onclick="openTodayQuickAction('income')">➕ Доход</button>
+            <button type="button" class="secondary" style="min-height:42px;height:auto;font-size:12px;" onclick="openTodayQuickAction('shopping')">🛒 Покупка</button>
+            <button type="button" class="secondary" style="min-height:42px;height:auto;font-size:12px;" onclick="openTodayQuickAction('task')">☑️ Задача</button>
+            <button type="button" class="secondary" style="min-height:42px;height:auto;font-size:12px;" onclick="openTodayQuickAction('reminder')">⏰ Напоминание</button>
+            <button type="button" class="secondary" style="min-height:42px;height:auto;font-size:12px;" onclick="openTodayQuickAction('visit')">🩺 Запись к врачу</button>
+            <button type="button" class="secondary" style="min-height:42px;height:auto;font-size:12px;grid-column:1/-1;" onclick="openTodayQuickAction('birthday')">🎂 День рождения</button>
+        </div>
     </div>
     <button type="button" id="today-quick-fab" aria-label="Быстро добавить" style="position:fixed;right:18px;bottom:calc(82px + env(safe-area-inset-bottom));z-index:100;width:52px;height:52px;min-height:52px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:white;box-shadow:0 8px 22px color-mix(in srgb,var(--accent) 32%,transparent);font-size:28px;border:0;" onclick="toggleTodayQuickSheet()">+</button>
     <script>
@@ -322,6 +352,18 @@
             }catch(error){window.location.assign(link.href);}
         });
         document.addEventListener('keydown',event=>{if(event.key==='Escape'&&window.__todayQuickPanelState){event.preventDefault();window.closeTodayQuickPanel();}});
+        window.openTodayQuickAction=function(action){
+            window.closeTodayQuickSheet();
+            if(action==='expense'||action==='income'){window.openTxModal(action);return;}
+            if(action==='task'){window.openSmartTaskModal('today');return;}
+            if(action==='reminder'){window.openSheet('sheet-cal-rem');return;}
+            if(action==='visit'){window.openSheet('sheet-add-visit');return;}
+            if(action==='birthday'){window.openSheet('sheet-bday');return;}
+            if(action==='shopping'){
+                window.openTodayQuickPanel('shopping');
+                window.setTimeout(()=>document.getElementById('prod-search-input')?.focus(),80);
+            }
+        };
         window.toggleTodayQuickSheet=function(){
             const panel=document.getElementById('today-quick-sheet');
             if(panel)panel.hidden=!panel.hidden;
