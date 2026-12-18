@@ -4,6 +4,10 @@
             --text: #0f172a;
             --muted: #64748b;
             --primary: #2563eb;
+            --accent: var(--primary);
+            --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+            --bg-card: var(--card, #ffffff);
+            --border-card: var(--border, #e2e8f0);
             --primary-text: #ffffff;
             --success: #16a34a;
             --danger: #dc2626;
