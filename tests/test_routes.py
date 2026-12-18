@@ -6905,6 +6905,80 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(db.query(models.PushSubscription).count(), 0)
 
 
+    def test_push_test_endpoint_requires_authentication(self):
+        self.client.cookies.clear()
+        response = self.client.post("/api/push/test")
+        self.assertEqual(response.status_code, 401)
+
+    def test_push_test_endpoint_requires_registered_device(self):
+        response = self.client.post("/api/push/test")
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("подключите", response.json()["message"].lower())
+
+    def test_push_test_endpoint_requires_push_to_be_enabled(self):
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.push_enabled = False
+            db.add(models.PushSubscription(
+                user_id=self.user_a_id,
+                endpoint="https://fcm.googleapis.com/subscription/test-disabled",
+                p256dh="A" * 87, auth="B" * 22,
+            ))
+            db.commit()
+        response = self.client.post("/api/push/test")
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("включите", response.json()["message"].lower())
+
+    def test_push_test_endpoint_respects_active_quiet_hours(self):
+        with self.TestSessionLocal() as db:
+            user = db.query(models.User).filter_by(id=self.user_a_id).one()
+            user.mute_until = datetime.now() + timedelta(hours=1)
+            db.add(models.PushSubscription(
+                user_id=self.user_a_id,
+                endpoint="https://fcm.googleapis.com/subscription/test-muted",
+                p256dh="A" * 87, auth="B" * 22,
+            ))
+            db.commit()
+        response = self.client.post("/api/push/test")
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("тишины", response.json()["message"].lower())
+
+    def test_push_test_endpoint_sends_only_to_current_users_devices(self):
+        with self.TestSessionLocal() as db:
+            db.add(models.PushSubscription(
+                user_id=self.user_a_id,
+                endpoint="https://fcm.googleapis.com/subscription/test-current",
+                p256dh="A" * 87, auth="B" * 22,
+            ))
+            db.add(models.PushSubscription(
+                user_id=self.user_b_id,
+                endpoint="https://fcm.googleapis.com/subscription/test-other",
+                p256dh="C" * 87, auth="D" * 22,
+            ))
+            db.commit()
+        with patch.object(push_service, "send_push_to_users", return_value={self.user_a_id}) as send:
+            response = self.client.post("/api/push/test")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "ok")
+        args = send.call_args.args
+        self.assertEqual(args[0], [self.user_a_id])
+        self.assertEqual(args[3], "/?tab=settings")
+        self.assertEqual(send.call_args.kwargs["category"], "general")
+        self.assertTrue(send.call_args.kwargs["tag"].startswith(f"push_test_{self.user_a_id}_"))
+
+    def test_push_test_endpoint_reports_server_delivery_failure(self):
+        with self.TestSessionLocal() as db:
+            db.add(models.PushSubscription(
+                user_id=self.user_a_id,
+                endpoint="https://fcm.googleapis.com/subscription/test-failed",
+                p256dh="A" * 87, auth="B" * 22,
+            ))
+            db.commit()
+        with patch.object(push_service, "send_push_to_users", return_value=set()):
+            response = self.client.post("/api/push/test")
+        self.assertEqual(response.status_code, 502)
+        self.assertEqual(response.json()["status"], "error")
+
     def test_treatment_dose_can_return_to_home_dashboard(self):
         with self.TestSessionLocal() as db:
             course = models.ActiveTreatmentCourse(
