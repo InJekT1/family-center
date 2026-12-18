@@ -119,7 +119,7 @@
     {% set has_events = upcoming_visits_today or active_treatments or (bdays | selectattr('days_left', 'le', 7) | list) %}
     {% set today_event_count = (upcoming_visits_today | length) + (active_treatments | length) + (bdays | selectattr('days_left', 'le', 7) | list | length) %}
     <section class="card today-events-card" style="padding:12px 14px;">
-        <details class="today-fold" id="today-status-fold" open>
+        <details class="today-fold" open id="today-status-fold">
             <summary><span class="today-events-heading"><span class="today-events-icon" aria-hidden="true">🗓</span><span>Ближайшие события</span></span><span class="today-count" aria-label="{{ today_event_count }} событий">{{ today_event_count }}</span></summary>
             <div style="padding-top:7px;">
 
