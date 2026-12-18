@@ -3788,6 +3788,55 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertNotIn("User B", item["title"])
             self.assertNotIn("User B", item["body"])
 
+    def test_medication_course_builds_meal_aware_schedule_and_requires_confirmation(self):
+        from datetime import timedelta
+        import json
+        start = (main_module.realtime.now_msk().date() + timedelta(days=1)).strftime("%Y-%m-%d")
+        response = self.client.post(
+            "/health/treatment/add",
+            data={
+                "patient_name": "User A", "medicine_name": "Test medicine",
+                "dosage": "5 ml", "interval_hours": "6", "duration_days": "2",
+                "doses_per_day": "3", "meal_relation": "after",
+                "breakfast_time": "08:00", "lunch_time": "13:00",
+                "dinner_time": "19:00", "start_date": start,
+                "reminder_interval_minutes": "15",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            course = db.query(models.ActiveTreatmentCourse).filter_by(
+                family_id=self.family_a_id, medicine_name="Test medicine"
+            ).one()
+            schedule = json.loads(course.schedule_json)
+            self.assertEqual(len(schedule), 6)
+            self.assertTrue(schedule[0].endswith("08:30:00"))
+            self.assertTrue(schedule[1].endswith("13:30:00"))
+            self.assertTrue(schedule[2].endswith("19:30:00"))
+            self.assertEqual(course.reminder_interval_minutes, 15)
+            course_id = course.id
+
+        missing_confirmation = self.client.post(
+            f"/health/treatment/dose/{course_id}", data={}, follow_redirects=False
+        )
+        self.assertIn("confirm_required", missing_confirmation.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            course = db.query(models.ActiveTreatmentCourse).filter_by(id=course_id).one()
+            self.assertEqual(course.next_dose_index, 0)
+            self.assertEqual(json.loads(course.logs_json or "[]"), [])
+
+        confirmed = self.client.post(
+            f"/health/treatment/dose/{course_id}",
+            data={"confirm_dose": "yes"}, follow_redirects=False,
+        )
+        self.assertEqual(confirmed.status_code, 303)
+        with self.TestSessionLocal() as db:
+            course = db.query(models.ActiveTreatmentCourse).filter_by(id=course_id).one()
+            self.assertEqual(course.next_dose_index, 1)
+            self.assertIsNone(course.pending_dose_at)
+            self.assertEqual(json.loads(course.logs_json)[0]["status"], "confirmed")
+
     def test_treatment_rejects_non_positive_interval(self):
         response = self.client.post(
             "/health/treatment/add",
