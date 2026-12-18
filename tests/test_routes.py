@@ -162,6 +162,8 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn('href="/?tab=shopping"', response.text)
         self.assertIn('href="/?tab=tasks"', response.text)
         self.assertIn('href="/?tab=chat"', response.text)
+        self.assertIn('В фонде еды осталось', response.text)
+        self.assertIn('В фонде быта и детей осталось', response.text)
         self.assertIn('/static/family-center-ui.css?v=32', response.text)
         self.assertIn('/static/family-center-ui.js?v=13', response.text)
 
