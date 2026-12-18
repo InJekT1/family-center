@@ -79,32 +79,20 @@
         {% if not shopping_by_store %}<div style="font-size: 13px; color: var(--muted);">Список пуст. Добавьте продукты выше или голосом.</div>{% endif %}
 
         {% for store_title, items in shopping_by_store.items() %}
-        <details style="margin-bottom: 10px; border: 1px solid var(--border); border-radius: 16px; padding: 10px 12px;">
-            <summary style="cursor: pointer; font-weight: 800; font-size: 14px; color: var(--primary);">
-                🏪 {{ store_title }} <span style="font-weight: 500; color: var(--muted); font-size: 12px;">({{ items | length }})</span>
-            </summary>
+        <details class="fc-shopping-store" style="margin-bottom: 10px; border: 1px solid var(--border); border-radius: 16px; padding: 10px 12px;">
+            <summary style="cursor: pointer; font-weight: 800; font-size: 14px; color: var(--primary);">🏪 {{ store_title }} <span style="font-weight: 500; color: var(--muted); font-size: 12px;">({{ items | length }} товаров)</span><span class="fc-shopping-store-hint"> · раскрыть список</span></summary>
             <div style="margin-top: 8px;">
-                {% for item in items %}
-                <div class="row shop-check-row{% if item.is_bought %} is-bought{% endif %}" style="padding: 8px 6px; border-bottom: 1px solid var(--border);">
-                    <input type="checkbox" class="shop-item-cb" value="{{ item.id }}"
-                           aria-label="{% if item.is_bought %}Включить купленный товар {{ item.name | e }} в чек{% else %}Выбрать {{ item.name | e }}{% endif %}"
-                           onchange="this.closest('.shop-check-row').classList.toggle('row-checked', this.checked)"
-                           style="width: 22px; height: 22px; margin: 0; flex-shrink: 0;">
-                    <div style="flex: 1; cursor: pointer;" onclick="openShopItemDetail({{ item.id }})">
-                        <div style="font-weight: 600; font-size: 15px;">
-                            {% if item.is_bought %}<span class="fc-shopping-bought-label">✓ Куплено · ожидает чека</span>{% endif %}
-                            {{ item.name }}{% if item.weight %} <small style="color: var(--primary);">({{ item.weight }})</small>{% endif %}
-                        </div>
-                        <div style="font-size: 11px; color: var(--muted);">
-                            {% if item.actual_price > 0 %}Цена: <b>{{ item.actual_price | money }} ₽</b>{% elif item.last_price > 0 %}Прошлая: {{ item.last_price | money }} ₽{% endif %}
-                            {% if item.max_price > 0 %} • Лимит: {{ item.max_price | money }} ₽{% endif %}
-                        </div>
+                {% for aisle in shopping_sections_by_store.get(store_title, []) %}
+                <details class="fc-shopping-aisle" style="margin: 6px 0; border-radius: 10px; padding: 5px 8px; background: var(--bg);">
+                    <summary style="cursor:pointer;font-size:12px;font-weight:750;color:var(--text);padding:5px 0;">{{ aisle.title }} <span style="font-weight:500;color:var(--muted);">({{ aisle.items | length }})</span></summary>
+                    {% for item in aisle.items %}
+                    <div class="row shop-check-row{% if item.is_bought %} is-bought{% endif %}" style="padding: 8px 6px; border-bottom: 1px solid var(--border);">
+                        <input type="checkbox" class="shop-item-cb" value="{{ item.id }}" aria-label="{% if item.is_bought %}Включить купленный товар {{ item.name | e }} в чек{% else %}Выбрать {{ item.name | e }}{% endif %}" onchange="this.closest('.shop-check-row').classList.toggle('row-checked', this.checked)" style="width: 22px; height: 22px; margin: 0; flex-shrink: 0;">
+                        <div style="flex: 1; cursor: pointer;" onclick="openShopItemDetail({{ item.id }})"><div style="font-weight: 600; font-size: 15px;">{% if item.is_bought %}<span class="fc-shopping-bought-label">✓ Куплено · ожидает чека</span>{% endif %}{{ item.name }}{% if item.weight %} <small style="color: var(--primary);">({{ item.weight }})</small>{% endif %}</div><div style="font-size: 11px; color: var(--muted);">{% if item.actual_price > 0 %}Цена: <b>{{ item.actual_price | money }} ₽</b>{% elif item.last_price > 0 %}Прошлая: {{ item.last_price | money }} ₽{% endif %}{% if item.max_price > 0 %} • Лимит: {{ item.max_price | money }} ₽{% endif %}</div></div>
+                        <button type="button" class="secondary small" style="height: 30px; padding: 0 8px;" onclick="openShopItemDetail({{ item.id }})">✏️</button><form action="/shopping/delete/{{ item.id }}" method="post" style="margin: 0;"><button type="submit" class="danger-soft small" style="height: 30px; padding: 0 8px;">🗑</button></form>
                     </div>
-                    <button type="button" class="secondary small" style="height: 30px; padding: 0 8px;" onclick="openShopItemDetail({{ item.id }})">✏️</button>
-                    <form action="/shopping/delete/{{ item.id }}" method="post" style="margin: 0;">
-                        <button type="submit" class="danger-soft small" style="height: 30px; padding: 0 8px;">🗑</button>
-                    </form>
-                </div>
+                    {% endfor %}
+                </details>
                 {% endfor %}
             </div>
         </details>
