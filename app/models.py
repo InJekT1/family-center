@@ -426,6 +426,7 @@ class ActiveTreatmentCourse(Base):
     next_dose_index = Column(Integer, default=0)
     reminder_interval_minutes = Column(Integer, default=30)
     pending_dose_at = Column(DateTime, nullable=True)
+    reminder_count = Column(Integer, default=0)
 
 class DoctorAppointment(Base):
     """Запись к врачу и архив здоровья"""
