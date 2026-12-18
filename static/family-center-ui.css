@@ -1244,5 +1244,5 @@ body .bottom-nav .nav-item.active{background:var(--accent-soft)!important;color:
   #today .today-stat-actions button { min-height: 34px; height: auto; }
 }
 @media (max-width: 360px) {
-  #today .today-stat-grid { grid-template-columns: minmax(0, 1fr); }
+  #today .today-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
