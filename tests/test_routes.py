@@ -184,6 +184,8 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn('id="family" class="section active"', response.text)
         self.assertNotIn('id="today"', response.text)
         sql = "\\n".join(statements)
+        select_count = sum(statement.lstrip().startswith("select") for statement in statements)
+        self.assertLessEqual(select_count, 3, "Family hub should need only user, family and child-profile reads")
         for unrelated_table in (
             "transactions", "chat_messages", "english_words",
             "shopping_items", "medicine_cabinet_items", "car_logs",
@@ -226,6 +228,8 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn("Child A", response.text)
         self.assertIn("Child B", response.text)
         sql = "\\n".join(statements)
+        select_count = sum(statement.lstrip().startswith("select") for statement in statements)
+        self.assertLessEqual(select_count, 4, "Child growth page should batch all child measurements")
         self.assertEqual(sql.count("from child_growth_records"), 1)
         for unrelated_table in (
             "transactions", "chat_messages", "english_words",
