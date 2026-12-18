@@ -3523,7 +3523,7 @@ class TodayDashboardCompactTilesTests(unittest.TestCase):
         self.assertIn('action="/shopping/add"', today)
         self.assertNotIn('action="/shopping/toggle/', today)
         self.assertIn('class="shop-item-cb"', today)
-        self.assertNotIn('class="secondary today-check"', today)
+        self.assertIn('class="secondary today-check"', today)
         self.assertIn('action="/car/fuel"', today)
         self.assertIn('action="/car/mileage"', today)
         self.assertIn("openTxModal('income')", today)
