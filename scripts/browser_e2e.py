@@ -797,15 +797,9 @@ def run_mobile(browser, base_url: str) -> None:
                 assert page.locator("#today.active").is_visible(), (
                     "Completing a task from the overlay must keep the Today dashboard open"
                 )
-            full_tasks = quick_tasks.get_by_role("button", name="Все задачи и списки →")
-            if full_tasks.count():
-                full_tasks.click()
-                assert page.locator("#today-quick-panel-body > #tasks").is_visible(), (
-                    "The task panel should allow opening the full task manager without leaving Today"
-                )
         else:
-            assert page.locator(f"#today-quick-panel-body > #{section}").is_visible(), (
-                f"{label} should render its existing section inside the quick panel"
+            assert page.locator(f"#today-quick-panel-body > #today-quick-content-{section}").is_visible(), (
+                f"{label} should show only its compact quick-action panel, not the full section"
             )
         page.keyboard.press("Escape")
         panel.wait_for(state="hidden", timeout=5000)
