@@ -7142,6 +7142,39 @@ def get_vapid_public():
         return {"public_key": push_service.get_vapid_keys()["public_key"]}
     return {"public_key": ""}
 
+@app.post("/api/push/test")
+def send_push_test_notification(request: Request, db: Session = Depends(database.get_db)):
+    """Send a real Web Push to the signed-in user's registered devices."""
+    user = get_current_user(request, db)
+    if not user:
+        return JSONResponse({"status": "error", "message": "Требуется вход"}, status_code=401)
+    if not push_service:
+        return JSONResponse({"status": "error", "message": "Сервис Push не настроен на сервере"}, status_code=503)
+    subscriptions = db.query(models.PushSubscription).filter(
+        models.PushSubscription.user_id == user.id
+    ).count()
+    if not subscriptions:
+        return JSONResponse({"status": "error", "message": "Сначала подключите это устройство к Push-уведомлениям."}, status_code=409)
+    now_dt = realtime.now_msk()
+    if user.push_enabled is False:
+        return JSONResponse({"status": "error", "message": "Включите Push-уведомления в настройках аккаунта."}, status_code=409)
+    if user.mute_until and user.mute_until > now_dt:
+        return JSONResponse({"status": "error", "message": "Сейчас включён режим тишины. Снимите его для теста."}, status_code=409)
+    tag = f"push_test_{user.id}_{now_dt.strftime('%Y%m%d%H%M%S')}"
+    try:
+        delivered = push_service.send_push_to_users(
+            [user.id], "Family Center · проверка связи",
+            "Тестовое уведомление. Если экран телефона заблокирован, проверьте экран блокировки.",
+            "/?tab=settings", db, category="general", tag=tag,
+        )
+    except Exception:
+        logger.exception("Test push delivery failed for user %s", user.id)
+        return JSONResponse({"status": "error", "message": "Не удалось отправить тестовое уведомление."}, status_code=502)
+    if user.id not in (delivered or set()):
+        return JSONResponse({"status": "error", "message": "Push-сервис не подтвердил доставку. Проверьте подписку устройства."}, status_code=502)
+    return {"status": "ok", "message": "Тестовое уведомление отправлено."}
+
+
 @app.post("/api/push/subscribe")
 async def save_push_subscription(request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
