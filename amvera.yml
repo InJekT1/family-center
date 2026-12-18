@@ -5,7 +5,8 @@ meta:
     version: 3.11
 build:
   requirementsPath: requirements.txt
+  useCache: false
 run:
-  command: python -m uvicorn app.main:app --host 0.0.0.0 --port 80
+  command: sh start_amvera.sh
   persistenceMount: /data
   containerPort: 80
