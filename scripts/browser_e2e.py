@@ -686,10 +686,10 @@ def run_desktop(browser, base_url: str) -> None:
 
     # Health and storage are reached through the family hub tiles.
     page.goto(base_url + "/?tab=family", wait_until="domcontentloaded")
-    page.locator("#family a[href="/?tab=health"]").click()
+    page.locator('#family a[href="/?tab=health"]').click()
     assert_active_section(page, "health")
     page.goto(base_url + "/?tab=family", wait_until="domcontentloaded")
-    page.locator("#family a[href="/?tab=storage"]").click()
+    page.locator('#family a[href="/?tab=storage"]').click()
     assert_active_section(page, "storage")
 
     # A deep link and browser history must restore the correct section.
