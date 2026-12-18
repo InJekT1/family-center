@@ -3561,8 +3561,8 @@ class UnifiedSectionInterfaceTests(unittest.TestCase):
         self.assertIn('action="/family/child/add"', growth)
         self.assertIn('action="/family/child/{{ child.id }}/growth"', growth)
         self.assertIn("информационный характер", growth)
-        self.assertIn("href="/?tab=health"', hub)
-        self.assertIn("href="/?tab=storage"', hub)
+        self.assertIn('href="/?tab=health"', hub)
+        self.assertIn('href="/?tab=storage"', hub)
 
     def test_existing_today_and_english_headers_are_not_replaced(self):
         root = Path(__file__).resolve().parents[1]
