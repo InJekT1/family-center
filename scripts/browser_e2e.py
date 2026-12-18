@@ -1066,6 +1066,13 @@ def run_mobile(browser, base_url: str) -> None:
 
     sync_mock_script = """() => {
         window.__syncReplayMock = { task_state: [], budget_transaction: [], errors: [] };
+        localStorage.setItem('__fc_e2e_sync_requests', '[]');
+        const recordSyncRequest = (kind, body) => {
+            window.__syncReplayMock[kind].push(body);
+            const requests = JSON.parse(localStorage.getItem('__fc_e2e_sync_requests') || '[]');
+            requests.push({ kind, body, at: Date.now() });
+            localStorage.setItem('__fc_e2e_sync_requests', JSON.stringify(requests));
+        };
         window.__rejectTaskConflict = false;
         window.__rejectIdentitySync = false;
         const originalFetch = window.fetch.bind(window);
@@ -1076,7 +1083,7 @@ def run_mobile(browser, base_url: str) -> None:
             const url = typeof input === 'string' ? input : input.url;
             const body = init?.body ? JSON.parse(init.body) : {};
             if (url.includes('/api/offline/task-state')) {
-                window.__syncReplayMock.task_state.push(body);
+                recordSyncRequest('task_state', body);
                 const errors = [];
                 if (body.task_item_id !== 7001) errors.push('unexpected task_item_id');
                 if (body.expected_user_id !== 1 || body.expected_family_id !== 1) errors.push('unexpected identity');
@@ -1101,7 +1108,7 @@ def run_mobile(browser, base_url: str) -> None:
                 return jsonResponse({ status: 'applied', action_id: body.action_id });
             }
             if (url.includes('/api/offline/budget/transaction')) {
-                window.__syncReplayMock.budget_transaction.push(body);
+                recordSyncRequest('budget_transaction', body);
                 const errors = [];
                 if (body.category !== 'Продукты' || body.amount !== 125.5) errors.push('unexpected category or amount');
                 if (body.expected_period_label !== '10.12.2026 – 09.01.2027') errors.push('unexpected period');
@@ -1169,11 +1176,18 @@ def run_mobile(browser, base_url: str) -> None:
         "() => document.querySelector('#offline-task-list input[type=checkbox]')?.checked === false",
         timeout=8000,
     )
+    # Do not accept the brief empty-queue interval between the original replay
+    # and the mutation that was waiting for the shared lock. Require proof that
+    # the concurrent operation reached the server before declaring the queue drained.
     offline_page.wait_for_function("""async () => {
         const store = await window.FamilyCenterSecureSession.getStore();
         const queue = await store.list('queue');
+        const requests = JSON.parse(localStorage.getItem('__fc_e2e_sync_requests') || '[]');
+        const taskCalls = requests.filter(item => item.kind === 'task_state').length;
+        const budgetCalls = requests.filter(item => item.kind === 'budget_transaction').length;
         const status = document.getElementById('offline-sync-status')?.textContent || '';
-        return queue.length === 0 && status.includes('синхронизированы');
+        return taskCalls === 4 && budgetCalls === 1 && queue.length === 0 &&
+            status.includes('синхронизированы');
     }""", timeout=12000)
     status_text = offline_page.locator("#offline-sync-status").inner_text()
     queue_state = offline_page.evaluate("""async () => {
@@ -1187,7 +1201,16 @@ def run_mobile(browser, base_url: str) -> None:
         "bridge": offline_page.evaluate("() => window.__fcOfflineBridgeDebug || []"),
         "store": offline_page.evaluate("() => window.__fcOfflineStoreDebug || []"),
     }
-    sync_payloads = offline_page.evaluate("() => window.__syncReplayMock")
+    sync_payloads = offline_page.evaluate("""() => {
+        const requests = JSON.parse(localStorage.getItem('__fc_e2e_sync_requests') || '[]');
+        return {
+            task_state: requests.filter(item => item.kind === 'task_state').map(item => item.body),
+            budget_transaction: requests.filter(item => item.kind === 'budget_transaction').map(item => item.body),
+            errors: [
+                ...(window.__syncReplayMock?.errors || []),
+            ]
+        };
+    }""")
     sync_calls["task_state"] = len(sync_payloads["task_state"])
     sync_calls["budget_transaction"] = len(sync_payloads["budget_transaction"])
     task_sync_order = [item["is_done"] for item in sync_payloads["task_state"]]
