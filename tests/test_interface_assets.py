@@ -34,7 +34,7 @@ class InterfaceAssetTests(unittest.TestCase):
         for theme in ("light-air", "warm-sand", "soft-lavender", "nordic-sage", "oled-dark", "midnight-ocean"):
             self.assertIn('value="' + theme + '"', settings)
             self.assertIn('"' + theme + '"', main)
-        self.assertIn("family-center-ui.css?v=30", index)
+        self.assertIn("family-center-ui.css?v=31", index)
 
 
     def test_english_failed_grammar_and_dialogue_assessments_can_be_retried(self):
@@ -1016,7 +1016,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("/static/family-center-ui.css", response.text)
         self.assertIn("/static/family-center-ui.js?v=13", response.text)
-        self.assertIn("/static/family-center-ui.css?v=30", response.text)
+        self.assertIn("/static/family-center-ui.css?v=31", response.text)
         from pathlib import Path
         index_html = (Path(__file__).resolve().parents[1] / "templates" / "index.html").read_text(encoding="utf-8")
         container_end = index_html.index('    </div>\n\n    {% if user %}\n    <!-- Навигация вынесена из .container')
@@ -1395,9 +1395,9 @@ class InterfaceAssetTests(unittest.TestCase):
         viewport = index.split('name="viewport"', 1)[1].split(">", 1)[0]
         self.assertNotIn("user-scalable=no", viewport)
         self.assertNotIn("maximum-scale=1.0", viewport)
-        self.assertIn("family-center-ui.css?v=30", index)
+        self.assertIn("family-center-ui.css?v=31", index)
         self.assertIn("family-center-ui.js?v=13", index)
-        self.assertIn("family-center-ui.css?v=30", service_worker)
+        self.assertIn("family-center-ui.css?v=31", service_worker)
         self.assertIn("family-center-shell-v100", service_worker)
         self.assertNotIn("z-index: 140 !important", css)
         self.assertIn("z-index: 110 !important", css)
@@ -1533,8 +1533,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("@media (max-width: 360px)", css)
         self.assertIn("prefers-reduced-motion: reduce", css)
         self.assertIn('body[data-theme="tg_dark"]', css)
-        self.assertIn("family-center-ui.css?v=30", index)
-        self.assertIn("family-center-ui.css?v=30", worker)
+        self.assertIn("family-center-ui.css?v=31", index)
+        self.assertIn("family-center-ui.css?v=31", worker)
         self.assertIn("family-center-shell-v100", worker)
 
 
@@ -1550,7 +1550,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn(".fc-push-setup", css)
         self.assertIn("#tasks .row:has(> .task-batch-cb) { min-height: 48px; }", css)
         self.assertIn("#shopping .shop-check-row { min-height: 48px; }", css)
-        self.assertIn("family-center-ui.css?v=30", (root / "templates" / "index.html").read_text(encoding="utf-8"))
+        self.assertIn("family-center-ui.css?v=31", (root / "templates" / "index.html").read_text(encoding="utf-8"))
     def test_section_navigation_does_not_inject_redundant_page_headings(self):
         root = Path(__file__).resolve().parents[1]
         ui = (root / "static" / "family-center-ui.js").read_text(encoding="utf-8")
@@ -1590,7 +1590,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('showTab(\'profile\', null)', index)
         self.assertIn('showTab(\'settings\', null)', index)
         self.assertIn(".fc-more-group-label", css)
-        self.assertIn("family-center-ui.css?v=30", index)
+        self.assertIn("family-center-ui.css?v=31", index)
 
     def test_profile_and_app_settings_are_separated(self):
         from pathlib import Path
@@ -1630,8 +1630,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("@media (prefers-reduced-motion: reduce)", css)
         self.assertIn("@media (forced-colors: active)", css)
         self.assertIn("button:disabled", css)
-        self.assertIn("family-center-ui.css?v=30", index)
-        self.assertIn("family-center-ui.css?v=30", worker)
+        self.assertIn("family-center-ui.css?v=31", index)
+        self.assertIn("family-center-ui.css?v=31", worker)
         self.assertNotIn("family-center-ui.css?v=11", worker)
         self.assertIn("family-center-shell-v100", worker)
 
@@ -1663,9 +1663,9 @@ class InterfaceAssetTests(unittest.TestCase):
             self.assertIn(workflow, template)
         self.assertIn("fc-shopping-tabs", css)
         self.assertIn("fc-shopping-quick-form", css)
-        self.assertIn("family-center-ui.css?v=30", index)
+        self.assertIn("family-center-ui.css?v=31", index)
         self.assertIn("family-center-ui.js?v=13", index)
-        self.assertIn("family-center-ui.css?v=30", worker)
+        self.assertIn("family-center-ui.css?v=31", worker)
         self.assertIn("family-center-ui.js?v=13", worker)
         self.assertIn("family-center-shell-v100", worker)
 
@@ -3556,7 +3556,7 @@ class UnifiedSectionInterfaceTests(unittest.TestCase):
                 self.assertIn(f'id="fc-section-title-{section}"', template)
                 self.assertIn("fc-section-heading", template)
         self.assertIn(".section > .fc-section-heading", styles)
-        self.assertIn("family-center-ui.css?v=30", index)
+        self.assertIn("family-center-ui.css?v=31", index)
         self.assertIn("family-center-ui.js?v=13", index)
 
     def test_family_hub_uses_compact_icon_tiles_and_child_growth_entry(self):
