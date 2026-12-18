@@ -1250,24 +1250,23 @@ def home(
     # handler used to load every module even when only the family landing page
     # was requested.
     if tab in {"family", "family_growth"}:
-        family_members = db.query(models.User).filter(
-            models.User.family_id == family.id
-        ).all()
+        family_members = []
         child_profiles = db.query(models.ChildProfile).filter(
             models.ChildProfile.family_id == family.id
         ).order_by(models.ChildProfile.id.asc()).all()
         child_growth_by_child = {}
-        if tab == "family_growth":
-            for child in child_profiles:
-                child_growth_by_child[child.id] = db.query(
-                    models.ChildGrowthRecord
-                ).filter(
-                    models.ChildGrowthRecord.family_id == family.id,
-                    models.ChildGrowthRecord.child_id == child.id,
-                ).order_by(
-                    models.ChildGrowthRecord.measured_at.desc(),
-                    models.ChildGrowthRecord.id.desc(),
-                ).all()
+        if tab == "family_growth" and child_profiles:
+            child_ids = [child.id for child in child_profiles]
+            growth_rows = db.query(models.ChildGrowthRecord).filter(
+                models.ChildGrowthRecord.family_id == family.id,
+                models.ChildGrowthRecord.child_id.in_(child_ids),
+            ).order_by(
+                models.ChildGrowthRecord.child_id.asc(),
+                models.ChildGrowthRecord.measured_at.desc(),
+                models.ChildGrowthRecord.id.desc(),
+            ).all()
+            for row in growth_rows:
+                child_growth_by_child.setdefault(row.child_id, []).append(row)
 
         return templates.TemplateResponse(
             request=request,
