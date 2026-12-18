@@ -864,9 +864,13 @@ class InterfaceAssetTests(unittest.TestCase):
         health_script = (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
         self.assertIn("requestPushPermission()", settings)
         self.assertIn("Настроить уведомления на этом устройстве", settings)
+        self.assertIn('id="push-test-button"', settings)
+        self.assertIn("sendPushTest()", settings)
         self.assertIn("navigator.serviceWorker.register('/sw.js?v=23')", health_script)
         self.assertIn("reg.pushManager.getSubscription()", core)
         self.assertIn("/api/push/subscribe", core)
+        self.assertIn("fetch('/api/push/test'", core)
+        self.assertIn("showNotification", (root / "static" / "sw.js").read_text(encoding="utf-8"))
         self.assertNotIn("setInterval(() => {", core)
 
     def test_service_worker_precaches_safe_shell_assets_and_keeps_private_data_out_of_cache(self):
