@@ -3631,3 +3631,28 @@ class FamilyNavigationAndMoreMenuRegressionTests(unittest.TestCase):
         self.assertNotIn('showTab(\'storage', null)', more_sheet)
         self.assertNotIn("Аптечка и Врачи", more_sheet)
         self.assertNotIn("Хранение вещей", more_sheet)
+
+
+class ShoppingAisleAndQuickFundTests(unittest.TestCase):
+    def test_today_shopping_quick_panel_shows_food_fund_remaining(self):
+        root = Path(__file__).resolve().parents[1]
+        today = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
+        start = today.index('id="today-quick-content-shopping"')
+        end = today.index('id="today-quick-content-auto"', start)
+        panel = today[start:end]
+        self.assertIn("Остаток фонда продукты", panel)
+        self.assertIn("family.food_fund_budget - family.food_fund_spent", panel)
+        self.assertIn("family.food_fund_spent", panel)
+
+    def test_shopping_stores_are_collapsed_and_products_grouped_by_aisle(self):
+        root = Path(__file__).resolve().parents[1]
+        shopping = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        main = (root / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn('class="fc-shopping-store"', shopping)
+        self.assertIn("({{ items | length }} товаров)", shopping)
+        self.assertIn('class="fc-shopping-aisle"', shopping)
+        self.assertIn("shopping_sections_by_store.get(store_title, [])", shopping)
+        self.assertIn("def _shopping_aisle(name: str)", main)
+        self.assertIn("shopping_sections_by_store", main)
+        store_summary = shopping[shopping.index('class="fc-shopping-store"'):shopping.index('{% if shopping_active %}')]
+        self.assertNotIn(" open", store_summary)
