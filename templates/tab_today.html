@@ -231,6 +231,12 @@
         </section>
         {% endif %}
     </div>
+    <div id="today-quick-sheet" hidden style="position:fixed;right:14px;bottom:calc(142px + env(safe-area-inset-bottom));z-index:101;width:min(240px,calc(100vw - 28px));padding:10px;background:var(--bg-card);border:1px solid var(--border-card);border-radius:18px;box-shadow:var(--shadow-card);">
+        <button type="button" style="width:100%;text-align:left;background:transparent;color:var(--text-primary);border:0;" onclick="closeTodayQuickSheet();openTxModal('expense')">＋ Добавить расход</button>
+        <button type="button" style="width:100%;text-align:left;background:transparent;color:var(--text-primary);border:0;" onclick="closeTodayQuickSheet();showTab('shopping',document.getElementById('nav-shopping'))">＋ Добавить покупку</button>
+        <button type="button" style="width:100%;text-align:left;background:transparent;color:var(--text-primary);border:0;" onclick="closeTodayQuickSheet();showTab('tasks',document.getElementById('nav-tasks'))">＋ Новая задача</button>
+    </div>
+    <button type="button" id="today-quick-fab" aria-label="Быстро добавить" style="position:fixed;right:18px;bottom:calc(82px + env(safe-area-inset-bottom));z-index:100;width:52px;height:52px;min-height:52px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:white;box-shadow:0 8px 22px color-mix(in srgb,var(--accent) 32%,transparent);font-size:28px;border:0;" onclick="toggleTodayQuickSheet()">+</button>
     <script>
     (function(){
         const allowed=['light-air','warm-sand','soft-lavender','nordic-sage','oled-dark','midnight-ocean'];
@@ -243,6 +249,14 @@
             document.body.dataset.theme=theme;
             localStorage.setItem('family-center-color-theme',theme);
             const panel=document.getElementById('today-theme-panel');
+            if(panel)panel.hidden=true;
+        };
+        window.toggleTodayQuickSheet=function(){
+            const panel=document.getElementById('today-quick-sheet');
+            if(panel)panel.hidden=!panel.hidden;
+        };
+        window.closeTodayQuickSheet=function(){
+            const panel=document.getElementById('today-quick-sheet');
             if(panel)panel.hidden=true;
         };
         window.toggleTodayThemePanel=function(){
