@@ -226,6 +226,43 @@
             body.innerHTML='';panel.hidden=true;panel.setAttribute('aria-hidden','true');document.body.style.overflow='';
             window.__todayQuickPanelState=null;window.scrollTo({top:state.scrollY,behavior:'instant'});
         };
+        document.getElementById('today-quick-panel-body')?.addEventListener('submit',async event=>{
+            const form=event.target;
+            const state=window.__todayQuickPanelState;
+            if(!state||!(form instanceof HTMLFormElement)||form.target==='_blank')return;
+            event.preventDefault();
+            const submitter=event.submitter;
+            const method=(form.method||'get').toUpperCase();
+            const data=new FormData(form);
+            if(submitter&&submitter.name&&!data.has(submitter.name))data.append(submitter.name,submitter.value);
+            let url=form.action||window.location.href;
+            const options={method,credentials:'same-origin',redirect:'follow'};
+            if(method==='GET'){
+                const query=new URLSearchParams(data);
+                url+=(url.includes('?')?'&':'?')+query.toString();
+            }else options.body=data;
+            const buttons=[...form.querySelectorAll('button[type="submit"],input[type="submit"]')];
+            buttons.forEach(button=>button.disabled=true);
+            try{
+                const response=await fetch(url,options);
+                const html=await response.text();
+                if(!response.ok||!html.includes('</html>'))throw new Error('Не удалось обновить раздел');
+                const doc=new DOMParser().parseFromString(html,'text/html');
+                const refreshed=doc.getElementById(state.node.id);
+                if(!refreshed)throw new Error('Раздел не найден в ответе');
+                refreshed.classList.add('active');
+                refreshed.style.display='block';
+                state.node.replaceWith(refreshed);
+                state.node=refreshed;
+                refreshed.querySelectorAll('input[name="return_tab"]').forEach(input=>input.value='today');
+                const body=document.getElementById('today-quick-panel-body');
+                if(body)body.scrollTop=0;
+            }catch(error){
+                window.location.assign(url);
+            }finally{
+                buttons.forEach(button=>button.disabled=false);
+            }
+        });
         document.addEventListener('keydown',event=>{if(event.key==='Escape'&&window.__todayQuickPanelState){event.preventDefault();window.closeTodayQuickPanel();}});
         window.toggleTodayQuickSheet=function(){
             const panel=document.getElementById('today-quick-sheet');
