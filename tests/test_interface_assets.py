@@ -3521,7 +3521,9 @@ class TodayDashboardCompactTilesTests(unittest.TestCase):
         self.assertIn("today-quick-content-auto", today)
         self.assertIn("today-quick-content-budget", today)
         self.assertIn('action="/shopping/add"', today)
-        self.assertIn('action="/shopping/toggle/', today)
+        self.assertNotIn('action="/shopping/toggle/', today)
+        self.assertIn('class="shop-item-cb"', today)
+        self.assertNotIn('class="secondary today-check"', today)
         self.assertIn('action="/car/fuel"', today)
         self.assertIn('action="/car/mileage"', today)
         self.assertIn("openTxModal('income')", today)
@@ -3607,3 +3609,25 @@ class UnifiedSectionInterfaceTests(unittest.TestCase):
         self.assertIn('action="/budget/income/confirm"', budget)
         self.assertIn("#budget .fc-budget-income-status > summary", styles)
         self.assertIn("#budget .fc-budget-income-status[open]", styles)
+
+
+class FamilyNavigationAndMoreMenuRegressionTests(unittest.TestCase):
+    def test_children_growth_section_id_matches_url_tab(self):
+        root = Path(__file__).resolve().parents[1]
+        growth = (root / "templates" / "tab_family_growth.html").read_text(encoding="utf-8")
+        navigation = (root / "static" / "family-center-ui.js").read_text(encoding="utf-8")
+        self.assertIn('id="family_growth"', growth)
+        self.assertIn("'family_growth'", navigation)
+        self.assertNotIn('id="family-growth"', growth)
+
+    def test_family_health_and_storage_are_not_duplicated_in_more_sheet(self):
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        start = index.index('id="sheet-more-menu"')
+        end = index.index("{% endif %}", start)
+        more_sheet = index[start:end]
+        self.assertNotIn('showTab(\'family\',null)', more_sheet)
+        self.assertNotIn('showTab(\'health', null)', more_sheet)
+        self.assertNotIn('showTab(\'storage', null)', more_sheet)
+        self.assertNotIn("Аптечка и Врачи", more_sheet)
+        self.assertNotIn("Хранение вещей", more_sheet)
