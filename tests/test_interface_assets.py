@@ -937,6 +937,13 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("if (!navigator.onLine)", client)
         self.assertIn("window.confirm(", client)
         self.assertIn("pendingOperations()", client)
+        # A mutation queued behind an active replay must not lose its wake-up
+        # when the replay starts another pass and clears the shared boolean flag.
+        self.assertIn("let queueMutationWaiters = 0;", client)
+        self.assertIn("queueMutationWaiters += 1;", client)
+        self.assertIn("queueMutationWaiters = Math.max(0, queueMutationWaiters - 1);", client)
+        self.assertIn("else Promise.resolve().then(() => syncQueue());", client)
+        self.assertIn("(syncRequested || queueMutationWaiters > 0)", client)
         self.assertIn("HTMLFormElement.prototype.submit.call(form)", client)
         self.assertNotIn("staleKeys", client)
         self.assertIn("offline-task-list", offline)
