@@ -1,0 +1,33 @@
+<div id="family" class="section {% if active_tab == 'family' %}active{% endif %}" aria-labelledby="fc-section-title-family">
+  <header class="fc-section-heading">
+    <span class="fc-section-icon" aria-hidden="true">👨‍👩‍👧‍👦</span>
+    <div class="fc-section-heading-copy">
+      <div class="fc-section-eyebrow">FAMILY CENTER</div>
+      <h1 class="fc-section-title" id="fc-section-title-family">Семья</h1>
+      <p class="fc-section-description">Здоровье, развитие детей и семейные вещи в одном месте</p>
+    </div>
+  </header>
+  <div class="fc-family-grid">
+    <a class="fc-family-tile" href="/?tab=family_growth" style="--tile-accent:#0D9488">
+      <span class="fc-family-tile-icon"><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="3"/><path d="M3.5 20v-1.5a5.5 5.5 0 0 1 11 0V20M17 8h4M19 6v4M17 15h4M19 13v4"/></svg></span>
+      <span class="fc-family-tile-copy"><strong>Дети и развитие</strong><small>{{ child_profiles|length }} профилей · рост и вес</small></span><span class="fc-family-tile-arrow">›</span>
+    </a>
+    {% if user.show_storage %}
+    <a class="fc-family-tile" href="/?tab=storage" style="--tile-accent:#D97706">
+      <span class="fc-family-tile-icon"><svg viewBox="0 0 24 24"><path d="m3 7 9-4 9 4-9 4-9-4Z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/></svg></span>
+      <span class="fc-family-tile-copy"><strong>Вещи и хранение</strong><small>Одежда, обувь, коробки и сезонное</small></span><span class="fc-family-tile-arrow">›</span>
+    </a>
+    {% endif %}
+    {% if user.show_health %}
+    <a class="fc-family-tile" href="/?tab=health" style="--tile-accent:#E11D48">
+      <span class="fc-family-tile-icon"><svg viewBox="0 0 24 24"><path d="M20.8 8.6c0 5.4-8.8 11-8.8 11s-8.8-5.6-8.8-11A4.6 4.6 0 0 1 12 6.2a4.6 4.6 0 0 1 8.8 2.4Z"/><path d="M8 12h8M12 8v8"/></svg></span>
+      <span class="fc-family-tile-copy"><strong>Здоровье и лекарства</strong><small>Курсы, напоминания и врачи</small></span><span class="fc-family-tile-arrow">›</span>
+    </a>
+    {% endif %}
+    <a class="fc-family-tile" href="/?tab=profile" style="--tile-accent:#6366F1">
+      <span class="fc-family-tile-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg></span>
+      <span class="fc-family-tile-copy"><strong>Участники семьи</strong><small>Профили и доступы</small></span><span class="fc-family-tile-arrow">›</span>
+    </a>
+  </div>
+  <p style="font-size:11px;color:var(--muted);margin:13px 3px 0">Выберите нужный раздел. Данные детей и измерения доступны участникам вашей семьи.</p>
+</div>
