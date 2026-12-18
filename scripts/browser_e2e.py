@@ -2043,7 +2043,7 @@ def run_online_shopping_receipt_e2e(browser, base_url: str) -> None:
     store_group = row.locator("xpath=ancestor::details[2]")
     for group in (store_group, aisle_group):
         if not group.evaluate("(element) => element.open"):
-            group.locator("summary").click()
+            group.locator(":scope > summary").click()
     row.wait_for(state="visible", timeout=5000)
     item_id = row.locator("input.shop-item-cb").get_attribute("value")
     assert item_id and item_id.isdigit(), "New shopping item must have a stable item ID"
@@ -2066,7 +2066,7 @@ def run_online_shopping_receipt_e2e(browser, base_url: str) -> None:
     store_group = row.locator("xpath=ancestor::details[2]")
     for group in (store_group, aisle_group):
         if not group.evaluate("(element) => element.open"):
-            group.locator("summary").click()
+            group.locator(":scope > summary").click()
     row.wait_for(state="visible", timeout=5000)
     row.locator("input.shop-item-cb").check()
     page.locator("#shopping-view-list button[onclick='openCloseReceiptModal()']").click()
