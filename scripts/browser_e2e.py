@@ -751,8 +751,11 @@ def run_mobile(browser, base_url: str) -> None:
     assert page.locator("#today .today-weather-card").count() == 0, (
         "Weather must not occupy space on the Today dashboard"
     )
-    assert page.locator("#today .today-task").count() == 0, (
-        "The full task list must be removed from the Today dashboard"
+    assert page.locator("#today-quick-tasks").is_hidden(), (
+        "The daily checklist must stay inside its closed quick panel until requested"
+    )
+    assert page.locator("#today .today-task:visible").count() == 0, (
+        "Task rows must not occupy space on the Today dashboard before the overlay opens"
     )
     for label, section in (
         ("Покупки", "shopping"), ("Авто", "auto"),
