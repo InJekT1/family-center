@@ -7,6 +7,18 @@
   function activateTab(tabId, btnEl, writeUrl = true) {
     const requested = String(tabId || 'today');
     const targetId = knownTabs.has(requested) ? requested : 'today';
+    // Entering either family page must request its lightweight server-rendered
+    // document even when the full page currently has every section in the DOM.
+    if (writeUrl && (targetId === 'family' || targetId === 'family_growth')) {
+      const currentTab = new URL(window.location.href).searchParams.get('tab') || 'today';
+      if (currentTab !== targetId) {
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.set('tab', targetId);
+        nextUrl.searchParams.delete('close_month');
+        window.location.assign(nextUrl.pathname + nextUrl.search + nextUrl.hash);
+        return false;
+      }
+    }
     const target = document.getElementById(targetId);
     if (!target) {
       // Lightweight pages render only their active section; fetch other tabs.
