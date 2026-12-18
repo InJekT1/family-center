@@ -6932,7 +6932,7 @@ class RouteAuthorizationTests(unittest.TestCase):
     def test_push_test_endpoint_respects_active_quiet_hours(self):
         with self.TestSessionLocal() as db:
             user = db.query(models.User).filter_by(id=self.user_a_id).one()
-            user.mute_until = datetime.now() + timedelta(hours=1)
+            user.mute_until = main_module.realtime.now_msk() + timedelta(hours=1)
             db.add(models.PushSubscription(
                 user_id=self.user_a_id,
                 endpoint="https://fcm.googleapis.com/subscription/test-muted",
