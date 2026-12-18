@@ -62,7 +62,32 @@
             #today .today-stat-grid {grid-template-columns:1fr;}
         }
 
-        #today .today-hero { padding:16px; }
+        #today .today-hero { padding:14px 16px; }
+        #today .today-weather-card { min-height:0; display:flex; align-items:center; gap:7px; margin:7px 0 0; padding:0; border:0; background:transparent; box-shadow:none; }
+        #today .today-weather-mark { width:20px; flex:0 0 20px; font-size:17px; text-align:center; }
+        #today .today-weather-copy { min-width:0; flex:1; }
+        #today .today-weather { min-height:18px; margin:0; gap:5px; }
+        #today .today-weather-temp { font-size:14px; }
+        #today .today-weather-info > div:first-child { font-size:11px !important; }
+        #today .today-weather-muted { font-size:11px; }
+        #today .today-attribution { display:none; }
+        #today #today-weather-alerts { display:none; }
+        #today .today-stat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+        #today .today-stat-tile { min-height:108px; padding:10px 11px; display:flex; flex-direction:column; align-items:stretch; gap:0; cursor:pointer; }
+        #today .today-stat-heading { display:flex; align-items:center; gap:7px; min-width:0; }
+        #today .today-stat-icon { width:29px; height:29px; flex:0 0 29px; display:grid; place-items:center; border-radius:9px; background:var(--surface-2,var(--bg)); font-size:15px; }
+        #today .today-stat-heading .today-muted { font-size:11px; line-height:1.2; }
+        #today .today-stat-tile .today-stat-value { margin-top:7px; font-size:18px; line-height:1.15; white-space:nowrap; }
+        #today .today-stat-unit { font-size:11px; font-weight:650; color:var(--muted); }
+        #today .today-stat-open { display:flex; justify-content:space-between; align-items:center; margin-top:auto; padding:7px 0 0; color:var(--primary); font-size:11px; font-weight:700; }
+        #today .today-stat-quick { align-self:flex-start; width:auto; min-height:25px; height:25px; margin-top:5px; padding:0 8px; font-size:10px; }
+        #today .today-stat-tile:focus-visible { outline:3px solid var(--primary); outline-offset:2px; }
+        @media (max-width:360px) {
+            #today .today-stat-tile { padding:9px; min-height:102px; }
+            #today .today-stat-tile .today-stat-value { font-size:16px; }
+            #today .today-stat-icon { width:27px;height:27px;flex-basis:27px; }
+        }
+
         #today .today-greeting { display:flex; align-items:center; gap:13px; min-width:0; }
         #today .today-avatar { width:52px; height:52px; flex:0 0 52px; display:grid; place-items:center; border-radius:50%; background:var(--accent-soft); color:var(--accent); font-size:21px; font-weight:850; }
         #today .today-greeting-copy { min-width:0; }
@@ -87,16 +112,14 @@
             </div>
         </div>
     </section>
-    <section class="card today-weather-card" aria-label="Погода">
-        <div class="today-weather-mark" aria-hidden="true">☼</div>
+    <div class="today-weather-card" aria-label="Погода">
+        <span class="today-weather-mark" aria-hidden="true">☼</span>
         <div class="today-weather-copy">
-            <div id="today-weather" class="today-weather" aria-live="polite">
-                <div id="today-weather-message" class="today-weather-muted">Загружаем погоду…</div>
-            </div>
-            <details class="today-attribution"><summary>Источник прогноза</summary><div>Погодные данные предоставлены MET Norway. Данные распространяются по лицензии <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">Creative Commons Attribution 4.0</a>.</div></details>
+            <div id="today-weather" class="today-weather" aria-live="polite"><div id="today-weather-message" class="today-weather-muted">Загружаем погоду…</div></div>
+            <details class="today-attribution"><summary>Источник</summary><div>Погодные данные предоставлены MET Norway. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.</div></details>
         </div>
         <div id="today-weather-alerts"></div>
-    </section>
+    </div>
 
     {% set active_today_tasks = today_tasks | selectattr('is_done', 'equalto', False) | list %}
     {% set completed_today_tasks = today_tasks | selectattr('is_done', 'equalto', True) | list %}
@@ -158,6 +181,37 @@
         </details>
     </section>
 
+    <div class="today-stat-grid" aria-label="Краткая информация">
+        {% if user.show_budget %}
+        <section class="card today-stat today-stat-tile">
+            <div class="today-stat-heading"><span class="today-stat-icon" aria-hidden="true">💰</span><span class="today-muted">Остаток бюджета</span></div>
+            <div class="today-stat-value">{{ free_balance | money }} ₽</div>
+            <button type="button" class="today-stat-open" onclick="showTab('budget', document.getElementById('nav-more'))">Бюджет <span aria-hidden="true">→</span></button>
+            <button type="button" class="today-stat-quick" onclick="openTxModal('expense')">＋ Расход</button>
+        </section>
+        {% endif %}
+        {% if user.show_shopping %}
+        <section class="card today-stat today-stat-tile" role="button" tabindex="0" aria-label="Открыть покупки: осталось {{ unbought_count }} позиций" onclick="showTab('shopping', document.getElementById('nav-shopping'))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showTab('shopping', document.getElementById('nav-shopping'))}">
+            <div class="today-stat-heading"><span class="today-stat-icon" aria-hidden="true">🛒</span><span class="today-muted">Осталось купить</span></div>
+            <div class="today-stat-value">{{ unbought_count }} <span class="today-stat-unit">поз.</span></div>
+            <div class="today-stat-open">Покупки <span aria-hidden="true">→</span></div>
+        </section>
+        {% endif %}
+        {% if user.show_auto and car %}
+        <section class="card today-stat today-stat-tile" role="button" tabindex="0" aria-label="Открыть автомобиль" onclick="showTab('auto', document.getElementById('nav-auto'))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showTab('auto', document.getElementById('nav-auto'))}">
+            <div class="today-stat-heading"><span class="today-stat-icon" aria-hidden="true">🚗</span><span class="today-muted">Авто</span></div>
+            <div class="today-stat-value">{{ car.current_mileage | money }} <span class="today-stat-unit">км</span></div>
+            <div class="today-stat-open">{{ car.car_name or 'Автомобиль' }} <span aria-hidden="true">→</span></div>
+        </section>
+        {% endif %}
+        {% if user.show_tasks or has_assigned_tasks %}
+        <section class="card today-stat today-stat-tile" role="button" tabindex="0" aria-label="Открыть задачи: {{ active_today_tasks | length }} активных" onclick="showTab('tasks', document.getElementById('nav-tasks'))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showTab('tasks', document.getElementById('nav-tasks'))}">
+            <div class="today-stat-heading"><span class="today-stat-icon" aria-hidden="true">☑️</span><span class="today-muted">Задачи</span></div>
+            <div class="today-stat-value">{{ active_today_tasks | length }} <span class="today-stat-unit">активных</span></div>
+            <div class="today-stat-open">Все дела <span aria-hidden="true">→</span></div>
+        </section>
+        {% endif %}
+    </div>
     <section class="card" style="padding:12px 14px;">
         <details class="today-fold">
             <summary><span style="font-size:14px;font-weight:750;">Задачи</span><span style="display:flex;align-items:center;gap:8px;"><span class="today-count" aria-label="{{ active_today_tasks | length }} активных задач">{{ active_today_tasks | length }}</span>{% if user.show_tasks or has_assigned_tasks %}<span class="today-muted" style="font-size:11px;">Все дела →</span>{% endif %}</span></summary>
@@ -219,25 +273,6 @@
         </details>
     </section>
 
-    <div class="today-stat-grid">
-        {% if user.show_budget %}
-        <section class="card today-stat">
-            <div class="today-muted">Остаток бюджета</div>
-            <div class="today-stat-value">{{ free_balance | money }} ₽</div>
-            <div class="today-stat-actions">
-                <button type="button" onclick="openTxModal('expense')">+ Расход</button>
-                <button type="button" class="secondary" onclick="showTab('budget', document.getElementById('nav-more'))">Бюджет →</button>
-            </div>
-        </section>
-        {% endif %}
-        {% if user.show_shopping %}
-        <section class="card today-stat" role="button" tabindex="0" aria-label="Открыть покупки: осталось {{ unbought_count }} позиций" onclick="showTab('shopping', document.getElementById('nav-shopping'))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showTab('shopping', document.getElementById('nav-shopping'));}">
-            <div class="today-muted">Осталось купить</div>
-            <div class="today-stat-value">{{ unbought_count }} поз.</div>
-            <div class="today-muted" style="margin-top:7px;">В {{ shopping_by_store | length }} магазинах · Открыть →</div>
-        </section>
-        {% endif %}
-    </div>
     <div id="today-quick-sheet" hidden style="position:fixed;right:14px;bottom:calc(142px + env(safe-area-inset-bottom));z-index:101;width:min(240px,calc(100vw - 28px));padding:10px;background:var(--bg-card);border:1px solid var(--border-card);border-radius:18px;box-shadow:var(--shadow-card);">
         <button type="button" style="width:100%;text-align:left;background:transparent;color:var(--text-primary);border:0;" onclick="closeTodayQuickSheet();openTxModal('expense')">＋ Добавить расход</button>
         <button type="button" style="width:100%;text-align:left;background:transparent;color:var(--text-primary);border:0;" onclick="closeTodayQuickSheet();showTab('shopping',document.getElementById('nav-shopping'))">＋ Добавить покупку</button>
