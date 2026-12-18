@@ -5,6 +5,8 @@
             --muted: #64748b;
             --primary: #2563eb;
             --accent: var(--primary);
+            --text-primary: var(--text, #0f172a);
+            --shadow-card: 0 8px 26px rgba(32,45,75,.055);
             --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
             --bg-card: var(--card, #ffffff);
             --border-card: var(--border, #e2e8f0);
