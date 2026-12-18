@@ -21,6 +21,17 @@
     let retryTimer = null;
     let retryAttempt = 0;
     let retryNotBefore = 0;
+    // Notify sibling tabs when a queue mutation completes. A tab replaying an
+    // earlier queue snapshot must schedule another pass after the shared lock.
+    const queueChannel = typeof BroadcastChannel === 'function'
+        ? new BroadcastChannel('family-center-offline-queue-v1') : null;
+    if (queueChannel) {
+        queueChannel.addEventListener('message', event => {
+            if (event.data?.type !== 'queue-mutated') return;
+            if (syncRunning) syncRequested = true;
+            else if (navigator.onLine && !document.hidden) syncQueue();
+        });
+    }
     function recordSyncDebug(event, details = {}) {
         if (!window.__FC_E2E__) return;
         const events = window.__fcOfflineSyncDebug || (window.__fcOfflineSyncDebug = []);
@@ -968,7 +979,9 @@
         if (syncRunning && navigator.onLine && !document.hidden) syncRequested = true;
         // Serialize the complete read-modify-write cycle across tabs and against queue replay.
         if (navigator.locks && typeof navigator.locks.request === 'function') {
-            return navigator.locks.request(SYNC_LOCK_NAME, work);
+            const result = await navigator.locks.request(SYNC_LOCK_NAME, work);
+            queueChannel?.postMessage({ type: 'queue-mutated', at: Date.now() });
+            return result;
         }
         const owner = makeId();
         let acquired = false;
@@ -979,7 +992,9 @@
         if (!acquired) throw new Error('Не удалось согласовать очередь с другой вкладкой. Повторите действие.');
         const heartbeat = window.setInterval(() => { renewSyncLease(owner).catch(() => {}); }, 60000);
         try {
-            return await work();
+            const result = await work();
+            queueChannel?.postMessage({ type: 'queue-mutated', at: Date.now() });
+            return result;
         } finally {
             window.clearInterval(heartbeat);
             await releaseSyncLease(owner);
