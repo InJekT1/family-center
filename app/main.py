@@ -5951,6 +5951,126 @@ def delete_status_button(btn_id: int, request: Request, db: Session = Depends(da
     return RedirectResponse(url="/?tab=settings", status_code=303)
 
 # --- РЕЗЕРВНЫЕ ФОНДЫ ПОКУПОК, ЗАКРЫТИЕ ЧЕКА И МЕНЮ НА НЕДЕЛЮ ---
+@app.post("/shopping/fund/create")
+def create_shopping_fund(
+    request: Request,
+    name: str = Form(...),
+    budget: float = Form(0),
+    db: Session = Depends(database.get_db),
+):
+    user = get_current_user(request, db)
+    if not user or not user.show_shopping:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
+    clean_name = (name or "").strip()[:50]
+    if clean_name and math.isfinite(budget) and budget >= 0:
+        db.add(models.ShoppingFund(
+            family_id=user.family_id, name=clean_name, budget=budget, spent=0.0, is_active=True,
+            created_at=realtime.now_msk(),
+        ))
+        db.commit()
+    return RedirectResponse(url="/?tab=shopping", status_code=303)
+
+
+@app.post("/shopping/fund/edit/{fund_id}")
+def edit_shopping_fund(
+    fund_id: int,
+    request: Request,
+    name: str = Form(...),
+    budget: float = Form(...),
+    db: Session = Depends(database.get_db),
+):
+    user = get_current_user(request, db)
+    if not user or not user.show_shopping:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
+    fund = db.query(models.ShoppingFund).filter(
+        models.ShoppingFund.id == fund_id,
+        models.ShoppingFund.family_id == user.family_id,
+        models.ShoppingFund.is_active == True,
+    ).first()
+    clean_name = (name or "").strip()[:50]
+    if fund and clean_name and math.isfinite(budget) and budget >= max(float(fund.spent or 0), 0):
+        fund.name = clean_name
+        fund.budget = budget
+        db.commit()
+    return RedirectResponse(url="/?tab=shopping", status_code=303)
+
+
+@app.post("/shopping/fund/delete/{fund_id}")
+def delete_shopping_fund(
+    fund_id: int,
+    request: Request,
+    db: Session = Depends(database.get_db),
+):
+    user = get_current_user(request, db)
+    if not user or not user.show_shopping:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
+    fund = db.query(models.ShoppingFund).filter(
+        models.ShoppingFund.id == fund_id,
+        models.ShoppingFund.family_id == user.family_id,
+        models.ShoppingFund.is_active == True,
+    ).first()
+    if fund:
+        # Keep archived receipt references intact; deleting a fund only hides it from new spending.
+        fund.is_active = False
+        db.commit()
+    return RedirectResponse(url="/?tab=shopping", status_code=303)
+
+
+@app.post("/shopping/fund/topup-custom/{fund_id}")
+async def topup_custom_shopping_fund(
+    fund_id: int,
+    request: Request,
+    amount: float = Form(...),
+    deduct_budget: str = Form(None),
+    operation_key: str = Form(""),
+    db: Session = Depends(database.get_db),
+):
+    user = get_current_user(request, db)
+    if not user or not user.show_shopping:
+        return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
+    if not math.isfinite(amount) or amount <= 0:
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
+    _lock_family_budget(db, user.family_id)
+    fund = db.query(models.ShoppingFund).filter(
+        models.ShoppingFund.id == fund_id,
+        models.ShoppingFund.family_id == user.family_id,
+        models.ShoppingFund.is_active == True,
+    ).first()
+    if not fund:
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
+    if deduct_budget == "on":
+        active_shared = db.query(models.Transaction).filter(
+            models.Transaction.family_id == user.family_id,
+            models.Transaction.is_archived == False,
+            models.Transaction.is_personal == False,
+        ).all()
+        available_budget = (
+            sum(tx.amount for tx in active_shared if tx.type == "income")
+            - sum(tx.amount for tx in active_shared if tx.type == "expense")
+        )
+        if amount > available_budget + 0.005:
+            return RedirectResponse(url="/?tab=shopping&fund_error=insufficient_budget", status_code=303)
+    if not _claim_budget_operation(
+        db, user.family_id, user.id,
+        f"{operation_key}-custom-{fund_id}" if operation_key else "",
+        "shopping_fund_topup",
+    ):
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
+    fund.budget = float(fund.budget or 0) + amount
+    if deduct_budget == "on":
+        db.add(models.Transaction(
+            family_id=user.family_id, user_id=user.id, author_name=user.display_name,
+            type="expense", category=f"Покупки · {fund.name}",
+            comment=f"Пополнение фонда: {fund.name}", amount=amount,
+            period_label=(db.query(models.Family).filter(models.Family.id == user.family_id).first().current_period
+                          or get_current_period_label()),
+            created_at=realtime.now_msk(),
+        ))
+        await realtime.manager.broadcast_to_family(user.family_id, {"type": "budget_updated"})
+    db.commit()
+    return RedirectResponse(url="/?tab=shopping", status_code=303)
+
+
 @app.post("/shopping/fund/topup")
 async def topup_shopping_fund(request: Request, fund_type: str = Form("food"), amount: float = Form(...), deduct_budget: str = Form(None), operation_key: str = Form(""), db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
