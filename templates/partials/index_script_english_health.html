@@ -230,6 +230,8 @@
         function openCreateShoppingFund() {
             const form = document.querySelector('#sheet-create-shopping-fund form');
             if (form) form.reset();
+            const key = document.getElementById('scf-operation-key');
+            if (key) key.value = key.value.split('-shopping-fund-create')[0] + '-shopping-fund-create-' + Date.now();
             openSheet('sheet-create-shopping-fund');
         }
         function openEditShoppingFund(id, name, budget) {
