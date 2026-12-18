@@ -30,7 +30,7 @@
         Нельзя менять личный или общий режим копилки, пока в ней есть деньги или история операций. Это защищает личные данные и не смешивает семейные и личные накопления.
     </div>
     {% endif %}
-    <div class="hero-card" style="{{ 'background: linear-gradient(135deg, #b45309 0%, #d97706 100%);' if is_editing_archive else '' }}">
+    <div class="hero-card budget-overview-card" style="{{ 'background: linear-gradient(135deg, #b45309 0%, #d97706 100%);' if is_editing_archive else '' }}">
         <!-- Переключатель Совместный / Личный бюджет -->
         <div class="row" style="margin-bottom: 10px; gap: 6px;">
             <div style="display: flex; background: rgba(255,255,255,0.18); border-radius: 12px; padding: 3px; flex: 1;">
@@ -224,7 +224,7 @@
     </div>
 
     <!-- ОБЯЗАТЕЛЬНЫЕ ПЛАТЕЖИ (сразу под Доход/Расход, сворачиваемые) -->
-    <div class="card">
+    <div class="card budget-accordion-card budget-mandatory-card">
         <details>
             <summary style="cursor: pointer; list-style: none;">
                 <div class="row">
@@ -263,7 +263,7 @@
         </details>
     </div>
     <!-- НАКОПЛЕНИЯ И ПЛАНЫ (с редактированием и удалением любых разделов) -->
-    <div class="card">
+    <div class="card budget-accordion-card budget-savings-card">
         <details>
             <summary style="cursor: pointer; list-style: none;">
                 <div class="row">
@@ -274,7 +274,7 @@
             <div style="margin-top: 12px; border-top: 1px solid #f1f5f9; padding-top: 10px;">
                 {% for b in budget_banks %}
                 {% set rem = b.target_amount - b.current_amount %}
-                <div style="border: 1px solid var(--border); border-radius: 16px; padding: 12px; margin-bottom: 10px;">
+                <div class="budget-savings-item" style="border: 1px solid var(--border); border-radius: 16px; padding: 12px; margin-bottom: 10px;">
                     <div class="row">
                         <div>
                             <div style="font-weight: 700; font-size: 15px;">
@@ -352,7 +352,7 @@
     </div>
 
     <!-- ОПЕРАЦИИ (сворачиваемый блок, с автором каждой операции) -->
-    <div class="card">
+    <div class="card budget-accordion-card budget-transactions-card">
         <details>
             <summary style="cursor: pointer; list-style: none;">
                 <div class="row">
@@ -363,7 +363,7 @@
             <div id="offline-budget-transactions" style="margin-top: 12px; border-top: 1px solid #f1f5f9; padding-top: 10px;">
                 {% if not transactions %}<div style="font-size: 13px; color: var(--muted);">Операций в этом режиме пока нет.</div>{% endif %}
                 {% for t in transactions %}
-                <div class="row" style="padding: 8px 0; border-bottom: 1px solid #f1f5f9;">
+                <div class="row budget-transaction-row" style="padding: 8px 0; border-bottom: 1px solid #f1f5f9;">
                     <div style="flex: 1;">
                         <div style="font-weight: 600; font-size: 14px;">{{ t.category }}</div>
                         <div style="font-size: 11px; color: var(--muted);">
@@ -401,7 +401,7 @@
     </div>
 
     {% if budget_archive %}
-    <div class="card">
+    <div class="card budget-accordion-card budget-archive-card">
         <details {% if is_editing_archive %}open{% endif %}>
             <summary style="cursor: pointer; list-style: none;">
                 <div class="row">
