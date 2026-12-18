@@ -1163,3 +1163,77 @@ body .bottom-nav .nav-item.active{background:var(--accent-soft)!important;color:
   .section .card h3 { font-size: 14px; }
   .section :where(button.small, a.small) { min-height: 34px; }
 }
+
+/* Compact section header shared by all server-rendered sections. */
+.section > .fc-section-heading {
+  align-items: center;
+  gap: 12px;
+  margin: 2px 0 14px;
+  padding: 13px 14px;
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  background: color-mix(in srgb, var(--card) 94%, var(--primary) 6%);
+  box-shadow: 0 3px 14px rgba(15, 23, 42, .035);
+}
+.section > .fc-section-heading .fc-section-icon {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--primary) 12%, var(--card));
+  font-size: 20px;
+}
+.section > .fc-section-heading .fc-section-title {
+  font-size: 18px !important;
+  line-height: 1.2;
+  letter-spacing: -.025em;
+}
+.section > .fc-section-heading .fc-section-description {
+  margin-top: 3px;
+  font-size: 11px;
+  line-height: 1.35;
+}
+@media (min-width: 900px) {
+  .section > .fc-section-heading { margin-bottom: 18px; padding: 15px 17px; }
+  .section > .fc-section-heading .fc-section-title { font-size: 21px !important; }
+  .section > .fc-section-heading .fc-section-description { font-size: 12px; }
+}
+@media (max-width: 360px) {
+  .section > .fc-section-heading { padding: 11px; gap: 9px; }
+  .section > .fc-section-heading .fc-section-icon { width: 38px; height: 38px; flex-basis: 38px; }
+  .section > .fc-section-heading .fc-section-title { font-size: 17px !important; }
+}
+/* Form controls stay inside cards and remain comfortable to tap on phones. */
+.section, .section * { min-width: 0; }
+.section input, .section select, .section textarea {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+.section :where(button, a, input, select, textarea, summary) {
+  touch-action: manipulation;
+}
+.section :where(button, input, select, textarea) {
+  scroll-margin-bottom: 96px;
+}
+.section :where(details > summary) {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.section :where(details[open] > summary) { margin-bottom: 8px; }
+.section :where(.row, .grid-2) > * { min-width: 0; }
+.section :where(table) {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 480px) {
+  .section > .card, .section > .hero-card, .section > section.card {
+    margin-bottom: 10px;
+  }
+  .section .card h2 { font-size: 16px; }
+  .section .card h3 { font-size: 14px; }
+  .section :where(button.small, a.small) { min-height: 36px; }
+}
