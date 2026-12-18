@@ -1,4 +1,12 @@
-<div id="profile" class="section {% if active_tab == 'profile' %}active{% endif %}">
+<div id="profile" class="section {% if active_tab == 'profile' %}active{% endif %}" aria-labelledby="fc-section-title-profile">
+    <header class="fc-section-heading">
+        <span class="fc-section-icon" aria-hidden="true">👤</span>
+        <div class="fc-section-heading-copy">
+            <div class="fc-section-eyebrow">FAMILY CENTER</div>
+            <h1 class="fc-section-title" id="fc-section-title-profile">Профиль</h1>
+            <p class="fc-section-description">Личная информация и данные участника семьи</p>
+        </div>
+    </header>
 <div class="card fc-profile-summary"><div class="fc-profile-avatar" aria-hidden="true">{{ (user.display_name or 'П')[0] | upper }}</div><div class="fc-profile-summary-copy"><strong>{{ user.display_name }}</strong><span>Код семьи: <b>{{ family.invite_code }}</b></span></div><form action="/logout" method="post" class="fc-profile-logout"><button type="submit" class="danger-soft small">Выйти</button></form></div>
     <!-- Личные данные -->
     <div class="card">
