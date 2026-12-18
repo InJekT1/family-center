@@ -401,6 +401,12 @@
                 if (title) title.textContent = '⚠️ Не удалось распознать речь';
             };
             vdRec.onend = () => {
+                if (vdApplyOnEnd) {
+                    vdApplyOnEnd = false;
+                    closeSheet('sheet-voice-dictate');
+                    applyVoiceDictationText();
+                    return;
+                }
                 if (title && !vdFinalizing) title.textContent = vdText ? 'Голос распознан' : '🎤 Запись завершена';
                 if (preview && !vdText && !vdFinalizing) preview.textContent = 'Текст не распознан. Нажмите микрофон и попробуйте ещё раз.';
             };
@@ -410,27 +416,42 @@
                 if (title) title.textContent = '⚠️ Ошибка запуска';
             }
         }
+        function applyVoiceDictationText() {
+            const text = (vdText || '').trim();
+            if (text && vdTarget === 'shopping') {
+                const input = document.getElementById('today-quick-shopping-name') || document.getElementById('prod-search-input');
+                if (input) {
+                    input.value = [input.value.trim(), text].filter(Boolean).join(', ');
+                    input.dispatchEvent(new Event('input', { bubbles: true }));
+                    input.focus();
+                }
+            } else if (text && vdTarget === 'tasks') {
+                openSmartTaskModal();
+                const taskInput = document.getElementById('task-main-title');
+                if (taskInput) taskInput.value = [taskInput.value.trim(), text].filter(Boolean).join(', ');
+            }
+            vdText = '';
+            vdRec = null;
+        }
         function stopVoiceModal(applyText) {
             vdFinalizing = true;
             const recognition = vdRec;
-            vdRec = null;
-            if (recognition) { try { recognition.stop(); } catch (e) {} }
-            closeSheet('sheet-voice-dictate');
-            const text = (vdText || '').trim();
-            if (applyText && text) {
-                if (vdTarget === 'shopping') {
-                    const input = document.getElementById('today-quick-shopping-name') || document.getElementById('prod-search-input');
-                    if (input) {
-                        input.value = [input.value.trim(), text].filter(Boolean).join(', ');
-                        input.dispatchEvent(new Event('input', { bubbles: true }));
-                        input.focus();
-                    }
-                } else if (vdTarget === 'tasks') {
-                    openSmartTaskModal();
-                    const taskInput = document.getElementById('task-main-title');
-                    if (taskInput) taskInput.value = [taskInput.value.trim(), text].filter(Boolean).join(', ');
+            if (applyText && recognition) {
+                vdApplyOnEnd = true;
+                const title = document.getElementById('vd-title');
+                if (title) title.textContent = 'Сохраняю распознанную фразу…';
+                try { recognition.stop(); }
+                catch (e) {
+                    vdApplyOnEnd = false;
+                    closeSheet('sheet-voice-dictate');
+                    applyVoiceDictationText();
                 }
+                return;
             }
+            vdApplyOnEnd = false;
+            vdRec = null;
+            if (recognition) { try { recognition.abort(); } catch (e) {} }
+            closeSheet('sheet-voice-dictate');
             vdText = '';
         }
 
