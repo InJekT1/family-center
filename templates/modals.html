@@ -669,10 +669,13 @@
     <div class="sheet">
         <div class="row"><h3 style="margin:0">＋ Новый фонд покупок</h3><button type="button" class="secondary small" onclick="closeSheet('sheet-create-shopping-fund')">✕</button></div>
         <form action="/shopping/fund/create" method="post">
+            <input type="hidden" name="operation_key" value="{{ budget_operation_token }}-shopping-fund-create">
             <label for="scf-name">Название фонда</label>
             <input id="scf-name" name="name" maxlength="50" placeholder="Например, Детские товары" required>
             <label for="scf-budget">Начальный лимит, ₽</label>
             <input id="scf-budget" type="number" name="budget" min="0" step="0.01" value="0" required>
+            <label class="switch-row"><span>Списать начальную сумму с общего бюджета?</span><input type="checkbox" name="deduct_budget" checked></label>
+            <p class="fc-shopping-muted">Начальный остаток будет зарезервирован в фонде, а не создан из воздуха.</p>
             <button type="submit" class="success">Создать фонд</button>
         </form>
     </div>
@@ -686,7 +689,7 @@
             <input id="sef-name" name="name" maxlength="50" required>
             <label for="sef-budget">Лимит, ₽</label>
             <input id="sef-budget" type="number" name="budget" min="0" step="0.01" required>
-            <p class="fc-shopping-muted">Лимит нельзя установить ниже уже потраченной суммы.</p>
+            <p class="fc-shopping-muted">Лимит нельзя уменьшить ниже уже потраченной суммы. Увеличение остатка делается через пополнение; разница при уменьшении вернётся в общий бюджет.</p>
             <button type="submit" class="success">Сохранить</button>
         </form>
     </div>
