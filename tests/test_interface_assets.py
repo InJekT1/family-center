@@ -567,7 +567,7 @@ class InterfaceAssetTests(unittest.TestCase):
         script_url = "/static/offline-tasks.js?v=49"
         self.assertIn(f'src="{script_url}"', offline_html)
         self.assertIn(f"'{script_url}'", service_worker)
-        self.assertIn("family-center-shell-v96", service_worker)
+        self.assertIn("family-center-shell-v97", service_worker)
         # Shared cookies can change in another tab while this page remains bound
         # to its original rendered identity. Never persist a mismatched snapshot.
         self.assertIn("const expectedIdentity = identity ? { ...identity } : null;", offline_bundle)
@@ -951,7 +951,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("store.delete(operation.action_id)", client)
         self.assertIn("await repository.deleteProfile()", client)
         self.assertIn("await secureStore()", client)
-        self.assertIn("family-center-shell-v96", worker)
+        self.assertIn("family-center-shell-v97", worker)
         self.assertIn("family-center-ui.js?v=12", worker)
         self.assertIn("/static/offline-tasks.js?v=49", worker)
         self.assertIn("if (!navigator.onLine)", client)
@@ -1010,7 +1010,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("/static/family-center-ui.css", response.text)
         self.assertIn("/static/family-center-ui.js?v=12", response.text)
-        self.assertIn("/static/family-center-ui.css?v=25", response.text)
+        self.assertIn("/static/family-center-ui.css?v=26", response.text)
         from pathlib import Path
         index_html = (Path(__file__).resolve().parents[1] / "templates" / "index.html").read_text(encoding="utf-8")
         container_end = index_html.index('    </div>\n\n    {% if user %}\n    <!-- Навигация вынесена из .container')
@@ -1078,7 +1078,7 @@ class InterfaceAssetTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
         self.assertIn('class="today-attribution"', template)
-        self.assertIn("Привет, {{ user.display_name }}!", template)
+        self.assertIn("Привет, семья!", template)
         self.assertIn("today-weather", template)
         self.assertNotIn("Быстрые статусы семьи", template)
         self.assertIn("На сегодня пока нет запланированных задач.", template)
@@ -1389,10 +1389,10 @@ class InterfaceAssetTests(unittest.TestCase):
         viewport = index.split('name="viewport"', 1)[1].split(">", 1)[0]
         self.assertNotIn("user-scalable=no", viewport)
         self.assertNotIn("maximum-scale=1.0", viewport)
-        self.assertIn("family-center-ui.css?v=25", index)
+        self.assertIn("family-center-ui.css?v=26", index)
         self.assertIn("family-center-ui.js?v=12", index)
-        self.assertIn("family-center-ui.css?v=25", service_worker)
-        self.assertIn("family-center-shell-v96", service_worker)
+        self.assertIn("family-center-ui.css?v=26", service_worker)
+        self.assertIn("family-center-shell-v97", service_worker)
         self.assertNotIn("z-index: 140 !important", css)
         self.assertIn("z-index: 110 !important", css)
 
@@ -1527,9 +1527,9 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("@media (max-width: 360px)", css)
         self.assertIn("prefers-reduced-motion: reduce", css)
         self.assertIn('body[data-theme="tg_dark"]', css)
-        self.assertIn("family-center-ui.css?v=25", index)
-        self.assertIn("family-center-ui.css?v=25", worker)
-        self.assertIn("family-center-shell-v96", worker)
+        self.assertIn("family-center-ui.css?v=26", index)
+        self.assertIn("family-center-ui.css?v=26", worker)
+        self.assertIn("family-center-shell-v97", worker)
 
 
 
@@ -1544,7 +1544,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn(".fc-push-setup", css)
         self.assertIn("#tasks .row:has(> .task-batch-cb) { min-height: 48px; }", css)
         self.assertIn("#shopping .shop-check-row { min-height: 48px; }", css)
-        self.assertIn("family-center-ui.css?v=25", (root / "templates" / "index.html").read_text(encoding="utf-8"))
+        self.assertIn("family-center-ui.css?v=26", (root / "templates" / "index.html").read_text(encoding="utf-8"))
     def test_section_navigation_does_not_inject_redundant_page_headings(self):
         root = Path(__file__).resolve().parents[1]
         ui = (root / "static" / "family-center-ui.js").read_text(encoding="utf-8")
@@ -1585,7 +1585,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('showTab(\'profile\', null)', index)
         self.assertIn('showTab(\'settings\', null)', index)
         self.assertIn(".fc-more-group-label", css)
-        self.assertIn("family-center-ui.css?v=25", index)
+        self.assertIn("family-center-ui.css?v=26", index)
 
     def test_profile_and_app_settings_are_separated(self):
         from pathlib import Path
@@ -1625,10 +1625,10 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("@media (prefers-reduced-motion: reduce)", css)
         self.assertIn("@media (forced-colors: active)", css)
         self.assertIn("button:disabled", css)
-        self.assertIn("family-center-ui.css?v=25", index)
-        self.assertIn("family-center-ui.css?v=25", worker)
+        self.assertIn("family-center-ui.css?v=26", index)
+        self.assertIn("family-center-ui.css?v=26", worker)
         self.assertNotIn("family-center-ui.css?v=11", worker)
-        self.assertIn("family-center-shell-v96", worker)
+        self.assertIn("family-center-shell-v97", worker)
 
 
     def test_shopping_inner_navigation_keeps_no_javascript_fallback(self):
@@ -1658,11 +1658,11 @@ class InterfaceAssetTests(unittest.TestCase):
             self.assertIn(workflow, template)
         self.assertIn("fc-shopping-tabs", css)
         self.assertIn("fc-shopping-quick-form", css)
-        self.assertIn("family-center-ui.css?v=25", index)
+        self.assertIn("family-center-ui.css?v=26", index)
         self.assertIn("family-center-ui.js?v=12", index)
-        self.assertIn("family-center-ui.css?v=25", worker)
+        self.assertIn("family-center-ui.css?v=26", worker)
         self.assertIn("family-center-ui.js?v=12", worker)
-        self.assertIn("family-center-shell-v96", worker)
+        self.assertIn("family-center-shell-v97", worker)
 
     def test_primary_navigation_uses_progressive_links_without_javascript(self):
         root = Path(__file__).resolve().parents[1]
@@ -3464,17 +3464,20 @@ class EnglishUnifiedVocabularySRSTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
         styles = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        settings = (root / "templates" / "tab_settings.html").read_text(encoding="utf-8")
+        main = (root / "app" / "main.py").read_text(encoding="utf-8")
         for theme in ("light-air", "warm-sand", "soft-lavender", "nordic-sage", "oled-dark", "midnight-ocean"):
-            self.assertIn('data-theme-choice="' + theme + '"', template)
+            self.assertIn('value="' + theme + '"', settings)
             self.assertIn('body[data-theme="' + theme + '"]', styles)
+            self.assertIn('"' + theme + '"', main)
         for token in ("--bg-app", "--bg-card", "--bg-card-secondary", "--text-primary",
                       "--text-secondary", "--accent", "--accent-soft", "--border-card", "--shadow-card"):
             self.assertIn(token, styles)
-        self.assertIn("family-center-color-theme", template)
-        self.assertIn("window.setTodayTheme", template)
-        self.assertIn("today-theme-panel", template)
+        self.assertNotIn("family-center-color-theme", template)
+        self.assertNotIn("window.setTodayTheme", template)
+        self.assertNotIn("today-theme-panel", template)
+        self.assertNotIn("today-theme-trigger", template)
         self.assertIn("today-weather", template)
-        self.assertIn('id="today-theme-panel" hidden', template)
         self.assertIn("today-check", template)
         self.assertIn("openTxModal('expense')", template)
         self.assertIn("today-quick-fab", template)
@@ -3498,7 +3501,7 @@ class UnifiedSectionInterfaceTests(unittest.TestCase):
                 self.assertIn(f'id="fc-section-title-{section}"', template)
                 self.assertIn("fc-section-heading", template)
         self.assertIn(".section > .fc-section-heading", styles)
-        self.assertIn("family-center-ui.css?v=25", index)
+        self.assertIn("family-center-ui.css?v=26", index)
         self.assertIn("family-center-ui.js?v=12", index)
 
     def test_existing_today_and_english_headers_are_not_replaced(self):
