@@ -34,7 +34,7 @@ class InterfaceAssetTests(unittest.TestCase):
         for theme in ("light-air", "warm-sand", "soft-lavender", "nordic-sage", "oled-dark", "midnight-ocean"):
             self.assertIn('value="' + theme + '"', settings)
             self.assertIn('"' + theme + '"', main)
-        self.assertIn("family-center-ui.css?v=27", index)
+        self.assertIn("family-center-ui.css?v=28", index)
 
 
     def test_english_failed_grammar_and_dialogue_assessments_can_be_retried(self):
@@ -953,7 +953,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("store.delete(operation.action_id)", client)
         self.assertIn("await repository.deleteProfile()", client)
         self.assertIn("await secureStore()", client)
-        self.assertIn("family-center-shell-v97", worker)
+        self.assertIn("family-center-shell-v98", worker)
         self.assertIn("family-center-ui.js?v=12", worker)
         self.assertIn("/static/offline-tasks.js?v=49", worker)
         self.assertIn("if (!navigator.onLine)", client)
@@ -1052,9 +1052,9 @@ class InterfaceAssetTests(unittest.TestCase):
         today = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
         settings = (root / "templates" / "tab_settings.html").read_text(encoding="utf-8")
         modals = (root / "templates" / "modals.html").read_text(encoding="utf-8")
-        self.assertIn("Источник прогноза", today)
-        self.assertIn('id="today-weather"', today)
-        self.assertIn('fetch("/api/weather?timezone="', today)
+        self.assertNotIn("Источник прогноза", today)
+        self.assertNotIn('id="today-weather"', today)
+        self.assertNotIn('fetch("/api/weather?timezone="', today)
         self.assertIn("Укажите город в настройках", today)
         self.assertIn('name="weather_city"', settings)
         self.assertIn("weather-city-options", settings)
@@ -1071,17 +1071,17 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('aria-selected', settings)
         self.assertIn("/api/weather/suggest?q=", settings)
         self.assertNotIn('name="show_statuses"', settings)
-        self.assertIn("MET Norway", today)
+        self.assertNotIn("MET Norway", today)
         self.assertIn("OpenStreetMap contributors", settings)
-        self.assertIn("creativecommons.org/licenses/by/4.0/", today)
+        self.assertNotIn("creativecommons.org/licenses/by/4.0/", today)
         self.assertNotIn("Быстрые статусы семьи", today)
 
     def test_today_dashboard_uses_minimal_layout_and_clear_empty_states(self):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
-        self.assertIn('class="today-attribution"', template)
+        self.assertNotIn('class="today-attribution"', template)
         self.assertIn("Привет, семья!", template)
-        self.assertIn("today-weather", template)
+        self.assertNotIn("today-weather", template)
         self.assertNotIn("Быстрые статусы семьи", template)
         self.assertIn("На сегодня пока нет запланированных задач.", template)
         self.assertIn("Все задачи на сегодня выполнены.", template)
@@ -1369,7 +1369,7 @@ class InterfaceAssetTests(unittest.TestCase):
         today = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
         chat = (root / "templates" / "tab_chat.html").read_text(encoding="utf-8")
         self.assertIn("showTab('budget', null)", index)
-        self.assertIn("showTab('budget', document.getElementById('nav-more'))", today)
+        self.assertIn("openTodayQuickPanel('budget')", today)
         self.assertIn(".tg-header-main { flex: 1 1 auto; min-width: 0;", chat)
         self.assertIn(".msg-swipe-delete { position:absolute; right:0;", chat)
 
@@ -1394,7 +1394,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("family-center-ui.css?v=28", index)
         self.assertIn("family-center-ui.js?v=12", index)
         self.assertIn("family-center-ui.css?v=28", service_worker)
-        self.assertIn("family-center-shell-v97", service_worker)
+        self.assertIn("family-center-shell-v98", service_worker)
         self.assertNotIn("z-index: 140 !important", css)
         self.assertIn("z-index: 110 !important", css)
 
@@ -1531,7 +1531,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('body[data-theme="tg_dark"]', css)
         self.assertIn("family-center-ui.css?v=28", index)
         self.assertIn("family-center-ui.css?v=28", worker)
-        self.assertIn("family-center-shell-v97", worker)
+        self.assertIn("family-center-shell-v98", worker)
 
 
 
@@ -1630,7 +1630,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("family-center-ui.css?v=28", index)
         self.assertIn("family-center-ui.css?v=28", worker)
         self.assertNotIn("family-center-ui.css?v=11", worker)
-        self.assertIn("family-center-shell-v97", worker)
+        self.assertIn("family-center-shell-v98", worker)
 
 
     def test_shopping_inner_navigation_keeps_no_javascript_fallback(self):
@@ -1664,7 +1664,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("family-center-ui.js?v=12", index)
         self.assertIn("family-center-ui.css?v=28", worker)
         self.assertIn("family-center-ui.js?v=12", worker)
-        self.assertIn("family-center-shell-v97", worker)
+        self.assertIn("family-center-shell-v98", worker)
 
     def test_primary_navigation_uses_progressive_links_without_javascript(self):
         root = Path(__file__).resolve().parents[1]
@@ -3479,7 +3479,7 @@ class EnglishUnifiedVocabularySRSTests(unittest.TestCase):
         self.assertNotIn("window.setTodayTheme", template)
         self.assertNotIn("today-theme-panel", template)
         self.assertNotIn("today-theme-trigger", template)
-        self.assertIn("today-weather", template)
+        self.assertNotIn("today-weather", template)
         self.assertIn("today-check", template)
         self.assertIn("openTxModal('expense')", template)
         self.assertIn("today-quick-fab", template)
