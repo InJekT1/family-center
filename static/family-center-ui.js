@@ -9,7 +9,11 @@
     const targetId = knownTabs.has(requested) ? requested : 'today';
     const target = document.getElementById(targetId);
     if (!target) {
-      console.warn('[Family Center] Не найден раздел:', targetId);
+      // Lightweight pages render only their active section; fetch other tabs.
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.set('tab', targetId);
+      nextUrl.searchParams.delete('close_month');
+      window.location.assign(nextUrl.pathname + nextUrl.search + nextUrl.hash);
       return false;
     }
     document.querySelectorAll('.section').forEach(section => {
