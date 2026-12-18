@@ -6793,8 +6793,25 @@ def give_treatment_dose(
             target_tab = return_tab if return_tab in {"today", "health"} else "health"
             return RedirectResponse(url=f"/?tab={target_tab}&err=confirm_required", status_code=303)
         if schedule:
+            now_dt = realtime.now_msk()
+            # Do not let an early tap or a duplicate form submission consume the next dose.
+            if tr.pending_dose_at is None and (tr.next_dose_at is None or tr.next_dose_at > now_dt):
+                target_tab = return_tab if return_tab in {"today", "health"} else "health"
+                return RedirectResponse(url=f"/?tab={target_tab}&err=dose_not_due", status_code=303)
             index = max(0, int(tr.next_dose_index or 0))
-            history = json.loads(tr.logs_json or "[]")
+            try:
+                history = json.loads(tr.logs_json or "[]")
+            except (TypeError, ValueError):
+                history = []
+            if not isinstance(history, list):
+                history = []
+            if index >= len(schedule):
+                tr.is_active = False
+                tr.next_dose_at = None
+                tr.pending_dose_at = None
+                db.commit()
+                target_tab = return_tab if return_tab in {"today", "health"} else "health"
+                return RedirectResponse(url=f"/?tab={target_tab}", status_code=303)
             history.append({
                 "dose_index": index,
                 "scheduled_at": schedule[index] if index < len(schedule) else "",
