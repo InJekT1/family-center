@@ -474,7 +474,7 @@ def run_desktop(browser, base_url: str) -> None:
     # The Today quick action must open the task form directly and preserve
     # the dashboard as the post-create destination instead of merely navigating away.
     page.locator("#today-quick-fab").click()
-    page.get_by_role("button", name="＋ Новая задача").click()
+    page.get_by_role("button", name="☑️ Задача").click()
     task_sheet = page.locator("#sheet-tasklist")
     task_sheet.wait_for(state="visible", timeout=5000)
     assert task_sheet.locator("#task-return-tab").input_value() == "today", (
