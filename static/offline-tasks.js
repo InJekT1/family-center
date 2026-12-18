@@ -16,6 +16,9 @@
     let lockDbPromise = null;
     let syncRunning = false;
     let syncRequested = false;
+    // Queue mutations can be waiting for the replay lock when a pass finishes.
+    // Keep an explicit waiter count so a pass cannot consume their wake-up signal.
+    let queueMutationWaiters = 0;
     let syncLockRetryTimer = null;
     let persistenceRequested = false;
     let retryTimer = null;
@@ -972,32 +975,41 @@
         return tx(QUEUE, 'readonly', store => store.getAll());
     }
     async function withQueueMutationLock(work) {
-        // A mutation may be queued behind an active replay lock. Remember that
-        // new work exists before waiting, so the replay owner schedules another
-        // pass after releasing its lock instead of treating its old queue snapshot
-        // as the complete set of pending operations.
+        // Mark the mutation before waiting for the replay lock. The active replay
+        // must schedule another pass after this mutation has actually committed.
         if (syncRunning && navigator.onLine && !document.hidden) syncRequested = true;
-        // Serialize the complete read-modify-write cycle across tabs and against queue replay.
-        if (navigator.locks && typeof navigator.locks.request === 'function') {
-            const result = await navigator.locks.request(SYNC_LOCK_NAME, work);
-            queueChannel?.postMessage({ type: 'queue-mutated', at: Date.now() });
-            return result;
-        }
-        const owner = makeId();
-        let acquired = false;
-        for (let attempt = 0; attempt < 200 && !acquired; attempt += 1) {
-            acquired = await acquireSyncLease(owner);
-            if (!acquired) await new Promise(resolve => window.setTimeout(resolve, 50));
-        }
-        if (!acquired) throw new Error('Не удалось согласовать очередь с другой вкладкой. Повторите действие.');
-        const heartbeat = window.setInterval(() => { renewSyncLease(owner).catch(() => {}); }, 60000);
+        queueMutationWaiters += 1;
         try {
-            const result = await work();
-            queueChannel?.postMessage({ type: 'queue-mutated', at: Date.now() });
-            return result;
+            // Serialize the complete read-modify-write cycle across tabs and against queue replay.
+            if (navigator.locks && typeof navigator.locks.request === 'function') {
+                const result = await navigator.locks.request(SYNC_LOCK_NAME, work);
+                queueChannel?.postMessage({ type: 'queue-mutated', at: Date.now() });
+                return result;
+            }
+            const owner = makeId();
+            let acquired = false;
+            for (let attempt = 0; attempt < 200 && !acquired; attempt += 1) {
+                acquired = await acquireSyncLease(owner);
+                if (!acquired) await new Promise(resolve => window.setTimeout(resolve, 50));
+            }
+            if (!acquired) throw new Error('Не удалось согласовать очередь с другой вкладкой. Повторите действие.');
+            const heartbeat = window.setInterval(() => { renewSyncLease(owner).catch(() => {}); }, 60000);
+            try {
+                const result = await work();
+                queueChannel?.postMessage({ type: 'queue-mutated', at: Date.now() });
+                return result;
+            } finally {
+                window.clearInterval(heartbeat);
+                await releaseSyncLease(owner);
+            }
         } finally {
-            window.clearInterval(heartbeat);
-            await releaseSyncLease(owner);
+            queueMutationWaiters = Math.max(0, queueMutationWaiters - 1);
+            // BroadcastChannel does not deliver a message back to its sender.
+            // Wake this tab directly after its own queue mutation commits.
+            if (navigator.onLine && !document.hidden) {
+                if (syncRunning) syncRequested = true;
+                else Promise.resolve().then(() => syncQueue());
+            }
         }
     }
     async function updateQueueStatus() {
@@ -1489,7 +1501,7 @@
             syncRunning = false;
             // An enqueue can finish while this tab is replaying an older queue snapshot.
             // Run one more pass after releasing the shared lock so the new operation is not stranded.
-            if (syncRequested && navigator.onLine && !document.hidden && Date.now() >= retryNotBefore) {
+            if ((syncRequested || queueMutationWaiters > 0) && navigator.onLine && !document.hidden && Date.now() >= retryNotBefore) {
                 syncRequested = false;
                 if (syncLockUnavailable) {
                     if (syncLockRetryTimer === null) {
