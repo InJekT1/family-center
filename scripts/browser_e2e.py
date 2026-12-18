@@ -462,6 +462,10 @@ def run_desktop(browser, base_url: str) -> None:
     login(page, base_url)
     assert_compact_section_headers(page)
     assert_shopping_subviews(page)
+    # Shopping-subview checks intentionally navigate through the shopping
+    # interface; return to Today before testing its floating quick action.
+    page.locator("#nav-today").click()
+    page.locator("#today.active").wait_for(state="visible", timeout=5000)
 
     # The Today quick action must open the task form directly and preserve
     # the dashboard as the post-create destination instead of merely navigating away.
