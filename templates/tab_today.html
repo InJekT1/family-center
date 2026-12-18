@@ -8,12 +8,6 @@
         #today .today-attribution { margin-top:5px; font-size:10px; color:var(--muted); }
         #today .today-attribution summary { width:max-content; cursor:pointer; }
         #today .today-attribution a { color:inherit; }
-        #today .today-weather { display:flex; align-items:center; gap:8px; margin-top:7px; padding:0; border:0; min-width:0; min-height:24px; }
-        #today .today-weather-temp { font-size:18px; font-weight:800; letter-spacing:-.04em; line-height:1; white-space:nowrap; }
-        #today .today-weather-info { min-width:0; flex:1; }
-        #today .today-weather-alert { display:flex; align-items:flex-start; gap:7px; margin-top:9px; padding:9px 10px; border-radius:11px; background:var(--surface-2,var(--bg)); font-size:12px; line-height:1.4; }
-        #today .today-weather-alert.warning { background:rgba(245,158,11,.12); }
-        #today .today-weather-muted { color:var(--muted); font-size:12px; }
         #today .today-section-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
         #today .today-section-head h3 { margin:0; font-size:15px; font-weight:750; }
         #today .today-link { width:auto; min-height:32px; height:32px; padding:0 10px; font-size:12px; white-space:nowrap; }
@@ -273,54 +267,6 @@
             if(panel)panel.hidden=true;
         };
     })();
-    (function () {
-        const root = document.getElementById("today-weather");
-        if (!root || root.dataset.loaded === "1") return;
-        root.dataset.loaded = "1";
-        const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-        fetch("/api/weather?timezone=" + encodeURIComponent(timezone), { credentials: "same-origin" })
-            .then(response => response.ok ? response.json() : Promise.reject(new Error("weather")))
-            .then(data => {
-                const message = document.getElementById("today-weather-message");
-                const alerts = document.getElementById("today-weather-alerts");
-                if (!message || !alerts) return;
-                if (!data.configured) {
-                    const hint = document.getElementById("today-weather-message");
-                    if (hint) hint.textContent = "Укажите город в настройках";
-                    root.style.display = "flex";
-                    return;
-                }
-                if (!data.available) {
-                    const hint = document.getElementById("today-weather-message");
-                    if (hint) hint.textContent = "Погода временно недоступна";
-                    root.style.display = "flex";
-                    return;
-                }
-                root.innerHTML = '<div class="today-weather-temp"></div><div class="today-weather-info"><div style="font-size:13px;font-weight:700;"></div><div class="today-weather-muted"></div></div>';
-                root.children[0].textContent = (data.temperature > 0 ? "+" : "") + data.temperature + "°";
-                root.children[1].children[0].textContent = data.city + " · " + data.description;
-                root.children[1].children[1].textContent = "Ощущается " + data.feels_like + "° · Ветер " + data.wind + " км/ч";
-                if (data.alerts && data.alerts.length) {
-                    data.alerts.forEach(alert => {
-                        const item = document.createElement("div");
-                        item.className = "today-weather-alert warning";
-                        item.textContent = (alert.kind === "snow" ? "❄️ " : "🌧️ ") + alert.text + (alert.time ? " Ориентировочно с " + alert.time + "." : "");
-                        alerts.appendChild(item);
-                    });
-                } else {
-                    const item = document.createElement("div");
-                    item.className = "today-weather-alert";
-                    item.textContent = data.message || "В ближайшие часы существенных осадков не ожидается.";
-                    alerts.appendChild(item);
-                }
-            })
-            .catch(() => {
-                const message = document.getElementById("today-weather-message");
-                if (message) message.textContent = "Погода временно недоступна";
-                const alerts = document.getElementById("today-weather-alerts");
-                if (alerts) alerts.replaceChildren();
-                root.style.display = "flex";
-            });
-    })();
+
     </script>
 </div>
