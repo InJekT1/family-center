@@ -3627,8 +3627,8 @@ class FamilyNavigationAndMoreMenuRegressionTests(unittest.TestCase):
         end = index.index("{% endif %}", start)
         more_sheet = index[start:end]
         self.assertNotIn('showTab(\'family\',null)', more_sheet)
-        self.assertNotIn('showTab(\'health', null)', more_sheet)
-        self.assertNotIn('showTab(\'storage', null)', more_sheet)
+        self.assertNotIn("showTab('health', null)", more_sheet)
+        self.assertNotIn("showTab('storage', null)", more_sheet)
         self.assertNotIn("Аптечка и Врачи", more_sheet)
         self.assertNotIn("Хранение вещей", more_sheet)
 
