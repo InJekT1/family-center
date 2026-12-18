@@ -1081,18 +1081,22 @@ def run_mobile(browser, base_url: str) -> None:
 
     sync_mock_script = """() => {
         window.__syncReplayMock = { task_state: [], budget_transaction: [], errors: [] };
-        localStorage.setItem('__fc_e2e_sync_requests', '[]');
+        window.__fcE2EAllSyncRequests = [];
+        const syncRequestChannel = new BroadcastChannel('fc-e2e-sync-requests');
+        syncRequestChannel.addEventListener('message', event => {
+            if (event.data?.type === 'request') window.__fcE2EAllSyncRequests.push(event.data);
+        });
         const recordSyncRequest = (kind, body) => {
+            const item = { type: 'request', kind, body, at: Date.now() };
             window.__syncReplayMock[kind].push(body);
-            const requests = JSON.parse(localStorage.getItem('__fc_e2e_sync_requests') || '[]');
-            requests.push({ kind, body, at: Date.now() });
-            localStorage.setItem('__fc_e2e_sync_requests', JSON.stringify(requests));
+            window.__fcE2EAllSyncRequests.push(item);
+            syncRequestChannel.postMessage(item);
         };
         const recordSyncError = error => {
+            const item = { type: 'request', kind: 'error', body: error, at: Date.now() };
             window.__syncReplayMock.errors.push(error);
-            const requests = JSON.parse(localStorage.getItem('__fc_e2e_sync_requests') || '[]');
-            requests.push({ kind: 'error', body: error, at: Date.now() });
-            localStorage.setItem('__fc_e2e_sync_requests', JSON.stringify(requests));
+            window.__fcE2EAllSyncRequests.push(item);
+            syncRequestChannel.postMessage(item);
         };
         window.__rejectTaskConflict = false;
         window.__rejectIdentitySync = false;
@@ -1203,7 +1207,7 @@ def run_mobile(browser, base_url: str) -> None:
     offline_page.wait_for_function("""async () => {
         const store = await window.FamilyCenterSecureSession.getStore();
         const queue = await store.list('queue');
-        const requests = JSON.parse(localStorage.getItem('__fc_e2e_sync_requests') || '[]');
+        const requests = window.__fcE2EAllSyncRequests || [];
         const taskCalls = requests.filter(item => item.kind === 'task_state').length;
         const budgetCalls = requests.filter(item => item.kind === 'budget_transaction').length;
         const status = document.getElementById('offline-sync-status')?.textContent || '';
@@ -1223,7 +1227,7 @@ def run_mobile(browser, base_url: str) -> None:
         "store": offline_page.evaluate("() => window.__fcOfflineStoreDebug || []"),
     }
     sync_payloads = offline_page.evaluate("""() => {
-        const requests = JSON.parse(localStorage.getItem('__fc_e2e_sync_requests') || '[]');
+        const requests = window.__fcE2EAllSyncRequests || [];
         return {
             task_state: requests.filter(item => item.kind === 'task_state').map(item => item.body),
             budget_transaction: requests.filter(item => item.kind === 'budget_transaction').map(item => item.body),
