@@ -1468,17 +1468,26 @@ def home(
 
     # Доходы и расходы по последним шести периодам — независимо от открытого архива.
     analytics_period_rows = []
-    analytics_current_txs = db.query(models.Transaction).filter(
-        models.Transaction.family_id == family.id,
-        models.Transaction.is_archived == False,
-    ).all()
-    if b_mode == "personal":
-        analytics_current_txs = [
-            tx for tx in analytics_current_txs
-            if tx.user_id == user.id and tx.is_personal
-        ]
+    # On the current-period view, transactions already contains exactly the
+    # same family/mode-filtered rows. Reuse it instead of loading the full
+    # current-period transaction set a second time. Archive editing still
+    # needs a separate current-period query for the comparison chart.
+    if is_editing_archive:
+        analytics_current_txs = db.query(models.Transaction).filter(
+            models.Transaction.family_id == family.id,
+            models.Transaction.is_archived == False,
+        ).all()
+        if b_mode == "personal":
+            analytics_current_txs = [
+                tx for tx in analytics_current_txs
+                if tx.user_id == user.id and tx.is_personal
+            ]
+        else:
+            analytics_current_txs = [
+                tx for tx in analytics_current_txs if not tx.is_personal
+            ]
     else:
-        analytics_current_txs = [tx for tx in analytics_current_txs if not tx.is_personal]
+        analytics_current_txs = transactions
     current_income = round(sum(float(tx.amount or 0) for tx in analytics_current_txs if tx.type == "income"), 2)
     current_expense = round(sum(float(tx.amount or 0) for tx in analytics_current_txs if tx.type == "expense"), 2)
     analytics_period_rows.append({
