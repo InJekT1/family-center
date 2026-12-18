@@ -230,7 +230,7 @@
                     </div>
                 </div>
                 <div id="today-quick-tasks" hidden>
-                    <details class="today-fold">
+                    <details class="today-fold" id="today-status-fold">
                         <summary><span style="font-size:14px;font-weight:750;">Задачи на сегодня</span><span class="today-count" aria-label="{{ active_today_tasks | length }} активных задач">{{ active_today_tasks | length }}</span></summary>
                         <div style="padding-top:7px;">
                     {% if today_tasks %}
