@@ -215,6 +215,7 @@
             window.__todayQuickPanelState=null;window.scrollTo({top:state.scrollY,behavior:'instant'});
         };
         document.getElementById('today-quick-panel-body')?.addEventListener('submit',async event=>{
+            if(event.defaultPrevented)return;
             const form=event.target;
             const state=window.__todayQuickPanelState;
             if(!state||!(form instanceof HTMLFormElement)||form.target==='_blank')return;
