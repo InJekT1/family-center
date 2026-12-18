@@ -393,6 +393,18 @@ class PurchaseReceipt(Base):
     is_archived = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.now)
 
+class ShoppingFund(Base):
+    """Дополнительный семейный фонд покупок с собственным лимитом и расходами."""
+    __tablename__ = "shopping_funds"
+    id = Column(Integer, primary_key=True, index=True)
+    family_id = Column(Integer, ForeignKey("families.id"), index=True)
+    name = Column(String, nullable=False)
+    budget = Column(Float, default=0.0)
+    spent = Column(Float, default=0.0)
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.now)
+
+
 class MedicineCabinetItem(Base):
     """Домашняя аптечка (каталог лекарств и сроки годности)"""
     __tablename__ = "medicine_cabinet"
