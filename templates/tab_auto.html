@@ -1,4 +1,12 @@
-<div id="auto" class="section {% if active_tab == 'auto' %}active{% endif %}">
+<div id="auto" class="section {% if active_tab == 'auto' %}active{% endif %}" aria-labelledby="fc-section-title-auto">
+    <header class="fc-section-heading">
+        <span class="fc-section-icon" aria-hidden="true">🚗</span>
+        <div class="fc-section-heading-copy">
+            <div class="fc-section-eyebrow">FAMILY CENTER</div>
+            <h1 class="fc-section-title" id="fc-section-title-auto">Автомобиль</h1>
+            <p class="fc-section-description">Расходы, пробег и обслуживание</p>
+        </div>
+    </header>
     <style>
         #auto .card { border-radius:14px; }
         #auto details > summary { line-height:1.35; }
