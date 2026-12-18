@@ -107,7 +107,14 @@
     function snapshotKey(userId, familyId) { return String(userId) + ':' + String(familyId); }
     function setStatus(message) {
         const node = document.getElementById(STATUS_ID);
-        if (node) node.textContent = message;
+        if (!node) return;
+        if (/синхронизирова/i.test(String(message || ''))) {
+            node.textContent = '';
+            node.hidden = true;
+            return;
+        }
+        node.hidden = false;
+        node.textContent = message;
     }
     async function currentSnapshot() {
         if (!identity && window.localStorage) {
