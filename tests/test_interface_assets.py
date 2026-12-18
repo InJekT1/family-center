@@ -1757,6 +1757,7 @@ class InterfaceAssetTests(unittest.TestCase):
         script = (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
         self.assertIn("isBought:", core)
         self.assertIn("getSelectedShoppingIds().filter(id => allShopItems[id] && allShopItems[id].isBought)", script)
+        self.assertIn("querySelectorAll('#shopping .shop-item-cb:checked')", script)
         self.assertIn("которые уже куплены", script)
 
     def test_offline_shopping_queue_is_encrypted_conflict_aware_and_never_closes_receipts(self):
