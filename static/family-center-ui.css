@@ -1,5 +1,13 @@
 /* Family Center — unified responsive interface layer */
 :root {
+  /* Fallback aliases for standalone UI assets; app base stylesheet may override. */
+  --primary: #2563eb;
+  --accent: var(--primary);
+  --accent-soft: color-mix(in srgb, var(--primary) 12%, var(--card, #ffffff));
+  --bg-card: var(--card, #ffffff);
+  --border-card: var(--border, #e2e8f0);
+}
+:root {
   color-scheme: light;
   --fc-radius: 18px;
   --fc-shadow: 0 8px 28px rgba(15, 23, 42, .055);
