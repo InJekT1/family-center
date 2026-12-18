@@ -23,6 +23,8 @@ class InterfaceAssetTests(unittest.TestCase):
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         self.assertIn("Привет, семья!", today)
         self.assertIn("today-weather-card", today)
+        self.assertIn("Погода временно недоступна", today)
+        self.assertIn("grid-template-columns: repeat(2, minmax(0, 1fr))", (root / "static" / "family-center-ui.css").read_text(encoding="utf-8"))
         self.assertNotIn("today-theme-trigger", today)
         self.assertNotIn("today-theme-panel", today)
         self.assertNotIn("toggleTodayThemePanel", today)
