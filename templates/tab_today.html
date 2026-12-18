@@ -96,6 +96,11 @@
         #today .today-greeting-copy { min-width:0; }
         #today .today-title { font-size:19px; }
         #today .today-date { font-size:13px; line-height:1.4; }
+        /* Keep the quick tiles in a 2×2 layout even on compact iPhones. */
+        @media (max-width:380px) {
+            #today .today-stat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+            #today .today-quick-tile { min-height:76px; }
+        }
     </style>
 
     <section class="today-hero">
