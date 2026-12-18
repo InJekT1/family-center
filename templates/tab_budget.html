@@ -57,7 +57,12 @@
         </div>
 
         {% if not is_editing_archive and b_mode != 'personal' %}
-        <div style="font-size:11px;opacity:.9;margin-top:5px;">
+        <details class="fc-budget-income-status"{% if salary_cycle_status.missing %} open{% endif %}>
+            <summary>
+                <span>📅 Контроль поступлений</span>
+                <strong>{% if not salary_cycle_status.configured %}Не настроен{% elif salary_cycle_status.missing %}Ожидаем подтверждение{% else %}✓ Все подтверждено{% endif %}</strong>
+            </summary>
+            <div class="fc-budget-income-status-content">
             {% if salary_cycle_status.configured %}
                 Закрытие периода после его окончания и подтверждения поступлений от участников:
                 {% for member in salary_cycle_status.configured %}
@@ -92,7 +97,8 @@
             {% else %}
                 Автоматическое закрытие — после окончания периода. Контроль поступлений не настроен.
             {% endif %}
-        </div>
+            </div>
+        </details>
         {% endif %}
         <div style="font-size: 12px; opacity: 0.85;">
             {% if is_editing_archive %}🗂 Архив:{% else %}Период:{% endif %} <b>{{ active_period_label }}</b>
