@@ -5952,22 +5952,54 @@ def delete_status_button(btn_id: int, request: Request, db: Session = Depends(da
 
 # --- РЕЗЕРВНЫЕ ФОНДЫ ПОКУПОК, ЗАКРЫТИЕ ЧЕКА И МЕНЮ НА НЕДЕЛЮ ---
 @app.post("/shopping/fund/create")
-def create_shopping_fund(
+async def create_shopping_fund(
     request: Request,
     name: str = Form(...),
     budget: float = Form(0),
+    deduct_budget: str = Form(None),
+    operation_key: str = Form(""),
     db: Session = Depends(database.get_db),
 ):
     user = get_current_user(request, db)
     if not user or not user.show_shopping:
         return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     clean_name = (name or "").strip()[:50]
-    if clean_name and math.isfinite(budget) and budget >= 0:
-        db.add(models.ShoppingFund(
-            family_id=user.family_id, name=clean_name, budget=budget, spent=0.0, is_active=True,
+    if not clean_name or not math.isfinite(budget) or budget < 0:
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
+    _lock_family_budget(db, user.family_id)
+    family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
+    if not family:
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
+    if budget > 0 and deduct_budget == "on":
+        active_shared = db.query(models.Transaction).filter(
+            models.Transaction.family_id == user.family_id,
+            models.Transaction.is_archived == False,
+            models.Transaction.is_personal == False,
+        ).all()
+        available_budget = (
+            sum(tx.amount for tx in active_shared if tx.type == "income")
+            - sum(tx.amount for tx in active_shared if tx.type == "expense")
+        )
+        if budget > available_budget + 0.005:
+            return RedirectResponse(url="/?tab=shopping&fund_error=insufficient_budget", status_code=303)
+    if not _claim_budget_operation(
+        db, user.family_id, user.id, operation_key, "shopping_fund_create"
+    ):
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
+    db.add(models.ShoppingFund(
+        family_id=user.family_id, name=clean_name, budget=budget, spent=0.0, is_active=True,
+        created_at=realtime.now_msk(),
+    ))
+    if budget > 0 and deduct_budget == "on":
+        db.add(models.Transaction(
+            family_id=user.family_id, user_id=user.id, author_name=user.display_name,
+            type="expense", category=f"Покупки · {clean_name}",
+            comment=f"Создание фонда: {clean_name}", amount=budget,
+            period_label=family.current_period or get_current_period_label(),
             created_at=realtime.now_msk(),
         ))
-        db.commit()
+        await realtime.manager.broadcast_to_family(user.family_id, {"type": "budget_updated"})
+    db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
 
@@ -5982,16 +6014,32 @@ def edit_shopping_fund(
     user = get_current_user(request, db)
     if not user or not user.show_shopping:
         return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
+    _lock_family_budget(db, user.family_id)
     fund = db.query(models.ShoppingFund).filter(
         models.ShoppingFund.id == fund_id,
         models.ShoppingFund.family_id == user.family_id,
         models.ShoppingFund.is_active == True,
     ).first()
     clean_name = (name or "").strip()[:50]
-    if fund and clean_name and math.isfinite(budget) and budget >= max(float(fund.spent or 0), 0):
-        fund.name = clean_name
-        fund.budget = budget
-        db.commit()
+    if not fund or not clean_name or not math.isfinite(budget):
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
+    spent = max(float(fund.spent or 0), 0.0)
+    old_budget = max(float(fund.budget or 0), 0.0)
+    if budget < spent - 0.005 or budget > old_budget + 0.005:
+        return RedirectResponse(url="/?tab=shopping&fund_error=invalid_limit", status_code=303)
+    refund = max(old_budget - budget, 0.0)
+    fund.name = clean_name
+    fund.budget = budget
+    if refund > 0.005:
+        family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
+        db.add(models.Transaction(
+            family_id=user.family_id, user_id=user.id, author_name=user.display_name,
+            type="income", category=f"Возврат из фонда · {clean_name}",
+            comment=f"Возврат остатка фонда: {clean_name}", amount=refund,
+            period_label=(family.current_period if family else "") or get_current_period_label(),
+            created_at=realtime.now_msk(),
+        ))
+    db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
 
