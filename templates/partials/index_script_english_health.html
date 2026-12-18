@@ -409,6 +409,7 @@
                 }
                 if (title && !vdFinalizing) title.textContent = vdText ? 'Голос распознан' : '🎤 Запись завершена';
                 if (preview && !vdText && !vdFinalizing) preview.textContent = 'Текст не распознан. Нажмите микрофон и попробуйте ещё раз.';
+                vdRec = null;
             };
             try { vdRec.start(); }
             catch (error) {
@@ -436,6 +437,11 @@
         function stopVoiceModal(applyText) {
             vdFinalizing = true;
             const recognition = vdRec;
+            if (applyText && !recognition) {
+                closeSheet('sheet-voice-dictate');
+                applyVoiceDictationText();
+                return;
+            }
             if (applyText && recognition) {
                 vdApplyOnEnd = true;
                 const title = document.getElementById('vd-title');
