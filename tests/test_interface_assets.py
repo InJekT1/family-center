@@ -3673,5 +3673,7 @@ class VoiceShoppingDictationRegressionTests(unittest.TestCase):
         self.assertIn("vdApplyOnEnd = true", script)
         self.assertIn("if (vdApplyOnEnd)", script)
         self.assertIn("applyVoiceDictationText()", script)
+        self.assertIn("if (applyText && !recognition)", script)
+        self.assertIn("vdRec = null", script)
         self.assertIn("recognition.stop()", script)
         self.assertIn("recognition.abort()", script)
