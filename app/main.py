@@ -6196,79 +6196,91 @@ def close_shopping_receipt(
     user = get_current_user(request, db)
     if not user or not user.show_shopping:
         return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
-    if user and math.isfinite(receipt_total) and receipt_total > 0 and fund_type in ("food", "household"):
-        _lock_family_budget(db, user.family_id)
-        family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
-        if not family:
+    custom_fund_id = None
+    if str(fund_type).startswith("custom:") and str(fund_type).split(":")[1].isdigit():
+        custom_fund_id = int(str(fund_type).split(":")[1])
+    valid_fund = fund_type in ("food", "household") or custom_fund_id is not None
+    if not math.isfinite(receipt_total) or receipt_total <= 0 or not valid_fund:
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
+    _lock_family_budget(db, user.family_id)
+    family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
+    if not family:
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
+    custom_fund = None
+    if custom_fund_id is not None:
+        custom_fund = db.query(models.ShoppingFund).filter(
+            models.ShoppingFund.id == custom_fund_id,
+            models.ShoppingFund.family_id == user.family_id,
+            models.ShoppingFund.is_active == True,
+        ).first()
+        if not custom_fund:
             return RedirectResponse(url="/?tab=shopping", status_code=303)
-        ids = list({int(x) for x in selected_item_ids.split(",") if x.strip().isdigit()})
-        if not ids:
-            return RedirectResponse(url="/?tab=shopping", status_code=303)
-        q = db.query(models.ShoppingItem).filter(
-            models.ShoppingItem.family_id == user.family_id,
-            models.ShoppingItem.is_base_basket == False,
-            models.ShoppingItem.is_bought == True,
-            models.ShoppingItem.id.in_(ids)
-        )
-        bought_items = q.all()
-        items_payload = []
-        now_dt = realtime.now_msk()
-        for it in bought_items:
-            label = f"{it.name} ({it.weight})" if it.weight else it.name
-            items_payload.append({"name": label, "store": it.store_name or "Любой", "price": it.actual_price or 0.0})
-        if not items_payload:
-            return RedirectResponse(url="/?tab=shopping", status_code=303)
-        available_fund = (
-            family.household_fund_budget - family.household_fund_spent
-            if fund_type == "household"
-            else family.food_fund_budget - family.food_fund_spent
-        )
-        if receipt_total > max(available_fund, 0.0) + 0.005:
-            return RedirectResponse(
-                url="/?tab=shopping&fund_error=insufficient_receipt_fund",
-                status_code=303,
-            )
-        if not _claim_budget_operation(
-            db, user.family_id, user.id,
-            f"{operation_key}-{fund_type}" if operation_key else "",
-            "shopping_receipt_close",
-        ):
-            return RedirectResponse(url="/?tab=shopping", status_code=303)
-        # Recheck the remaining fund inside the UPDATE itself. Separate requests
-        # with different idempotency keys cannot both spend the same stale balance.
-        if fund_type == "household":
-            changed = db.query(models.Family).filter(
-                models.Family.id == user.family_id,
-                models.Family.household_fund_budget - models.Family.household_fund_spent
-                >= receipt_total - 0.005,
-            ).update({
-                models.Family.household_fund_spent:
-                    models.Family.household_fund_spent + receipt_total,
-            }, synchronize_session=False)
-        else:
-            changed = db.query(models.Family).filter(
-                models.Family.id == user.family_id,
-                models.Family.food_fund_budget - models.Family.food_fund_spent
-                >= receipt_total - 0.005,
-            ).update({
-                models.Family.food_fund_spent:
-                    models.Family.food_fund_spent + receipt_total,
-            }, synchronize_session=False)
-        if changed != 1:
-            db.rollback()
-            return RedirectResponse(
-                url="/?tab=shopping&fund_error=insufficient_receipt_fund",
-                status_code=303,
-            )
-        db.add(models.PurchaseReceipt(
-            family_id=user.family_id, user_name=user.display_name, fund_type=fund_type,
-            total_amount=receipt_total, items_json=json.dumps(items_payload, ensure_ascii=False), created_at=now_dt
-        ))
-        # The receipt is the archive record; remove checked products from the active list.
-        for it in bought_items:
-            db.delete(it)
-        db.commit()
+    ids = list({int(x) for x in selected_item_ids.split(",") if x.strip().isdigit()})
+    if not ids:
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
+    bought_items = db.query(models.ShoppingItem).filter(
+        models.ShoppingItem.family_id == user.family_id,
+        models.ShoppingItem.is_base_basket == False,
+        models.ShoppingItem.is_bought == True,
+        models.ShoppingItem.id.in_(ids)
+    ).all()
+    if not bought_items:
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
+    now_dt = realtime.now_msk()
+    items_payload = []
+    for it in bought_items:
+        label = f"{it.name} ({it.weight})" if it.weight else it.name
+        items_payload.append({"name": label, "store": it.store_name or "Любой", "price": it.actual_price or 0.0})
+    if custom_fund:
+        available_fund = float(custom_fund.budget or 0) - float(custom_fund.spent or 0)
+    elif fund_type == "household":
+        available_fund = family.household_fund_budget - family.household_fund_spent
+    else:
+        available_fund = family.food_fund_budget - family.food_fund_spent
+    if receipt_total > max(available_fund, 0.0) + 0.005:
+        return RedirectResponse(url="/?tab=shopping&fund_error=insufficient_receipt_fund", status_code=303)
+    if not _claim_budget_operation(
+        db, user.family_id, user.id,
+        f"{operation_key}-{fund_type}" if operation_key else "",
+        "shopping_receipt_close",
+    ):
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
+    # Atomically recheck and debit the selected fund to prevent concurrent overspending.
+    if custom_fund:
+        changed = db.query(models.ShoppingFund).filter(
+            models.ShoppingFund.id == custom_fund.id,
+            models.ShoppingFund.family_id == user.family_id,
+            models.ShoppingFund.is_active == True,
+            models.ShoppingFund.budget - models.ShoppingFund.spent >= receipt_total - 0.005,
+        ).update({
+            models.ShoppingFund.spent: models.ShoppingFund.spent + receipt_total,
+        }, synchronize_session=False)
+    elif fund_type == "household":
+        changed = db.query(models.Family).filter(
+            models.Family.id == user.family_id,
+            models.Family.household_fund_budget - models.Family.household_fund_spent >= receipt_total - 0.005,
+        ).update({
+            models.Family.household_fund_spent: models.Family.household_fund_spent + receipt_total,
+        }, synchronize_session=False)
+    else:
+        changed = db.query(models.Family).filter(
+            models.Family.id == user.family_id,
+            models.Family.food_fund_budget - models.Family.food_fund_spent >= receipt_total - 0.005,
+        ).update({
+            models.Family.food_fund_spent: models.Family.food_fund_spent + receipt_total,
+        }, synchronize_session=False)
+    if changed != 1:
+        db.rollback()
+        return RedirectResponse(url="/?tab=shopping&fund_error=insufficient_receipt_fund", status_code=303)
+    db.add(models.PurchaseReceipt(
+        family_id=user.family_id, user_name=user.display_name, fund_type=fund_type,
+        total_amount=receipt_total, items_json=json.dumps(items_payload, ensure_ascii=False), created_at=now_dt
+    ))
+    for it in bought_items:
+        db.delete(it)
+    db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
+
 
 @app.post("/budget/close_month_distribute")
 async def close_month_distribute(request: Request, db: Session = Depends(database.get_db)):
