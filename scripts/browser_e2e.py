@@ -361,6 +361,14 @@ def assert_compact_section_headers(page) -> None:
         if expected_count:
             assert state["hasNamedHeading"], f"Section {section_id!r} must reference its visible heading: {state!r}"
         assert state["top"] <= 12, f"Section {section_id!r} does not start near the top: {state!r}"
+    page.evaluate("window.showTab('budget', null, false)")
+    income_status = page.locator("#budget .fc-budget-income-status")
+    if income_status.count():
+        summary = income_status.locator(":scope > summary")
+        summary.click()
+        assert income_status.get_attribute("open") is not None, "Budget income status disclosure did not open"
+        summary.click()
+        assert income_status.get_attribute("open") is None, "Budget income status disclosure did not close"
     page.evaluate("window.showTab('today', null, false)")
 
 
