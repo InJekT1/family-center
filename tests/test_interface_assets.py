@@ -1055,7 +1055,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertNotIn("Источник прогноза", today)
         self.assertNotIn('id="today-weather"', today)
         self.assertNotIn('fetch("/api/weather?timezone="', today)
-        self.assertIn("Укажите город в настройках", today)
+        self.assertNotIn("Укажите город в настройках", today)
         self.assertIn('name="weather_city"', settings)
         self.assertIn("weather-city-options", settings)
         self.assertIn('role="listbox"', settings)
