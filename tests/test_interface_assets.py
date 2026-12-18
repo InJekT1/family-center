@@ -3458,6 +3458,12 @@ class EnglishUnifiedVocabularySRSTests(unittest.TestCase):
         self.assertIn("today-check", template)
         self.assertIn("openTxModal('expense')", template)
         self.assertIn("today-quick-fab", template)
+        self.assertIn("openSmartTaskModal('today')", template)
+        modals = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        self.assertIn('name="return_tab" id="task-return-tab" value="tasks"', modals)
+        core = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        self.assertIn("function openSmartTaskModal(returnTab = 'tasks')", core)
+        self.assertIn("returnInput.value = returnTab === 'today' ? 'today' : 'tasks'", core)
 
 
 class UnifiedSectionInterfaceTests(unittest.TestCase):
