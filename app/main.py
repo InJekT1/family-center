@@ -1785,8 +1785,8 @@ def home(
         except (TypeError, ValueError):
             treatment_history = []
         treatment.planned_dose_count = len(treatment_schedule)
-        treatment.confirmed_dose_count = sum(1 for entry in treatment_history if entry.get("status") == "confirmed")
-        treatment.dose_history = list(reversed(treatment_history[-10:]))
+        treatment.confirmed_dose_count = sum(1 for entry in treatment_history if isinstance(entry, dict) and entry.get("status") == "confirmed")
+        treatment.dose_history = list(reversed([entry for entry in treatment_history if isinstance(entry, dict)][-10:]))
     raw_meds = db.query(models.MedicineCabinetItem).filter(models.MedicineCabinetItem.family_id == family.id).all()
     medicine_items = []
     current_month_str = today.strftime("%Y-%m")
