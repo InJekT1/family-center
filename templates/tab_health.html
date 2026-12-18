@@ -30,7 +30,7 @@
             <div class="row" style="margin-top: 8px; gap: 6px;">
                 <form action="/health/treatment/dose/{{ tr.id }}" method="post" class="row" style="margin: 0; flex: 1; gap: 4px;" onsubmit="if(!confirm(&quot;Подтвердить, что препарат действительно принят?&quot;)) return false; this.querySelector('[name=confirm_dose]').value='yes';">
                     <input type="text" name="temp" placeholder="Темп. °C" style="width: 85px; height: 36px; margin: 0; font-size: 13px; background: #fff; color: #000;">
-                    <button type="submit" class="success small" style="height: 36px; flex: 1;" onclick="return confirm(&quot;Подтвердить, что препарат действительно принят?&quot;)">✔ Приём подтверждён</button><input type="hidden" name="confirm_dose" value="">
+                    <button type="submit" class="success small" style="height: 36px; flex: 1;">✔ Приём подтверждён</button><input type="hidden" name="confirm_dose" value="">
                 </form>
                 <form action="/health/treatment/stop/{{ tr.id }}" method="post" style="margin: 0;" onsubmit="return confirm('Завершить этот курс лечения?');">
                     <button type="submit" class="danger-soft small" style="height: 36px;">Завершить</button>
