@@ -183,9 +183,37 @@
             <div class="today-quick-panel-head"><strong id="today-quick-panel-title">Быстрый просмотр</strong><button type="button" class="today-quick-panel-close" aria-label="Закрыть" onclick="closeTodayQuickPanel()">×</button></div>
             <div id="today-quick-panel-body" class="today-quick-panel-body">
                 <div id="today-quick-content-shopping" class="today-quick-content" hidden>
-                    {% set food_rem = family.food_fund_budget - family.food_fund_spent %}
-                    {% set food_pct = (family.food_fund_spent / family.food_fund_budget * 100) | round if family.food_fund_budget > 0 else 0 %}
-                    <div class="today-quick-fund" style="padding:8px 10px;border-radius:12px;background:var(--surface-2,var(--bg));margin:0 0 10px;font-size:12px;">Остаток фонда продукты: <b style="font-size:16px;color:{{ 'var(--danger)' if food_rem < 0 else 'var(--success)' }};">{{ food_rem | money }} ₽</b><div style="color:var(--muted);margin-top:2px;">Из {{ family.food_fund_budget | money }} ₽ · потрачено {{ family.food_fund_spent | money }} ₽</div><div class="progress-bg" style="height:5px;margin-top:6px;"><div class="progress-fill" style="width:{{ food_pct if food_pct <= 100 else 100 }}%;background:{{ 'var(--danger)' if food_rem < 0 else 'var(--success)' }};"></div></div></div>
+                    <div class="fc-shopping-fund-grid today-shopping-fund-grid" aria-label="Доступные остатки фондов перед покупкой">
+                        {% set food_rem = family.food_fund_budget - family.food_fund_spent %}
+                        {% set food_pct = (family.food_fund_spent / family.food_fund_budget * 100) | round if family.food_fund_budget > 0 else 0 %}
+                        <article class="fc-shopping-fund-card today-shopping-fund-card">
+                            <div class="fc-shopping-fund-topline"><span class="fc-shopping-fund-icon" style="--fund-accent:#16A34A">🍏</span><strong>Фонд еды</strong></div>
+                            <div class="fc-shopping-fund-balance" style="color:{{ 'var(--danger)' if food_rem < 0 else 'var(--success)' }};">{{ food_rem | money }} ₽</div>
+                            <div class="fc-shopping-fund-caption">В фонде еды осталось · из {{ family.food_fund_budget | money }} ₽</div>
+                            <div class="progress-bg"><div class="progress-fill" style="width:{{ [food_pct, 100] | min }}%;"></div></div>
+                            <div class="fc-shopping-fund-foot"><span>Потрачено {{ family.food_fund_spent | money }} ₽</span></div>
+                        </article>
+                        {% set house_rem = family.household_fund_budget - family.household_fund_spent %}
+                        {% set house_pct = (family.household_fund_spent / family.household_fund_budget * 100) | round if family.household_fund_budget > 0 else 0 %}
+                        <article class="fc-shopping-fund-card today-shopping-fund-card">
+                            <div class="fc-shopping-fund-topline"><span class="fc-shopping-fund-icon" style="--fund-accent:#D97706">🧸</span><strong>Фонд быта и детей</strong></div>
+                            <div class="fc-shopping-fund-balance" style="color:{{ 'var(--danger)' if house_rem < 0 else 'var(--success)' }};">{{ house_rem | money }} ₽</div>
+                            <div class="fc-shopping-fund-caption">В фонде быта и детей осталось · из {{ family.household_fund_budget | money }} ₽</div>
+                            <div class="progress-bg"><div class="progress-fill" style="width:{{ [house_pct, 100] | min }}%;"></div></div>
+                            <div class="fc-shopping-fund-foot"><span>Потрачено {{ family.household_fund_spent | money }} ₽</span></div>
+                        </article>
+                        {% for fund in shopping_funds %}
+                        {% set fund_rem = fund.budget - fund.spent %}
+                        {% set fund_pct = (fund.spent / fund.budget * 100) | round if fund.budget > 0 else 0 %}
+                        <article class="fc-shopping-fund-card today-shopping-fund-card">
+                            <div class="fc-shopping-fund-topline"><span class="fc-shopping-fund-icon" style="--fund-accent:#6366F1">💰</span><strong>{{ fund.name }}</strong></div>
+                            <div class="fc-shopping-fund-balance" style="color:{{ 'var(--danger)' if fund_rem < 0 else 'var(--success)' }};">{{ fund_rem | money }} ₽</div>
+                            <div class="fc-shopping-fund-caption">В фонде «{{ fund.name }}» осталось · из {{ fund.budget | money }} ₽</div>
+                            <div class="progress-bg"><div class="progress-fill" style="width:{{ [fund_pct, 100] | min }}%;"></div></div>
+                            <div class="fc-shopping-fund-foot"><span>Потрачено {{ fund.spent | money }} ₽</span></div>
+                        </article>
+                        {% endfor %}
+                    </div>
                     <form action="/shopping/add" method="post" style="display:flex;gap:6px;margin:0 0 10px;position:relative;">
                         <input type="text" name="name" id="today-quick-shopping-name" oninput="filterProducts(this.value, 'today-quick-shopping-suggestions', 'today-quick-shopping-name')" placeholder="Добавить покупку…" aria-label="Название покупки" autocomplete="off" autocorrect="off" spellcheck="false" required style="margin:0;min-width:0;flex:1;height:40px;"><div id="today-quick-shopping-suggestions" class="autocomplete-list" style="display:none;position:absolute;z-index:20;left:12px;right:12px;top:54px;"></div>
                         <input type="hidden" name="store_name" value="Любой">
