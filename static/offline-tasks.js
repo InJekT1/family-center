@@ -1819,6 +1819,7 @@
         const status = document.createElement('p');
         status.id = STATUS_ID;
         status.className = 'offline-sync-status';
+        status.hidden = true;
         const host = document.querySelector('#today .card');
         if (host) host.appendChild(status);
         const pageUser = document.body.dataset.userId;
