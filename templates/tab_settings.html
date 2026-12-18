@@ -1,4 +1,12 @@
-<div id="settings" class="section {% if active_tab == 'settings' %}active{% endif %}">
+<div id="settings" class="section {% if active_tab == 'settings' %}active{% endif %}" aria-labelledby="fc-section-title-settings">
+    <header class="fc-section-heading">
+        <span class="fc-section-icon" aria-hidden="true">⚙️</span>
+        <div class="fc-section-heading-copy">
+            <div class="fc-section-eyebrow">FAMILY CENTER</div>
+            <h1 class="fc-section-title" id="fc-section-title-settings">Настройки</h1>
+            <p class="fc-section-description">Внешний вид, доступ и работа приложения</p>
+        </div>
+    </header>
 <div class="card fc-settings-card"><h3>Внешний вид</h3><form action="/settings/preferences" method="post">            <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">Тема приложения и чата:</div>
             <select name="theme">
                 <option value="light" {% if user.theme == 'light' %}selected{% endif %}>☀️ Классический светлый</option>
