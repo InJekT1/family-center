@@ -91,7 +91,7 @@ padding: 12px;
         %} {% include "tab_budget.html" %} {% include "tab_tasks.html" %} {%
         include "tab_chat.html" %} {% include "tab_auto.html" %} {% include
         "tab_english.html" %} {% include "tab_health.html" %} {% include
-        "tab_storage.html" %} {% include "tab_profile.html" %} {% include "tab_settings.html" %} {% include
+        "tab_storage.html" %} {% include "tab_family.html" %} {% include "tab_family_growth.html" %} {% include "tab_profile.html" %} {% include "tab_settings.html" %} {% include
         "modals.html" %}
 
         <div id="sheet-more-menu" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-more-menu')">
@@ -109,6 +109,8 @@ padding: 12px;
                         showTab('budget', null);
                         ">
                         <span>💰</span><span style="font-size: 12px">Семейный бюджет</span></button>{% endif %}
+                    <button type="button" class="secondary fc-more-family" style="height:54px;flex-direction:column;gap:2px" onclick="closeSheet('sheet-more-menu');showTab('family',null);">
+                        <span>👨‍👩‍👧‍👦</span><span style="font-size:12px">Семья</span></button>
                     {% if user.show_health %}<button type="button" class="secondary"
                         style="height: 54px; flex-direction: column; gap: 2px" onclick="
                     closeSheet('sheet-more-menu');
@@ -163,7 +165,7 @@ padding: 12px;
             onclick="if (window.showTab) { event.preventDefault(); window.showTab('chat', this); }">
             <span class="icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-5.5a8.5 8.5 0 1 1 16.1-4Z"/></svg></span>Чат{% if total_unread_chat > 0 %}<span class="nav-badge">{{ total_unread_chat }}</span>{% endif %}</a>{% endif %}
         <button id="nav-more"
-            class="nav-item {{ 'active' if active_tab in ['budget', 'auto', 'english', 'health', 'storage', 'profile', 'settings'] else '' }}"
+            class="nav-item {{ 'active' if active_tab in ['budget', 'auto', 'english', 'health', 'storage', 'family', 'family_growth', 'profile', 'settings'] else '' }}"
             aria-haspopup="dialog" aria-controls="sheet-more-menu" aria-expanded="false" onclick="openSheet('sheet-more-menu')">
             <span class="icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span>Ещё
         </button>
