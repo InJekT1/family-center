@@ -34,7 +34,7 @@ class InterfaceAssetTests(unittest.TestCase):
         for theme in ("light-air", "warm-sand", "soft-lavender", "nordic-sage", "oled-dark", "midnight-ocean"):
             self.assertIn('value="' + theme + '"', settings)
             self.assertIn('"' + theme + '"', main)
-        self.assertIn("family-center-ui.css?v=28", index)
+        self.assertIn("family-center-ui.css?v=29", index)
 
 
     def test_english_failed_grammar_and_dialogue_assessments_can_be_retried(self):
@@ -566,17 +566,17 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("assertCurrentSession(store, identity, generation)", session_script)
         self.assertIn("activePinDialog.cancel.click()", session_script)
         service_worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
-        script_url = "/static/offline-tasks.js?v=49"
+        script_url = "/static/offline-tasks.js?v=50"
         self.assertIn(f'src="{script_url}"', offline_html)
         self.assertIn(f"'{script_url}'", service_worker)
-        self.assertIn("family-center-shell-v98", service_worker)
+        self.assertIn("family-center-shell-v99", service_worker)
         # Shared cookies can change in another tab while this page remains bound
         # to its original rendered identity. Never persist a mismatched snapshot.
         self.assertIn("const expectedIdentity = identity ? { ...identity } : null;", offline_bundle)
         self.assertIn("Number(snapshot.user_id) !== Number(expectedIdentity.user_id)", offline_bundle)
         self.assertIn("данные другого аккаунта не были показаны", offline_bundle)
         page_template = (root / "templates" / "index.html").read_text(encoding="utf-8")
-        self.assertIn('src="/static/offline-tasks.js?v=49"', page_template)
+        self.assertIn('src="/static/offline-tasks.js?v=50"', page_template)
         push_script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
         self.assertIn('navigator.serviceWorker.register("/sw.js?v=23")', push_script)
     @classmethod
@@ -886,7 +886,7 @@ class InterfaceAssetTests(unittest.TestCase):
         worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
         client = (root / "static" / "offline-tasks.js").read_text(encoding="utf-8")
         offline = (root / "static" / "offline.html").read_text(encoding="utf-8")
-        self.assertIn("/static/offline-tasks.js?v=49", index)
+        self.assertIn("/static/offline-tasks.js?v=50", index)
         self.assertIn("/static/offline.html", worker)
         self.assertIn("cache.match('/static/offline.html')", worker)
         self.assertIn("if (url.pathname === '/static/offline.html')", worker)
@@ -953,9 +953,9 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("store.delete(operation.action_id)", client)
         self.assertIn("await repository.deleteProfile()", client)
         self.assertIn("await secureStore()", client)
-        self.assertIn("family-center-shell-v98", worker)
+        self.assertIn("family-center-shell-v99", worker)
         self.assertIn("family-center-ui.js?v=12", worker)
-        self.assertIn("/static/offline-tasks.js?v=49", worker)
+        self.assertIn("/static/offline-tasks.js?v=50", worker)
         self.assertIn("if (!navigator.onLine)", client)
         self.assertIn("window.confirm(", client)
         self.assertIn("pendingOperations()", client)
@@ -1012,7 +1012,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("/static/family-center-ui.css", response.text)
         self.assertIn("/static/family-center-ui.js?v=12", response.text)
-        self.assertIn("/static/family-center-ui.css?v=28", response.text)
+        self.assertIn("/static/family-center-ui.css?v=29", response.text)
         from pathlib import Path
         index_html = (Path(__file__).resolve().parents[1] / "templates" / "index.html").read_text(encoding="utf-8")
         container_end = index_html.index('    </div>\n\n    {% if user %}\n    <!-- Навигация вынесена из .container')
@@ -1391,10 +1391,10 @@ class InterfaceAssetTests(unittest.TestCase):
         viewport = index.split('name="viewport"', 1)[1].split(">", 1)[0]
         self.assertNotIn("user-scalable=no", viewport)
         self.assertNotIn("maximum-scale=1.0", viewport)
-        self.assertIn("family-center-ui.css?v=28", index)
+        self.assertIn("family-center-ui.css?v=29", index)
         self.assertIn("family-center-ui.js?v=12", index)
-        self.assertIn("family-center-ui.css?v=28", service_worker)
-        self.assertIn("family-center-shell-v98", service_worker)
+        self.assertIn("family-center-ui.css?v=29", service_worker)
+        self.assertIn("family-center-shell-v99", service_worker)
         self.assertNotIn("z-index: 140 !important", css)
         self.assertIn("z-index: 110 !important", css)
 
@@ -1447,7 +1447,7 @@ class InterfaceAssetTests(unittest.TestCase):
 
         self.assertIn("await cache.addAll(REQUIRED_OFFLINE_ASSETS)", worker)
         self.assertIn("'/static/offline.html'", worker)
-        self.assertIn("'/static/offline-tasks.js?v=49'", worker)
+        self.assertIn("'/static/offline-tasks.js?v=50'", worker)
         self.assertIn("navigator.storage", offline_script)
         self.assertIn("storage.persist()", offline_script)
         self.assertIn("Promise.resolve(storage.persist()).catch(() => false)", offline_script)
@@ -1529,9 +1529,9 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("@media (max-width: 360px)", css)
         self.assertIn("prefers-reduced-motion: reduce", css)
         self.assertIn('body[data-theme="tg_dark"]', css)
-        self.assertIn("family-center-ui.css?v=28", index)
-        self.assertIn("family-center-ui.css?v=28", worker)
-        self.assertIn("family-center-shell-v98", worker)
+        self.assertIn("family-center-ui.css?v=29", index)
+        self.assertIn("family-center-ui.css?v=29", worker)
+        self.assertIn("family-center-shell-v99", worker)
 
 
 
@@ -1546,7 +1546,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn(".fc-push-setup", css)
         self.assertIn("#tasks .row:has(> .task-batch-cb) { min-height: 48px; }", css)
         self.assertIn("#shopping .shop-check-row { min-height: 48px; }", css)
-        self.assertIn("family-center-ui.css?v=28", (root / "templates" / "index.html").read_text(encoding="utf-8"))
+        self.assertIn("family-center-ui.css?v=29", (root / "templates" / "index.html").read_text(encoding="utf-8"))
     def test_section_navigation_does_not_inject_redundant_page_headings(self):
         root = Path(__file__).resolve().parents[1]
         ui = (root / "static" / "family-center-ui.js").read_text(encoding="utf-8")
@@ -1586,7 +1586,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('showTab(\'profile\', null)', index)
         self.assertIn('showTab(\'settings\', null)', index)
         self.assertIn(".fc-more-group-label", css)
-        self.assertIn("family-center-ui.css?v=28", index)
+        self.assertIn("family-center-ui.css?v=29", index)
 
     def test_profile_and_app_settings_are_separated(self):
         from pathlib import Path
@@ -1626,10 +1626,10 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("@media (prefers-reduced-motion: reduce)", css)
         self.assertIn("@media (forced-colors: active)", css)
         self.assertIn("button:disabled", css)
-        self.assertIn("family-center-ui.css?v=28", index)
-        self.assertIn("family-center-ui.css?v=28", worker)
+        self.assertIn("family-center-ui.css?v=29", index)
+        self.assertIn("family-center-ui.css?v=29", worker)
         self.assertNotIn("family-center-ui.css?v=11", worker)
-        self.assertIn("family-center-shell-v98", worker)
+        self.assertIn("family-center-shell-v99", worker)
 
 
     def test_shopping_inner_navigation_keeps_no_javascript_fallback(self):
@@ -1659,11 +1659,11 @@ class InterfaceAssetTests(unittest.TestCase):
             self.assertIn(workflow, template)
         self.assertIn("fc-shopping-tabs", css)
         self.assertIn("fc-shopping-quick-form", css)
-        self.assertIn("family-center-ui.css?v=28", index)
+        self.assertIn("family-center-ui.css?v=29", index)
         self.assertIn("family-center-ui.js?v=12", index)
-        self.assertIn("family-center-ui.css?v=28", worker)
+        self.assertIn("family-center-ui.css?v=29", worker)
         self.assertIn("family-center-ui.js?v=12", worker)
-        self.assertIn("family-center-shell-v98", worker)
+        self.assertIn("family-center-shell-v99", worker)
 
     def test_primary_navigation_uses_progressive_links_without_javascript(self):
         root = Path(__file__).resolve().parents[1]
@@ -1761,7 +1761,7 @@ class InterfaceAssetTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         client = (root / "static" / "offline-tasks.js").read_text(encoding="utf-8")
         page = (root / "static" / "offline.html").read_text(encoding="utf-8")
-        self.assertIn("offline-tasks.js?v=49", page)
+        self.assertIn("offline-tasks.js?v=50", page)
         api = (root / "app" / "main.py").read_text(encoding="utf-8")
         self.assertIn("kind: 'shopping_operation'", client)
         self.assertIn("async function settleShoppingOperation(operation, result)", client)
@@ -3520,6 +3520,9 @@ class TodayDashboardCompactTilesTests(unittest.TestCase):
         self.assertIn("openTxModal('expense')", today)
         self.assertIn("user.display_name", today)
         self.assertNotIn("tasks-full", today)
+        offline_sync = (root / "static" / "offline-tasks.js").read_text(encoding="utf-8")
+        self.assertIn("node.hidden = true", offline_sync)
+        self.assertIn("/синхронизирова/i", offline_sync)
         self.assertIn("grid-template-columns:repeat(2,minmax(0,1fr))", today)
         self.assertIn("today-status-fold", today)
         self.assertIn('<details class="today-fold" open>', today)
@@ -3543,7 +3546,7 @@ class UnifiedSectionInterfaceTests(unittest.TestCase):
                 self.assertIn(f'id="fc-section-title-{section}"', template)
                 self.assertIn("fc-section-heading", template)
         self.assertIn(".section > .fc-section-heading", styles)
-        self.assertIn("family-center-ui.css?v=28", index)
+        self.assertIn("family-center-ui.css?v=29", index)
         self.assertIn("family-center-ui.js?v=12", index)
 
     def test_existing_today_and_english_headers_are_not_replaced(self):
