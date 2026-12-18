@@ -2303,7 +2303,7 @@ async def update_profile(
 ):
     user = get_current_user(request, db)
     if user:
-        allowed_themes = {"light", "tg_dark", "emerald", "royal", "sand", "lavender", "graphite", "peach"}
+        allowed_themes = {"light", "tg_dark", "emerald", "royal", "sand", "lavender", "graphite", "peach", "light-air", "warm-sand", "soft-lavender", "nordic-sage", "oled-dark", "midnight-ocean"}
         if len(display_name.strip()) > 60:
             return RedirectResponse(url="/?tab=profile&err=Имя%20не%20должно%20превышать%2060%20символов", status_code=303)
         if weather_city is not None and len(weather_city.strip()) > 100:
