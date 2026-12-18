@@ -20,12 +20,18 @@
                 <div>
                     <div style="font-weight: 800; font-size: 15px;">{{ tr.patient_name }} — {{ tr.medicine_name }}</div>
                     <div style="font-size: 12px;">Доза: <b>{{ tr.dosage }}</b> • {% if tr.duration_days and tr.duration_days > 1 %}Курс {{ tr.duration_days }} дн. · {% endif %}{{ tr.doses_per_day or 1 }} приём(а) в сутки</div>
+                    {% if tr.planned_dose_count %}<div style="font-size:11px;margin-top:3px;">Подтверждено: <b>{{ tr.confirmed_dose_count }} из {{ tr.planned_dose_count }}</b></div>{% endif %}
                     <div style="font-size: 13px; margin-top: 4px; color: #b91c1c;">
                         ⏰ {% if tr.pending_dose_at %}Ожидает подтверждения с {% else %}Следующий приём: {% endif %}<b>{{ (tr.pending_dose_at or tr.next_dose_at).strftime('%d.%m в %H:%M') if (tr.pending_dose_at or tr.next_dose_at) else 'сейчас' }}</b>
                         {% if tr.last_temp %} • 🌡 {{ tr.last_temp }}°{% endif %}
                     </div>
                 </div>
             </div>
+            {% if tr.dose_history %}
+            <details style="margin-top:7px;font-size:11px;"><summary>История приёмов · {{ tr.dose_history | length }}</summary>
+                {% for dose in tr.dose_history %}<div style="padding:4px 0;border-top:1px solid rgba(127,29,29,.15);">{{ dose.confirmed_at }} · Подтверждено</div>{% endfor %}
+            </details>
+            {% endif %}
             {% if tr.created_by_user_id is none or tr.created_by_user_id == user.id %}
             <div class="row" style="margin-top: 8px; gap: 6px;">
                 <form action="/health/treatment/dose/{{ tr.id }}" method="post" class="row" style="margin: 0; flex: 1; gap: 4px;" onsubmit="if(!confirm(&quot;Подтвердить, что препарат действительно принят?&quot;)) return false; this.querySelector('[name=confirm_dose]').value='yes';">
