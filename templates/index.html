@@ -87,12 +87,24 @@ padding: 12px;
 ">
             ✔ {{ ok_msg }}
         </div>
-        {% endif %} {% include "tab_today.html" %} {% include "tab_shopping.html"
-        %} {% include "tab_budget.html" %} {% include "tab_tasks.html" %} {%
-        include "tab_chat.html" %} {% include "tab_auto.html" %} {% include
-        "tab_english.html" %} {% include "tab_health.html" %} {% include
-        "tab_storage.html" %} {% include "tab_family.html" %} {% include "tab_family_growth.html" %} {% include "tab_profile.html" %} {% include "tab_settings.html" %} {% include
-        "modals.html" %}
+        {% endif %} {% if active_tab in ['family', 'family_growth'] %}
+            {% if active_tab == 'family' %}{% include "tab_family.html" %}{% else %}{% include "tab_family_growth.html" %}{% endif %}
+        {% else %}
+            {% include "tab_today.html" %}
+            {% include "tab_shopping.html" %}
+            {% include "tab_budget.html" %}
+            {% include "tab_tasks.html" %}
+            {% include "tab_chat.html" %}
+            {% include "tab_auto.html" %}
+            {% include "tab_english.html" %}
+            {% include "tab_health.html" %}
+            {% include "tab_storage.html" %}
+            {% include "tab_family.html" %}
+            {% include "tab_family_growth.html" %}
+            {% include "tab_profile.html" %}
+            {% include "tab_settings.html" %}
+            {% include "modals.html" %}
+        {% endif %}
 
         <div id="sheet-more-menu" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-more-menu')">
             <div class="sheet">
@@ -160,8 +172,9 @@ padding: 12px;
 
     <script>
 {% include "partials/index_script_core.html" %}
-{% include "partials/index_script_english_health.html" %}
+{% if active_tab not in ['family', 'family_growth'] %}{% include "partials/index_script_english_health.html" %}{% endif %}
     </script>
+    {% if active_tab not in ['family', 'family_growth'] %}
     <script src="/static/english_sync.js?v=4" defer></script>
     <script src="/static/english_stats.js?v=3" defer></script>
     <script src="/static/english_vocabulary_registry.js?v=6" defer></script>
@@ -185,16 +198,17 @@ padding: 12px;
     <script src="/static/english_a2_pronunciation.js?v=1" defer></script>
     <script src="/static/english_a2_sound_discrimination.js?v=2" defer></script>
     <script src="/static/english_certificates.js?v=8" defer></script>
+    {% endif %}
     <script src="/static/english_listening.js?v=13" defer></script>
     <script src="/static/english_path.js?v=16" defer></script>
     <script src="/static/english_daily.js?v=29" defer></script>
-    <script src="/static/family-center-ui.js?v=13" defer></script>
-    <script src="/static/car-calculators.js?v=2" defer></script>
+    <script src="/static/family-center-ui.js?v=14" defer></script>
+    {% if active_tab not in ['family', 'family_growth'] %}<script src="/static/car-calculators.js?v=2" defer></script>{% endif %}
     <script src="/static/local-security.js?v=2" defer></script>
     <script src="/static/secure-offline-store.js?v=8" defer></script>
     <script src="/static/secure-offline-session.js?v=13" defer></script>
     <script src="/static/secure-offline-bridge.js?v=2" defer></script>
-    <script src="/static/offline-tasks.js?v=50" defer></script>
+    {% if active_tab not in ['family', 'family_growth'] %}<script src="/static/offline-tasks.js?v=50" defer></script>{% endif %}
 </body>
 
 </html>
