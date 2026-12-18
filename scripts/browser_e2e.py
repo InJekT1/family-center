@@ -762,16 +762,38 @@ def run_mobile(browser, base_url: str) -> None:
     try:
         parallel_offline_page.get_by_text("E2E offline task", exact=True).wait_for(state="visible", timeout=5000)
     except Exception as error:
-        diagnostics = parallel_offline_page.evaluate("""() => ({
-            status: document.querySelector('#offline-sync-status')?.textContent || '',
-            taskList: document.querySelector('#offline-task-list')?.innerText || '',
-            taskListHidden: document.querySelector('#offline-task-list')?.hidden,
-            accessGateHidden: document.querySelector('#offline-access-gate')?.hidden,
-            identity: localStorage.getItem('fc_offline_identity'),
-            sessionIdentity: window.FamilyCenterSecureSession?.getIdentity() || null,
-            unlocked: window.FamilyCenterSecureSession?.isUnlocked() || false,
-            pageErrors: window.__browserWindowErrors || []
-        })""")
+        diagnostics = parallel_offline_page.evaluate("""async () => {
+            let storedSnapshot = null;
+            let storedQueue = null;
+            try {
+                const store = await window.FamilyCenterSecureSession?.getStore();
+                if (store) {
+                    storedSnapshot = await store.get('snapshots', '1:1');
+                    storedQueue = await store.list('queue');
+                }
+            } catch (error) {
+                storedSnapshot = { readError: error?.message || String(error) };
+            }
+            return {
+                status: document.querySelector('#offline-sync-status')?.textContent || '',
+                taskList: document.querySelector('#offline-task-list')?.innerText || '',
+                taskListHidden: document.querySelector('#offline-task-list')?.hidden,
+                accessGateHidden: document.querySelector('#offline-access-gate')?.hidden,
+                identity: localStorage.getItem('fc_offline_identity'),
+                sessionIdentity: window.FamilyCenterSecureSession?.getIdentity() || null,
+                unlocked: window.FamilyCenterSecureSession?.isUnlocked() || false,
+                storedSnapshot: storedSnapshot ? {
+                    key: storedSnapshot.key,
+                    user_id: storedSnapshot.user_id,
+                    family_id: storedSnapshot.family_id,
+                    taskTitles: Array.isArray(storedSnapshot.tasks) ? storedSnapshot.tasks.map(task => task.title) : null,
+                    taskCount: Array.isArray(storedSnapshot.tasks) ? storedSnapshot.tasks.length : null
+                } : null,
+                storedQueueCount: Array.isArray(storedQueue) ? storedQueue.length : null,
+                secureStoreDebug: window.__fcOfflineStoreDebug || [],
+                pageErrors: window.__browserWindowErrors || []
+            };
+        }""")
         raise AssertionError(f"Parallel offline snapshot did not render: {diagnostics}") from error
     offline_page.get_by_text("E2E offline task", exact=True).wait_for(state="visible", timeout=5000)
     assert offline_page.get_by_text("E2E foreign account task", exact=True).count() == 0, "Offline page leaked another account snapshot"
