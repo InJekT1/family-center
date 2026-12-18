@@ -1,4 +1,12 @@
-<div id="shopping" class="section {% if active_tab == 'shopping' %}active{% endif %}">
+<div id="shopping" class="section {% if active_tab == 'shopping' %}active{% endif %}" aria-labelledby="fc-section-title-shopping">
+    <header class="fc-section-heading">
+        <span class="fc-section-icon" aria-hidden="true">🛒</span>
+        <div class="fc-section-heading-copy">
+            <div class="fc-section-eyebrow">FAMILY CENTER</div>
+            <h1 class="fc-section-title" id="fc-section-title-shopping">Покупки</h1>
+            <p class="fc-section-description">Список покупок, меню и рецепты семьи</p>
+        </div>
+    </header>
     {% if fund_error == 'insufficient_receipt_fund' %}
     <div class="card" role="alert" style="border: 1px solid var(--danger); color: var(--danger);">
         Недостаточно средств в выбранном фонде. Чек не закрыт, покупки и остаток не изменены.
