@@ -3826,6 +3826,17 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(course.next_dose_index, 0)
             self.assertEqual(json.loads(course.logs_json or "[]"), [])
 
+        early_confirmation = self.client.post(
+            f"/health/treatment/dose/{course_id}",
+            data={"confirm_dose": "yes"}, follow_redirects=False,
+        )
+        self.assertIn("dose_not_due", early_confirmation.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            course = db.query(models.ActiveTreatmentCourse).filter_by(id=course_id).one()
+            self.assertEqual(course.next_dose_index, 0)
+            course.next_dose_at = main_module.realtime.now_msk() - timedelta(minutes=1)
+            db.commit()
+
         confirmed = self.client.post(
             f"/health/treatment/dose/{course_id}",
             data={"confirm_dose": "yes"}, follow_redirects=False,
@@ -3836,6 +3847,16 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertEqual(course.next_dose_index, 1)
             self.assertIsNone(course.pending_dose_at)
             self.assertEqual(json.loads(course.logs_json)[0]["status"], "confirmed")
+
+        duplicate = self.client.post(
+            f"/health/treatment/dose/{course_id}",
+            data={"confirm_dose": "yes"}, follow_redirects=False,
+        )
+        self.assertIn("dose_not_due", duplicate.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            course = db.query(models.ActiveTreatmentCourse).filter_by(id=course_id).one()
+            self.assertEqual(course.next_dose_index, 1)
+            self.assertEqual(len(json.loads(course.logs_json)), 1)
 
     def test_medication_reminders_repeat_until_dose_is_confirmed(self):
         import json
