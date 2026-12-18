@@ -167,6 +167,30 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn('/static/family-center-ui.css?v=34', response.text)
         self.assertIn('/static/family-center-ui.js?v=13', response.text)
 
+    def test_family_hub_skips_unrelated_module_queries(self):
+        from sqlalchemy import event
+
+        statements = []
+        def capture_sql(conn, cursor, statement, parameters, context, executemany):
+            statements.append(statement.lower())
+
+        event.listen(self.engine, "before_cursor_execute", capture_sql)
+        try:
+            response = self.client.get("/?tab=family")
+        finally:
+            event.remove(self.engine, "before_cursor_execute", capture_sql)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('id="family" class="section active"', response.text)
+        self.assertNotIn('id="today"', response.text)
+        sql = "\\n".join(statements)
+        for unrelated_table in (
+            "transactions", "chat_messages", "english_words",
+            "shopping_items", "medicine_cabinet_items", "car_logs",
+            "storage_items", "child_growth_records",
+        ):
+            self.assertNotIn("from " + unrelated_table, sql)
+
     def test_family_hub_and_child_growth_records_are_family_scoped(self):
         hub = self.client.get("/?tab=family")
         self.assertEqual(hub.status_code, 200)
