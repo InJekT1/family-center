@@ -340,18 +340,26 @@ def run_no_javascript_navigation(browser, base_url: str) -> None:
 
 def assert_compact_section_headers(page) -> None:
     section_ids = ["today", "shopping", "budget", "tasks", "chat", "auto", "english", "health", "storage", "profile", "settings"]
+    sections_with_shared_heading = {"shopping", "budget", "tasks", "chat", "auto", "health", "storage", "profile", "settings"}
     for section_id in section_ids:
         state = page.evaluate("""sectionId => {
             window.showTab(sectionId, null, false);
             const section = document.getElementById(sectionId);
+            const heading = section?.querySelector(':scope > .fc-section-heading');
+            const title = heading?.querySelector('.fc-section-title');
+            const labelledBy = section?.getAttribute('aria-labelledby');
             return {
                 exists: !!section,
                 headingCount: section?.querySelectorAll(':scope > .fc-section-heading').length ?? -1,
+                hasNamedHeading: !!title && !!title.id && labelledBy === title.id,
                 top: section?.getBoundingClientRect().top ?? Infinity
             };
         }""", section_id)
         assert state["exists"], f"Expected section {section_id!r} to exist"
-        assert state["headingCount"] == 0, f"Redundant title banner remained in {section_id}: {state!r}"
+        expected_count = 1 if section_id in sections_with_shared_heading else 0
+        assert state["headingCount"] == expected_count, f"Unexpected shared heading count in {section_id}: {state!r}"
+        if expected_count:
+            assert state["hasNamedHeading"], f"Section {section_id!r} must reference its visible heading: {state!r}"
         assert state["top"] <= 12, f"Section {section_id!r} does not start near the top: {state!r}"
     page.evaluate("window.showTab('today', null, false)")
 
