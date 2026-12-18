@@ -5,7 +5,7 @@ set -eu
 # Repair the runtime environment before starting the ASGI server.
 if ! python -c "import fastapi, uvicorn" >/dev/null 2>&1; then
   echo "Runtime dependencies are missing; installing requirements.txt"
-  python -m pip install --no-cache-dir -r requirements.txt
+  PIP_DISABLE_PIP_VERSION_CHECK=1 python -m pip install --no-cache-dir --no-compile -r requirements.txt
 fi
 
 # Fail fast with a clear diagnostic instead of a generic module-not-found loop.
