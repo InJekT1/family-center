@@ -212,7 +212,7 @@
             state.node.className=state.className;
             if(state.style===null)state.node.removeAttribute('style');else state.node.setAttribute('style',state.style);
             body.innerHTML='';panel.hidden=true;panel.setAttribute('aria-hidden','true');document.body.style.overflow='';
-            window.__todayQuickPanelState=null;window.scrollTo({top:state.scrollY,behavior:'instant'});
+            window.__todayQuickPanelState=null;window.scrollTo(0,state.scrollY);
         };
         document.getElementById('today-quick-panel-body')?.addEventListener('submit',async event=>{
             if(event.defaultPrevented)return;
