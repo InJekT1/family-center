@@ -6843,6 +6843,9 @@ def stop_treatment_course(tr_id: int, request: Request, db: Session = Depends(da
     tr = db.query(models.ActiveTreatmentCourse).filter(models.ActiveTreatmentCourse.id == tr_id, models.ActiveTreatmentCourse.family_id == user.family_id).first()
     if tr and can_manage_health_record(tr, user):
         tr.is_active = False
+        # A stopped course must not leave a due time or a pending repeat reminder behind.
+        tr.next_dose_at = None
+        tr.pending_dose_at = None
         db.commit()
     return RedirectResponse(url="/?tab=health", status_code=303)
 
