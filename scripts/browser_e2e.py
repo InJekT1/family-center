@@ -2035,7 +2035,7 @@ def run_online_shopping_receipt_e2e(browser, base_url: str) -> None:
     unlock_local_vault(page)
     page.locator("#nav-shopping").click()
     assert_active_section(page, "shopping")
-    row = page.locator(".shop-check-row").filter(has_text=item_name)
+    row = page.locator("#shopping .shop-check-row").filter(has_text=item_name)
     row.wait_for(state="attached", timeout=5000)
     store_group = row.locator("xpath=ancestor::details[1]")
     if not store_group.evaluate("(element) => element.open"):
@@ -2052,7 +2052,7 @@ def run_online_shopping_receipt_e2e(browser, base_url: str) -> None:
     page.reload(wait_until="load")
     unlock_local_vault(page)
     page.locator("#nav-shopping").click()
-    row = page.locator(".shop-check-row").filter(has_text=item_name)
+    row = page.locator("#shopping .shop-check-row").filter(has_text=item_name)
     assert row.locator(".fc-shopping-bought-label").count() == 1, (
         "Purchased item status must survive a full page reload"
     )
@@ -2082,7 +2082,7 @@ def run_online_shopping_receipt_e2e(browser, base_url: str) -> None:
     if not receipt_entry.evaluate("(element) => element.open"):
         receipt_entry.locator("summary").click()
     assert item_name in history.inner_text(), "Closed receipt must appear in purchase history"
-    assert page.locator(".shop-check-row").filter(has_text=item_name).count() == 0, (
+    assert page.locator("#shopping .shop-check-row").filter(has_text=item_name).count() == 0, (
         "Items included in a closed receipt must leave the active shopping list"
     )
     context.close()
