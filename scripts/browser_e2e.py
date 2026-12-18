@@ -361,6 +361,18 @@ def assert_compact_section_headers(page) -> None:
         if expected_count:
             assert state["hasNamedHeading"], f"Section {section_id!r} must reference its visible heading: {state!r}"
         assert state["top"] <= 12, f"Section {section_id!r} does not start near the top: {state!r}"
+    page.evaluate("window.showTab('shopping', null, false)")
+    shopping_tabs = page.locator('#shopping [role="tab"][data-shopping-tab]')
+    if shopping_tabs.count() > 1:
+        first_tab = shopping_tabs.nth(0)
+        second_tab = shopping_tabs.nth(1)
+        first_tab.focus()
+        first_tab.press("ArrowRight")
+        assert second_tab.get_attribute("aria-selected") == "true", "ArrowRight did not activate the next shopping tab"
+        assert second_tab.evaluate("element => document.activeElement === element"), "ArrowRight did not move focus to the next shopping tab"
+        second_tab.press("Home")
+        assert first_tab.get_attribute("aria-selected") == "true", "Home did not activate the first shopping tab"
+    page.evaluate("window.switchShoppingView('list')")
     page.evaluate("window.showTab('budget', null, false)")
     income_status = page.locator("#budget .fc-budget-income-status")
     if income_status.count():
