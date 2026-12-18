@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'family-center-shell-v94';
+const CACHE_VERSION = 'family-center-shell-v95';
 const REQUIRED_OFFLINE_ASSETS = [
     '/static/family-center-inline.css?v=5',
     '/static/family-center-ui.css?v=25',
@@ -12,7 +12,7 @@ const REQUIRED_OFFLINE_ASSETS = [
 const SHELL_ASSETS = [
     '/static/family-center-inline.css?v=5',
     '/static/family-center-ui.css?v=25',
-    '/static/family-center-ui.js?v=11',
+    '/static/family-center-ui.js?v=12',
     '/static/car-calculators.js?v=2',
     '/static/manifest.json',
     '/static/icon-192.png',
