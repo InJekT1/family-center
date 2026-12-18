@@ -289,7 +289,7 @@
                 const body=document.getElementById('today-quick-panel-body');
                 if(body)body.scrollTop=0;
             }catch(error){
-                window.location.assign(url);
+                if(method==='GET')window.location.assign(url);else form.submit();
             }finally{
                 buttons.forEach(button=>button.disabled=false);
             }
