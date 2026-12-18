@@ -1307,7 +1307,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('name="invite_code"', index)
         self.assertIn('autocorrect="off" spellcheck="false"', index)
         self.assertIn('id="base-prod-input"', modals)
-        self.assertIn('id="prod-search-input"', shopping)
+        self.assertIn('id="today-quick-shopping-name"', shopping)
         self.assertIn('autocorrect="off" spellcheck="false"', modals)
         self.assertIn('autocorrect="off" spellcheck="false"', shopping)
         self.assertIn("#budget .transaction-edit-form", mobile_css)
@@ -3529,7 +3529,7 @@ class TodayDashboardCompactTilesTests(unittest.TestCase):
         for action in ("expense", "income", "shopping", "task", "reminder", "visit", "birthday"):
             self.assertIn("openTodayQuickAction('" + action + "')", today)
         self.assertIn("window.openTodayQuickAction=function(action)", today)
-        self.assertIn("prod-search-input", today)
+        self.assertIn("today-quick-shopping-name", today)
         self.assertNotIn("Открыть все дела →", today)
         self.assertNotIn('aria-label="Краткая информация"', today)
 
