@@ -1580,7 +1580,7 @@ class InterfaceAssetTests(unittest.TestCase):
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
         self.assertNotIn("Добро пожаловать в семейный помощник", home)
-        self.assertIn('class="today-attribution"', home)
+        self.assertNotIn('class="today-attribution"', home)
         self.assertIn("fc-more-group-label", index)
         self.assertIn("Аккаунт и приложение", index)
         self.assertIn('showTab(\'profile\', null)', index)
