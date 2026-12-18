@@ -196,7 +196,14 @@ def run_auto_migrations(target_engine=engine, create_backup=True):
         "ALTER TABLE calendar_reminders ADD COLUMN repeat_anchor_day INTEGER",
         "ALTER TABLE active_treatments ADD COLUMN created_by_user_id INTEGER",
         "ALTER TABLE doctor_appointments ADD COLUMN created_by_user_id INTEGER",
-        "ALTER TABLE active_treatments ADD COLUMN patient_user_id INTEGER",
+        "ALTER TABLE active_treatments ADD COLUMN patient_user_id INTEGER",\n        "ALTER TABLE active_treatments ADD COLUMN course_start_at DATETIME",
+        "ALTER TABLE active_treatments ADD COLUMN duration_days INTEGER DEFAULT 1",
+        "ALTER TABLE active_treatments ADD COLUMN doses_per_day INTEGER DEFAULT 1",
+        "ALTER TABLE active_treatments ADD COLUMN meal_relation VARCHAR DEFAULT 'with'",
+        "ALTER TABLE active_treatments ADD COLUMN schedule_json VARCHAR DEFAULT '[]'",
+        "ALTER TABLE active_treatments ADD COLUMN next_dose_index INTEGER DEFAULT 0",
+        "ALTER TABLE active_treatments ADD COLUMN reminder_interval_minutes INTEGER DEFAULT 30",
+        "ALTER TABLE active_treatments ADD COLUMN pending_dose_at DATETIME",
         "ALTER TABLE doctor_appointments ADD COLUMN patient_user_id INTEGER",
 
     ]
