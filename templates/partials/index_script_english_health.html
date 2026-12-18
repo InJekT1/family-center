@@ -226,6 +226,29 @@
             document.getElementById('ft-title').innerText = type === 'food' ? '🍏 Фонд «Продукты»' : '🧸 Фонд «Быт / Дети»';
             openSheet('sheet-fund-topup');
         }
+
+        function openCreateShoppingFund() {
+            const form = document.querySelector('#sheet-create-shopping-fund form');
+            if (form) form.reset();
+            openSheet('sheet-create-shopping-fund');
+        }
+        function openEditShoppingFund(id, name, budget) {
+            const form = document.getElementById('sef-form');
+            if (!form) return;
+            form.action = '/shopping/fund/edit/' + id;
+            document.getElementById('sef-name').value = name || '';
+            document.getElementById('sef-budget').value = Number(budget || 0);
+            openSheet('sheet-edit-shopping-fund');
+        }
+        function openCustomFundTopup(id, name) {
+            const form = document.getElementById('stcf-form');
+            if (!form) return;
+            form.action = '/shopping/fund/topup-custom/' + id;
+            document.getElementById('stcf-title').textContent = 'Пополнить: ' + (name || 'фонд');
+            const key = document.getElementById('stcf-operation-key');
+            if (key) key.value = key.value.split('-custom-fund-topup')[0] + '-custom-' + id + '-' + Date.now();
+            openSheet('sheet-topup-custom-fund');
+        }
         function openEditMandatory(id, title, amount) {
             document.getElementById('emp-form').action = '/mandatory/edit/' + id;
             document.getElementById('emp-title').value = title || '';
