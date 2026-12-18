@@ -17,14 +17,14 @@
     </div>
     {% endif %}
     <div class="fc-shopping-tabs" role="tablist" aria-label="Разделы покупок">
-        <button type="button" class="fc-shopping-tab active" role="tab" aria-selected="true" aria-controls="shopping-view-list" data-shopping-tab="list" onclick="switchShoppingView('list')">🛒 Список</button>
+        <button type="button" class="fc-shopping-tab active" role="tab" aria-selected="true" aria-controls="shopping-view-list" id="shopping-tab-list" data-shopping-tab="list" onclick="switchShoppingView('list')">🛒 Список</button>
         {% if user.show_recipes %}
-        <button type="button" class="fc-shopping-tab" role="tab" aria-selected="false" aria-controls="shopping-view-mealplan" data-shopping-tab="mealplan" onclick="switchShoppingView('mealplan')">🗓 Меню</button>
-        <button type="button" class="fc-shopping-tab" role="tab" aria-selected="false" aria-controls="shopping-view-recipes" data-shopping-tab="recipes" onclick="switchShoppingView('recipes')">🍳 Рецепты</button>
+        <button type="button" class="fc-shopping-tab" role="tab" aria-selected="false" aria-controls="shopping-view-mealplan" id="shopping-tab-mealplan" data-shopping-tab="mealplan" onclick="switchShoppingView('mealplan')">🗓 Меню</button>
+        <button type="button" class="fc-shopping-tab" role="tab" aria-selected="false" aria-controls="shopping-view-recipes" id="shopping-tab-recipes" data-shopping-tab="recipes" onclick="switchShoppingView('recipes')">🍳 Рецепты</button>
         {% endif %}
-        <button type="button" class="fc-shopping-tab" role="tab" aria-selected="false" aria-controls="shopping-view-history" data-shopping-tab="history" onclick="switchShoppingView('history')">🧾 История</button>
+        <button type="button" class="fc-shopping-tab" role="tab" aria-selected="false" aria-controls="shopping-view-history" id="shopping-tab-history" data-shopping-tab="history" onclick="switchShoppingView('history')">🧾 История</button>
     </div>
-    <div id="shopping-view-list" class="fc-shopping-view active" data-shopping-view="list">
+    <div id="shopping-view-list" role="tabpanel" aria-labelledby="shopping-tab-list" tabindex="0" class="fc-shopping-view active" data-shopping-view="list">
     <!-- Бюджет покупок скрыт в компактном раскрывающемся блоке -->
     <details class="fc-shopping-funds"><summary><span>💳 Лимиты и фонды</span><span class="fc-shopping-muted">Показать остатки</span></summary>
     <div class="grid-2" style="margin-bottom: 12px;">
@@ -127,7 +127,7 @@
     </div>
     </section>
     </div>
-    <div id="shopping-view-history" class="fc-shopping-view" data-shopping-view="history">
+    <div id="shopping-view-history" role="tabpanel" aria-labelledby="shopping-tab-history" tabindex="0" class="fc-shopping-view" data-shopping-view="history">
     <!-- Иерархия истории покупок: День -> Магазин -> Товары с ценами -->
     <div class="card">
         <details>
@@ -166,7 +166,7 @@
     </div>
     <!-- КНИГА РЕЦЕПТОВ И ПЛАНИРОВЩИК «МЕНЮ НА НЕДЕЛЮ» -->
     {% if user.show_recipes %}
-    <div id="shopping-view-recipes" class="fc-shopping-view" data-shopping-view="recipes">
+    <div id="shopping-view-recipes" role="tabpanel" aria-labelledby="shopping-tab-recipes" tabindex="0" class="fc-shopping-view" data-shopping-view="recipes">
     <div class="card">
         <div class="row fc-shopping-panel-heading"><div><h2>Рецепты</h2><p>{{ recipes_by_cat.values() | map('length') | sum }} рецептов · поиск по названию и ингредиентам</p></div><button type="button" class="small" onclick="openSheet('sheet-recipe')">+ Добавить</button></div>
 
@@ -208,7 +208,7 @@
 
         </div>
     </div>
-    <div id="shopping-view-mealplan" class="fc-shopping-view" data-shopping-view="mealplan">
+    <div id="shopping-view-mealplan" role="tabpanel" aria-labelledby="shopping-tab-mealplan" tabindex="0" class="fc-shopping-view" data-shopping-view="mealplan">
     <div class="card">
         <div class="fc-shopping-panel-heading"><div><h2>Меню на неделю</h2><p>Планирование блюд и список ингредиентов</p></div><button type="button" class="small" onclick="openDatedMealModal()">+ Запланировать</button></div>
         <!-- Подвкладка 2: Меню на неделю (Пн-Вс) + Автосбор корзины -->
