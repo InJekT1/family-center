@@ -6052,14 +6052,24 @@ def delete_shopping_fund(
     user = get_current_user(request, db)
     if not user or not user.show_shopping:
         return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
+    _lock_family_budget(db, user.family_id)
     fund = db.query(models.ShoppingFund).filter(
         models.ShoppingFund.id == fund_id,
         models.ShoppingFund.family_id == user.family_id,
         models.ShoppingFund.is_active == True,
     ).first()
+    family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
     if fund:
-        # Keep archived receipt references intact; deleting a fund only hides it from new spending.
+        remaining = max(float(fund.budget or 0) - float(fund.spent or 0), 0.0)
         fund.is_active = False
+        if remaining > 0.005:
+            db.add(models.Transaction(
+                family_id=user.family_id, user_id=user.id, author_name=user.display_name,
+                type="income", category=f"Возврат из фонда · {fund.name}",
+                comment=f"Возврат остатка удалённого фонда: {fund.name}", amount=remaining,
+                period_label=(family.current_period if family else "") or get_current_period_label(),
+                created_at=realtime.now_msk(),
+            ))
         db.commit()
     return RedirectResponse(url="/?tab=shopping", status_code=303)
 
