@@ -352,56 +352,86 @@
                 setTimeout(() => btn.classList.remove('is-busy'), 2000);
             }}, true);
 
-        let vdRec = null, vdStream = null, vdAudioCtx = null, vdRaf = null, vdTarget = '', vdText = '';
-        async function startVoiceDictation(target) {
+        let vdRec = null, vdText = '', vdTarget = '', vdFinalizing = false;
+        function startVoiceDictation(target) {
             const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-            if (!SpeechRec) { alert('Голосовой ввод не поддерживается в этом браузере.'); return; }
+            if (!SpeechRec) {
+                alert('Голосовой ввод недоступен в этом браузере. Попробуйте Safari или обновите iOS.');
+                return;
+            }
+            if (vdRec) { try { vdRec.abort(); } catch (e) {} }
             vdTarget = target;
             vdText = '';
-            document.getElementById('vd-preview').innerText = 'Говорите — текст появится здесь...';
+            vdFinalizing = false;
+            const preview = document.getElementById('vd-preview');
+            const title = document.getElementById('vd-title');
+            const bar = document.getElementById('vd-vu-bar');
+            if (preview) preview.textContent = 'Подключаю микрофон…';
+            if (title) title.textContent = '🎤 Подготовка голосового ввода';
+            if (bar) bar.style.width = '0%';
             openSheet('sheet-voice-dictate');
-            try {
-                vdStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                vdAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
-                const src = vdAudioCtx.createMediaStreamSource(vdStream);
-                const analyser = vdAudioCtx.createAnalyser();
-                analyser.fftSize = 256;
-                src.connect(analyser);
-                const arr = new Uint8Array(analyser.frequencyBinCount);
-                const tick = () => {
-                    analyser.getByteFrequencyData(arr);
-                    const avg = arr.reduce((a, b) => a + b, 0) / arr.length;
-                    document.getElementById('vd-vu-bar').style.width = Math.min(100, Math.max(4, Math.round(avg * 1.9))) + '%';
-                    vdRaf = requestAnimationFrame(tick);
-                };
-                tick();
-            } catch (err) { }
             vdRec = new SpeechRec();
             vdRec.lang = 'ru-RU';
             vdRec.continuous = true;
             vdRec.interimResults = true;
-            vdRec.onresult = (e) => {
-                let full = '';
-                for (let i = 0; i < e.results.length; i++) full += e.results[i][0].transcript + ' ';
-                vdText = full.trim();
-                document.getElementById('vd-preview').innerText = vdText || 'Слушаю...';
+            vdRec.onstart = () => {
+                if (preview) preview.textContent = 'Говорите — распознанный текст появится здесь.';
+                if (title) title.textContent = '🎤 Идёт распознавание речи';
             };
-            vdRec.start();
+            vdRec.onresult = (event) => {
+                let finalText = '', interimText = '';
+                for (let i = 0; i < event.results.length; i++) {
+                    const part = event.results[i][0].transcript.trim();
+                    if (event.results[i].isFinal) finalText += part + ', ';
+                    else interimText += part + ' ';
+                }
+                vdText = (finalText + interimText).trim().replace(/[, ]+$/, '');
+                if (preview) preview.textContent = vdText || 'Слушаю…';
+                if (bar) bar.style.width = vdText ? '65%' : '8%';
+            };
+            vdRec.onerror = (event) => {
+                const messages = {
+                    'not-allowed': 'Нет доступа к микрофону. Разрешите его для сайта в настройках Safari.',
+                    'service-not-allowed': 'Распознавание речи запрещено настройками браузера.',
+                    'no-speech': 'Речь не обнаружена. Попробуйте говорить сразу после начала записи.',
+                    'audio-capture': 'Не удалось подключить микрофон.',
+                    'network': 'Сервис распознавания речи недоступен. Проверьте подключение к интернету.'
+                };
+                if (preview) preview.textContent = messages[event.error] || ('Ошибка распознавания: ' + event.error);
+                if (title) title.textContent = '⚠️ Не удалось распознать речь';
+            };
+            vdRec.onend = () => {
+                if (title && !vdFinalizing) title.textContent = vdText ? 'Голос распознан' : '🎤 Запись завершена';
+                if (preview && !vdText && !vdFinalizing) preview.textContent = 'Текст не распознан. Нажмите микрофон и попробуйте ещё раз.';
+            };
+            try { vdRec.start(); }
+            catch (error) {
+                if (preview) preview.textContent = 'Не удалось запустить микрофон. Закройте окно и попробуйте ещё раз.';
+                if (title) title.textContent = '⚠️ Ошибка запуска';
+            }
         }
         function stopVoiceModal(applyText) {
-            if (vdRaf) cancelAnimationFrame(vdRaf);
-            if (vdRec) { try { vdRec.stop(); } catch (e) { } vdRec = null; }
-            if (vdStream) { vdStream.getTracks().forEach(t => t.stop()); vdStream = null; }
-            if (vdAudioCtx) { try { vdAudioCtx.close(); } catch (e) { } vdAudioCtx = null; }
+            vdFinalizing = true;
+            const recognition = vdRec;
+            vdRec = null;
+            if (recognition) { try { recognition.stop(); } catch (e) {} }
             closeSheet('sheet-voice-dictate');
-            if (applyText && vdText) {
-                const items = vdText.split(/,|\s+и\s+/i).map(s => s.trim()).filter(Boolean);
+            const text = (vdText || '').trim();
+            if (applyText && text) {
                 if (vdTarget === 'shopping') {
-                    document.getElementById('prod-search-input').value = items.join(', ');
+                    const input = document.getElementById('today-quick-shopping-name') || document.getElementById('prod-search-input');
+                    if (input) {
+                        input.value = [input.value.trim(), text].filter(Boolean).join(', ');
+                        input.dispatchEvent(new Event('input', { bubbles: true }));
+                        input.focus();
+                    }
                 } else if (vdTarget === 'tasks') {
                     openSmartTaskModal();
-                    document.getElementById('task-main-title').value = items.join(', ');
-                }}
+                    const taskInput = document.getElementById('task-main-title');
+                    if (taskInput) taskInput.value = [taskInput.value.trim(), text].filter(Boolean).join(', ');
+                }
+            }
+            vdText = '';
         }
 
         function searchMedicinesLive(q) {
