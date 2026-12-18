@@ -1149,6 +1149,29 @@
 
 
 
+async function sendPushTest() {
+            const status = document.getElementById('push-test-status');
+            const button = document.getElementById('push-test-button');
+            if (button) button.disabled = true;
+            if (status) status.textContent = 'Отправляем тестовое уведомление…';
+            try {
+                const response = await fetch('/api/push/test', {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: { 'Accept': 'application/json' }
+                });
+                const result = await response.json();
+                if (!response.ok || result.status !== 'ok') {
+                    throw new Error(result.message || 'Не удалось отправить тестовое уведомление.');
+                }
+                if (status) status.textContent = 'Отправлено. Заблокируйте телефон и проверьте экран блокировки.';
+            } catch (error) {
+                if (status) status.textContent = error.message || 'Ошибка отправки тестового уведомления.';
+            } finally {
+                if (button) button.disabled = false;
+            }
+        }
+
+
 /* Compact storage catalogue filters: search and category work together. */
 function filterStorageItems() {
     const query = (document.getElementById('storage-search')?.value || '').trim().toLocaleLowerCase('ru');
