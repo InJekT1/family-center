@@ -11315,6 +11315,7 @@ class FrontendContractTests(unittest.TestCase):
             r"\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>",
             index_html,
         ))
+        declared.update(re.findall(r"window\\.([A-Za-z_$][\\w$]*)\\s*=\\s*function\\s*\\(", index_html))
         ignored = {
             "if", "return", "confirm", "alert", "preventDefault", "stopPropagation",
             "closest", "querySelector", "getElementById", "setTimeout", "clearTimeout",
