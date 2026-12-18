@@ -163,47 +163,4 @@
   });
   document.addEventListener('DOMContentLoaded', setupAccessibleModals);
 
-  // Give every major section the same compact, task-first heading language as Today.
-  // Today and English already have dedicated editorial headers, so leave those intact.
-  const sectionHeaders = {
-    shopping: ['🛒', 'Покупки', 'Список покупок, меню и рецепты семьи'],
-    budget: ['💰', 'Семейный бюджет', 'Доходы, расходы и накопления в одном месте'],
-    tasks: ['✓', 'Дела семьи', 'Общие задачи, личные дела и напоминания'],
-    chat: ['💬', 'Семейный чат', 'Сообщения и договорённости семьи'],
-    auto: ['🚗', 'Автомобиль', 'Расходы, пробег и обслуживание'],
-    health: ['♡', 'Здоровье семьи', 'Лекарства, назначения и важные записи'],
-    storage: ['📦', 'Хранение вещей', 'Быстро находите вещи и места хранения'],
-    profile: ['👤', 'Профиль', 'Личная информация и данные участника семьи'],
-    settings: ['⚙️', 'Настройки', 'Внешний вид, доступ и работа приложения']
-  };
-  function addSectionHeadings() {
-    Object.entries(sectionHeaders).forEach(([id, meta]) => {
-      const section = document.getElementById(id);
-      if (!section || section.querySelector(':scope > .fc-section-heading')) return;
-      const heading = document.createElement('header');
-      heading.className = 'fc-section-heading fc-section-heading--generated';
-      const icon = document.createElement('span');
-      icon.className = 'fc-section-icon';
-      icon.setAttribute('aria-hidden', 'true');
-      icon.textContent = meta[0];
-      const copy = document.createElement('div');
-      copy.className = 'fc-section-heading-copy';
-      const eyebrow = document.createElement('div');
-      eyebrow.className = 'fc-section-eyebrow';
-      eyebrow.textContent = 'FAMILY CENTER';
-      const title = document.createElement('h1');
-      title.className = 'fc-section-title';
-      title.id = 'fc-section-title-' + id;
-      title.textContent = meta[1];
-      const description = document.createElement('p');
-      description.className = 'fc-section-description';
-      description.textContent = meta[2];
-      copy.append(eyebrow, title, description);
-      heading.append(icon, copy);
-      section.insertBefore(heading, section.firstChild);
-      section.setAttribute('aria-labelledby', title.id);
-    });
-  }
-  addSectionHeadings();
-
 })();
