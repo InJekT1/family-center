@@ -1308,3 +1308,14 @@ body .bottom-nav .nav-item.active{background:var(--accent-soft)!important;color:
 #shopping .fc-shopping-tile small{font-size:10px;line-height:1.25;color:var(--muted)}
 #shopping .fc-shopping-tile-arrow{margin-left:auto;color:var(--muted);font-size:18px}
 @media(max-width:360px){#shopping .fc-shopping-fund-grid{gap:7px}#shopping .fc-shopping-fund-card{padding:9px}#shopping .fc-shopping-fund-balance{font-size:17px}#shopping .fc-shopping-tile{gap:7px;padding:9px;min-height:72px}#shopping .fc-shopping-tile-icon{width:35px;height:35px;flex-basis:35px}}
+
+
+/* Shared shopping-fund balance cards: identical in the shopping section and Home quick panel. */
+#today .today-shopping-fund-grid { margin:0 0 10px; gap:8px; }
+#today .today-shopping-fund-card { padding:9px; border-radius:14px; box-shadow:none; }
+#today .today-shopping-fund-card .fc-shopping-fund-topline strong { font-size:11px; }
+#today .today-shopping-fund-card .fc-shopping-fund-icon { width:27px; height:27px; flex-basis:27px; font-size:14px; }
+#today .today-shopping-fund-card .fc-shopping-fund-balance { margin-top:6px; font-size:17px; }
+#today .today-shopping-fund-card .fc-shopping-fund-caption { white-space:normal; line-height:1.3; min-height:25px; }
+#today .today-shopping-fund-card .progress-bg { height:5px; margin:6px 0 4px; }
+#today .today-shopping-fund-card .fc-shopping-fund-foot { font-size:9px; }
