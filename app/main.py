@@ -6681,30 +6681,123 @@ def set_dated_mealplan(
 
 
 # --- АПТЕЧКА, ЗАПИСЬ К ВРАЧУ, ЧЕКАПЫ И СИСТЕМА ХРАНЕНИЯ ВЕЩЕЙ ---
+def _build_treatment_schedule(start_date, duration_days, doses_per_day, meal_relation, breakfast_time, lunch_time, dinner_time, now_dt):
+    """Build a local-time reminder plan; user reviews it against the prescription."""
+    meals = []
+    for value in (breakfast_time, lunch_time, dinner_time):
+        parsed = datetime.strptime(value, "%H:%M").time()
+        meals.append(parsed.hour * 60 + parsed.minute)
+    if doses_per_day <= 3:
+        anchors = {1: [meals[0]], 2: [meals[0], meals[2]], 3: meals}[doses_per_day]
+    else:
+        anchors = [round(7 * 60 + i * (15 * 60) / max(1, doses_per_day - 1)) for i in range(doses_per_day)]
+    offset = {"before": -30, "with": 0, "after": 30, "fasting": -60}[meal_relation]
+    schedule = []
+    for day in range(duration_days):
+        current_date = start_date + timedelta(days=day)
+        for anchor in anchors:
+            minute = max(0, min(23 * 60 + 59, int(anchor + offset)))
+            planned = datetime.combine(current_date, datetime.min.time()) + timedelta(minutes=minute)
+            if planned >= now_dt:
+                schedule.append(planned)
+    return sorted(schedule)
+
+
 @app.post("/health/treatment/add")
-def add_treatment_course(request: Request, patient_name: str = Form(...), medicine_name: str = Form(...), dosage: str = Form(...), interval_hours: float = Form(6.0), last_temp: str = Form(""), db: Session = Depends(database.get_db)):
+def add_treatment_course(
+    request: Request, patient_name: str = Form(...), medicine_name: str = Form(...),
+    dosage: str = Form(...), interval_hours: float = Form(6.0), last_temp: str = Form(""),
+    duration_days: int = Form(10), doses_per_day: int = Form(3),
+    meal_relation: str = Form("with"), breakfast_time: str = Form("08:00"),
+    lunch_time: str = Form("13:00"), dinner_time: str = Form("19:00"),
+    start_date: str = Form(""), reminder_interval_minutes: int = Form(30),
+    db: Session = Depends(database.get_db)
+):
     user = get_current_user(request, db)
     if not user or not user.show_health:
         return RedirectResponse(url="/?tab=settings&err=health_access_disabled", status_code=303)
-    if user and user.show_health and patient_name.strip() and medicine_name.strip() and dosage.strip() and math.isfinite(interval_hours) and 0 < interval_hours <= 720:
-        next_dt = realtime.now_msk() + timedelta(hours=interval_hours)
-        db.add(models.ActiveTreatmentCourse(
-            family_id=user.family_id, created_by_user_id=user.id,
-            patient_user_id=resolve_health_patient_id(db, user.family_id, patient_name),
-            patient_name=patient_name.strip(), medicine_name=medicine_name.strip(),
-            dosage=dosage.strip(), interval_hours=interval_hours, next_dose_at=next_dt, last_temp=last_temp.strip()
-        ))
-        db.commit()
-    return RedirectResponse(url="/?tab=health", status_code=303)
+    clean_patient = (patient_name or "").strip()
+    clean_medicine = (medicine_name or "").strip()
+    clean_dosage = (dosage or "").strip()
+    if not (
+        clean_patient and len(clean_patient) <= 80 and clean_medicine and len(clean_medicine) <= 120
+        and clean_dosage and len(clean_dosage) <= 80
+        and 1 <= duration_days <= 365 and 1 <= doses_per_day <= 8
+        and meal_relation in {"before", "with", "after", "fasting"}
+        and reminder_interval_minutes in {10, 15, 30, 60, 120}
+        and math.isfinite(interval_hours) and 0 < interval_hours <= 720
+    ):
+        return RedirectResponse(url="/?tab=health&err=invalid_treatment_course", status_code=303)
+    try:
+        now_dt = realtime.now_msk()
+        start_day = datetime.strptime(start_date, "%Y-%m-%d").date() if start_date else now_dt.date()
+        if start_day < now_dt.date() or start_day > now_dt.date() + timedelta(days=30):
+            raise ValueError("invalid course start date")
+        schedule = _build_treatment_schedule(
+            start_day, duration_days, doses_per_day, meal_relation,
+            breakfast_time, lunch_time, dinner_time, now_dt
+        )
+    except (TypeError, ValueError):
+        return RedirectResponse(url="/?tab=health&err=invalid_treatment_schedule", status_code=303)
+    if not schedule:
+        return RedirectResponse(url="/?tab=health&err=empty_treatment_schedule", status_code=303)
+    effective_interval = max(0.25, (schedule[1] - schedule[0]).total_seconds() / 3600) if len(schedule) > 1 else 24.0
+    course = models.ActiveTreatmentCourse(
+        family_id=user.family_id, created_by_user_id=user.id,
+        patient_user_id=resolve_health_patient_id(db, user.family_id, clean_patient),
+        patient_name=clean_patient, medicine_name=clean_medicine, dosage=clean_dosage,
+        interval_hours=effective_interval, next_dose_at=schedule[0],
+        last_temp=(last_temp or "").strip(), course_start_at=datetime.combine(start_day, datetime.min.time()),
+        duration_days=duration_days, doses_per_day=doses_per_day, meal_relation=meal_relation,
+        schedule_json=json.dumps([item.strftime("%Y-%m-%dT%H:%M:%S") for item in schedule]),
+        next_dose_index=0, reminder_interval_minutes=reminder_interval_minutes,
+        pending_dose_at=None, reminder_count=0, is_active=True,
+    )
+    db.add(course)
+    db.commit()
+    return RedirectResponse(url="/?tab=health&course_created=1", status_code=303)
+
 
 @app.post("/health/treatment/dose/{tr_id}")
-def give_treatment_dose(tr_id: int, request: Request, temp: str = Form(""), return_tab: str = Form("health"), db: Session = Depends(database.get_db)):
+def give_treatment_dose(
+    tr_id: int, request: Request, temp: str = Form(""), return_tab: str = Form("health"),
+    confirm_dose: str = Form(""), db: Session = Depends(database.get_db)
+):
     user = get_current_user(request, db)
     if not user or not user.show_health:
         return RedirectResponse(url="/?tab=settings&err=health_access_disabled", status_code=303)
-    tr = db.query(models.ActiveTreatmentCourse).filter(models.ActiveTreatmentCourse.id == tr_id, models.ActiveTreatmentCourse.family_id == user.family_id).first()
-    if user and tr and can_manage_health_record(tr, user) and tr.is_active:
-        tr.next_dose_at = realtime.now_msk() + timedelta(hours=tr.interval_hours)
+    tr = db.query(models.ActiveTreatmentCourse).filter(
+        models.ActiveTreatmentCourse.id == tr_id,
+        models.ActiveTreatmentCourse.family_id == user.family_id
+    ).first()
+    if tr and can_manage_health_record(tr, user) and tr.is_active:
+        try:
+            schedule = json.loads(tr.schedule_json or "[]")
+        except (TypeError, ValueError):
+            schedule = []
+        if schedule and confirm_dose != "yes":
+            target_tab = return_tab if return_tab in {"today", "health"} else "health"
+            return RedirectResponse(url=f"/?tab={target_tab}&err=confirm_required", status_code=303)
+        if schedule:
+            index = max(0, int(tr.next_dose_index or 0))
+            history = json.loads(tr.logs_json or "[]")
+            history.append({
+                "dose_index": index,
+                "scheduled_at": schedule[index] if index < len(schedule) else "",
+                "confirmed_at": realtime.now_msk().strftime("%Y-%m-%dT%H:%M:%S"),
+                "status": "confirmed",
+            })
+            tr.logs_json = json.dumps(history[-1000:], ensure_ascii=False)
+            tr.next_dose_index = index + 1
+            tr.pending_dose_at = None
+            tr.reminder_count = 0
+            if tr.next_dose_index >= len(schedule):
+                tr.is_active = False
+                tr.next_dose_at = None
+            else:
+                tr.next_dose_at = datetime.strptime(schedule[tr.next_dose_index], "%Y-%m-%dT%H:%M:%S")
+        else:
+            tr.next_dose_at = realtime.now_msk() + timedelta(hours=tr.interval_hours)
         if temp.strip():
             tr.last_temp = temp.strip()
         db.commit()
@@ -7473,15 +7566,36 @@ def _run_scheduled_push_tick():
                     targets = [u.id for u in members if u.show_tasks and can_user_see(tl, u.id) and _push_category_enabled(db, u.id, "tasks")]
                     _queue_scheduled_push(db, f"tl_{tl.id}_{cur_min}", targets, "📋 Список задач", tl.title, "/?tab=tasks", fam.id, "tasks")
             for tr in db.query(models.ActiveTreatmentCourse).filter(models.ActiveTreatmentCourse.family_id == fam.id, models.ActiveTreatmentCourse.is_active == True).all():
-                if tr.next_dose_at and tr.next_dose_at.strftime("%Y-%m-%dT%H:%M") == cur_min:
-                    if tr.created_by_user_id is None:
-                        targets = [member.id for member in members if member.show_health and _push_category_enabled(db, member.id, "health")]
-                    else:
-                        recipient_ids = {tr.created_by_user_id}
-                        if tr.patient_user_id:
-                            recipient_ids.add(tr.patient_user_id)
-                        targets = [member.id for member in members if member.id in recipient_ids and member.show_health and _push_category_enabled(db, member.id, "health")]
-                    _queue_scheduled_push(db, f"med_{tr.id}_{cur_min}", targets, "💊 Напоминание о приёме лекарства", "Пора проверить семейный план приёма лекарства.", "/?tab=health", fam.id, "health")
+                if tr.created_by_user_id is None:
+                    targets = [member.id for member in members if member.show_health and _push_category_enabled(db, member.id, "health")]
+                else:
+                    recipient_ids = {tr.created_by_user_id}
+                    if tr.patient_user_id:
+                        recipient_ids.add(tr.patient_user_id)
+                    targets = [member.id for member in members if member.id in recipient_ids and member.show_health and _push_category_enabled(db, member.id, "health")]
+                if tr.pending_dose_at is None and tr.next_dose_at and tr.next_dose_at <= now_dt:
+                    dose_index = int(tr.next_dose_index or 0)
+                    tr.pending_dose_at = now_dt + timedelta(minutes=max(5, int(tr.reminder_interval_minutes or 30)))
+                    tr.reminder_count = 1
+                    db.commit()
+                    _queue_scheduled_push(
+                        db, f"med_{tr.id}_dose_{dose_index}_initial", targets,
+                        "💊 Пора принять препарат",
+                        f"{tr.patient_name}: {tr.medicine_name} — {tr.dosage}. Подтвердите приём в приложении.",
+                        "/?tab=health", fam.id, "health"
+                    )
+                elif tr.pending_dose_at and tr.pending_dose_at <= now_dt:
+                    dose_index = int(tr.next_dose_index or 0)
+                    repeat_number = int(tr.reminder_count or 1)
+                    tr.pending_dose_at = now_dt + timedelta(minutes=max(5, int(tr.reminder_interval_minutes or 30)))
+                    tr.reminder_count = repeat_number + 1
+                    db.commit()
+                    _queue_scheduled_push(
+                        db, f"med_{tr.id}_dose_{dose_index}_repeat_{repeat_number}", targets,
+                        "🔔 Приём ещё не подтверждён",
+                        f"{tr.patient_name}: {tr.medicine_name}. Отметьте приём, если он состоялся.",
+                        "/?tab=health", fam.id, "health"
+                    )
             for v in db.query(models.DoctorAppointment).filter(models.DoctorAppointment.family_id == fam.id, models.DoctorAppointment.is_completed == False).all():
                 v_str = (v.visit_at or "")[:16]
                 if v_str in (cur_min, in_60m):
