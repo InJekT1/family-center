@@ -1,0 +1,64 @@
+<div id="family-growth" class="section {% if active_tab == 'family_growth' %}active{% endif %}" aria-labelledby="fc-section-title-family-growth">
+  <header class="fc-section-heading">
+    <a href="/?tab=family" aria-label="Назад в раздел Семья" style="width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:var(--bg-secondary,var(--border));color:var(--text-primary);text-decoration:none;font-size:22px">‹</a>
+    <span class="fc-section-icon" aria-hidden="true">📏</span>
+    <div class="fc-section-heading-copy">
+      <div class="fc-section-eyebrow">СЕМЬЯ</div>
+      <h1 class="fc-section-title" id="fc-section-title-family-growth">Дети и развитие</h1>
+      <p class="fc-section-description">Профили, рост, вес и история измерений</p>
+    </div>
+  </header>
+  <div class="card">
+    <h3 style="margin-top:0">Добавить ребёнка</h3>
+    <form action="/family/child/add" method="post">
+      <input name="name" maxlength="60" placeholder="Имя ребёнка" required>
+      <div class="grid-2">
+        <label style="font-size:12px;color:var(--muted)">Дата рождения<input type="date" name="birth_date" style="margin-top:4px"></label>
+        <label style="font-size:12px;color:var(--muted)">Пол (необязательно)<select name="gender" style="margin-top:4px"><option value="">Не указывать</option><option value="F">Девочка</option><option value="M">Мальчик</option></select></label>
+      </div>
+      <button type="submit">Добавить профиль</button>
+    </form>
+  </div>
+  {% if not child_profiles %}
+  <div class="card" style="text-align:center;color:var(--muted);font-size:13px">Пока нет профилей детей. Добавьте первый профиль выше.</div>
+  {% endif %}
+  {% for child in child_profiles %}
+  <div class="fc-child-card">
+    <div class="row" style="align-items:center;justify-content:space-between">
+      <div><strong style="font-size:16px">{{ child.name }}</strong><div style="font-size:11px;color:var(--muted);margin-top:3px">{% if child.birth_date %}Дата рождения: {{ child.birth_date }}{% else %}Дата рождения не указана{% endif %}</div></div>
+      <span style="font-size:23px">🧒</span>
+    </div>
+    {% set records = child_growth_by_child.get(child.id, []) %}
+    {% if records %}
+      {% set latest = records[0] %}
+      <div class="grid-2" style="margin-top:12px">
+        <div style="padding:11px;border-radius:13px;background:var(--bg-secondary,var(--border))"><div style="font-size:10px;color:var(--muted)">Рост · последний</div><strong style="font-size:19px">{% if latest.height_cm is not none %}{{ latest.height_cm }} см{% else %}—{% endif %}</strong></div>
+        <div style="padding:11px;border-radius:13px;background:var(--bg-secondary,var(--border))"><div style="font-size:10px;color:var(--muted)">Вес · последний</div><strong style="font-size:19px">{% if latest.weight_kg is not none %}{{ latest.weight_kg }} кг{% else %}—{% endif %}</strong></div>
+      </div>
+      <div style="font-size:10px;color:var(--muted);margin-top:6px">Последнее измерение: {{ latest.measured_at }}</div>
+    {% else %}
+      <p style="font-size:12px;color:var(--muted)">Пока нет измерений. Добавьте рост или вес ниже.</p>
+    {% endif %}
+    <details style="margin-top:12px">
+      <summary style="font-size:12px;font-weight:700">Добавить измерение / история</summary>
+      <form action="/family/child/{{ child.id }}/growth" method="post" style="margin-top:10px">
+        <label style="font-size:11px;color:var(--muted)">Дата измерения<input type="date" name="measured_at" value="{{ now_msk_str[:10] }}" required style="margin-top:4px"></label>
+        <div class="grid-2">
+          <label style="font-size:11px;color:var(--muted)">Рост, см<input type="number" name="height_cm" min="30" max="230" step="0.1" inputmode="decimal" placeholder="Например, 98.5" style="margin-top:4px"></label>
+          <label style="font-size:11px;color:var(--muted)">Вес, кг<input type="number" name="weight_kg" min="1" max="250" step="0.01" inputmode="decimal" placeholder="Например, 15.2" style="margin-top:4px"></label>
+        </div>
+        <input name="notes" maxlength="300" placeholder="Комментарий (необязательно)">
+        <button type="submit" class="success">Сохранить измерение</button>
+      </form>
+      {% if records %}
+      <div class="fc-growth-history">
+        {% for record in records[:8] %}
+        <div class="fc-growth-entry"><span>{{ record.measured_at }}</span><strong>{% if record.height_cm is not none %}{{ record.height_cm }} см{% endif %}{% if record.height_cm is not none and record.weight_kg is not none %} · {% endif %}{% if record.weight_kg is not none %}{{ record.weight_kg }} кг{% endif %}</strong></div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </details>
+  </div>
+  {% endfor %}
+  <div class="card" style="font-size:11px;color:var(--muted);line-height:1.45">Показатели и будущие ориентиры носят только информационный характер. Они не являются медицинской нормой или прогнозом развития. Для оценки роста и веса ребёнка используйте рекомендации педиатра и официальные таблицы роста.</div>
+</div>
