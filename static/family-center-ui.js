@@ -68,6 +68,23 @@
     return true;
   }
   window.switchShoppingView = switchShoppingView;
+  document.addEventListener('keydown', event => {
+    const currentTab = event.target.closest?.('#shopping [role="tab"][data-shopping-tab]');
+    if (!currentTab) return;
+    const tabs = Array.from(document.querySelectorAll('#shopping [role="tab"][data-shopping-tab]'));
+    if (!tabs.length) return;
+    const currentIndex = tabs.indexOf(currentTab);
+    let nextIndex = currentIndex;
+    if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % tabs.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = tabs.length - 1;
+    else return;
+    event.preventDefault();
+    const nextTab = tabs[nextIndex];
+    nextTab.focus();
+    switchShoppingView(nextTab.dataset.shoppingTab);
+  });
   document.addEventListener('DOMContentLoaded', () => {
     if (document.getElementById('shopping')) switchShoppingView('list');
   });
