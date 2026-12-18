@@ -1174,7 +1174,7 @@ class InterfaceAssetTests(unittest.TestCase):
         js = (root / "static" / "family-center-ui.js").read_text(encoding="utf-8")
         expected_tabs = {
             "today", "shopping", "budget", "tasks", "chat",
-            "auto", "english", "health", "storage", "profile", "settings",
+            "auto", "english", "health", "storage", "family", "family_growth", "profile", "settings",
         }
         match = re.search(r"knownTabs\s*=\s*new Set\(\[(.*?)\]\)", js, re.S)
         self.assertIsNotNone(match, "Navigation registry must exist")
