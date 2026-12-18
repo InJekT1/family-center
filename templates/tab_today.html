@@ -174,7 +174,38 @@
     <div id="today-quick-panel" class="today-quick-panel" hidden aria-hidden="true" onclick="if(event.target===this)closeTodayQuickPanel()">
         <div class="today-quick-panel-dialog" role="dialog" aria-modal="true" aria-labelledby="today-quick-panel-title">
             <div class="today-quick-panel-head"><strong id="today-quick-panel-title">Быстрый просмотр</strong><button type="button" class="today-quick-panel-close" aria-label="Закрыть" onclick="closeTodayQuickPanel()">×</button></div>
-            <div id="today-quick-panel-body" class="today-quick-panel-body"></div>
+            <div id="today-quick-panel-body" class="today-quick-panel-body">
+                <div id="today-quick-tasks" hidden>
+                    {% if today_tasks %}
+                    <div class="today-progress" aria-label="Прогресс задач за сегодня">
+                        <div class="row" style="justify-content:space-between;gap:8px;margin-bottom:7px;"><span class="today-muted">Выполнено</span><strong style="font-size:12px;">{{ completed_today_tasks | length }} из {{ today_tasks | length }}</strong></div>
+                        <div class="today-progress-track" role="progressbar" aria-label="Выполнение задач" aria-valuemin="0" aria-valuemax="{{ today_tasks | length }}" aria-valuenow="{{ completed_today_tasks | length }}"><span style="width:{{ ((completed_today_tasks | length) / (today_tasks | length) * 100) | round(0) }}%;"></span></div>
+                    </div>
+                    {% endif %}
+                    {% if not today_tasks %}
+                    <div class="today-empty">На сегодня пока нет запланированных задач.</div>
+                    {% else %}
+                        {% if not active_today_tasks %}<div class="today-done">Все задачи на сегодня выполнены.</div>{% endif %}
+                        {% for t in active_today_tasks %}
+                        <div class="today-task">
+                            <form action="/taskitem/toggle/{{ t.id }}" method="post" style="margin:0;"><input type="hidden" name="return_tab" value="today"><button type="submit" class="secondary today-check" aria-label="Отметить выполненной: {{ t.title }}" title="Выполнить">✓</button></form>
+                            <div style="flex:1;min-width:0;">{% if t.time_slot %}<div style="font-size:10px;color:var(--primary);font-weight:750;">{{ t.time_slot }}</div>{% endif %}<div style="font-weight:600;">{{ t.title }}</div></div>
+                        </div>
+                        {% endfor %}
+                        {% if completed_today_tasks %}
+                        <details class="today-completed-fold"><summary>Выполнено сегодня · {{ completed_today_tasks | length }}</summary><div style="padding-top:4px;">
+                            {% for t in completed_today_tasks %}
+                            <div class="today-task is-complete">
+                                <form action="/taskitem/toggle/{{ t.id }}" method="post" style="margin:0;"><input type="hidden" name="return_tab" value="today"><button type="submit" class="secondary today-check" aria-label="Вернуть в работу: {{ t.title }}" title="Вернуть в работу">✓</button></form>
+                                <div style="flex:1;min-width:0;">{% if t.time_slot %}<div style="font-size:10px;color:var(--muted);font-weight:650;">{{ t.time_slot }}</div>{% endif %}<div style="font-weight:550;text-decoration:line-through;color:var(--muted);">{{ t.title }}</div></div>
+                            </div>
+                            {% endfor %}
+                        </div></details>
+                        {% endif %}
+                    {% endif %}
+                    {% if user.show_tasks or has_assigned_tasks %}<button type="button" class="secondary" style="width:100%;margin-top:10px;" onclick="openTodayQuickPanel('tasks-full')">Все задачи и списки →</button>{% endif %}
+                </div>
+            </div>
         </div>
     </div>
     <div id="today-quick-sheet" hidden style="position:fixed;right:14px;bottom:calc(142px + env(safe-area-inset-bottom));z-index:101;width:min(240px,calc(100vw - 28px));padding:10px;background:var(--bg-card);border:1px solid var(--border-card);border-radius:18px;box-shadow:var(--shadow-card);">
@@ -190,10 +221,21 @@
             const body=document.getElementById('today-quick-panel-body');
             const title=document.getElementById('today-quick-panel-title');
             const section=document.getElementById(name);
-            const names={shopping:'Покупки',auto:'Автомобиль',tasks:'Дела семьи',budget:'Семейный бюджет'};
-            if(!panel||!body||!section||!names[name])return;
+            const names={shopping:'Покупки',auto:'Автомобиль',tasks:'Дела на сегодня', 'tasks-full':'Все задачи',budget:'Семейный бюджет'};
+            if(!panel||!body||!names[name])return;
             if(window.__todayQuickPanelState)window.closeTodayQuickPanel();
-            const state={node:section,parent:section.parentNode,next:section.nextSibling,className:section.className,style:section.getAttribute('style'),scrollY:window.scrollY,returns:[]};
+            const quickTasks=document.getElementById('today-quick-tasks');
+            if(name==='tasks'){
+                if(!quickTasks)return;
+                window.__todayQuickPanelState={taskMode:true,quickNode:quickTasks,scrollY:window.scrollY,returns:[]};
+                quickTasks.hidden=false;title.textContent=names[name];
+                panel.hidden=false;panel.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';
+                panel.querySelector('.today-quick-panel-close')?.focus();return;
+            }
+            if(quickTasks)quickTasks.hidden=true;
+            const section=document.getElementById(name==='tasks-full'?'tasks':name);
+            if(!section)return;
+            const state={taskMode:false,node:section,parent:section.parentNode,next:section.nextSibling,className:section.className,style:section.getAttribute('style'),scrollY:window.scrollY,returns:[]};
             section.querySelectorAll('input[name="return_tab"]').forEach(input=>{state.returns.push([input,input.value]);input.value='today';});
             window.__todayQuickPanelState=state;
             title.textContent=names[name];
@@ -208,10 +250,13 @@
             const state=window.__todayQuickPanelState;
             if(!panel||!body||!state)return;
             state.returns.forEach(([input,value])=>{if(input.isConnected)input.value=value;});
-            if(state.next&&state.next.parentNode===state.parent)state.parent.insertBefore(state.node,state.next);else state.parent.appendChild(state.node);
-            state.node.className=state.className;
-            if(state.style===null)state.node.removeAttribute('style');else state.node.setAttribute('style',state.style);
-            body.innerHTML='';panel.hidden=true;panel.setAttribute('aria-hidden','true');document.body.style.overflow='';
+            if(state.taskMode){state.quickNode.hidden=true;}
+            else{
+                if(state.next&&state.next.parentNode===state.parent)state.parent.insertBefore(state.node,state.next);else state.parent.appendChild(state.node);
+                state.node.className=state.className;
+                if(state.style===null)state.node.removeAttribute('style');else state.node.setAttribute('style',state.style);
+            }
+            panel.hidden=true;panel.setAttribute('aria-hidden','true');document.body.style.overflow='';
             window.__todayQuickPanelState=null;window.scrollTo(0,state.scrollY);
         };
         document.getElementById('today-quick-panel-body')?.addEventListener('submit',async event=>{
@@ -237,12 +282,14 @@
                 const html=await response.text();
                 if(!response.ok||!html.includes('</html>'))throw new Error('Не удалось обновить раздел');
                 const doc=new DOMParser().parseFromString(html,'text/html');
-                const refreshed=doc.getElementById(state.node.id);
+                const refreshed=doc.getElementById(state.taskMode?'today-quick-tasks':state.node.id);
                 if(!refreshed)throw new Error('Раздел не найден в ответе');
-                refreshed.classList.add('active');
-                refreshed.style.display='block';
-                state.node.replaceWith(refreshed);
-                state.node=refreshed;
+                if(state.taskMode){
+                    refreshed.hidden=false;state.quickNode.replaceWith(refreshed);state.quickNode=refreshed;
+                }else{
+                    refreshed.classList.add('active');refreshed.style.display='block';
+                    state.node.replaceWith(refreshed);state.node=refreshed;
+                }
                 refreshed.querySelectorAll('input[name="return_tab"]').forEach(input=>input.value='today');
                 const body=document.getElementById('today-quick-panel-body');
                 if(body)body.scrollTop=0;
@@ -262,6 +309,7 @@
                 const html=await response.text();
                 if(!response.ok||!html.includes('</html>'))throw new Error('Не удалось обновить раздел');
                 const doc=new DOMParser().parseFromString(html,'text/html');
+                if(state.taskMode)return;
                 const refreshed=doc.getElementById(state.node.id);
                 if(!refreshed)throw new Error('Раздел не найден в ответе');
                 refreshed.classList.add('active');refreshed.style.display='block';
