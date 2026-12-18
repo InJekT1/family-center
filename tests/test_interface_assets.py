@@ -15,6 +15,26 @@ from app.main import app, _aggregate_recipe_ingredients, _estimate_recipe_ingred
 
 
 class InterfaceAssetTests(unittest.TestCase):
+    def test_today_matches_compact_reference_and_keeps_theme_selection_in_settings(self):
+        root = Path(__file__).resolve().parents[1]
+        today = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
+        settings = (root / "templates" / "tab_settings.html").read_text(encoding="utf-8")
+        main = (root / "app" / "main.py").read_text(encoding="utf-8")
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("Привет, семья!", today)
+        self.assertIn("today-weather-card", today)
+        self.assertNotIn("today-theme-trigger", today)
+        self.assertNotIn("today-theme-panel", today)
+        self.assertNotIn("toggleTodayThemePanel", today)
+        self.assertNotIn("setTodayTheme", today)
+        self.assertNotIn("Всё для дома", today)
+        self.assertNotIn(">Дом<", today)
+        for theme in ("light-air", "warm-sand", "soft-lavender", "nordic-sage", "oled-dark", "midnight-ocean"):
+            self.assertIn('value="' + theme + '"', settings)
+            self.assertIn('"' + theme + '"', main)
+        self.assertIn("family-center-ui.css?v=26", index)
+
+
     def test_english_failed_grammar_and_dialogue_assessments_can_be_retried(self):
         root = Path(__file__).resolve().parents[1]
         grammar = (root / "static" / "english_grammar.js").read_text(encoding="utf-8")
