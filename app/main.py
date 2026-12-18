@@ -5970,7 +5970,7 @@ async def create_shopping_fund(
     family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
     if not family:
         return RedirectResponse(url="/?tab=shopping", status_code=303)
-    if budget > 0 and deduct_budget == "on":
+    if budget > 0:
         active_shared = db.query(models.Transaction).filter(
             models.Transaction.family_id == user.family_id,
             models.Transaction.is_archived == False,
@@ -5990,7 +5990,7 @@ async def create_shopping_fund(
         family_id=user.family_id, name=clean_name, budget=budget, spent=0.0, is_active=True,
         created_at=realtime.now_msk(),
     ))
-    if budget > 0 and deduct_budget == "on":
+    if budget > 0:
         db.add(models.Transaction(
             family_id=user.family_id, user_id=user.id, author_name=user.display_name,
             type="expense", category=f"Покупки · {clean_name}",
@@ -6086,6 +6086,9 @@ async def topup_custom_shopping_fund(
     ).first()
     if not fund:
         return RedirectResponse(url="/?tab=shopping", status_code=303)
+    family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
+    if not family:
+        return RedirectResponse(url="/?tab=shopping", status_code=303)
     if deduct_budget == "on":
         active_shared = db.query(models.Transaction).filter(
             models.Transaction.family_id == user.family_id,
@@ -6110,8 +6113,7 @@ async def topup_custom_shopping_fund(
             family_id=user.family_id, user_id=user.id, author_name=user.display_name,
             type="expense", category=f"Покупки · {fund.name}",
             comment=f"Пополнение фонда: {fund.name}", amount=amount,
-            period_label=(db.query(models.Family).filter(models.Family.id == user.family_id).first().current_period
-                          or get_current_period_label()),
+            period_label=family.current_period or get_current_period_label(),
             created_at=realtime.now_msk(),
         ))
         await realtime.manager.broadcast_to_family(user.family_id, {"type": "budget_updated"})
