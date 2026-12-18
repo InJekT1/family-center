@@ -59,7 +59,7 @@
         #today .today-hero { padding:14px 16px; }
         #today .today-stat-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; }
         #today .today-quick-tile { min-width:0; min-height:82px; padding:8px 3px; border:1px solid var(--border-card); border-radius:15px; background:var(--bg-card); color:var(--text-primary); box-shadow:var(--shadow-card); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; }
-        #today .today-quick-icon { width:32px; height:32px; display:grid; place-items:center; border-radius:10px; background:var(--bg-card-secondary); font-size:17px; }
+        #today .today-quick-icon { width:32px; height:32px; display:grid; place-items:center; border-radius:10px; background:var(--bg-card-secondary,var(--surface-2,var(--bg))); font-size:17px; }
         #today .today-quick-label { font-size:10px; line-height:1.15; font-weight:750; }
         #today .today-quick-value { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); font-size:9px; line-height:1.1; font-variant-numeric:tabular-nums; }
         #today .today-quick-tile:active { transform:scale(.97); }
@@ -68,7 +68,7 @@
         #today .today-quick-panel { position:fixed; inset:0; z-index:10020; display:flex; align-items:flex-end; justify-content:center; padding:12px 10px calc(10px + env(safe-area-inset-bottom)); background:rgba(15,23,42,.48); backdrop-filter:blur(5px); -webkit-backdrop-filter:blur(5px); }
         #today .today-quick-panel-dialog { width:min(100%,620px); max-height:min(88dvh,900px); display:flex; flex-direction:column; overflow:hidden; border:1px solid var(--border-card); border-radius:22px; background:var(--bg-card); color:var(--text-primary); box-shadow:0 20px 60px rgba(0,0,0,.24); }
         #today .today-quick-panel-head { min-height:54px; flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 15px; border-bottom:1px solid var(--border-card); font-size:15px; }
-        #today .today-quick-panel-close { width:34px; height:34px; min-height:34px; padding:0; border:0; border-radius:50%; background:var(--bg-card-secondary); color:var(--text-primary); font-size:24px; line-height:1; }
+        #today .today-quick-panel-close { width:34px; height:34px; min-height:34px; padding:0; border:0; border-radius:50%; background:var(--bg-card-secondary,var(--surface-2,var(--bg))); color:var(--text-primary); font-size:24px; line-height:1; }
         #today .today-quick-panel-body { min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:10px 12px calc(18px + env(safe-area-inset-bottom)); }
         #today .today-quick-panel-body > .section { display:block !important; width:100%; max-height:none; padding:0; margin:0; }
         #today .today-quick-panel-body > .section > .fc-section-heading { display:none; }
@@ -176,6 +176,7 @@
             <div class="today-quick-panel-head"><strong id="today-quick-panel-title">Быстрый просмотр</strong><button type="button" class="today-quick-panel-close" aria-label="Закрыть" onclick="closeTodayQuickPanel()">×</button></div>
             <div id="today-quick-panel-body" class="today-quick-panel-body">
                 <div id="today-quick-tasks" hidden>
+                    <div class="today-quick-task-heading"><strong>Задачи на сегодня</strong><span class="today-count" aria-label="{{ active_today_tasks | length }} активных задач">{{ active_today_tasks | length }}</span></div>
                     {% if today_tasks %}
                     <div class="today-progress" aria-label="Прогресс задач за сегодня">
                         <div class="row" style="justify-content:space-between;gap:8px;margin-bottom:7px;"><span class="today-muted">Выполнено</span><strong style="font-size:12px;">{{ completed_today_tasks | length }} из {{ today_tasks | length }}</strong></div>
