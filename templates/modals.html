@@ -787,23 +787,39 @@
 <!-- ШТОРКИ АПТЕЧКИ, ЗАПИСИ К ВРАЧУ, СИСТЕМЫ ХРАНЕНИЯ И АРХИВОВ -->
 <div id="sheet-add-treatment" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-add-treatment')">
     <div class="sheet">
-        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">💊 Назначить приём лекарства</h3><button class="secondary small" onclick="closeSheet('sheet-add-treatment')">✕</button></div>
-        <form action="/health/treatment/add" method="post">
-            <select name="patient_name">
-                {% for m in members %}<option value="{{ m.display_name }}">{{ m.display_name }}</option>{% endfor %}
-                <option value="Ребёнок">Ребёнок</option>
-            </select>
-            <input type="text" name="medicine_name" placeholder="Препарат (например: Нурофен)" required>
+        <div class="row" style="margin-bottom:12px;"><h3 style="margin:0;">💊 Новый курс лечения</h3><button type="button" class="secondary small" onclick="closeSheet('sheet-add-treatment')">✕</button></div>
+        <form action="/health/treatment/add" method="post" id="treatment-course-form">
+            <label style="font-size:12px;color:var(--muted);">Пациент</label>
+            <input type="text" name="patient_name" list="treatment-patients" placeholder="Выберите или введите имя" maxlength="80" required>
+            <datalist id="treatment-patients">
+                {% for m in members %}<option value="{{ m.display_name }}">{% endfor %}
+                {% for child in child_profiles %}<option value="{{ child.name }}">{% endfor %}
+            </datalist>
+            <label style="font-size:12px;color:var(--muted);">Препарат</label>
+            <input type="text" name="medicine_name" placeholder="Название препарата" maxlength="120" required>
+            <label style="font-size:12px;color:var(--muted);">Назначенная дозировка</label>
+            <input type="text" name="dosage" placeholder="Например, 5 мл или 1 таблетка" maxlength="80" required>
             <div class="grid-2">
-                <input type="text" name="dosage" placeholder="Доза (напр. 5 мл)" style="margin: 0;" required>
-                <input type="number" step="0.5" name="interval_hours" value="6" placeholder="Интервал (часов)" style="margin: 0;" required>
+                <label style="font-size:12px;color:var(--muted);">Длительность, дней<input type="number" name="duration_days" min="1" max="365" value="10" required></label>
+                <label style="font-size:12px;color:var(--muted);">Приёмов в сутки<input type="number" name="doses_per_day" min="1" max="8" value="3" required></label>
             </div>
-            <input type="text" name="last_temp" placeholder="Текущая температура (необязательно)" style="margin-top: 8px;">
-            <button type="submit" class="success">Запустить трекер приёма</button>
+            <label style="font-size:12px;color:var(--muted);">Относительно еды</label>
+            <select name="meal_relation"><option value="before">До еды</option><option value="with" selected>Во время еды</option><option value="after">После еды</option><option value="fasting">Натощак</option></select>
+            <div style="font-size:12px;font-weight:700;margin:8px 0 5px;">Время приёмов пищи</div>
+            <div class="grid-2">
+                <label style="font-size:11px;color:var(--muted);">Завтрак<input type="time" name="breakfast_time" value="08:00" required></label>
+                <label style="font-size:11px;color:var(--muted);">Обед<input type="time" name="lunch_time" value="13:00" required></label>
+                <label style="font-size:11px;color:var(--muted);">Ужин<input type="time" name="dinner_time" value="19:00" required></label>
+                <label style="font-size:11px;color:var(--muted);">Начало курса<input type="date" name="start_date" value="{{ today_iso }}" required></label>
+            </div>
+            <label style="font-size:12px;color:var(--muted);">Повторять напоминание, если не подтверждено</label>
+            <select name="reminder_interval_minutes"><option value="10">Каждые 10 минут</option><option value="15">Каждые 15 минут</option><option value="30" selected>Каждые 30 минут</option><option value="60">Каждый час</option><option value="120">Каждые 2 часа</option></select>
+            <input type="hidden" name="interval_hours" value="6">
+            <p style="font-size:11px;color:var(--muted);line-height:1.4;">Проверьте предложенное расписание по назначению врача перед запуском курса.</p>
+            <button type="submit" class="success">Создать курс и расписание</button>
         </form>
     </div>
 </div>
-
 <div id="sheet-add-med" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-add-med')">
     <div class="sheet">
         <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">🧰 Добавить в аптечку</h3><button class="secondary small" onclick="closeSheet('sheet-add-med')">✕</button></div>
