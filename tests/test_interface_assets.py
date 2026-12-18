@@ -1382,8 +1382,16 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("trigger.setAttribute('aria-expanded', String(isOpen))", js)
         self.assertIn('family-center-ui.js?v=10', index)
         self.assertIn('family-center-ui.js?v=10', service_worker)
-        for emoji in ("🏠", "🛒", "📅", "💬", "☰"):
-            self.assertIn(f'<span class="icon" aria-hidden="true">{emoji}</span>', index)
+        for nav_id in ("nav-today", "nav-shopping", "nav-tasks", "nav-chat"):
+            with self.subTest(nav_id=nav_id):
+                nav_item = re.search(
+                    rf'<(?:a|button)\\b[^>]*id="{nav_id}"[^>]*>(.*?)</(?:a|button)>',
+                    index,
+                    re.DOTALL,
+                )
+                self.assertIsNotNone(nav_item, f"{nav_id} must remain in primary navigation")
+                self.assertIn('<svg ', nav_item.group(1), f"{nav_id} must use an inline accessible icon")
+                self.assertIn('aria-hidden="true"', nav_item.group(1))
 
     def test_push_device_unsubscribe_is_user_scoped_and_exposed_in_settings(self):
         from pathlib import Path
