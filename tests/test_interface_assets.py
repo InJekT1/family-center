@@ -3485,6 +3485,13 @@ class UnifiedSectionInterfaceTests(unittest.TestCase):
                 self.assertIn(f'id="shopping-view-{tab}"', shopping)
                 self.assertIn(f'aria-labelledby="shopping-tab-{tab}"', shopping)
                 self.assertIn('role="tabpanel"', shopping)
+        ui = (root / "static" / "family-center-ui.js").read_text(encoding="utf-8")
+        self.assertIn("event.key === 'ArrowRight'", ui)
+        self.assertIn("event.key === 'ArrowLeft'", ui)
+        self.assertIn("event.key === 'Home'", ui)
+        self.assertIn("event.key === 'End'", ui)
+        self.assertIn("nextTab.focus()", ui)
+        self.assertIn("switchShoppingView(nextTab.dataset.shoppingTab)", ui)
 
     def test_budget_income_confirmations_collapse_only_when_no_action_is_pending(self):
         root = Path(__file__).resolve().parents[1]
