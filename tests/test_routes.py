@@ -11307,7 +11307,7 @@ class FrontendContractTests(unittest.TestCase):
         templates_dir = Path("templates")
         index_html = (templates_dir / "index.html").read_text(encoding="utf-8") + "\n" + (templates_dir / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (templates_dir / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
         ui_js = (Path("static") / "family-center-ui.js").read_text(encoding="utf-8")
-        index_html += "\n" + ui_js
+        index_html += "\n" + ui_js + "\n" + (templates_dir / "tab_today.html").read_text(encoding="utf-8")
         declared = set(re.findall(r"(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(", index_html))
         if "window.showTab = activateTab" in ui_js:
             declared.add("showTab")
