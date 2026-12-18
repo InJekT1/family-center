@@ -350,13 +350,16 @@
 
         document.addEventListener('DOMContentLoaded', updateMealplanCartSummary);
 
-        function openSmartTaskModal() {
-
+        function openSmartTaskModal(returnTab = 'tasks') {
             const now = new Date();
             const pad = n => String(n).padStart(2, '0');
             const wheel = document.getElementById('task-time-wheel');
+            const returnInput = document.getElementById('task-return-tab');
             if (wheel) wheel.value = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+            if (returnInput) returnInput.value = returnTab === 'today' ? 'today' : 'tasks';
             openSheet('sheet-tasklist');
+            const titleInput = document.getElementById('task-main-title');
+            if (titleInput) window.setTimeout(() => titleInput.focus(), 120);
         }
 
         function toggleTaskMode(mode) {
