@@ -61,34 +61,40 @@
             #today .today-title {font-size:19px;}
             #today .today-stat-grid {grid-template-columns:1fr;}
         }
+
+        #today .today-hero { padding:16px; }
+        #today .today-greeting { display:flex; align-items:center; gap:13px; min-width:0; }
+        #today .today-avatar { width:52px; height:52px; flex:0 0 52px; display:grid; place-items:center; border-radius:50%; background:var(--accent-soft); color:var(--accent); font-size:21px; font-weight:850; }
+        #today .today-greeting-copy { min-width:0; }
+        #today .today-title { font-size:19px; }
+        #today .today-date { font-size:13px; line-height:1.4; }
+        #today .today-weather-card { display:flex; align-items:center; gap:12px; padding:14px 16px; min-height:82px; }
+        #today .today-weather-mark { width:34px; flex:0 0 34px; color:var(--muted); font-size:26px; text-align:center; }
+        #today .today-weather-copy { flex:1; min-width:0; }
+        #today .today-weather { margin:0; min-height:22px; }
+        #today .today-weather-alert { margin-top:7px; }
+        #today .today-attribution { margin-top:5px; }
+        #today .today-attribution summary { font-size:10px; }
+        #today .today-weather-card:has(#today-weather-alerts:empty) { min-height:72px; }
     </style>
 
-    <section class="today-hero" style="position:relative;">
-        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-            <div style="width:38px;height:38px;flex:0 0 38px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-weight:800;">Н</div>
-            <div style="min-width:0;flex:1;">
-                <div class="today-title">Привет, {{ user.display_name }}!</div>
+    <section class="today-hero">
+        <div class="today-greeting">
+            <div class="today-avatar" aria-hidden="true">{{ (user.display_name or 'С')[0] | upper }}</div>
+            <div class="today-greeting-copy">
+                <div class="today-title">Привет, семья!</div>
                 <div class="today-date">{{ today_label or 'Ваш план на сегодня' }}</div>
             </div>
+        </div>
+    </section>
+    <section class="card today-weather-card" aria-label="Погода">
+        <div class="today-weather-mark" aria-hidden="true">☼</div>
+        <div class="today-weather-copy">
             <div id="today-weather" class="today-weather" aria-live="polite">
-                <div id="today-weather-message" class="today-weather-muted">⟳</div>
+                <div id="today-weather-message" class="today-weather-muted">Загружаем погоду…</div>
             </div>
-            <button type="button" id="today-theme-trigger" aria-label="Выбрать цветовую тему" style="width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--bg-card);border:1px solid var(--border-card);color:var(--accent);" onclick="toggleTodayThemePanel()">
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18h1.2a2 2 0 0 0 1.4-3.4 1.5 1.5 0 0 1 1.1-2.6H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3Z"/><circle cx="7.5" cy="10" r="1"/><circle cx="11" cy="6.5" r="1"/><circle cx="16" cy="8" r="1"/></svg>
-            </button>
+            <details class="today-attribution"><summary>Источник прогноза</summary><div>Погодные данные предоставлены MET Norway. Данные распространяются по лицензии <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">Creative Commons Attribution 4.0</a>.</div></details>
         </div>
-        <div id="today-theme-panel" hidden style="position:absolute;right:4px;top:50px;z-index:110;background:var(--bg-card);border:1px solid var(--border-card);box-shadow:var(--shadow-card);border-radius:16px;padding:12px;width:min(280px,calc(100vw - 28px));">
-            <div style="font-size:12px;font-weight:750;margin:0 0 9px;">Цветовая тема</div>
-            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
-                <button type="button" data-theme-choice="light-air" onclick="setTodayTheme('light-air')" style="padding:4px;min-height:50px;background:transparent;color:var(--text-primary);border:0;font-size:10px;">● Утренний туман</button>
-                <button type="button" data-theme-choice="warm-sand" onclick="setTodayTheme('warm-sand')" style="padding:4px;min-height:50px;background:transparent;color:var(--text-primary);border:0;font-size:10px;">● Тёплый кашемир</button>
-                <button type="button" data-theme-choice="soft-lavender" onclick="setTodayTheme('soft-lavender')" style="padding:4px;min-height:50px;background:transparent;color:var(--text-primary);border:0;font-size:10px;">● Лавандовый рассвет</button>
-                <button type="button" data-theme-choice="nordic-sage" onclick="setTodayTheme('nordic-sage')" style="padding:4px;min-height:50px;background:transparent;color:var(--text-primary);border:0;font-size:10px;">● Шалфей и мята</button>
-                <button type="button" data-theme-choice="oled-dark" onclick="setTodayTheme('oled-dark')" style="padding:4px;min-height:50px;background:transparent;color:var(--text-primary);border:0;font-size:10px;">● Графитовая ночь</button>
-                <button type="button" data-theme-choice="midnight-ocean" onclick="setTodayTheme('midnight-ocean')" style="padding:4px;min-height:50px;background:transparent;color:var(--text-primary);border:0;font-size:10px;">● Полуночный океан</button>
-            </div>
-        </div>
-        <details class="today-attribution"><summary>Источник прогноза</summary><div>Погодные данные предоставлены MET Norway. Данные распространяются по лицензии <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">Creative Commons Attribution 4.0</a>.</div></details>
         <div id="today-weather-alerts"></div>
     </section>
 
@@ -240,18 +246,6 @@
     <button type="button" id="today-quick-fab" aria-label="Быстро добавить" style="position:fixed;right:18px;bottom:calc(82px + env(safe-area-inset-bottom));z-index:100;width:52px;height:52px;min-height:52px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:white;box-shadow:0 8px 22px color-mix(in srgb,var(--accent) 32%,transparent);font-size:28px;border:0;" onclick="toggleTodayQuickSheet()">+</button>
     <script>
     (function(){
-        const allowed=['light-air','warm-sand','soft-lavender','nordic-sage','oled-dark','midnight-ocean'];
-        const alias={light:'light-air',sand:'warm-sand',lavender:'soft-lavender',emerald:'nordic-sage',graphite:'oled-dark',tg_dark:'oled-dark',royal:'midnight-ocean'};
-        const stored=localStorage.getItem('family-center-color-theme');
-        const initial=allowed.includes(stored)?stored:(alias[document.body.dataset.theme]||'light-air');
-        document.body.dataset.theme=initial;
-        window.setTodayTheme=function(theme){
-            if(!allowed.includes(theme))return;
-            document.body.dataset.theme=theme;
-            localStorage.setItem('family-center-color-theme',theme);
-            const panel=document.getElementById('today-theme-panel');
-            if(panel)panel.hidden=true;
-        };
         window.toggleTodayQuickSheet=function(){
             const panel=document.getElementById('today-quick-sheet');
             if(panel)panel.hidden=!panel.hidden;
@@ -260,15 +254,6 @@
             const panel=document.getElementById('today-quick-sheet');
             if(panel)panel.hidden=true;
         };
-        window.toggleTodayThemePanel=function(){
-            const panel=document.getElementById('today-theme-panel');
-            if(panel)panel.hidden=!panel.hidden;
-        };
-        document.addEventListener('click',function(e){
-            const panel=document.getElementById('today-theme-panel');
-            const trigger=document.getElementById('today-theme-trigger');
-            if(panel&&!panel.hidden&&!panel.contains(e.target)&&!trigger.contains(e.target))panel.hidden=true;
-        });
     })();
     (function () {
         const root = document.getElementById("today-weather");
