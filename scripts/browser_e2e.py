@@ -775,8 +775,11 @@ def run_mobile(browser, base_url: str) -> None:
             "budget": None
         }}
     ])
+    seeded_snapshot = secure_profile_get(page, own_identity, "snapshots", "1:1")
+    assert any(task.get("title") == "E2E offline task" for task in seeded_snapshot.get("tasks", [])), (
+        f"Offline test fixture was not written before opening offline tabs: {seeded_snapshot!r}"
+    )
     offline_page.goto(base_url + "/static/offline.html", wait_until="domcontentloaded")
-    reveal_offline_data(offline_page)
     parallel_offline_page = context.new_page()
     parallel_offline_page.add_init_script("window.__FC_E2E__ = true;")
     parallel_offline_page.add_init_script("""
@@ -785,6 +788,9 @@ def run_mobile(browser, base_url: str) -> None:
     """)
     parallel_offline_page.goto(base_url + "/static/manifest.json", wait_until="domcontentloaded")
     parallel_offline_page.goto(base_url + "/static/offline.html", wait_until="domcontentloaded")
+    # Offline is a device-wide state, not a per-tab override. Keep the authenticated
+    # page from replaying a live empty server snapshot over this isolated test fixture.
+    context.set_offline(True)
     reveal_offline_data(parallel_offline_page)
     reveal_offline_data(offline_page)
     try:
