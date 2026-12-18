@@ -19,9 +19,9 @@
             <div class="row">
                 <div>
                     <div style="font-weight: 800; font-size: 15px;">{{ tr.patient_name }} — {{ tr.medicine_name }}</div>
-                    <div style="font-size: 12px;">Доза: <b>{{ tr.dosage }}</b> • Интервал: каждые {{ tr.interval_hours }} ч.</div>
+                    <div style="font-size: 12px;">Доза: <b>{{ tr.dosage }}</b> • {% if tr.duration_days and tr.duration_days > 1 %}Курс {{ tr.duration_days }} дн. · {% endif %}{{ tr.doses_per_day or 1 }} приём(а) в сутки</div>
                     <div style="font-size: 13px; margin-top: 4px; color: #b91c1c;">
-                        ⏰ Следующий приём: <b>{{ tr.next_dose_at.strftime('%d.%m в %H:%M') if tr.next_dose_at else 'сейчас' }}</b>
+                        ⏰ {% if tr.pending_dose_at %}Ожидает подтверждения с {% else %}Следующий приём: {% endif %}<b>{{ (tr.pending_dose_at or tr.next_dose_at).strftime('%d.%m в %H:%M') if (tr.pending_dose_at or tr.next_dose_at) else 'сейчас' }}</b>
                         {% if tr.last_temp %} • 🌡 {{ tr.last_temp }}°{% endif %}
                     </div>
                 </div>
@@ -30,7 +30,7 @@
             <div class="row" style="margin-top: 8px; gap: 6px;">
                 <form action="/health/treatment/dose/{{ tr.id }}" method="post" class="row" style="margin: 0; flex: 1; gap: 4px;">
                     <input type="text" name="temp" placeholder="Темп. °C" style="width: 85px; height: 36px; margin: 0; font-size: 13px; background: #fff; color: #000;">
-                    <button type="submit" class="success small" style="height: 36px; flex: 1;">✔ Дал(а) дозу</button>
+                    <button type="submit" class="success small" style="height: 36px; flex: 1;" onclick="return confirm(&quot;Подтвердить, что препарат действительно принят?&quot;)">✔ Приём подтверждён</button><input type="hidden" name="confirm_dose" value="yes">
                 </form>
                 <form action="/health/treatment/stop/{{ tr.id }}" method="post" style="margin: 0;" onsubmit="return confirm('Завершить этот курс лечения?');">
                     <button type="submit" class="danger-soft small" style="height: 36px;">Завершить</button>
