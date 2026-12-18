@@ -3424,3 +3424,22 @@ class EnglishUnifiedVocabularySRSTests(unittest.TestCase):
         self.assertIn("FamilyEnglishSRS?.due(allA2Words())", a2)
         daily = (root / "static" / "english_daily.js").read_text(encoding="utf-8")
         self.assertIn("FamilyEnglishSRS?.dueCount('c2')", daily)
+
+    def test_today_dashboard_has_six_theme_palettes_and_persistent_picker(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
+        styles = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        for theme in ("light-air", "warm-sand", "soft-lavender", "nordic-sage", "oled-dark", "midnight-ocean"):
+            self.assertIn('data-theme-choice="' + theme + '"', template)
+            self.assertIn('body[data-theme="' + theme + '"]', styles)
+        for token in ("--bg-app", "--bg-card", "--bg-card-secondary", "--text-primary",
+                      "--text-secondary", "--accent", "--accent-soft", "--border-card", "--shadow-card"):
+            self.assertIn(token, styles)
+        self.assertIn("family-center-color-theme", template)
+        self.assertIn("window.setTodayTheme", template)
+        self.assertIn("today-theme-panel", template)
+        self.assertIn("today-weather", template)
+        self.assertIn("root.style.display = \"none\"", template)
+        self.assertIn("today-check", template)
+        self.assertIn("openTxModal('expense')", template)
+        self.assertIn("today-quick-fab", template)
