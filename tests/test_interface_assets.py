@@ -34,7 +34,7 @@ class InterfaceAssetTests(unittest.TestCase):
         for theme in ("light-air", "warm-sand", "soft-lavender", "nordic-sage", "oled-dark", "midnight-ocean"):
             self.assertIn('value="' + theme + '"', settings)
             self.assertIn('"' + theme + '"', main)
-        self.assertIn("family-center-ui.css?v=26", index)
+        self.assertIn("family-center-ui.css?v=27", index)
 
 
     def test_english_failed_grammar_and_dialogue_assessments_can_be_retried(self):
@@ -3489,6 +3489,26 @@ class EnglishUnifiedVocabularySRSTests(unittest.TestCase):
         core = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
         self.assertIn("function openSmartTaskModal(returnTab = 'tasks')", core)
         self.assertIn("returnInput.value = returnTab === 'today' ? 'today' : 'tasks'", core)
+
+
+class TodayDashboardCompactTilesTests(unittest.TestCase):
+    def test_today_has_four_compact_icon_tiles_and_inline_weather(self):
+        root = Path(__file__).resolve().parents[1]
+        today = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
+        self.assertIn('aria-label="Краткая информация"', today)
+        for label, icon in (("Остаток бюджета", "💰"), ("Осталось купить", "🛒"),
+                            ("Авто", "🚗"), ("Задачи", "☑️")):
+            with self.subTest(tile=label):
+                self.assertIn('aria-hidden="true">' + icon + '</span>', today)
+                self.assertIn(label, today)
+        self.assertIn("car.current_mileage", today)
+        self.assertIn("active_today_tasks | length", today)
+        self.assertIn("showTab('auto', document.getElementById('nav-auto'))", today)
+        self.assertIn("showTab('tasks', document.getElementById('nav-tasks'))", today)
+        self.assertIn("today-weather-card", today)
+        self.assertIn("#today .today-weather-card { min-height:0", today)
+        self.assertIn("#today .today-stat-grid { grid-template-columns:repeat(2", today)
+        self.assertNotIn('<section class="card today-weather-card"', today)
 
 
 class UnifiedSectionInterfaceTests(unittest.TestCase):
