@@ -196,7 +196,7 @@
             <div id="today-quick-panel-body" class="today-quick-panel-body">
                 <div id="today-quick-content-shopping" class="today-quick-content" hidden>
                     <form action="/shopping/add" method="post" style="display:flex;gap:6px;margin:0 0 10px;">
-                        <input type="text" name="name" placeholder="Добавить покупку…" aria-label="Название покупки" required style="margin:0;min-width:0;flex:1;height:40px;">
+                        <input type="text" name="name" id="today-quick-shopping-name" placeholder="Добавить покупку…" aria-label="Название покупки" required style="margin:0;min-width:0;flex:1;height:40px;">
                         <input type="hidden" name="store_name" value="Любой">
                         <button type="submit" class="success" style="width:44px;min-width:44px;height:40px;padding:0;">+</button>
                     </form>
@@ -366,7 +366,7 @@
             if(action==='birthday'){window.openSheet('sheet-bday');return;}
             if(action==='shopping'){
                 window.openTodayQuickPanel('shopping');
-                window.setTimeout(()=>document.getElementById('prod-search-input')?.focus(),80);
+                window.setTimeout(()=>document.getElementById('today-quick-shopping-name')?.focus(),80);
             }
         };
         window.toggleTodayQuickSheet=function(){
