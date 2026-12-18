@@ -761,9 +761,19 @@ def run_mobile(browser, base_url: str) -> None:
         assert page.locator("#today.active").is_visible(), (
             f"Opening {label} must keep Today visible underneath the overlay"
         )
-        assert page.locator(f"#today-quick-panel-body > #{section}").is_visible(), (
-            f"{label} should render its existing section inside the quick panel"
-        )
+        if section == "tasks":
+            quick_tasks = page.locator("#today-quick-panel-body > #today-quick-tasks")
+            assert quick_tasks.is_visible(), "The task shortcut should show today's compact checklist"
+            full_tasks = quick_tasks.get_by_role("button", name="Все задачи и списки →")
+            if full_tasks.count():
+                full_tasks.click()
+                assert page.locator("#today-quick-panel-body > #tasks").is_visible(), (
+                    "The task panel should allow opening the full task manager without leaving Today"
+                )
+        else:
+            assert page.locator(f"#today-quick-panel-body > #{section}").is_visible(), (
+                f"{label} should render its existing section inside the quick panel"
+            )
         page.keyboard.press("Escape")
         panel.wait_for(state="hidden", timeout=5000)
         assert_active_section(page, "today")
