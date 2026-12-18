@@ -2,8 +2,8 @@
 (() => {
   'use strict';
   document.documentElement.classList.add('fc-shopping-js');
-  const knownTabs = new Set(['today','shopping','budget','tasks','chat','auto','english','health','storage','profile','settings']);
-  const moreTabs = new Set(['budget','auto','english','health','storage','profile','settings']);
+  const knownTabs = new Set(['today','shopping','budget','tasks','chat','auto','english','health','storage','family','family_growth','profile','settings']);
+  const moreTabs = new Set(['budget','auto','english','health','storage','family','family_growth','profile','settings']);
   function activateTab(tabId, btnEl, writeUrl = true) {
     const requested = String(tabId || 'today');
     const targetId = knownTabs.has(requested) ? requested : 'today';
