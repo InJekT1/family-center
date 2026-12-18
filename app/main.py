@@ -6022,7 +6022,7 @@ def edit_shopping_fund(
     ).first()
     clean_name = (name or "").strip()[:50]
     if not fund or not clean_name or not math.isfinite(budget):
-        return RedirectResponse(url="/?tab=shopping", status_code=303)
+        return RedirectResponse(url="/?tab=shopping&fund_error=invalid_limit", status_code=303)
     spent = max(float(fund.spent or 0), 0.0)
     old_budget = max(float(fund.budget or 0), 0.0)
     if budget < spent - 0.005 or budget > old_budget + 0.005:
