@@ -745,8 +745,8 @@ def run_mobile(browser, base_url: str) -> None:
     stat_columns = page.locator("#today .today-stat-grid").evaluate(
         "element => getComputedStyle(element).gridTemplateColumns.split(' ').length"
     )
-    assert stat_columns == 4, (
-        f"Today quick shortcuts should fit in one row at 390px, got {stat_columns} columns"
+    assert stat_columns == 2, (
+        f"Today quick shortcuts should form a 2x2 grid on a 390px phone, got {stat_columns} columns"
     )
     assert page.locator("#today .today-weather-card").count() == 0, (
         "Weather must not occupy space on the Today dashboard"
@@ -757,6 +757,17 @@ def run_mobile(browser, base_url: str) -> None:
     assert page.locator("#today .today-task:visible").count() == 0, (
         "Task rows must not occupy space on the Today dashboard before the overlay opens"
     )
+    page.locator("#today-quick-fab").click()
+    quick_sheet = page.locator("#today-quick-sheet")
+    assert quick_sheet.is_visible(), "The Today plus button should open quick-add actions"
+    quick_sheet.get_by_role("button", name="🛒 Покупка").click()
+    page.locator("#today-quick-panel").wait_for(state="visible", timeout=5000)
+    product_input = page.locator("#today-quick-panel-body #prod-search-input")
+    assert product_input.is_visible(), "Quick-add purchase should open the actual shopping input"
+    assert product_input.evaluate("element => document.activeElement === element"), (
+        "Quick-add purchase should focus the product input"
+    )
+    page.locator("#today-quick-panel .today-quick-panel-close").click()
     for label, section in (
         ("Покупки", "shopping"), ("Авто", "auto"),
         ("Дела", "tasks"), ("Бюджет", "budget"),
