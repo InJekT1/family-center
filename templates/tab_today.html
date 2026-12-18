@@ -251,6 +251,24 @@
                 buttons.forEach(button=>button.disabled=false);
             }
         });
+        document.getElementById('today-quick-panel-body')?.addEventListener('click',async event=>{
+            const link=event.target.closest('a[href]');
+            const state=window.__todayQuickPanelState;
+            if(!state||!link||link.target==='_blank'||!link.getAttribute('href')?.startsWith('/?tab='))return;
+            event.preventDefault();
+            try{
+                const response=await fetch(link.href,{credentials:'same-origin'});
+                const html=await response.text();
+                if(!response.ok||!html.includes('</html>'))throw new Error('Не удалось обновить раздел');
+                const doc=new DOMParser().parseFromString(html,'text/html');
+                const refreshed=doc.getElementById(state.node.id);
+                if(!refreshed)throw new Error('Раздел не найден в ответе');
+                refreshed.classList.add('active');refreshed.style.display='block';
+                state.node.replaceWith(refreshed);state.node=refreshed;
+                const body=document.getElementById('today-quick-panel-body');
+                if(body)body.scrollTop=0;
+            }catch(error){window.location.assign(link.href);}
+        });
         document.addEventListener('keydown',event=>{if(event.key==='Escape'&&window.__todayQuickPanelState){event.preventDefault();window.closeTodayQuickPanel();}});
         window.toggleTodayQuickSheet=function(){
             const panel=document.getElementById('today-quick-sheet');
