@@ -162,7 +162,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn('href="/?tab=shopping"', response.text)
         self.assertIn('href="/?tab=tasks"', response.text)
         self.assertIn('href="/?tab=chat"', response.text)
-        self.assertIn('/static/family-center-ui.css?v=28', response.text)
+        self.assertIn('/static/family-center-ui.css?v=29', response.text)
         self.assertIn('/static/family-center-ui.js?v=12', response.text)
 
     def test_weather_city_suggestions_allow_one_character(self):
