@@ -676,14 +676,21 @@ def run_desktop(browser, base_url: str) -> None:
 
     for label, section in (
         ("Семейный бюджет", "budget"),
-        ("Аптечка и Врачи", "health"),
         ("Авто", "auto"),
         ("Английский", "english"),
-        ("Хранение вещей", "storage"),
+        ("Семья", "family"),
         ("Профиль", "profile"),
         ("Настройки", "settings"),
     ):
         open_more_section(page, label, section)
+
+    # Health and storage are reached through the family hub tiles.
+    page.goto(base_url + "/?tab=family", wait_until="domcontentloaded")
+    page.locator("#family").get_by_role("link", name=re.compile("Здоровье и лекарства")).click()
+    assert_active_section(page, "health")
+    page.goto(base_url + "/?tab=family", wait_until="domcontentloaded")
+    page.locator("#family").get_by_role("link", name=re.compile("Вещи и хранение")).click()
+    assert_active_section(page, "storage")
 
     # A deep link and browser history must restore the correct section.
     page.goto(base_url + "/?tab=health", wait_until="domcontentloaded")
