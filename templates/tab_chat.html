@@ -20,7 +20,15 @@
 .wave-bar { width: 3px; background: currentColor; border-radius: 2px; }
 </style>
 
-<div id="chat" class="section {% if active_tab == 'chat' %}active{% endif %}">
+<div id="chat" class="section {% if active_tab == 'chat' %}active{% endif %}" aria-labelledby="fc-section-title-chat">
+    <header class="fc-section-heading">
+        <span class="fc-section-icon" aria-hidden="true">💬</span>
+        <div class="fc-section-heading-copy">
+            <div class="fc-section-eyebrow">FAMILY CENTER</div>
+            <h1 class="fc-section-title" id="fc-section-title-chat">Семейный чат</h1>
+            <p class="fc-section-description">Сообщения и договорённости семьи</p>
+        </div>
+    </header>
     <div class="tg-container">
         {% if not active_room %}
         <div class="tg-header">
