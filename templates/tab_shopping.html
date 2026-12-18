@@ -55,7 +55,7 @@
                 <div class="fc-shopping-fund-foot"><span>Потрачено {{ fund.spent | money }} ₽</span><span>Лимит {{ fund.budget | money }} ₽</span></div>
                 <div class="fc-shopping-fund-controls">
                     <button type="button" class="secondary small" onclick="openEditShoppingFund({{ fund.id }}, {{ fund.name | tojson | forceescape }}, {{ fund.budget }})">Изменить</button>
-                    <form action="/shopping/fund/delete/{{ fund.id }}" method="post" onsubmit="return confirm('Удалить фонд «{{ fund.name }}»? История чеков сохранится.');"><button type="submit" class="danger-soft small">Удалить</button></form>
+                    <form action="/shopping/fund/delete/{{ fund.id }}" method="post" onsubmit="return confirm('Удалить этот фонд? История чеков сохранится, остаток вернётся в общий бюджет.');"><button type="submit" class="danger-soft small">Удалить</button></form>
                 </div>
             </article>
             {% endfor %}
