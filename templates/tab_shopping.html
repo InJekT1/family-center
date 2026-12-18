@@ -15,6 +15,10 @@
     <div class="card" role="alert" style="border: 1px solid var(--danger); color: var(--danger);">
         Недостаточно свободных средств в общем бюджете для такого пополнения.
     </div>
+    {% elif fund_error == 'invalid_limit' %}
+    <div class="card" role="alert" style="border: 1px solid var(--danger); color: var(--danger);">
+        Лимит нельзя уменьшить ниже уже потраченной суммы или увеличить без пополнения фонда.
+    </div>
     {% endif %}
     <section class="fc-shopping-funds-top" aria-label="Лимиты и фонды покупок">
         <div class="fc-shopping-funds-heading">
