@@ -733,6 +733,17 @@ def run_mobile(browser, base_url: str) -> None:
 
     login(page, base_url)
     assert_compact_section_headers(page)
+    today = page.locator("#today")
+    assert today.is_visible(), "Today dashboard should be the initial mobile section"
+    assert today.locator("#today-theme-trigger, #today-theme-panel").count() == 0, (
+        "Theme selection must live in Settings, not on the Today dashboard"
+    )
+    stat_columns = page.locator("#today .today-stat-grid").evaluate(
+        "element => getComputedStyle(element).gridTemplateColumns.split(' ').length"
+    )
+    assert stat_columns == 2, (
+        f"Budget and shopping summaries should share a row at 390px, got {stat_columns} columns"
+    )
     assert_shopping_subviews(page)
     nav = page.locator(".bottom-nav")
     assert nav.is_visible(), "Bottom navigation is not visible on mobile"
