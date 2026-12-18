@@ -674,7 +674,7 @@
             <input id="scf-name" name="name" maxlength="50" placeholder="Например, Детские товары" required>
             <label for="scf-budget">Начальный лимит, ₽</label>
             <input id="scf-budget" type="number" name="budget" min="0" step="0.01" value="0" required>
-            <label class="switch-row"><span>Списать начальную сумму с общего бюджета?</span><input type="checkbox" name="deduct_budget" checked></label>
+            <input type="hidden" name="deduct_budget" value="on">
             <p class="fc-shopping-muted">Начальный остаток будет зарезервирован в фонде, а не создан из воздуха.</p>
             <button type="submit" class="success">Создать фонд</button>
         </form>
