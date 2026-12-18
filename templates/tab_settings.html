@@ -7,16 +7,14 @@
             <p class="fc-section-description">Внешний вид, доступ и работа приложения</p>
         </div>
     </header>
-<div class="card fc-settings-card"><h3>Внешний вид</h3><form action="/settings/preferences" method="post">            <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">Тема приложения и чата:</div>
+<div class="card fc-settings-card"><h3>Внешний вид</h3><form action="/settings/preferences" method="post">            <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">Цветовая тема приложения:</div>
             <select name="theme">
-                <option value="light" {% if user.theme == 'light' %}selected{% endif %}>☀️ Классический светлый</option>
-                <option value="tg_dark" {% if user.theme == 'tg_dark' %}selected{% endif %}>🌙 Telegram Ночь (Тёмная)</option>
-                <option value="emerald" {% if user.theme == 'emerald' %}selected{% endif %}>🌲 Изумрудный лес</option>
-                <option value="royal" {% if user.theme == 'royal' %}selected{% endif %}>💎 Королевский синий</option>
-                <option value="sand" {% if user.theme == 'sand' %}selected{% endif %}>🏜 Тёплый песок</option>
-                <option value="lavender" {% if user.theme == 'lavender' %}selected{% endif %}>🪻 Лавандовый закат</option>
-                <option value="graphite" {% if user.theme == 'graphite' %}selected{% endif %}>🖤 Графит минимал (Тёмная)</option>
-                <option value="peach" {% if user.theme == 'peach' %}selected{% endif %}>🍑 Нежный персик</option>
+                <option value="light-air" {% if user.theme in ['light', 'light-air'] %}selected{% endif %}>☁️ Утренний туман</option>
+                <option value="warm-sand" {% if user.theme in ['sand', 'warm-sand'] %}selected{% endif %}>🏜 Тёплый кашемир</option>
+                <option value="soft-lavender" {% if user.theme in ['lavender', 'soft-lavender'] %}selected{% endif %}>🪻 Лавандовый рассвет</option>
+                <option value="nordic-sage" {% if user.theme in ['emerald', 'nordic-sage'] %}selected{% endif %}>🌿 Шалфей и мята</option>
+                <option value="oled-dark" {% if user.theme in ['tg_dark', 'graphite', 'oled-dark'] %}selected{% endif %}>🌑 Графитовая ночь</option>
+                <option value="midnight-ocean" {% if user.theme in ['royal', 'midnight-ocean'] %}selected{% endif %}>🌊 Полуночный океан</option>
             </select>
 
             <div style="margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:12px;position:relative;">
