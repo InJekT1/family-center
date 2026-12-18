@@ -108,15 +108,7 @@ padding: 12px;
                         closeSheet('sheet-more-menu');
                         showTab('budget', null);
                         ">
-                        <span>💰</span><span style="font-size: 12px">Семейный бюджет</span></button>{% endif %}
-                    <button type="button" class="secondary fc-more-family" style="height:54px;flex-direction:column;gap:2px" onclick="closeSheet('sheet-more-menu');showTab('family',null);">
-                        <span>👨‍👩‍👧‍👦</span><span style="font-size:12px">Семья</span></button>
-                    {% if user.show_health %}<button type="button" class="secondary"
-                        style="height: 54px; flex-direction: column; gap: 2px" onclick="
-                    closeSheet('sheet-more-menu');
-                    showTab('health', null);
-                    ">
-                        <span>💊</span><span style="font-size: 12px">Аптечка и Врачи</span></button>{% endif %} {% if
+                        <span>💰</span><span style="font-size: 12px">Семейный бюджет</span></button>{% endif %} {% if
                     user.show_auto %}<button type="button" class="secondary"
                         style="height: 54px; flex-direction: column; gap: 2px" onclick="
                         closeSheet('sheet-more-menu');
@@ -128,13 +120,7 @@ padding: 12px;
                         closeSheet('sheet-more-menu');
                         showTab('english', null);
                         ">
-                        <span>🇬🇧</span><span style="font-size: 12px">Английский</span></button>{% endif %} {% if
-                    user.show_storage %}<button type="button" class="secondary"
-                        style="height: 54px; flex-direction: column; gap: 2px" onclick="
-                            closeSheet('sheet-more-menu');
-                            showTab('storage', null);
-                            ">
-                        <span>📦</span><span style="font-size: 12px">Хранение вещей</span></button>{% endif %}
+                        <span>🇬🇧</span><span style="font-size: 12px">Английский</span></button>{% endif %}
                     <div class="fc-more-group-label">Аккаунт и приложение</div>
                     <button type="button" class="secondary fc-more-action" onclick="closeSheet('sheet-more-menu'); showTab('profile', null);"><span aria-hidden="true">👤</span><span>Профиль</span></button>
                     <button type="button" class="secondary fc-more-action" onclick="closeSheet('sheet-more-menu'); showTab('settings', null);"><span aria-hidden="true">⚙️</span><span>Настройки</span></button>
