@@ -3451,3 +3451,28 @@ class EnglishUnifiedVocabularySRSTests(unittest.TestCase):
         self.assertIn("today-check", template)
         self.assertIn("openTxModal('expense')", template)
         self.assertIn("today-quick-fab", template)
+
+
+class UnifiedSectionInterfaceTests(unittest.TestCase):
+    def test_major_sections_receive_consistent_accessible_compact_headings(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "family-center-ui.js").read_text(encoding="utf-8")
+        styles = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        for section in ("shopping", "budget", "tasks", "chat", "auto", "health", "storage", "profile", "settings"):
+            with self.subTest(section=section):
+                self.assertIn(section + ": [", script)
+                self.assertIn('document.getElementById(id)', script)
+        self.assertIn("section.setAttribute('aria-labelledby', title.id)", script)
+        self.assertIn("fc-section-heading--generated", styles)
+        self.assertIn("family-center-ui.css?v=24", index)
+        self.assertIn("family-center-ui.js?v=11", index)
+
+    def test_existing_today_and_english_headers_are_not_replaced(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "family-center-ui.js").read_text(encoding="utf-8")
+        self.assertIn("// Today and English already have dedicated editorial headers", script)
+        today = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
+        english = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
+        self.assertIn("today-hero", today)
+        self.assertIn("english-course-home", english)
