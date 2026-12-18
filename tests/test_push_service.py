@@ -64,6 +64,8 @@ class VapidKeyPersistenceTests(unittest.TestCase):
             self.assertEqual(tasks, set())
             self.assertEqual(health, {user.id})
             self.assertEqual(send.call_count, 1)
+            self.assertEqual(send.call_args.kwargs["ttl"], 21600)
+            self.assertEqual(send.call_args.kwargs["headers"], {"Urgency": "high"})
         engine.dispose()
 
     def test_expired_push_endpoints_are_removed_on_404_and_410(self):
