@@ -1246,3 +1246,18 @@ body .bottom-nav .nav-item.active{background:var(--accent-soft)!important;color:
 @media (max-width: 360px) {
   #today .today-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Today: show the budget balance legibly on the compact quick-access tile. */
+#today .today-budget-tile .today-quick-value {
+  font-size: clamp(11px, 3.2vw, 15px);
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+}
+@media (max-width: 380px) {
+  #today .today-budget-tile .today-quick-value {
+    font-size: 11px;
+    letter-spacing: -0.03em;
+  }
+}
