@@ -764,6 +764,10 @@ def run_mobile(browser, base_url: str) -> None:
     page.locator("#today-quick-panel").wait_for(state="visible", timeout=5000)
     product_input = page.locator("#today-quick-panel-body #prod-search-input")
     assert product_input.is_visible(), "Quick-add purchase should open the actual shopping input"
+    page.wait_for_function(
+        "() => document.activeElement?.id === 'prod-search-input'",
+        timeout=3000,
+    )
     assert product_input.evaluate("element => document.activeElement === element"), (
         "Quick-add purchase should focus the product input"
     )
