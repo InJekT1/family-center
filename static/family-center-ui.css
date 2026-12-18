@@ -1059,3 +1059,29 @@ body {
   #today .today-events-card { padding: 8px 11px !important; }
   #today .today-events-heading { font-size: 12px; }
 }
+
+/* iPhone-first compact shell and live six-theme color tokens */
+:root{--bg-app:#F3F5F9;--bg-card:#fff;--bg-card-secondary:#E9EEF6;--text-primary:#182033;--text-secondary:#64748B;--accent:#4F46E5;--accent-soft:rgba(79,70,229,.12);--border-card:rgba(30,41,59,.07);--shadow-card:0 8px 26px rgba(32,45,75,.055);--bg:var(--bg-app);--card:var(--bg-card);--text:var(--text-primary);--muted:var(--text-secondary);--primary:var(--accent);--border:var(--border-card);--surface-2:var(--bg-card-secondary)}
+body[data-theme="light-air"],body[data-theme="light"]{--bg-app:#F3F5F9;--bg-card:#fff;--bg-card-secondary:#E9EEF6;--text-primary:#182033;--text-secondary:#64748B;--accent:#4F46E5;--accent-soft:rgba(79,70,229,.12);--border-card:rgba(30,41,59,.07);--shadow-card:0 8px 26px rgba(32,45,75,.055)}
+body[data-theme="warm-sand"],body[data-theme="sand"]{--bg-app:#F7F4EF;--bg-card:#FFFDF9;--bg-card-secondary:#EFE8DE;--text-primary:#332B24;--text-secondary:#847568;--accent:#D97706;--accent-soft:rgba(217,119,6,.13);--border-card:rgba(100,75,45,.10);--shadow-card:0 8px 24px rgba(90,65,35,.06)}
+body[data-theme="soft-lavender"],body[data-theme="lavender"]{--bg-app:#F4F1FA;--bg-card:#fff;--bg-card-secondary:#ECE7F6;--text-primary:#2C2440;--text-secondary:#7B718F;--accent:#7C3AED;--accent-soft:rgba(124,58,237,.12);--border-card:rgba(90,65,140,.09);--shadow-card:0 8px 26px rgba(75,55,120,.06)}
+body[data-theme="nordic-sage"],body[data-theme="emerald"]{--bg-app:#EFF4F1;--bg-card:#fff;--bg-card-secondary:#E3ECE6;--text-primary:#20332B;--text-secondary:#6D8277;--accent:#059669;--accent-soft:rgba(5,150,105,.12);--border-card:rgba(35,90,60,.09);--shadow-card:0 8px 24px rgba(35,75,55,.055)}
+body[data-theme="oled-dark"],body[data-theme="graphite"],body[data-theme="tg_dark"]{color-scheme:dark;--bg-app:#0F1115;--bg-card:#181B22;--bg-card-secondary:#222631;--text-primary:#F1F5F9;--text-secondary:#9AA4B2;--accent:#60A5FA;--accent-soft:rgba(96,165,250,.15);--border-card:rgba(255,255,255,.06);--shadow-card:0 8px 26px rgba(0,0,0,.24)}
+body[data-theme="midnight-ocean"],body[data-theme="royal"]{color-scheme:dark;--bg-app:#0B132B;--bg-card:#1C2541;--bg-card-secondary:#263451;--text-primary:#F0F6FF;--text-secondary:#A5B6D1;--accent:#38BDF8;--accent-soft:rgba(56,189,248,.15);--border-card:rgba(255,255,255,.07);--shadow-card:0 8px 26px rgba(0,0,0,.22)}
+body{background:var(--bg-app)!important;color:var(--text-primary)!important;padding-top:0!important}
+body .container{padding-top:4px!important}
+body .card{background:var(--bg-card);color:var(--text-primary);border:1px solid var(--border-card);box-shadow:var(--shadow-card);border-radius:20px}
+body .bottom-nav{background:color-mix(in srgb,var(--bg-card) 82%,transparent)!important;border-color:var(--border-card)!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding-bottom:calc(8px + env(safe-area-inset-bottom))!important}
+body .bottom-nav .nav-item.active{background:var(--accent-soft)!important;color:var(--accent)!important}
+#today .today-hero{padding:8px 2px 12px;border:0;border-radius:0;background:transparent;box-shadow:none}
+#today .today-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#today .today-stat{padding:16px;margin:0;min-width:0}
+#today .today-stat:first-child{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px}
+#today .today-stat-value{font-size:24px;font-weight:800;color:var(--text-primary)}
+#today .today-stat-actions button{min-height:34px;height:34px;padding:0 9px;font-size:12px}
+#today .today-count{background:var(--accent-soft);color:var(--accent)}
+#today .today-task,#today .today-event{border-color:var(--border-card)}
+#today .today-check{border-color:var(--accent);color:var(--accent);background:var(--bg-card-secondary)}
+#today .today-progress{background:var(--bg-card-secondary)}
+#today .today-progress-track span{background:var(--accent)}
+@media(max-width:380px){#today .today-stat:first-child{align-items:flex-start;flex-direction:column}}
