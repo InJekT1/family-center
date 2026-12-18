@@ -3540,8 +3540,8 @@ def create_smart_task(
     except Exception:
         db.rollback()
         logger.exception("Could not save task or task list for user_id=%s", user.id)
-        return RedirectResponse(url="/?tab=tasks&err=task_save_failed", status_code=303)
-    return RedirectResponse(url="/?tab=tasks", status_code=303)
+        return RedirectResponse(url=return_url + "&err=task_save_failed", status_code=303)
+    return RedirectResponse(url=return_url, status_code=303)
 
 @app.post("/tasklist/edit/{list_id}")
 def edit_task_list(list_id: int, request: Request, title: str = Form(...), rem1: str = Form(""), rem2: str = Form(""), db: Session = Depends(database.get_db)):
