@@ -3677,3 +3677,27 @@ class VoiceShoppingDictationRegressionTests(unittest.TestCase):
         self.assertIn("vdRec = null", script)
         self.assertIn("recognition.stop()", script)
         self.assertIn("recognition.abort()", script)
+
+
+class ShoppingHubAndFundsTests(unittest.TestCase):
+    def test_shopping_uses_four_tile_hub_and_funds_are_above_it(self):
+        root = Path(__file__).resolve().parents[1]
+        shopping = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        funds = shopping.index('class="fc-shopping-funds-top"')
+        hub = shopping.index('class="fc-shopping-hub"')
+        self.assertLess(funds, hub)
+        for tab in ("list", "mealplan", "recipes", "history"):
+            self.assertIn('data-shopping-tab="' + tab + '"', shopping)
+        self.assertIn("fc-shopping-tile", shopping)
+        self.assertIn("grid-template-columns:repeat(2,minmax(0,1fr))", (root / "static" / "family-center-ui.css").read_text(encoding="utf-8"))
+
+    def test_custom_shopping_funds_have_crud_and_receipt_support(self):
+        root = Path(__file__).resolve().parents[1]
+        main = (root / "app" / "main.py").read_text(encoding="utf-8")
+        models = (root / "app" / "models.py").read_text(encoding="utf-8")
+        modals = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        self.assertIn("class ShoppingFund(Base)", models)
+        for route in ("/shopping/fund/create", "/shopping/fund/edit/{fund_id}", "/shopping/fund/delete/{fund_id}", "/shopping/fund/topup-custom/{fund_id}"):
+            self.assertIn(route, main)
+        self.assertIn('value="custom:{{ fund.id }}"', modals)
+        self.assertIn('fund_type.startswith("custom:")', main)
