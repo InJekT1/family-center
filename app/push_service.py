@@ -149,7 +149,11 @@ def _deliver_to_subscriptions(subs: list, title: str, body: str, url: str, db: S
                 },
                 data=payload,
                 vapid_private_key=keys["private_key"],
-                vapid_claims={"sub": "mailto:admin@familycenter.local"}
+                vapid_claims={"sub": "mailto:admin@familycenter.local"},
+                # Keep notifications queued while a mobile device is temporarily unreachable.
+                # Medicine and other health reminders remain available for up to six hours.
+                ttl=21600 if category == "health" else 3600,
+                headers={"Urgency": "high" if category == "health" else "normal"},
             )
             delivered_user_ids.add(usr.id)
         except WebPushException as ex:
