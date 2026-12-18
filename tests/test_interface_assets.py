@@ -3656,3 +3656,21 @@ class ShoppingAisleAndQuickFundTests(unittest.TestCase):
         self.assertIn("shopping_sections_by_store", main)
         store_summary = shopping[shopping.index('class="fc-shopping-store"'):shopping.index('{% if shopping_active %}')]
         self.assertNotIn(" open", store_summary)
+
+
+class VoiceShoppingDictationRegressionTests(unittest.TestCase):
+    def test_home_quick_shopping_has_voice_entry_and_real_input_target(self):
+        root = Path(__file__).resolve().parents[1]
+        today = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
+        self.assertIn('id="today-quick-shopping-name"', today)
+        self.assertIn("startVoiceDictation('shopping')", today)
+        self.assertIn('aria-label="Добавить продукты голосом"', today)
+
+    def test_voice_recognition_waits_for_final_result_before_applying(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+        self.assertIn("vdApplyOnEnd = true", script)
+        self.assertIn("if (vdApplyOnEnd)", script)
+        self.assertIn("applyVoiceDictationText()", script)
+        self.assertIn("recognition.stop()", script)
+        self.assertIn("recognition.abort()", script)
