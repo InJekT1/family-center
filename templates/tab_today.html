@@ -61,15 +61,15 @@
         #today .today-quick-value { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); font-size:9px; line-height:1.1; font-variant-numeric:tabular-nums; }
         #today .today-quick-tile:active { transform:scale(.97); }
         #today .today-quick-tile:focus-visible { outline:3px solid var(--primary); outline-offset:2px; }
-        #today .today-quick-panel[hidden] { display:none !important; }
-        #today .today-quick-panel { position:fixed; inset:0; z-index:140; display:flex; align-items:flex-end; justify-content:center; padding:12px 10px calc(10px + env(safe-area-inset-bottom)); background:rgba(15,23,42,.48); backdrop-filter:blur(5px); -webkit-backdrop-filter:blur(5px); }
-        #today .today-quick-panel-dialog { width:min(100%,620px); max-height:min(88dvh,900px); display:flex; flex-direction:column; overflow:hidden; border:1px solid var(--border-card); border-radius:22px; background:var(--bg-card); color:var(--text-primary); box-shadow:0 20px 60px rgba(0,0,0,.24); }
-        #today .today-quick-panel-head { min-height:54px; flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 15px; border-bottom:1px solid var(--border-card); font-size:15px; }
-        #today .today-quick-panel-close { width:34px; height:34px; min-height:34px; padding:0; border:0; border-radius:50%; background:var(--bg-card-secondary,var(--surface-2,var(--bg))); color:var(--text-primary); font-size:24px; line-height:1; }
-        #today .today-quick-panel-body { min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:10px 12px calc(18px + env(safe-area-inset-bottom)); }
-        #today .today-quick-panel-body > .section { display:block !important; width:100%; max-height:none; padding:0; margin:0; }
-        #today .today-quick-panel-body > .section > .fc-section-heading { display:none; }
-        #today .today-quick-panel-body > .section .card { max-width:100%; }
+        .today-quick-panel[hidden] { display:none !important; }
+        .today-quick-panel { position:fixed; inset:0; z-index:140; display:flex; align-items:flex-end; justify-content:center; padding:12px 10px calc(10px + env(safe-area-inset-bottom)); background:rgba(15,23,42,.48); backdrop-filter:blur(5px); -webkit-backdrop-filter:blur(5px); }
+        .today-quick-panel-dialog { width:min(100%,620px); max-height:min(88dvh,900px); display:flex; flex-direction:column; overflow:hidden; border:1px solid var(--border-card); border-radius:22px; background:var(--bg-card); color:var(--text-primary); box-shadow:0 20px 60px rgba(0,0,0,.24); }
+        .today-quick-panel-head { min-height:54px; flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 15px; border-bottom:1px solid var(--border-card); font-size:15px; }
+        .today-quick-panel-close { width:34px; height:34px; min-height:34px; padding:0; border:0; border-radius:50%; background:var(--bg-card-secondary,var(--surface-2,var(--bg))); color:var(--text-primary); font-size:24px; line-height:1; }
+        .today-quick-panel-body { min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:10px 12px calc(18px + env(safe-area-inset-bottom)); }
+        .today-quick-panel-body > .section { display:block !important; width:100%; max-height:none; padding:0; margin:0; }
+        .today-quick-panel-body > .section > .fc-section-heading { display:none; }
+        .today-quick-panel-body > .section .card { max-width:100%; }
         @media (max-width:380px) {
             #today .today-stat-grid { gap:5px; }
             #today .today-quick-tile { min-height:76px; padding:7px 2px; border-radius:12px; }
@@ -280,6 +280,9 @@
     <button type="button" id="today-quick-fab" aria-label="Быстро добавить" style="position:fixed;right:18px;bottom:calc(82px + env(safe-area-inset-bottom));z-index:100;width:52px;height:52px;min-height:52px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:white;box-shadow:0 8px 22px color-mix(in srgb,var(--accent) 32%,transparent);font-size:28px;border:0;" onclick="toggleTodayQuickSheet()">+</button>
     <script>
     (function(){
+        // Render the fixed quick panel at document level so mobile navigation or transformed sections cannot cover it.
+        const quickPanel=document.getElementById('today-quick-panel');
+        if(quickPanel&&quickPanel.parentElement!==document.body)document.body.appendChild(quickPanel);
         window.openTodayQuickPanel=function(name){
             const panel=document.getElementById('today-quick-panel');
             const title=document.getElementById('today-quick-panel-title');
