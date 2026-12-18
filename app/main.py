@@ -1245,6 +1245,51 @@ def home(
     required_tab_flag = tab_permissions.get(tab)
     if required_tab_flag and not getattr(user, required_tab_flag, False):
         tab = "today"
+
+    # Keep the family hub and child-growth page lightweight. The shared home
+    # handler used to load every module even when only the family landing page
+    # was requested.
+    if tab in {"family", "family_growth"}:
+        family_members = db.query(models.User).filter(
+            models.User.family_id == family.id
+        ).all()
+        child_profiles = db.query(models.ChildProfile).filter(
+            models.ChildProfile.family_id == family.id
+        ).order_by(models.ChildProfile.id.asc()).all()
+        child_growth_by_child = {}
+        if tab == "family_growth":
+            for child in child_profiles:
+                child_growth_by_child[child.id] = db.query(
+                    models.ChildGrowthRecord
+                ).filter(
+                    models.ChildGrowthRecord.family_id == family.id,
+                    models.ChildGrowthRecord.child_id == child.id,
+                ).order_by(
+                    models.ChildGrowthRecord.measured_at.desc(),
+                    models.ChildGrowthRecord.id.desc(),
+                ).all()
+
+        return templates.TemplateResponse(
+            request=request,
+            name="index.html",
+            context={
+                "user": user, "family": family, "members": family_members,
+                "active_tab": tab, "b_mode": b_mode, "err": err, "ok_msg": ok_msg,
+                "fund_error": fund_error, "fuel_error": fuel_error,
+                "mileage_error": mileage_error, "piggy_error": piggy_error,
+                "notification_preferences": None,
+                "categories": [], "catalog": [], "shopping_active": [],
+                "recipes_by_cat": {}, "task_lists_data": [], "cal_reminders": [],
+                "bdays": [], "banks": [], "push_reminders": [],
+                "active_room": None, "active_room_grouped": [],
+                "all_words": [], "user_prog": {}, "eng_lvl": None,
+                "level_order": english_data.LEVEL_ORDER,
+                "child_profiles": child_profiles,
+                "child_growth_by_child": child_growth_by_child,
+                "now_msk_str": realtime.now_msk().strftime("%Y-%m-%dT%H:%M"),
+                "has_assigned_tasks": False, "total_unread_chat": 0,
+            },
+        )
     today_for_budget = realtime.now_msk().date()
     active_close = db.query(models.PeriodCloseSnapshot).filter(
         models.PeriodCloseSnapshot.family_id == family.id,
