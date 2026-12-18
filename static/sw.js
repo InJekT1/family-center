@@ -1,17 +1,17 @@
-const CACHE_VERSION = 'family-center-shell-v98';
+const CACHE_VERSION = 'family-center-shell-v99';
 const REQUIRED_OFFLINE_ASSETS = [
     '/static/family-center-inline.css?v=5',
-    '/static/family-center-ui.css?v=28',
+    '/static/family-center-ui.css?v=29',
     '/static/offline.html',
     '/static/local-security.js?v=2',
     '/static/secure-offline-store.js?v=8',
     '/static/secure-offline-session.js?v=13',
     '/static/secure-offline-bridge.js?v=2',
-    '/static/offline-tasks.js?v=49'
+    '/static/offline-tasks.js?v=50'
 ];
 const SHELL_ASSETS = [
     '/static/family-center-inline.css?v=5',
-    '/static/family-center-ui.css?v=28',
+    '/static/family-center-ui.css?v=29',
     '/static/family-center-ui.js?v=12',
     '/static/car-calculators.js?v=2',
     '/static/manifest.json',
@@ -22,7 +22,7 @@ const SHELL_ASSETS = [
     '/static/local-security.js?v=2',
     '/static/secure-offline-store.js?v=8',
     '/static/secure-offline-session.js?v=13',
-    '/static/offline-tasks.js?v=49',
+    '/static/offline-tasks.js?v=50',
     '/static/secure-offline-bridge.js?v=2'
 ];
 
