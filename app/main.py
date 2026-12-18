@@ -3492,14 +3492,17 @@ def create_smart_task(
     rem2: str = Form(""),
     is_shared: str = Form(None),
     allowed_ids: list[str] = Form([]),
+    return_tab: str = Form("tasks"),
     db: Session = Depends(database.get_db)
 ):
     user = get_current_user(request, db)
     clean_title = (title or "").strip()
+    safe_return_tab = "today" if return_tab == "today" else "tasks"
+    return_url = f"/?tab={safe_return_tab}"
     if not user or not user.show_tasks:
         return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if not clean_title or mode not in ("single", "list"):
-        return RedirectResponse(url="/?tab=tasks&err=invalid_task", status_code=303)
+        return RedirectResponse(url=return_url + "&err=invalid_task", status_code=303)
 
     try:
         family_user_ids = {
@@ -3550,7 +3553,7 @@ def edit_task_list(list_id: int, request: Request, title: str = Form(...), rem1:
         tl.title = title.strip()
         tl.reminders_json = json.dumps([r for r in [rem1, rem2] if r and r.strip()])
         db.commit()
-    return RedirectResponse(url="/?tab=tasks", status_code=303)
+    return RedirectResponse(url=return_url, status_code=303)
 
 @app.post("/taskitem/add/{list_id}")
 def add_task_item(list_id: int, request: Request, title: str = Form(...), time_slot: str = Form(""), db: Session = Depends(database.get_db)):
