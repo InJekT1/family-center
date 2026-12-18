@@ -162,7 +162,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn('href="/?tab=shopping"', response.text)
         self.assertIn('href="/?tab=tasks"', response.text)
         self.assertIn('href="/?tab=chat"', response.text)
-        self.assertIn('/static/family-center-ui.css?v=30', response.text)
+        self.assertIn('/static/family-center-ui.css?v=32', response.text)
         self.assertIn('/static/family-center-ui.js?v=13', response.text)
 
     def test_family_hub_and_child_growth_records_are_family_scoped(self):
