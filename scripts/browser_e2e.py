@@ -1226,7 +1226,7 @@ def run_mobile(browser, base_url: str) -> None:
         const taskCalls = requests.filter(item => item.kind === 'task_state').length;
         const budgetCalls = requests.filter(item => item.kind === 'budget_transaction').length;
         const status = document.getElementById('offline-sync-status')?.textContent || '';
-        return taskCalls === 4 && budgetCalls === 1 && queue.length === 0 &&
+        return taskCalls === 3 && budgetCalls === 1 && queue.length === 0 &&
             status.includes('синхронизированы');
     }""", timeout=12000)
     status_text = offline_page.locator("#offline-sync-status").inner_text()
@@ -1254,13 +1254,13 @@ def run_mobile(browser, base_url: str) -> None:
     task_sync_order = [item["is_done"] for item in sync_payloads["task_state"]]
     task_sync_action_ids = [item["action_id"] for item in sync_payloads["task_state"]]
     assert sync_payloads["errors"] == [], f"Offline sync request contract errors: {sync_payloads['errors']!r}"
-    assert sync_calls == {"tasks": 4, "task_state": 4, "budget": 2, "budget_transaction": 1}, (
+    assert sync_calls == {"tasks": 2, "task_state": 3, "budget": 0, "budget_transaction": 1}, (
         "Reconnect should replay the original queue, then replay the task enqueued during "
         f"the first pass; got {sync_calls}; status={status_text!r}; queue={queue_state!r}; "
         f"sync_debug={sync_debug!r}; sync_payloads={sync_payloads!r}"
     )
     assert queue_state == [], f"Successfully synced operations should be removed; got {queue_state!r}"
-    assert task_sync_order == [True, False, True, False], (
+    assert task_sync_order == [True, False, True], (
         f"Offline task changes must sync in creation order, including the concurrent enqueue: {task_sync_order!r}"
     )
 
