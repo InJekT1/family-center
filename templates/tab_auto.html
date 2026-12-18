@@ -137,7 +137,15 @@
             <div style="font-size:12px;color:var(--muted);font-weight:650;">Фонд автомобиля</div>
         </div>
         <div style="font-size:22px;font-weight:800;margin:2px 0;">{{ car.maintenance_fund | money }} ₽</div>
-        <div style="font-size:11px;color:var(--muted);">Бензин в месяц: {{ car.fuel_budget_month | money }} ₽ · Потрачено: {{ car.fuel_spent_month | money }} ₽</div>
+        {% set fuel_remaining = car.fuel_budget_month - car.fuel_spent_month %}
+        {% set fuel_pct = (car.fuel_spent_month / car.fuel_budget_month * 100) | round if car.fuel_budget_month > 0 else 0 %}
+        <div style="font-size:11px;color:var(--muted);">Месячный бюджет на бензин · {{ car.fuel_budget_month | money }} ₽</div>
+        <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:5px;">
+            <span style="font-size:12px;color:var(--muted);">Осталось на бензин</span>
+            <b style="font-size:15px;color:{{ 'var(--danger)' if fuel_remaining < 0 else 'var(--success)' }};">{{ fuel_remaining | money }} ₽</b>
+        </div>
+        <div class="progress-bg" style="height:5px;margin:6px 0 2px;"><div class="progress-fill" style="width:{{ [fuel_pct, 100] | min }}%;"></div></div>
+        <div style="font-size:10px;color:var(--muted);">Потрачено {{ car.fuel_spent_month | money }} ₽</div>
         <div class="grid-2" style="margin-top:8px;gap:6px;">
             <button type="button" class="success small" style="height:36px;font-size:12px;" onclick="openSheet('sheet-car-deposit')">＋ Пополнить</button>
             <button type="button" class="secondary small" style="height:36px;font-size:12px;" onclick="openSheet('sheet-car-fuel')">⛽ Заправка</button>
