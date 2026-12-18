@@ -3475,6 +3475,17 @@ class UnifiedSectionInterfaceTests(unittest.TestCase):
         self.assertIn("today-hero", today)
         self.assertIn("english-course-home", english)
 
+    def test_shopping_tabs_are_programmatically_connected_to_their_panels(self):
+        root = Path(__file__).resolve().parents[1]
+        shopping = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        for tab in ("list", "mealplan", "recipes", "history"):
+            with self.subTest(tab=tab):
+                self.assertIn(f'id="shopping-tab-{tab}"', shopping)
+                self.assertIn(f'aria-controls="shopping-view-{tab}"', shopping)
+                self.assertIn(f'id="shopping-view-{tab}"', shopping)
+                self.assertIn(f'aria-labelledby="shopping-tab-{tab}"', shopping)
+                self.assertIn('role="tabpanel"', shopping)
+
     def test_budget_income_confirmations_collapse_only_when_no_action_is_pending(self):
         root = Path(__file__).resolve().parents[1]
         budget = (root / "templates" / "tab_budget.html").read_text(encoding="utf-8")
