@@ -222,6 +222,10 @@ optional_user = models.User(
     is_admin=True,
 )
 db.add_all([user, optional_user])
+db.add(models.TaskItem(
+    family_id=family.id, owner_id=user.id, title="Quick panel task",
+    is_shared=True, is_done=False, due_date="",
+))
 db.commit()
 db.close()
 """
@@ -764,6 +768,17 @@ def run_mobile(browser, base_url: str) -> None:
         if section == "tasks":
             quick_tasks = page.locator("#today-quick-panel-body > #today-quick-tasks")
             assert quick_tasks.is_visible(), "The task shortcut should show today's compact checklist"
+            quick_check = quick_tasks.get_by_role("button", name="Отметить выполненной: Quick panel task")
+            if quick_check.count():
+                quick_check.click()
+                page.wait_for_function(
+                    "() => document.querySelector('#today-quick-panel')?.hidden === false && "
+                    "document.querySelector('#today-quick-tasks .today-task.is-complete')",
+                    timeout=8000,
+                )
+                assert page.locator("#today.active").is_visible(), (
+                    "Completing a task from the overlay must keep the Today dashboard open"
+                )
             full_tasks = quick_tasks.get_by_role("button", name="Все задачи и списки →")
             if full_tasks.count():
                 full_tasks.click()
