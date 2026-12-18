@@ -1385,7 +1385,7 @@ class InterfaceAssetTests(unittest.TestCase):
         for nav_id in ("nav-today", "nav-shopping", "nav-tasks", "nav-chat"):
             with self.subTest(nav_id=nav_id):
                 nav_item = re.search(
-                    rf'<(?:a|button)\\b[^>]*id="{nav_id}"[^>]*>(.*?)</(?:a|button)>',
+                    rf'<(?:a|button)\b[^>]*id="{nav_id}"[^>]*>(.*?)</(?:a|button)>',
                     index,
                     re.DOTALL,
                 )
