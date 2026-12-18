@@ -1,4 +1,12 @@
-<div id="tasks" class="section {% if active_tab == 'tasks' %}active{% endif %}">
+<div id="tasks" class="section {% if active_tab == 'tasks' %}active{% endif %}" aria-labelledby="fc-section-title-tasks">
+    <header class="fc-section-heading">
+        <span class="fc-section-icon" aria-hidden="true">✓</span>
+        <div class="fc-section-heading-copy">
+            <div class="fc-section-eyebrow">FAMILY CENTER</div>
+            <h1 class="fc-section-title" id="fc-section-title-tasks">Дела семьи</h1>
+            <p class="fc-section-description">Общие задачи, личные дела и напоминания</p>
+        </div>
+    </header>
     <div class="card fc-push-setup">
         <div class="row">
             <div class="fc-push-setup-copy"><span aria-hidden="true">🔔</span><span>Уведомления на этом устройстве</span></div>
