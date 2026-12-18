@@ -289,7 +289,8 @@
                     refreshed.classList.add('active');refreshed.style.display='block';
                     state.node.replaceWith(refreshed);state.node=refreshed;
                 }
-                refreshed.querySelectorAll('input[name="return_tab"]').forEach(input=>input.value='today');
+                state.returns=[];
+                refreshed.querySelectorAll('input[name="return_tab"]').forEach(input=>{state.returns.push([input,input.value]);input.value='today';});
                 document.querySelectorAll('.sheet.open').forEach(sheet=>sheet.classList.remove('open'));
                 const body=document.getElementById('today-quick-panel-body');
                 if(body)body.scrollTop=0;
@@ -313,6 +314,8 @@
                 const refreshed=doc.getElementById(state.node.id);
                 if(!refreshed)throw new Error('Раздел не найден в ответе');
                 refreshed.classList.add('active');refreshed.style.display='block';
+                state.returns=[];
+                refreshed.querySelectorAll('input[name="return_tab"]').forEach(input=>{state.returns.push([input,input.value]);input.value='today';});
                 state.node.replaceWith(refreshed);state.node=refreshed;
                 const body=document.getElementById('today-quick-panel-body');
                 if(body)body.scrollTop=0;
