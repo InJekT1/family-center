@@ -191,6 +191,48 @@ class RouteAuthorizationTests(unittest.TestCase):
         ):
             self.assertNotIn("from " + unrelated_table, sql)
 
+    def test_child_growth_page_batches_growth_records_and_skips_other_modules(self):
+        from sqlalchemy import event
+
+        with self.TestSessionLocal() as db:
+            first = models.ChildProfile(family_id=self.family_a_id, name="Child A")
+            second = models.ChildProfile(family_id=self.family_a_id, name="Child B")
+            db.add_all([first, second])
+            db.flush()
+            db.add_all([
+                models.ChildGrowthRecord(
+                    family_id=self.family_a_id, child_id=first.id,
+                    measured_at="2026-12-01", height_cm=100, weight_kg=15,
+                ),
+                models.ChildGrowthRecord(
+                    family_id=self.family_a_id, child_id=second.id,
+                    measured_at="2026-12-02", height_cm=90, weight_kg=13,
+                ),
+            ])
+            db.commit()
+
+        statements = []
+        def capture_sql(conn, cursor, statement, parameters, context, executemany):
+            statements.append(statement.lower())
+
+        event.listen(self.engine, "before_cursor_execute", capture_sql)
+        try:
+            response = self.client.get("/?tab=family_growth")
+        finally:
+            event.remove(self.engine, "before_cursor_execute", capture_sql)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('id="family_growth" class="section active"', response.text)
+        self.assertIn("Child A", response.text)
+        self.assertIn("Child B", response.text)
+        sql = "\\n".join(statements)
+        self.assertEqual(sql.count("from child_growth_records"), 1)
+        for unrelated_table in (
+            "transactions", "chat_messages", "english_words",
+            "shopping_items", "medicine_cabinet_items", "car_logs",
+        ):
+            self.assertNotIn("from " + unrelated_table, sql)
+
     def test_family_hub_and_child_growth_records_are_family_scoped(self):
         hub = self.client.get("/?tab=family")
         self.assertEqual(hub.status_code, 200)
