@@ -815,6 +815,31 @@
             <label style="font-size:12px;color:var(--muted);">Повторять напоминание, если не подтверждено</label>
             <select name="reminder_interval_minutes"><option value="10">Каждые 10 минут</option><option value="15">Каждые 15 минут</option><option value="30" selected>Каждые 30 минут</option><option value="60">Каждый час</option><option value="120">Каждые 2 часа</option></select>
             <input type="hidden" name="interval_hours" value="6">
+            <div id="treatment-schedule-preview" style="padding:10px 12px;border-radius:12px;background:var(--bg-secondary,var(--border));font-size:12px;line-height:1.5;margin:8px 0;" aria-live="polite">Предлагаемое время: 08:00, 13:00, 19:00</div>
+            <script>
+            (() => {
+                const form = document.getElementById('treatment-course-form');
+                const output = document.getElementById('treatment-schedule-preview');
+                if (!form || !output || form.dataset.previewReady) return;
+                form.dataset.previewReady = '1';
+                const read = name => form.querySelector('[name="' + name + '"]').value;
+                const format = value => String(Math.floor(value / 60) % 24).padStart(2, '0') + ':' + String(value % 60).padStart(2, '0');
+                const update = () => {
+                    const count = Math.max(1, Math.min(8, Number(read('doses_per_day')) || 1));
+                    const meals = ['breakfast_time','lunch_time','dinner_time'].map(name => {
+                        const parts = read(name).split(':').map(Number);
+                        return parts[0] * 60 + parts[1];
+                    });
+                    let anchors = count <= 3 ? ({1:[meals[0]],2:[meals[0],meals[2]],3:meals})[count] : Array.from({length:count},(_,i)=>Math.round(420+i*900/(count-1)));
+                    const relation = read('meal_relation');
+                    const offset = relation === 'before' ? -30 : relation === 'after' ? 30 : relation === 'fasting' ? -60 : 0;
+                    output.textContent = 'Предлагаемое время первого дня: ' + anchors.map(value => format(Math.max(0,Math.min(1439,value+offset)))).join(' · ') + '. Сверьте его с назначением врача.';
+                };
+                form.addEventListener('input', update);
+                form.addEventListener('change', update);
+                update();
+            })();
+            </script>
             <p style="font-size:11px;color:var(--muted);line-height:1.4;">Проверьте предложенное расписание по назначению врача перед запуском курса.</p>
             <button type="submit" class="success">Создать курс и расписание</button>
         </form>
