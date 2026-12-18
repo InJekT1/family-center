@@ -171,7 +171,9 @@
             <div class="today-quick-panel-head"><strong id="today-quick-panel-title">Быстрый просмотр</strong><button type="button" class="today-quick-panel-close" aria-label="Закрыть" onclick="closeTodayQuickPanel()">×</button></div>
             <div id="today-quick-panel-body" class="today-quick-panel-body">
                 <div id="today-quick-tasks" hidden>
-                    <div class="today-quick-task-heading"><strong>Задачи на сегодня</strong><span class="today-count" aria-label="{{ active_today_tasks | length }} активных задач">{{ active_today_tasks | length }}</span></div>
+                    <details class="today-fold">
+                        <summary><span style="font-size:14px;font-weight:750;">Задачи на сегодня</span><span class="today-count" aria-label="{{ active_today_tasks | length }} активных задач">{{ active_today_tasks | length }}</span></summary>
+                        <div style="padding-top:7px;">
                     {% if today_tasks %}
                     <div class="today-progress" aria-label="Прогресс задач за сегодня">
                         <div class="row" style="justify-content:space-between;gap:8px;margin-bottom:7px;"><span class="today-muted">Выполнено</span><strong style="font-size:12px;">{{ completed_today_tasks | length }} из {{ today_tasks | length }}</strong></div>
@@ -200,6 +202,8 @@
                         {% endif %}
                     {% endif %}
                     {% if user.show_tasks or has_assigned_tasks %}<button type="button" class="secondary" style="width:100%;margin-top:10px;" onclick="openTodayQuickPanel('tasks-full')">Все задачи и списки →</button>{% endif %}
+                        </div>
+                    </details>
                 </div>
             </div>
         </div>
@@ -223,7 +227,7 @@
             if(name==='tasks'){
                 if(!quickTasks)return;
                 window.__todayQuickPanelState={taskMode:true,quickNode:quickTasks,scrollY:window.scrollY,returns:[]};
-                quickTasks.hidden=false;title.textContent=names[name];
+                quickTasks.hidden=false;const taskDetails=quickTasks.querySelector('details');if(taskDetails)taskDetails.open=true;title.textContent=names[name];
                 panel.hidden=false;panel.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';
                 panel.querySelector('.today-quick-panel-close')?.focus();return;
             }
@@ -245,7 +249,7 @@
             const state=window.__todayQuickPanelState;
             if(!panel||!body||!state)return;
             state.returns.forEach(([input,value])=>{if(input.isConnected)input.value=value;});
-            if(state.taskMode){state.quickNode.hidden=true;}
+            if(state.taskMode){state.quickNode.hidden=true;const taskDetails=state.quickNode.querySelector('details');if(taskDetails)taskDetails.open=false;}
             else{
                 if(state.next&&state.next.parentNode===state.parent)state.parent.insertBefore(state.node,state.next);else state.parent.appendChild(state.node);
                 state.node.className=state.className;
@@ -280,7 +284,7 @@
                 const refreshed=doc.getElementById(state.taskMode?'today-quick-tasks':state.node.id);
                 if(!refreshed)throw new Error('Раздел не найден в ответе');
                 if(state.taskMode){
-                    refreshed.hidden=false;state.quickNode.replaceWith(refreshed);state.quickNode=refreshed;
+                    refreshed.hidden=false;const taskDetails=refreshed.querySelector('details');if(taskDetails)taskDetails.open=true;state.quickNode.replaceWith(refreshed);state.quickNode=refreshed;
                 }else{
                     refreshed.classList.add('active');refreshed.style.display='block';
                     state.node.replaceWith(refreshed);state.node=refreshed;
