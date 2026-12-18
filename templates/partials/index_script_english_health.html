@@ -352,7 +352,7 @@
                 setTimeout(() => btn.classList.remove('is-busy'), 2000);
             }}, true);
 
-        let vdRec = null, vdText = '', vdTarget = '', vdFinalizing = false;
+        let vdRec = null, vdText = '', vdTarget = '', vdFinalizing = false, vdApplyOnEnd = false;
         function startVoiceDictation(target) {
             const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
             if (!SpeechRec) {
