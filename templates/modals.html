@@ -669,7 +669,7 @@
     <div class="sheet">
         <div class="row"><h3 style="margin:0">＋ Новый фонд покупок</h3><button type="button" class="secondary small" onclick="closeSheet('sheet-create-shopping-fund')">✕</button></div>
         <form action="/shopping/fund/create" method="post">
-            <input type="hidden" name="operation_key" value="{{ budget_operation_token }}-shopping-fund-create">
+            <input type="hidden" id="scf-operation-key" name="operation_key" value="{{ budget_operation_token }}-shopping-fund-create">
             <label for="scf-name">Название фонда</label>
             <input id="scf-name" name="name" maxlength="50" placeholder="Например, Детские товары" required>
             <label for="scf-budget">Начальный лимит, ₽</label>
