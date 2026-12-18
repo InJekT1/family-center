@@ -5556,6 +5556,26 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertFalse(item.is_shared)
             self.assertEqual(item.allowed_users or "", str(self.user_b_id))
 
+        # The Today quick-add flow creates the same task but returns to the dashboard.
+        from_today = self.client.post("/task/create_smart", data={
+            "mode": "single", "title": "Quick task from Today",
+            "return_tab": "today", "is_shared": "on",
+        }, follow_redirects=False)
+        self.assertEqual(from_today.status_code, 303)
+        self.assertEqual(from_today.headers.get("location"), "/?tab=today")
+        with self.TestSessionLocal() as db:
+            self.assertIsNotNone(db.query(models.TaskItem).filter_by(
+                family_id=self.family_a_id, title="Quick task from Today",
+            ).one())
+
+        # Untrusted return targets are normalized to the tasks section.
+        invalid_return = self.client.post("/task/create_smart", data={
+            "mode": "single", "title": "Safe fallback task",
+            "return_tab": "https://example.invalid", "is_shared": "on",
+        }, follow_redirects=False)
+        self.assertEqual(invalid_return.status_code, 303)
+        self.assertEqual(invalid_return.headers.get("location"), "/?tab=tasks")
+
         listed = self.client.post("/task/create_smart", data={
             "mode": "list", "title": "Private checklist",
             "tasks_text": "First step\nSecond step",
