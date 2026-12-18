@@ -1514,6 +1514,17 @@ def home(
         st_key = item.store_name or "Любой"
         shopping_by_store.setdefault(st_key, []).append(item)
 
+    shopping_sections_by_store = {}
+    for store_title, items in shopping_by_store.items():
+        aisle_map = {}
+        for item in items:
+            aisle_order, aisle_title = _shopping_aisle(item.name)
+            aisle_map.setdefault((aisle_order, aisle_title), []).append(item)
+        shopping_sections_by_store[store_title] = [
+            {"title": aisle_title, "items": sorted(aisle_items, key=lambda product: (product.name or "").casefold())}
+            for (aisle_order, aisle_title), aisle_items in sorted(aisle_map.items())
+        ]
+
     all_recipes = db.query(models.Recipe).filter(models.Recipe.family_id == family.id).order_by(models.Recipe.title.asc()).all()
     recipes_by_cat = {}
     for r in all_recipes:
@@ -2141,7 +2152,7 @@ def home(
             "salary_cycle_status": salary_cycle_status,
             "today_label": today_label, "now_msk_str": realtime.now_msk().strftime("%Y-%m-%dT%H:%M"), "total_income": total_income if user.show_budget else 0, "total_expense": total_expense if user.show_budget else 0, "free_balance": free_balance if user.show_budget else 0,
             "stores": stores if user.show_shopping else [], "catalog": catalog if user.show_shopping else [], "shopping_active": shopping_active if user.show_shopping else [],
-            "shopping_by_store": shopping_by_store if user.show_shopping else {}, "shopping_base": shopping_base if user.show_shopping else [],
+            "shopping_by_store": shopping_by_store if user.show_shopping else {}, "shopping_sections_by_store": shopping_sections_by_store if user.show_shopping else {}, "shopping_base": shopping_base if user.show_shopping else [],
             "shopping_archive": shopping_archive if user.show_shopping else [], "unbought_count": unbought_count if user.show_shopping else 0,
             "purchase_receipts": purchase_receipts if user.show_shopping else [],
             "recipes_by_cat": recipes_by_cat if user.show_recipes else {}, "weekly_plan_map": weekly_plan_map if user.show_recipes else {}, "selected_week_plan_map": selected_week_plan_map if user.show_recipes else {}, "dated_week_map": dated_week_map if user.show_recipes else {}, "weekly_day_dates": weekly_day_dates if user.show_recipes else [], "meal_today": meal_today if user.show_recipes else None, "meal_week_label": meal_week_label if user.show_recipes else "", "meal_min_date": current_week_start.strftime("%Y-%m-%d") if user.show_recipes else "", "meal_max_date": plans_until.strftime("%Y-%m-%d") if user.show_recipes else "", "selected_week_start": selected_week_start if user.show_recipes else None, "previous_meal_week": previous_meal_week if user.show_recipes else None, "next_meal_week": next_meal_week if user.show_recipes else None, "has_previous_meal_week": has_previous_meal_week if user.show_recipes else False, "has_next_meal_week": has_next_meal_week if user.show_recipes else False, "is_current_meal_week": is_current_meal_week if user.show_recipes else True, "weekly_ingredients": weekly_ing_set if user.show_recipes else [], "weekly_ingredients_in_cart": weekly_ingredients_in_cart if user.show_recipes else set(), "weekly_meals_filled": weekly_meals_filled if user.show_recipes else 0, "weekly_ingredients_already_count": weekly_ingredients_already_count if user.show_recipes else 0, "weekly_ingredients_to_buy_count": weekly_ingredients_to_buy_count if user.show_recipes else 0, "dated_meal_plans": dated_meal_plans if user.show_recipes else [], "meal_calendar_weeks": meal_calendar_weeks if user.show_recipes else [], "meal_calendar_month_label": meal_calendar_month_label if user.show_recipes else "", "weekly_cost_estimate": weekly_cost_estimate if user.show_recipes else {"items": [], "total": 0, "priced_count": 0, "unpriced_count": 0, "item_count": 0},
@@ -3068,6 +3079,25 @@ def _normalize_shopping_store(db: Session, family_id: int, store_name: str) -> s
         None,
     )
     return store.name if store else "Любой"
+
+
+def _shopping_aisle(name: str) -> tuple[int, str]:
+    """Approximate grocery aisle based on product name; editable item names remain untouched."""
+    value = " ".join((name or "").casefold().split())
+    groups = [
+        ("🥬 Овощи и фрукты", ("овощ", "фрукт", "яблок", "банан", "апельсин", "лимон", "груш", "виноград", "ягод", "картоф", "морков", "огур", "помидор", "томат", "капуст", "лук", "чеснок", "перец", "зелень", "салат", "авокадо")),
+        ("🥖 Хлеб и выпечка", ("хлеб", "батон", "булоч", "лаваш", "пита", "багет", "круассан", "пекар", "торт", "пирог", "печень", "сухар")),
+        ("🥛 Молочное и яйца", ("молок", "кефир", "йогурт", "творог", "сыр", "сметан", "сливк", "масло слив", "яйц", "ряжен", "айран")),
+        ("🥩 Мясо, птица и рыба", ("мяс", "говядин", "свинин", "куриц", "курин", "индейк", "фарш", "колбас", "сосиск", "ветчин", "рыб", "лосос", "форел", "тунец", "кревет", "морепродукт")),
+        ("🧊 Заморозка", ("заморож", "морожен", "пельмен", "вареник", "замороз", "лед")),
+        ("🥫 Бакалея и консервы", ("круп", "рис", "греч", "макарон", "мук", "сахар", "соль", "спец", "чай", "кофе", "консерв", "фасол", "горох", "масло подсол", "кетчуп", "майонез", "соус", "мед", "джем", "орех", "сухофрукт", "вода")),
+        ("🧃 Напитки", ("сок", "газиров", "лимонад", "кола", "напит", "морс", "компот", "минерал")),
+        ("🧼 Дом и бытовая химия", ("порош", "гель для стир", "кондиционер для белья", "моющ", "чистящ", "губк", "пакет", "бумаг туалет", "салфет", "мыло", "шампун", "зубн", "подгуз", "пелен", "бытов")),
+    ]
+    for index, (title, keywords) in enumerate(groups):
+        if any(keyword in value for keyword in keywords):
+            return index, title
+    return len(groups), "🛒 Прочее"
 
 
 def _shopping_identity(name: str, store_name: str = "Любой") -> tuple[str, str]:
