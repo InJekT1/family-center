@@ -741,9 +741,32 @@ def run_mobile(browser, base_url: str) -> None:
     stat_columns = page.locator("#today .today-stat-grid").evaluate(
         "element => getComputedStyle(element).gridTemplateColumns.split(' ').length"
     )
-    assert stat_columns == 2, (
-        f"Budget and shopping summaries should share a row at 390px, got {stat_columns} columns"
+    assert stat_columns == 4, (
+        f"Today quick shortcuts should fit in one row at 390px, got {stat_columns} columns"
     )
+    assert page.locator("#today .today-weather-card").count() == 0, (
+        "Weather must not occupy space on the Today dashboard"
+    )
+    assert page.locator("#today .today-task").count() == 0, (
+        "The full task list must be removed from the Today dashboard"
+    )
+    for label, section in (
+        ("Покупки", "shopping"), ("Авто", "auto"),
+        ("Дела", "tasks"), ("Бюджет", "budget"),
+    ):
+        tile = page.locator("#today .today-quick-tile").filter(has_text=label)
+        tile.click()
+        panel = page.locator("#today-quick-panel")
+        panel.wait_for(state="visible", timeout=5000)
+        assert page.locator("#today.active").is_visible(), (
+            f"Opening {label} must keep Today visible underneath the overlay"
+        )
+        assert page.locator(f"#today-quick-panel-body > #{section}").is_visible(), (
+            f"{label} should render its existing section inside the quick panel"
+        )
+        page.keyboard.press("Escape")
+        panel.wait_for(state="hidden", timeout=5000)
+        assert_active_section(page, "today")
     assert_shopping_subviews(page)
     nav = page.locator(".bottom-nav")
     assert nav.is_visible(), "Bottom navigation is not visible on mobile"
