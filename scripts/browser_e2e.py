@@ -1226,8 +1226,14 @@ def run_mobile(browser, base_url: str) -> None:
         const taskCalls = requests.filter(item => item.kind === 'task_state').length;
         const budgetCalls = requests.filter(item => item.kind === 'budget_transaction').length;
         const status = document.getElementById('offline-sync-status')?.textContent || '';
-        return taskCalls === 3 && budgetCalls === 1 && queue.length === 0 &&
-            status.includes('синхронизированы');
+        const stableKey = 'fcE2EQueueEmptySince';
+        if (queue.length !== 0 || !status.includes('синхронизированы')) {
+            window[stableKey] = null;
+            return false;
+        }
+        if (taskCalls !== 3 || budgetCalls !== 1) return false;
+        if (!window[stableKey]) window[stableKey] = Date.now();
+        return Date.now() - window[stableKey] >= 750;
     }""", timeout=12000)
     status_text = offline_page.locator("#offline-sync-status").inner_text()
     queue_state = offline_page.evaluate("""async () => {
@@ -1259,7 +1265,11 @@ def run_mobile(browser, base_url: str) -> None:
         f"the first pass; got {sync_calls}; status={status_text!r}; queue={queue_state!r}; "
         f"sync_debug={sync_debug!r}; sync_payloads={sync_payloads!r}"
     )
-    assert queue_state == [], f"Successfully synced operations should be removed; got {queue_state!r}"
+    assert queue_state == [], (
+        "Successfully synced operations should be removed; "
+        f"got {queue_state!r}; status={status_text!r}; sync_debug={sync_debug!r}; "
+        f"sync_payloads={sync_payloads!r}"
+    )
     assert task_sync_order == [True, False, True], (
         f"Offline task changes must sync in creation order, including the concurrent enqueue: {task_sync_order!r}"
     )
