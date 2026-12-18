@@ -3509,7 +3509,13 @@ class TodayDashboardCompactTilesTests(unittest.TestCase):
         self.assertIn("today-quick-panel-dialog", today)
         self.assertIn("window.closeTodayQuickPanel", today)
         self.assertIn("input.value='today'", today)
-        self.assertIn("grid-template-columns:repeat(4,minmax(0,1fr))", today)
+        self.assertIn("grid-template-columns:repeat(2,minmax(0,1fr))", today)
+        self.assertIn("today-status-fold", today)
+        self.assertIn('<details class="today-fold" open>', today)
+        for action in ("expense", "income", "shopping", "task", "reminder", "visit", "birthday"):
+            self.assertIn("openTodayQuickAction('" + action + "')", today)
+        self.assertIn("window.openTodayQuickAction=function(action)", today)
+        self.assertIn("prod-search-input", today)
         self.assertNotIn("Открыть все дела →", today)
         self.assertNotIn('aria-label="Краткая информация"', today)
 
