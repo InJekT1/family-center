@@ -22,8 +22,8 @@ class InterfaceAssetTests(unittest.TestCase):
         main = (root / "app" / "main.py").read_text(encoding="utf-8")
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         self.assertIn("Привет, семья!", today)
-        self.assertIn("today-weather-card", today)
-        self.assertIn("Погода временно недоступна", today)
+        self.assertNotIn("today-weather-card", today)
+        self.assertNotIn("Погода временно недоступна", today)
         self.assertIn("grid-template-columns: repeat(2, minmax(0, 1fr))", (root / "static" / "family-center-ui.css").read_text(encoding="utf-8"))
         self.assertNotIn("today-theme-trigger", today)
         self.assertNotIn("today-theme-panel", today)
@@ -569,7 +569,7 @@ class InterfaceAssetTests(unittest.TestCase):
         script_url = "/static/offline-tasks.js?v=49"
         self.assertIn(f'src="{script_url}"', offline_html)
         self.assertIn(f"'{script_url}'", service_worker)
-        self.assertIn("family-center-shell-v97", service_worker)
+        self.assertIn("family-center-shell-v98", service_worker)
         # Shared cookies can change in another tab while this page remains bound
         # to its original rendered identity. Never persist a mismatched snapshot.
         self.assertIn("const expectedIdentity = identity ? { ...identity } : null;", offline_bundle)
@@ -1012,7 +1012,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("/static/family-center-ui.css", response.text)
         self.assertIn("/static/family-center-ui.js?v=12", response.text)
-        self.assertIn("/static/family-center-ui.css?v=26", response.text)
+        self.assertIn("/static/family-center-ui.css?v=28", response.text)
         from pathlib import Path
         index_html = (Path(__file__).resolve().parents[1] / "templates" / "index.html").read_text(encoding="utf-8")
         container_end = index_html.index('    </div>\n\n    {% if user %}\n    <!-- Навигация вынесена из .container')
@@ -1391,9 +1391,9 @@ class InterfaceAssetTests(unittest.TestCase):
         viewport = index.split('name="viewport"', 1)[1].split(">", 1)[0]
         self.assertNotIn("user-scalable=no", viewport)
         self.assertNotIn("maximum-scale=1.0", viewport)
-        self.assertIn("family-center-ui.css?v=26", index)
+        self.assertIn("family-center-ui.css?v=28", index)
         self.assertIn("family-center-ui.js?v=12", index)
-        self.assertIn("family-center-ui.css?v=26", service_worker)
+        self.assertIn("family-center-ui.css?v=28", service_worker)
         self.assertIn("family-center-shell-v97", service_worker)
         self.assertNotIn("z-index: 140 !important", css)
         self.assertIn("z-index: 110 !important", css)
@@ -1529,8 +1529,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("@media (max-width: 360px)", css)
         self.assertIn("prefers-reduced-motion: reduce", css)
         self.assertIn('body[data-theme="tg_dark"]', css)
-        self.assertIn("family-center-ui.css?v=26", index)
-        self.assertIn("family-center-ui.css?v=26", worker)
+        self.assertIn("family-center-ui.css?v=28", index)
+        self.assertIn("family-center-ui.css?v=28", worker)
         self.assertIn("family-center-shell-v97", worker)
 
 
@@ -1546,7 +1546,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn(".fc-push-setup", css)
         self.assertIn("#tasks .row:has(> .task-batch-cb) { min-height: 48px; }", css)
         self.assertIn("#shopping .shop-check-row { min-height: 48px; }", css)
-        self.assertIn("family-center-ui.css?v=26", (root / "templates" / "index.html").read_text(encoding="utf-8"))
+        self.assertIn("family-center-ui.css?v=28", (root / "templates" / "index.html").read_text(encoding="utf-8"))
     def test_section_navigation_does_not_inject_redundant_page_headings(self):
         root = Path(__file__).resolve().parents[1]
         ui = (root / "static" / "family-center-ui.js").read_text(encoding="utf-8")
@@ -1587,7 +1587,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('showTab(\'profile\', null)', index)
         self.assertIn('showTab(\'settings\', null)', index)
         self.assertIn(".fc-more-group-label", css)
-        self.assertIn("family-center-ui.css?v=26", index)
+        self.assertIn("family-center-ui.css?v=28", index)
 
     def test_profile_and_app_settings_are_separated(self):
         from pathlib import Path
@@ -1627,8 +1627,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("@media (prefers-reduced-motion: reduce)", css)
         self.assertIn("@media (forced-colors: active)", css)
         self.assertIn("button:disabled", css)
-        self.assertIn("family-center-ui.css?v=26", index)
-        self.assertIn("family-center-ui.css?v=26", worker)
+        self.assertIn("family-center-ui.css?v=28", index)
+        self.assertIn("family-center-ui.css?v=28", worker)
         self.assertNotIn("family-center-ui.css?v=11", worker)
         self.assertIn("family-center-shell-v97", worker)
 
@@ -1660,9 +1660,9 @@ class InterfaceAssetTests(unittest.TestCase):
             self.assertIn(workflow, template)
         self.assertIn("fc-shopping-tabs", css)
         self.assertIn("fc-shopping-quick-form", css)
-        self.assertIn("family-center-ui.css?v=26", index)
+        self.assertIn("family-center-ui.css?v=28", index)
         self.assertIn("family-center-ui.js?v=12", index)
-        self.assertIn("family-center-ui.css?v=26", worker)
+        self.assertIn("family-center-ui.css?v=28", worker)
         self.assertIn("family-center-ui.js?v=12", worker)
         self.assertIn("family-center-shell-v97", worker)
 
@@ -3492,23 +3492,27 @@ class EnglishUnifiedVocabularySRSTests(unittest.TestCase):
 
 
 class TodayDashboardCompactTilesTests(unittest.TestCase):
-    def test_today_has_four_compact_icon_tiles_and_inline_weather(self):
+    def test_today_uses_four_compact_overlay_shortcuts_without_weather_or_task_list(self):
         root = Path(__file__).resolve().parents[1]
         today = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
-        self.assertIn('aria-label="Краткая информация"', today)
-        for label, icon in (("Остаток бюджета", "💰"), ("Осталось купить", "🛒"),
-                            ("Авто", "🚗"), ("Задачи", "☑️")):
+        self.assertIn('aria-label="Быстрые разделы"', today)
+        for label, icon, target in (
+            ("Покупки", "🛒", "shopping"), ("Авто", "🚗", "auto"),
+            ("Дела", "☑️", "tasks"), ("Бюджет", "💰", "budget"),
+        ):
             with self.subTest(tile=label):
                 self.assertIn('aria-hidden="true">' + icon + '</span>', today)
                 self.assertIn(label, today)
-        self.assertIn("car.current_mileage", today)
-        self.assertIn("active_today_tasks | length", today)
-        self.assertIn("showTab('auto', document.getElementById('nav-more'))", today)
-        self.assertIn("showTab('tasks', document.getElementById('nav-tasks'))", today)
-        self.assertIn("today-weather-card", today)
-        self.assertIn("#today .today-weather-card { min-height:0", today)
-        self.assertIn("#today .today-stat-grid { grid-template-columns:repeat(2", today)
-        self.assertNotIn('<section class="card today-weather-card"', today)
+                self.assertIn("openTodayQuickPanel('" + target + "')", today)
+        self.assertNotIn("today-weather-card", today)
+        self.assertNotIn("today-weather-message", today)
+        self.assertNotIn("Погода временно недоступна", today)
+        self.assertIn("today-quick-panel-dialog", today)
+        self.assertIn("window.closeTodayQuickPanel", today)
+        self.assertIn("input.value='today'", today)
+        self.assertIn("grid-template-columns:repeat(4,minmax(0,1fr))", today)
+        self.assertNotIn("Открыть все дела →", today)
+        self.assertNotIn('aria-label="Краткая информация"', today)
 
 
 class UnifiedSectionInterfaceTests(unittest.TestCase):
@@ -3523,7 +3527,7 @@ class UnifiedSectionInterfaceTests(unittest.TestCase):
                 self.assertIn(f'id="fc-section-title-{section}"', template)
                 self.assertIn("fc-section-heading", template)
         self.assertIn(".section > .fc-section-heading", styles)
-        self.assertIn("family-center-ui.css?v=26", index)
+        self.assertIn("family-center-ui.css?v=28", index)
         self.assertIn("family-center-ui.js?v=12", index)
 
     def test_existing_today_and_english_headers_are_not_replaced(self):
