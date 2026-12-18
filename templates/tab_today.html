@@ -199,7 +199,7 @@
         </section>
         {% endif %}
         {% if user.show_auto and car %}
-        <section class="card today-stat today-stat-tile" role="button" tabindex="0" aria-label="Открыть автомобиль" onclick="showTab('auto', document.getElementById('nav-auto'))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showTab('auto', document.getElementById('nav-auto'))}">
+        <section class="card today-stat today-stat-tile" role="button" tabindex="0" aria-label="Открыть автомобиль" onclick="showTab('auto', document.getElementById('nav-more'))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showTab('auto', document.getElementById('nav-auto'))}">
             <div class="today-stat-heading"><span class="today-stat-icon" aria-hidden="true">🚗</span><span class="today-muted">Авто</span></div>
             <div class="today-stat-value">{{ car.current_mileage | money }} <span class="today-stat-unit">км</span></div>
             <div class="today-stat-open">{{ car.car_name or 'Автомобиль' }} <span aria-hidden="true">→</span></div>
