@@ -7595,7 +7595,7 @@ def _run_scheduled_push_tick():
                     _queue_scheduled_push(
                         db, f"med_{tr.id}_dose_{dose_index}_initial", targets,
                         "💊 Пора принять препарат",
-                        f"{tr.patient_name}: {tr.medicine_name} — {tr.dosage}. Подтвердите приём в приложении.",
+                        "У вас запланирован приём лекарства. Откройте приложение и подтвердите его, если он состоялся.",
                         "/?tab=health", fam.id, "health"
                     )
                 elif tr.pending_dose_at and tr.pending_dose_at <= now_dt:
@@ -7607,7 +7607,7 @@ def _run_scheduled_push_tick():
                     _queue_scheduled_push(
                         db, f"med_{tr.id}_dose_{dose_index}_repeat_{repeat_number}", targets,
                         "🔔 Приём ещё не подтверждён",
-                        f"{tr.patient_name}: {tr.medicine_name}. Отметьте приём, если он состоялся.",
+                        "Приём лекарства всё ещё ожидает подтверждения. Проверьте назначение в приложении.",
                         "/?tab=health", fam.id, "health"
                     )
             for v in db.query(models.DoctorAppointment).filter(models.DoctorAppointment.family_id == fam.id, models.DoctorAppointment.is_completed == False).all():
