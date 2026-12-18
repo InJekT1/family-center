@@ -3474,3 +3474,14 @@ class UnifiedSectionInterfaceTests(unittest.TestCase):
         english = (root / "templates" / "tab_english.html").read_text(encoding="utf-8")
         self.assertIn("today-hero", today)
         self.assertIn("english-course-home", english)
+
+    def test_budget_income_confirmations_collapse_only_when_no_action_is_pending(self):
+        root = Path(__file__).resolve().parents[1]
+        budget = (root / "templates" / "tab_budget.html").read_text(encoding="utf-8")
+        styles = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        self.assertIn('<details class="fc-budget-income-status"{% if salary_cycle_status.missing %} open{% endif %}>', budget)
+        self.assertIn("Контроль поступлений", budget)
+        self.assertIn("Ожидаем подтверждение", budget)
+        self.assertIn('action="/budget/income/confirm"', budget)
+        self.assertIn("#budget .fc-budget-income-status > summary", styles)
+        self.assertIn("#budget .fc-budget-income-status[open]", styles)
