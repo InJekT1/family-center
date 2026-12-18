@@ -1231,7 +1231,7 @@ def home(
     # important for old bookmarks and service-worker-restored URLs after navigation changes.
     allowed_tabs = {
         "today", "shopping", "budget", "tasks", "chat",
-        "auto", "english", "health", "storage", "profile", "settings",
+        "auto", "english", "health", "storage", "family", "family_growth", "profile", "settings",
     }
     if tab not in allowed_tabs:
         tab = "today"
@@ -1806,6 +1806,16 @@ def home(
     done_chk = {c.checkup_code for c in db.query(models.CheckupHistory).filter(models.CheckupHistory.family_id == family.id).all()}
     recommended_checkups = health_ai.get_recommended_checkups(family_members, done_chk, today)
     storage_items = db.query(models.StorageItem).filter(models.StorageItem.family_id == family.id).order_by(models.StorageItem.id.desc()).all()
+    child_profiles = db.query(models.ChildProfile).filter(
+        models.ChildProfile.family_id == family.id
+    ).order_by(models.ChildProfile.id.asc()).all()
+    child_growth_by_child = {
+        child.id: db.query(models.ChildGrowthRecord).filter(
+            models.ChildGrowthRecord.family_id == family.id,
+            models.ChildGrowthRecord.child_id == child.id
+        ).order_by(models.ChildGrowthRecord.measured_at.desc(), models.ChildGrowthRecord.id.desc()).all()
+        for child in child_profiles
+    }
 
     cars = db.query(models.CarProfile).filter(
         models.CarProfile.family_id == family.id
@@ -2131,6 +2141,8 @@ def home(
             "upcoming_visits": upcoming_visits if user.show_health else [], "completed_visits": completed_visits if user.show_health else [],
             "upcoming_visits_today": upcoming_visits_today if user.show_health else [], "recommended_checkups": recommended_checkups if user.show_health else [],
             "storage_items": storage_items if user.show_storage else [],
+            "child_profiles": child_profiles,
+            "child_growth_by_child": child_growth_by_child,
             "car": car if user.show_auto else None, "cars": cars if user.show_auto else [], "mileage_due": mileage_due if user.show_auto else False, "car_logs": car_logs if user.show_auto else [], "car_service_logs": car_service_logs if user.show_auto else [],
             "car_supply_items": car_supply_items if user.show_auto else [],
             "car_supply_archive": car_supply_archive if user.show_auto else [],
@@ -6814,6 +6826,73 @@ def complete_checkup(request: Request, member_id: int = Form(...), checkup_code:
                 ))
                 db.commit()
     return RedirectResponse(url="/?tab=health", status_code=303)
+
+@app.post("/family/child/add")
+def add_family_child(
+    request: Request,
+    name: str = Form(...),
+    birth_date: str = Form(""),
+    gender: str = Form(""),
+    db: Session = Depends(database.get_db),
+):
+    user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    clean_name = (name or "").strip()
+    if not clean_name or len(clean_name) > 60 or gender not in {"", "M", "F"}:
+        return RedirectResponse(url="/?tab=family_growth&err=family_child_invalid", status_code=303)
+    if birth_date:
+        try:
+            datetime.strptime(birth_date, "%Y-%m-%d")
+        except ValueError:
+            return RedirectResponse(url="/?tab=family_growth&err=family_birth_date_invalid", status_code=303)
+    db.add(models.ChildProfile(
+        family_id=user.family_id, name=clean_name, birth_date=birth_date,
+        gender=gender, created_by_user_id=user.id
+    ))
+    db.commit()
+    return RedirectResponse(url="/?tab=family_growth&ok_msg=child_added", status_code=303)
+
+
+@app.post("/family/child/{child_id}/growth")
+def add_child_growth_record(
+    child_id: int,
+    request: Request,
+    measured_at: str = Form(...),
+    height_cm: str = Form(""),
+    weight_kg: str = Form(""),
+    notes: str = Form(""),
+    db: Session = Depends(database.get_db),
+):
+    user = get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/", status_code=303)
+    child = db.query(models.ChildProfile).filter(
+        models.ChildProfile.id == child_id,
+        models.ChildProfile.family_id == user.family_id
+    ).first()
+    if not child:
+        return RedirectResponse(url="/?tab=family_growth&err=family_child_not_found", status_code=303)
+    try:
+        datetime.strptime(measured_at, "%Y-%m-%d")
+        height = float(height_cm.replace(",", ".")) if height_cm.strip() else None
+        weight = float(weight_kg.replace(",", ".")) if weight_kg.strip() else None
+        if height is None and weight is None:
+            raise ValueError("measurement required")
+        if height is not None and not 30 <= height <= 230:
+            raise ValueError("height out of range")
+        if weight is not None and not 1 <= weight <= 250:
+            raise ValueError("weight out of range")
+    except (ValueError, TypeError):
+        return RedirectResponse(url="/?tab=family_growth&err=family_measurement_invalid", status_code=303)
+    db.add(models.ChildGrowthRecord(
+        family_id=user.family_id, child_id=child.id, measured_at=measured_at,
+        height_cm=height, weight_kg=weight, notes=(notes or "").strip()[:300],
+        created_by_user_id=user.id
+    ))
+    db.commit()
+    return RedirectResponse(url="/?tab=family_growth&ok_msg=growth_saved", status_code=303)
+
 
 STORAGE_CATEGORIES = {
     "Сезонное", "Детское на вырост", "Документы / Техника",
