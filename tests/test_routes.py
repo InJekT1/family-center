@@ -7003,6 +7003,102 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertGreater(course.next_dose_at, main_module.realtime.now_msk())
 
 
+    def test_stopping_treatment_clears_due_time_and_pending_reminder(self):
+        now = main_module.realtime.now_msk()
+        with self.TestSessionLocal() as db:
+            course = models.ActiveTreatmentCourse(
+                family_id=self.family_a_id, created_by_user_id=self.user_a_id,
+                patient_name="Patient", medicine_name="Stop medicine", dosage="1 tablet",
+                interval_hours=8, next_dose_at=now - timedelta(minutes=5),
+                pending_dose_at=now + timedelta(minutes=10), reminder_count=2,
+                is_active=True,
+            )
+            db.add(course)
+            db.commit()
+            course_id = course.id
+
+        response = self.client.post(f"/health/treatment/stop/{course_id}", follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            course = db.query(models.ActiveTreatmentCourse).filter_by(id=course_id).one()
+            self.assertFalse(course.is_active)
+            self.assertIsNone(course.next_dose_at)
+            self.assertIsNone(course.pending_dose_at)
+            self.assertEqual(course.reminder_count, 2)
+
+    def test_stopped_treatment_course_is_excluded_from_reminder_scheduler(self):
+        now = main_module.realtime.now_msk().replace(second=0, microsecond=0)
+        with self.TestSessionLocal() as db:
+            course = models.ActiveTreatmentCourse(
+                family_id=self.family_a_id, created_by_user_id=self.user_a_id,
+                patient_name="Patient", medicine_name="Stopped medicine", dosage="1",
+                interval_hours=8, next_dose_at=now - timedelta(minutes=1),
+                pending_dose_at=None, is_active=False,
+            )
+            db.add(course)
+            db.commit()
+
+        queued = []
+        def capture_queue(db, event_key, user_ids, title, body, url, family_id, category="general"):
+            queued.append({"event_key": event_key, "category": category})
+
+        with patch.object(main_module.realtime, "now_msk", return_value=now), patch.object(
+            main_module, "_queue_scheduled_push", side_effect=capture_queue
+        ), patch.object(main_module, "_dispatch_scheduled_pushes", return_value=None):
+            main_module._run_scheduled_push_tick()
+
+        self.assertFalse(any(item["category"] == "health" and item["event_key"].startswith("med_") for item in queued))
+
+    def test_final_treatment_dose_completes_course_and_clears_reminders(self):
+        import json
+        now = main_module.realtime.now_msk()
+        scheduled = (now - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%S")
+        with self.TestSessionLocal() as db:
+            course = models.ActiveTreatmentCourse(
+                family_id=self.family_a_id, created_by_user_id=self.user_a_id,
+                patient_name="Patient", medicine_name="Final dose medicine", dosage="1",
+                interval_hours=24, next_dose_at=now - timedelta(minutes=1),
+                schedule_json=json.dumps([scheduled]), next_dose_index=0,
+                pending_dose_at=now + timedelta(minutes=5), reminder_count=1,
+                is_active=True,
+            )
+            db.add(course)
+            db.commit()
+            course_id = course.id
+
+        response = self.client.post(
+            f"/health/treatment/dose/{course_id}",
+            data={"confirm_dose": "yes"},
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        with self.TestSessionLocal() as db:
+            course = db.query(models.ActiveTreatmentCourse).filter_by(id=course_id).one()
+            self.assertFalse(course.is_active)
+            self.assertEqual(course.next_dose_index, 1)
+            self.assertIsNone(course.next_dose_at)
+            self.assertIsNone(course.pending_dose_at)
+            self.assertEqual(json.loads(course.logs_json)[0]["status"], "confirmed")
+
+    def test_medication_course_rejects_non_increasing_meal_times(self):
+        response = self.client.post(
+            "/health/treatment/add",
+            data={
+                "patient_name": "User A", "medicine_name": "Bad schedule medicine",
+                "dosage": "1 tablet", "duration_days": "2", "doses_per_day": "3",
+                "meal_relation": "with", "breakfast_time": "13:00",
+                "lunch_time": "08:00", "dinner_time": "19:00",
+                "start_date": (main_module.realtime.now_msk().date() + timedelta(days=1)).strftime("%Y-%m-%d"),
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.assertIn("invalid_treatment_schedule", response.headers.get("location", ""))
+        with self.TestSessionLocal() as db:
+            self.assertEqual(db.query(models.ActiveTreatmentCourse).filter_by(
+                family_id=self.family_a_id, medicine_name="Bad schedule medicine"
+            ).count(), 0)
+
     def test_stopped_treatment_course_cannot_record_another_dose(self):
         from datetime import datetime
 
