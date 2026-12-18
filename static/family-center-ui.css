@@ -1261,3 +1261,18 @@ body .bottom-nav .nav-item.active{background:var(--accent-soft)!important;color:
     letter-spacing: -0.03em;
   }
 }
+
+/* Family hub: compact, tactile icon tiles matching the Today dashboard language. */
+#family .fc-family-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+#family .fc-family-tile{display:flex;align-items:center;gap:11px;min-height:88px;padding:13px;border:1px solid var(--border);border-radius:18px;background:var(--card);color:var(--text-primary);text-decoration:none;box-shadow:0 3px 12px rgba(15,23,42,.035);transition:transform .15s ease,border-color .15s ease}
+#family .fc-family-tile:active{transform:scale(.985)}
+#family .fc-family-tile-icon{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:14px;background:color-mix(in srgb,var(--tile-accent,var(--primary)) 13%,var(--card));color:var(--tile-accent,var(--primary))}
+#family .fc-family-tile-icon svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#family .fc-family-tile-copy{min-width:0;display:flex;flex-direction:column;gap:4px}
+#family .fc-family-tile-copy strong{font-size:13px;line-height:1.2}
+#family .fc-family-tile-copy small{font-size:10px;line-height:1.3;color:var(--muted)}
+#family .fc-family-tile-arrow{margin-left:auto;color:var(--muted);font-size:17px}
+#family-growth .fc-child-card{border:1px solid var(--border);border-radius:17px;padding:13px;margin-bottom:11px;background:var(--card)}
+#family-growth .fc-growth-history{display:grid;gap:6px;margin-top:10px}
+#family-growth .fc-growth-entry{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:11px;background:var(--bg-secondary,var(--border));font-size:12px}
+@media(max-width:360px){#family .fc-family-grid{gap:8px}#family .fc-family-tile{padding:10px;gap:8px;min-height:82px}#family .fc-family-tile-icon{width:37px;height:37px;flex-basis:37px}}
