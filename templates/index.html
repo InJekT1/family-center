@@ -148,24 +148,24 @@ padding: 12px;
     <nav class="bottom-nav" aria-label="Основная навигация">
         <a id="nav-today" class="nav-item {{ 'active' if active_tab == 'today' else '' }}" href="/?tab=today"
             onclick="if (window.showTab) { event.preventDefault(); window.showTab('today', this); }">
-            <span class="icon" aria-hidden="true">🏠</span>Главная
+            <span class="icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7"/><path d="M5 9v12h14V9M9 21v-7h6v7"/></svg></span>Главная
         </a>
         {% if user.show_shopping %}<a id="nav-shopping"
             class="nav-item {{ 'active' if active_tab == 'shopping' else '' }}" href="/?tab=shopping"
             onclick="if (window.showTab) { event.preventDefault(); window.showTab('shopping', this); }">
-            <span class="icon" aria-hidden="true">🛒</span>Покупки</a>{% endif %}
+            <span class="icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg></span>Покупки</a>{% endif %}
         {% if user.show_tasks or has_assigned_tasks %}<a id="nav-tasks"
             class="nav-item {{ 'active' if active_tab == 'tasks' else '' }}" href="/?tab=tasks"
             onclick="if (window.showTab) { event.preventDefault(); window.showTab('tasks', this); }">
-            <span class="icon" aria-hidden="true">📅</span>Дела</a>{% endif %}
+            <span class="icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 9h18"/></svg></span>Дела</a>{% endif %}
         {% if user.show_chat %}<a id="nav-chat"
             class="nav-item {{ 'active' if active_tab == 'chat' else '' }}" href="/?tab=chat"
             onclick="if (window.showTab) { event.preventDefault(); window.showTab('chat', this); }">
-            <span class="icon" aria-hidden="true">💬</span>Чат{% if total_unread_chat > 0 %}<span class="nav-badge">{{ total_unread_chat }}</span>{% endif %}</a>{% endif %}
+            <span class="icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-5.5a8.5 8.5 0 1 1 16.1-4Z"/></svg></span>Чат{% if total_unread_chat > 0 %}<span class="nav-badge">{{ total_unread_chat }}</span>{% endif %}</a>{% endif %}
         <button id="nav-more"
             class="nav-item {{ 'active' if active_tab in ['budget', 'auto', 'english', 'health', 'storage', 'profile', 'settings'] else '' }}"
             aria-haspopup="dialog" aria-controls="sheet-more-menu" aria-expanded="false" onclick="openSheet('sheet-more-menu')">
-            <span class="icon" aria-hidden="true">☰</span>Ещё
+            <span class="icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span>Ещё
         </button>
     </nav>
     {% endif %}
