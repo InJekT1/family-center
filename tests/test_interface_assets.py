@@ -1118,7 +1118,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('aria-label="Вернуть в работу: {{ t.title }}"', template)
         self.assertIn('text-decoration:line-through', template)
         self.assertIn('Вернуть в работу', template)
-        self.assertIn('class="success small" style="height:32px;">Дал(а)</button>', template)
+        self.assertIn('class="success small" style="height:32px;">Подтвердить</button>', template)
 
 
     def test_today_dashboard_shows_daily_task_progress(self):
