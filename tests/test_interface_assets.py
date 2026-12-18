@@ -3503,7 +3503,7 @@ class TodayDashboardCompactTilesTests(unittest.TestCase):
                 self.assertIn(label, today)
         self.assertIn("car.current_mileage", today)
         self.assertIn("active_today_tasks | length", today)
-        self.assertIn("showTab('auto', document.getElementById('nav-auto'))", today)
+        self.assertIn("showTab('auto', document.getElementById('nav-more'))", today)
         self.assertIn("showTab('tasks', document.getElementById('nav-tasks'))", today)
         self.assertIn("today-weather-card", today)
         self.assertIn("#today .today-weather-card { min-height:0", today)
