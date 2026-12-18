@@ -162,8 +162,48 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn('href="/?tab=shopping"', response.text)
         self.assertIn('href="/?tab=tasks"', response.text)
         self.assertIn('href="/?tab=chat"', response.text)
-        self.assertIn('/static/family-center-ui.css?v=29', response.text)
-        self.assertIn('/static/family-center-ui.js?v=12', response.text)
+        self.assertIn('/static/family-center-ui.css?v=30', response.text)
+        self.assertIn('/static/family-center-ui.js?v=13', response.text)
+
+    def test_family_hub_and_child_growth_records_are_family_scoped(self):
+        hub = self.client.get("/?tab=family")
+        self.assertEqual(hub.status_code, 200)
+        self.assertIn('id="family" class="section active"', hub.text)
+        self.assertIn('href="/?tab=family_growth"', hub.text)
+        self.assertIn("Вещи и хранение", hub.text)
+
+        created = self.client.post(
+            "/family/child/add",
+            data={"name": "Даша", "birth_date": "2023-04-15", "gender": "F"},
+            follow_redirects=False,
+        )
+        self.assertEqual(created.status_code, 303)
+        self.assertIn("family_growth", created.headers["location"])
+        with self.TestSessionLocal() as db:
+            child = db.query(models.ChildProfile).filter_by(
+                family_id=self.family_a_id, name="Даша"
+            ).one()
+            child_id = child.id
+
+        growth = self.client.post(
+            f"/family/child/{child_id}/growth",
+            data={"measured_at": "2026-12-18", "height_cm": "98.5", "weight_kg": "15.2"},
+            follow_redirects=False,
+        )
+        self.assertEqual(growth.status_code, 303)
+        with self.TestSessionLocal() as db:
+            record = db.query(models.ChildGrowthRecord).filter_by(
+                family_id=self.family_a_id, child_id=child_id
+            ).one()
+            self.assertEqual(record.height_cm, 98.5)
+            self.assertEqual(record.weight_kg, 15.2)
+
+        foreign = self.client.post(
+            f"/family/child/{child_id + 1000}/growth",
+            data={"measured_at": "2026-12-18", "height_cm": "99"},
+            follow_redirects=False,
+        )
+        self.assertIn("family_child_not_found", foreign.headers["location"])
 
     def test_weather_city_suggestions_allow_one_character(self):
         class FakeResponse:
