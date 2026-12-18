@@ -3700,4 +3700,4 @@ class ShoppingHubAndFundsTests(unittest.TestCase):
         for route in ("/shopping/fund/create", "/shopping/fund/edit/{fund_id}", "/shopping/fund/delete/{fund_id}", "/shopping/fund/topup-custom/{fund_id}"):
             self.assertIn(route, main)
         self.assertIn('value="custom:{{ fund.id }}"', modals)
-        self.assertIn('fund_type.startswith("custom:")', main)
+        self.assertIn('str(fund_type).startswith("custom:")', main)
