@@ -256,6 +256,7 @@
     <div class="sheet">
         <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">➕ Новая задача / Список</h3><button class="secondary small" onclick="closeSheet('sheet-tasklist')">✕</button></div>
         <form action="/task/create_smart" method="post">
+            <input type="hidden" name="return_tab" id="task-return-tab" value="tasks">
             <select name="mode" id="task-create-mode" onchange="toggleTaskMode(this.value)">
                 <option value="single">📌 Отдельная задача / Распорядок дня</option>
                 <option value="list">📋 Список из нескольких задач</option>
