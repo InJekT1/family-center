@@ -1338,3 +1338,88 @@ body .bottom-nav .nav-item.active{background:var(--accent-soft)!important;color:
   #auto .auto-car-picker button { min-height:40px !important; height:40px; padding:5px 8px !important; }
   #auto .auto-car-picker svg { width:26px !important; height:21px !important; flex-basis:26px; }
 }
+
+
+/* Budget: one compact visual language for balances, actions and collapsible details. */
+#budget > .budget-overview-card {
+  padding: clamp(14px, 3vw, 22px) !important;
+  border-radius: 20px;
+  box-shadow: 0 8px 24px rgba(15,23,42,.10);
+}
+#budget > .budget-overview-card > div[style*="font-size: 32px"] {
+  font-size: clamp(27px, 6vw, 34px) !important;
+  line-height: 1.12;
+  letter-spacing: -.035em;
+  font-variant-numeric: tabular-nums;
+}
+#budget > .budget-overview-card > .row[style*="background: rgba(255,255,255,0.14)"] {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 8px;
+  font-size: 12px !important;
+}
+#budget > .budget-overview-card > .row[style*="background: rgba(255,255,255,0.14)"] > div {
+  min-width: 0;
+  line-height: 1.45;
+}
+#budget > .budget-overview-card > .row[style*="background: rgba(255,255,255,0.14)"] b {
+  display: block;
+  margin-top: 2px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+#budget > .grid-2[style*="margin-bottom: 14px"] { gap: 9px; margin-bottom: 11px !important; }
+#budget > .grid-2 > button {
+  min-height: 46px;
+  border-radius: 14px;
+  font-size: 13px;
+  box-shadow: none;
+}
+#budget .budget-accordion-card {
+  padding: 13px 14px;
+  border-radius: 17px;
+  box-shadow: 0 2px 9px rgba(15,23,42,.035);
+}
+#budget .budget-accordion-card > details > summary {
+  min-height: 38px;
+}
+#budget .budget-accordion-card > details > summary .row {
+  gap: 8px;
+  min-width: 0;
+}
+#budget .budget-accordion-card > details > summary h3 {
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.3;
+}
+#budget .budget-accordion-card > details[open] > summary {
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--border);
+}
+#budget .budget-savings-item {
+  padding: 10px !important;
+  border-radius: 14px !important;
+}
+#budget .budget-savings-item .progress-bg { height: 6px; margin: 8px 0; }
+#budget .budget-transaction-row {
+  gap: 7px;
+  align-items: center;
+  padding: 9px 0 !important;
+}
+#budget .budget-transaction-row > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+#budget .budget-transaction-row > div:first-child > div:first-child { font-size: 13px !important; }
+#budget .budget-transaction-row > div:nth-child(2) {
+  white-space: nowrap;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#budget .budget-transaction-row > details,
+#budget .budget-transaction-row > form { flex: 0 0 auto; }
+#budget .budget-transaction-row button { min-width: 32px; }
+@media (max-width: 420px) {
+  #budget > .budget-overview-card { padding: 13px !important; border-radius: 17px; }
+  #budget > .budget-overview-card > .row[style*="background: rgba(255,255,255,0.14)"] { padding: 8px 9px !important; }
+  #budget .budget-accordion-card { padding: 11px !important; }
+  #budget .budget-transaction-row { gap: 5px; }
+  #budget .budget-transaction-row > div:nth-child(2) { font-size: 12px; }
+}
