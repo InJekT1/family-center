@@ -3669,6 +3669,7 @@ class VoiceShoppingDictationRegressionTests(unittest.TestCase):
     def test_voice_recognition_waits_for_final_result_before_applying(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+        self.assertIn("vdApplyOnEnd = false", script)
         self.assertIn("vdApplyOnEnd = true", script)
         self.assertIn("if (vdApplyOnEnd)", script)
         self.assertIn("applyVoiceDictationText()", script)
