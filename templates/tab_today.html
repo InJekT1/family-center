@@ -298,7 +298,10 @@
             })
             .catch(() => {
                 const message = document.getElementById("today-weather-message");
-                if (message) message.textContent = "⟳";
+                if (message) message.textContent = "Погода временно недоступна";
+                const alerts = document.getElementById("today-weather-alerts");
+                if (alerts) alerts.replaceChildren();
+                root.style.display = "flex";
             });
     })();
     </script>
