@@ -1302,6 +1302,7 @@ def run_optional_pin_e2e(browser, base_url: str) -> None:
     }""")
     page.wait_for_timeout(150)
     assert page.locator("dialog[open]").count() == 0, "Cancelling PIN must suppress automatic re-prompts"
+    # A real user gesture on the PIN control clears the dismissal and may prompt again.
     toggle.click()
     # The first dialog restores the locked session; the second confirms the
     # sensitive action of removing the PIN. Both must accept the rotated PIN.
