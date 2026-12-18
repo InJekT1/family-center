@@ -1098,7 +1098,7 @@ class InterfaceAssetTests(unittest.TestCase):
         css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
         self.assertIn("@media (max-width: 420px)", css)
         self.assertIn("#today .today-stat-grid", css)
-        self.assertIn("grid-template-columns: minmax(0, 1fr)", css)
+        self.assertIn("grid-template-columns: repeat(2, minmax(0, 1fr))", css)
         self.assertIn("overflow-wrap:anywhere", template)
         self.assertNotIn("linear-gradient(135deg", template)
         self.assertIn("role=\"progressbar\"", template)
