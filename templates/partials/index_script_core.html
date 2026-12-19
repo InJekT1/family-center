@@ -29,11 +29,7 @@
             {{ it.id }}: { id: {{ it.id }}, name: {{ it.name | tojson | safe }}, store: {{ it.store_name | tojson | safe }}, price: {{ it.max_price | tojson | safe }}, actualPrice: {{ it.actual_price | tojson | safe }}, weight: {{ (it.weight or '') | tojson | safe }}, url: {{ (it.product_url or '') | tojson | safe }}, isBought: {{ 'true' if it.is_bought else 'false' }} },
             {% endfor %}{% endif %}
         };
-        const allRecipes = {
-            {% if recipes_by_cat %}{% for cat, r_list in recipes_by_cat.items() %}{% for r in r_list %}
-            {{ r.id }}: { id: {{ r.id }}, category: {{ r.category | tojson | safe }}, title: {{ r.title | tojson | safe }}, ingredients: {{ r.ingredients | tojson | safe }}, instructions: null },
-            {% endfor %}{% endfor %}{% endif %}
-        };
+        const allRecipes = {};
         const allTaskLists = {
             {% if task_lists_data %}{% for entry in task_lists_data %}
             {{ entry.list.id }}: { title: {{ entry.list.title | tojson | safe }}, rems: {{ entry.reminders | tojson | safe }} },
@@ -176,7 +172,177 @@
             return details;
         }
 
+        let recipeCatalogPromise = null;
+
+        async function ensureRecipeCatalogLoaded() {
+            if (recipeCatalogPromise) return recipeCatalogPromise;
+            const catalogRoot = document.getElementById('recipe-catalog-content');
+            const mealList = document.getElementById('mc-recipe-list');
+            recipeCatalogPromise = (async () => {
+                const response = await fetch('/api/recipes/catalog', {
+                    credentials: 'same-origin',
+                    headers: { 'Accept': 'application/json' }
+                });
+                if (!response.ok) throw new Error('Не удалось загрузить каталог рецептов (' + response.status + ')');
+                const recipes = await response.json();
+                const grouped = new Map();
+                recipes.forEach(recipe => {
+                    recipe.instructions = null;
+                    allRecipes[recipe.id] = recipe;
+                    const category = recipe.category || 'Без категории';
+                    if (!grouped.has(category)) grouped.set(category, []);
+                    grouped.get(category).push(recipe);
+                });
+
+                if (catalogRoot) {
+                    catalogRoot.replaceChildren();
+                    const categorySelect = document.getElementById('recipe-category-filter');
+                    if (categorySelect) {
+                        categorySelect.replaceChildren(new Option('Все категории', ''));
+                        Array.from(grouped.keys()).sort((a, b) => a.localeCompare(b, 'ru')).forEach(category => {
+                            categorySelect.add(new Option(category, category.toLocaleLowerCase('ru')));
+                        });
+                    }
+                    if (!recipes.length) {
+                        const empty = document.createElement('div');
+                        empty.className = 'fc-empty-recipes';
+                        const title = document.createElement('b');
+                        title.textContent = 'Пока нет рецептов';
+                        const note = document.createElement('span');
+                        note.textContent = 'Сохраните любимые блюда семьи. Ингредиенты можно будет отправлять в покупки, а рецепты — добавлять в меню недели.';
+                        const add = document.createElement('button');
+                        add.type = 'button';
+                        add.className = 'small';
+                        add.textContent = 'Добавить первый рецепт';
+                        add.addEventListener('click', () => openSheet('sheet-recipe'));
+                        empty.append(title, note, add);
+                        catalogRoot.appendChild(empty);
+                    } else {
+                        Array.from(grouped.entries()).sort((a, b) => a[0].localeCompare(b[0], 'ru')).forEach(([category, items]) => {
+                            const box = document.createElement('details');
+                            box.className = 'recipe-cat-box';
+                            box.dataset.category = category.toLocaleLowerCase('ru');
+                            box.style.cssText = 'border:1px solid var(--border);border-radius:14px;padding:10px 12px;margin-bottom:8px;';
+                            const summary = document.createElement('summary');
+                            summary.style.cssText = 'cursor:pointer;font-weight:700;font-size:15px;';
+                            summary.append(document.createTextNode(category + ' '));
+                            const count = document.createElement('span');
+                            count.style.cssText = 'color:var(--muted);font-weight:400;font-size:13px;';
+                            count.textContent = '(' + items.length + ')';
+                            summary.appendChild(count);
+                            const body = document.createElement('div');
+                            body.style.cssText = 'margin-top:8px;border-top:1px solid var(--border);padding-top:6px;';
+                            items.forEach(recipe => {
+                                const row = document.createElement('div');
+                                row.className = 'recipe-item-row';
+                                row.dataset.rname = recipe.title.toLocaleLowerCase('ru');
+                                row.dataset.ringredients = (recipe.ingredients || '').toLocaleLowerCase('ru');
+                                row.style.cssText = 'padding:8px 0;border-bottom:1px solid var(--border);';
+                                const title = document.createElement('button');
+                                title.type = 'button';
+                                title.className = 'fc-recipe-title';
+                                title.textContent = recipe.title;
+                                title.addEventListener('click', () => openRecipeReadModal(recipe.id));
+                                const ingredients = document.createElement('div');
+                                ingredients.className = 'fc-recipe-ingredients';
+                                ingredients.textContent = recipe.ingredients || '';
+                                const actions = document.createElement('div');
+                                actions.className = 'row';
+                                actions.style.cssText = 'justify-content:flex-start;gap:6px;flex-wrap:wrap;';
+                                const buy = document.createElement('button');
+                                buy.type = 'button';
+                                buy.className = 'small';
+                                buy.style.cssText = 'height:28px;font-size:11px;';
+                                buy.textContent = '🛒 Купить ингредиенты';
+                                buy.addEventListener('click', () => openRecipeBuyModal(recipe.id));
+                                const edit = document.createElement('button');
+                                edit.type = 'button';
+                                edit.className = 'secondary small';
+                                edit.style.cssText = 'height:28px;font-size:11px;';
+                                edit.textContent = '✏️ Изменить';
+                                edit.addEventListener('click', () => openRecipeEditModal(recipe.id));
+                                const form = document.createElement('form');
+                                form.method = 'post';
+                                form.action = '/recipe/delete/' + recipe.id;
+                                form.style.margin = '0';
+                                form.addEventListener('submit', event => {
+                                    if (!window.confirm('Удалить рецепт?')) event.preventDefault();
+                                });
+                                const remove = document.createElement('button');
+                                remove.type = 'submit';
+                                remove.className = 'danger-soft small';
+                                remove.style.cssText = 'height:28px;font-size:11px;padding:0 8px;';
+                                remove.textContent = '🗑';
+                                form.appendChild(remove);
+                                actions.append(buy, edit, form);
+                                row.append(title, ingredients, actions);
+                                body.appendChild(row);
+                            });
+                            box.append(summary, body);
+                            catalogRoot.appendChild(box);
+                        });
+                    }
+                    const countLabel = document.getElementById('recipe-catalog-count');
+                    if (countLabel) countLabel.textContent = recipes.length + ' рецептов';
+                    const root = document.getElementById('subtab-recipes');
+                    if (root) {
+                        root._recipeFilterRows = null;
+                        root._recipeFilterCategories = null;
+                    }
+                    filterRecipes();
+                }
+
+                if (mealList) {
+                    mealList.replaceChildren();
+                    const select = document.getElementById('mc-rec-select');
+                    if (select) select.replaceChildren(new Option('Свой вариант', '0'));
+                    recipes.forEach(recipe => {
+                        const option = document.createElement('button');
+                        option.type = 'button';
+                        option.setAttribute('role', 'option');
+                        option.setAttribute('aria-selected', 'false');
+                        option.dataset.recipeOption = '';
+                        option.dataset.recipeId = String(recipe.id);
+                        option.dataset.recipeSearch = [recipe.title, recipe.category, recipe.ingredients].join(' ').toLocaleLowerCase('ru');
+                        option.className = 'secondary';
+                        option.style.cssText = 'width:100%;height:auto;min-height:40px;padding:9px 11px;justify-content:flex-start;text-align:left;';
+                        const content = document.createElement('span');
+                        content.style.cssText = 'display:grid;gap:2px;';
+                        const title = document.createElement('b');
+                        title.textContent = recipe.title;
+                        const category = document.createElement('small');
+                        category.style.cssText = 'color:var(--muted);font-weight:500;';
+                        category.textContent = recipe.category || 'Без категории';
+                        content.append(title, category);
+                        option.appendChild(content);
+                        option.addEventListener('click', () => selectMealRecipe(recipe.id, recipe.title));
+                        mealList.appendChild(option);
+                        if (select) select.add(new Option(recipe.title + ' (' + recipe.category + ')', String(recipe.id)));
+                    });
+                    const empty = document.createElement('div');
+                    empty.id = 'mc-recipe-empty';
+                    empty.style.cssText = 'display:none;padding:10px;text-align:center;color:var(--muted);font-size:12px;';
+                    empty.textContent = recipes.length ? 'Ничего не найдено. Попробуйте изменить запрос.' : 'Пока нет сохранённых рецептов.';
+                    mealList.appendChild(empty);
+                    mealList._mealRecipeOptions = null;
+                    filterMealRecipes();
+                }
+                return recipes;
+            })().catch(error => {
+                recipeCatalogPromise = null;
+                if (catalogRoot) catalogRoot.textContent = error.message || 'Не удалось загрузить рецепты.';
+                if (mealList) {
+                    const empty = document.getElementById('mc-recipe-empty');
+                    if (empty) empty.textContent = error.message || 'Не удалось загрузить рецепты.';
+                }
+                throw error;
+            });
+            return recipeCatalogPromise;
+        }
+        window.ensureRecipeCatalogLoaded = ensureRecipeCatalogLoaded;
+
         async function openRecipeReadModal(id) {
+            try { await ensureRecipeCatalogLoaded(); } catch (error) { alert(error.message); return; }
             const recipe = allRecipes[id];
             if (!recipe) return;
             const stepsBox = document.getElementById('rr-steps');
@@ -218,6 +384,7 @@
         }
 
         async function openRecipeEditModal(id) {
+            try { await ensureRecipeCatalogLoaded(); } catch (error) { alert(error.message); return; }
             const recipe = allRecipes[id];
             if (!recipe) return;
             const form = document.getElementById('rv-edit-form');
@@ -239,7 +406,8 @@
             }
         }
 
-        function openRecipeBuyModal(id) {
+        async function openRecipeBuyModal(id) {
+            try { await ensureRecipeCatalogLoaded(); } catch (error) { alert(error.message); return; }
             const r = allRecipes[id];
             if (!r) return;
             document.getElementById('rb-title').innerText = '🛒 ' + r.title;
@@ -262,7 +430,8 @@
             openSheet('sheet-recipe-buy');
         }
 
-        function openMealCellModal(dayIdx, mealType, title, currentVal) {
+        async function openMealCellModal(dayIdx, mealType, title, currentVal) {
+            try { await ensureRecipeCatalogLoaded(); } catch (error) { alert(error.message); return; }
             const dayInput = document.getElementById('mc-day');
             const mealInput = document.getElementById('mc-meal');
             const titleElement = document.getElementById('mc-title');
