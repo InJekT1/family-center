@@ -48,6 +48,18 @@ Purpose: prevent endpoint/function loss during v2 rewrite. Route names below are
 
 Shopping still needs store catalog management, named lists, receipts, budgets/funds, chat import, and legacy data migration. Recipe-to-shopping now supports all or selected ingredients, store assignment, duplicate skipping, and family/private-recipe authorization. Legacy recipe/menu data migration remains outstanding.
 
+## Recipe-to-shopping integration (2026-12-19)
+
+The v2 recipe flow now exposes `POST /api/v2/recipes/{recipe_id}/add-to-shopping`:
+- Omit `selected_ingredients` to add every parsed ingredient, or pass an explicit subset.
+- Assign an optional store name to every newly created item.
+- Ingredient parsing supports comma, semicolon, and newline separators and removes repeats within the recipe.
+- Existing open family-list items are skipped case-insensitively; purchased items do not block a future addition.
+- Private recipes remain owner-only and foreign-family recipes return not found.
+- Today dashboard shows the recipe list with a one-tap add-to-shopping action.
+
+Focused API tests cover default-all, selected-only, duplicate skipping, invalid ingredient selection, private recipe access, and cross-family access.
+
 ## Migration gates
 - Each legacy operation must be mapped to a new service/use case and a new endpoint or explicitly retired with product approval.
 - Keep an endpoint parity checklist and test every create/read/update/delete path.
