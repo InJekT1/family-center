@@ -4,7 +4,7 @@ from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
 from . import service
-from .schemas import FinanceTransactionCreate, FinanceCategoryCreate, FinanceAccountCreate, FinanceMandatoryCreate, FinanceCycleUpdate
+from .schemas import FinanceTransactionCreate, FinanceCategoryCreate, FinanceAccountCreate, FinanceMandatoryCreate, FinanceCycleUpdate, FinanceAccountAdjust
 
 
 def build_finance_router(session_dependency):
@@ -61,12 +61,40 @@ def build_finance_router(session_dependency):
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         return {"id": item.id, "entry_type": item.entry_type, "name": item.name}
 
+    @router.get("/accounts")
+    def get_accounts(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        return {"items": [
+            {"id": x.id, "name": x.name, "balance": x.balance, "target_amount": x.target_amount,
+             "is_shared": x.is_shared, "owner_id": x.owner_id}
+            for x in service.list_accounts(db, user)
+        ]}
+
+    @router.post("/accounts/{account_id}/adjust")
+    def post_account_adjust(account_id: int, payload: FinanceAccountAdjust, _csrf=Depends(require_csrf),
+                            user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        try:
+            item = service.adjust_account(db, user, account_id, payload.action, payload.amount)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        if item is None:
+            raise HTTPException(status_code=404, detail="Счёт не найден")
+        return {"id": item.id, "name": item.name, "balance": item.balance,
+                "target_amount": item.target_amount, "is_shared": item.is_shared}
+
     @router.post("/accounts", status_code=status.HTTP_201_CREATED)
     def post_account(payload: FinanceAccountCreate, _csrf=Depends(require_csrf),
                      user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         item = service.create_account(db, user, payload)
         return {"id": item.id, "name": item.name, "balance": item.balance,
                 "target_amount": item.target_amount, "is_shared": item.is_shared}
+
+    @router.get("/mandatory")
+    def get_mandatory(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        return {"items": [
+            {"id": x.id, "title": x.title, "expected_amount": x.expected_amount,
+             "is_shared": x.is_shared, "owner_id": x.owner_id}
+            for x in service.list_mandatory(db, user)
+        ]}
 
     @router.post("/mandatory", status_code=status.HTTP_201_CREATED)
     def post_mandatory(payload: FinanceMandatoryCreate, _csrf=Depends(require_csrf),
