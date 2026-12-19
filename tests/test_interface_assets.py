@@ -3935,3 +3935,22 @@ class AutomaticRolloverBulkUpdateTests(unittest.TestCase):
         self.assertIn('models.Transaction.period_label == ""', rollover)
         self.assertIn("synchronize_session=False", rollover)
         self.assertNotIn(".all()", rollover)
+
+
+class BudgetReopenBatchLoadingTests(unittest.TestCase):
+    def test_reopening_period_batch_loads_snapshot_records_by_family(self):
+        root = Path(__file__).resolve().parents[1]
+        main = (root / "app" / "main.py").read_text(encoding="utf-8")
+        start = main.index("car_states = snapshot.get(\"cars\")")
+        end = main.index("close_record.is_active = False", start)
+        restore = main[start:end]
+        self.assertIn("cars_by_id = {", restore)
+        self.assertIn("banks_by_id = {", restore)
+        self.assertIn("payments_by_id = {", restore)
+        self.assertIn("transactions_by_id = {", restore)
+        self.assertEqual(restore.count(".all()"), 4)
+        self.assertNotIn(".first()", restore)
+        self.assertGreaterEqual(restore.count("models.CarProfile.family_id == user.family_id"), 1)
+        self.assertGreaterEqual(restore.count("models.PiggyBank.family_id == user.family_id"), 1)
+        self.assertGreaterEqual(restore.count("models.MandatoryPayment.family_id == user.family_id"), 1)
+        self.assertGreaterEqual(restore.count("models.Transaction.family_id == user.family_id"), 1)
