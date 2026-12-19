@@ -11,6 +11,8 @@ from .core.config import Settings
 from .core.database import build_engine, build_session_factory, get_db
 from .modules.dashboard.router import build_dashboard_router
 from .modules.identity.auth import build_auth_router
+from .modules.tasks.router import build_tasks_router
+from .modules.calendar.router import build_calendar_router
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 templates = Jinja2Templates(directory=str(PROJECT_ROOT / "templates" / "v2"))
@@ -32,6 +34,8 @@ def create_app(settings: Settings | None = None, session_factory=None) -> FastAP
 
     application.include_router(build_auth_router(session_dependency))
     application.include_router(build_dashboard_router(session_dependency))
+    application.include_router(build_tasks_router(session_dependency))
+    application.include_router(build_calendar_router(session_dependency))
     application.mount("/assets/v2", StaticFiles(directory=str(PROJECT_ROOT / "static" / "v2")), name="v2-static")
 
     @application.on_event("shutdown")
