@@ -441,8 +441,25 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
         f"English vocabulary runtime data is incomplete: {vocabulary!r}"
     )
     assert page.locator("#english-units-list button").first.is_enabled()
+    # The exam module is rendered before the asynchronous account snapshot
+    # arrives; it must refresh its access state when sync becomes ready.
+    page.wait_for_function("() => window.FamilyEnglishSyncReady === true", timeout=10000)
     exam_buttons = page.locator("#english-exam-levels button")
-    assert exam_buttons.nth(0).is_enabled()
+    exam_state = page.evaluate("""() => {
+        const done = (key, total) => {
+            let state = {};
+            try { state = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (_) {}
+            return Array.from({length: total}, (_, index) => !!state[index]?.done).filter(Boolean).length;
+        };
+        return {
+            syncReady: window.FamilyEnglishSyncReady === true,
+            alphabet: done('familyCenterEnglishA0_v1', 7),
+            reading: done('familyCenterEnglishReading_v1', 12),
+            foundations: done('familyCenterEnglishFoundationsA0_v1', 10),
+            buttons: Array.from(document.querySelectorAll('#english-exam-levels button')).map(button => button.disabled)
+        };
+    }""")
+    assert exam_buttons.nth(0).is_enabled(), f"A0 exam should unlock after synced prerequisites: {exam_state!r}"
     assert exam_buttons.nth(1).is_disabled()
 
     # The vocabulary unit lives inside a collapsed module panel. Expand it
