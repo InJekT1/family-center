@@ -9,9 +9,9 @@ snapshots. No legacy records are migrated by this change.
 - `GET /api/v2/finance/summary` — current-period shared totals, the caller's own
   personal totals, visible transactions, and active categories.
 - `GET /api/v2/finance/cycle` — configured payday contributors and current cycle.
-- `PUT /api/v2/finance/cycle` — family administrator updates monthly payday days
-  (1–31 or null) for family members. The close day is derived from the latest configured
-  payday; if none are configured, it remains day 9.
+- `PUT /api/v2/finance/cycle` — the family administrator configures multiple monthly
+  income dates (1–31) for each family member. The close day is derived from the latest
+  configured income date across the family; if none are configured, it remains day 9.
 - `POST /api/v2/finance/transactions` — records income or expense in the current cycle.
 - `POST /api/v2/finance/categories` — adds a family category.
 - `GET /api/v2/finance/accounts` — lists shared accounts and the caller's private accounts.
@@ -34,10 +34,10 @@ configured paydays, the compatibility default is day 9.
 
 ## Deliberate limitations before production use
 
-This is a new v2 ledger foundation, not a cutover of legacy finance. Savings-account
-balance changes, mandatory-payment execution, fund/envelope transfers, salary-arrival
-reconciliation, receipts, budgets, debt schedules, and a reversible close snapshot are
-not yet implemented. Period close currently changes period status only; it does not
+This is a new v2 ledger foundation, not a cutover of legacy finance. Savings-account balance adjustments are supported, but are not yet backed by
+auditable ledger entries. Mandatory-payment execution, fund/envelope transfers,
+salary-arrival reconciliation, receipts, budgets, debt schedules, and a reversible
+close snapshot are not yet implemented. Period close currently changes period status only; it does not
 archive or move transactions or reset balances. Do not apply migration 0004 to production
 or expose v2 finance as the household's source of truth until the full data mapping,
 accounting workflows, migration dry-run, and restore/rollback tests are complete.
