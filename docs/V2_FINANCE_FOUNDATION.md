@@ -14,7 +14,10 @@ snapshots. No legacy records are migrated by this change.
   payday; if none are configured, it remains day 9.
 - `POST /api/v2/finance/transactions` — records income or expense in the current cycle.
 - `POST /api/v2/finance/categories` — adds a family category.
+- `GET /api/v2/finance/accounts` — lists shared accounts and the caller's private accounts.
 - `POST /api/v2/finance/accounts` — creates a savings account/envelope.
+- `POST /api/v2/finance/accounts/{id}/adjust` — adds to or withdraws from an account, with a balance floor of zero.
+- `GET /api/v2/finance/mandatory` — lists shared definitions and the caller's private definitions.
 - `POST /api/v2/finance/mandatory` — creates a recurring mandatory-payment definition.
 - `POST /api/v2/finance/period/close` and `/reopen` — changes the current cycle's
   open/closed state. Closed periods reject new transactions.
