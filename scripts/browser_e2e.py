@@ -1454,7 +1454,7 @@ def run_online_shopping_receipt_e2e(browser, base_url: str) -> None:
             f"Quick shopping add must return HTTP 200 JSON; got {add_result.status}"
         )
     assert_active_section(page, "shopping")
-    row = page.locator(".shop-check-row").filter(has_text=item_name)
+    row = page.locator("#shopping-view-list .shop-check-row").filter(has_text=item_name)
     row.wait_for(state="attached", timeout=5000)
     # The receipt flow needs the selected row visible; open its nested store
     # and aisle containers from the DOM outward without relying on hidden summaries.
@@ -1477,7 +1477,7 @@ def run_online_shopping_receipt_e2e(browser, base_url: str) -> None:
     page.reload(wait_until="load")
     unlock_local_vault(page)
     page.locator("#nav-shopping").click()
-    row = page.locator(".shop-check-row").filter(has_text=item_name)
+    row = page.locator("#shopping-view-list .shop-check-row").filter(has_text=item_name)
     assert row.locator(".fc-shopping-bought-label").count() == 1, (
         "Purchased item status must survive a full page reload"
     )
