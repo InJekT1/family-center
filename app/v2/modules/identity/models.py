@@ -1,0 +1,38 @@
+from datetime import datetime
+
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String
+from sqlalchemy.orm import Mapped, mapped_column
+
+from ...core.database import Base
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    username: Mapped[str] = mapped_column(String(120), nullable=False, unique=True, index=True)
+    display_name: Mapped[str] = mapped_column(String(160), nullable=False, default="")
+    # Keep the legacy column name and hash payload so accounts can be migrated without resets.
+    hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
+    family_id: Mapped[int | None] = mapped_column(ForeignKey("families.id"), nullable=True, index=True)
+    is_admin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    role: Mapped[str] = mapped_column(String(32), nullable=False, default="close_circle")
+    birth_date: Mapped[str] = mapped_column(String(10), nullable=False, default="")
+    gender: Mapped[str] = mapped_column(String(1), nullable=False, default="M")
+    theme: Mapped[str] = mapped_column(String(12), nullable=False, default="dark")
+
+    show_budget: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    show_shopping: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    show_tasks: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    show_auto: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    show_english: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    show_chat: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    show_health: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    show_recipes: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    show_bdays: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    show_storage: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    last_seen: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    push_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    mute_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    show_statuses: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    salary_day: Mapped[int | None] = mapped_column(Integer, nullable=True)
