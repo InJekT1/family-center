@@ -77,3 +77,29 @@ Do not create empty layers just to mirror this template. Keep cohesive, genuinel
 3. Separate date/period and formatting helpers into tested utility modules.
 4. Extract tasks/calendar, then shopping/meals, finance, health, English, chat, vehicle, and home domains.
 5. Keep route parity and data compatibility as release gates.
+
+
+## First-pass route clusters from legacy `app/main.py`
+
+The 101 registered route decorators were inspected in the legacy baseline. The ranges below are approximate extraction boundaries; individual functions and shared helpers must be checked before moving code.
+
+| Domain / responsibility | Legacy line ranges | Notes |
+|---|---:|---|
+| App setup, middleware, shared helpers | 1–474 | App construction, imports, startup side effects, permission middleware, access helpers, formatters, date/URL helpers, WebSocket entry point. Split setup from pure helpers. |
+| Dashboard and home composition | 475–914 | Large `/` handler; likely needs a query/service layer and a thin page route. |
+| Registration, login, profile, family join | 915–1170 | Identity and family membership; move only with session and invite tests. |
+| Finance categories, transactions, budget, funds, mandatory expenses | 1171–1398; 2479–2761; 3112–3134 | Several finance subdomains are interleaved with shopping-fund and period-close handlers. |
+| Shopping and stores | 1399–1564; 2479–2577; 2999–3021 | Store/product/list operations, receipt/fund flows, chat-to-list import. |
+| Recipes and meal planning | 1565–1597; 2762–2857 | Recipe CRUD and weekly/date-specific menu behavior. |
+| Tasks, task lists, birthdays, calendar reminders | 1598–1870; 3135–3193 | Separate tasks, family dates, and reminders even though legacy routes are adjacent. |
+| Chat, private media, forwarding | 1128–1159; 1871–2114; 2999–3063 | One chat-period route is located near profile routes; voice/media require dedicated authorization tests. |
+| Vehicle | 2115–2253 | Settings, mileage, fuel, maintenance. |
+| English learning | 2254–2429 | Progress, answer checking, level unlock, import; split curriculum/content from progress and API. |
+| Module settings and statuses | 2400–2478; 2431–2478; 3257–3367 | Permission toggles and quick status actions; overlapping ranges are intentional pending exact handler map. |
+| Health | 2858–2978; 3194–3256 | Treatments, medicines, doctor visits, checkups; split patient records from checkup rules. |
+| Home inventory | 2979–2998 | Storage items and locations. |
+| Push notifications | 3064–3111 | VAPID key and subscription persistence; isolate external push delivery. |
+
+### Extraction order refinement
+
+Start with low-coupling pure helpers and app wiring, then identity and family scope. After that extract tasks/calendar and shopping/meals as separate domains. Finance, health, English, chat/media, vehicle, home inventory, and push follow with focused characterization tests. Do not treat route adjacency as proof that two handlers belong to the same module.
