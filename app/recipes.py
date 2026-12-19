@@ -174,3 +174,17 @@ def _estimate_recipe_ingredient_costs(ingredients, shopping_history):
         "unpriced_count": max(0, len(details) - priced_count),
         "item_count": len(details),
     }
+
+
+RECIPE_CATEGORIES = {"Супы", "Салаты", "Вторые блюда", "Выпечка", "Торты"}
+
+def _clean_recipe_fields(category: str, title: str, ingredients: str, instructions: str):
+    category = (category or "").strip()
+    title = (title or "").strip()
+    ingredients = (ingredients or "").strip()
+    instructions = (instructions or "").strip()
+    if category not in RECIPE_CATEGORIES or not title or not ingredients:
+        return None
+    if len(title) > 120 or len(ingredients) > 5000 or len(instructions) > 12000:
+        return None
+    return category, title, ingredients, instructions
