@@ -160,28 +160,28 @@
 </div>
 
 <div id="sheet-shop-detail" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-shop-detail')">
-    <div class="sheet">
-        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">🛍 Карточка товара</h3><button class="secondary small" onclick="closeSheet('sheet-shop-detail')">✕</button></div>
-        <div id="sd-link-box" style="margin-bottom: 12px; display: none;">
-            <a id="sd-link-btn" href="#" target="_blank" style="text-decoration: none;">
-                <button type="button" class="success" style="height: 44px;">🔗 Открыть товар в магазине ↗</button>
-            </a>
+    <div class="sheet fc-shop-detail-sheet">
+        <div class="fc-shop-detail-heading">
+            <div><h3>Карточка товара</h3><p>Название, магазин и информация о покупке</p></div>
+            <button type="button" class="secondary small" aria-label="Закрыть" onclick="closeSheet('sheet-shop-detail')">✕</button>
         </div>
-        <form id="sd-form" method="post">
-            <input type="text" name="name" id="sd-name" required>
-            <input type="text" name="weight" id="sd-weight" placeholder="Вес / объём / количество (например, 900 г)">
-            <div class="grid-2" style="margin-bottom: 8px;">
-                <select name="store_name" id="sd-store" style="margin: 0;">
-                    <option value="Любой">🏪 Любой магазин</option>
-                    {% for s in stores %}<option value="{{ s.name }}">{{ s.name }}</option>{% endfor %}
-                </select>
-                <input type="number" step="0.01" name="max_price" id="sd-price" placeholder="Лимит ₽" style="margin: 0;">
+        <div id="sd-link-box" class="fc-shop-detail-link" style="display:none;">
+            <a id="sd-link-btn" href="#" target="_blank" rel="noopener noreferrer">Открыть товар в магазине <span aria-hidden="true">↗</span></a>
+        </div>
+        <form id="sd-form" class="fc-shop-detail-form" method="post">
+            <label class="fc-shop-detail-field fc-shop-detail-name"><span>Название товара</span><input type="text" name="name" id="sd-name" required></label>
+            <label class="fc-shop-detail-field"><span>Количество / вес</span><input type="text" name="weight" id="sd-weight" placeholder="Например, 900 г или 2 шт"></label>
+            <div class="fc-shop-detail-grid">
+                <label class="fc-shop-detail-field"><span>Магазин</span><select name="store_name" id="sd-store"><option value="Любой">Любой магазин</option>{% for s in stores %}<option value="{{ s.name }}">{{ s.name }}</option>{% endfor %}</select></label>
+                <label class="fc-shop-detail-field"><span>Лимит цены, ₽</span><input type="number" step="0.01" name="max_price" id="sd-price" placeholder="Не задан"></label>
             </div>
-            <input type="url" name="product_url" id="sd-url" placeholder="🔗 Ссылка на товар в магазине">
-            <input type="number" step="0.01" name="actual_price" id="sd-actual-price" placeholder="Точная цена покупки ₽">
-            <button type="submit">💾 Сохранить изменения</button>
+            <details class="fc-shop-detail-extra">
+                <summary>Дополнительная информация</summary>
+                <label class="fc-shop-detail-field"><span>Ссылка на товар</span><input type="url" name="product_url" id="sd-url" placeholder="https://..."></label>
+                <label class="fc-shop-detail-field"><span>Фактическая цена покупки, ₽</span><input type="number" step="0.01" name="actual_price" id="sd-actual-price" placeholder="Заполняется после покупки"></label>
+            </details>
+            <button type="submit" class="fc-shop-detail-save">Сохранить изменения</button>
         </form>
-
     </div>
 </div>
 
