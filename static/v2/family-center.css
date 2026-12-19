@@ -167,3 +167,10 @@ button { color: inherit; }
 .fc-recipe-edit .fc-meal-form { gap: 6px; }
 .fc-recipe-actions { display: flex; align-items: center; gap: 12px; }
 .fc-recipe-actions .fc-text-button { font-size: 11px; color: var(--fc-red); }
+
+
+.fc-recipe-select { margin: 0 0 8px 4px; padding: 0 0 8px 8px; border-left: 2px solid var(--fc-border); }
+.fc-recipe-select summary { color: var(--fc-muted); font-size: 10px; cursor: pointer; }
+.fc-recipe-ingredients { display: grid; gap: 6px; margin-top: 8px; }
+.fc-recipe-ingredients .fc-check-line { min-height: 24px; }
+.fc-recipe-ingredients input[name="store_name"] { width: 100%; min-height: 34px; padding: 0 9px; border: 1px solid var(--fc-border); border-radius: 9px; background: var(--fc-surface-raised); color: var(--fc-text); font: inherit; font-size: 11px; }
