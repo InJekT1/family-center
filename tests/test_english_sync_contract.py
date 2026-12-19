@@ -16,7 +16,7 @@ class EnglishSyncContractTests(unittest.TestCase):
         self.assertIn("window.FamilyEnglishLegacyImportPending=hasLegacyCandidate", script)
         self.assertIn("family-english-legacy-imported", script)
         self.assertIn("Импортировать в этот аккаунт", script)
-        self.assertIn("Старые исходные записи останутся на устройстве", script)
+        self.assertIn("Исходные записи останутся на устройстве", script)
 
 
 if __name__ == "__main__":
