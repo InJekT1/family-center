@@ -103,3 +103,27 @@ The 101 registered route decorators were inspected in the legacy baseline. The r
 ### Extraction order refinement
 
 Start with low-coupling pure helpers and app wiring, then identity and family scope. After that extract tasks/calendar and shopping/meals as separate domains. Finance, health, English, chat/media, vehicle, home inventory, and push follow with focused characterization tests. Do not treat route adjacency as proof that two handlers belong to the same module.
+
+
+## Extraction progress (2026-12-19)
+
+The first low-risk extraction batch has been applied on `rewrite/family-center-v2`:
+
+- `app/legacy_helpers.py`: password policy, formatting, URL validation, push endpoint validation, expiry-date parsing.
+- `app/legacy_permissions.py`: object, task, task-item and chat-room visibility checks.
+- `app/legacy_periods.py`: budget-cycle date calculations.
+- `app/legacy_security.py`: legacy signed-cookie helpers.
+- `app/legacy_chat_helpers.py`: default chat-room and quick-status bootstrap.
+
+The legacy `app/main.py` now delegates these responsibilities through imports, preserving the old import surface for route handlers and tests. Its measured size fell from approximately 3,367 to approximately 3,068 lines (about 299 lines extracted). It is **not yet below the 1,000-line ceiling**.
+
+The file-size guard now includes every extracted legacy helper module, all v2 modules, v2 tests, and migrations. The old monolith is intentionally not excluded from the final decomposition goal; it is temporarily exempt from the CI failure gate until route extraction is complete.
+
+The extraction test suite checks the helper behavior and verifies compatibility imports from `app.main`. No legacy route behavior is intentionally changed in this batch.
+
+### Next legacy extraction targets
+
+1. Move current-user/session dependency and module-permission middleware into dedicated application wiring.
+2. Extract the oversized home/dashboard query assembly into dashboard query/service modules.
+3. Move route clusters into routers one domain at a time, beginning with tasks and calendar, while keeping legacy URLs stable.
+4. Retire the legacy entry point only after v2 route parity and data migration are proven.
