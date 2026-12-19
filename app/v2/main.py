@@ -8,19 +8,36 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from .core.config import Settings
-from .modules.dashboard.router import router as dashboard_router
+from .core.database import build_engine, build_session_factory, get_db
+from .modules.dashboard.router import build_dashboard_router
+from .modules.identity.auth import build_auth_router
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 templates = Jinja2Templates(directory=str(PROJECT_ROOT / "templates" / "v2"))
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
-    """Create the v2 application without opening databases or starting background jobs."""
+def create_app(settings: Settings | None = None, session_factory=None) -> FastAPI:
+    """Create the v2 application. It never creates or migrates database tables."""
     runtime_settings = settings or Settings.from_env()
     application = FastAPI(title=runtime_settings.app_name, version="2.0.0")
     application.state.settings = runtime_settings
+    engine = None
+    if session_factory is None:
+        engine = build_engine(runtime_settings.database_url)
+        session_factory = build_session_factory(engine)
+    application.state.session_factory = session_factory
+
+    def session_dependency():
+        yield from get_db(session_factory)
+
+    application.include_router(build_auth_router(session_dependency))
+    application.include_router(build_dashboard_router(session_dependency))
     application.mount("/assets/v2", StaticFiles(directory=str(PROJECT_ROOT / "static" / "v2")), name="v2-static")
-    application.include_router(dashboard_router)
+
+    @application.on_event("shutdown")
+    def dispose_engine():
+        if engine is not None:
+            engine.dispose()
 
     @application.get("/", response_class=HTMLResponse, tags=["dashboard"])
     def today_dashboard(request: Request):
