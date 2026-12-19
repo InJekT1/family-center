@@ -3875,6 +3875,38 @@ def _clean_recipe_fields(category: str, title: str, ingredients: str, instructio
         return None
     return category, title, ingredients, instructions
 
+@app.get("/api/recipes/catalog")
+def get_recipe_catalog(request: Request, db: Session = Depends(database.get_db)):
+    """Return lightweight recipe data only when the cookbook or meal picker is opened."""
+    user = get_current_user(request, db)
+    if not user or not user.show_recipes:
+        return JSONResponse({"error": "Доступ к рецептам отключён"}, status_code=403)
+    recipes = db.query(models.Recipe).options(load_only(
+        models.Recipe.id,
+        models.Recipe.family_id,
+        models.Recipe.owner_id,
+        models.Recipe.category,
+        models.Recipe.title,
+        models.Recipe.ingredients,
+        models.Recipe.is_shared,
+    )).filter(
+        models.Recipe.family_id == user.family_id,
+        or_(
+            models.Recipe.owner_id == user.id,
+            models.Recipe.is_shared == True,
+        ),
+    ).order_by(models.Recipe.title.asc()).all()
+    return [
+        {
+            "id": recipe.id,
+            "category": recipe.category,
+            "title": recipe.title,
+            "ingredients": recipe.ingredients or "",
+        }
+        for recipe in recipes if can_user_see(recipe, user.id)
+    ]
+
+
 @app.get("/api/recipes/{recipe_id}")
 def get_recipe_details(recipe_id: int, request: Request, db: Session = Depends(database.get_db)):
     user = get_current_user(request, db)
