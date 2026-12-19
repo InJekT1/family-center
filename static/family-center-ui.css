@@ -1470,3 +1470,22 @@ body .bottom-nav .nav-item.active{background:var(--accent-soft)!important;color:
 #sheet-shop-detail .fc-shop-detail-extra[open]{display:grid;gap:11px;}
 #sheet-shop-detail .fc-shop-detail-save{width:100%;min-height:44px;margin-top:1px;border:0;border-radius:12px;background:var(--primary);color:#fff;font-size:13px;font-weight:750;box-shadow:none;}
 @media(max-width:360px){#sheet-shop-detail .fc-shop-detail-sheet{padding-inline:13px;}#sheet-shop-detail .fc-shop-detail-grid{grid-template-columns:1fr;}}
+
+
+/* Shopping confirmation and receipt sheets share the same compact action form. */
+.fc-shopping-action-sheet{padding:18px 16px calc(18px + env(safe-area-inset-bottom));}
+.fc-shopping-action-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:13px;}
+.fc-shopping-action-heading h3{margin:0;color:var(--text);font-size:17px;font-weight:750;letter-spacing:-.025em;}
+.fc-shopping-action-heading p{margin:4px 0 0;color:var(--muted);font-size:11px;}
+.fc-shopping-action-heading>button{flex:0 0 34px;width:34px;height:34px;padding:0;border-radius:10px;}
+.fc-shopping-action-description{margin:0 0 14px;color:var(--muted);font-size:12px;line-height:1.5;}
+.fc-shopping-action-form{display:grid;gap:12px;margin:0;}
+.fc-shopping-action-field{display:grid;gap:6px;min-width:0;margin:0;color:var(--muted);font-size:11px;font-weight:700;}
+.fc-shopping-action-field span small{margin-left:4px;color:var(--muted);font-size:10px;font-weight:500;}
+.fc-shopping-action-field input,.fc-shopping-action-field select{width:100%;min-width:0;height:45px;min-height:45px;margin:0;padding:0 12px;border:1px solid var(--border);border-radius:12px;background:var(--bg);color:var(--text);font-size:15px;box-shadow:none;}
+#sheet-buy-confirm .fc-shopping-action-field input{font-size:18px;font-weight:750;font-variant-numeric:tabular-nums;}
+#sheet-close-receipt #cr-total-input{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;}
+.fc-shopping-action-field input:focus,.fc-shopping-action-field select:focus{border-color:var(--primary);outline:2px solid color-mix(in srgb,var(--primary) 14%,transparent);}
+.fc-shopping-action-note{margin:0;color:var(--muted);font-size:10px;line-height:1.45;}
+.fc-shopping-action-primary{width:100%;min-height:46px;margin-top:1px;padding:0 14px;border:0;border-radius:12px;background:var(--primary);color:#fff;font-size:13px;font-weight:750;box-shadow:none;}
+@media(max-width:360px){.fc-shopping-action-sheet{padding-inline:13px;}.fc-shopping-action-form{gap:10px;}}
