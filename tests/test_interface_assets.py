@@ -4233,6 +4233,7 @@ class LazyRecipeCatalogTests(unittest.TestCase):
         self.assertIn("catalogRoot.replaceChildren()", script)
         self.assertIn("title.textContent = recipe.title", script)
         self.assertIn("datedSelect.replaceChildren", script)
+        self.assertIn("rows.length && !visible", script)
         self.assertIn("targetView === 'recipes'", navigation)
 
         self.assertIn('id="recipe-catalog-content"', shopping)
