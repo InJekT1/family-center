@@ -1926,16 +1926,15 @@ def home(
         .order_by(models.StorageItem.id.desc()).all()
         if tab == "storage" else []
     )
-    child_profiles = db.query(models.ChildProfile).filter(
-        models.ChildProfile.family_id == family.id
-    ).order_by(models.ChildProfile.id.asc()).all()
-    child_growth_by_child = {
-        child.id: db.query(models.ChildGrowthRecord).filter(
-            models.ChildGrowthRecord.family_id == family.id,
-            models.ChildGrowthRecord.child_id == child.id
-        ).order_by(models.ChildGrowthRecord.measured_at.desc(), models.ChildGrowthRecord.id.desc()).all()
-        for child in child_profiles
-    }
+    # Child profiles are needed by health forms; growth history is loaded in the
+    # dedicated family-growth route, where it is fetched for all children in one query.
+    child_profiles = (
+        db.query(models.ChildProfile).filter(
+            models.ChildProfile.family_id == family.id
+        ).order_by(models.ChildProfile.id.asc()).all()
+        if tab == "health" else []
+    )
+    child_growth_by_child = {}
 
     cars = db.query(models.CarProfile).filter(
         models.CarProfile.family_id == family.id
