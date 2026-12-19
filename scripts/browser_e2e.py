@@ -395,6 +395,13 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
     page_errors: list[str] = []
     page.on("pageerror", lambda error: page_errors.append(str(error)))
     login(page, base_url)
+    page.locator("#today.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+    open_more_section(page, "Английский", "english")
+    page.wait_for_function("() => window.FamilyEnglishSyncReady === true", timeout=10000)
+    # Seed account-scoped progress only after the English sync adapter is active.
+    # Writing these keys on Today would create unowned legacy data, which must not
+    # be silently imported into the signed-in account.
     page.evaluate("""() => {
         const done = total => Object.fromEntries(
             Array.from({length: total}, (_, index) => [String(index), {
@@ -412,9 +419,8 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
         localStorage.setItem('familyCenterEnglishGrammarA1_v1', JSON.stringify({}));
     }""")
     page.reload(wait_until="domcontentloaded")
-    page.locator("#today.section.active").wait_for(state="visible", timeout=10000)
+    page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
     unlock_local_vault(page)
-    open_more_section(page, "Английский", "english")
     assert page.locator("#english-units-list button").first.is_disabled()
 
     # Eleven reading lessons are not enough; all twelve must be complete.
