@@ -1064,9 +1064,6 @@
             <label style="font-size:12px;color:var(--muted);">Рецепт или своё название</label>
             <select name="recipe_id" id="dm-recipe-id">
                 <option value="0">— Вписать своё блюдо —</option>
-                {% for cat, r_list in recipes_by_cat.items() %}{% for r in r_list %}
-                <option value="{{ r.id }}">{{ r.title }} ({{ cat }})</option>
-                {% endfor %}{% endfor %}
             </select>
             <input type="text" name="custom_title" id="dm-custom-title" placeholder="Название блюда (если не выбрали рецепт)">
             <button type="submit">Сохранить план</button>
