@@ -1778,7 +1778,6 @@ def home(
             models.Recipe.id,
             models.Recipe.family_id,
             models.Recipe.owner_id,
-            models.Recipe.allowed_users,
             models.Recipe.category,
             models.Recipe.title,
             models.Recipe.ingredients,
@@ -3899,7 +3898,6 @@ def get_recipe_catalog(request: Request, db: Session = Depends(database.get_db))
         models.Recipe.title,
         models.Recipe.ingredients,
         models.Recipe.is_shared,
-        models.Recipe.allowed_users,
     )).filter(
         models.Recipe.family_id == user.family_id,
         or_(
