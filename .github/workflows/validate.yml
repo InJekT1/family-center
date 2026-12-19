@@ -34,7 +34,7 @@ jobs:
           pip install -r requirements.txt
 
       - name: Compile Python modules
-        run: python -m compileall -q app
+        run: python -m compileall -q app migrations
 
       - name: Enforce v2 Python file size limit
         run: python scripts/check_python_file_lengths.py --max-lines 1000
@@ -83,6 +83,18 @@ jobs:
           SESSION_SECRET: ci-only-session-secret
           VOICE_UPLOAD_DIR: /tmp/family-center-voice
         run: python -m unittest tests.test_v2_auth_api -v
+
+      - name: Run v2 task and calendar API tests
+        env:
+          SESSION_SECRET: ci-only-session-secret
+          VOICE_UPLOAD_DIR: /tmp/family-center-voice
+        run: python -m unittest tests.test_v2_tasks_calendar_api -v
+
+      - name: Run v2 migration tests
+        env:
+          SESSION_SECRET: ci-only-session-secret
+          VOICE_UPLOAD_DIR: /tmp/family-center-voice
+        run: python -m unittest tests.test_v2_migrations -v
 
       - name: Run v2 bootstrap tests
         env:
