@@ -680,6 +680,18 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertEqual(estimate["total"], 10.0)
         self.assertEqual(estimate["items"][0]["package_weight"], "100 г")
 
+    def test_recipe_cost_estimate_finds_latest_valid_price_without_sorting_history(self):
+        history = [
+            SimpleNamespace(id=30, name="Молоко", weight="1 л", last_price=150, actual_price=150, bought_at=datetime(2026, 1, 3)),
+            SimpleNamespace(id=10, name="Молоко", weight="1 л", last_price=100, actual_price=100, bought_at=datetime(2026, 1, 1)),
+            SimpleNamespace(id=20, name="Молоко", weight="1 л", last_price=130, actual_price=130, bought_at=datetime(2026, 1, 2)),
+            # Invalid newer rows do not erase the last usable package price.
+            SimpleNamespace(id=40, name="Молоко", weight="", last_price=999, actual_price=999, bought_at=datetime(2026, 1, 4)),
+        ]
+        estimate = _estimate_recipe_ingredient_costs(["500 мл Молоко"], history)
+        self.assertEqual(estimate["total"], 75.0)
+        self.assertEqual(estimate["items"][0]["package_price"], 150.0)
+
     def test_recipe_cost_estimate_does_not_mix_incompatible_dimensions(self):
         history = [
             SimpleNamespace(id=1, name="Молоко", weight="1 л", last_price=120, actual_price=120, bought_at=datetime(2026, 1, 1)),
@@ -4066,6 +4078,18 @@ class HealthRecordSqlVisibilityTests(unittest.TestCase):
 
 
 class ShoppingRecipeQueryOptimizationTests(unittest.TestCase):
+    def test_recipe_cart_loads_only_matching_fields_and_syncs_product_catalog_in_batch(self):
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "app" / "main.py").read_text(encoding="utf-8")
+        endpoint = source.split('@app.post("/recipe/to_cart_selected")', 1)[1].split("# --- ДЕЛА:", 1)[0]
+        self.assertIn("db.query(models.ShoppingItem).options(load_only(", endpoint)
+        for field in ("id", "name", "weight", "price_weight", "last_price", "actual_price"):
+            self.assertIn(f"models.ShoppingItem.{field}", endpoint)
+        self.assertIn("db.query(models.ProductCatalog.name)", endpoint)
+        self.assertIn("catalog_keys", endpoint)
+        self.assertIn("db.add(models.ProductCatalog(family_id=user.family_id, name=normalized_name))", endpoint)
+        self.assertNotIn("_ensure_product_catalog_entry", endpoint)
+
     def test_recipe_page_query_loads_only_rendered_fields_and_filters_visibility_in_sql(self):
         root = Path(__file__).resolve().parents[1]
         source = (root / "app" / "main.py").read_text(encoding="utf-8")
