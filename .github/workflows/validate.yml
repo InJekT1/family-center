@@ -102,6 +102,12 @@ jobs:
           VOICE_UPLOAD_DIR: /tmp/family-center-voice
         run: python -m unittest tests.test_v2_recipes_meals_api -v
 
+      - name: Run v2 finance domain tests
+        env:
+          SESSION_SECRET: ci-only-session-secret
+          VOICE_UPLOAD_DIR: /tmp/family-center-voice
+        run: python -m unittest tests.test_v2_finance_domain -v
+
       - name: Run v2 migration tests
         env:
           SESSION_SECRET: ci-only-session-secret
