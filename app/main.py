@@ -1395,11 +1395,13 @@ def home(
             history = piggy_history_by_bank.setdefault(operation.bank_id, [])
             if len(history) < 10:
                 history.append(operation)
-    all_mandatory = db.query(models.MandatoryPayment).filter(
-        models.MandatoryPayment.family_id == family.id
-    ).all()
-    # Keep the payment checklist aligned with the selected budget mode. A private
-    # payment must not appear on the shared screen where its expense is excluded.
+    # The payment checklist is rendered only inside Budget.
+    all_mandatory = (
+        db.query(models.MandatoryPayment).filter(
+            models.MandatoryPayment.family_id == family.id
+        ).all() if tab == "budget" else []
+    )
+    # Keep the payment checklist aligned with the selected budget mode.
     mandatory = [
         mp for mp in all_mandatory
         if can_user_see(mp, user.id)
