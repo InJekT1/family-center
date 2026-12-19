@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10141c">
+  <title>Сегодня · Family Center</title>
+  <link rel="stylesheet" href="/assets/v2/family-center.css">
+</head>
+<body>
+  <main class="fc-app">
+    <header class="fc-topbar">
+      <div class="fc-brand">
+        <div class="fc-brand-mark" aria-hidden="true">F</div>
+        <div>
+          <div class="fc-brand-name">FAMILY CENTER</div>
+          <div class="fc-brand-caption">Семейное пространство</div>
+        </div>
+      </div>
+      <div class="fc-top-actions">
+        <button class="fc-icon-button" type="button" id="theme-toggle" aria-label="Переключить тему" title="Переключить тему">◐</button>
+        <button class="fc-icon-button" type="button" aria-label="Профиль и настройки" title="Профиль и настройки">◉</button>
+      </div>
+    </header>
+
+    <section class="fc-heading" aria-labelledby="today-title">
+      <div>
+        <div class="fc-eyebrow">Семейная панель</div>
+        <h1 id="today-title">Сегодня</h1>
+        <p>Самое важное о семье — на одном экране.</p>
+      </div>
+      <div class="fc-date-chip">{{ current_date }}</div>
+    </section>
+
+    <section class="fc-grid" aria-label="Сводка семьи">
+      <article class="fc-card fc-card-wide">
+        <div class="fc-card-head">
+          <div class="fc-card-title"><span class="fc-card-icon">✦</span> Важное сегодня</div>
+          <span class="fc-status">Общая сводка</span>
+        </div>
+        <div class="fc-empty">
+          <span class="fc-empty-symbol">✓</span>
+          <span>Когда появятся события и срочные дела, они будут собраны здесь по времени и важности.</span>
+        </div>
+      </article>
+
+      <article class="fc-card fc-card-side">
+        <div class="fc-card-head">
+          <div class="fc-card-title"><span class="fc-card-icon">▦</span> Задачи</div>
+          <a class="fc-card-link" href="/app/tasks">Все задачи</a>
+        </div>
+        <div class="fc-metric-row">
+          <div class="fc-metric">
+            <div class="fc-metric-label">Открыто</div>
+            <div class="fc-metric-value">—</div>
+            <div class="fc-metric-note">Нет подключённых данных</div>
+          </div>
+          <div class="fc-metric">
+            <div class="fc-metric-label">Выполнено</div>
+            <div class="fc-metric-value">—</div>
+            <div class="fc-metric-note">За сегодня</div>
+          </div>
+        </div>
+      </article>
+
+      <article class="fc-card fc-card-half">
+        <div class="fc-card-head">
+          <div class="fc-card-title"><span class="fc-card-icon">⌁</span> Семейный календарь</div>
+          <a class="fc-card-link" href="/app/family">Открыть</a>
+        </div>
+        <div class="fc-empty">
+          <span class="fc-empty-symbol">◷</span>
+          <span>Ближайшие события, дни рождения и записи появятся после подключения семейных данных.</span>
+        </div>
+      </article>
+
+      <article class="fc-card fc-card-half">
+        <div class="fc-card-head">
+          <div class="fc-card-title"><span class="fc-card-icon">₽</span> Финансы</div>
+          <a class="fc-card-link" href="/app/finance">Подробно</a>
+        </div>
+        <div class="fc-empty">
+          <span class="fc-empty-symbol">↗</span>
+          <span>Остаток бюджета, ближайшие поступления и обязательные платежи.</span>
+        </div>
+      </article>
+
+      <article class="fc-card fc-card-half">
+        <div class="fc-card-head">
+          <div class="fc-card-title"><span class="fc-card-icon">⌑</span> Покупки</div>
+          <a class="fc-card-link" href="/app/shopping">Список</a>
+        </div>
+        <div class="fc-empty">
+          <span class="fc-empty-symbol">＋</span>
+          <span>Активный список покупок, количество товаров и выбранный магазин.</span>
+        </div>
+      </article>
+
+      <article class="fc-card fc-card-half">
+        <div class="fc-card-head">
+          <div class="fc-card-title"><span class="fc-card-icon">◒</span> Меню на сегодня</div>
+          <a class="fc-card-link" href="/app/shopping">Меню недели</a>
+        </div>
+        <div class="fc-empty">
+          <span class="fc-empty-symbol">⌂</span>
+          <span>Завтрак, обед и ужин с быстрым переходом к рецептам.</span>
+        </div>
+      </article>
+
+      <article class="fc-card fc-card-half">
+        <div class="fc-card-head">
+          <div class="fc-card-title"><span class="fc-card-icon">♡</span> Здоровье семьи</div>
+          <a class="fc-card-link" href="/app/family/health">Открыть</a>
+        </div>
+        <div class="fc-empty">
+          <span class="fc-empty-symbol">＋</span>
+          <span>Важные медицинские напоминания, назначения и ближайшие визиты.</span>
+        </div>
+      </article>
+
+      <article class="fc-card fc-card-half">
+        <div class="fc-card-head">
+          <div class="fc-card-title"><span class="fc-card-icon">⌂</span> Дом и вещи</div>
+          <a class="fc-card-link" href="/app/family/home">Открыть</a>
+        </div>
+        <div class="fc-empty">
+          <span class="fc-empty-symbol">⌕</span>
+          <span>Домашние задачи и быстрый поиск сохранённых вещей.</span>
+        </div>
+      </article>
+    </section>
+    <p class="fc-footer-note">Панель пока показывает структуру и пустые состояния. Реальные семейные данные подключаются отдельными этапами.</p>
+  </main>
+
+  <nav class="fc-bottom-nav" aria-label="Основная навигация">
+    <button class="fc-nav-item" aria-current="page" type="button"><span>⌂</span><span>Сегодня</span></button>
+    <button class="fc-nav-item" type="button"><span>♧</span><span>Семья</span></button>
+    <button class="fc-nav-item" type="button"><span>⌑</span><span>Покупки</span></button>
+    <button class="fc-nav-item" type="button"><span>₽</span><span>Финансы</span></button>
+    <button class="fc-nav-item" type="button"><span>✧</span><span>Развитие</span></button>
+  </nav>
+  <script src="/assets/v2/today.js" defer></script>
+</body>
+</html>
