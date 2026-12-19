@@ -119,6 +119,7 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         recipe = self.create_recipe(
             ingredients="Творог, яйцо\\nМука; Соль, яйцо"
         )
+        self.assertEqual(recipe["owner_id"], 1)
         response = self.client.post(
             f"/api/v2/recipes/{recipe['id']}/add-to-shopping",
             json={"store_name": "Лента"},
@@ -128,6 +129,8 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         result = response.json()
         self.assertEqual(result["created_count"], 4)
         self.assertEqual(result["skipped_count"], 0)
+        snapshot = self.client.get("/api/v2/dashboard/snapshot").json()
+        self.assertEqual(snapshot["current_user_id"], 1)
 
         items = self.client.get("/api/v2/shopping/items?include_purchased=false").json()["items"]
         self.assertEqual({item["title"] for item in items}, {"Творог", "яйцо", "Мука", "Соль"})
