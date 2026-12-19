@@ -222,6 +222,10 @@ optional_user = models.User(
     is_admin=True,
 )
 db.add_all([user, optional_user])
+db.add(models.TaskItem(
+    family_id=family.id, owner_id=user.id, title="Quick panel task",
+    is_shared=True, is_done=False, due_date="",
+))
 db.commit()
 db.close()
 """
@@ -783,6 +787,23 @@ def run_desktop(browser, base_url: str) -> None:
     login(page, base_url)
     assert_compact_section_headers(page)
     assert_shopping_subviews(page)
+    # Return to Today after the shopping checks, then verify its quick-add task
+    # action opens the real task form and preserves the dashboard as return target.
+    page.locator("#nav-today").click()
+    page.locator("#today.active").wait_for(state="visible", timeout=5000)
+    page.locator("#today-quick-fab").click()
+    page.get_by_role("button", name="☑️ Задача").click()
+    task_sheet = page.locator("#sheet-tasklist")
+    task_sheet.wait_for(state="visible", timeout=5000)
+    assert task_sheet.locator("#task-return-tab").input_value() == "today", (
+        "Creating a task from the Today quick menu must return to the Today dashboard"
+    )
+    assert task_sheet.locator("#task-main-title").count() == 1, (
+        "The Today quick action must open the actual task creation form"
+    )
+    task_sheet.locator("button").filter(has_text="✕").click()
+    assert task_sheet.is_hidden(), "The task sheet should close cleanly after the quick-add check"
+
 
     # Another tab may replace the shared session cookie while this page is still
     # rendered for the original account. A foreign snapshot must never be adopted.
@@ -1091,6 +1112,73 @@ def run_mobile(browser, base_url: str) -> None:
 
     login(page, base_url)
     assert_compact_section_headers(page)
+    today = page.locator("#today")
+    assert today.is_visible(), "Today dashboard should be the initial mobile section"
+    assert today.locator("#today-theme-trigger, #today-theme-panel").count() == 0, (
+        "Theme selection must live in Settings, not on the Today dashboard"
+    )
+    stat_columns = page.locator("#today .today-stat-grid").evaluate(
+        "element => getComputedStyle(element).gridTemplateColumns.split(' ').length"
+    )
+    assert stat_columns == 2, (
+        f"Today quick shortcuts should form a 2x2 grid on a 390px phone, got {stat_columns} columns"
+    )
+    assert page.locator("#today .today-weather-card").count() == 0, (
+        "Weather must not occupy space on the Today dashboard"
+    )
+    assert page.locator("#today-quick-tasks").is_hidden(), (
+        "The daily checklist must stay inside its closed quick panel until requested"
+    )
+    assert page.locator("#today .today-task:visible").count() == 0, (
+        "Task rows must not occupy space on the Today dashboard before the overlay opens"
+    )
+    page.locator("#today-quick-fab").click()
+    quick_sheet = page.locator("#today-quick-sheet")
+    assert quick_sheet.is_visible(), "The Today plus button should open quick-add actions"
+    quick_sheet.get_by_role("button", name="🛒 Покупка").click()
+    page.locator("#today-quick-panel").wait_for(state="visible", timeout=5000)
+    product_input = page.locator("#today-quick-panel-body #today-quick-shopping-name")
+    assert product_input.is_visible(), "Quick-add purchase should open the actual shopping input"
+    page.wait_for_function(
+        "() => document.activeElement?.id === 'today-quick-shopping-name'",
+        timeout=3000,
+    )
+    assert product_input.evaluate("element => document.activeElement === element"), (
+        "Quick-add purchase should focus the product input"
+    )
+    page.locator("#today-quick-panel .today-quick-panel-close").click()
+    for label, section in (
+        ("Покупки", "shopping"), ("Авто", "auto"),
+        ("Дела", "tasks"), ("Бюджет", "budget"),
+    ):
+        tile = page.locator("#today .today-quick-tile").filter(has_text=label)
+        tile.click()
+        panel = page.locator("#today-quick-panel")
+        panel.wait_for(state="visible", timeout=5000)
+        assert page.locator("#today.active").is_visible(), (
+            f"Opening {label} must keep Today visible underneath the overlay"
+        )
+        if section == "tasks":
+            quick_tasks = page.locator("#today-quick-panel-body > #today-quick-tasks")
+            assert quick_tasks.is_visible(), "The task shortcut should show today's compact checklist"
+            quick_check = quick_tasks.get_by_role("button", name="Отметить выполненной: Quick panel task")
+            if quick_check.count():
+                quick_check.click()
+                page.wait_for_function(
+                    "() => document.querySelector('#today-quick-panel')?.hidden === false && "
+                    "document.querySelector('#today-quick-tasks .today-task.is-complete')",
+                    timeout=8000,
+                )
+                assert page.locator("#today.active").is_visible(), (
+                    "Completing a task from the overlay must keep the Today dashboard open"
+                )
+        else:
+            assert page.locator(f"#today-quick-panel-body > #today-quick-content-{section}").is_visible(), (
+                f"{label} should show only its compact quick-action panel, not the full section"
+            )
+        page.keyboard.press("Escape")
+        panel.wait_for(state="hidden", timeout=5000)
+        assert_active_section(page, "today")
     assert_shopping_subviews(page)
     nav = page.locator(".bottom-nav")
     assert nav.is_visible(), "Bottom navigation is not visible on mobile"
