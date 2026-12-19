@@ -1680,7 +1680,14 @@ def run_optional_pin_e2e(browser, base_url: str) -> None:
 
     toggle.click()
     dialog = page.locator("dialog[open]").first
-    dialog.wait_for(state="visible", timeout=5000)
+    try:
+        dialog.wait_for(state="visible", timeout=5000)
+    except Exception as exc:
+        status_text = page.locator("#offline-security-settings-status").inner_text()
+        raise AssertionError(
+            "Enabling optional PIN did not open the PIN dialog; "
+            f"security settings status: {status_text!r}"
+        ) from exc
     enter_pin_on_keypad(dialog, "1234")
     enter_pin_on_keypad(dialog, "1234", confirmation=True)
     dialog.locator('button[type="submit"]').click()
