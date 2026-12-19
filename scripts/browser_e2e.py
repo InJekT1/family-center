@@ -1442,12 +1442,17 @@ def run_online_shopping_receipt_e2e(browser, base_url: str) -> None:
     assert_active_section(page, "shopping")
 
     item_name = "Online E2E receipt item"
-    with page.expect_navigation(wait_until="load"):
+    with page.expect_response(
+        lambda response: response.request.method == "POST"
+        and response.url.rstrip("/").endswith("/shopping/add")
+    ) as add_response:
         page.locator("#prod-search-input").fill(item_name)
         page.locator('#shopping-view-list button[aria-label="Добавить товар"]').click()
-
-    unlock_local_vault(page)
-    page.locator("#nav-shopping").click()
+    add_result = add_response.value
+    if add_result.status != 200:
+        raise AssertionError(
+            f"Quick shopping add must return HTTP 200 JSON; got {add_result.status}"
+        )
     assert_active_section(page, "shopping")
     row = page.locator(".shop-check-row").filter(has_text=item_name)
     row.wait_for(state="attached", timeout=5000)
