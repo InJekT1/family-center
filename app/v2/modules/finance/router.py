@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Request
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from sqlalchemy.orm import Session
 from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
@@ -12,10 +14,10 @@ def build_finance_router(session_dependency):
     current_user = build_current_user_dependency(session_dependency)
 
     @router.get("/summary")
-    def summary(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+    def summary(request: Request, user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         if not user.family_id:
             raise HTTPException(status_code=403, detail="Пользователь не состоит в семье")
-        period = service.get_or_create_current_period(db, user.family_id)
+        period = service.get_or_create_current_period(db, user.family_id, timezone_name=request.app.state.settings.timezone_name)
         transactions = service.list_transactions(db, user, period.id)
         shared = [item for item in transactions if not item.is_personal]
         personal = [item for item in transactions if item.is_personal and item.user_id == user.id]
@@ -31,8 +33,8 @@ def build_finance_router(session_dependency):
         }
 
     @router.get("/cycle")
-    def get_cycle(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
-        return service.cycle_summary(db, user)
+    def get_cycle(request: Request, user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        return service.cycle_summary(db, user, request.app.state.settings.timezone_name)
 
     @router.put("/cycle")
     def put_cycle(payload: FinanceCycleUpdate, _csrf=Depends(require_csrf),
@@ -45,10 +47,10 @@ def build_finance_router(session_dependency):
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @router.post("/transactions", status_code=status.HTTP_201_CREATED)
-    def post_transaction(payload: FinanceTransactionCreate, _csrf=Depends(require_csrf),
+    def post_transaction(request: Request, payload: FinanceTransactionCreate, _csrf=Depends(require_csrf),
                          user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         try:
-            return serialize_transaction(service.create_transaction(db, user, payload))
+            return serialize_transaction(service.create_transaction(db, user, payload, request.app.state.settings.timezone_name))
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -104,10 +106,10 @@ def build_finance_router(session_dependency):
                 "is_shared": item.is_shared}
 
     @router.post("/period/close")
-    def post_close(_csrf=Depends(require_csrf), user: User = Depends(current_user),
+    def post_close(request: Request, _csrf=Depends(require_csrf), user: User = Depends(current_user),
                    db: Session = Depends(session_dependency)):
         try:
-            return service.serialize_period(service.close_period(db, user))
+            return service.serialize_period(service.close_period(db, user, request.app.state.settings.timezone_name))
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
