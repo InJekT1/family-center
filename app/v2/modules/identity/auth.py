@@ -1,4 +1,5 @@
 import secrets
+from datetime import datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -28,6 +29,20 @@ def require_csrf(request: Request) -> None:
         raise HTTPException(status_code=403, detail="CSRF validation failed")
 
 
+def _session_identity(request: Request, db: Session):
+    settings = request.app.state.settings
+    token = request.cookies.get(settings.session_cookie_name)
+    user_id = verify_session_token(token, settings.session_secret)
+    if user_id is None:
+        return None, None
+    parts = token.split(".")
+    session_id = parts[4]
+    active = repository.get_active_auth_session(db, session_id, user_id)
+    if active is None:
+        return None, None
+    return user_id, session_id
+
+
 def build_auth_router(session_dependency):
     scoped = APIRouter(prefix="/api/v2/auth", tags=["authentication"])
 
@@ -44,9 +59,12 @@ def build_auth_router(session_dependency):
     def login(payload: LoginPayload, request: Request, response: Response,
               _csrf: Annotated[None, Depends(require_csrf)],
               db: Session = Depends(session_dependency)):
+        settings = request.app.state.settings
+        if len(settings.session_secret.encode("utf-8")) < 32:
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                                detail="Сервис авторизации не настроен")
         user = repository.get_user_by_username(db, payload.username)
         if user is None:
-            # Keep the response indistinguishable from an incorrect password.
             raise HTTPException(status_code=401, detail="Неверный логин или пароль")
         valid, replacement = verify_password_and_update(payload.password, user.hashed_password)
         if not valid:
@@ -54,11 +72,14 @@ def build_auth_router(session_dependency):
         if replacement:
             user.hashed_password = replacement
             db.commit()
-        settings = request.app.state.settings
-        if len(settings.session_secret.encode("utf-8")) < 32:
-            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                                detail="Сервис авторизации не настроен")
-        token = create_session_token(user.id, settings.session_secret, settings.session_ttl_seconds)
+        now = datetime.utcnow()
+        token = create_session_token(user.id, settings.session_secret, settings.session_ttl_seconds,
+                                     now=int(now.timestamp()))
+        session_id = token.split(".")[4]
+        repository.add_auth_session(
+            db, session_id, user.id, now,
+            now + timedelta(seconds=settings.session_ttl_seconds),
+        )
         response.set_cookie(
             settings.session_cookie_name, token, httponly=True,
             secure=settings.cookie_secure, samesite="lax", path="/",
@@ -69,9 +90,7 @@ def build_auth_router(session_dependency):
 
     @scoped.get("/me")
     def me(request: Request, db: Session = Depends(session_dependency)):
-        settings = request.app.state.settings
-        token = request.cookies.get(settings.session_cookie_name)
-        user_id = verify_session_token(token, settings.session_secret)
+        user_id, _session_id = _session_identity(request, db)
         if user_id is None:
             raise HTTPException(status_code=401, detail="Требуется вход")
         user = repository.get_user_by_id(db, user_id)
@@ -82,7 +101,11 @@ def build_auth_router(session_dependency):
 
     @scoped.post("/logout")
     def logout(request: Request, response: Response,
-               _csrf: Annotated[None, Depends(require_csrf)]):
+               _csrf: Annotated[None, Depends(require_csrf)],
+               db: Session = Depends(session_dependency)):
+        _user_id, session_id = _session_identity(request, db)
+        if session_id:
+            repository.revoke_auth_session(db, session_id)
         settings = request.app.state.settings
         response.delete_cookie(settings.session_cookie_name, path="/", secure=settings.cookie_secure,
                                httponly=True, samesite="lax")
