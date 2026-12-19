@@ -1959,15 +1959,24 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("' · Показано: ' + visibleItems.length + ' из ' + items.length", client)
 
 
-    def test_recipe_instructions_are_loaded_in_the_initial_recipe_query(self):
+    def test_recipe_instructions_are_loaded_on_demand_with_family_access_check(self):
         from pathlib import Path
         main_source = (Path(__file__).resolve().parents[1] / "app" / "main.py").read_text(encoding="utf-8")
         recipe_query = main_source.split("all_recipes = (", 1)[1].split("recipes_by_cat = {}", 1)[0]
         self.assertIn("models.Recipe.ingredients,", recipe_query)
-        # allRecipes serializes instructions into the page; leaving this field
-        # deferred would issue one extra SQL query per recipe during rendering.
-        self.assertIn("models.Recipe.instructions,", recipe_query)
+        self.assertNotIn("models.Recipe.instructions,", recipe_query)
         self.assertIn(".options(load_only(", recipe_query)
+        self.assertIn('@app.get("/api/recipes/{recipe_id}")', main_source)
+        recipe_endpoint = main_source.split('@app.get("/api/recipes/{recipe_id}")', 1)[1].split('@app.post("/recipe/add")', 1)[0]
+        self.assertIn("models.Recipe.family_id == user.family_id", recipe_endpoint)
+        self.assertIn("models.Recipe.owner_id == user.id", recipe_endpoint)
+        self.assertIn("models.Recipe.is_shared == True", recipe_endpoint)
+        self.assertIn('"instructions": recipe.instructions or ""', recipe_endpoint)
+        script = (Path(__file__).resolve().parents[1] / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        self.assertIn("async function getRecipeDetails(id)", script)
+        self.assertIn("recipeDetailsCache = new Map()", script)
+        self.assertIn("await getRecipeDetails(id)", script)
+        self.assertIn("instructions: null", script)
 
     def test_weekly_ingredients_are_built_only_from_the_selected_week(self):
         main_source = (Path(__file__).resolve().parents[1] / "app" / "main.py").read_text(encoding="utf-8")
