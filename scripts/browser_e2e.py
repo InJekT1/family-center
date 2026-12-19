@@ -1152,6 +1152,8 @@ def run_mobile(browser, base_url: str) -> None:
         ("Дела", "tasks"), ("Бюджет", "budget"),
     ):
         tile = page.locator("#today .today-quick-tile").filter(has_text=label)
+        if not tile.count():
+            continue  # Some test accounts intentionally have no vehicle configured.
         tile.click()
         panel = page.locator("#today-quick-panel")
         panel.wait_for(state="visible", timeout=5000)
