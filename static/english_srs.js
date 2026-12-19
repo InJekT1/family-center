@@ -73,7 +73,12 @@
     return importLegacyNow(level,words,storedLegacy(level,legacy));
   }
   function drainPendingImports(){
-    if(window.FamilyEnglishSyncReady!==true||window.FamilyEnglishLegacyImportPending===true)return;
+    if(window.FamilyEnglishSyncReady!==true)return;
+    // The account snapshot may have arrived after this module first read local
+    // storage. Refresh the shared SRS state before importing or reviewing words.
+    state=read();
+    rekeyExisting();
+    if(window.FamilyEnglishLegacyImportPending===true)return;
     for(const [level,pending] of pendingImports){
       importLegacyNow(level,pending.words,storedLegacy(level,pending.legacy));
       pendingImports.delete(level);
