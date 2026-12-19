@@ -3,7 +3,8 @@ from sqlalchemy.orm import Session
 
 from ...modules.identity.models import User
 from .models import Recipe
-from .schemas import RecipeCreate, RecipeUpdate
+from .schemas import RecipeCreate, RecipeUpdate, RecipeShoppingRequest
+from ...modules.shopping.models import ShoppingItem
 
 
 def _visible_to_user(recipe: Recipe, user: User) -> bool:
@@ -74,4 +75,70 @@ def serialize_recipe(recipe: Recipe) -> dict:
         "ingredients": recipe.ingredients, "instructions": recipe.instructions,
         "is_shared": recipe.is_shared, "created_at": recipe.created_at.isoformat(),
         "updated_at": recipe.updated_at.isoformat(),
+    }
+
+
+
+def _ingredient_parts(raw: str) -> list[str]:
+    parts = []
+    seen = set()
+    for line in raw.replace("\\r", "\\n").split("\\n"):
+        for chunk in line.replace(";", ",").split(","):
+            value = " ".join(chunk.strip().split())
+            key = value.casefold()
+            if value and key not in seen:
+                seen.add(key)
+                parts.append(value)
+    return parts
+
+
+def add_recipe_ingredients_to_shopping(
+    db: Session, user: User, recipe_id: int, payload: RecipeShoppingRequest
+) -> dict | None:
+    recipe = get_recipe(db, user, recipe_id)
+    if recipe is None:
+        return None
+
+    available = _ingredient_parts(recipe.ingredients)
+    if payload.selected_ingredients is None:
+        selected = available
+    else:
+        available_by_key = {item.casefold(): item for item in available}
+        requested = {item.casefold() for item in payload.selected_ingredients}
+        if not requested.issubset(available_by_key):
+            raise ValueError("Выбранный ингредиент отсутствует в рецепте")
+        selected = [item for item in available if item.casefold() in requested]
+
+    existing = db.scalars(select(ShoppingItem).where(
+        ShoppingItem.family_id == user.family_id,
+        ShoppingItem.is_purchased.is_(False),
+    )).all()
+    existing_keys = {" ".join(item.title.split()).casefold() for item in existing}
+    created = []
+    skipped = []
+    for ingredient in selected:
+        key = " ".join(ingredient.split()).casefold()
+        if key in existing_keys:
+            skipped.append(ingredient)
+            continue
+        item = ShoppingItem(
+            family_id=user.family_id,
+            created_by=user.id,
+            title=ingredient,
+            quantity="",
+            store_name=payload.store_name,
+            notes=f"Из рецепта: {recipe.title}",
+        )
+        db.add(item)
+        created.append(ingredient)
+        existing_keys.add(key)
+
+    db.commit()
+    return {
+        "recipe_id": recipe.id,
+        "recipe_title": recipe.title,
+        "created": created,
+        "skipped_duplicates": skipped,
+        "created_count": len(created),
+        "skipped_count": len(skipped),
     }
