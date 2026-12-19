@@ -1,7 +1,7 @@
 # Legacy data model inventory
 
 Source: app/models.py on main commit cf397770cde0c1c29460315fbc99dc1bc7e5f66e.  
-Inventory contains 32 SQLAlchemy model classes/tables. This is a schema-name inventory, not a complete migration specification; inspect every column, default, nullability, index and foreign key before writing migrations.
+Inventory contains 34 SQLAlchemy model classes/tables. This is a schema-name inventory, not a complete migration specification; inspect every column, default, nullability, index and foreign key before writing migrations.
 
 | Model | Table | V2 ownership |
 |---|---|---|
@@ -38,8 +38,9 @@ Inventory contains 32 SQLAlchemy model classes/tables. This is a schema-name inv
 | DatedMealPlan | dated_meal_plans | meal_planning |
 | StorageItem | storage_items | home_inventory |
 | PushSubscription | push_subscriptions | notifications |
+| PeriodCloseSnapshot | period_close_snapshots | finance |
 
-Note: the source audit counted 32 model classes, but the table above enumerates the models present in app/models.py; verify the final count against the source before migration. The authoritative list is the actual SQLAlchemy metadata, not this document.
+The authoritative list is the actual SQLAlchemy metadata, not this document; re-check it when the source schema changes.
 
 ## Migration hazards
 - Many tables are family-scoped; target repositories must enforce family ownership on every query and mutation.
