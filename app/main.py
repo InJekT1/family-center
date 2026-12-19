@@ -852,25 +852,33 @@ def ensure_default_chat_rooms(family_id: int, user_id: int, db: Session):
         for em, lbl in [("🚗", "Выехал домой"), ("🛒", "Я в магазине"), ("📦", "Заберу посылки"), ("😴", "Сплю / занят")]:
             db.add(models.QuickStatusButton(family_id=family_id, emoji=em, label=lbl))
 
-    two_hours_ago = realtime.now_msk() - timedelta(hours=2)
-    for m in db.query(models.ChatMessage).join(models.ChatRoom).filter(
+    cleanup_now = realtime.now_msk()
+    two_hours_ago = cleanup_now - timedelta(hours=2)
+    db.query(models.ChatMessage).join(models.ChatRoom).filter(
         models.ChatRoom.family_id == family_id,
         models.ChatRoom.owner_id == user_id,
         models.ChatRoom.chat_type == "assistant",
         models.ChatMessage.family_id == family_id,
         models.ChatMessage.created_at < two_hours_ago,
         models.ChatMessage.deleted_at == None
-    ).all():
-        m.deleted_at = realtime.now_msk()
+    ).update(
+        {models.ChatMessage.deleted_at: cleanup_now},
+        synchronize_session=False,
+    )
 
-    today_start = realtime.now_msk().replace(hour=0, minute=0, second=0, microsecond=0)
-    for t in db.query(models.TaskItem).filter(
+    today_start = cleanup_now.replace(hour=0, minute=0, second=0, microsecond=0)
+    db.query(models.TaskItem).filter(
         models.TaskItem.family_id == family_id,
         models.TaskItem.is_done == True,
         models.TaskItem.is_archived == False,
         models.TaskItem.completed_at < today_start
-    ).all():
-        t.is_archived = True
+    ).update(
+        {
+            models.TaskItem.is_archived: True,
+            models.TaskItem.updated_at: cleanup_now,
+        },
+        synchronize_session=False,
+    )
 
     db.commit()
 
