@@ -3782,6 +3782,16 @@ class BudgetAnalyticsLazyLoadingTests(unittest.TestCase):
             "analytics_period_rows = []", "analytics_savings_by_month = []",
         ):
             self.assertIn(default, analytics_block)
+        bank_start = main.index("    # Savings accounts and their operation history are used only by Budget.")
+        bank_end = main.index("    # The payment checklist is rendered only inside Budget.", bank_start)
+        bank_block = main[bank_start:bank_end]
+        self.assertIn('if tab == "budget":', bank_block)
+        self.assertLess(bank_block.index('if tab == "budget":'), bank_block.index("db.query(models.PiggyBank)"))
+        self.assertLess(bank_block.index('if tab == "budget":'), bank_block.index("db.query(models.PiggyBankOperation)"))
+        mandatory_start = main.index("    # The payment checklist is rendered only inside Budget.")
+        mandatory_end = main.index("    categories = db.query(models.Category)", mandatory_start)
+        mandatory_block = main[mandatory_start:mandatory_end]
+        self.assertIn(').all() if tab == "budget" else []', mandatory_block)
         today = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
         self.assertIn("{{ free_balance | money }} ₽", today)
 
