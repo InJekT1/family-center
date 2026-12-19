@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 from sqlalchemy.orm import Session
 from ..identity.models import User
-from .models import FinanceCategory, FinancePeriod, FinanceTransaction, FinanceAccount, FinanceMandatoryPayment
+from .models import FinanceCategory, FinancePeriod, FinanceTransaction, FinanceAccount, FinanceMandatoryPayment, FinanceIncomeSchedule
 from .schemas import FinanceTransactionCreate, FinanceCategoryCreate, FinanceAccountCreate, FinanceMandatoryCreate, FinanceCycleUpdate
 
 
@@ -31,11 +31,18 @@ def period_bounds(today: date, close_day: int) -> tuple[date, date]:
 
 
 def configured_close_day(db: Session, family_id: int) -> int:
-    days = [int(value) for (value,) in db.query(User.salary_day).filter(
-        User.family_id == family_id, User.salary_day.isnot(None)
-    ).all() if 1 <= int(value) <= 31]
+    members = db.query(User).filter(User.family_id == family_id).all()
+    schedules = db.query(FinanceIncomeSchedule).filter(
+        FinanceIncomeSchedule.family_id == family_id
+    ).all()
+    scheduled_users = {item.user_id for item in schedules}
+    days = [item.day_of_month for item in schedules]
+    days.extend(
+        int(member.salary_day) for member in members
+        if member.id not in scheduled_users and member.salary_day is not None
+        and 1 <= int(member.salary_day) <= 31
+    )
     return max(days) if days else 9
-
 
 def get_or_create_current_period(db: Session, family_id: int, today: date | None = None,
                                 timezone_name: str = "Europe/Moscow") -> FinancePeriod:
@@ -128,22 +135,54 @@ def update_cycle(db: Session, user: User, payload: FinanceCycleUpdate):
     if not user.family_id or not user.is_admin:
         raise PermissionError("Настраивать даты поступлений может администратор семьи")
     members = {member.id: member for member in db.query(User).filter(User.family_id == user.family_id).all()}
-    requested = {item.user_id: item.salary_day for item in payload.paydays}
-    if len(requested) != len(payload.paydays) or any(user_id not in members for user_id in requested):
-        raise ValueError("В списке есть повторный или чужой участник")
-    for user_id, salary_day in requested.items():
-        members[user_id].salary_day = salary_day
+    if any(item.user_id not in members for item in payload.income_dates):
+        raise ValueError("В списке есть участник не из этой семьи")
+    db.query(FinanceIncomeSchedule).filter(
+        FinanceIncomeSchedule.family_id == user.family_id
+    ).delete(synchronize_session=False)
+    latest_by_user = {}
+    for item in payload.income_dates:
+        db.add(FinanceIncomeSchedule(
+            family_id=user.family_id, user_id=item.user_id,
+            day_of_month=item.day_of_month, title=item.title.strip() or "Поступление",
+        ))
+        latest_by_user[item.user_id] = max(
+            latest_by_user.get(item.user_id, 0), item.day_of_month
+        )
+    # Keep the legacy single-day field aligned to the last monthly receipt for compatibility.
+    for member in members.values():
+        member.salary_day = latest_by_user.get(member.id)
     db.commit()
     return cycle_summary(db, user)
 
 
 def cycle_summary(db: Session, user: User, timezone_name: str = "Europe/Moscow"):
     members = db.query(User).filter(User.family_id == user.family_id).order_by(User.display_name).all()
+    schedules = db.query(FinanceIncomeSchedule).filter(
+        FinanceIncomeSchedule.family_id == user.family_id
+    ).order_by(FinanceIncomeSchedule.day_of_month, FinanceIncomeSchedule.user_id).all()
+    by_user = {}
+    for item in schedules:
+        by_user.setdefault(item.user_id, []).append({
+            "id": item.id, "day_of_month": item.day_of_month, "title": item.title,
+        })
+    for member in members:
+        if member.id not in by_user and member.salary_day:
+            by_user[member.id] = [{
+                "id": None, "day_of_month": member.salary_day, "title": "Основное поступление",
+            }]
     return {
         "close_day": configured_close_day(db, user.family_id),
-        "contributors": [{"user_id": m.id, "display_name": m.display_name, "salary_day": m.salary_day}
-                         for m in members],
-        "period": serialize_period(get_or_create_current_period(db, user.family_id, timezone_name=timezone_name)),
+        "contributors": [{
+            "user_id": member.id, "display_name": member.display_name,
+            "income_dates": by_user.get(member.id, []),
+        } for member in members],
+        "income_dates": [{
+            "user_id": member.id, "display_name": member.display_name, **income
+        } for member in members for income in by_user.get(member.id, [])],
+        "period": serialize_period(get_or_create_current_period(
+            db, user.family_id, timezone_name=timezone_name
+        )),
     }
 
 
