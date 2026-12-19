@@ -67,3 +67,15 @@ class FinanceMandatoryPayment(Base):
 
 Index("ix_finance_tx_v2_family_period_type", FinanceTransaction.family_id, FinanceTransaction.period_id, FinanceTransaction.entry_type)
 Index("ix_finance_tx_v2_family_personal", FinanceTransaction.family_id, FinanceTransaction.is_personal)
+
+
+class FinanceIncomeSchedule(Base):
+    __tablename__ = "finance_income_schedules_v2"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    day_of_month: Mapped[int] = mapped_column(Integer, nullable=False)
+    title: Mapped[str] = mapped_column(String(80), nullable=False, default="Поступление")
+    __table_args__ = (
+        UniqueConstraint("family_id", "user_id", "day_of_month", name="uq_finance_income_schedule_v2_day"),
+    )
