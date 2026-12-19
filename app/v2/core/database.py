@@ -2,6 +2,7 @@ from collections.abc import Generator
 
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 
 class Base(DeclarativeBase):
@@ -9,8 +10,14 @@ class Base(DeclarativeBase):
 
 
 def build_engine(database_url: str):
-    connect_args = {"check_same_thread": False, "timeout": 30} if database_url.startswith("sqlite") else {}
-    engine = create_engine(database_url, connect_args=connect_args, pool_pre_ping=True)
+    is_sqlite = database_url.startswith("sqlite")
+    is_memory = database_url in {"sqlite://", "sqlite:///:memory:"}
+    connect_args = {"check_same_thread": False, "timeout": 30} if is_sqlite else {}
+    engine_options = {"connect_args": connect_args, "pool_pre_ping": True}
+    if is_memory:
+        # A single in-memory SQLite database must be shared across TestClient worker threads.
+        engine_options["poolclass"] = StaticPool
+    engine = create_engine(database_url, **engine_options)
 
     if database_url.startswith("sqlite"):
         @event.listens_for(engine, "connect")
