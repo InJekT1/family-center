@@ -3761,3 +3761,11 @@ class BudgetVisualConsistencyTests(unittest.TestCase):
         self.assertIn("openTxModal('income')", budget)
         self.assertIn('action="/transaction/edit/{{ t.id }}"', budget)
         self.assertIn('action="/transaction/delete/{{ t.id }}"', budget)
+
+
+class HomeQueryPerformanceRegressionTests(unittest.TestCase):
+    def test_visible_task_list_items_do_not_requery_their_parent_list(self):
+        root = Path(__file__).resolve().parents[1]
+        main = (root / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn("# Items were fetched only for visible parent lists above.", main)
+        self.assertIn("items = list_items_by_id.get(tl.id, [])", main)
