@@ -1,6 +1,8 @@
 """Legacy chat-room bootstrap and family quick-status defaults."""
 from datetime import timedelta
 
+from sqlalchemy.orm import Session
+
 from . import models, realtime
 
 
