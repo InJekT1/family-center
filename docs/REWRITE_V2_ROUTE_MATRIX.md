@@ -60,6 +60,14 @@ The v2 recipe flow now exposes `POST /api/v2/recipes/{recipe_id}/add-to-shopping
 
 Focused API tests cover default-all, selected-only, duplicate skipping, invalid ingredient selection, private recipe access, and cross-family access.
 
+## Recipe and shopping UI follow-up (2026-12-19)
+
+- Today dashboard now renders recipe edit/delete controls only for the recipe owner; server-side owner checks remain authoritative.
+- Recipe payloads include the owning user ID, and the dashboard snapshot exposes the authenticated current user ID solely to decide which owner controls to render.
+- Inline edits use the existing PATCH endpoint; deletes use the existing DELETE endpoint.
+- Recipe-to-shopping supports escaped and real line breaks plus comma/semicolon separators.
+- Focused tests cover ingredient normalization, duplicate skipping, family/private visibility, owner metadata, and the dashboard identity value.
+
 ## Migration gates
 - Each legacy operation must be mapped to a new service/use case and a new endpoint or explicitly retired with product approval.
 - Keep an endpoint parity checklist and test every create/read/update/delete path.
