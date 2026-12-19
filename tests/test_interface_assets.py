@@ -19,7 +19,7 @@ class InterfaceAssetTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         main = (root / "app" / "main.py").read_text(encoding="utf-8")
         navigation = (root / "static" / "family-center-ui.js").read_text(encoding="utf-8")
-        self.assertIn('if active_tab == "english" and user.show_english:', main)
+        self.assertIn('if tab == "english" and user.show_english:', main)
         self.assertIn("targetId === 'english'", navigation)
         self.assertIn("Load the vocabulary and per-user learning progress only on the English page", main)
 
