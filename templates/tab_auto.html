@@ -1,65 +1,532 @@
-<div id="auto" class="section {% if active_tab == 'auto' %}active{% endif %}">
+<div id="auto" class="section {% if active_tab == 'auto' %}active{% endif %}" aria-labelledby="fc-section-title-auto">
+    <header class="fc-section-heading">
+        <span class="fc-section-icon" aria-hidden="true">🚗</span>
+        <div class="fc-section-heading-copy">
+            <div class="fc-section-eyebrow">FAMILY CENTER</div>
+            <h1 class="fc-section-title" id="fc-section-title-auto">Автомобиль</h1>
+            <p class="fc-section-description">Расходы, пробег и обслуживание</p>
+        </div>
+    </header>
+    <style>
+        #auto .card { border-radius:14px; }
+        #auto details > summary { line-height:1.35; }
+        #auto details[open] > summary { margin-bottom:5px; }
+        #auto details details > summary { font-size:12px !important; }
+        #auto details details[open] { padding-top:2px; }
+        @media (max-width:380px) {
+            #auto .auto-car-picker { gap:6px !important; }
+            #auto .auto-car-picker form { flex-basis:76px !important; }
+            #auto .auto-car-picker button { min-height:67px !important;padding:6px 4px !important; }
+            #auto .auto-car-picker svg { width:43px !important;height:34px !important; }
+        }
+    </style>
+    {% if car_error == 'invalid_vehicle' %}
+    <div class="card" role="alert" style="border: 1px solid var(--danger); color: var(--danger);">Проверьте название автомобиля и пробег.</div>
+    {% endif %}
+    <div class="card" style="padding:10px 12px;margin-bottom:10px;">
+        <div class="row" style="align-items:center;margin-bottom:8px;">
+            <div style="font-size:12px;color:var(--muted);font-weight:650;">🚗 Мои автомобили</div>
+            <button type="button" class="secondary small" style="margin:0;padding:0 9px;min-height:30px;" aria-label="Настройки и расчёты автомобиля" onclick="openSheet('sheet-car-calc')">⚙️</button>
+            <details style="margin-left:0;">
+                <summary style="cursor:pointer;color:var(--primary);font-size:12px;font-weight:650;list-style:none;">＋ Добавить</summary>
+                <form action="/car/add" method="post" style="margin-top:8px;min-width:220px;">
+                    <input type="text" name="car_name" maxlength="60" placeholder="Название автомобиля" required>
+                    <input type="number" name="current_mileage" min="0" value="0" placeholder="Пробег, км">
+                    <button type="submit" class="small">Добавить</button>
+                </form>
+            </details>
+        </div>
+        <div style="display:flex;gap:6px;overflow-x:auto;padding:2px 1px 5px;scroll-snap-type:x mandatory;" class="auto-car-picker">
+            {% for item in cars %}
+            <form method="get" action="/" style="margin:0;flex:0 0 76px;scroll-snap-align:start;">
+                <input type="hidden" name="tab" value="auto">
+                <button type="submit" name="car_id" value="{{ item.id }}" aria-label="Выбрать {{ item.car_name }}" aria-current="{{ 'true' if item.id == car.id else 'false' }}" style="width:100%;min-height:67px;padding:6px 4px;border-radius:13px;border:1px solid {{ 'var(--primary)' if item.id == car.id else 'var(--border)' }};background:{{ 'var(--surface-2)' if item.id == car.id else 'transparent' }};color:var(--text);box-shadow:none;">
+                    <svg viewBox="0 0 76 60" width="43" height="34" role="img" aria-label="{{ {'sedan':'Седан','hatchback':'Хэтчбек','suv':'Внедорожник','wagon':'Универсал','minivan':'Минивэн','pickup':'Пикап'}.get(item.car_type or 'sedan','Автомобиль') }}" style="display:block;margin:0 auto 4px;overflow:visible;">
+                        {% if item.car_type == 'suv' %}
+                        <path d="M8 39 L16 39 L21 23 Q22 20 27 20 H48 Q53 20 55 26 L61 39 H67 Q69 40 69 44 V51 H7 V43 Q7 39 8 39Z" fill="{{ item.car_color or '#64748b' }}" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                        <path d="M24 25 Q25 22 29 22 H46 Q50 22 52 27 L55 36 H19Z" fill="#dbeafe" stroke="currentColor" stroke-width="1" opacity=".9"/>
+                        {% elif item.car_type == 'minivan' %}
+                        <path d="M8 39 L14 39 L18 24 Q19 21 24 21 H51 Q56 21 59 27 L64 39 H68 V51 H7 V43 Q7 39 8 39Z" fill="{{ item.car_color or '#64748b' }}" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                        <path d="M22 25 H49 Q53 25 55 30 L58 36 H19Z" fill="#dbeafe" stroke="currentColor" stroke-width="1" opacity=".9"/>
+                        {% elif item.car_type == 'pickup' %}
+                        <path d="M8 40 H17 L22 28 Q24 25 29 25 H43 L47 40 H54 V31 H64 V40 H68 V51 H7 V44 Q7 40 8 40Z" fill="{{ item.car_color or '#64748b' }}" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                        <path d="M25 29 H41 L44 37 H21Z" fill="#dbeafe" stroke="currentColor" stroke-width="1" opacity=".9"/>
+                        {% elif item.car_type == 'wagon' %}
+                        <path d="M8 41 H16 L22 29 Q24 26 29 26 H49 Q53 26 57 31 L63 41 H68 V51 H7 V45 Q7 41 8 41Z" fill="{{ item.car_color or '#64748b' }}" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                        <path d="M25 30 H48 Q51 30 54 35 L57 38 H21Z" fill="#dbeafe" stroke="currentColor" stroke-width="1" opacity=".9"/>
+                        {% elif item.car_type == 'hatchback' %}
+                        <path d="M8 42 H16 L22 30 Q24 26 30 26 H46 Q51 26 55 32 L62 42 H68 V51 H7 V45 Q7 42 8 42Z" fill="{{ item.car_color or '#64748b' }}" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                        <path d="M25 30 H45 Q49 30 52 35 L56 39 H21Z" fill="#dbeafe" stroke="currentColor" stroke-width="1" opacity=".9"/>
+                        {% else %}
+                        <path d="M8 43 H16 L23 30 Q25 27 30 27 H45 Q50 27 53 32 L60 42 H67 Q69 43 69 46 V51 H7 V46 Q7 43 8 43Z" fill="{{ item.car_color or '#64748b' }}" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                        <path d="M26 31 H44 Q48 31 51 36 L55 40 H21Z" fill="#dbeafe" stroke="currentColor" stroke-width="1" opacity=".9"/>
+                        {% endif %}
+                        <circle cx="21" cy="50" r="5.5" fill="#1f2937" stroke="currentColor" stroke-width="1.2"/><circle cx="21" cy="50" r="2.3" fill="#cbd5e1"/>
+                        <circle cx="56" cy="50" r="5.5" fill="#1f2937" stroke="currentColor" stroke-width="1.2"/><circle cx="56" cy="50" r="2.3" fill="#cbd5e1"/>
+                    </svg>
+                    <span style="display:block;font-size:10px;line-height:1.2;font-weight:{{ '750' if item.id == car.id else '550' }};white-space:normal;overflow-wrap:anywhere;">{{ item.car_name }}</span>
+                </button>
+            </form>
+            {% endfor %}
+        </div>
+    </div>
+    {% if fuel_error == 'insufficient_auto_fund' %}
+    <div class="card" role="alert" style="border: 1px solid var(--danger); color: var(--danger);">
+        В автомобильном фонде недостаточно средств для этой заправки. Баланс, пробег и журнал не изменены.
+    </div>
+    {% endif %}
+    {% if mileage_error == 'lower_than_current' %}
+    <div class="card" role="alert" style="border: 1px solid var(--danger); color: var(--danger);">
+        Новый пробег не может быть меньше текущего значения одометра.
+    </div>
+    {% elif mileage_error == 'invalid_value' %}
+    <div class="card" role="alert" style="border: 1px solid var(--danger); color: var(--danger);">
+        Проверьте показания одометра: значение слишком большое.
+    </div>
+    {% endif %}
+    {% if service_error == 'invalid_plan' %}
+    <div class="card" role="alert" style="border:1px solid var(--danger);color:var(--danger);">Проверьте название обслуживания и дату или пробег следующего ТО.</div>
+    {% elif service_error == 'invalid_completion' %}
+    <div class="card" role="alert" style="border:1px solid var(--danger);color:var(--danger);">Проверьте название ТО, фактический пробег, стоимость и параметры следующего обслуживания.</div>
+    {% elif service_error == 'invalid_vehicle' %}
+    <div class="card" role="alert" style="border:1px solid var(--danger);color:var(--danger);">Не удалось найти выбранный автомобиль в вашей семье.</div>
+    {% endif %}
+    {% if fund_error == 'insufficient_budget' %}
+    <div class="card" role="alert" style="border: 1px solid var(--danger); color: var(--danger);">
+        В общем бюджете недостаточно средств для пополнения автомобильного фонда.
+    </div>
+    {% elif fund_error == 'insufficient_auto_fund' %}
+    <div class="card" role="alert" style="border: 1px solid var(--danger); color: var(--danger);">
+        В фонде этого автомобиля недостаточно средств. Напоминание не отмечено выполненным.
+    </div>
+    {% endif %}
+    {% if document_error == 'invalid_document' %}
+    <div class="card" role="alert" style="border:1px solid var(--danger);color:var(--danger);">Проверьте название документа и дату окончания.</div>
+    {% endif %}
+    {% if seasonal_error == 'invalid_task' %}
+    <div class="card" role="alert" style="border:1px solid var(--danger);color:var(--danger);">Проверьте название, категорию, дату и интервал напоминания.</div>
+    {% elif seasonal_error == 'invalid_cost' %}
+    <div class="card" role="alert" style="border:1px solid var(--danger);color:var(--danger);">Проверьте стоимость обслуживания.</div>
+    {% elif seasonal_error == 'invalid_template' %}
+    <div class="card" role="alert" style="border:1px solid var(--danger);color:var(--danger);">Не удалось применить шаблон обслуживания.</div>
+    {% endif %}
+    {% if seasonal_added or seasonal_skipped %}
+    <div class="card" role="status" style="font-size:12px;">
+        Добавлено напоминаний: <b>{{ seasonal_added or 0 }}</b>{% if seasonal_skipped %} · Уже были в списке: {{ seasonal_skipped }}{% endif %}
+    </div>
+    {% endif %}
     {% set km_since_oil = car.current_mileage - car.last_oil_mileage %}
     {% set km_until_oil = car.oil_interval - km_since_oil %}
 
-    {% if mileage_due %}
-    <div class="card" style="background: #fef3c7; border: 1.5px solid #f59e0b;">
-        <div style="font-weight: 700; color: #b45309; font-size: 14px; margin-bottom: 6px;">
-            ⚠️ Пора внести показания пробега! (прошла неделя)
+    <div class="card" style="padding:10px 12px;{% if mileage_due %}background:#fef3c7;border:1.5px solid #f59e0b;{% endif %}">
+        <details>
+            <summary style="cursor:pointer;list-style:none;font-size:12px;font-weight:650;">📍 Еженедельный пробег · {{ car.current_mileage | money }} км <span style="color:var(--muted);font-weight:500;">{% if mileage_due %}· Пора обновить{% else %}· Актуален{% endif %}</span></summary>
+            <div style="font-size:11px;color:var(--muted);margin:8px 0;">{% if car.last_mileage_check %}Последнее обновление: {{ car.last_mileage_check.strftime('%d.%m.%Y') }}{% else %}Дата внесения не указана{% endif %}</div>
+            {% if mileage_due %}<div style="font-size:12px;color:#92400e;margin-bottom:8px;">Прошла неделя — обновите показания одометра.</div>{% endif %}
+            <form action="/car/mileage" method="post" class="row" style="margin:8px 0 0;gap:8px;">
+                <input type="hidden" name="car_id" value="{{ car.id }}">
+                <input type="number" name="new_mileage" min="{{ car.current_mileage }}" max="10000000" value="{{ car.current_mileage }}" placeholder="Пробег, км" aria-label="Текущий пробег автомобиля" style="margin:0;height:40px;flex:1;" required>
+                <button type="submit" class="small" style="height:40px;">Сохранить</button>
+            </form>
+        </details>
+    </div>
+
+    <!-- Единый компактный блок фонда, заправки и расчёта -->
+    <div class="card" style="padding:12px;">
+        <div class="row" style="align-items:center;margin-bottom:4px;">
+            <div style="font-size:12px;color:var(--muted);font-weight:650;">Фонд автомобиля</div>
         </div>
-        <form action="/car/mileage" method="post" class="row" style="margin-bottom: 0;">
-            <input type="number" name="new_mileage" value="{{ car.current_mileage }}" placeholder="Текущий пробег (км)" style="margin: 0; height: 42px;" required>
-            <button type="submit" class="small" style="height: 42px; background: #d97706;">Обновить</button>
-        </form>
+        <div style="font-size:22px;font-weight:800;margin:2px 0;">{{ car.maintenance_fund | money }} ₽</div>
+        {% set fuel_remaining = car.fuel_budget_month - car.fuel_spent_month %}
+        {% set fuel_pct = (car.fuel_spent_month / car.fuel_budget_month * 100) | round if car.fuel_budget_month > 0 else 0 %}
+        <div style="font-size:11px;color:var(--muted);">Месячный бюджет на бензин · {{ car.fuel_budget_month | money }} ₽</div>
+        <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:5px;">
+            <span style="font-size:12px;color:var(--muted);">Осталось на бензин</span>
+            <b style="font-size:15px;color:{{ 'var(--danger)' if fuel_remaining < 0 else 'var(--success)' }};">{{ fuel_remaining | money }} ₽</b>
+        </div>
+        <div class="progress-bg" style="height:5px;margin:6px 0 2px;"><div class="progress-fill" style="width:{{ [fuel_pct, 100] | min }}%;"></div></div>
+        <div style="font-size:10px;color:var(--muted);">Потрачено {{ car.fuel_spent_month | money }} ₽</div>
+        <div class="grid-2" style="margin-top:8px;gap:6px;">
+            <button type="button" class="success small" style="height:36px;font-size:12px;" onclick="openSheet('sheet-car-deposit')">＋ Пополнить</button>
+            <button type="button" class="secondary small" style="height:36px;font-size:12px;" onclick="openSheet('sheet-car-fuel')">⛽ Заправка</button>
+        </div>
+    </div>
+
+    <div class="card" style="padding:10px 12px;">
+        <details>
+            <summary style="cursor:pointer;font-size:13px;font-weight:700;">📄 Документы · {{ car_documents | length }}{% if documents_due_count %} <span style="color:#b45309;">· {{ documents_due_count }} требуют внимания</span>{% endif %}</summary>
+            <div style="margin-top:8px;">
+                {% for document in car_documents %}
+                <div style="padding:8px 0;border-bottom:1px solid var(--border);">
+                    <div class="row" style="align-items:center;gap:8px;">
+                        <div style="font-size:12px;font-weight:650;flex:1;">{{ document.title }}</div>
+                        <div style="font-size:11px;font-weight:700;color:{% if document.days_left < 0 %}var(--danger){% elif document.days_left <= document.remind_days %}#b45309{% else %}var(--muted){% endif %};">
+                            {% if document.days_left < 0 %}Просрочен · {{ document.expires_on }}{% elif document.days_left == 0 %}Истекает сегодня{% elif document.days_left <= document.remind_days %}Через {{ document.days_left }} дн.{% else %}До {{ document.expires_on }}{% endif %}
+                        </div>
+                        <form action="/car/documents/{{ document.id }}/delete" method="post" style="margin:0;">
+                            <input type="hidden" name="car_id" value="{{ car.id }}">
+                            <button type="submit" class="secondary" aria-label="Удалить документ" style="width:28px;height:28px;padding:0;color:var(--muted);">×</button>
+                        </form>
+                    </div>
+                    <details style="margin-top:5px;">
+                        <summary style="font-size:11px;color:var(--primary);cursor:pointer;">Обновить дату</summary>
+                        <form action="/car/documents/{{ document.id }}/renew" method="post" class="row" style="margin:6px 0 0;gap:6px;">
+                            <input type="hidden" name="car_id" value="{{ car.id }}">
+                            <input type="date" name="expires_on" value="{{ document.expires_on }}" aria-label="Новая дата окончания документа" required style="margin:0;min-width:0;flex:1;">
+                            <button type="submit" class="small" style="margin:0;">Сохранить</button>
+                        </form>
+                    </details>
+                </div>
+                {% else %}
+                <div style="font-size:12px;color:var(--muted);padding:4px 0 8px;">Добавьте ОСАГО, КАСКО или техосмотр — напомним до окончания срока.</div>
+                {% endfor %}
+                <div style="font-size:11px;color:var(--muted);margin-top:8px;">Новый документ можно добавить через общую кнопку «＋ Добавить» выше.</div>
+                <div style="font-size:10px;color:var(--muted);margin-top:7px;">Храним только название и дату окончания — без номеров полисов и документов.</div>
+            </div>
+        </details>
+    </div>
+
+    <!-- Напоминание о покупке расходников заранее -->
+    {% if car.next_service_title and car.next_service_mileage is not none and 0 < (car.next_service_mileage - car.current_mileage) <= 1000 %}
+    <div class="card" role="status" style="background:#fff7ed;border:1.5px solid #f59e0b;">
+        <div style="font-weight:750;color:#9a3412;font-size:14px;">🛒 Пора подготовить всё для ТО</div>
+        <div style="font-size:12px;color:#9a3412;margin-top:4px;">До «{{ car.next_service_title }}». Осталось {{ car.next_service_mileage - car.current_mileage }} км. Закажите расходники и запчасти заранее, чтобы к сроку всё было готово.</div>
+        {% if car.next_service_items %}<div style="font-size:12px;margin-top:8px;"><b>Что купить:</b> {{ car.next_service_items }}</div>{% endif %}
     </div>
     {% endif %}
 
-    <!-- Единый Общий фонд Авто (бензин, амортизация, ТО и ремонт) -->
-    <div class="hero-card" style="background: linear-gradient(135deg, #0f172a 0%, #334155 100%);">
-        <div class="row" style="margin-bottom: 8px;">
-            <div>
-                <div style="font-size: 12px; opacity: 0.75;">Автомобиль</div>
-                <div style="font-size: 20px; font-weight: 800;">🚗 {{ car.car_name }}</div>
-            </div>
-            <button type="button" class="small" style="background: rgba(255,255,255,0.18);" onclick="openSheet('sheet-car-calc')">⚙️ Расчет</button>
+    {% if supply_imported != '' %}
+    <div class="card" role="status" style="font-size:12px;">Добавлено из плана ТО: {{ supply_imported }}. Уже находившиеся в списке позиции не дублировались.</div>
+    {% endif %}
+    {% if supply_error == 'invalid_item' %}
+    <div class="card" role="alert" style="border:1px solid var(--danger);color:var(--danger);">Проверьте название расходника и количество.</div>
+    {% endif %}
+    <div class="card" style="padding:10px 12px;">
+        <div class="row" style="align-items:center;gap:8px;margin-bottom:4px;">
+            <div style="font-size:13px;font-weight:750;flex:1;min-width:0;">🔧 Обслуживание <span style="color:var(--muted);font-weight:500;font-size:11px;">· {{ car_supply_items | length }} покупок · {{ car_seasonal_tasks | length }} напоминаний · {{ car_service_logs | length }} записей</span></div>
+            <button type="button" class="secondary small" style="margin:0;white-space:nowrap;" onclick="openSheet('sheet-car-add')">＋ Добавить</button>
         </div>
-
-        <div style="background: rgba(255,255,255,0.12); border-radius: 16px; padding: 12px; margin-top: 10px;">
-            <div style="font-size: 12px; opacity: 0.85;">💰 Общий фонд Авто (бензин, ТО, амортизация, ремонт)</div>
-            <div style="font-size: 28px; font-weight: 800; color: #4ade80; margin: 4px 0;">{{ car.maintenance_fund | money }} ₽</div>
-            <div style="font-size: 12px; opacity: 0.85;">
-                План на бензин в мес.: <b>{{ car.fuel_budget_month | money }} ₽</b> • Потрачено на бензин: <b>{{ car.fuel_spent_month | money }} ₽</b>
+    <details>
+        <summary style="cursor:pointer;font-size:12px;font-weight:650;color:var(--muted);">Показать обслуживание</summary>
+        <div style="margin-top:8px;">
+<div style="padding:10px 0;border-bottom:1px solid var(--border);">
+        <details>
+            <summary style="cursor:pointer;font-size:13px;font-weight:700;">🛒 Расходники для {{ car.car_name }} ({{ car_supply_items | length }})</summary>
+            <div style="margin-top:10px;">
+                <div style="font-size:11px;color:var(--muted);margin-bottom:6px;">Добавляйте позиции общей кнопкой «＋ Добавить» выше.</div>
+                {% if car_supply_items %}
+                    {% for item in car_supply_items %}
+                    <div class="row" style="gap:8px;padding:9px 0;border-bottom:1px solid var(--border);">
+                        <form action="/car/supplies/{{ item.id }}/toggle" method="post" style="margin:0;display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
+                            <input type="hidden" name="car_id" value="{{ car.id }}">
+                            <button type="submit" class="secondary" aria-label="{{ 'Отметить некупленным' if item.is_bought else 'Отметить купленным' }}" style="width:28px;height:28px;min-width:28px;padding:0;border-radius:8px;">{{ '✓' if item.is_bought else '○' }}</button>
+                            <span style="font-size:13px;{% if item.is_bought %}text-decoration:line-through;color:var(--muted);{% endif %}">{{ item.name }}{% if item.quantity %} <span style="color:var(--muted);">· {{ item.quantity }}</span>{% endif %}</span>
+                        </form>
+                        <form action="/car/supplies/{{ item.id }}/delete" method="post" style="margin:0;">
+                            <input type="hidden" name="car_id" value="{{ car.id }}">
+                            <button type="submit" class="secondary" aria-label="Удалить расходник" style="width:30px;height:30px;padding:0;color:var(--muted);">×</button>
+                        </form>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div style="font-size:12px;color:var(--muted);padding:10px 0;">Список пока пуст. Добавьте масло, фильтры и другие нужные детали.</div>
+                {% endif %}
+                <div style="font-size:11px;color:var(--muted);margin-top:8px;">После записи выполненного ТО купленные позиции уйдут в архив. Незакупленные останутся в списке, чтобы вы не потеряли их.</div>
+                {% if car_supply_archive %}
+                <details style="margin-top:10px;">
+                    <summary style="cursor:pointer;font-size:12px;color:var(--muted);">Куплено ранее ({{ car_supply_archive | length }})</summary>
+                    {% for item in car_supply_archive %}
+                    <div style="font-size:12px;color:var(--muted);padding:6px 0;border-bottom:1px solid var(--border);">{{ item.name }}{% if item.quantity %} · {{ item.quantity }}{% endif %}{% if item.bought_at %} · {{ item.bought_at | date_ru }}{% endif %}</div>
+                    {% endfor %}
+                </details>
+                {% endif %}
             </div>
-            <div class="grid-2" style="margin-top: 10px; gap: 6px;">
-                <button type="button" class="success" style="height: 40px; font-size: 13px;" onclick="openSheet('sheet-car-deposit')">+ Пополнить фонд</button>
-                <button type="button" style="background: #2563eb; height: 40px; font-size: 13px;" onclick="openSheet('sheet-car-fuel')">⛽ Заправка</button>
-            </div>
-        </div>
+        </details>
     </div>
+
+    <!-- Плановое обслуживание выбранного автомобиля -->
+    <div style="padding:10px 0;border-bottom:1px solid var(--border);">
+        <div class="row" style="margin-bottom:8px;">
+            <h3 style="margin:0;">🗓 Следующее обслуживание</h3>
+            {% if car.next_service_title %}
+                {% if (car.next_service_mileage is not none and car.current_mileage >= car.next_service_mileage) or (car.next_service_date and car.next_service_date <= today_iso) %}
+                <span style="font-size:11px;font-weight:700;color:var(--danger);">Пора выполнить</span>
+                {% elif (car.next_service_mileage is not none and car.next_service_mileage - car.current_mileage <= 500) or (car.next_service_date and car.next_service_date <= service_soon_date) %}
+                <span style="font-size:11px;font-weight:700;color:#b45309;">Скоро</span>
+                {% endif %}
+            {% endif %}
+        </div>
+        {% if car.next_service_title %}
+        {% if car.next_service_date and service_date_days_left is not none and service_date_days_left <= 14 %}
+        <div role="status" style="margin:8px 0;padding:9px 10px;border-radius:10px;background:{{ '#fff1f2' if service_date_days_left <= 0 else '#fff7ed' }};color:{{ '#be123c' if service_date_days_left <= 0 else '#9a3412' }};font-size:12px;font-weight:650;">
+            {% if service_date_days_left <= 0 %}⏰ Срок ТО наступил или прошёл — {{ car.next_service_date }}.
+            {% else %}⏰ Напоминание: ТО через {{ service_date_days_left }} дн. — {{ car.next_service_date }}.{% endif %}
+        </div>
+        {% endif %}
+        <div style="font-weight:650;">{{ car.next_service_title }}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:4px;">
+            {% if car.next_service_mileage is not none %}Пробег: {{ car.current_mileage | money }} / {{ car.next_service_mileage | money }} км{% endif %}
+            {% if car.next_service_mileage is not none and car.next_service_date %} · {% endif %}
+            {% if car.next_service_date %}Дата: {{ car.next_service_date }}{% endif %}
+        </div>
+        {% else %}
+        <div style="font-size:13px;color:var(--muted);">Пока не запланировано. Добавьте замену фильтров, шин, диагностику или другое ТО.</div>
+        {% endif %}
+        <details style="margin-top:10px;">
+            <summary style="cursor:pointer;color:var(--primary);font-size:13px;font-weight:600;">{% if car.next_service_title %}Изменить план{% else %}＋ Запланировать ТО{% endif %}</summary>
+            {% if car.next_service_items %}
+            <form id="import-car-plan-{{ car.id }}" action="/car/supplies/import-plan" method="post" style="margin:0;">
+                <input type="hidden" name="car_id" value="{{ car.id }}">
+            </form>
+            {% endif %}
+            <form action="/car/service-plan" method="post" style="margin-top:10px;">
+                <input type="hidden" name="car_id" value="{{ car.id }}">
+                <input type="text" name="next_service_title" maxlength="80" value="{{ car.next_service_title or '' }}" placeholder="Например, заменить фильтры" aria-label="Что нужно обслужить">
+                <div class="grid-2">
+                    <div><small>На пробеге, км</small><input type="number" min="0" max="10000000" name="next_service_mileage" value="{{ car.next_service_mileage if car.next_service_mileage is not none else '' }}" placeholder="Необязательно"></div>
+                    <div><small>Или до даты</small><input type="date" name="next_service_date" value="{{ car.next_service_date or '' }}"></div>
+                </div>
+                <div style="margin-top:8px;"><small>Что нужно купить для ТО</small><textarea name="next_service_items" rows="2" maxlength="500" placeholder="Например: масло 5 л, масляный фильтр, воздушный фильтр, салонный фильтр">{{ car.next_service_items or '' }}</textarea></div>
+                {% if car.next_service_items %}
+                <button type="submit" form="import-car-plan-{{ car.id }}" class="secondary small" style="margin:8px 0;">＋ Добавить позиции плана в покупки</button>
+                {% endif %}
+                <div style="font-size:11px;color:var(--muted);margin:4px 0 8px;">Можно указать пробег, дату или оба условия. Чтобы удалить план, очистите все поля и сохраните.</div>
+                <button type="submit" class="secondary">Сохранить план</button>
+            </form>
+        </details>
+    </div>
+
+    <!-- Сезонное обслуживание и календарные напоминания -->
+    <div style="padding:10px 0;border-bottom:1px solid var(--border);">
+        <details>
+            <summary style="cursor:pointer;font-size:14px;font-weight:700;">🌦 Сезонное обслуживание ({{ car_seasonal_tasks | length }})</summary>
+            <div style="margin-top:10px;">
+                {% if car_seasonal_tasks %}
+                    {% for task in car_seasonal_tasks %}
+                    <div style="padding:10px 0;border-bottom:1px solid var(--border);">
+                        <div class="row" style="gap:8px;align-items:flex-start;">
+                            <div style="flex:1;min-width:0;">
+                                <div style="font-size:13px;font-weight:650;">{{ task.title }}</div>
+                                <div style="font-size:11px;color:var(--muted);margin-top:3px;">{{ task.category }} · {{ task.due_date }}{% if task.repeat_months %} · повтор каждые {{ task.repeat_months }} мес.{% else %} · разово{% endif %}</div>
+                                {% if task.due_date <= today_iso %}
+                                <div role="status" style="font-size:11px;color:var(--danger);font-weight:700;margin-top:4px;">Срок наступил или просрочен</div>
+                                {% elif task.due_date <= seasonal_soon_date %}
+                                <div role="status" style="font-size:11px;color:#b45309;font-weight:700;margin-top:4px;">Скоро — в ближайшие 30 дней</div>
+                                {% endif %}
+                                {% if task.completed_count %}<div style="font-size:10px;color:var(--muted);margin-top:3px;">Выполнено раз: {{ task.completed_count }} · последнее: {{ task.last_completed_at | date_ru }}</div>{% endif %}
+                            </div>
+                            <form action="/car/seasonal/{{ task.id }}/delete" method="post" style="margin:0;">
+                                <input type="hidden" name="car_id" value="{{ car.id }}">
+                                <button type="submit" class="secondary" aria-label="Удалить напоминание" style="width:30px;height:30px;padding:0;color:var(--muted);">×</button>
+                            </form>
+                        </div>
+                        <form action="/car/seasonal/{{ task.id }}/complete" method="post" style="margin:7px 0 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;">
+                            <input type="hidden" name="car_id" value="{{ car.id }}">
+                            <input type="hidden" name="operation_key" value="{{ budget_operation_token }}">
+                            <input type="number" name="cost" min="0" max="10000000" step="0.01" value="0" aria-label="Стоимость сезонного обслуживания из фонда автомобиля" style="margin:0;">
+                            <button type="submit" class="small success" style="margin:0;">✓ Выполнено</button>
+                        </form>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                <div style="font-size:12px;color:var(--muted);padding:4px 0 10px;">Добавьте напоминания о шинах, аккумуляторе, жидкостях, страховке или техосмотре.</div>
+                {% endif %}
+                <div style="margin:8px 0;padding:9px;background:var(--surface-secondary,rgba(127,127,127,.07));border-radius:10px;">
+                    <div style="font-size:11px;color:var(--muted);margin-bottom:7px;">Быстро добавить готовый набор</div>
+                    <div class="grid-2" style="gap:7px;">
+                        <form action="/car/seasonal/apply-template" method="post" style="margin:0;">
+                            <input type="hidden" name="car_id" value="{{ car.id }}">
+                            <input type="hidden" name="template_key" value="winter">
+                            <button type="submit" class="secondary" style="width:100%;margin:0;">❄️ К зиме</button>
+                        </form>
+                        <form action="/car/seasonal/apply-template" method="post" style="margin:0;">
+                            <input type="hidden" name="car_id" value="{{ car.id }}">
+                            <input type="hidden" name="template_key" value="summer">
+                            <button type="submit" class="secondary" style="width:100%;margin:0;">☀️ К лету</button>
+                        </form>
+                    </div>
+                </div>
+                <div style="font-size:11px;color:var(--muted);margin-top:8px;">Новое напоминание можно добавить через общую кнопку «＋ Добавить» выше.</div>
+                {% if car_seasonal_archive %}
+                <details style="margin-top:10px;">
+                    <summary style="cursor:pointer;font-size:12px;color:var(--muted);">Разовые выполненные напоминания ({{ car_seasonal_archive | length }})</summary>
+                    {% for task in car_seasonal_archive %}
+                    <div style="font-size:12px;color:var(--muted);padding:6px 0;border-bottom:1px solid var(--border);">{{ task.title }} · {{ task.last_completed_at | date_ru }}</div>
+                    {% endfor %}
+                </details>
+                {% endif %}
+            </div>
+        </details>
+    </div>
+
+    <!-- Завершение ТО и формирование следующего интервала -->
+    <div style="padding:10px 0;border-bottom:1px solid var(--border);">
+        <details>
+            <summary style="cursor:pointer;color:var(--primary);font-size:14px;font-weight:700;">✓ Отметить ТО выполненным</summary>
+            <form action="/car/service-complete" method="post" style="margin-top:12px;">
+                <input type="hidden" name="car_id" value="{{ car.id }}">
+                <input type="hidden" name="operation_key" value="{{ budget_operation_token }}">
+                <label style="font-size:12px;color:var(--muted);">Что выполнено</label>
+                <input type="text" name="service_title" maxlength="80" required value="{{ car.next_service_title or '' }}" placeholder="Например, замена масла и фильтров">
+                <div style="margin:8px 0;"><small>Дата выполнения ТО</small><input type="date" name="service_date" value="{{ today_iso }}" max="{{ today_iso }}" required></div>
+                <div class="grid-2">
+                    <div><small>Фактический пробег, км</small><input type="number" name="service_mileage" min="{{ car.current_mileage }}" max="10000000" value="{{ car.current_mileage }}" required></div>
+                    <div><small>Стоимость, ₽ (из фонда авто)</small><input type="number" name="service_cost" min="0" max="10000000" step="0.01" value="0" required></div>
+                </div>
+                <small>Работы, детали и заметки</small>
+                <textarea name="service_notes" rows="2" maxlength="500" placeholder="Например: масло, два фильтра, диагностика"></textarea>
+                <div style="border-top:1px solid var(--border);margin:12px 0;padding-top:10px;">
+                    <div style="font-size:13px;font-weight:700;margin-bottom:6px;">Следующее ТО</div>
+                    <input type="text" name="next_service_title" maxlength="80" value="{{ car.next_service_title or '' }}" placeholder="Название следующего обслуживания">
+                    <div class="grid-2">
+                        <div><small>Через сколько км</small><input type="number" name="next_interval_km" min="1" max="500000" placeholder="Например, 10000"></div>
+                        <div><small>Или до даты</small><input type="date" name="next_service_date"></div>
+                    </div>
+                    <small>Что купить заранее</small>
+                    <textarea name="next_service_items" rows="2" maxlength="500" placeholder="Масло, фильтры, расходники"></textarea>
+                    <div style="font-size:11px;color:var(--muted);margin:4px 0 8px;">Укажите интервал и/или дату. Если оставить оба поля пустыми, старый план будет закрыт без создания нового.</div>
+                </div>
+                <button type="submit" class="success">Сохранить выполненное ТО</button>
+                <div style="font-size:11px;color:var(--muted);margin-top:6px;">Стоимость спишется только из фонда этого автомобиля. Повторного расхода в семейном бюджете не будет.</div>
+            </form>
+        </details>
+    </div>
+
+    <div style="padding:10px 0;border-bottom:1px solid var(--border);">
+        <details>
+            <summary style="cursor:pointer;font-size:14px;font-weight:700;">📈 Стоимость эксплуатации</summary>
+            <div style="margin-top:10px;">
+                {% if analytics_distance_km > 0 %}
+                <div class="grid-2" style="gap:8px;">
+                    <div style="padding:10px;background:var(--surface-2);border-radius:10px;">
+                        <div style="font-size:11px;color:var(--muted);">На 1 км</div>
+                        <div style="font-size:18px;font-weight:750;">{{ analytics_cost_per_km | money }} ₽</div>
+                    </div>
+                    <div style="padding:10px;background:var(--surface-2);border-radius:10px;">
+                        <div style="font-size:11px;color:var(--muted);">На 1 000 км</div>
+                        <div style="font-size:18px;font-weight:750;">{{ analytics_cost_per_1000_km | money }} ₽</div>
+                    </div>
+                </div>
+                <div class="row" style="padding:8px 0;">
+                    <span style="font-size:12px;color:var(--muted);">Учтённый пробег</span>
+                    <b>{{ analytics_distance_km | money }} км</b>
+                </div>
+                <div class="row" style="padding:6px 0;">
+                    <span style="font-size:12px;color:var(--muted);">Топливо</span>
+                    <b>{{ analytics_fuel_cost | money }} ₽</b>
+                </div>
+                <div class="row" style="padding:6px 0;">
+                    <span style="font-size:12px;color:var(--muted);">ТО и ремонт</span>
+                    <b>{{ analytics_maintenance_cost | money }} ₽</b>
+                </div>
+                <div class="row" style="padding:8px 0;border-top:1px solid var(--border);">
+                    <span style="font-size:12px;font-weight:650;">Всего расходов</span>
+                    <b>{{ analytics_total_cost | money }} ₽</b>
+                </div>
+                <div style="font-size:11px;color:var(--muted);margin-top:6px;">Расчёт по записям между минимальным и максимальным внесённым пробегом. Включены заправки, ТО, запчасти и масло; переводы и пополнения фондов исключены.</div>
+                {% else %}
+                <div style="font-size:12px;color:var(--muted);">Для расчёта внесите пробег хотя бы в двух разных точках. После этого стоимость километра будет считаться по журналу расходов.</div>
+                {% endif %}
+                {% if cars | length > 1 %}
+                <div style="border-top:1px solid var(--border);margin-top:12px;padding-top:10px;">
+                    <div style="font-size:12px;font-weight:700;margin-bottom:6px;">Сравнение автомобилей семьи</div>
+                    {% for item in car_operating_comparison %}
+                    <div style="padding:8px 0;border-bottom:1px solid var(--border);">
+                        <div class="row" style="align-items:center;">
+                            <span style="font-size:12px;font-weight:650;">{{ item.name }}{% if item.is_selected %} · выбран{% endif %}</span>
+                            {% if item.cost_per_1000_km is not none %}
+                            <b style="font-size:12px;">{{ item.cost_per_1000_km | money }} ₽ / 1 000 км</b>
+                            {% else %}
+                            <span style="font-size:11px;color:var(--muted);">Недостаточно данных</span>
+                            {% endif %}
+                        </div>
+                        {% if item.distance_km > 0 %}
+                        <div style="font-size:10px;color:var(--muted);margin-top:3px;">Пробег {{ item.distance_km | money }} км · топливо {{ item.fuel_cost | money }} ₽ · ТО и ремонт {{ item.maintenance_cost | money }} ₽</div>
+                        {% else %}
+                        <div style="font-size:10px;color:var(--muted);margin-top:3px;">Нужно внести минимум два разных показания пробега.</div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </details>
+    </div>
+
+    <div style="padding:10px 0;border-bottom:1px solid var(--border);">
+        <details>
+            <summary style="cursor:pointer;font-size:14px;font-weight:700;">📊 Расходы на обслуживание</summary>
+            <div style="margin-top:10px;">
+                <div class="row" style="padding:6px 0;">
+                    <span style="font-size:12px;color:var(--muted);">За всё время</span>
+                    <b>{{ car_service_cost_total | money }} ₽</b>
+                </div>
+                <div class="row" style="padding:6px 0;">
+                    <span style="font-size:12px;color:var(--muted);">С начала {{ today_iso[:4] }} года</span>
+                    <b>{{ car_service_cost_year | money }} ₽</b>
+                </div>
+                <div style="margin-top:14px;font-size:12px;font-weight:650;">Последние 6 месяцев</div>
+                <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;align-items:end;height:112px;margin-top:8px;" role="img" aria-label="Расходы на обслуживание по месяцам за последние шесть месяцев">
+                    {% for month in service_cost_months %}
+                    <div style="min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:5px;">
+                        <span style="font-size:9px;color:var(--muted);white-space:nowrap;">{% if month.amount > 0 %}{{ month.amount | money }}{% else %}—{% endif %}</span>
+                        <div style="width:100%;max-width:28px;height:68px;display:flex;align-items:flex-end;background:var(--surface-2);border-radius:5px;overflow:hidden;">
+                            <div style="width:100%;height:{{ (month.amount / service_cost_month_max * 100) if service_cost_month_max > 0 else 0 }}%;min-height:{{ '3px' if month.amount > 0 else '0' }};background:var(--primary);border-radius:5px 5px 0 0;"></div>
+                        </div>
+                        <span style="font-size:10px;color:var(--muted);">{{ month.label }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                <div style="font-size:11px;color:var(--muted);margin-top:8px;">Включены выполненное ТО, запчасти и замена масла. Пополнение фонда не считается расходом повторно. Нулевые месяцы показаны без расходов.</div>
+            </div>
+        </details>
+    </div>
+
+    {% if car_service_logs %}
+    <div style="padding:10px 0;border-bottom:1px solid var(--border);">
+        <details>
+            <summary style="cursor:pointer;font-size:14px;font-weight:700;">🧾 Обслуживание и ремонт ({{ car_service_logs | length }})</summary>
+            <div style="margin-top:10px;">
+                {% for service in car_service_logs %}
+                <div style="padding:10px 0;border-bottom:1px solid var(--border);">
+                    <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:4px;">
+                        <span style="font-size:10px;font-weight:700;color:var(--primary);background:var(--surface-2);border-radius:6px;padding:3px 6px;white-space:nowrap;">{{ {'service_complete': 'ТО', 'parts': 'Ремонт / детали', 'oil_change': 'Замена масла'}.get(service.log_type, 'Обслуживание') }}</span>
+                        {% if service.amount > 0 %}<b style="font-size:13px;white-space:nowrap;margin-left:auto;">{{ service.amount | money }} ₽</b>{% endif %}
+                    </div>
+                    <div style="font-size:13px;font-weight:650;">{{ service.title }}</div>
+                    <div style="font-size:11px;color:var(--muted);margin-top:3px;">{{ service.created_at | date_ru }} · {{ service.mileage_at | money }} км</div>
+                </div>
+                {% endfor %}
+                {% if car_service_logs | length == 50 %}
+                <div style="font-size:11px;color:var(--muted);padding-top:8px;">Показаны последние 50 записей обслуживания. Остальная история доступна в общем журнале автомобиля.</div>
+                {% endif %}
+            </div>
+        </details>
+    </div>
+    {% endif %}
 
     <!-- Контроль замены масла и ремонт -->
-    <div class="card">
-        <div class="row" style="margin-bottom: 8px;">
-            <h3 style="margin: 0;">🛢 Замена масла и ремонт</h3>
-            <span style="font-size: 13px; color: var(--muted);">Пробег: <b>{{ car.current_mileage | money }} км</b></span>
-        </div>
-
-        {% set oil_pct = (km_since_oil / car.oil_interval * 100) | round if car.oil_interval > 0 else 0 %}
-        <div style="background: #f8fafc; border-radius: 14px; padding: 12px; margin-bottom: 10px;">
-            <div class="row" style="font-size: 14px;">
-                <span>До замены масла:</span>
-                <b style="color: {{ 'var(--danger)' if km_until_oil <= 1000 else 'var(--success)' }};">
-                    {{ km_until_oil if km_until_oil > 0 else 0 }} км
-                </b>
+    <details style="padding:8px 0;border-bottom:1px solid var(--border);">
+        <summary style="cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:700;">
+            <span>🛢 Замена масла и ремонт</span>
+            <span style="font-size:11px;font-weight:650;color:{{ 'var(--danger)' if km_until_oil <= 1000 else 'var(--muted)' }};">{{ km_until_oil if km_until_oil > 0 else 0 }} км до замены</span>
+        </summary>
+        <div style="padding-top:10px;">
+            <div style="font-size:11px;color:var(--muted);margin-bottom:7px;">Текущий пробег: {{ car.current_mileage | money }} км</div>
+            {% set oil_pct = (km_since_oil / car.oil_interval * 100) | round if car.oil_interval > 0 else 0 %}
+            <div style="background:var(--surface-2,var(--bg));border-radius:11px;padding:10px;margin-bottom:9px;">
+                <div class="row" style="font-size:12px;">
+                    <span>Интервал замены</span>
+                    <b style="color:{{ 'var(--danger)' if km_until_oil <= 1000 else 'var(--success)' }};">{{ km_until_oil if km_until_oil > 0 else 0 }} км осталось</b>
+                </div>
+                <div class="progress-bg"><div class="progress-fill" style="width:{{ oil_pct if oil_pct <= 100 else 100 }}%;background:{{ 'var(--danger)' if km_until_oil <= 1000 else 'var(--primary)' }};"></div></div>
             </div>
-            <div class="progress-bg"><div class="progress-fill" style="width: {{ oil_pct if oil_pct <= 100 else 100 }}%; background: {{ 'var(--danger)' if km_until_oil <= 1000 else 'var(--primary)' }};"></div></div>
+            <button type="button" class="secondary small" style="height:36px;font-size:12px;" onclick="openSheet('sheet-car-maint')">＋ Записать ремонт или замену масла</button>
         </div>
-
-        <button type="button" class="secondary" style="height: 42px; font-size: 13px;" onclick="openSheet('sheet-car-maint')">🔧 Списать на запчасти / Замену масла</button>
-    </div>
+    </details>
 
     <!-- Журнал автомобиля (сворачиваемый список, как в остальных разделах) -->
-    <div class="card">
+    <div style="padding:10px 0;border-bottom:1px solid var(--border);">
         <details>
             <summary style="cursor: pointer; list-style: none;">
                 <div class="row">
@@ -84,5 +551,9 @@
             </div>
         </details>
     </div>
+        </div>
+    </details>
+</div>
+
 </div>
 
