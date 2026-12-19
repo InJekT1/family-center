@@ -746,7 +746,7 @@
             <input type="search" id="mc-recipe-search" class="fc-meal-picker-search" placeholder="Например, суп, каша, курица..." autocomplete="off" oninput="filterMealRecipes()">
             <div id="mc-recipe-list" class="fc-meal-picker-list" role="listbox" aria-label="Блюда из книги рецептов">
                 {% for cat, r_list in recipes_by_cat.items() %}{% for r in r_list %}
-                <button type="button" role="option" aria-selected="false" data-recipe-option data-recipe-id="{{ r.id }}" data-recipe-search="{{ (r.title ~ ' ' ~ cat) | lower }}" onclick='selectMealRecipe({{ r.id }}, {{ r.title | tojson }})' class="secondary" style="width:100%;height:auto;min-height:40px;padding:9px 11px;justify-content:flex-start;text-align:left;">
+                <button type="button" role="option" aria-selected="false" data-recipe-option data-recipe-id="{{ r.id }}" data-recipe-search="{{ (r.title ~ ' ' ~ cat ~ ' ' ~ r.ingredients) | lower }}" onclick='selectMealRecipe({{ r.id }}, {{ r.title | tojson }})' class="secondary" style="width:100%;height:auto;min-height:40px;padding:9px 11px;justify-content:flex-start;text-align:left;">
                     <span style="display:grid;gap:2px;"><b>{{ r.title }}</b><small style="color:var(--muted);font-weight:500;">{{ cat }}</small></span>
                 </button>
                 {% endfor %}{% endfor %}
