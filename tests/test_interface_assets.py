@@ -82,6 +82,14 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("family-center-ui.css?v=34", index)
 
 
+    def test_shopping_list_view_does_not_repeat_top_funds_panel(self):
+        root = Path(__file__).resolve().parents[1]
+        shopping = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        list_view = shopping.split('id="shopping-view-list"', 1)[1].split('data-shopping-view="history"', 1)[0]
+        self.assertNotIn('class="fc-shopping-funds"', list_view)
+        self.assertNotIn('Лимиты и фонды', list_view)
+        self.assertIn('class="fc-shopping-funds-top"', shopping)
+
     def test_home_shopping_list_is_compact_and_collapsible_per_store(self):
         root = Path(__file__).resolve().parents[1]
         today = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
