@@ -1456,9 +1456,12 @@ def run_online_shopping_receipt_e2e(browser, base_url: str) -> None:
     assert_active_section(page, "shopping")
     row = page.locator(".shop-check-row").filter(has_text=item_name)
     row.wait_for(state="attached", timeout=5000)
-    store_group = row.locator("xpath=ancestor::details[1]")
+    store_group = row.locator("xpath=ancestor::details[contains(@class,'fc-shopping-store')]")
     if not store_group.evaluate("(element) => element.open"):
         store_group.locator("summary").click()
+    aisle_group = row.locator("xpath=ancestor::details[contains(@class,'fc-shopping-aisle')]")
+    if not aisle_group.evaluate("(element) => element.open"):
+        aisle_group.locator("summary").click()
     row.wait_for(state="visible", timeout=5000)
     item_id = row.locator("input.shop-item-cb").get_attribute("value")
     assert item_id and item_id.isdigit(), "New shopping item must have a stable item ID"
@@ -1475,9 +1478,12 @@ def run_online_shopping_receipt_e2e(browser, base_url: str) -> None:
     assert row.locator(".fc-shopping-bought-label").count() == 1, (
         "Purchased item status must survive a full page reload"
     )
-    store_group = row.locator("xpath=ancestor::details[1]")
+    store_group = row.locator("xpath=ancestor::details[contains(@class,'fc-shopping-store')]")
     if not store_group.evaluate("(element) => element.open"):
         store_group.locator("summary").click()
+    aisle_group = row.locator("xpath=ancestor::details[contains(@class,'fc-shopping-aisle')]")
+    if not aisle_group.evaluate("(element) => element.open"):
+        aisle_group.locator("summary").click()
     row.wait_for(state="visible", timeout=5000)
     row.locator("input.shop-item-cb").check()
     page.locator("#shopping-view-list button[onclick='openCloseReceiptModal()']").click()
