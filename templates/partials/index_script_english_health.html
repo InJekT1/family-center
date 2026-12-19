@@ -334,6 +334,24 @@
             }
         });
 
+        // Поиск вещей по названию, месту хранения и категории.
+        function filterStorageItems(q) {
+            const input = document.getElementById('storage-search');
+            const categorySelect = document.getElementById('storage-category-filter');
+            const query = String(q ?? input?.value ?? '').trim().toLocaleLowerCase('ru');
+            const category = String(categorySelect?.value ?? '').trim().toLocaleLowerCase('ru');
+            let visible = 0;
+            document.querySelectorAll('#storage-list .storage-row').forEach(row => {
+                const textMatch = !query || String(row.dataset.search || '').toLocaleLowerCase('ru').includes(query);
+                const categoryMatch = !category || String(row.dataset.category || '').toLocaleLowerCase('ru') === category;
+                const match = textMatch && categoryMatch;
+                row.style.display = match ? 'block' : 'none';
+                if (match) visible++;
+            });
+            const empty = document.getElementById('storage-filter-empty');
+            if (empty) empty.hidden = !(query || category) || visible > 0;
+        }
+
         // Аптечка, запись к врачу и система хранения вещей
         function filterMedsByCat(cat) {
             document.querySelectorAll('.med-row').forEach(r => {
