@@ -197,7 +197,6 @@
                 <input type="search" id="recipe-search-inp" oninput="filterRecipes()" placeholder="🔍 Название или ингредиент..." aria-label="Поиск рецептов по названию или ингредиентам" style="height: 40px; font-size: 13px; margin: 0;">
                 <select id="recipe-category-filter" onchange="filterRecipes()" aria-label="Фильтр рецептов по категории" style="height: 40px; font-size: 13px; margin: 0;">
                     <option value="">Все категории</option>
-                    {% for cat in recipes_by_cat.keys() | sort %}<option value="{{ cat | lower }}">{{ cat }}</option>{% endfor %}
                 </select>
             </div>
             <div id="recipe-filter-empty" role="status" style="display: none; font-size: 13px; color: var(--muted); padding: 8px 0;">Ничего не найдено. Измените запрос или категорию.</div>
