@@ -1770,6 +1770,7 @@ def home(
             models.Recipe.category,
             models.Recipe.title,
             models.Recipe.ingredients,
+            models.Recipe.instructions,
             models.Recipe.is_shared,
         )).filter(
             models.Recipe.family_id == family.id,
