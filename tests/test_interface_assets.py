@@ -4089,6 +4089,10 @@ class ShoppingRecipeQueryOptimizationTests(unittest.TestCase):
         self.assertIn("catalog_keys", endpoint)
         self.assertIn("db.add(models.ProductCatalog(family_id=user.family_id, name=normalized_name))", endpoint)
         self.assertNotIn("_ensure_product_catalog_entry", endpoint)
+        self.assertIn("weekly_ingredients_in_cart = set()", source)
+        self.assertIn("product_key = _recipe_ingredient_identity(item.name) if item.name else \"\"", source)
+        estimator = source.split("def _estimate_recipe_ingredient_costs", 1)[1].split("\\ndef ", 1)[0]
+        self.assertNotIn("sorted(", estimator)
 
     def test_recipe_page_query_loads_only_rendered_fields_and_filters_visibility_in_sql(self):
         root = Path(__file__).resolve().parents[1]
