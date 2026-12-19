@@ -804,6 +804,9 @@ def run_desktop(browser, base_url: str) -> None:
     # action opens the real task form and preserves the dashboard as return target.
     page.locator("#nav-today").click()
     page.locator("#today.active").wait_for(state="visible", timeout=5000)
+    # Server-rendered tab navigation can trigger a fresh local-vault lock.
+    # Complete that real unlock flow before interacting with the dashboard.
+    unlock_local_vault(page)
     page.locator("#today-quick-fab").click()
     page.get_by_role("button", name="☑️ Задача").click()
     task_sheet = page.locator("#sheet-tasklist")
