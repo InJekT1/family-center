@@ -28,7 +28,7 @@ class V2MigrationTests(unittest.TestCase):
             created = set(inspect(engine).get_table_names())
             self.assertTrue({
                 "families", "users", "auth_sessions", "login_attempts",
-                "tasks", "calendar_events", "shopping_items_v2", "alembic_version",
+                "tasks", "calendar_events", "shopping_items_v2", "recipes_v2",\n                "weekly_meal_plans_v2", "dated_meal_plans_v2", "alembic_version",
             }.issubset(created))
             shopping_columns = {
                 column["name"] for column in inspect(engine).get_columns("shopping_items_v2")
