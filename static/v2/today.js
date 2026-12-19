@@ -32,12 +32,89 @@
     const data = await response.json();
     csrfToken = data.csrf_token;
   };
+  const apiRequest = async (url, options = {}) => {
+    const response = await fetch(url, {
+      credentials: "same-origin",
+      ...options,
+      headers: { ...(options.headers || {}), ...(options.method && options.method !== "GET" ? { "X-CSRF-Token": csrfToken } : {}) }
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.detail || "Не удалось сохранить изменения.");
+    }
+    return response.status === 204 ? null : response.json();
+  };
+
+  const renderDashboard = (snapshot) => {
+    document.getElementById("task-open-count").textContent = snapshot.tasks?.open ?? 0;
+    document.getElementById("task-done-count").textContent = snapshot.tasks?.completed ?? 0;
+
+    const tasksList = document.getElementById("tasks-list");
+    tasksList.replaceChildren();
+    const tasks = snapshot.tasks?.items || [];
+    if (!tasks.length) {
+      const empty = document.createElement("p");
+      empty.className = "fc-list-empty";
+      empty.textContent = "Открытых задач пока нет.";
+      tasksList.append(empty);
+    }
+    tasks.slice(0, 8).forEach((task) => {
+      const row = document.createElement("label");
+      row.className = "fc-data-row";
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = Boolean(task.is_completed);
+      checkbox.addEventListener("change", async () => {
+        checkbox.disabled = true;
+        try {
+          await apiRequest("/api/v2/tasks/" + task.id, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ is_completed: checkbox.checked })
+          });
+          await showDashboard();
+        } catch (error) {
+          checkbox.checked = !checkbox.checked;
+          document.getElementById("dashboard-note").textContent = error.message;
+          checkbox.disabled = false;
+        }
+      });
+      const title = document.createElement("span");
+      title.textContent = task.title;
+      row.append(checkbox, title);
+      tasksList.append(row);
+    });
+
+    const calendarList = document.getElementById("calendar-list");
+    calendarList.replaceChildren();
+    const events = snapshot.calendar_events || [];
+    if (!events.length) {
+      const empty = document.createElement("p");
+      empty.className = "fc-list-empty";
+      empty.textContent = "Ближайших событий пока нет.";
+      calendarList.append(empty);
+    }
+    events.slice(0, 6).forEach((item) => {
+      const row = document.createElement("div");
+      row.className = "fc-event-row";
+      const title = document.createElement("strong");
+      title.textContent = item.title;
+      const date = document.createElement("span");
+      date.textContent = new Date(item.starts_at).toLocaleString("ru-RU", {
+        day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"
+      });
+      row.append(title, date);
+      calendarList.append(row);
+    });
+  };
+
   const showDashboard = async () => {
     const response = await fetch("/api/v2/dashboard/snapshot", { credentials: "same-origin" });
     if (!response.ok) throw new Error("Сессия завершена. Войдите снова.");
     const snapshot = await response.json();
     const title = document.getElementById("today-title");
     if (snapshot.family?.name) title.textContent = "Сегодня · " + snapshot.family.name;
+    renderDashboard(snapshot);
     setView(true);
   };
 
@@ -76,6 +153,51 @@
       loginMessage.textContent = error.message || "Не удалось выполнить вход.";
     } finally {
       loginButton.disabled = false;
+    }
+  });
+
+  document.getElementById("quick-task-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const input = form.elements.title;
+    const button = form.querySelector("button");
+    button.disabled = true;
+    try {
+      await apiRequest("/api/v2/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: input.value })
+      });
+      form.reset();
+      await showDashboard();
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  document.getElementById("quick-event-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const button = form.querySelector("button");
+    button.disabled = true;
+    try {
+      await apiRequest("/api/v2/calendar/events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: values.get("title"),
+          starts_at: values.get("starts_at")
+        })
+      });
+      form.reset();
+      await showDashboard();
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+    } finally {
+      button.disabled = false;
     }
   });
 
