@@ -12,6 +12,7 @@ from app.v2.modules.calendar.models import CalendarEvent
 from app.v2.modules.shopping.models import ShoppingItem
 from app.v2.modules.recipes.models import Recipe
 from app.v2.modules.meals.models import WeeklyMealPlan, DatedMealPlan
+from app.v2.modules.finance.models import FinanceCategory, FinancePeriod, FinanceTransaction, FinanceAccount, FinanceMandatoryPayment
 
 config = context.config
 if config.config_file_name is not None:
@@ -25,6 +26,8 @@ target_metadata = Base.metadata
 MIGRATED_TABLES = {
     "auth_sessions", "login_attempts", "tasks", "calendar_events",
     "shopping_items_v2", "recipes_v2", "weekly_meal_plans_v2", "dated_meal_plans_v2",
+    "finance_categories_v2", "finance_periods_v2", "finance_transactions_v2",
+    "finance_accounts_v2", "finance_mandatory_payments_v2",
 }
 
 
