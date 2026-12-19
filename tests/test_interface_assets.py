@@ -3961,8 +3961,9 @@ class HealthRecordSqlVisibilityTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         main = (root / "app" / "main.py").read_text(encoding="utf-8")
         start = main.index("active_treatments = (")
-        end = main.index("raw_meds = (", start)
-        health_queries = main[start:end] + main[main.index("upcoming_visits = (", start):main.index("today_iso =", start)]
+        completed_start = main.index("completed_visits = (", start)
+        end = main.index("    )\n", completed_start) + len("    )\n")
+        health_queries = main[start:end]
         self.assertEqual(health_queries.count("created_by_user_id.is_(None)"), 3)
         self.assertEqual(health_queries.count("created_by_user_id == user.id"), 3)
         self.assertEqual(health_queries.count("patient_user_id == user.id"), 3)
