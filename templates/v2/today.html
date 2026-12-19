@@ -67,15 +67,20 @@
         <div class="fc-metric-row">
           <div class="fc-metric">
             <div class="fc-metric-label">Открыто</div>
-            <div class="fc-metric-value">—</div>
-            <div class="fc-metric-note">Нет подключённых данных</div>
+            <div class="fc-metric-value" id="task-open-count">0</div>
+            <div class="fc-metric-note">В работе</div>
           </div>
           <div class="fc-metric">
             <div class="fc-metric-label">Выполнено</div>
-            <div class="fc-metric-value">—</div>
-            <div class="fc-metric-note">За сегодня</div>
+            <div class="fc-metric-value" id="task-done-count">0</div>
+            <div class="fc-metric-note">Выполнено</div>
           </div>
         </div>
+        <div class="fc-data-list" id="tasks-list"><p class="fc-list-empty">Пока нет задач.</p></div>
+        <form class="fc-quick-form" id="quick-task-form">
+          <input name="title" maxlength="200" placeholder="Новая задача" aria-label="Новая задача" required>
+          <button type="submit" aria-label="Добавить задачу">＋</button>
+        </form>
       </article>
 
       <article class="fc-card fc-card-half">
@@ -83,10 +88,12 @@
           <div class="fc-card-title"><span class="fc-card-icon">⌁</span> Семейный календарь</div>
           <span class="fc-card-link">Открыть</span>
         </div>
-        <div class="fc-empty">
-          <span class="fc-empty-symbol">◷</span>
-          <span>Ближайшие события, дни рождения и записи появятся после подключения семейных данных.</span>
-        </div>
+        <div class="fc-data-list" id="calendar-list"><p class="fc-list-empty">Ближайших событий пока нет.</p></div>
+        <form class="fc-quick-form fc-event-form" id="quick-event-form">
+          <input name="title" maxlength="200" placeholder="Название события" aria-label="Название события" required>
+          <input name="starts_at" type="datetime-local" aria-label="Дата и время" required>
+          <button type="submit" aria-label="Добавить событие">＋</button>
+        </form>
       </article>
 
       <article class="fc-card fc-card-half">
