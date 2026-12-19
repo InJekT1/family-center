@@ -1624,7 +1624,11 @@ def home(
             for (aisle_order, aisle_title), aisle_items in sorted(aisle_map.items())
         ]
 
-    all_recipes = db.query(models.Recipe).filter(models.Recipe.family_id == family.id).order_by(models.Recipe.title.asc()).all()
+    all_recipes = (
+        db.query(models.Recipe).filter(models.Recipe.family_id == family.id)
+        .order_by(models.Recipe.title.asc()).all()
+        if tab == "shopping" and user.show_recipes else []
+    )
     recipes_by_cat = {}
     for r in all_recipes:
         if can_user_see(r, user.id):
@@ -1679,9 +1683,12 @@ def home(
     has_previous_meal_week = selected_week_start > current_week_start
     has_next_meal_week = selected_week_start < max_week_start
 
-    meal_rows = db.query(models.WeeklyMealPlan).filter(
-        models.WeeklyMealPlan.family_id == family.id
-    ).all()
+    meal_rows = (
+        db.query(models.WeeklyMealPlan).filter(
+            models.WeeklyMealPlan.family_id == family.id
+        ).all()
+        if tab == "shopping" and user.show_recipes else []
+    )
     weekly_plan_map = {}
     recipe_ingredient_sources = []
     rec_map = {r.id: r for r in all_recipes if can_user_see(r, user.id)}
@@ -1694,11 +1701,14 @@ def home(
     # Планы на конкретные даты: ограничиваем горизонт одним годом, чтобы
     # экран оставался быстрым и предсказуемым.
     plans_until = max_week_start + timedelta(days=6)
-    dated_meal_rows = db.query(models.DatedMealPlan).filter(
-        models.DatedMealPlan.family_id == family.id,
-        models.DatedMealPlan.plan_date >= current_week_start.strftime("%Y-%m-%d"),
-        models.DatedMealPlan.plan_date <= plans_until.strftime("%Y-%m-%d"),
-    ).order_by(models.DatedMealPlan.plan_date, models.DatedMealPlan.meal_type).all()
+    dated_meal_rows = (
+        db.query(models.DatedMealPlan).filter(
+            models.DatedMealPlan.family_id == family.id,
+            models.DatedMealPlan.plan_date >= current_week_start.strftime("%Y-%m-%d"),
+            models.DatedMealPlan.plan_date <= plans_until.strftime("%Y-%m-%d"),
+        ).order_by(models.DatedMealPlan.plan_date, models.DatedMealPlan.meal_type).all()
+        if tab == "shopping" and user.show_recipes else []
+    )
     dated_meal_plans = []
     dated_week_map = {}
     for plan in dated_meal_rows:
