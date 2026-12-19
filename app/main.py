@@ -1637,11 +1637,23 @@ def home(
     # Пользовательские фонды покупок. Системные «Продукты» и «Быт / Дети»
     # остаются в полях Family для обратной совместимости со старой историей.
     # One family-scoped read supplies both the active list and historical fund names.
-    all_shopping_funds = db.query(models.ShoppingFund).filter(
-        models.ShoppingFund.family_id == family.id
-    ).order_by(models.ShoppingFund.created_at.asc(), models.ShoppingFund.id.asc()).all()
-    shopping_funds = [item for item in all_shopping_funds if item.is_active]
-    shopping_fund_names = {item.id: item.name for item in all_shopping_funds}
+    if tab == "shopping":
+        all_shopping_funds = db.query(models.ShoppingFund).filter(
+            models.ShoppingFund.family_id == family.id
+        ).order_by(models.ShoppingFund.created_at.asc(), models.ShoppingFund.id.asc()).all()
+        shopping_funds = [item for item in all_shopping_funds if item.is_active]
+        shopping_fund_names = {item.id: item.name for item in all_shopping_funds}
+    elif tab == "today" and user.show_shopping:
+        # The Today quick panel displays only active fund balances; inactive
+        # fund names are needed solely to label historical receipts.
+        shopping_funds = db.query(models.ShoppingFund).filter(
+            models.ShoppingFund.family_id == family.id,
+            models.ShoppingFund.is_active == True,
+        ).order_by(models.ShoppingFund.created_at.asc(), models.ShoppingFund.id.asc()).all()
+        shopping_fund_names = {}
+    else:
+        shopping_funds = []
+        shopping_fund_names = {}
 
     # Закрытые чеки покупок (День -> Магазин -> Товары)
     raw_receipts = (
