@@ -24,7 +24,7 @@
 
         const allCategories = [{% if categories %}{% for c in categories %}{ name: {{ c.name | tojson | safe }}, type: {{ c.t_type | tojson | safe }} },{% endfor %}{% endif %}];
         const productCatalog = [{% if catalog %}{% for p in catalog %}{{ p.name | tojson | safe }},{% endfor %}{% endif %}];
-        const allShopItems = {
+        let allShopItems = {
             {% if shopping_active %}{% for it in shopping_active %}
             {{ it.id }}: { id: {{ it.id }}, name: {{ it.name | tojson | safe }}, store: {{ it.store_name | tojson | safe }}, price: {{ it.max_price | tojson | safe }}, actualPrice: {{ it.actual_price | tojson | safe }}, weight: {{ (it.weight or '') | tojson | safe }}, url: {{ (it.product_url or '') | tojson | safe }}, isBought: {{ 'true' if it.is_bought else 'false' }} },
             {% endfor %}{% endif %}
@@ -111,6 +111,8 @@
                     credentials: 'same-origin'
                 });
                 if (!response.ok) throw new Error('Не удалось добавить товар');
+                const addedItem = await response.json();
+                allShopItems[addedItem.id] = addedItem;
                 const store = storeSelect?.value || 'Любой';
                 const refreshUrl = '/?tab=shopping&store=' + encodeURIComponent(store);
                 const pageResponse = await fetch(refreshUrl, { credentials: 'same-origin' });
