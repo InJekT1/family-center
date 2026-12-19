@@ -1,0 +1,181 @@
+import unittest
+from datetime import date
+
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.v2.core.config import Settings
+from app.v2.core.database import Base, build_engine, build_session_factory
+from app.v2.core.passwords import hash_password
+from app.v2.main import create_app
+from app.v2.modules.family.models import Family
+from app.v2.modules.identity.models import User
+
+
+class V2RecipesMealsApiTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = build_engine("sqlite://")
+        Base.metadata.create_all(self.engine)
+        self.factory = build_session_factory(self.engine)
+        with Session(self.engine) as db:
+            family = Family(name="Семья А", invite_code="recipes-family-a")
+            other = Family(name="Семья Б", invite_code="recipes-family-b")
+            db.add_all([family, other])
+            db.flush()
+            self.family_id = family.id
+            self.other_family_id = other.id
+            db.add_all([
+                User(
+                    id=1, username="cook", display_name="Повар",
+                    hashed_password=hash_password("family password"), family_id=family.id,
+                ),
+                User(
+                    id=2, username="spouse", display_name="Супруг",
+                    hashed_password=hash_password("family password"), family_id=family.id,
+                ),
+                User(
+                    id=3, username="outsider", display_name="Другой",
+                    hashed_password=hash_password("family password"), family_id=other.id,
+                ),
+            ])
+            db.commit()
+        settings = Settings(
+            session_secret="recipes-test-secret-more-than-32-bytes",
+            database_url="sqlite://",
+            cookie_secure=False,
+        )
+        self.app = create_app(settings, session_factory=self.factory)
+        self.client = TestClient(self.app)
+        self.csrf = self.login(self.client, "cook")
+
+    def login(self, client, username):
+        csrf = client.get("/api/v2/auth/csrf").json()["csrf_token"]
+        response = client.post(
+            "/api/v2/auth/login",
+            json={"username": username, "password": "family password"},
+            headers={"x-csrf-token": csrf},
+        )
+        self.assertEqual(response.status_code, 200)
+        return csrf
+
+    def tearDown(self):
+        self.client.close()
+        self.engine.dispose()
+
+    def headers(self, csrf=None):
+        return {"x-csrf-token": csrf or self.csrf}
+
+    def create_recipe(self, **overrides):
+        payload = {
+            "category": "Завтраки",
+            "title": "Сырники",
+            "ingredients": "Творог, яйцо, мука",
+            "instructions": "Смешать и обжарить",
+            "is_shared": True,
+        }
+        payload.update(overrides)
+        response = self.client.post(
+            "/api/v2/recipes", json=payload, headers=self.headers()
+        )
+        self.assertEqual(response.status_code, 201)
+        return response.json()
+
+    def test_recipe_crud_and_private_visibility(self):
+        recipe = self.create_recipe()
+        recipe_id = recipe["id"]
+        self.assertEqual(
+            self.client.get("/api/v2/recipes").json()["recipes"][0]["title"],
+            "Сырники",
+        )
+        updated = self.client.patch(
+            f"/api/v2/recipes/{recipe_id}",
+            json={"title": "Сырники домашние"},
+            headers=self.headers(),
+        )
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(updated.json()["title"], "Сырники домашние")
+
+        private = self.create_recipe(title="Личный рецепт", is_shared=False)
+        spouse = TestClient(self.app)
+        try:
+            spouse_csrf = self.login(spouse, "spouse")
+            spouse_list = spouse.get("/api/v2/recipes").json()["recipes"]
+            self.assertNotIn(private["id"], {item["id"] for item in spouse_list})
+            hidden = spouse.patch(
+                f"/api/v2/recipes/{private['id']}",
+                json={"title": "Подмена"},
+                headers={"x-csrf-token": spouse_csrf},
+            )
+            self.assertEqual(hidden.status_code, 404)
+        finally:
+            spouse.close()
+
+        deleted = self.client.delete(
+            f"/api/v2/recipes/{recipe_id}", headers=self.headers()
+        )
+        self.assertEqual(deleted.status_code, 204)
+
+    def test_weekly_and_dated_meals_and_ingredient_summary(self):
+        recipe = self.create_recipe()
+        weekly = self.client.put(
+            "/api/v2/meals/week/0/breakfast",
+            json={"recipe_id": recipe["id"]},
+            headers=self.headers(),
+        )
+        self.assertEqual(weekly.status_code, 200)
+        self.assertEqual(weekly.json()["recipe_title"], "Сырники")
+
+        week = self.client.get("/api/v2/meals/week").json()
+        self.assertEqual(len(week["items"]), 1)
+        self.assertEqual(week["ingredients"], ["Творог", "яйцо", "мука"])
+
+        dated = self.client.put(
+            "/api/v2/meals/dated/2026-12-24/dinner",
+            json={"custom_title": "Запечённая рыба"},
+            headers=self.headers(),
+        )
+        self.assertEqual(dated.status_code, 200)
+        found = self.client.get(
+            "/api/v2/meals/dated?from_date=2026-12-24&to_date=2026-12-24"
+        ).json()["items"]
+        self.assertEqual(found[0]["custom_title"], "Запечённая рыба")
+        removed = self.client.delete(
+            "/api/v2/meals/dated/2026-12-24/dinner", headers=self.headers()
+        )
+        self.assertEqual(removed.status_code, 204)
+
+    def test_rejects_foreign_recipe_and_invalid_slots(self):
+        foreign_recipe = self.client.post(
+            "/api/v2/recipes",
+            json={
+                "category": "Тест", "title": "Чужой рецепт",
+                "ingredients": "Ингредиент", "is_shared": True,
+            },
+            headers=self.headers(),
+        ).json()
+        with Session(self.engine) as db:
+            from app.v2.modules.recipes.models import Recipe
+            db.query(Recipe).filter(Recipe.id == foreign_recipe["id"]).update(
+                {"family_id": self.other_family_id}
+            )
+            db.commit()
+        response = self.client.put(
+            "/api/v2/meals/week/0/breakfast",
+            json={"recipe_id": foreign_recipe["id"]},
+            headers=self.headers(),
+        )
+        self.assertEqual(response.status_code, 422)
+        invalid_day = self.client.put(
+            "/api/v2/meals/week/7/breakfast",
+            json={"custom_title": "Завтрак"},
+            headers=self.headers(),
+        )
+        self.assertEqual(invalid_day.status_code, 422)
+        invalid_range = self.client.get(
+            "/api/v2/meals/dated?from_date=2026-12-01&to_date=2028-01-01"
+        )
+        self.assertEqual(invalid_range.status_code, 422)
+
+
+if __name__ == "__main__":
+    unittest.main()
