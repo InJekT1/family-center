@@ -1,0 +1,49 @@
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+class RecipeCreate(BaseModel):
+    category: str = Field(default="Другое", max_length=80)
+    title: str = Field(min_length=1, max_length=200)
+    ingredients: str = Field(min_length=1, max_length=12000)
+    instructions: str = Field(default="", max_length=20000)
+    is_shared: bool = True
+
+    @field_validator("category", "title", "ingredients", "instructions")
+    @classmethod
+    def trim_text(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("title", "ingredients")
+    @classmethod
+    def require_content(cls, value: str) -> str:
+        if not value:
+            raise ValueError("Поле не должно быть пустым")
+        return value
+
+
+class RecipeUpdate(BaseModel):
+    category: str | None = Field(default=None, max_length=80)
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    ingredients: str | None = Field(default=None, min_length=1, max_length=12000)
+    instructions: str | None = Field(default=None, max_length=20000)
+    is_shared: bool | None = None
+
+    @field_validator("category", "title", "ingredients", "instructions")
+    @classmethod
+    def trim_text(cls, value: str | None) -> str | None:
+        return value.strip() if value is not None else None
+
+
+class RecipeOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    category: str
+    title: str
+    ingredients: str
+    instructions: str
+    is_shared: bool
+    created_at: datetime
+    updated_at: datetime
