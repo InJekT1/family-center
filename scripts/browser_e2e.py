@@ -226,6 +226,9 @@ db.add(models.TaskItem(
     family_id=family.id, owner_id=user.id, title="Quick panel task",
     is_shared=True, is_done=False, due_date="",
 ))
+db.add(models.CarProfile(
+    family_id=family.id, car_name="E2E test car", current_mileage=12345,
+))
 db.commit()
 db.close()
 """
@@ -1155,8 +1158,7 @@ def run_mobile(browser, base_url: str) -> None:
         ("Дела", "tasks"), ("Бюджет", "budget"),
     ):
         tile = page.locator("#today .today-quick-tile").filter(has_text=label)
-        if not tile.count():
-            continue  # Some test accounts intentionally have no vehicle configured.
+        assert tile.count() == 1, f"Expected exactly one Today quick tile for {label!r}"
         tile.click()
         panel = page.locator("#today-quick-panel")
         panel.wait_for(state="visible", timeout=5000)
