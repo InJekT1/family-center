@@ -737,7 +737,7 @@ class InterfaceAssetTests(unittest.TestCase):
         script = (root / "templates" / "index.html").read_text(encoding="utf-8") + "\n" + (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8") + "\n" + (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
         self.assertIn('id="recipe-search-inp"', template)
         self.assertIn("row.dataset.ringredients = (recipe.ingredients || '').toLocaleLowerCase('ru')", script)
-        self.assertIn('data-category="{{ cat | lower }}"', template)
+        self.assertIn("box.dataset.category = category.toLocaleLowerCase('ru')", script)
         self.assertIn('id="recipe-category-filter"', template)
         self.assertIn('id="recipe-filter-empty"', template)
         self.assertIn("function filterRecipes()", script)
@@ -1716,13 +1716,15 @@ class InterfaceAssetTests(unittest.TestCase):
             self.assertIn(f'data-shopping-view="{view}"', template)
             self.assertIn(f'data-shopping-tab="{view}"', template)
         self.assertIn("function switchShoppingView(viewName)", ui)
+        self.assertIn("История покупок", template)
+
         recipe_script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
         self.assertIn("buy.textContent = '🛒 Купить ингредиенты'", recipe_script)
         self.assertIn("window.switchShoppingView = switchShoppingView", ui)
         self.assertIn('placeholder="Например, молоко"', template)
         for field in ('name="weight"', 'name="max_price"', 'name="product_url"'):
             self.assertIn(field, template)
-        for workflow in ("openCloseReceiptModal()", "submitSelectedShoppingDelete()", "Операции покупок", "Календарь меню"):
+        for workflow in ("openCloseReceiptModal()", "submitSelectedShoppingDelete()", "Календарь меню"):
             self.assertIn(workflow, template)
         self.assertIn("fc-shopping-tabs", css)
         self.assertIn("fc-shopping-quick-form", css)
