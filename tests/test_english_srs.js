@@ -105,6 +105,21 @@ const wrappedA2Import = srs.importLegacy('a2', [wrappedA2Word], []);
 assert.equal(wrappedA2Import.imported, 1, 'wrapped A2 {items:[...]} progress must migrate');
 assert.equal(srs.get(wrappedA2Word).attempts, 6);
 
+function oldRegistryId(word) {
+  const normalize = value => String(value || '').normalize('NFKC').toLocaleLowerCase('en')
+    .replace(/[’‘]/g, "'").replace(/^[\\s"'“”([{]+|[\\s"'“”.,!?;:)}\\]]+$/g, '').replace(/\\s+/g, ' ').trim();
+  const key = normalize(word.word) + '::' + normalize(word.senseId || 'default');
+  let h = 2166136261, g = 0x9e3779b9;
+  for (let i = 0; i < key.length; i++) {
+    const code = key.charCodeAt(i);
+    h ^= code; h = Math.imul(h, 16777619);
+    g = Math.imul(g ^ code, 0x85ebca6b);
+  }
+  return 'ev1-' + (h >>> 0).toString(36) + (g >>> 0).toString(36);
+}
+storage.set('familyCenterEnglishVocabularyProgress_v1', JSON.stringify({
+  [oldRegistryId(a1[0])]: { step: 4, attempts: 9, seen: 9, dueAt: now + 5 * 86400000 }
+}));
 for (const level of ['b1', 'b2', 'c1', 'c2']) {
   const word = { id: 'legacy-0', word: 'legacy ' + level, translation: 'старое ' + level };
   registry.registerLevel(level, [word]);
@@ -114,6 +129,9 @@ for (const level of ['b1', 'b2', 'c1', 'c2']) {
   assert.equal(result.imported, 1, level + ' legacy progress must migrate by stable source ID');
   assert.equal(srs.get(word).attempts, 5);
 }
+assert.equal(srs.get(a1[0]).attempts, 9, 'prior cumulative-registry progress must merge into the canonical SRS record');
+assert.equal(srs.get(a1[0]).step, 4, 'prior cumulative-registry learning step must be preserved');
+assert.ok(storage.has('familyCenterEnglishVocabularyProgress_v1'), 'legacy cumulative progress must remain on the device');
 const retry = srs.rate(apple, false, now + 2 * 86400000);
 assert.equal(retry.step, 0);
 assert.equal(retry.dueAt, now + 2 * 86400000 + 10 * 60 * 1000);
