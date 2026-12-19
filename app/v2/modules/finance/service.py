@@ -172,3 +172,46 @@ def reopen_period(db: Session, user: User):
     period.closed_by = None
     db.commit()
     return period
+
+
+def list_accounts(db: Session, user: User):
+    if not user.family_id:
+        return []
+    return db.query(FinanceAccount).filter(
+        FinanceAccount.family_id == user.family_id,
+        FinanceAccount.is_active.is_(True),
+        ((FinanceAccount.is_shared.is_(True)) | (FinanceAccount.owner_id == user.id)),
+    ).order_by(FinanceAccount.id).all()
+
+
+def adjust_account(db: Session, user: User, account_id: int, action: str, amount: float):
+    if not user.family_id:
+        return None
+    account = db.query(FinanceAccount).filter(
+        FinanceAccount.id == account_id, FinanceAccount.family_id == user.family_id,
+        FinanceAccount.is_active.is_(True),
+    ).with_for_update().first()
+    if account is None or (not account.is_shared and account.owner_id != user.id):
+        return None
+    if action == "add":
+        account.balance = round(account.balance + amount, 2)
+    elif action == "subtract":
+        if amount > account.balance:
+            raise ValueError("Недостаточно средств на счёте")
+        account.balance = round(account.balance - amount, 2)
+    else:
+        raise ValueError("Недопустимое действие")
+    db.commit()
+    db.refresh(account)
+    return account
+
+
+def list_mandatory(db: Session, user: User):
+    if not user.family_id:
+        return []
+    return db.query(FinanceMandatoryPayment).filter(
+        FinanceMandatoryPayment.family_id == user.family_id,
+        FinanceMandatoryPayment.is_active.is_(True),
+        ((FinanceMandatoryPayment.is_shared.is_(True)) |
+         (FinanceMandatoryPayment.owner_id == user.id)),
+    ).order_by(FinanceMandatoryPayment.id).all()
