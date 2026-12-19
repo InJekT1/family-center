@@ -30,6 +30,12 @@ class V2MigrationTests(unittest.TestCase):
                 "families", "users", "auth_sessions", "login_attempts",
                 "tasks", "calendar_events", "shopping_items_v2", "alembic_version",
             }.issubset(created))
+            shopping_columns = {
+                column["name"] for column in inspect(engine).get_columns("shopping_items_v2")
+            }
+            self.assertTrue(
+                {"family_id", "store_name", "is_purchased", "purchased_at"} <= shopping_columns
+            )
             command.downgrade(config, "base")
             remaining = set(inspect(engine).get_table_names())
             self.assertEqual(remaining, {"families", "users", "alembic_version"})
