@@ -273,8 +273,10 @@ def assert_active_section(page, section_id: str) -> None:
 def assert_shopping_subviews(page) -> None:
     nav = page.locator("#nav-shopping")
     if nav.get_attribute("aria-current") != "page":
-        with page.expect_navigation(wait_until="load", timeout=15000):
-            nav.click()
+        # Section navigation is client-side (showTab); it updates the active
+        # section and history state without a full document navigation.
+        nav.click()
+        page.locator("#shopping.section.active").wait_for(state="visible", timeout=10000)
     unlock_local_vault(page)
     assert_active_section(page, "shopping")
     for view in ("list", "history", "mealplan", "recipes"):
