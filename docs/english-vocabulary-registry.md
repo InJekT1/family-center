@@ -33,6 +33,14 @@ Configured planning targets are A1 700, A2 1,200, B1 2,000, B2 4,000, C1 6,000, 
 
 Legacy progress is imported through the SRS adapter using the level's local word IDs. Original lesson banks and legacy stores are not deleted by the registry.
 
+## Account-scoped sync and legacy consent
+
+English progress keys are namespaced by both the signed-in user and family, so switching family members on the same device does not mix their learning records. The sync module exposes `FamilyEnglishSyncReady` and the `family-english-sync-ready` event only after the account snapshot has been applied (also when the server is temporarily unavailable); migration code can wait for this boundary before reading account data.
+
+Unscoped legacy keys are not imported automatically because their owner cannot be inferred on a shared device. The learner can inspect the old sections and explicitly confirm importing them into the current account. The sync layer signals a pending import with `FamilyEnglishLegacyImportPending`, clears it after confirmation, and emits `family-english-legacy-imported`. Original unscoped records are retained on the device; the account-scoped copy is then synchronized with the server.
+
+The server allowlist and client sync-key list must remain identical. When adding a progress key, update both `static/english_sync.js` and `ENGLISH_COURSE_PROGRESS_KEYS` in `app/main.py`; test exact parity to avoid silent loss during synchronization.
+
 ## Counting rules
 
 A source row is not automatically a unique learning unit. Unique totals must be calculated from canonical IDs after registration and deduplication. Repeated headwords across levels count once in cumulative totals; multiword expressions count as one unit. Do not describe target counts as achieved until the runtime registry snapshot confirms them.
