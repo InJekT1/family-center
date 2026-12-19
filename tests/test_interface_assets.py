@@ -4065,3 +4065,24 @@ class ShoppingActionSheetsDesignTests(unittest.TestCase):
         for selector in ('.fc-shopping-action-sheet', '.fc-shopping-action-heading',
                          '.fc-shopping-action-field', '.fc-shopping-action-primary'):
             self.assertIn(selector, styles)
+
+
+class ShoppingReceiptHistoryDesignTests(unittest.TestCase):
+    def test_receipt_history_keeps_receipt_data_and_uses_compact_cards(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        styles = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        start = template.index('data-shopping-view="history"')
+        end = template.index('data-shopping-view="recipes"', start)
+        history = template[start:end]
+
+        for contract in ("purchase_receipts", "rc.created_at", "rc.total_amount",
+                         "rc.fund_label", "rc.grouped_items.items()", "store_name",
+                         "pi.name", "pi.price"):
+            self.assertIn(contract, history)
+        self.assertIn('class="fc-shopping-receipt-list"', history)
+        self.assertIn('class="fc-shopping-receipt"', history)
+        self.assertIn('class="fc-shopping-history-empty"', history)
+        for selector in (".fc-shopping-receipt>summary", ".fc-shopping-receipt-content",
+                         ".fc-shopping-receipt-item", ".fc-shopping-history-empty"):
+            self.assertIn(selector, styles)
