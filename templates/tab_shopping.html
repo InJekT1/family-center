@@ -234,11 +234,11 @@
         <div class="fc-shopping-panel-heading"><div><h2>Меню на неделю</h2><p>Планирование блюд и список ингредиентов</p></div><button type="button" class="small" onclick="openDatedMealModal()">+ Запланировать</button></div>
         <!-- Подвкладка 2: Меню на неделю (Пн-Вс) + Автосбор корзины -->
         <div id="subtab-mealplan" class="fc-mealplan-content">
-            <div style="border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:12px;">
-                <div class="row" style="margin-bottom:10px;">
-                    <b style="font-size:14px;">📊 Сводка меню и покупок</b>
-                    <button type="button" class="success small" style="height:32px;" onclick="openSheet('sheet-mealplan-cart')">🛒 Собрать корзину</button>
-                </div>
+            <div class="fc-meal-overview">
+                <div class="fc-meal-overview-heading">
+                    <details class="fc-meal-overview-details">
+                        <summary>📊 Сводка · {{ weekly_meals_filled }}/21 блюд · {{ weekly_ingredients_to_buy_count }} к покупке</summary>
+                        <div class="fc-meal-overview-body">
                 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;">
                     <div style="border:1px solid var(--border);border-radius:12px;padding:10px;">
                         <div style="font-size:11px;color:var(--muted);">Блюд в меню недели</div>
@@ -298,6 +298,10 @@
                         </div>
                     </details>
                     {% endif %}
+                </div>
+                        </div>
+                    </details>
+                    <button type="button" class="success small fc-meal-overview-cart" onclick="openSheet('sheet-mealplan-cart')">🛒 Собрать корзину</button>
                 </div>
             </div>
             
