@@ -16,6 +16,7 @@ from .modules.calendar.router import build_calendar_router
 from .modules.shopping.router import build_shopping_router
 from .modules.recipes.router import build_recipes_router
 from .modules.meals.router import build_meals_router
+from .modules.finance.router import build_finance_router
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 templates = Jinja2Templates(directory=str(PROJECT_ROOT / "templates" / "v2"))
@@ -42,6 +43,7 @@ def create_app(settings: Settings | None = None, session_factory=None) -> FastAP
     application.include_router(build_shopping_router(session_dependency))
     application.include_router(build_recipes_router(session_dependency))
     application.include_router(build_meals_router(session_dependency))
+    application.include_router(build_finance_router(session_dependency))
     application.mount("/assets/v2", StaticFiles(directory=str(PROJECT_ROOT / "static" / "v2")), name="v2-static")
 
     @application.on_event("shutdown")
