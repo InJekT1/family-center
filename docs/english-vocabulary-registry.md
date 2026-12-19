@@ -27,6 +27,19 @@ The browser API is `window.FamilyEnglishWordRegistry` in `static/english_vocabul
 
 Configured planning targets are A1 700, A2 1,200, B1 2,000, B2 4,000, C1 6,000, and C2 8,000 unique headwords/expressions. These are targets, not claims that the current content has already reached those counts.
 
+## Vocabulary audit
+
+Use `FamilyEnglishWordRegistry.audit()` when validating a content import. It reports:
+- `sourceEntries`: raw rows supplied by the level banks.
+- `registeredEntries`: rows accepted into the registry after required-field validation.
+- `uniqueUnits`: canonical headwords/expressions after deduplication.
+- `duplicateOccurrences` and `duplicateGroups`: repeated canonical identities and the levels in which they occur.
+- `missingTranslations` and `sourceErrors`: incomplete or invalid source rows.
+- `byLevel`: source, registered, unique, and within-level duplicate counts.
+- `levels.{LEVEL}.uniqueNew` and `cumulativeUnique`: units first introduced at a level and the running unique total through that level.
+
+`uniqueCount(level)` counts distinct identities within one level; `cumulativeCount(level)` counts the union of identities from A1 through that level. Never use raw source-row counts as a learning-progress total. The configured targets in the registry are planning targets and must remain separate from achieved counts.
+
 ## Review progress
 
 `static/english_srs.js` stores review state separately from vocabulary definitions. It keys progress by the canonical lexical ID, rekeys existing records when the registry becomes available, and merges imported records while retaining the strongest learning counters and review history. This prevents the same headword from receiving separate progress records merely because it appears in several levels.
