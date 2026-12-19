@@ -791,8 +791,8 @@ class InterfaceAssetTests(unittest.TestCase):
         modal = (root / "templates" / "modals.html").read_text(encoding="utf-8")
         self.assertIn("function selectMealRecipe(recipeId, title)", script)
         self.assertIn("function filterMealRecipes()", script)
-        self.assertIn("data-recipe-option", modal)
-        self.assertIn("data-recipe-search=", modal)
+        self.assertIn("option.dataset.recipeOption = ''", script)
+        self.assertIn("option.dataset.recipeSearch =", script)
         self.assertIn("id=\"mc-recipe-search\"", modal)
         self.assertIn("id=\"mc-recipe-empty\"", modal)
         self.assertIn("recipeSelect.value = String(recipeId)", script)
@@ -1716,11 +1716,13 @@ class InterfaceAssetTests(unittest.TestCase):
             self.assertIn(f'data-shopping-view="{view}"', template)
             self.assertIn(f'data-shopping-tab="{view}"', template)
         self.assertIn("function switchShoppingView(viewName)", ui)
+        recipe_script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        self.assertIn("buy.textContent = '🛒 Купить ингредиенты'", recipe_script)
         self.assertIn("window.switchShoppingView = switchShoppingView", ui)
         self.assertIn('placeholder="Например, молоко"', template)
         for field in ('name="weight"', 'name="max_price"', 'name="product_url"'):
             self.assertIn(field, template)
-        for workflow in ("openCloseReceiptModal()", "submitSelectedShoppingDelete()", "Операции покупок", "Календарь меню", "Купить ингредиенты"):
+        for workflow in ("openCloseReceiptModal()", "submitSelectedShoppingDelete()", "Операции покупок", "Календарь меню"):
             self.assertIn(workflow, template)
         self.assertIn("fc-shopping-tabs", css)
         self.assertIn("fc-shopping-quick-form", css)
