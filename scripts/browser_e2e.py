@@ -312,6 +312,10 @@ def collect_script_syntax_errors(page) -> list[str]:
     return errors
 
 def open_more_section(page, button_text: str, section_id: str) -> None:
+    # Server-rendered section transitions can relock the local vault; unlock
+    # before opening the navigation sheet rather than letting the modal overlay
+    # intercept the menu button.
+    unlock_local_vault(page)
     page.locator("#nav-more").click()
     dialog = page.locator("#sheet-more-menu")
     dialog.wait_for(state="visible")
@@ -1027,6 +1031,7 @@ def run_desktop(browser, base_url: str) -> None:
         assert_active_section(page, section)
 
     # Dialog semantics, Escape handling, and focus restoration.
+    unlock_local_vault(page)
     trigger = page.locator("#nav-more")
     trigger.click()
     dialog = page.locator("#sheet-more-menu")
