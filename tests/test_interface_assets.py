@@ -4001,3 +4001,20 @@ class HealthRecordSqlVisibilityTests(unittest.TestCase):
         self.assertIn("db.query(models.CheckupHistory.checkup_code)", query)
         self.assertIn("models.CheckupHistory.family_id == family.id", query)
         self.assertNotIn("db.query(models.CheckupHistory)", query)
+
+
+class ShoppingAddProductDesignTests(unittest.TestCase):
+    def test_add_product_form_uses_shared_compact_family_center_surface(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        styles = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        self.assertIn('class="fc-shopping-add-heading"', template)
+        self.assertIn('class="fc-shopping-name-wrap"', template)
+        self.assertIn('class="fc-shopping-add-submit"', template)
+        self.assertIn('class="fc-shopping-store-field"', template)
+        self.assertIn('name="store_name"', template)
+        self.assertIn('action="/shopping/add"', template)
+        self.assertIn('startVoiceDictation(\'shopping\')', template)
+        self.assertIn("#shopping .fc-shopping-add-submit", styles)
+        self.assertIn("#shopping .fc-shopping-store-select", styles)
+        self.assertIn("#shopping .fc-shopping-quick-actions", styles)
