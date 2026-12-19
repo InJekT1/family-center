@@ -1,25 +1,52 @@
-<div id="storage" class="section {% if active_tab == 'storage' %}active{% endif %}">
+<div id="storage" class="section {% if active_tab == 'storage' %}active{% endif %}" aria-labelledby="fc-section-title-storage">
+    <header class="fc-section-heading">
+        <span class="fc-section-icon" aria-hidden="true">📦</span>
+        <div class="fc-section-heading-copy">
+            <div class="fc-section-eyebrow">FAMILY CENTER</div>
+            <h1 class="fc-section-title" id="fc-section-title-storage">Хранение вещей</h1>
+            <p class="fc-section-description">Быстро находите вещи и места хранения</p>
+        </div>
+    </header>
     <div class="card">
         <div class="row" style="margin-bottom: 10px;">
             <h3 style="margin: 0;">📦 Система хранения вещей</h3>
             <button type="button" class="small" onclick="openSheet('sheet-add-storage')">+ Вещь / Коробка</button>
         </div>
 
-        <input type="text" id="storage-search" oninput="filterStorageItems(this.value)" placeholder="🔍 Поиск вещи (например: зимний комбинезон, ёлка...)" style="margin-bottom: 10px;">
+        <div class="row" style="gap:8px; margin-bottom:10px;">
+            <input type="search" id="storage-search" oninput="filterStorageItems()" placeholder="Поиск по названию и месту" style="flex:1; min-width:0; margin:0;">
+            <select id="storage-category-filter" onchange="filterStorageItems()" aria-label="Категория хранения" style="width:auto; max-width:42%; margin:0;">
+                <option value="">Все категории</option>
+                {% for option in ["Сезонное", "Детское на вырост", "Документы / Техника", "Праздники / Декор", "Прочее"] %}
+                <option value="{{ option | lower }}">{{ option }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div id="storage-filter-empty" hidden style="font-size:13px;color:var(--muted);padding:10px 0;">Ничего не найдено. Измените запрос или категорию.</div>
 
         {% if not storage_items %}<div style="font-size: 13px; color: var(--muted);">Каталог пуст. Запишите, где лежат сезонные или детские вещи.</div>{% endif %}
         <div id="storage-list">
             {% for st in storage_items %}
-            <div class="storage-row" data-search="{{ (st.title ~ ' ' ~ st.category ~ ' ' ~ st.location) | lower }}" style="padding: 10px 0; border-bottom: 1px solid var(--border);">
+            <div class="storage-row" data-search="{{ ((st.title or '') ~ ' ' ~ (st.category or '') ~ ' ' ~ (st.location or '')) | lower }}" data-category="{{ (st.category or 'Прочее') | lower }}" style="padding: 10px 0; border-bottom: 1px solid var(--border);">
                 <div class="row">
-                    <div style="flex: 1;">
-                        <div style="font-weight: 700; font-size: 15px;">{{ st.title }} <span style="font-size: 11px; background: rgba(37,99,235,0.12); color: var(--primary); padding: 2px 7px; border-radius: 6px;">{{ st.category }}</span></div>
-                        <div style="font-size: 13px; color: var(--muted); margin-top: 2px;">📍 <b>{{ st.location }}</b></div>
+                    <div style="flex: 1; min-width: 0;">
+                        <div style="font-weight: 700; font-size: 15px; overflow-wrap: anywhere;">{{ st.title or 'Без названия' }} <span style="font-size: 11px; background: rgba(37,99,235,0.12); color: var(--primary); padding: 2px 7px; border-radius: 6px;">{{ st.category or 'Прочее' }}</span></div>
+                        <div style="font-size: 13px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere;">📍 <b>{{ st.location or 'Место не указано' }}</b></div>
                     </div>
-                    <form action="/storage/delete/{{ st.id }}" method="post" style="margin: 0;">
-                        <button type="submit" class="danger-soft small" style="height: 32px; padding: 0 8px;">🗑</button>
-                    </form>
+                    <div class="row" style="gap: 5px; flex-shrink: 0;">
+                        <button type="button" class="secondary small" style="height: 32px; padding: 0 8px;" onclick="const el=document.getElementById('storage-edit-{{ st.id }}'); el.hidden=!el.hidden;">Изменить</button>
+                        <form action="/storage/delete/{{ st.id }}" method="post" style="margin: 0;" onsubmit="return confirm('Удалить эту запись?');"><button type="submit" class="danger-soft small" style="height: 32px; padding: 0 8px;">🗑</button></form>
+                    </div>
                 </div>
+                <form id="storage-edit-{{ st.id }}" action="/storage/edit/{{ st.id }}" method="post" hidden style="margin: 10px 0 2px; padding: 10px; border-radius: 12px; background: var(--bg-secondary, var(--border));">
+                    <label style="display:block;font-size:11px;color:var(--muted);margin-bottom:4px;">Название</label>
+                    <input type="text" name="title" value="{{ st.title or '' }}" maxlength="200" required>
+                    <label style="display:block;font-size:11px;color:var(--muted);margin-bottom:4px;">Категория</label>
+                    <select name="category">{% for option in ["Сезонное", "Детское на вырост", "Документы / Техника", "Праздники / Декор", "Прочее"] %}<option value="{{ option }}" {% if st.category == option %}selected{% endif %}>{{ option }}</option>{% endfor %}</select>
+                    <label style="display:block;font-size:11px;color:var(--muted);margin-bottom:4px;">Где хранится</label>
+                    <input type="text" name="location" value="{{ st.location or '' }}" maxlength="300" required>
+                    <div class="row" style="gap:6px;"><button type="submit" class="success small">Сохранить</button><button type="button" class="secondary small" onclick="document.getElementById('storage-edit-{{ st.id }}').hidden=true;">Отмена</button></div>
+                </form>
             </div>
             {% endfor %}
         </div>
