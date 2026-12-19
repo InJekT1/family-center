@@ -1,0 +1,55 @@
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.orm import Session
+
+from ..identity.auth import require_csrf
+from ..identity.dependencies import build_current_user_dependency
+from ..identity.models import User
+from . import service
+from .schemas import EventCreate, EventUpdate
+
+
+def build_calendar_router(session_dependency):
+    router = APIRouter(prefix="/api/v2/calendar/events", tags=["calendar"])
+    current_user = build_current_user_dependency(session_dependency)
+
+    @router.get("")
+    def get_events(
+        from_at: datetime | None = Query(default=None),
+        to_at: datetime | None = Query(default=None),
+        user: User = Depends(current_user), db: Session = Depends(session_dependency),
+    ):
+        if from_at and to_at and to_at < from_at:
+            raise HTTPException(status_code=422, detail="Некорректный диапазон дат")
+        events = service.list_family_events(db, user, from_at, to_at)
+        return {"items": [service.serialize_event(event) for event in events]}
+
+    @router.post("", status_code=status.HTTP_201_CREATED)
+    def post_event(payload: EventCreate, _csrf=Depends(require_csrf),
+                   user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        try:
+            event = service.create_event(db, user, payload)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return service.serialize_event(event)
+
+    @router.patch("/{event_id}")
+    def patch_event(event_id: int, payload: EventUpdate, _csrf=Depends(require_csrf),
+                    user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        try:
+            event = service.update_event(db, user, event_id, payload)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if event is None:
+            raise HTTPException(status_code=404, detail="Событие не найдено")
+        return service.serialize_event(event)
+
+    @router.delete("/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
+    def delete_event(event_id: int, _csrf=Depends(require_csrf),
+                     user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        if not service.remove_event(db, user, event_id):
+            raise HTTPException(status_code=404, detail="Событие не найдено")
+        return None
+
+    return router
