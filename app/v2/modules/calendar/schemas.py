@@ -35,6 +35,9 @@ class EventUpdate(BaseModel):
     def validate_patch(self):
         if "starts_at" in self.model_fields_set and self.starts_at is None:
             raise ValueError("Дата начала обязательна")
+        for field in ("title", "notes", "starts_at", "all_day"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"Поле {field} не может быть пустым")
         if self.title is not None and not self.title.strip():
             raise ValueError("Название события не может быть пустым")
         return self
