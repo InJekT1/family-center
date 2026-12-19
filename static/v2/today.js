@@ -85,6 +85,49 @@
       tasksList.append(row);
     });
 
+    const shoppingList = document.getElementById("shopping-list");
+    shoppingList.replaceChildren();
+    const shoppingItems = snapshot.shopping?.items || [];
+    const shoppingCount = document.getElementById("shopping-count");
+    shoppingCount.textContent = (snapshot.shopping?.active_count ?? 0) + " товаров";
+    if (!shoppingItems.length) {
+      const empty = document.createElement("p");
+      empty.className = "fc-list-empty";
+      empty.textContent = "Список пока пуст.";
+      shoppingList.append(empty);
+    }
+    shoppingItems.slice(0, 8).forEach((item) => {
+      const row = document.createElement("label");
+      row.className = "fc-data-row fc-shopping-row";
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = Boolean(item.is_purchased);
+      checkbox.addEventListener("change", async () => {
+        checkbox.disabled = true;
+        try {
+          await apiRequest("/api/v2/shopping/items/" + item.id, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ is_purchased: checkbox.checked })
+          });
+          await showDashboard();
+        } catch (error) {
+          checkbox.checked = !checkbox.checked;
+          document.getElementById("dashboard-note").textContent = error.message;
+          checkbox.disabled = false;
+        }
+      });
+      const copy = document.createElement("span");
+      copy.className = "fc-shopping-copy";
+      const title = document.createElement("strong");
+      title.textContent = item.title;
+      const meta = document.createElement("small");
+      meta.textContent = [item.quantity, item.store_name].filter(Boolean).join(" · ");
+      copy.append(title, meta);
+      row.append(checkbox, copy);
+      shoppingList.append(row);
+    });
+
     const calendarList = document.getElementById("calendar-list");
     calendarList.replaceChildren();
     const events = snapshot.calendar_events || [];
@@ -167,6 +210,30 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title: input.value })
+      });
+      form.reset();
+      await showDashboard();
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  document.getElementById("quick-shopping-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const button = form.querySelector("button");
+    button.disabled = true;
+    try {
+      await apiRequest("/api/v2/shopping/items", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: values.get("title"),
+          store_name: values.get("store_name") || ""
+        })
       });
       form.reset();
       await showDashboard();
