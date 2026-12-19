@@ -1762,17 +1762,30 @@ def home(
             for (aisle_order, aisle_title), aisle_items in sorted(aisle_map.items())
         ]
 
+    # Only hydrate recipes already referenced by meal plans on the initial page.
+    # The full cookbook is fetched from /api/recipes/catalog when the user opens it.
+    referenced_recipe_ids = db.query(models.WeeklyMealPlan.recipe_id).filter(
+        models.WeeklyMealPlan.family_id == family.id,
+        models.WeeklyMealPlan.recipe_id.isnot(None),
+    ).union(
+        db.query(models.DatedMealPlan.recipe_id).filter(
+            models.DatedMealPlan.family_id == family.id,
+            models.DatedMealPlan.recipe_id.isnot(None),
+        )
+    )
     all_recipes = (
         db.query(models.Recipe).options(load_only(
             models.Recipe.id,
             models.Recipe.family_id,
             models.Recipe.owner_id,
+            models.Recipe.allowed_users,
             models.Recipe.category,
             models.Recipe.title,
             models.Recipe.ingredients,
             models.Recipe.is_shared,
         )).filter(
             models.Recipe.family_id == family.id,
+            models.Recipe.id.in_(referenced_recipe_ids),
             or_(
                 models.Recipe.owner_id == user.id,
                 models.Recipe.is_shared == True,
@@ -1781,9 +1794,6 @@ def home(
         if tab == "shopping" and user.show_recipes else []
     )
     recipes_by_cat = {}
-    for r in all_recipes:
-        if can_user_see(r, user.id):
-            recipes_by_cat.setdefault(r.category, []).append(r)
 
     # Пользовательские фонды покупок. Системные «Продукты» и «Быт / Дети»
     # остаются в полях Family для обратной совместимости со старой историей.
@@ -3889,6 +3899,7 @@ def get_recipe_catalog(request: Request, db: Session = Depends(database.get_db))
         models.Recipe.title,
         models.Recipe.ingredients,
         models.Recipe.is_shared,
+        models.Recipe.allowed_users,
     )).filter(
         models.Recipe.family_id == user.family_id,
         or_(
