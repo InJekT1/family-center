@@ -35,8 +35,8 @@ class FinancePeriodTests(unittest.TestCase):
 
     def test_duplicate_income_date_for_member_is_rejected(self):
         with self.assertRaises(ValueError):
-            FinanceCycleUpdate(paydays=[{"user_id": 1, "salary_day": 10},
-                                        {"user_id": 1, "salary_day": 15}])
+            FinanceCycleUpdate(income_dates=[{"user_id": 1, "day_of_month": 10},
+                                               {"user_id": 1, "day_of_month": 10}])
 
 
 if __name__ == "__main__":
