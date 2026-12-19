@@ -1990,6 +1990,22 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertNotIn('<details class="fc-meal-future-plans" open', mealplan)
         self.assertIn('id="dm-plan-date"', (Path(__file__).resolve().parents[1] / "templates" / "modals.html").read_text(encoding="utf-8"))
 
+    def test_weekly_menu_overview_is_collapsed_and_keeps_cart_action_visible(self):
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        mealplan_start = template.index('<div id="shopping-view-mealplan"')
+        mealplan = template[mealplan_start:]
+        self.assertIn('<details class="fc-meal-overview-details">', mealplan)
+        self.assertIn('summary>📊 Сводка · {{ weekly_meals_filled }}/21 блюд', mealplan)
+        self.assertIn('weekly_ingredients_to_buy_count', mealplan)
+        self.assertIn('class="success small fc-meal-overview-cart"', mealplan)
+        self.assertIn('onclick="openSheet(\'sheet-mealplan-cart\')"', mealplan)
+        self.assertIn('class="fc-meal-day"', mealplan)
+        self.assertIn('fc-meal-overview-details[open]', css)
+
     def test_storage_catalog_has_working_combined_search_and_category_filter(self):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates" / "tab_storage.html").read_text(encoding="utf-8")
