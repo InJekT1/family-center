@@ -82,6 +82,19 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("family-center-ui.css?v=34", index)
 
 
+    def test_home_shopping_list_is_compact_and_collapsible_per_store(self):
+        root = Path(__file__).resolve().parents[1]
+        today = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
+        self.assertIn('class="today-shop-store" open', today)
+        self.assertIn('class="today-shop-store-summary"', today)
+        self.assertIn('class="today-shop-store-count"', today)
+        self.assertIn('class="today-shop-store-items"', today)
+        self.assertIn('class="today-shop-item-name', today)
+        self.assertIn('class="shop-item-cb"', today)
+        self.assertNotIn('class="today-shop-stores" style=', today)
+        self.assertNotIn('Магазины и товары · показать список', today)
+        self.assertIn('align-items:center; gap:8px; min-height:32px', today)
+
     def test_english_failed_grammar_and_dialogue_assessments_can_be_retried(self):
         root = Path(__file__).resolve().parents[1]
         grammar = (root / "static" / "english_grammar.js").read_text(encoding="utf-8")
