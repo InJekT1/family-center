@@ -1796,8 +1796,8 @@ body .bottom-nav .nav-item.active{background:var(--accent-soft)!important;color:
   #shopping .fc-shopping-quick-form{grid-template-columns:minmax(0,1fr) minmax(104px,.58fr);grid-template-rows:auto auto auto;gap:7px;}
   #shopping .fc-shopping-name-wrap{grid-column:1;grid-row:1;}
   #shopping .fc-shopping-store-field{grid-column:2;grid-row:1;}
-  #shopping .fc-shopping-add-submit{grid-column:1/-1;grid-row:2;width:100%;min-width:0;height:40px;min-height:40px;}
-  #shopping .fc-shopping-advanced{grid-column:1/-1;grid-row:3;}
+  #shopping .fc-shopping-add-submit{grid-column:1/-1;grid-row:3;width:100%;min-width:0;height:40px;min-height:40px;}
+  #shopping .fc-shopping-advanced{grid-column:1/-1;grid-row:4;}
   #shopping .fc-shopping-quick-form #prod-suggestions{grid-row:2;}
   #shopping .fc-shopping-list-card{padding:11px!important;}
   #shopping .fc-shopping-store>summary .fc-shopping-store-hint{display:none;}
