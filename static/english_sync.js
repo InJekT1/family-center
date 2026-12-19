@@ -9,6 +9,7 @@
     'familyCenterEnglishDialogsA1_v1','familyCenterEnglishUnitsA1_v1',
     'familyCenterEnglishDailyPlan_v1','familyCenterEnglishDailyHistory_v1',
     'familyCenterEnglishStats_v1',
+    'familyCenterEnglishVocabularyRegistry_v1','familyCenterEnglishVocabularyProgress_v1',
     'familyCenterEnglishSRS_v1','familyCenterEnglishExams_v1',
     'familyCenterEnglishCertificateName_v1',
     'familyCenterEnglishListeningA0_v1','familyCenterEnglishListeningA1_v1',
