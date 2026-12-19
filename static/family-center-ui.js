@@ -7,9 +7,14 @@
   function activateTab(tabId, btnEl, writeUrl = true) {
     const requested = String(tabId || 'today');
     const targetId = knownTabs.has(requested) ? requested : 'today';
-    // Entering either family page must request its lightweight server-rendered
-    // document even when the full page currently has every section in the DOM.
-    if (writeUrl && (targetId === 'today' || targetId === 'tasks' || targetId === 'family' || targetId === 'family_growth' || targetId === 'english')) {
+    // Data-heavy tabs are server-rendered with only their required datasets.
+    // Always request a fresh document when entering one; the DOM may still
+    // contain hidden sections from the previous tab, but their data is not loaded.
+    const serverRenderedTabs = new Set([
+      'today', 'shopping', 'budget', 'tasks', 'chat', 'auto',
+      'english', 'health', 'storage', 'family', 'family_growth'
+    ]);
+    if (writeUrl && serverRenderedTabs.has(targetId)) {
       const currentTab = new URL(window.location.href).searchParams.get('tab') || 'today';
       if (currentTab !== targetId) {
         const nextUrl = new URL(window.location.href);
