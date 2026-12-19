@@ -16,6 +16,15 @@ class V2BootstrapTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "ok", "version": "2.0.0"})
 
+    def test_today_page_renders_dashboard_and_theme_assets(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Сегодня", response.text)
+        self.assertIn("Семейная панель", response.text)
+        css = self.client.get("/assets/v2/family-center.css")
+        self.assertEqual(css.status_code, 200)
+        self.assertIn("--fc-bg", css.text)
+
     def test_dashboard_contract_has_all_primary_widgets(self):
         response = self.client.get("/api/v2/dashboard/snapshot")
         self.assertEqual(response.status_code, 200)
