@@ -16,6 +16,16 @@ from app.recipes import _aggregate_recipe_ingredients, _estimate_recipe_ingredie
 
 
 class InterfaceAssetTests(unittest.TestCase):
+    def test_more_menu_keeps_optional_health_and_storage_sections_reachable(self):
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("{% if user.show_health %}", index)
+        self.assertIn("showTab('health', null)", index)
+        self.assertIn("Аптечка и Врачи", index)
+        self.assertIn("{% if user.show_storage %}", index)
+        self.assertIn("showTab('storage', null)", index)
+        self.assertIn("Хранение вещей", index)
+
     def test_english_vocabulary_is_loaded_only_on_its_server_rendered_tab(self):
         root = Path(__file__).resolve().parents[1]
         main = (root / "app" / "main.py").read_text(encoding="utf-8")
