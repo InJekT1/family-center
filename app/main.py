@@ -1367,27 +1367,34 @@ def home(
         ensure_default_chat_rooms(family.id, user.id, db)
 
     family_members = db.query(models.User).filter(models.User.family_id == family.id).all()
-    all_banks = db.query(models.PiggyBank).filter(models.PiggyBank.family_id == family.id).all()
-    # Keep all accessible banks available to shared fund/period-close forms.
-    visible_banks = [bank for bank in all_banks if can_user_see(bank, user.id)]
-    # Budget cards and savings analytics must follow the selected personal/shared mode.
-    budget_banks = [
-        bank for bank in visible_banks
-        if bool(bank.is_shared) == (b_mode != "personal")
-    ]
-    shared_banks = [bank for bank in visible_banks if bool(bank.is_shared)]
-    visible_bank_ids = {b.id for b in budget_banks}
-    piggy_operations = db.query(models.PiggyBankOperation).filter(
-        models.PiggyBankOperation.family_id == family.id,
-        models.PiggyBankOperation.bank_id.in_(visible_bank_ids or {-1}),
-    ).order_by(models.PiggyBankOperation.created_at.desc(),
-               models.PiggyBankOperation.id.desc()).limit(300).all()
+    # Savings accounts and their operation history are used only by Budget.
+    all_banks = []
+    visible_banks = []
+    budget_banks = []
+    shared_banks = []
+    visible_bank_ids = set()
+    piggy_operations = []
     piggy_history_by_bank = {}
-    for operation in piggy_operations:
-        history = piggy_history_by_bank.setdefault(operation.bank_id, [])
-        if len(history) < 10:
-            history.append(operation)
-    
+    if tab == "budget":
+        all_banks = db.query(models.PiggyBank).filter(models.PiggyBank.family_id == family.id).all()
+        # Keep all accessible banks available to shared fund/period-close forms.
+        visible_banks = [bank for bank in all_banks if can_user_see(bank, user.id)]
+        # Budget cards and savings analytics must follow the selected personal/shared mode.
+        budget_banks = [
+            bank for bank in visible_banks
+            if bool(bank.is_shared) == (b_mode != "personal")
+        ]
+        shared_banks = [bank for bank in visible_banks if bool(bank.is_shared)]
+        visible_bank_ids = {b.id for b in budget_banks}
+        piggy_operations = db.query(models.PiggyBankOperation).filter(
+            models.PiggyBankOperation.family_id == family.id,
+            models.PiggyBankOperation.bank_id.in_(visible_bank_ids or {-1}),
+        ).order_by(models.PiggyBankOperation.created_at.desc(),
+                   models.PiggyBankOperation.id.desc()).limit(300).all()
+        for operation in piggy_operations:
+            history = piggy_history_by_bank.setdefault(operation.bank_id, [])
+            if len(history) < 10:
+                history.append(operation)
     all_mandatory = db.query(models.MandatoryPayment).filter(
         models.MandatoryPayment.family_id == family.id
     ).all()
