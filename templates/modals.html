@@ -186,12 +186,15 @@
 </div>
 
 <div id="sheet-buy-confirm" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-buy-confirm')">
-    <div class="sheet">
-        <div class="row" style="margin-bottom: 12px;"><h3 id="bc-title" style="margin: 0;">✔ Отметить купленным</h3><button class="secondary small" onclick="closeSheet('sheet-buy-confirm')">✕</button></div>
-        <p style="font-size: 13px; color: var(--muted); margin-top: 0;">Укажите фактическую цену товара — она сохранится в истории цен и в составе чека. Расход спишется один раз из выбранного фонда при закрытии чека.</p>
-        <form id="bc-form" method="post">
-            <input type="number" step="0.01" name="actual_spent" placeholder="Фактическая цена товара ₽ (необязательно)" style="font-size: 18px; font-weight: 700;">
-            <button type="submit" class="success">Подтвердить покупку</button>
+    <div class="sheet fc-shopping-action-sheet">
+        <div class="fc-shopping-action-heading">
+            <div><h3 id="bc-title">✔ Отметить купленным</h3><p>Фиксация покупки</p></div>
+            <button type="button" class="secondary small" aria-label="Закрыть" onclick="closeSheet('sheet-buy-confirm')">✕</button>
+        </div>
+        <p class="fc-shopping-action-description">Укажите фактическую цену товара. Она сохранится в истории цен и попадёт в чек. Списание из фонда произойдёт один раз — при закрытии чека.</p>
+        <form id="bc-form" class="fc-shopping-action-form" method="post">
+            <label class="fc-shopping-action-field"><span>Фактическая цена, ₽ <small>необязательно</small></span><input type="number" step="0.01" name="actual_spent" inputmode="decimal" placeholder="Например, 249,90"></label>
+            <button type="submit" class="fc-shopping-action-primary">Подтвердить покупку</button>
         </form>
     </div>
 </div>
@@ -712,20 +715,23 @@
 </div>
 
 <div id="sheet-close-receipt" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-close-receipt')">
-    <div class="sheet">
-        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">🧾 Завершить покупки</h3><button class="secondary small" onclick="closeSheet('sheet-close-receipt')">✕</button></div>
-        <p id="cr-estimate-hint" style="font-size: 12px; color: var(--muted); margin-top: 0;">Введите фактическую итоговую сумму из чека.</p>
-        <form action="/shopping/close_receipt" method="post">
+    <div class="sheet fc-shopping-action-sheet">
+        <div class="fc-shopping-action-heading">
+            <div><h3>🧾 Завершить покупки</h3><p>Сохранение итогов похода в магазин</p></div>
+            <button type="button" class="secondary small" aria-label="Закрыть" onclick="closeSheet('sheet-close-receipt')">✕</button>
+        </div>
+        <p id="cr-estimate-hint" class="fc-shopping-action-description">Введите фактическую итоговую сумму из чека.</p>
+        <form action="/shopping/close_receipt" method="post" class="fc-shopping-action-form">
             <input type="hidden" name="operation_key" value="{{ budget_operation_token }}-shopping-receipt">
             <input type="hidden" name="selected_item_ids" id="cr-selected-item-ids">
-            <select name="fund_type">
-                <option value="food">🍏 Списать из фонда «Продукты»</option>
-                <option value="household">🧸 Списать из фонда «Быт / Дети»</option>
+            <label class="fc-shopping-action-field"><span>Списать из фонда</span><select name="fund_type">
+                <option value="food">🍏 Продукты</option>
+                <option value="household">🧸 Быт / Дети</option>
                 {% for fund in shopping_funds %}<option value="custom:{{ fund.id }}">💰 {{ fund.name }}</option>{% endfor %}
-            </select>
-            <input type="number" step="0.01" name="receipt_total" id="cr-total-input" placeholder="Итоговая сумма по чеку ₽" style="font-size: 20px; font-weight: 700;" required>
-            <p style="font-size:12px;color:var(--muted);margin:8px 0;">Сумма списывается из выбранного фонда. В общем бюджете учитывается пополнение фонда, если при пополнении было включено списание с главного бюджета.</p>
-            <button type="submit" class="success">Закрыть чек и сохранить в истории покупок</button>
+            </select></label>
+            <label class="fc-shopping-action-field"><span>Итоговая сумма по чеку, ₽</span><input type="number" step="0.01" name="receipt_total" id="cr-total-input" inputmode="decimal" placeholder="Например, 2 450,50" required></label>
+            <p class="fc-shopping-action-note">Сумма спишется из выбранного фонда. В общем бюджете учитывается пополнение фонда, если при пополнении было включено списание с основного бюджета.</p>
+            <button type="submit" class="fc-shopping-action-primary">Закрыть чек и сохранить</button>
         </form>
     </div>
 </div>
