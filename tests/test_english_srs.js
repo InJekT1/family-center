@@ -46,6 +46,18 @@ const secondImport = srs.importLegacy('a2', a2, [{
 assert.equal(secondImport.imported, 1);
 assert.equal(srs.get(a2[0]).attempts, 5, 'rekeyed central history must be preserved while merging legacy attempts');
 assert.deepEqual(Array.from(registry.get(canonical).translations).sort(), ['вставать', 'подниматься'].sort());
+const vocabularyAudit = registry.audit();
+assert.equal(vocabularyAudit.uniqueUnits, 1);
+assert.equal(vocabularyAudit.sourceEntries, 2);
+assert.equal(vocabularyAudit.registeredEntries, 2);
+assert.equal(vocabularyAudit.duplicateOccurrences, 1);
+assert.equal(vocabularyAudit.levels.a2.uniqueNew, 0, 'a repeated A1 headword must not count as a new A2 unit');
+assert.equal(vocabularyAudit.levels.a2.cumulativeUnique, 1);
+assert.deepEqual(Array.from(vocabularyAudit.duplicateGroups[0].levels).sort(), ['a1', 'a2']);
+registry.registerLevel('c2', [{ word: 'untranslated item' }, { translation: 'без английского слова' }]);
+const qualityAudit = registry.audit();
+assert.equal(qualityAudit.missingTranslations.length, 1);
+assert.equal(qualityAudit.sourceErrors.length, 2, 'invalid source rows must be visible in the audit');
 assert.equal(srs.get(a2[0]).step, 2, 'A1 and A2 progress must merge using the strongest interval');
 srs.importLegacy('a2', a2, [{ id: '2-0', repetitions: 2, interval: 3, attempts: 4, dueAt: now + 3 * 86400000 }]);
 assert.equal(srs.get(a2[0]).attempts, 5, 're-import must be idempotent');
