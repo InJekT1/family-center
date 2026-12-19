@@ -4032,15 +4032,18 @@ class RecipeFilterWiringTests(unittest.TestCase):
         self.assertIn("recipe-filter-empty", core)
 
 class StorageFilterWiringTests(unittest.TestCase):
-    def test_storage_search_and_category_filter_have_a_single_handler(self):
+    def test_storage_search_and_category_filter_use_the_shared_handler_once(self):
         root = Path(__file__).resolve().parents[1]
-        script = (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+        core = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        partial = (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
         template = (root / "templates" / "tab_storage.html").read_text(encoding="utf-8")
-        self.assertEqual(script.count("function filterStorageItems("), 1)
-        self.assertIn("input?.value", script)
-        self.assertIn("row.dataset.search", script)
-        self.assertIn("row.dataset.category", script)
-        self.assertIn("storage-filter-empty", script)
+        self.assertEqual(core.count("function filterStorageItems()"), 1)
+        self.assertNotIn("function filterStorageItems(", partial)
+        self.assertIn("storage-search", core)
+        self.assertIn("storage-category-filter", core)
+        self.assertIn("row.dataset.search", core)
+        self.assertIn("row.dataset.category", core)
+        self.assertIn("storage-filter-empty", core)
         self.assertIn('oninput="filterStorageItems()"', template)
         self.assertIn('onchange="filterStorageItems()"', template)
 
