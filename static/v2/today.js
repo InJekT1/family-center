@@ -216,6 +216,85 @@
       });
       row.append(copy, add);
       recipeList.append(row);
+
+      if (recipe.owner_id === snapshot.current_user_id) {
+        const tools = document.createElement("details");
+        tools.className = "fc-recipe-edit";
+        const summary = document.createElement("summary");
+        summary.textContent = "Изменить рецепт";
+        const editForm = document.createElement("form");
+        editForm.className = "fc-meal-form";
+        const field = (name, value, placeholder, multiline = false) => {
+          const control = document.createElement(multiline ? "textarea" : "input");
+          control.name = name;
+          control.value = value || "";
+          control.placeholder = placeholder;
+          if (multiline) control.rows = 3;
+          else control.maxLength = name === "title" ? 200 : 80;
+          return control;
+        };
+        const titleInput = field("title", recipe.title, "Название", false);
+        titleInput.required = true;
+        const categoryInput = field("category", recipe.category, "Категория", false);
+        const ingredientsInput = field("ingredients", recipe.ingredients, "Ингредиенты", true);
+        ingredientsInput.required = true;
+        const instructionsInput = field("instructions", recipe.instructions, "Приготовление", true);
+        const sharedLabel = document.createElement("label");
+        sharedLabel.className = "fc-check-line";
+        const sharedInput = document.createElement("input");
+        sharedInput.type = "checkbox";
+        sharedInput.name = "is_shared";
+        sharedInput.checked = Boolean(recipe.is_shared);
+        sharedLabel.append(sharedInput, document.createTextNode(" Общий рецепт семьи"));
+        const actions = document.createElement("div");
+        actions.className = "fc-recipe-actions";
+        const save = document.createElement("button");
+        save.type = "submit";
+        save.className = "fc-small-button";
+        save.textContent = "Сохранить";
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "fc-text-button";
+        remove.textContent = "Удалить";
+        remove.setAttribute("aria-label", "Удалить рецепт " + recipe.title);
+        actions.append(save, remove);
+        editForm.append(titleInput, categoryInput, ingredientsInput, instructionsInput, sharedLabel, actions);
+        editForm.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          save.disabled = true;
+          try {
+            await apiRequest("/api/v2/recipes/" + recipe.id, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                title: titleInput.value,
+                category: categoryInput.value || "Другое",
+                ingredients: ingredientsInput.value,
+                instructions: instructionsInput.value,
+                is_shared: sharedInput.checked
+              })
+            });
+            await showDashboard();
+          } catch (error) {
+            document.getElementById("dashboard-note").textContent = error.message;
+          } finally {
+            save.disabled = false;
+          }
+        });
+        remove.addEventListener("click", async () => {
+          if (!window.confirm("Удалить рецепт «" + recipe.title + "»?")) return;
+          remove.disabled = true;
+          try {
+            await apiRequest("/api/v2/recipes/" + recipe.id, { method: "DELETE" });
+            await showDashboard();
+          } catch (error) {
+            document.getElementById("dashboard-note").textContent = error.message;
+            remove.disabled = false;
+          }
+        });
+        tools.append(summary, editForm);
+        recipeList.append(tools);
+      }
     });
     const datedList = document.getElementById("dated-meals-list");
     datedList.replaceChildren();
