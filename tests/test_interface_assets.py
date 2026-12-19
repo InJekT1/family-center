@@ -15,6 +15,21 @@ from app.main import app, _aggregate_recipe_ingredients, _estimate_recipe_ingred
 
 
 class InterfaceAssetTests(unittest.TestCase):
+    def test_english_vocabulary_is_loaded_only_on_its_server_rendered_tab(self):
+        root = Path(__file__).resolve().parents[1]
+        main = (root / "app" / "main.py").read_text(encoding="utf-8")
+        navigation = (root / "static" / "family-center-ui.js").read_text(encoding="utf-8")
+        self.assertIn('if active_tab == "english" and user.show_english:', main)
+        self.assertIn("targetId === 'english'", navigation)
+        self.assertIn("Load the vocabulary and per-user learning progress only on the English page", main)
+
+    def test_push_crypto_module_is_imported_lazily(self):
+        root = Path(__file__).resolve().parents[1]
+        main = (root / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn("def _get_push_service():", main)
+        self.assertIn("from . import push_service as push_module", main)
+        self.assertNotIn("from . import push_service\\n", main)
+
     def test_today_matches_compact_reference_and_keeps_theme_selection_in_settings(self):
         root = Path(__file__).resolve().parents[1]
         today = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
