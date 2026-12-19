@@ -23,6 +23,13 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("targetId === 'english'", navigation)
         self.assertIn("Load the vocabulary and per-user learning progress only on the English page", main)
 
+    def test_dashboard_aggregates_member_and_savings_ledgers_in_single_passes(self):
+        root = Path(__file__).resolve().parents[1]
+        main = (root / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn("member_contribution_totals.setdefault(transaction.user_id", main)
+        self.assertIn("analytics_net_by_month[(month_start.year, month_start.month)]", main)
+        self.assertIn("Group ledger changes once instead of filtering the same rows six times", main)
+
     def test_push_crypto_module_is_imported_lazily(self):
         root = Path(__file__).resolve().parents[1]
         main = (root / "app" / "main.py").read_text(encoding="utf-8")
