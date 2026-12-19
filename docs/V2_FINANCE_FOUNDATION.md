@@ -38,6 +38,6 @@ This is a new v2 ledger foundation, not a cutover of legacy finance. Savings-acc
 auditable ledger entries. Mandatory-payment execution, fund/envelope transfers,
 salary-arrival reconciliation, receipts, budgets, debt schedules, and a reversible
 close snapshot are not yet implemented. Period close currently changes period status only; it does not
-archive or move transactions or reset balances. Do not apply migration 0004 to production
+archive or move transactions or reset balances. Do not apply finance migrations 0004–0005 to production
 or expose v2 finance as the household's source of truth until the full data mapping,
 accounting workflows, migration dry-run, and restore/rollback tests are complete.
