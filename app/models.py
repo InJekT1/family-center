@@ -655,3 +655,11 @@ class ChildGrowthRecord(Base):
     weight_kg = Column(Float, nullable=True)
     notes = Column(String, default="")
     created_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+
+# Frequently queried family-owned lookup tables.
+Index("ix_users_family_id", User.family_id)
+Index("ix_categories_family_id", Category.family_id)
+Index("ix_piggy_banks_family_id", PiggyBank.family_id)
+Index("ix_mandatory_payments_family_id", MandatoryPayment.family_id)
+Index("ix_stores_family_id", Store.family_id)
+Index("ix_recipes_family_id", Recipe.family_id)
