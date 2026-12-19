@@ -9022,7 +9022,9 @@ class RouteAuthorizationTests(unittest.TestCase):
             db.commit()
             transaction_id = transaction.id
 
+        lock_calls = []
         def another_request_completed_rollover(db, family_id):
+            lock_calls.append(family_id)
             family = db.query(models.Family).filter_by(id=family_id).one()
             family.current_period = "10.12.2026 – 09.01.2027"
             db.flush()
@@ -9035,6 +9037,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             response = self.client.get("/?tab=budget")
 
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(lock_calls, [self.family_a_id], "Expired periods must acquire the shared-ledger lock")
         with self.TestSessionLocal() as db:
             family = db.query(models.Family).filter_by(id=self.family_a_id).one()
             transaction = db.query(models.Transaction).filter_by(id=transaction_id).one()
