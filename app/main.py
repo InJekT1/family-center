@@ -1568,10 +1568,30 @@ def home(
         [abs(item["net"]) for item in analytics_savings_by_month] or [0]
     )
 
-    stores = db.query(models.Store).filter(models.Store.family_id == family.id).all()
-    catalog = db.query(models.ProductCatalog).filter(models.ProductCatalog.family_id == family.id).all()
+    stores = (
+        db.query(models.Store).filter(models.Store.family_id == family.id).all()
+        if tab == "shopping" and user.show_shopping else []
+    )
+    catalog = (
+        db.query(models.ProductCatalog).filter(models.ProductCatalog.family_id == family.id).all()
+        if tab == "shopping" and user.show_shopping else []
+    )
     cutoff_30m = realtime.now_msk() - timedelta(minutes=30)
-    raw_shop = db.query(models.ShoppingItem).filter(models.ShoppingItem.family_id == family.id, models.ShoppingItem.is_base_basket == False).order_by(models.ShoppingItem.is_bought).all()
+    shop_query = db.query(models.ShoppingItem).filter(
+        models.ShoppingItem.family_id == family.id,
+        models.ShoppingItem.is_base_basket == False,
+    )
+    if tab == "today":
+        # The Today screen needs only the live list, not the full purchase history.
+        shop_query = shop_query.filter(
+            (models.ShoppingItem.is_bought == False)
+            | (models.ShoppingItem.bought_at >= cutoff_30m)
+            | (models.ShoppingItem.bought_at == None)
+        )
+    raw_shop = (
+        shop_query.order_by(models.ShoppingItem.is_bought).all()
+        if tab in ("today", "shopping") and user.show_shopping else []
+    )
     shopping_active = []
     shopping_archive = []
     for it in raw_shop:
@@ -1579,7 +1599,13 @@ def home(
             shopping_archive.append(it)
         else:
             shopping_active.append(it)
-    shopping_base = db.query(models.ShoppingItem).filter(models.ShoppingItem.family_id == family.id, models.ShoppingItem.is_base_basket == True).all()
+    shopping_base = (
+        db.query(models.ShoppingItem).filter(
+            models.ShoppingItem.family_id == family.id,
+            models.ShoppingItem.is_base_basket == True,
+        ).all()
+        if tab == "shopping" and user.show_shopping else []
+    )
 
     
     shopping_by_store = {}
@@ -1614,7 +1640,13 @@ def home(
     shopping_fund_names = {item.id: item.name for item in all_shopping_funds}
 
     # Закрытые чеки покупок (День -> Магазин -> Товары)
-    raw_receipts = db.query(models.PurchaseReceipt).filter(models.PurchaseReceipt.family_id == family.id, models.PurchaseReceipt.is_archived == False).order_by(models.PurchaseReceipt.created_at.desc()).all()
+    raw_receipts = (
+        db.query(models.PurchaseReceipt).filter(
+            models.PurchaseReceipt.family_id == family.id,
+            models.PurchaseReceipt.is_archived == False,
+        ).order_by(models.PurchaseReceipt.created_at.desc()).all()
+        if tab == "shopping" and user.show_shopping else []
+    )
     purchase_receipts = []
     for rc in raw_receipts:
         try:
