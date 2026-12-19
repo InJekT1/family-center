@@ -54,7 +54,7 @@ def build_weekly_meal_data(meal_rows, recipes, user_id, can_user_see):
         recipe = recipe_map.get(meal.recipe_id) if meal.recipe_id else None
         if recipe:
             plan[(meal.day_index, meal.meal_type)] = recipe.title
-            for part in recipe.ingredients.replace("\\n", ",").split(","):
+            for part in recipe.ingredients.replace("\\n", ",").replace("\n", ",").split(","):
                 clean = part.strip()
                 if clean and clean not in ingredients:
                     ingredients.append(clean)
