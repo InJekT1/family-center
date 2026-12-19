@@ -3969,3 +3969,13 @@ class HealthRecordSqlVisibilityTests(unittest.TestCase):
         self.assertNotIn("if can_access_health_record(row, user)", health_queries)
         self.assertIn("models.ActiveTreatmentCourse.family_id == family.id", health_queries)
         self.assertIn("models.DoctorAppointment.family_id == family.id", health_queries)
+
+    def test_checkup_history_loads_only_codes_for_recommendations(self):
+        root = Path(__file__).resolve().parents[1]
+        main = (root / "app" / "main.py").read_text(encoding="utf-8")
+        start = main.index("done_chk = (")
+        end = main.index("recommended_checkups =", start)
+        query = main[start:end]
+        self.assertIn("db.query(models.CheckupHistory.checkup_code)", query)
+        self.assertIn("models.CheckupHistory.family_id == family.id", query)
+        self.assertNotIn("db.query(models.CheckupHistory)", query)
