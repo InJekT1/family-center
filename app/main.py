@@ -1563,8 +1563,11 @@ def home(
                 budget_archive[p]["expense"] += t.amount
             budget_archive[p]["items"].append(t)
 
-    total_income = sum(t.amount for t in transactions if t.type == "income")
-    total_expense = sum(t.amount for t in transactions if t.type == "expense")
+    # Budget rows are already loaded above. On Today, preserve the SQL
+    # aggregate calculated earlier instead of summing an intentionally empty list.
+    if tab == "budget":
+        total_income = sum(float(t.amount or 0) for t in transactions if t.type == "income")
+        total_expense = sum(float(t.amount or 0) for t in transactions if t.type == "expense")
     free_balance = total_income - total_expense
 
     # Detailed budget analytics (including the six-month savings ledger) are
