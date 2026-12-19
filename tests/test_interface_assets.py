@@ -4072,3 +4072,22 @@ class ShoppingHelperUnitTests(unittest.TestCase):
 
         self.assertEqual(_shopping_identity("  Молоко   3,2% ", "  Пятёрочка "), ("молоко 3,2%", "пятёрочка"))
         self.assertEqual(_shopping_identity(" Хлеб ", ""), ("хлеб", "любой"))
+
+
+class RecipeValidationUnitTests(unittest.TestCase):
+    def test_recipe_fields_are_trimmed_and_category_checked(self):
+        from app.recipes import _clean_recipe_fields
+
+        self.assertEqual(
+            _clean_recipe_fields(" Супы ", " Борщ ", " Свёкла; вода ", " Варить "),
+            ("Супы", "Борщ", "Свёкла; вода", "Варить"),
+        )
+        self.assertIsNone(_clean_recipe_fields("Десерты", "Торт", "Мука", ""))
+        self.assertIsNone(_clean_recipe_fields("Супы", "", "Вода", ""))
+
+    def test_recipe_field_limits_are_enforced(self):
+        from app.recipes import _clean_recipe_fields
+
+        self.assertIsNone(_clean_recipe_fields("Супы", "Б" * 121, "Вода", ""))
+        self.assertIsNone(_clean_recipe_fields("Супы", "Борщ", "И" * 5001, ""))
+        self.assertIsNone(_clean_recipe_fields("Супы", "Борщ", "Вода", "И" * 12001))
