@@ -150,7 +150,7 @@ class V2RecipesMealsApiTests(unittest.TestCase):
             headers=self.headers(),
         )
         self.assertEqual(selected.status_code, 200)
-        self.assertEqual(selected.json()["created"], ["яйцо", "Мука"])
+        self.assertEqual(selected.json()["created"], ["яйцо", "мука"])
 
         invalid = self.client.post(
             f"/api/v2/recipes/{recipe['id']}/add-to-shopping",
