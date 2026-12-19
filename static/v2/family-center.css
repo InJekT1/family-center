@@ -139,3 +139,24 @@ button { color: inherit; }
   .fc-shopping-form input { padding: 0 7px; font-size: 11px; }
   .fc-shopping-form button { flex-basis: 36px; width: 36px; height: 39px; }
 }
+
+.fc-meal-week { display: flex; flex-direction: column; gap: 7px; }
+.fc-meal-day { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-bottom: 1px solid var(--fc-border); }
+.fc-meal-day > strong { font-size: 11px; font-weight: 700; }
+.fc-meal-day-slots { display: flex; flex-wrap: wrap; gap: 5px; }
+.fc-meal-slot { color: var(--fc-muted); font-size: 10px; }
+.fc-meal-slot.is-filled { color: var(--fc-text); }
+.fc-meal-tools { margin-top: 9px; border-top: 1px solid var(--fc-border); padding-top: 8px; }
+.fc-meal-tools summary { color: var(--fc-accent); font-size: 11px; cursor: pointer; }
+.fc-meal-form { display: flex; flex-direction: column; gap: 7px; margin-top: 9px; }
+.fc-meal-form input, .fc-meal-form select, .fc-meal-form textarea { width: 100%; min-width: 0; border: 1px solid var(--fc-border); border-radius: 10px; background: var(--fc-surface-raised); color: var(--fc-text); padding: 9px 10px; font: inherit; font-size: 11px; }
+.fc-meal-form textarea { resize: vertical; }
+.fc-meal-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.fc-meal-form-title { color: var(--fc-muted); font-size: 10px; font-weight: 700; }
+.fc-small-button { min-height: 34px; border: 1px solid var(--fc-border); border-radius: 10px; background: var(--fc-surface-soft); color: var(--fc-text); font-size: 11px; font-weight: 650; cursor: pointer; }
+.fc-check-line { display: flex; align-items: center; gap: 7px; color: var(--fc-muted); font-size: 10px; }
+.fc-dated-meals { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
+.fc-dated-meal-row { display: grid; grid-template-columns: 48px 1fr 24px; align-items: center; gap: 7px; font-size: 10px; }
+.fc-dated-meal-row > span { color: var(--fc-muted); }
+.fc-dated-meal-row > strong { font-size: 10px; font-weight: 600; }
+.fc-text-button { border: 0; background: transparent; color: var(--fc-muted); font-size: 18px; cursor: pointer; }
