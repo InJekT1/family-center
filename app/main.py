@@ -2131,22 +2131,31 @@ def home(
     )
     child_growth_by_child = {}
 
-    cars = db.query(models.CarProfile).filter(
-        models.CarProfile.family_id == family.id
-    ).order_by(models.CarProfile.id.asc()).all()
-    if not cars:
-        car = models.CarProfile(family_id=family.id, last_mileage_check=realtime.now_msk())
-        db.add(car)
-        db.commit()
-        db.refresh(car)
-        cars = [car]
-    requested_car_id = request.query_params.get("car_id", "")
-    try:
-        requested_car_id = int(requested_car_id)
-    except (TypeError, ValueError):
-        requested_car_id = 0
-    car = next((item for item in cars if item.id == requested_car_id), cars[0])
-    mileage_due = (not car.last_mileage_check or (realtime.now_msk() - car.last_mileage_check).days >= 7)
+    cars = []
+    car = None
+    mileage_due = False
+    # The dashboard shows the selected vehicle's quick summary; full vehicle
+    # details are loaded only on Auto. Other tabs do not need CarProfile rows.
+    if tab == "auto" or (tab == "today" and user.show_auto):
+        cars = db.query(models.CarProfile).filter(
+            models.CarProfile.family_id == family.id
+        ).order_by(models.CarProfile.id.asc()).all()
+        if not cars:
+            car = models.CarProfile(family_id=family.id, last_mileage_check=realtime.now_msk())
+            db.add(car)
+            db.commit()
+            db.refresh(car)
+            cars = [car]
+        requested_car_id = request.query_params.get("car_id", "")
+        try:
+            requested_car_id = int(requested_car_id)
+        except (TypeError, ValueError):
+            requested_car_id = 0
+        car = next((item for item in cars if item.id == requested_car_id), cars[0])
+        mileage_due = (
+            not car.last_mileage_check
+            or (realtime.now_msk() - car.last_mileage_check).days >= 7
+        )
     # Detailed vehicle history and analytics are only needed on the Auto tab.
     car_logs = []
     car_service_logs = []
