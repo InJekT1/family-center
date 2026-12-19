@@ -69,7 +69,7 @@ class LegacyDashboardHelpersTests(unittest.TestCase):
             rows, [recipe, hidden], 7, visible
         )
         self.assertEqual(plan[(0, "breakfast")], "Сырники")
-        self.assertEqual(plan[(1, "lunch")], None) if (1, "lunch") in plan else None
+        self.assertNotIn((1, "lunch"), plan)
         self.assertEqual(plan[(2, "dinner")], "Суп")
         self.assertEqual(ingredients, ["Творог", "яйцо", "Мука"])
         dated = build_dated_meal_plans(rows, recipe_map)
