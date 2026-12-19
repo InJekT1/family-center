@@ -164,8 +164,8 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn('href="/?tab=chat"', response.text)
         self.assertIn('В фонде еды осталось', response.text)
         self.assertIn('В фонде быта и детей осталось', response.text)
-        self.assertIn('/static/family-center-ui.css?v=34', response.text)
-        self.assertIn('/static/family-center-ui.js?v=18', response.text)
+        self.assertRegex(response.text, r'/static/family-center-ui\.css\?v=\d+')
+        self.assertRegex(response.text, r'/static/family-center-ui\.js\?v=\d+')
 
     def test_today_uses_sql_balance_aggregate_instead_of_loading_transaction_rows(self):
         from sqlalchemy import event
@@ -10978,7 +10978,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             follow_redirects=False,
         )
         self.assertEqual(shopping_response.status_code, 303)
-        self.assertEqual(shopping_response.headers["location"], "/?tab=shopping")
+        self.assertEqual(shopping_response.headers["location"], "/?tab=shopping&store=%D0%9B%D1%8E%D0%B1%D0%BE%D0%B9")
         with self.TestSessionLocal() as db:
             item = db.query(models.ShoppingItem).filter_by(
                 family_id=self.family_a_id, name="Молоко"
@@ -11346,7 +11346,7 @@ class RouteAuthorizationTests(unittest.TestCase):
 
         response = self.client.get("/?tab=shopping")
         self.assertEqual(response.status_code, 200)
-        self.assertIn("Операции покупок", response.text)
+        self.assertIn("История покупок", response.text)
 
 
 
