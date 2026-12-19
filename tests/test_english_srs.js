@@ -182,4 +182,32 @@ deferredListeners['family-english-legacy-imported']();
 assert.equal(deferredSrs.get(deferredWord).attempts, 6, 'confirmed account-scoped legacy progress must be imported after consent');
 assert.equal(deferredSrs.get(deferredWord).step, 3);
 
+
+const legacyRegistryWord = { word: 'legacy cumulative', translation: 'старый прогресс' };
+registry.registerLevel('a1', a1.concat([legacyRegistryWord]));
+registry.registerLevel('a2', a2);
+registry.registerLevel('b1', [apple]);
+registry.registerLevel('b2', []);
+registry.registerLevel('c1', []);
+registry.registerLevel('c2', []);
+const legacyNormalize = value => String(value || '').normalize('NFKC').toLocaleLowerCase('en')
+  .replace(/[’‘]/g, "'").replace(/^[\\s"'“”([{]+|[\\s"'“”.,!?;:)}\\]]+$/g, '').replace(/\\s+/g, ' ').trim();
+const legacyKey = legacyNormalize(legacyRegistryWord.word) + '::' + legacyNormalize('default');
+let legacyHashA = 2166136261, legacyHashB = 0x9e3779b9;
+for (let i = 0; i < legacyKey.length; i++) {
+  const code = legacyKey.charCodeAt(i);
+  legacyHashA ^= code;
+  legacyHashA = Math.imul(legacyHashA, 16777619);
+  legacyHashB = Math.imul(legacyHashB ^ code, 0x85ebca6b);
+}
+const oldRegistryId = 'ev1-' + (legacyHashA >>> 0).toString(36) + (legacyHashB >>> 0).toString(36);
+storage.set('familyCenterEnglishVocabularyProgress_v1', JSON.stringify({
+  [oldRegistryId]: { step: 3, attempts: 8, dueAt: now + 4 * 86400000 }
+}));
+srs.importLegacy('c2', [], {});
+assert.equal(srs.get(legacyRegistryWord).attempts, 8, 'old cumulative-registry progress must migrate to the canonical SRS ID');
+assert.equal(srs.get(legacyRegistryWord).step, 3);
+srs.importLegacy('c2', [], {});
+assert.equal(srs.get(legacyRegistryWord).attempts, 8, 'legacy registry progress migration must be one-time and idempotent');
+
 console.log('Shared English SRS tests passed: canonical deduplication, migration, idempotency, intervals, and retry scheduling.');
