@@ -3797,3 +3797,18 @@ class HomeModuleLazyLoadingTests(unittest.TestCase):
         self.assertIn('if tab == "health" else []', main)
         self.assertIn('child_growth_by_child = {}', main)
         self.assertIn('dedicated family-growth route', main)
+
+
+class ChatHistoryLazyLoadingTests(unittest.TestCase):
+    def test_chat_history_is_not_loaded_for_non_chat_tabs(self):
+        root = Path(__file__).resolve().parents[1]
+        main = (root / "app" / "main.py").read_text(encoding="utf-8")
+        start = main.index("    visible_room_ids = [rm.id for rm in visible_room_objects]")
+        end = main.index("    active_room = None", start)
+        block = main[start:end]
+        self.assertIn('if tab == "chat" and visible_room_ids:', block)
+        self.assertIn('db.query(models.ChatMessage)', block)
+        self.assertIn('.count()', block)
+        self.assertIn('if tab == "chat":', main)
+        self.assertIn('if user.show_chat else []', main)
+        self.assertLess(block.index('if tab == "chat" and visible_room_ids:'), block.index('db.query(models.ChatMessage)'))
