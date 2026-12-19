@@ -28,7 +28,7 @@ class V2MigrationTests(unittest.TestCase):
             created = set(inspect(engine).get_table_names())
             self.assertTrue({
                 "families", "users", "auth_sessions", "login_attempts",
-                "tasks", "calendar_events", "alembic_version",
+                "tasks", "calendar_events", "shopping_items_v2", "alembic_version",
             }.issubset(created))
             command.downgrade(config, "base")
             remaining = set(inspect(engine).get_table_names())
