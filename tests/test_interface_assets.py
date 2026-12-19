@@ -4016,18 +4016,20 @@ class HealthRecordSqlVisibilityTests(unittest.TestCase):
         self.assertNotIn("db.query(models.CheckupHistory)", query)
 
 class RecipeFilterWiringTests(unittest.TestCase):
-    def test_recipe_search_and_category_filter_have_a_single_live_handler(self):
+    def test_recipe_search_and_category_filter_use_the_shared_cached_handler(self):
         root = Path(__file__).resolve().parents[1]
-        script = (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+        core = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        partial = (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
         template = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
-        self.assertEqual(script.count("function filterRecipes()"), 1)
-        self.assertIn("function filterRecipesByName(q)", script)
-        self.assertIn("filterRecipes();", script)
+        self.assertEqual(core.count("function filterRecipes()"), 1)
+        self.assertIn("root._recipeFilterRows", core)
+        self.assertIn("visibleCategories", core)
+        self.assertIn("row.search.includes(query)", core)
+        self.assertNotIn("function filterRecipes()", partial)
+        self.assertIn("filterRecipes();", partial)
         self.assertIn('oninput="filterRecipes()"', template)
         self.assertIn('onchange="filterRecipes()"', template)
-        self.assertIn("row.dataset.rname", script)
-        self.assertIn("row.dataset.ringredients", script)
-        self.assertIn("recipe-filter-empty", script)
+        self.assertIn("recipe-filter-empty", core)
 
 class StorageFilterWiringTests(unittest.TestCase):
     def test_storage_search_and_category_filter_have_a_single_handler(self):
