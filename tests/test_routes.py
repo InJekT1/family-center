@@ -1496,6 +1496,28 @@ class RouteAuthorizationTests(unittest.TestCase):
             actor = db.query(models.User).filter(models.User.id == self.user_a_id).one()
             self.assertEqual(actor.display_name, "Same Origin Update")
 
+    def test_chat_open_archives_old_completed_tasks_with_family_scope(self):
+        old_time = datetime.now() - timedelta(days=2)
+        with self.TestSessionLocal() as db:
+            own_task = models.TaskItem(
+                family_id=self.family_a_id, owner_id=self.user_a_id,
+                title="Old completed", is_done=True, is_archived=False,
+                completed_at=old_time,
+            )
+            foreign_task = models.TaskItem(
+                family_id=self.family_b_id, owner_id=self.user_foreign_id,
+                title="Foreign old completed", is_done=True, is_archived=False,
+                completed_at=old_time,
+            )
+            db.add_all([own_task, foreign_task])
+            db.commit()
+            own_id, foreign_id = own_task.id, foreign_task.id
+
+            main_module.ensure_default_chat_rooms(self.family_a_id, self.user_a_id, db)
+
+            self.assertTrue(db.query(models.TaskItem).filter_by(id=own_id).one().is_archived)
+            self.assertFalse(db.query(models.TaskItem).filter_by(id=foreign_id).one().is_archived)
+
     def test_opening_one_account_only_cleans_its_own_assistant_history(self):
         old_time = datetime.now() - timedelta(hours=3)
         with self.TestSessionLocal() as db:
