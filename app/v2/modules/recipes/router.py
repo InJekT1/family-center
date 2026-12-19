@@ -5,7 +5,7 @@ from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
 from . import service
-from .schemas import RecipeCreate, RecipeUpdate
+from .schemas import RecipeCreate, RecipeUpdate, RecipeShoppingRequest
 
 
 def build_recipes_router(session_dependency):
@@ -24,6 +24,22 @@ def build_recipes_router(session_dependency):
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         return service.serialize_recipe(item)
+
+    @router.post("/{recipe_id}/add-to-shopping")
+    def add_ingredients_to_shopping(
+        recipe_id: int,
+        payload: RecipeShoppingRequest,
+        _csrf=Depends(require_csrf),
+        user: User = Depends(current_user),
+        db: Session = Depends(session_dependency),
+    ):
+        try:
+            result = service.add_recipe_ingredients_to_shopping(db, user, recipe_id, payload)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if result is None:
+            raise HTTPException(status_code=404, detail="Рецепт не найден")
+        return result
 
     @router.patch("/{recipe_id}")
     def patch_recipe(recipe_id: int, payload: RecipeUpdate, _csrf=Depends(require_csrf),
