@@ -126,10 +126,46 @@
           <div class="fc-card-title"><span class="fc-card-icon">◒</span> Меню на сегодня</div>
           <span class="fc-card-link">Меню недели</span>
         </div>
-        <div class="fc-empty">
-          <span class="fc-empty-symbol">⌂</span>
-          <span>Завтрак, обед и ужин с быстрым переходом к рецептам.</span>
-        </div>
+        <div class="fc-meal-week" id="meal-week-list"><p class="fc-list-empty">Меню пока не заполнено.</p></div>
+        <details class="fc-meal-tools">
+          <summary>Добавить рецепт</summary>
+          <form class="fc-meal-form" id="quick-recipe-form">
+            <input name="title" maxlength="200" placeholder="Название блюда" required>
+            <input name="category" maxlength="80" placeholder="Категория">
+            <textarea name="ingredients" rows="2" maxlength="12000" placeholder="Ингредиенты через запятую" required></textarea>
+            <textarea name="instructions" rows="2" maxlength="20000" placeholder="Приготовление (необязательно)"></textarea>
+            <label class="fc-check-line"><input name="is_shared" type="checkbox" checked> Общий рецепт семьи</label>
+            <button type="submit" class="fc-small-button">Сохранить рецепт</button>
+          </form>
+        </details>
+        <form class="fc-meal-form fc-meal-slot-form" id="quick-meal-form">
+          <div class="fc-meal-form-title">Заполнить день недели</div>
+          <div class="fc-meal-form-row">
+            <select name="day_index" aria-label="День недели">
+              <option value="0">Пн</option><option value="1">Вт</option><option value="2">Ср</option>
+              <option value="3">Чт</option><option value="4">Пт</option><option value="5">Сб</option><option value="6">Вс</option>
+            </select>
+            <select name="meal_type" aria-label="Приём пищи">
+              <option value="breakfast">Завтрак</option><option value="lunch">Обед</option><option value="dinner">Ужин</option>
+            </select>
+          </div>
+          <select name="recipe_id" id="meal-recipe-select" aria-label="Рецепт"><option value="">Выбрать рецепт</option></select>
+          <input name="custom_title" maxlength="200" placeholder="Или своё блюдо">
+          <button type="submit" class="fc-small-button">Сохранить в меню</button>
+        </form>
+        <details class="fc-meal-tools">
+          <summary>Добавить блюдо на конкретную дату</summary>
+          <form class="fc-meal-form" id="quick-dated-meal-form">
+            <input name="plan_date" type="date" required>
+            <select name="meal_type" aria-label="Приём пищи">
+              <option value="breakfast">Завтрак</option><option value="lunch">Обед</option><option value="dinner" selected>Ужин</option>
+            </select>
+            <select name="recipe_id" id="dated-recipe-select" aria-label="Рецепт"><option value="">Выбрать рецепт</option></select>
+            <input name="custom_title" maxlength="200" placeholder="Или своё блюдо">
+            <button type="submit" class="fc-small-button">Добавить на дату</button>
+          </form>
+        </details>
+        <div class="fc-dated-meals" id="dated-meals-list"></div>
       </article>
 
       <article class="fc-card fc-card-half">
