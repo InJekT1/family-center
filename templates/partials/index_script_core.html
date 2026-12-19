@@ -31,7 +31,7 @@
         };
         const allRecipes = {
             {% if recipes_by_cat %}{% for cat, r_list in recipes_by_cat.items() %}{% for r in r_list %}
-            {{ r.id }}: { id: {{ r.id }}, category: {{ r.category | tojson | safe }}, title: {{ r.title | tojson | safe }}, ingredients: {{ r.ingredients | tojson | safe }}, instructions: {{ r.instructions | tojson | safe }} },
+            {{ r.id }}: { id: {{ r.id }}, category: {{ r.category | tojson | safe }}, title: {{ r.title | tojson | safe }}, ingredients: {{ r.ingredients | tojson | safe }}, instructions: null },
             {% endfor %}{% endfor %}{% endif %}
         };
         const allTaskLists = {
@@ -159,51 +159,84 @@
             updateRecipeStepProgress();
         }
 
-        function openRecipeReadModal(id) {
-            const r = allRecipes[id];
-            if (!r) return;
-            document.getElementById('rr-title').innerText = '📖 ' + r.title;
-            document.getElementById('rr-ing').innerText = r.ingredients;
-            const stepsBox = document.getElementById('rr-steps');
-            stepsBox.innerHTML = '';
-            const lines = (r.instructions || '').split(/\n+/).map(s => s.trim()).filter(Boolean);
-            if (!lines.length) {
-                const empty = document.createElement('p');
-                empty.className = 'fc-recipe-no-steps';
-                empty.textContent = 'Шаги приготовления пока не добавлены. Их можно указать при редактировании рецепта.';
-                stepsBox.appendChild(empty);
-            } else {
-                lines.forEach((step, idx) => {
-                    const button = document.createElement('button');
-                    button.type = 'button';
-                    button.className = 'fc-recipe-step';
-                    button.setAttribute('aria-pressed', 'false');
-                    const label = document.createElement('b');
-                    label.textContent = 'Шаг ' + (idx + 1) + '. ';
-                    button.append(label, document.createTextNode(step));
-                    button.addEventListener('click', () => {
-                        const done = button.getAttribute('aria-pressed') !== 'true';
-                        button.setAttribute('aria-pressed', String(done));
-                        button.classList.toggle('is-done', done);
-                        updateRecipeStepProgress();
-                    });
-                    stepsBox.appendChild(button);
-                });
-            }
-            updateRecipeStepProgress();
-            openSheet('sheet-recipe-read');
+        const recipeDetailsCache = new Map();
+
+        async function getRecipeDetails(id) {
+            const key = String(id);
+            if (recipeDetailsCache.has(key)) return recipeDetailsCache.get(key);
+            const response = await fetch('/api/recipes/' + encodeURIComponent(key), {
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json' }
+            });
+            if (!response.ok) throw new Error('Не удалось загрузить рецепт (' + response.status + ')');
+            const details = await response.json();
+            const recipe = allRecipes[id];
+            if (recipe) Object.assign(recipe, details);
+            recipeDetailsCache.set(key, details);
+            return details;
         }
 
-        function openRecipeEditModal(id) {
-            const r = allRecipes[id];
-            if (!r) return;
-            document.getElementById('rv-title').innerText = '✏️ ' + r.title;
-            document.getElementById('rv-cat').value = r.category;
-            document.getElementById('rv-name').value = r.title;
-            document.getElementById('rv-ing').value = r.ingredients;
-            document.getElementById('rv-inst').value = r.instructions;
-            document.getElementById('rv-edit-form').action = '/recipe/edit/' + r.id;
+        async function openRecipeReadModal(id) {
+            const recipe = allRecipes[id];
+            if (!recipe) return;
+            const stepsBox = document.getElementById('rr-steps');
+            stepsBox.innerHTML = '<p class="fc-recipe-no-steps">Загружаем рецепт…</p>';
+            document.getElementById('rr-title').innerText = '📖 ' + recipe.title;
+            document.getElementById('rr-ing').innerText = recipe.ingredients;
+            openSheet('sheet-recipe-read');
+            try {
+                const r = await getRecipeDetails(id);
+                const lines = (r.instructions || '').split(/\\n+/).map(s => s.trim()).filter(Boolean);
+                stepsBox.innerHTML = '';
+                if (!lines.length) {
+                    const empty = document.createElement('p');
+                    empty.className = 'fc-recipe-no-steps';
+                    empty.textContent = 'Шаги приготовления пока не добавлены. Их можно указать при редактировании рецепта.';
+                    stepsBox.appendChild(empty);
+                } else {
+                    lines.forEach((step, idx) => {
+                        const button = document.createElement('button');
+                        button.type = 'button';
+                        button.className = 'fc-recipe-step';
+                        button.setAttribute('aria-pressed', 'false');
+                        const label = document.createElement('b');
+                        label.textContent = 'Шаг ' + (idx + 1) + '. ';
+                        button.append(label, document.createTextNode(step));
+                        button.addEventListener('click', () => {
+                            const done = button.getAttribute('aria-pressed') !== 'true';
+                            button.setAttribute('aria-pressed', String(done));
+                            button.classList.toggle('is-done', done);
+                            updateRecipeStepProgress();
+                        });
+                        stepsBox.appendChild(button);
+                    });
+                }
+                updateRecipeStepProgress();
+            } catch (error) {
+                stepsBox.textContent = error.message || 'Не удалось загрузить рецепт. Попробуйте ещё раз.';
+            }
+        }
+
+        async function openRecipeEditModal(id) {
+            const recipe = allRecipes[id];
+            if (!recipe) return;
+            const form = document.getElementById('rv-edit-form');
+            form.dataset.loading = '1';
             openSheet('sheet-recipe-view');
+            try {
+                const r = await getRecipeDetails(id);
+                document.getElementById('rv-title').innerText = '✏️ ' + r.title;
+                document.getElementById('rv-cat').value = r.category;
+                document.getElementById('rv-name').value = r.title;
+                document.getElementById('rv-ing').value = r.ingredients;
+                document.getElementById('rv-inst').value = r.instructions || '';
+                form.action = '/recipe/edit/' + r.id;
+            } catch (error) {
+                closeSheet('sheet-recipe-view');
+                alert(error.message || 'Не удалось загрузить рецепт.');
+            } finally {
+                delete form.dataset.loading;
+            }
         }
 
         function openRecipeBuyModal(id) {
