@@ -31,6 +31,11 @@ from .legacy_periods import (
 )
 from .legacy_security import make_session_cookie, read_session_cookie
 from .legacy_chat_helpers import ensure_default_chat_rooms
+from .legacy_dashboard_helpers import (
+    group_shopping_by_store, group_visible_recipes,
+    serialize_purchase_receipts, build_weekly_meal_data,
+    build_dated_meal_plans, build_birthday_list,
+)
 from .legacy_request_context import (
     register_module_permission_middleware,
     resolve_current_user,
@@ -287,45 +292,20 @@ def home(
     shopping_base = db.query(models.ShoppingItem).filter(models.ShoppingItem.family_id == family.id, models.ShoppingItem.is_base_basket == True).all()
 
     
-    shopping_by_store = {}
-    for item in shopping_active:
-        st_key = item.store_name or "Любой"
-        shopping_by_store.setdefault(st_key, []).append(item)
+    shopping_by_store = group_shopping_by_store(shopping_active)
 
     all_recipes = db.query(models.Recipe).filter(models.Recipe.family_id == family.id).order_by(models.Recipe.title.asc()).all()
-    recipes_by_cat = {}
-    for r in all_recipes:
-        if can_user_see(r, user.id):
-            recipes_by_cat.setdefault(r.category, []).append(r)
+    recipes_by_cat = group_visible_recipes(all_recipes, user.id, can_user_see)
 
     # Закрытые чеки покупок (День -> Магазин -> Товары)
     raw_receipts = db.query(models.PurchaseReceipt).filter(models.PurchaseReceipt.family_id == family.id, models.PurchaseReceipt.is_archived == False).order_by(models.PurchaseReceipt.created_at.desc()).all()
-    purchase_receipts = []
-    for rc in raw_receipts:
-        try:
-            items_list = json.loads(rc.items_json or "[]")
-        except Exception:
-            items_list = []
-        grouped = {}
-        for pi in items_list:
-            grouped.setdefault(pi.get("store", "Любой"), []).append(pi)
-        purchase_receipts.append({"created_at": rc.created_at, "total_amount": rc.total_amount, "fund_type": rc.fund_type, "grouped_items": grouped})
+    purchase_receipts = serialize_purchase_receipts(raw_receipts)
 
     # Меню на неделю (Пн-Вс) и сводные ингредиенты
     meal_rows = db.query(models.WeeklyMealPlan).filter(models.WeeklyMealPlan.family_id == family.id).all()
-    weekly_plan_map = {}
-    weekly_ing_set = []
-    rec_map = {r.id: r for r in all_recipes if can_user_see(r, user.id)}
-    for mr in meal_rows:
-        if mr.recipe_id and mr.recipe_id in rec_map:
-            r_obj = rec_map[mr.recipe_id]
-            weekly_plan_map[(mr.day_index, mr.meal_type)] = r_obj.title
-            for part in r_obj.ingredients.replace("\n", ",").split(","):
-                clean_p = part.strip()
-                if clean_p and clean_p not in weekly_ing_set:
-                    weekly_ing_set.append(clean_p)
-        elif mr.custom_title:
-            weekly_plan_map[(mr.day_index, mr.meal_type)] = mr.custom_title
+    weekly_plan_map, weekly_ing_set, rec_map = build_weekly_meal_data(
+        meal_rows, all_recipes, user.id, can_user_see
+    )
 
     # Блюда на любые будущие даты
     meal_today = realtime.now_msk().date()
@@ -333,13 +313,7 @@ def home(
         models.DatedMealPlan.family_id == family.id,
         models.DatedMealPlan.plan_date >= meal_today.strftime("%Y-%m-%d")
     ).order_by(models.DatedMealPlan.plan_date, models.DatedMealPlan.meal_type).all()
-    dated_meal_plans = []
-    for plan in dated_meal_rows:
-        recipe = rec_map.get(plan.recipe_id) if plan.recipe_id else None
-        dated_meal_plans.append({
-            "obj": plan,
-            "title": recipe.title if recipe else (plan.custom_title or "Блюдо не указано")
-        })
+    dated_meal_plans = build_dated_meal_plans(dated_meal_rows, rec_map)
 
     # Задачи (активные и архивные)
     all_single_tasks = db.query(models.TaskItem).filter(models.TaskItem.family_id == family.id, models.TaskItem.list_id == None, models.TaskItem.is_archived == False).all()
@@ -398,7 +372,6 @@ def home(
         all_reminders_for_push.append({"title": c.title, "dt": c.remind_at})
 
     all_bdays = db.query(models.Birthday).filter(models.Birthday.family_id == family.id).all()
-    bdays_list = []
     today = realtime.now_msk().date()
     today_single_tasks = [t for t in single_tasks if not t.due_date or t.due_date <= today.strftime("%Y-%m-%d")]
     today_tasks = list(today_single_tasks)
@@ -408,26 +381,7 @@ def home(
             if not item.is_done and not item.is_archived
             and (not item.due_date or item.due_date <= today.strftime("%Y-%m-%d"))
         ])
-    for b in all_bdays:
-        if not can_user_see(b, user.id):
-            continue
-        try:
-            bdate = datetime.strptime(b.birth_date, "%Y-%m-%d").date()
-            def birthday_in_year(year):
-                try:
-                    return bdate.replace(year=year)
-                except ValueError:
-                    return date(year, 2, 28)
-            next_bday = birthday_in_year(today.year)
-            if next_bday < today:
-                next_bday = birthday_in_year(today.year + 1)
-            days_left = (next_bday - today).days
-            turning_age = next_bday.year - bdate.year
-        except Exception:
-            days_left = 999
-            turning_age = 0
-        bdays_list.append({"obj": b, "days_left": days_left, "turning_age": turning_age})
-    bdays_list.sort(key=lambda x: x["days_left"])
+    bdays_list = build_birthday_list(all_bdays, user.id, can_user_see, today)
 
     # Быстрые статусы, Аптечка, Врачи, Чекапы Минздрава и Система хранения
     status_buttons = db.query(models.QuickStatusButton).filter(models.QuickStatusButton.family_id == family.id).all()
