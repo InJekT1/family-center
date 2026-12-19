@@ -230,6 +230,12 @@ def run_auto_migrations(target_engine=engine, create_backup=True):
         "CREATE INDEX IF NOT EXISTS ix_medicine_cabinet_family_category ON medicine_cabinet (family_id, category)",
         "CREATE INDEX IF NOT EXISTS ix_checkup_history_family_code ON checkup_history (family_id, checkup_code)",
         "CREATE INDEX IF NOT EXISTS ix_storage_items_family_id_id ON storage_items (family_id, id DESC)",
+        "CREATE INDEX IF NOT EXISTS ix_users_family_id ON users (family_id)",
+        "CREATE INDEX IF NOT EXISTS ix_categories_family_id ON categories (family_id)",
+        "CREATE INDEX IF NOT EXISTS ix_piggy_banks_family_id ON piggy_banks (family_id)",
+        "CREATE INDEX IF NOT EXISTS ix_mandatory_payments_family_id ON mandatory_payments (family_id)",
+        "CREATE INDEX IF NOT EXISTS ix_stores_family_id ON stores (family_id)",
+        "CREATE INDEX IF NOT EXISTS ix_recipes_family_id ON recipes (family_id)",
         "CREATE INDEX IF NOT EXISTS ix_scheduled_push_deliveries_family_id ON scheduled_push_deliveries (family_id)",
     ]
 
