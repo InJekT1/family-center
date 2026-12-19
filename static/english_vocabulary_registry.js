@@ -9,7 +9,11 @@
   // examples are retained on the registry entry instead of creating duplicates.
   const identity=(word,translation,senseId='')=>{
     const lemma=normalize(word);
-    return lemma?'lex:'+encodeURIComponent(lemma):'';
+    if(!lemma)return '';
+    const sense=normalize(senseId);
+    // Keep legacy IDs stable when no explicit sense is supplied; distinguish
+    // homonyms/polysemes only when the vocabulary source defines a senseId.
+    return 'lex:'+encodeURIComponent(lemma)+(sense?'::sense:'+encodeURIComponent(sense):'');
   };
   const LEVEL_ORDER=['a1','a2','b1','b2','c1','c2'];
   const entries=new Map(),levels=new Map(),levelItems=new Map();
