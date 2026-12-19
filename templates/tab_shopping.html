@@ -149,41 +149,41 @@
     </section>
     </div>
     <div id="shopping-view-history" role="tabpanel" aria-labelledby="shopping-tab-history" tabindex="0" class="fc-shopping-view" data-shopping-view="history">
-    <!-- Иерархия истории покупок: День -> Магазин -> Товары с ценами -->
-    <div class="card">
-        <details>
-            <summary style="cursor: pointer; list-style: none;">
-                <div class="row">
-                    <h3 style="margin: 0;">🧾 Операции покупок ({{ purchase_receipts | length }}) ▾</h3>
-                </div>
-            </summary>
-            <div style="margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px;">
-                {% if not purchase_receipts %}<div style="font-size: 13px; color: var(--muted);">Закрытых чеков за этот период пока нет.</div>{% endif %}
-                {% for rc in purchase_receipts %}
-                <details style="border: 1px solid var(--border); border-radius: 14px; padding: 8px 12px; margin-bottom: 8px;">
-                    <summary style="cursor: pointer; font-weight: 700; font-size: 14px;">
-                        📅 {{ rc.created_at.strftime('%d.%m.%Y %H:%M') if rc.created_at else '' }} • <b>{{ rc.total_amount | money }} ₽</b>
-                        <small style="color: var(--muted);">({{ rc.fund_label }})</small>
-                    </summary>
-                    <div style="margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--border); font-size: 13px;">
-                        {% for store_name, p_items in rc.grouped_items.items() %}
-                        <div style="margin-bottom: 6px;">
-                            <div style="font-weight: 700; color: var(--primary);">🏪 {{ store_name }}:</div>
-                            {% for pi in p_items %}
-                            <div class="row" style="padding: 2px 0 2px 10px;">
-                                <span>• {{ pi.name }}</span>
-                                <span>{{ (pi.price | money ~ ' ₽') if pi.price > 0 else '—' }}</span>
-                            </div>
-                            {% endfor %}
-                        </div>
+    <section class="fc-shopping-history card" aria-label="История закрытых чеков">
+        <div class="fc-shopping-history-heading">
+            <div><h2>История покупок</h2><p>{{ purchase_receipts | length }} сохранённых чеков</p></div>
+            <span class="fc-shopping-history-icon" aria-hidden="true">🧾</span>
+        </div>
+        {% if not purchase_receipts %}
+        <div class="fc-shopping-history-empty"><span aria-hidden="true">🛍️</span><b>Пока нет закрытых чеков</b><p>Когда завершите покупки, здесь появятся суммы, фонды и состав чеков.</p></div>
+        {% else %}
+        <div class="fc-shopping-receipt-list">
+            {% for rc in purchase_receipts %}
+            <details class="fc-shopping-receipt">
+                <summary>
+                    <span class="fc-shopping-receipt-mark" aria-hidden="true">🧾</span>
+                    <span class="fc-shopping-receipt-main">
+                        <span class="fc-shopping-receipt-date">{{ rc.created_at.strftime('%d.%m.%Y · %H:%M') if rc.created_at else 'Дата не указана' }}</span>
+                        <span class="fc-shopping-receipt-fund">{{ rc.fund_label }}</span>
+                    </span>
+                    <span class="fc-shopping-receipt-total">{{ rc.total_amount | money }} ₽</span>
+                    <span class="fc-shopping-receipt-chevron" aria-hidden="true">⌄</span>
+                </summary>
+                <div class="fc-shopping-receipt-content">
+                    {% for store_name, p_items in rc.grouped_items.items() %}
+                    <section class="fc-shopping-receipt-store">
+                        <h3><span aria-hidden="true">🏪</span> {{ store_name }}</h3>
+                        {% for pi in p_items %}
+                        <div class="fc-shopping-receipt-item"><span>{{ pi.name }}</span><b>{{ (pi.price | money ~ ' ₽') if pi.price > 0 else '—' }}</b></div>
                         {% endfor %}
-                    </div>
-                </details>
-                {% endfor %}
-            </div>
-        </details>
-    </div>
-
+                    </section>
+                    {% endfor %}
+                </div>
+            </details>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </section>
     </div>
     <!-- КНИГА РЕЦЕПТОВ И ПЛАНИРОВЩИК «МЕНЮ НА НЕДЕЛЮ» -->
     {% if user.show_recipes %}
