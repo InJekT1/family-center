@@ -215,7 +215,6 @@ textarea { min-height: 88px; }
 }
 @media (max-width: 480px) {
   .fc-section-heading { gap: 10px; margin: 2px 0 13px; }
-  .fc-section-icon { width: 42px; height: 42px; flex-basis: 42px; border-radius: 13px; font-size: 20px; }
   .fc-section-description { font-size: 12px; }
   .section > .card { border-radius: 17px; }
 }
