@@ -119,7 +119,7 @@ The legacy `app/main.py` now delegates these responsibilities through imports, p
 
 The file-size guard now includes every extracted legacy helper module, all v2 modules, v2 tests, and migrations. The old monolith is intentionally not excluded from the final decomposition goal; it is temporarily exempt from the CI failure gate until route extraction is complete.
 
-The extraction test suite checks the helper behavior and verifies compatibility imports from `app.main`. No legacy route behavior is intentionally changed in this batch.
+The extraction test suite checks helper behavior, current-user resolution, permission-rule coverage, and compatibility imports from `app.main`. No legacy route behavior is intentionally changed in this batch.\n\nThe next v2 package is also underway: family-scoped shopping item CRUD, per-item store selection, purchased-state history, dashboard summary integration, and a reversible Alembic revision. The Today screen now has a compact product/store form and an active-items list. The legacy shopping tables are not migrated or modified.
 
 ### Next legacy extraction targets
 
