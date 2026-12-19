@@ -1,27 +1,43 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy.orm import Session
 
-router = APIRouter(prefix="/api/v2/dashboard", tags=["dashboard"])
+from ...core.security import verify_session_token
+from ...modules.family.service import get_family_overview
+from ...modules.identity.repository import get_user_by_id
 
 
-@router.get("/snapshot")
-def get_dashboard_snapshot(request: Request):
-    """Stable empty-state contract; real family data is added with authenticated services."""
-    timezone_name = request.app.state.settings.timezone_name
-    try:
-        today = datetime.now(ZoneInfo(timezone_name)).date()
-    except Exception:
-        today = datetime.now(ZoneInfo("UTC")).date()
-    return {
-        "date": today.isoformat(),
-        "priority_items": [],
-        "calendar_events": [],
-        "tasks": {"open": 0, "completed": 0, "items": []},
-        "finance": None,
-        "shopping": {"active_count": 0, "items": []},
-        "meals": [],
-        "health_reminders": [],
-        "empty_state": True,
-    }
+def build_dashboard_router(session_dependency):
+    router = APIRouter(prefix="/api/v2/dashboard", tags=["dashboard"])
+
+    @router.get("/snapshot")
+    def get_dashboard_snapshot(request: Request, db: Session = Depends(session_dependency)):
+        settings = request.app.state.settings
+        token = request.cookies.get(settings.session_cookie_name)
+        user_id = verify_session_token(token, settings.session_secret)
+        if user_id is None:
+            raise HTTPException(status_code=401, detail="Требуется вход")
+        user = get_user_by_id(db, user_id)
+        if user is None:
+            raise HTTPException(status_code=401, detail="Требуется вход")
+        try:
+            today = datetime.now(ZoneInfo(settings.timezone_name)).date()
+        except Exception:
+            today = datetime.now(ZoneInfo("UTC")).date()
+        family = get_family_overview(db, user)
+        return {
+            "date": today.isoformat(),
+            "priority_items": [],
+            "calendar_events": [],
+            "tasks": {"open": 0, "completed": 0, "items": []},
+            "finance": None,
+            "shopping": {"active_count": 0, "items": []},
+            "meals": [],
+            "health_reminders": [],
+            "family": family,
+            "empty_state": True,
+        }
+
+    return router
