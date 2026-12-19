@@ -1,18 +1,16 @@
 <!-- ШТОРКИ МОДУЛЯ 1 (БЮДЖЕТ И РАСПРЕДЕЛЕНИЕ) -->
 <div id="sheet-tx" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-tx')">
-    <div class="sheet">
+    <div class="sheet budget-transaction-sheet">
         <div class="row" style="margin-bottom: 12px;"><h3 id="tx-modal-title" style="margin: 0;">Запись</h3><button class="secondary small" onclick="closeSheet('sheet-tx')">✕</button></div>
         <form action="/transaction/add" method="post">
+            <input type="hidden" name="operation_key" value="{{ budget_operation_token }}-transaction-add">
             <input type="hidden" name="t_type" id="tx-type-input" value="expense">
             <input type="hidden" name="target_period" value="{{ active_period_label if is_editing_archive else '' }}">
-            <input type="number" step="0.01" name="amount" placeholder="Сумма ₽" style="font-size: 22px; font-weight: 700; height: 56px;" required>
+            <input type="number" step="0.01" name="amount" placeholder="Сумма ₽" inputmode="decimal" style="font-size: 30px; font-weight: 800; height: 72px; padding: 14px 16px; letter-spacing: -0.03em;" required>
             <div class="chips" id="tx-chips"></div>
             <input type="hidden" name="category" id="tx-category-input" required>
             <input type="text" name="comment" placeholder="Комментарий">
-            <label id="tx-salary-wrap" class="switch-row" style="margin-bottom: 10px;display:none;">
-                <span>💰 Это зарплата / аванс — регулярный взнос в семейный бюджет</span>
-                <input type="checkbox" name="is_salary_contribution">
-            </label>
+
             <label class="switch-row" style="margin-bottom: 10px;">
                 <span>👤 Записать только в мой личный бюджет?</span>
                 <input type="checkbox" name="is_personal" {% if b_mode == 'personal' %}checked{% endif %}>
@@ -27,7 +25,9 @@
         <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">✨ Распределить ({{ free_balance | money }} ₽)</h3><button class="secondary small" onclick="closeSheet('sheet-distribute')">✕</button></div>
         <p style="font-size: 12px; color: var(--muted); margin-top: 0;">Укажите, куда и какую сумму зачислить:</p>
         <form action="/piggy/distribute_custom" method="post">
-            {% for b in banks %}
+            <input type="hidden" name="operation_key" value="{{ budget_operation_token }}-piggy-distribution">
+            <input type="hidden" name="b_mode" value="{{ b_mode }}">
+            {% for b in budget_banks %}
             <div class="row" style="padding: 8px 0; border-bottom: 1px solid #f1f5f9;">
                 <div style="flex: 1;">
                     <div style="font-weight: 600; font-size: 14px;">{{ b.name }}</div>
@@ -105,10 +105,11 @@
     <div class="sheet">
         <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">Шаблон платежа</h3><button class="secondary small" onclick="closeSheet('sheet-mandatory')">✕</button></div>
         <form action="/mandatory/add" method="post">
+            <input type="hidden" name="b_mode" value="{{ b_mode }}">
             <input type="text" name="title" placeholder="Название (Ипотека, ЖКХ)" required>
             <input type="number" step="0.01" name="amount" placeholder="Сумма">
             <label class="switch-row"><span>Запомнить сумму?</span><input type="checkbox" name="remember_amount"></label>
-            <label class="switch-row"><span>Видно всей семье?</span><input type="checkbox" name="is_shared" checked></label>
+            <label class="switch-row"><span>Видно всей семье?</span><input type="checkbox" name="is_shared" {% if b_mode != "personal" %}checked{% endif %}></label>
             <button type="submit" style="margin-top: 10px;">Сохранить</button>
         </form>
     </div>
@@ -122,9 +123,12 @@
             <button type="submit" class="small" style="height: 48px;">+</button>
         </form>
         {% for s in stores %}
-        <div class="row" style="padding: 8px 0; border-bottom: 1px solid #f1f5f9;">
-            <span>{{ s.name }}</span>
-            <form action="/store/delete/{{ s.id }}" method="post" style="margin: 0;"><button type="submit" class="danger-soft small">🗑</button></form>
+        <div class="row" style="padding: 8px 0; border-bottom: 1px solid #f1f5f9; gap: 6px;">
+            <form action="/store/update/{{ s.id }}" method="post" class="row" style="flex: 1; margin: 0; gap: 6px;">
+                <input type="text" name="name" value="{{ s.name }}" aria-label="Название магазина {{ s.name }}" maxlength="80" required style="margin: 0; min-width: 0; height: 38px;">
+                <button type="submit" class="secondary small" aria-label="Сохранить магазин {{ s.name }}">✓</button>
+            </form>
+            <form action="/store/delete/{{ s.id }}" method="post" style="margin: 0;"><button type="submit" class="danger-soft small" aria-label="Удалить магазин {{ s.name }}">🗑</button></form>
         </div>
         {% endfor %}
     </div>
@@ -135,7 +139,7 @@
         <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">📦 Базовая корзина</h3><button class="secondary small" onclick="closeSheet('sheet-base-basket')">✕</button></div>
         <form action="/shopping/add" method="post" style="background: #f8fafc; padding: 12px; border-radius: 14px; margin-bottom: 12px;">
             <input type="hidden" name="is_base" value="on">
-            <input type="text" name="name" id="base-prod-input" oninput="filterProducts(this.value, 'base-suggestions', 'base-prod-input')" placeholder="Добавить продукт в шаблон..." autocomplete="off" required>
+            <input type="text" name="name" id="base-prod-input" oninput="filterProducts(this.value, 'base-suggestions', 'base-prod-input')" placeholder="Добавить продукт в шаблон..." autocomplete="off" autocorrect="off" spellcheck="false" required>
             <div id="base-suggestions" class="autocomplete-list" style="display: none;"></div>
             <div class="grid-2">
                 <select name="store_name" style="margin: 0;">
@@ -156,38 +160,41 @@
 </div>
 
 <div id="sheet-shop-detail" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-shop-detail')">
-    <div class="sheet">
-        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">🛍 Карточка товара</h3><button class="secondary small" onclick="closeSheet('sheet-shop-detail')">✕</button></div>
-        <div id="sd-link-box" style="margin-bottom: 12px; display: none;">
-            <a id="sd-link-btn" href="#" target="_blank" style="text-decoration: none;">
-                <button type="button" class="success" style="height: 44px;">🔗 Открыть товар в магазине ↗</button>
-            </a>
+    <div class="sheet fc-shop-detail-sheet">
+        <div class="fc-shop-detail-heading">
+            <div><h3>Карточка товара</h3><p>Название, магазин и информация о покупке</p></div>
+            <button type="button" class="secondary small" aria-label="Закрыть" onclick="closeSheet('sheet-shop-detail')">✕</button>
         </div>
-        <form id="sd-form" method="post">
-            <input type="text" name="name" id="sd-name" required>
-            <input type="text" name="weight" id="sd-weight" placeholder="Вес / объём / количество (например, 900 г)">
-            <div class="grid-2" style="margin-bottom: 8px;">
-                <select name="store_name" id="sd-store" style="margin: 0;">
-                    <option value="Любой">🏪 Любой магазин</option>
-                    {% for s in stores %}<option value="{{ s.name }}">{{ s.name }}</option>{% endfor %}
-                </select>
-                <input type="number" step="0.01" name="max_price" id="sd-price" placeholder="Лимит ₽" style="margin: 0;">
+        <div id="sd-link-box" class="fc-shop-detail-link" style="display:none;">
+            <a id="sd-link-btn" href="#" target="_blank" rel="noopener noreferrer">Открыть товар в магазине <span aria-hidden="true">↗</span></a>
+        </div>
+        <form id="sd-form" class="fc-shop-detail-form" method="post">
+            <label class="fc-shop-detail-field fc-shop-detail-name"><span>Название товара</span><input type="text" name="name" id="sd-name" required></label>
+            <label class="fc-shop-detail-field"><span>Количество / вес</span><input type="text" name="weight" id="sd-weight" placeholder="Например, 900 г или 2 шт"></label>
+            <div class="fc-shop-detail-grid">
+                <label class="fc-shop-detail-field"><span>Магазин</span><select name="store_name" id="sd-store"><option value="Любой">Любой магазин</option>{% for s in stores %}<option value="{{ s.name }}">{{ s.name }}</option>{% endfor %}</select></label>
+                <label class="fc-shop-detail-field"><span>Лимит цены, ₽</span><input type="number" step="0.01" name="max_price" id="sd-price" placeholder="Не задан"></label>
             </div>
-            <input type="url" name="product_url" id="sd-url" placeholder="🔗 Ссылка на товар в магазине">
-            <input type="number" step="0.01" name="actual_price" id="sd-actual-price" placeholder="Точная цена покупки ₽">
-            <button type="submit">💾 Сохранить изменения</button>
+            <details class="fc-shop-detail-extra">
+                <summary>Дополнительная информация</summary>
+                <label class="fc-shop-detail-field"><span>Ссылка на товар</span><input type="url" name="product_url" id="sd-url" placeholder="https://..."></label>
+                <label class="fc-shop-detail-field"><span>Фактическая цена покупки, ₽</span><input type="number" step="0.01" name="actual_price" id="sd-actual-price" placeholder="Заполняется после покупки"></label>
+            </details>
+            <button type="submit" class="fc-shop-detail-save">Сохранить изменения</button>
         </form>
-
     </div>
 </div>
 
 <div id="sheet-buy-confirm" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-buy-confirm')">
-    <div class="sheet">
-        <div class="row" style="margin-bottom: 12px;"><h3 id="bc-title" style="margin: 0;">✔ Отметить купленным</h3><button class="secondary small" onclick="closeSheet('sheet-buy-confirm')">✕</button></div>
-        <p style="font-size: 13px; color: var(--muted); margin-top: 0;">Если хотите сразу списать сумму в общий бюджет, впишите её ниже (или оставьте пустым):</p>
-        <form id="bc-form" method="post">
-            <input type="number" step="0.01" name="actual_spent" placeholder="Фактическая сумма покупки ₽ (необязательно)" style="font-size: 18px; font-weight: 700;">
-            <button type="submit" class="success">Подтвердить покупку</button>
+    <div class="sheet fc-shopping-action-sheet">
+        <div class="fc-shopping-action-heading">
+            <div><h3 id="bc-title">✔ Отметить купленным</h3><p>Фиксация покупки</p></div>
+            <button type="button" class="secondary small" aria-label="Закрыть" onclick="closeSheet('sheet-buy-confirm')">✕</button>
+        </div>
+        <p class="fc-shopping-action-description">Укажите фактическую цену товара. Она сохранится в истории цен и попадёт в чек. Списание из фонда произойдёт один раз — при закрытии чека.</p>
+        <form id="bc-form" class="fc-shopping-action-form" method="post">
+            <label class="fc-shopping-action-field"><span>Фактическая цена, ₽ <small>необязательно</small></span><input type="number" step="0.01" name="actual_spent" inputmode="decimal" placeholder="Например, 249,90"></label>
+            <button type="submit" class="fc-shopping-action-primary">Подтвердить покупку</button>
         </form>
     </div>
 </div>
@@ -201,8 +208,8 @@
                 <option value="Вторые блюда">Вторые блюда</option><option value="Выпечка">Выпечка</option><option value="Торты">Торты</option>
             </select>
             <input type="text" name="title" placeholder="Название блюда" required>
-            <textarea name="ingredients" placeholder="Продукты через запятую (Мука, Молоко, Яйца...)" required></textarea>
-            <textarea name="instructions" placeholder="Шаги приготовления (каждый шаг с новой строки)"></textarea>
+            <textarea name="ingredients" placeholder="Ингредиенты: 200 г муки, 2 яйца, 250 мл молока — через запятую или с новой строки" required></textarea>
+            <textarea name="instructions" placeholder="Приготовление: каждый шаг с новой строки"></textarea>
             <label class="switch-row"><span>Доступно семье?</span><input type="checkbox" name="is_shared" checked></label>
             <button type="submit">Сохранить рецепт</button>
         </form>
@@ -216,8 +223,9 @@
             <div style="font-size: 12px; font-weight: 700; color: var(--primary); margin-bottom: 4px;">🥕 Ингредиенты:</div>
             <div id="rr-ing" style="font-size: 14px; line-height: 1.5;"></div>
         </div>
-        <div style="font-size: 13px; font-weight: 700; margin-bottom: 8px;">👨‍🍳 Этапы приготовления (нажимайте, чтобы отметить):</div>
-        <div id="rr-steps" style="display: grid; gap: 8px;"></div>
+        <div class="fc-recipe-steps-heading"><b>👨‍🍳 Приготовление</b><span id="rr-progress" role="status" aria-live="polite">0 из 0 шагов</span></div>
+        <div class="fc-recipe-steps-actions"><button type="button" class="secondary small" onclick="resetRecipeSteps()">Сбросить отметки</button></div>
+        <div id="rr-steps" class="fc-recipe-steps"></div>
     </div>
 </div>
 
@@ -231,7 +239,7 @@
             </select>
             <input type="text" name="title" id="rv-name" required>
             <textarea name="ingredients" id="rv-ing" required></textarea>
-            <textarea name="instructions" id="rv-inst" style="height: 120px;"></textarea>
+            <textarea name="instructions" id="rv-inst" style="height: 120px;" placeholder="Каждый шаг приготовления — с новой строки"></textarea>
             <button type="submit">💾 Сохранить изменения</button>
         </form>
     </div>
@@ -251,6 +259,7 @@
     <div class="sheet">
         <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">➕ Новая задача / Список</h3><button class="secondary small" onclick="closeSheet('sheet-tasklist')">✕</button></div>
         <form action="/task/create_smart" method="post">
+            <input type="hidden" name="return_tab" id="task-return-tab" value="tasks">
             <select name="mode" id="task-create-mode" onchange="toggleTaskMode(this.value)">
                 <option value="single">📌 Отдельная задача / Распорядок дня</option>
                 <option value="list">📋 Список из нескольких задач</option>
@@ -397,34 +406,140 @@
     </div>
 </div>
 
+{% if car %}
 <!-- ШТОРКИ АВТО -->
 <div id="sheet-car-calc" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-car-calc')">
-    <div class="sheet">
-        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">⚙️ Калькулятор бензина и ТО</h3><button class="secondary small" onclick="closeSheet('sheet-car-calc')">✕</button></div>
-        <form action="/car/settings" method="post">
-            <input type="text" name="car_name" value="{{ car.car_name }}" placeholder="Модель авто" required>
+    <div class="sheet" style="max-height:88vh; overflow-y:auto;">
+        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">⚙️ Настройки и расчёты автомобиля</h3><button class="secondary small" onclick="closeSheet('sheet-car-calc')">✕</button></div>
+
+        <div style="font-weight:700; margin-bottom:8px;">Месячный бюджет на бензин</div>
+        <form action="/car/settings" method="post" id="car-monthly-settings-form">
+            <input type="hidden" name="car_id" value="{{ car.id }}">
+            <input type="text" name="car_name" value="{{ car.car_name }}" placeholder="Название автомобиля" required>
+            <div style="font-size:12px;font-weight:700;margin:8px 0 5px;">Внешний вид</div>
             <div class="grid-2">
-                <div><small>Текущий пробег (км)</small><input type="number" name="current_mileage" value="{{ car.current_mileage }}" required></div>
-                <div><small>Масло меняли на (км)</small><input type="number" name="last_oil_mileage" value="{{ car.last_oil_mileage }}" required></div>
+                <div><small>Тип автомобиля</small><select name="car_type" aria-label="Тип кузова">
+                    <option value="sedan" {% if car.car_type == 'sedan' %}selected{% endif %}>Седан</option>
+                    <option value="hatchback" {% if car.car_type == 'hatchback' %}selected{% endif %}>Хэтчбек</option>
+                    <option value="suv" {% if car.car_type == 'suv' %}selected{% endif %}>Внедорожник</option>
+                    <option value="wagon" {% if car.car_type == 'wagon' %}selected{% endif %}>Универсал</option>
+                    <option value="minivan" {% if car.car_type == 'minivan' %}selected{% endif %}>Минивэн</option>
+                    <option value="pickup" {% if car.car_type == 'pickup' %}selected{% endif %}>Пикап</option>
+                </select></div>
+                <div><small>Цвет</small><select name="car_color" aria-label="Цвет автомобиля">
+                    <option value="#64748b" {% if car.car_color == '#64748b' %}selected{% endif %}>Серый</option>
+                    <option value="#2563eb" {% if car.car_color == '#2563eb' %}selected{% endif %}>Синий</option>
+                    <option value="#16a34a" {% if car.car_color == '#16a34a' %}selected{% endif %}>Зелёный</option>
+                    <option value="#dc2626" {% if car.car_color == '#dc2626' %}selected{% endif %}>Красный</option>
+                    <option value="#9333ea" {% if car.car_color == '#9333ea' %}selected{% endif %}>Фиолетовый</option>
+                    <option value="#d97706" {% if car.car_color == '#d97706' %}selected{% endif %}>Оранжевый</option>
+                    <option value="#0f172a" {% if car.car_color == '#0f172a' %}selected{% endif %}>Чёрный</option>
+                    <option value="#e5e7eb" {% if car.car_color == '#e5e7eb' %}selected{% endif %}>Белый</option>
+                </select></div>
             </div>
             <div class="grid-2">
-                <div><small>Интервал масла (км)</small><input type="number" name="oil_interval" value="{{ car.oil_interval }}" required></div>
-                <div><small>Расход (л/100 км)</small><input type="number" step="0.1" name="avg_consumption" value="{{ car.avg_consumption }}" required></div>
+                <div><small>Текущий пробег, км</small><input type="number" min="0" name="current_mileage" value="{{ car.current_mileage }}" required></div>
+                <div><small>Пробег при замене масла, км</small><input type="number" min="0" name="last_oil_mileage" value="{{ car.last_oil_mileage }}" required></div>
             </div>
             <div class="grid-2">
-                <div><small>Рабочих дней в мес.</small><input type="number" name="work_days" value="{{ car.work_days }}" required></div>
-                <div><small>Путь туда-обратно (км)</small><input type="number" step="0.5" name="work_dist_roundtrip" value="{{ car.work_dist_roundtrip }}" required></div>
+                <div><small>Интервал замены масла, км</small><input type="number" min="1000" max="30000" name="oil_interval" value="{{ car.oil_interval }}" required></div>
+                <div><small>Средний расход, л/100 км</small><input id="car-month-consumption" type="number" min="1" max="100" step="0.1" name="avg_consumption" value="{{ car.avg_consumption }}" required></div>
             </div>
             <div class="grid-2">
-                <div><small>Выходных дней в мес.</small><input type="number" name="weekend_days" value="{{ car.weekend_days }}" required></div>
-                <div><small>Дела/магазины в день (км)</small><input type="number" step="0.5" name="weekend_dist_per_day" value="{{ car.weekend_dist_per_day }}" required></div>
+                <div><small>Рабочих дней в месяц</small><input id="car-work-days" type="number" min="0" max="31" name="work_days" value="{{ car.work_days }}" required></div>
+                <div><small>До работы и обратно, км</small><input id="car-work-distance" type="number" min="0" max="5000" step="0.5" name="work_dist_roundtrip" value="{{ car.work_dist_roundtrip }}" required></div>
             </div>
             <div class="grid-2">
-                <div><small>Цена бензина (₽/л)</small><input type="number" step="0.01" name="planned_fuel_price" value="{{ car.planned_fuel_price }}" required></div>
-                <div><small>Запас сверху (%)</small><input type="number" step="1" name="buffer_percent" value="{{ car.buffer_percent }}" required></div>
+                <div><small>Дней с поездками в выходные</small><input id="car-weekend-days" type="number" min="0" max="31" name="weekend_days" value="{{ car.weekend_days }}" required></div>
+                <div><small>Км за один выходной день</small><input id="car-weekend-distance" type="number" min="0" max="5000" step="0.5" name="weekend_dist_per_day" value="{{ car.weekend_dist_per_day }}" required></div>
             </div>
-            <button type="submit">Рассчитать бюджет</button>
+            <div class="grid-2">
+                <div><small>Цена бензина, ₽/л</small><input id="car-month-price" type="number" min="0.01" max="10000" step="0.01" name="planned_fuel_price" value="{{ car.planned_fuel_price }}" required></div>
+                <div><small>Запас на непредвиденные поездки</small><input type="text" value="10% — автоматически" readonly aria-label="Резерв 10 процентов"></div>
+            </div>
+            <input type="hidden" name="buffer_percent" value="10">
+            <div style="background:var(--surface-2, #f3f4f6); border-radius:14px; padding:12px; margin:10px 0;">
+                <div style="font-size:12px; color:var(--muted);">Рекомендуемый бюджет на месяц с запасом 10%</div>
+                <div id="car-month-total" style="font-size:25px; font-weight:800; margin:4px 0;">— ₽</div>
+                <div class="grid-2" style="font-size:12px; gap:8px;">
+                    <div>Пробег: <b id="car-month-km">— км</b></div>
+                    <div>Бензин: <b id="car-month-litres">— л</b></div>
+                    <div>Расчётная стоимость: <b id="car-month-base">— ₽</b></div>
+                    <div>Резерв 10%: <b id="car-month-buffer">— ₽</b></div>
+                </div>
+            </div>
+            <button type="submit">Сохранить параметры и бюджет</button>
         </form>
+
+        <div style="border-top:1px solid var(--border, #e5e7eb); margin:18px 0 14px;"></div>
+        <div style="font-weight:700; margin-bottom:4px;">Дальняя поездка</div>
+        <div style="font-size:12px; color:var(--muted); margin-bottom:10px;">Расчёт предполагает полный бак в начале пути и запас топлива 15% перед каждой заправкой.</div>
+        <div class="grid-2">
+            <div><small>Объём бака, л</small><input id="car-trip-tank" type="number" min="1" max="300" step="0.1" value="50"></div>
+            <div><small>Расстояние поездки, км</small><input id="car-trip-distance" type="number" min="1" max="100000" step="1" value="1000"></div>
+        </div>
+        <div class="grid-2">
+            <div><small>Средний расход, л/100 км</small><input id="car-trip-consumption" type="number" min="1" max="100" step="0.1" value="{{ car.avg_consumption }}"></div>
+            <div><small>Цена бензина, ₽/л</small><input id="car-trip-price" type="number" min="0.01" max="10000" step="0.01" value="{{ car.planned_fuel_price }}"></div>
+        </div>
+        <div style="background:var(--surface-2, #f3f4f6); border-radius:14px; padding:12px; margin-top:10px;">
+            <div style="font-size:12px; color:var(--muted);">Ориентировочная стоимость топлива на всю поездку</div>
+            <div id="car-trip-cost" style="font-size:24px; font-weight:800; margin:4px 0;">— ₽</div>
+            <div class="grid-2" style="font-size:12px; gap:8px;">
+                <div>Расход топлива: <b id="car-trip-litres">— л</b></div>
+                <div>Запас хода полного бака: <b id="car-trip-full-range">— км</b></div>
+                <div>Безопасный отрезок: <b id="car-trip-safe-range">— км</b></div>
+                <div>Остановок на заправку: <b id="car-trip-stops">—</b></div>
+            </div>
+            <div id="car-trip-advice" style="font-size:12px; margin-top:10px; line-height:1.45;"></div>
+        </div>
+        <div style="font-size:11px; color:var(--muted); margin-top:8px;">Количество остановок рассчитано с резервом 15%. Если на маршруте разная цена топлива, итоговая стоимость изменится. Частые остановки сами по себе не уменьшают расход — сравнивать нужно цену за литр и безопасный запас хода.</div>
+    </div>
+</div>
+
+<div id="sheet-car-add" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-car-add')">
+    <div class="sheet" style="max-height:88vh;overflow-y:auto;">
+        <div class="row" style="margin-bottom:12px;"><h3 style="margin:0;">＋ Добавить в обслуживание</h3><button type="button" class="secondary small" onclick="closeSheet('sheet-car-add')">✕</button></div>
+        <details open style="padding:8px 0;border-bottom:1px solid var(--border);">
+            <summary style="cursor:pointer;font-weight:700;font-size:13px;">🛒 Расходник или запчасть</summary>
+            <form action="/car/supplies/add" method="post" style="margin-top:10px;">
+                <input type="hidden" name="car_id" value="{{ car.id }}">
+                <input type="text" name="name" maxlength="120" placeholder="Масло, фильтр, лампа..." required>
+                <input type="text" name="quantity" maxlength="40" placeholder="Количество (необязательно)">
+                <button type="submit">Добавить в список покупок</button>
+            </form>
+        </details>
+        <details style="padding:10px 0;">
+            <summary style="cursor:pointer;font-weight:700;font-size:13px;">🌦 Напоминание об обслуживании</summary>
+            <form action="/car/seasonal/add" method="post" style="margin-top:10px;">
+                <input type="hidden" name="car_id" value="{{ car.id }}">
+                <input type="text" name="title" maxlength="80" placeholder="Например, переобуть автомобиль" required>
+                <div class="grid-2">
+                    <select name="category" aria-label="Категория сезонного обслуживания" style="margin:0;">
+                        <option>Шины</option><option>Аккумулятор</option><option>Жидкости</option><option>Страховка</option><option>Техосмотр</option><option>Другое</option>
+                    </select>
+                    <input type="date" name="due_date" aria-label="Дата напоминания" required style="margin:0;">
+                </div>
+                <div class="grid-2" style="margin-top:8px;">
+                    <select name="repeat_months" aria-label="Повторение" style="margin:0;">
+                        <option value="0">Без повтора</option><option value="3">Каждые 3 месяца</option><option value="6">Каждые 6 месяцев</option><option value="12" selected>Каждый год</option><option value="24">Каждые 2 года</option>
+                    </select>
+                    <button type="submit" class="secondary" style="margin:0;">Сохранить напоминание</button>
+                </div>
+            </form>
+        <details style="padding:10px 0;">
+            <summary style="cursor:pointer;font-weight:700;font-size:13px;">📄 Документ или срок действия</summary>
+            <form action="/car/documents/add" method="post" style="margin-top:10px;">
+                <input type="hidden" name="car_id" value="{{ car.id }}">
+                <input type="text" name="title" maxlength="60" placeholder="ОСАГО, КАСКО, техосмотр..." required>
+                <div class="grid-2">
+                    <div><small>Действует до</small><input type="date" name="expires_on" required></div>
+                    <div><small>Напомнить за</small><select name="remind_days" style="margin:0;"><option value="7">7 дней</option><option value="14">14 дней</option><option value="30" selected>30 дней</option><option value="45">45 дней</option><option value="60">60 дней</option></select></div>
+                </div>
+                <button type="submit" class="secondary" style="margin-top:8px;">Сохранить документ</button>
+            </form>
+        </details>
+        </details>
     </div>
 </div>
 
@@ -432,6 +547,8 @@
     <div class="sheet">
         <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">⛽ Внести заправку</h3><button class="secondary small" onclick="closeSheet('sheet-car-fuel')">✕</button></div>
         <form action="/car/fuel" method="post">
+            <input type="hidden" name="car_id" value="{{ car.id }}">
+            <input type="hidden" name="operation_key" value="{{ budget_operation_token }}-car-fuel-{{ car.id }}">
             <input type="number" step="0.01" name="amount" placeholder="Сумма по чеку ₽" style="font-size: 20px; font-weight: 700;" required>
             <input type="number" step="0.01" name="price_per_liter" value="{{ car.planned_fuel_price }}" placeholder="Цена за литр (напр. 74.38)" required>
             <input type="number" name="new_mileage" placeholder="Текущий пробег (необязательно)">
@@ -444,6 +561,8 @@
     <div class="sheet">
         <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">🔧 Запчасти / ТО</h3><button class="secondary small" onclick="closeSheet('sheet-car-maint')">✕</button></div>
         <form action="/car/maintenance" method="post">
+            <input type="hidden" name="car_id" value="{{ car.id }}">
+            <input type="hidden" name="operation_key" value="{{ budget_operation_token }}-car-maintenance-{{ car.id }}">
             <select name="action_type">
                 <option value="parts">🛠 Купил запчасти / ремонт (списать из фонда ТО)</option>
                 <option value="oil_change">🛢 Заменил масло (сбросить счетчик + списать)</option>
@@ -458,15 +577,19 @@
 
 <div id="sheet-car-deposit" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-car-deposit')">
     <div class="sheet">
-        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">💰 Пополнить фонд ТО</h3><button class="secondary small" onclick="closeSheet('sheet-car-deposit')">✕</button></div>
+        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">💰 Пополнить фонд автомобиля</h3><button class="secondary small" onclick="closeSheet('sheet-car-deposit')">✕</button></div>
         <form action="/car/maintenance" method="post">
+            <input type="hidden" name="car_id" value="{{ car.id }}">
+            <input type="hidden" name="operation_key" value="{{ budget_operation_token }}-car-deposit-{{ car.id }}">
             <input type="hidden" name="action_type" value="deposit">
             <input type="number" step="0.01" name="amount" placeholder="Сумма взноса ₽" style="font-size: 20px; font-weight: 700;" required>
             <input type="text" name="title" value="Ежемесячный взнос на амортизацию" placeholder="Комментарий" required>
-            <button type="submit" class="success">Внести в фонд ТО</button>
+            <button type="submit" class="success">Пополнить фонд автомобиля</button>
         </form>
     </div>
 </div>
+
+{% endif %}
 
 <!-- ШТОРКА ИМПОРТА СЛОВ АНГЛИЙСКОГО -->
 <div id="sheet-eng-import" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-eng-import')">
@@ -517,8 +640,8 @@
                 <div style="font-weight: 600;">{{ item.name }}</div>
                 <div style="font-size: 11px; color: var(--muted);">{{ item.store_name }} • Куплено: {{ item.bought_at.strftime('%d.%m %H:%M') if item.bought_at else '' }}</div>
             </div>
-            <form action="/shopping/toggle/{{ item.id }}" method="post" style="margin: 0;">
-                <button type="submit" class="secondary small" style="height: 30px; font-size: 11px;">Вернуть ↩</button>
+            <form action="/shopping/restore/{{ item.id }}" method="post" style="margin: 0;">
+                <button type="submit" class="secondary small" style="height: 30px; font-size: 11px;">Вернуть в список ↩</button>
             </form>
         </div>
         {% endfor %}
@@ -530,67 +653,168 @@
     <div class="sheet">
         <div class="row" style="margin-bottom: 12px;"><h3 id="ft-title" style="margin: 0;">💰 Пополнить фонд</h3><button class="secondary small" onclick="closeSheet('sheet-fund-topup')">✕</button></div>
         <form action="/shopping/fund/topup" method="post">
+            <input type="hidden" name="operation_key" value="{{ budget_operation_token }}-fund-topup">
             <input type="hidden" name="fund_type" id="ft-type" value="food">
             <input type="number" step="0.01" name="amount" placeholder="Сумма пополнения ₽" style="font-size: 20px; font-weight: 700;" required>
             <label class="switch-row"><span>Списать эту сумму с главного бюджета?</span><input type="checkbox" name="deduct_budget" checked></label>
             <button type="submit" class="success" style="margin-top: 8px;">Пополнить фонд</button>
         </form>
         <form action="/shopping/fund/transfer_rem" method="post" style="margin-top: 8px;">
+            <input type="hidden" name="operation_key" value="{{ budget_operation_token }}-fund-remainder">
             <input type="hidden" name="fund_type" id="ft-rem-type" value="food">
             <div style="font-size:12px;color:var(--muted);margin:4px 0;">Куда перенести остаток:</div>
             <select name="target_bank_id" required>
-                {% for bank in banks %}<option value="{{ bank.id }}">{{ bank.name }}</option>{% endfor %}
+                {% for bank in shared_banks %}<option value="{{ bank.id }}">{{ bank.name }}</option>{% endfor %}
             </select>
             <button type="submit" class="secondary" style="height: 40px; font-size: 13px;">🐷 Перенести остаток в выбранную кубышку</button>
         </form>
     </div>
 </div>
 
-<div id="sheet-close-receipt" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-close-receipt')">
+<div id="sheet-create-shopping-fund" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-create-shopping-fund')">
     <div class="sheet">
-        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">🧾 Завершить покупки</h3><button class="secondary small" onclick="closeSheet('sheet-close-receipt')">✕</button></div>
-        <p style="font-size: 12px; color: var(--muted); margin-top: 0;">Введите итоговую сумму чека. Указанные цены отдельных товаров уже учтены.</p>
-        <form action="/shopping/close_receipt" method="post">
+        <div class="row"><h3 style="margin:0">＋ Новый фонд покупок</h3><button type="button" class="secondary small" onclick="closeSheet('sheet-create-shopping-fund')">✕</button></div>
+        <form action="/shopping/fund/create" method="post">
+            <input type="hidden" id="scf-operation-key" name="operation_key" value="{{ budget_operation_token }}-shopping-fund-create">
+            <label for="scf-name">Название фонда</label>
+            <input id="scf-name" name="name" maxlength="50" placeholder="Например, Детские товары" required>
+            <label for="scf-budget">Начальный лимит, ₽</label>
+            <input id="scf-budget" type="number" name="budget" min="0" step="0.01" value="0" required>
+            <input type="hidden" name="deduct_budget" value="on">
+            <p class="fc-shopping-muted">Начальный остаток будет зарезервирован в фонде, а не создан из воздуха.</p>
+            <button type="submit" class="success">Создать фонд</button>
+        </form>
+    </div>
+</div>
+
+<div id="sheet-edit-shopping-fund" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-edit-shopping-fund')">
+    <div class="sheet">
+        <div class="row"><h3 style="margin:0">Настроить фонд</h3><button type="button" class="secondary small" onclick="closeSheet('sheet-edit-shopping-fund')">✕</button></div>
+        <form id="sef-form" action="" method="post">
+            <label for="sef-name">Название</label>
+            <input id="sef-name" name="name" maxlength="50" required>
+            <label for="sef-budget">Лимит, ₽</label>
+            <input id="sef-budget" type="number" name="budget" min="0" step="0.01" required>
+            <p class="fc-shopping-muted">Лимит нельзя уменьшить ниже уже потраченной суммы. Увеличение остатка делается через пополнение; разница при уменьшении вернётся в общий бюджет.</p>
+            <button type="submit" class="success">Сохранить</button>
+        </form>
+    </div>
+</div>
+
+<div id="sheet-topup-custom-fund" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-topup-custom-fund')">
+    <div class="sheet">
+        <div class="row"><h3 id="stcf-title" style="margin:0">Пополнить фонд</h3><button type="button" class="secondary small" onclick="closeSheet('sheet-topup-custom-fund')">✕</button></div>
+        <form id="stcf-form" action="" method="post">
+            <input type="hidden" id="stcf-operation-key" name="operation_key" value="{{ budget_operation_token }}-custom-fund-topup">
+            <label for="stcf-amount">Сумма пополнения, ₽</label>
+            <input id="stcf-amount" type="number" name="amount" min="0.01" step="0.01" placeholder="Сумма" required>
+            <label class="switch-row"><span>Списать с основного бюджета?</span><input type="checkbox" name="deduct_budget" checked></label>
+            <button type="submit" class="success">Пополнить</button>
+        </form>
+    </div>
+</div>
+
+<div id="sheet-close-receipt" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-close-receipt')">
+    <div class="sheet fc-shopping-action-sheet">
+        <div class="fc-shopping-action-heading">
+            <div><h3>🧾 Завершить покупки</h3><p>Сохранение итогов похода в магазин</p></div>
+            <button type="button" class="secondary small" aria-label="Закрыть" onclick="closeSheet('sheet-close-receipt')">✕</button>
+        </div>
+        <p id="cr-estimate-hint" class="fc-shopping-action-description">Введите фактическую итоговую сумму из чека.</p>
+        <form action="/shopping/close_receipt" method="post" class="fc-shopping-action-form">
+            <input type="hidden" name="operation_key" value="{{ budget_operation_token }}-shopping-receipt">
             <input type="hidden" name="selected_item_ids" id="cr-selected-item-ids">
-            <select name="fund_type">
-                <option value="food">🍏 Списать из фонда «Продукты»</option>
-                <option value="household">🧸 Списать из фонда «Быт / Дети»</option>
-            </select>
-            <input type="number" step="0.01" name="receipt_total" id="cr-total-input" placeholder="Итоговая сумма по чеку ₽" style="font-size: 20px; font-weight: 700;" required>
-            <button type="submit" class="success">Закрыть чек и сохранить в операции</button>
+            <label class="fc-shopping-action-field"><span>Списать из фонда</span><select name="fund_type">
+                <option value="food">🍏 Продукты</option>
+                <option value="household">🧸 Быт / Дети</option>
+                {% for fund in shopping_funds %}<option value="custom:{{ fund.id }}">💰 {{ fund.name }}</option>{% endfor %}
+            </select></label>
+            <label class="fc-shopping-action-field"><span>Итоговая сумма по чеку, ₽</span><input type="number" step="0.01" name="receipt_total" id="cr-total-input" inputmode="decimal" placeholder="Например, 2 450,50" required></label>
+            <p class="fc-shopping-action-note">Сумма спишется из выбранного фонда. В общем бюджете учитывается пополнение фонда, если при пополнении было включено списание с основного бюджета.</p>
+            <button type="submit" class="fc-shopping-action-primary">Закрыть чек и сохранить</button>
         </form>
     </div>
 </div>
 
 <div id="sheet-meal-cell" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-meal-cell')">
-    <div class="sheet">
-        <div class="row" style="margin-bottom: 12px;"><h3 id="mc-title" style="margin: 0;">🗓 Выбор блюда</h3><button class="secondary small" onclick="closeSheet('sheet-meal-cell')">✕</button></div>
-        <form action="/mealplan/set" method="post">
+    <div class="sheet fc-meal-picker">
+        <div class="fc-meal-picker-heading"><div><h3 id="mc-title">🗓 Выбор блюда</h3><p>Выберите рецепт или укажите свой вариант</p></div><button type="button" class="secondary small" aria-label="Закрыть выбор блюда" onclick="closeSheet('sheet-meal-cell')">✕</button></div>
+        <form action="/mealplan/set" method="post" class="fc-meal-picker-form">
             <input type="hidden" name="day_index" id="mc-day">
             <input type="hidden" name="meal_type" id="mc-meal">
-            <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">Выберите из Книги рецептов:</div>
-            <select name="recipe_id" id="mc-rec-select">
-                <option value="0">— Свой вариант текстом ниже —</option>
-                {% for cat, r_list in recipes_by_cat.items() %}{% for r in r_list %}
-                <option value="{{ r.id }}">{{ r.title }} ({{ cat }})</option>
-                {% endfor %}{% endfor %}
+            <label for="mc-recipe-search" class="fc-meal-picker-label">Поиск по рецептам</label>
+            <input type="search" id="mc-recipe-search" class="fc-meal-picker-search" placeholder="Например, суп, каша, курица..." autocomplete="off" oninput="filterMealRecipes()">
+            <div id="mc-recipe-list" class="fc-meal-picker-list" role="listbox" aria-label="Блюда из книги рецептов">
+                <div id="mc-recipe-empty" style="padding:10px;text-align:center;color:var(--muted);font-size:12px;">Загружаем рецепты…</div>
+            </div>
+            <select name="recipe_id" id="mc-rec-select" hidden>
+                <option value="0">Свой вариант</option>
             </select>
-            <input type="text" name="custom_title" id="mc-custom" placeholder="Или впишите название блюда вручную...">
-            <button type="submit">Сохранить в меню</button>
+            <div class="fc-meal-picker-custom">
+                <label for="mc-custom" class="fc-meal-picker-label">Или своё блюдо</label>
+                <input type="text" name="custom_title" id="mc-custom" placeholder="Напишите название блюда..." autocomplete="off">
+            </div>
+            <div class="fc-meal-picker-actions">
+                <button type="submit" class="fc-meal-picker-save">Сохранить в меню</button>
+                <button type="submit" class="danger-soft fc-meal-picker-clear" formaction="/mealplan/clear" formmethod="post" formnovalidate onclick="return confirm('Убрать блюдо из этого дня?');">Убрать из меню</button>
+            </div>
         </form>
+
+        <div id="mealplan-move-controls" style="border-top:1px solid var(--border);margin-top:14px;padding-top:12px;">
+            <div style="font-size:13px;font-weight:700;margin-bottom:8px;">↪ Перенести это блюдо</div>
+            <form action="/mealplan/move" method="post" id="mealplan-move-form">
+                <input type="hidden" name="source_day" id="mm-source-day">
+                <input type="hidden" name="source_meal" id="mm-source-meal">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                    <select name="target_day" id="mm-target-day" aria-label="День, куда перенести блюдо">
+                        {% for day in ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'] %}
+                        <option value="{{ loop.index0 }}">{{ day }}</option>
+                        {% endfor %}
+                    </select>
+                    <select name="target_meal" id="mm-target-meal" aria-label="Приём пищи, куда перенести блюдо">
+                        <option value="breakfast">🌅 Завтрак</option>
+                        <option value="lunch">🍲 Обед</option>
+                        <option value="dinner">🌙 Ужин</option>
+                    </select>
+                </div>
+                <p style="font-size:11px;color:var(--muted);margin:6px 0;">Если целевой слот уже занят, перенос не выполнится — существующее блюдо останется на месте.</p>
+                <button type="submit" class="secondary" style="width:100%;">Перенести блюдо</button>
+            </form>
+        </div>
+        <details style="margin-top:10px;">
+            <summary style="cursor:pointer;font-size:12px;color:var(--muted);">Перенести на конкретную дату</summary>
+            <form action="/mealplan/move_to_date" method="post" id="mealplan-move-date-form" style="margin-top:8px;">
+                <input type="hidden" name="source_day" id="md-source-day">
+                <input type="hidden" name="source_meal" id="md-source-meal">
+                <input type="date" name="target_date" id="md-target-date" min="{{ meal_min_date }}" max="{{ meal_max_date }}" required>
+                <button type="submit" class="secondary" style="width:100%;">Перенести без копирования</button>
+            </form>
+        </details>
     </div>
 </div>
 
 <div id="sheet-mealplan-cart" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-mealplan-cart')">
     <div class="sheet">
         <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">🛒 Ингредиенты на неделю</h3><button class="secondary small" onclick="closeSheet('sheet-mealplan-cart')">✕</button></div>
-        <p style="font-size: 12px; color: var(--muted); margin-top: 0;">Снимите галочки с продуктов, которые уже есть дома:</p>
-        <form action="/recipe/to_cart_selected" method="post">
+        <p style="font-size: 12px; color: var(--muted); margin-top: 0;">Уже добавленные продукты отмечены и недоступны для повторного выбора.</p>
+        <form action="/recipe/to_cart_selected" method="post" id="mealplan-cart-form">
             {% if not weekly_ingredients %}<div style="font-size: 13px; color: var(--muted); margin-bottom: 10px;">Добавьте блюда из Книги рецептов в «Меню на неделю».</div>{% endif %}
+            {% if weekly_ingredients %}
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;">
+                <span id="mealplan-cart-summary" role="status" aria-live="polite" style="font-size:12px;color:var(--muted);flex:1;"></span>
+                <button type="button" class="secondary small" onclick="selectMealplanCartMissing()">Выбрать отсутствующие</button>
+                <button type="button" class="secondary small" onclick="clearMealplanCartSelection()">Снять выбор</button>
+            </div>
+            {% endif %}
             {% for ing in weekly_ingredients %}
-            <label class="switch-row"><span>{{ ing }}</span><input type="checkbox" name="selected_items" value="{{ ing }}" checked></label>
+            {% set ing_key = _recipe_ingredient_identity(ing) %}
+            {% set ing_in_cart = ing_key in weekly_ingredients_in_cart %}
+            <label class="switch-row">
+                <span>{{ ing }}{% if ing_in_cart %}<small style="display:block;color:var(--success);font-size:11px;">✓ Уже есть в списке покупок</small>{% endif %}</span>
+                <input type="checkbox" name="selected_items" value="{{ ing }}" data-mealplan-ingredient {% if ing_in_cart %}disabled{% else %}checked{% endif %}>
+            </label>
             {% endfor %}
-            {% if weekly_ingredients %}<button type="submit" class="success" style="margin-top: 10px;">Отправить выбранное в покупки</button>{% endif %}
+            {% if weekly_ingredients %}<button type="submit" class="success" style="margin-top: 10px;">Добавить выбранное в покупки</button>{% endif %}
         </form>
     </div>
 </div>
@@ -610,27 +834,68 @@
 </div>
 <!-- ШТОРКИ АПТЕЧКИ, ЗАПИСИ К ВРАЧУ, СИСТЕМЫ ХРАНЕНИЯ И АРХИВОВ -->
 <div id="sheet-add-treatment" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-add-treatment')">
-    <div class="sheet">
-        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">💊 Назначить приём лекарства</h3><button class="secondary small" onclick="closeSheet('sheet-add-treatment')">✕</button></div>
-        <form action="/health/treatment/add" method="post">
-            <select name="patient_name">
-                {% for m in members %}<option value="{{ m.display_name }}">{{ m.display_name }}</option>{% endfor %}
-                <option value="Ребёнок">Ребёнок</option>
-            </select>
-            <input type="text" name="medicine_name" placeholder="Препарат (например: Нурофен)" required>
+    <div class="sheet fc-health-sheet">
+        <div class="row fc-health-sheet-header" style="margin-bottom:12px;"><h3 style="margin:0;">💊 Новый курс лечения</h3><button type="button" class="secondary small" onclick="closeSheet('sheet-add-treatment')">✕</button></div>
+        <form action="/health/treatment/add" method="post" id="treatment-course-form">
+            <label style="font-size:12px;color:var(--muted);">Пациент</label>
+            <input type="text" name="patient_name" list="treatment-patients" placeholder="Выберите или введите имя" maxlength="80" required>
+            <datalist id="treatment-patients">
+                {% for m in members %}<option value="{{ m.display_name }}">{% endfor %}
+                {% for child in child_profiles %}<option value="{{ child.name }}">{% endfor %}
+            </datalist>
+            <label style="font-size:12px;color:var(--muted);">Препарат</label>
+            <input type="text" name="medicine_name" placeholder="Название препарата" maxlength="120" required>
+            <label style="font-size:12px;color:var(--muted);">Назначенная дозировка</label>
+            <input type="text" name="dosage" placeholder="Например, 5 мл или 1 таблетка" maxlength="80" required>
             <div class="grid-2">
-                <input type="text" name="dosage" placeholder="Доза (напр. 5 мл)" style="margin: 0;" required>
-                <input type="number" step="0.5" name="interval_hours" value="6" placeholder="Интервал (часов)" style="margin: 0;" required>
+                <label style="font-size:12px;color:var(--muted);">Длительность, дней<input type="number" name="duration_days" min="1" max="365" value="10" required></label>
+                <label style="font-size:12px;color:var(--muted);">Приёмов в сутки<input type="number" name="doses_per_day" min="1" max="8" value="3" required></label>
             </div>
-            <input type="text" name="last_temp" placeholder="Текущая температура (необязательно)" style="margin-top: 8px;">
-            <button type="submit" class="success">Запустить трекер приёма</button>
+            <label style="font-size:12px;color:var(--muted);">Относительно еды</label>
+            <select name="meal_relation"><option value="before">До еды</option><option value="with" selected>Во время еды</option><option value="after">После еды</option><option value="fasting">Натощак</option></select>
+            <div style="font-size:12px;font-weight:700;margin:8px 0 5px;">Время приёмов пищи</div>
+            <div class="grid-2">
+                <label style="font-size:11px;color:var(--muted);">Завтрак<input type="time" name="breakfast_time" value="08:00" required></label>
+                <label style="font-size:11px;color:var(--muted);">Обед<input type="time" name="lunch_time" value="13:00" required></label>
+                <label style="font-size:11px;color:var(--muted);">Ужин<input type="time" name="dinner_time" value="19:00" required></label>
+                <label style="font-size:11px;color:var(--muted);">Начало курса<input type="date" name="start_date" value="{{ today_iso }}" required></label>
+            </div>
+            <label style="font-size:12px;color:var(--muted);">Повторять напоминание, если не подтверждено</label>
+            <select name="reminder_interval_minutes"><option value="10">Каждые 10 минут</option><option value="15">Каждые 15 минут</option><option value="30" selected>Каждые 30 минут</option><option value="60">Каждый час</option><option value="120">Каждые 2 часа</option></select>
+            <input type="hidden" name="interval_hours" value="6">
+            <div id="treatment-schedule-preview" style="padding:10px 12px;border-radius:12px;background:var(--bg-secondary,var(--border));font-size:12px;line-height:1.5;margin:8px 0;" aria-live="polite">Предлагаемое время: 08:00, 13:00, 19:00</div>
+            <script>
+            (() => {
+                const form = document.getElementById('treatment-course-form');
+                const output = document.getElementById('treatment-schedule-preview');
+                if (!form || !output || form.dataset.previewReady) return;
+                form.dataset.previewReady = '1';
+                const read = name => form.querySelector('[name="' + name + '"]').value;
+                const format = value => String(Math.floor(value / 60) % 24).padStart(2, '0') + ':' + String(value % 60).padStart(2, '0');
+                const update = () => {
+                    const count = Math.max(1, Math.min(8, Number(read('doses_per_day')) || 1));
+                    const meals = ['breakfast_time','lunch_time','dinner_time'].map(name => {
+                        const parts = read(name).split(':').map(Number);
+                        return parts[0] * 60 + parts[1];
+                    });
+                    let anchors = count <= 3 ? ({1:[meals[0]],2:[meals[0],meals[2]],3:meals})[count] : Array.from({length:count},(_,i)=>Math.round(420+i*900/(count-1)));
+                    const relation = read('meal_relation');
+                    const offset = relation === 'before' ? -30 : relation === 'after' ? 30 : relation === 'fasting' ? -60 : 0;
+                    output.textContent = 'Предлагаемое время первого дня: ' + anchors.map(value => format(Math.max(0,Math.min(1439,value+offset)))).join(' · ') + '. Сверьте его с назначением врача.';
+                };
+                form.addEventListener('input', update);
+                form.addEventListener('change', update);
+                update();
+            })();
+            </script>
+            <p style="font-size:11px;color:var(--muted);line-height:1.4;">Проверьте предложенное расписание по назначению врача перед запуском курса.</p>
+            <button type="submit" class="success">Создать курс и расписание</button>
         </form>
     </div>
 </div>
-
 <div id="sheet-add-med" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-add-med')">
-    <div class="sheet">
-        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">🧰 Добавить в аптечку</h3><button class="secondary small" onclick="closeSheet('sheet-add-med')">✕</button></div>
+    <div class="sheet fc-health-sheet">
+        <div class="row fc-health-sheet-header" style="margin-bottom: 12px;"><h3 style="margin: 0;">🧰 Добавить в аптечку</h3><button class="secondary small" onclick="closeSheet('sheet-add-med')">✕</button></div>
         <form action="/health/med/add" method="post" onsubmit="const b=this.querySelector('button[type=submit]'); if(b){b.disabled=true;b.textContent='Сохраняю…';}">
             <input type="text" name="name" placeholder="Название лекарства" required>
             <input type="text" name="category" list="medicine-category-options" value="Прочее" placeholder="Категория или новая группа">
@@ -648,8 +913,8 @@
 </div>
 
 <div id="sheet-add-visit" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-add-visit')">
-    <div class="sheet">
-        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">🩺 Запись к врачу</h3><button class="secondary small" onclick="closeSheet('sheet-add-visit')">✕</button></div>
+    <div class="sheet fc-health-sheet">
+        <div class="row fc-health-sheet-header" style="margin-bottom: 12px;"><h3 style="margin: 0;">🩺 Запись к врачу</h3><button class="secondary small" onclick="closeSheet('sheet-add-visit')">✕</button></div>
         <form action="/health/visit/add" method="post" onsubmit="const b=this.querySelector('button[type=submit]'); if(b){b.disabled=true;b.textContent='Сохраняю…';}">
             <input type="text" name="patient_name" id="vis-patient" list="patients-datalist" placeholder="Имя и возраст (выберите или впишите, напр. Миша, 4 года)" required>
             <datalist id="patients-datalist">
@@ -676,8 +941,8 @@
 
 
 <div id="sheet-complete-visit" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-complete-visit')">
-    <div class="sheet">
-        <div class="row" style="margin-bottom: 12px;"><h3 id="cv-title" style="margin: 0;">✔ Итоги приёма</h3><button class="secondary small" onclick="closeSheet('sheet-complete-visit')">✕</button></div>
+    <div class="sheet fc-health-sheet">
+        <div class="row fc-health-sheet-header" style="margin-bottom: 12px;"><h3 id="cv-title" style="margin: 0;">✔ Итоги приёма</h3><button class="secondary small" onclick="closeSheet('sheet-complete-visit')">✕</button></div>
         <form id="cv-form" method="post">
             <textarea name="doctor_recommendations" placeholder="Впишите назначения и рекомендации врача для архива здоровья..."></textarea>
             <button type="submit" class="success">Перенести в архив здоровья</button>
@@ -734,7 +999,7 @@
             <h3 id="vd-title" style="margin: 0;">🎤 Идёт запись голоса...</h3>
             <button type="button" class="secondary small" onclick="stopVoiceModal(false)">✕</button>
         </div>
-        <div style="font-size: 12px; color: var(--muted);">Уровень громкости микрофона:</div>
+        <div style="font-size: 12px; color: var(--muted);">Распознавание речи:</div>
         <div class="vu-track"><div id="vd-vu-bar" class="vu-fill"></div></div>
         <div id="vd-preview" style="min-height: 54px; padding: 10px; border: 1.5px solid var(--border); border-radius: 12px; font-size: 14px; margin-bottom: 12px;">
             Говорите — текст появится здесь...
@@ -749,6 +1014,7 @@
     <div class="sheet">
         <div class="row" style="margin-bottom: 10px;"><h3 style="margin: 0;">✏️ Обязательный платёж</h3><button type="button" class="secondary small" onclick="closeSheet('sheet-edit-mandatory')">✕</button></div>
         <form id="emp-form" method="post">
+            <input type="hidden" name="b_mode" value="{{ b_mode }}">
             <input type="text" name="title" id="emp-title" required>
             <input type="number" step="0.01" name="default_amount" id="emp-amt" required>
             <button type="submit">Сохранить</button>
@@ -785,23 +1051,21 @@
 <div id="sheet-dated-meal" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-dated-meal')">
     <div class="sheet">
         <div class="row" style="margin-bottom:12px;"><h3 style="margin:0;">📅 Блюдо на конкретную дату</h3><button class="secondary small" onclick="closeSheet('sheet-dated-meal')">✕</button></div>
-        <form action="/mealplan/date/set" method="post">
+        <form action="/mealplan/date/set" method="post" id="dated-meal-form">
+            <input type="hidden" name="plan_id" id="dm-plan-id" value="0">
             <label style="font-size:12px;color:var(--muted);">Дата</label>
-            <input type="date" name="plan_date" required>
+            <input type="date" name="plan_date" id="dm-plan-date" min="{{ meal_min_date }}" max="{{ meal_max_date }}" required>
             <label style="font-size:12px;color:var(--muted);">Приём пищи</label>
-            <select name="meal_type">
+            <select name="meal_type" id="dm-meal-type">
                 <option value="breakfast">🌅 Завтрак</option>
                 <option value="lunch">🍲 Обед</option>
                 <option value="dinner" selected>🌙 Ужин</option>
             </select>
             <label style="font-size:12px;color:var(--muted);">Рецепт или своё название</label>
-            <select name="recipe_id">
+            <select name="recipe_id" id="dm-recipe-id">
                 <option value="0">— Вписать своё блюдо —</option>
-                {% for cat, r_list in recipes_by_cat.items() %}{% for r in r_list %}
-                <option value="{{ r.id }}">{{ r.title }} ({{ cat }})</option>
-                {% endfor %}{% endfor %}
             </select>
-            <input type="text" name="custom_title" placeholder="Название блюда (если не выбрали рецепт)">
+            <input type="text" name="custom_title" id="dm-custom-title" placeholder="Название блюда (если не выбрали рецепт)">
             <button type="submit">Сохранить план</button>
         </form>
     </div>
@@ -810,11 +1074,12 @@
 <div id="sheet-close-month" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-close-month')">
     <div class="sheet">
         <div class="row" style="margin-bottom:12px;"><h3 style="margin:0;">🗂 Закрытие периода</h3><button class="secondary small" onclick="closeSheet('sheet-close-month')">✕</button></div>
-        <p style="font-size:12px;color:var(--muted);">Семейный период заканчивается {{ family.current_period.split('–')[1] | trim }}. Даты зарплаты у участников могут отличаться. Автоматическое закрытие произойдёт после окончания периода, когда все участники с указанной датой отметят своё поступление как зарплату/аванс. Если деньги задерживаются, период подождёт; при необходимости его можно закрыть вручную. Ручное закрытие можно отменить до начала следующего периода.</p>
+        <p style="font-size:12px;color:var(--muted);">Период заканчивается {{ family.current_period.split('–')[1] | trim }}. Вносите каждое общее поступление отдельной записью: аванс, зарплату, премию, дивиденды и другие доходы. Любое новое общее поступление автоматически сбрасывает подтверждение этого участника. Личные доходы в контроль семейного периода не входят. Когда все поступления внесены, подтвердите это в разделе бюджета. Если доходов не было, выберите «Поступлений не будет». Автоматическое и ручное закрытие ждут подтверждений всех участников, включённых в контроль. Закрытие можно отменить до начала следующего периода.</p>
         {% set close_food = [family.food_fund_budget - family.food_fund_spent, 0] | max %}
         {% set close_house = [family.household_fund_budget - family.household_fund_spent, 0] | max %}
         {% set close_auto = [car.maintenance_fund if car else 0, 0] | max %}
         <form action="/budget/close_month_distribute" method="post" onsubmit="return confirm('Закрыть период и сохранить выбранное распределение остатков?');">
+            <input type="hidden" name="operation_key" value="{{ budget_operation_token }}-period-close">
             {% for key, label, amount in [('food','🍏 Продукты',close_food),('household','🧸 Быт / Дети',close_house),('auto','🚗 Автомобиль',close_auto)] %}
             <div style="border:1px solid var(--border);border-radius:12px;padding:10px;margin-bottom:8px;">
                 <div class="row"><b>{{ label }}</b><b>{{ amount | money }} ₽</b></div>
@@ -822,7 +1087,7 @@
                 <select name="target_{{ key }}">
                     <option value="keep_next">Перенести остаток в бюджет следующего периода</option>
                     <option value="keep_category">Оставить остаток в этой категории без перерасчёта</option>
-                    {% for bank in banks %}<option value="bank_{{ bank.id }}">Перевести в «{{ bank.name }}»</option>{% endfor %}
+                    {% for bank in shared_banks %}<option value="bank_{{ bank.id }}">Перевести в «{{ bank.name }}»</option>{% endfor %}
                 </select>
                 {% else %}<div style="font-size:12px;color:var(--muted);">Нет остатка для распределения</div>{% endif %}
             </div>
