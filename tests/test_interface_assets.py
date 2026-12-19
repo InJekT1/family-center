@@ -20,7 +20,7 @@ class InterfaceAssetTests(unittest.TestCase):
         main = (root / "app" / "main.py").read_text(encoding="utf-8")
         navigation = (root / "static" / "family-center-ui.js").read_text(encoding="utf-8")
         self.assertIn('if tab == "english" and user.show_english:', main)
-        self.assertIn("targetId === 'english'", navigation)
+        self.assertIn("serverRenderedTabs.has(targetId)", navigation)
         self.assertIn("Load the vocabulary and per-user learning progress only on the English page", main)
 
     def test_dashboard_aggregates_member_and_savings_ledgers_in_single_passes(self):
@@ -40,7 +40,11 @@ class InterfaceAssetTests(unittest.TestCase):
     def test_english_course_assets_are_loaded_only_on_the_english_tab(self):
         root = Path(__file__).resolve().parents[1]
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
-        english_assets = index[index.index('english_sync.js'):index.index('family-center-ui.js')]
+        assets_start = index.index('english_sync.js')
+        assets_end = index.index('family-center-ui.js')
+        guard_start = index.rfind("{% if active_tab == 'english' and user.show_english %}", 0, assets_start)
+        english_assets = index[guard_start:assets_end]
+        self.assertGreaterEqual(guard_start, 0)
         self.assertIn("{% if active_tab == 'english' and user.show_english %}", english_assets)
         self.assertIn("english_c2.js", english_assets)
         self.assertNotIn("active_tab not in ['family', 'family_growth']", english_assets)
@@ -3822,7 +3826,7 @@ class HomeQueryPerformanceRegressionTests(unittest.TestCase):
     def test_visible_task_list_items_do_not_requery_their_parent_list(self):
         root = Path(__file__).resolve().parents[1]
         main = (root / "app" / "main.py").read_text(encoding="utf-8")
-        self.assertIn("# Items were fetched only for visible parent lists above.", main)
+        self.assertIn("# Items were fetched once for visible parent lists; access is inherited.", main)
         self.assertIn("items = list_items_by_id.get(tl.id, [])", main)
 
 
