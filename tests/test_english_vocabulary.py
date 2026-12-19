@@ -28,7 +28,9 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
     def test_registry_identity_is_stable_across_translations_and_preserves_merged_senses(self):
         registry = (ROOT / "static" / "english_vocabulary_registry.js").read_text(encoding="utf-8")
         srs = (ROOT / "static" / "english_srs.js").read_text(encoding="utf-8")
-        self.assertIn("return lemma?'lex:'+encodeURIComponent(lemma):''", registry)
+        self.assertIn("const sense=normalize(senseId)", registry)
+        self.assertIn("::sense:", registry)
+        self.assertIn("encodeURIComponent(lemma)+(sense?", registry)
         self.assertIn("if(!current.translations.includes(translation))current.translations.push(translation)", registry)
         self.assertIn("levelItems.set(level,registered)", registry)
         self.assertIn("return {...entry,...item,translations:entry.translations", registry)
@@ -36,6 +38,8 @@ class EnglishVocabularyCumulativeTests(unittest.TestCase):
         self.assertIn("previous.forEach(([oldId,record])=>{const id=idOf(record)||oldId;mergeRecord(id,{...record,id});})", srs)
         self.assertIn("old.attempts=Math.max", srs)
         self.assertIn("old.levels=[...new Set", srs)
+        self.assertIn("senseId:word.senseId||''", srs)
+        self.assertIn("old.senseId=word.senseId||old.senseId||''", srs)
 
     def setUp(self):
         self.course = (ROOT / "static" / "english_course.js").read_text(encoding="utf-8")
