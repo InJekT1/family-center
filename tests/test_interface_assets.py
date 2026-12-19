@@ -3105,7 +3105,7 @@ class EnglishFoundationExamHistoryTests(unittest.TestCase):
     def test_foundation_exam_asset_cache_is_bumped(self):
         root = Path(__file__).resolve().parents[1]
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
-        self.assertIn("english_exams.js?v=10", index)
+        self.assertIn("english_exams.js?v=11", index)
 
 
 class EnglishCertificateCourseCompletionTests(unittest.TestCase):
@@ -3163,7 +3163,7 @@ class EnglishBeginnerExamBlueprintTests(unittest.TestCase):
         script = (root / "static" / "english_exams.js").read_text(encoding="utf-8")
         self.assertIn("I’d like a cup of tea, please.", script)
         self.assertIn("I’d like… — вежливый способ попросить", script)
-        self.assertIn("english_exams.js?v=10", (root / "templates" / "index.html").read_text(encoding="utf-8"))
+        self.assertIn("english_exams.js?v=11", (root / "templates" / "index.html").read_text(encoding="utf-8"))
 
 
 class EnglishA1ListeningPrerequisiteCopyTests(unittest.TestCase):
@@ -3246,7 +3246,7 @@ class EnglishExamAccessHardeningTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         for asset in (
-            "english_exams.js?v=10",
+            "english_exams.js?v=11",
             "english_a2.js?v=29",
             "english_b1.js?v=25",
             "english_b2.js?v=33",
