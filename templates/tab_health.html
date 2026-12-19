@@ -41,8 +41,8 @@
             </details>
             {% endif %}
             {% if tr.created_by_user_id is none or tr.created_by_user_id == user.id %}
-            <div class="row" style="margin-top: 8px; gap: 6px;">
-                <form action="/health/treatment/dose/{{ tr.id }}" method="post" class="row" style="margin: 0; flex: 1; gap: 4px;" onsubmit="if(!confirm(&quot;Подтвердить, что препарат действительно принят?&quot;)) return false; this.querySelector('[name=confirm_dose]').value='yes';">
+            <div class="row fc-health-treatment-actions" style="margin-top: 8px; gap: 6px;">
+                <form action="/health/treatment/dose/{{ tr.id }}" method="post" class="row fc-health-dose-form" style="margin: 0; flex: 1; gap: 4px;" onsubmit="if(!confirm(&quot;Подтвердить, что препарат действительно принят?&quot;)) return false; this.querySelector('[name=confirm_dose]').value='yes';">
                     <input type="text" name="temp" placeholder="Темп. °C" style="width: 85px; height: 36px; margin: 0; font-size: 13px; background: #fff; color: #000;">
                     <button type="submit" class="success small" style="height: 36px; flex: 1;">✔ Приём подтверждён</button><input type="hidden" name="confirm_dose" value="">
                 </form>
@@ -68,11 +68,11 @@
                 {% if not upcoming_visits %}<div style="font-size: 13px; color: var(--muted);">Предстоящих визитов к врачу нет.</div>{% endif %}
                 {% for v in upcoming_visits %}
                 {% set is_due = (now_iso and v.visit_at <= now_iso) %}
-                <div class="health-visit-card" style="border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px;">
+                <div class="health-visit-card fc-health-visit-item" style="border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px;">
                     <div style="font-weight: 700; font-size: 15px;">{{ v.patient_name }} — {{ v.specialty }}</div>
                     <div style="font-size: 12px; color: var(--primary);">📅 {{ v.visit_at | date_ru }} в {{ v.visit_at[11:16] }}{% if v.clinic_place %} • {{ v.clinic_place }}{% endif %}</div>
                     {% if v.notes %}<div style="font-size: 12px; color: var(--muted);">📝 {{ v.notes }}</div>{% endif %}
-                    <div class="row" style="margin-top: 8px; gap: 6px; flex-wrap: wrap;">
+                    <div class="row fc-health-visit-actions" style="margin-top: 8px; gap: 6px; flex-wrap: wrap;">
                         {% if is_due %}
                             {% if v.created_by_user_id is none or v.created_by_user_id == user.id %}
                             <button type="button" class="success small" style="height: 32px;" onclick='openCompleteVisitModal({{ v.id }}, {{ v.specialty | tojson }})'>✔ Приём прошёл</button>
@@ -132,7 +132,7 @@
             <summary style="cursor: pointer; font-weight: 700; font-size: 14px;">{{ cat_name }} ({{ cat_list | length }})</summary>
             <div style="margin-top: 8px;">
                 {% for m in cat_list %}
-                <div class="med-row health-medicine-row" data-mname="{{ m.obj.name | lower }}" style="padding: 8px; border-radius: 12px; margin-bottom: 6px; border: 1px solid {{ '#f59e0b' if m.expiring_soon else 'var(--border)' }}; background: {{ '#fef3c7' if m.expiring_soon else 'transparent' }};">
+                <div class="med-row health-medicine-row fc-health-medicine-item" data-mname="{{ m.obj.name | lower }}" style="padding: 8px; border-radius: 12px; margin-bottom: 6px; border: 1px solid {{ '#f59e0b' if m.expiring_soon else 'var(--border)' }}; background: {{ '#fef3c7' if m.expiring_soon else 'transparent' }};">
                     <div class="row">
                         <div style="flex: 1;">
                             <div style="font-weight: 700; font-size: 14px;">{{ m.obj.name }}</div>
