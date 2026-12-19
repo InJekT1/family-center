@@ -1520,3 +1520,16 @@ body .bottom-nav .nav-item.active{background:var(--accent-soft)!important;color:
 #shopping .fc-shopping-receipt-item>span{min-width:0;overflow-wrap:anywhere;}
 #shopping .fc-shopping-receipt-item>b{flex:0 0 auto;color:var(--text);font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;}
 @media(max-width:360px){#shopping .fc-shopping-history{padding:12px!important;}#shopping .fc-shopping-receipt>summary{gap:7px;padding-inline:8px;}#shopping .fc-shopping-receipt-total{font-size:12px;}}
+
+
+/* Weekly menu overview stays compact until the user expands its details. */
+#shopping .fc-meal-overview{margin-bottom:12px;padding:9px 10px;border:1px solid var(--border);border-radius:14px;background:var(--card);}
+#shopping .fc-meal-overview-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;}
+#shopping .fc-meal-overview-details{flex:1;min-width:0;}
+#shopping .fc-meal-overview-details>summary{cursor:pointer;list-style:none;min-height:36px;display:flex;align-items:center;gap:6px;color:var(--text);font-size:12px;font-weight:700;line-height:1.35;}
+#shopping .fc-meal-overview-details>summary::-webkit-details-marker{display:none;}
+#shopping .fc-meal-overview-details>summary:after{content:"＋";margin-left:auto;color:var(--muted);font-size:14px;}
+#shopping .fc-meal-overview-details[open]>summary:after{content:"−";}
+#shopping .fc-meal-overview-body{padding-top:9px;}
+#shopping .fc-meal-overview-cart{flex:0 0 auto;min-height:34px;padding:0 9px;font-size:11px;white-space:nowrap;}
+@media(max-width:380px){#shopping .fc-meal-overview-heading{align-items:stretch;flex-direction:column;}#shopping .fc-meal-overview-cart{width:100%;}}
