@@ -1,0 +1,95 @@
+import secrets
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from ...core.database import get_db
+from ...core.passwords import verify_password_and_update
+from ...core.security import create_session_token, verify_session_token
+from . import repository
+
+router = APIRouter(prefix="/api/v2/auth", tags=["authentication"])
+
+
+class LoginPayload(BaseModel):
+    username: str = Field(min_length=1, max_length=120)
+    password: str = Field(min_length=1, max_length=1024)
+
+
+def _csrf_valid(request: Request) -> bool:
+    cookie = request.cookies.get("fc_v2_csrf", "")
+    supplied = request.headers.get("x-csrf-token", "")
+    return bool(cookie and supplied and secrets.compare_digest(cookie, supplied))
+
+
+def require_csrf(request: Request) -> None:
+    if not _csrf_valid(request):
+        raise HTTPException(status_code=403, detail="CSRF validation failed")
+
+
+def current_user(request: Request, db: Annotated[Session, Depends(lambda: None)] = None):
+    # Replaced by the app-scoped dependency in create_app; kept as a clear contract.
+    raise RuntimeError("current_user dependency must be bound by create_app")
+
+
+def build_auth_router(session_dependency):
+    scoped = APIRouter(prefix="/api/v2/auth", tags=["authentication"])
+
+    @scoped.get("/csrf")
+    def issue_csrf(response: Response, request: Request):
+        token = request.cookies.get("fc_v2_csrf") or secrets.token_urlsafe(32)
+        response.set_cookie(
+            "fc_v2_csrf", token, httponly=False, secure=request.app.state.settings.cookie_secure,
+            samesite="lax", path="/", max_age=3600,
+        )
+        return {"csrf_token": token}
+
+    @scoped.post("/login")
+    def login(payload: LoginPayload, request: Request, response: Response,
+              _csrf: Annotated[None, Depends(require_csrf)],
+              db: Session = Depends(session_dependency)):
+        user = repository.get_user_by_username(db, payload.username)
+        if user is None:
+            # Keep the response indistinguishable from an incorrect password.
+            raise HTTPException(status_code=401, detail="Неверный логин или пароль")
+        valid, replacement = verify_password_and_update(payload.password, user.hashed_password)
+        if not valid:
+            raise HTTPException(status_code=401, detail="Неверный логин или пароль")
+        if replacement:
+            user.hashed_password = replacement
+            db.commit()
+        settings = request.app.state.settings
+        token = create_session_token(user.id, settings.session_secret, settings.session_ttl_seconds)
+        response.set_cookie(
+            settings.session_cookie_name, token, httponly=True,
+            secure=settings.cookie_secure, samesite="lax", path="/",
+            max_age=settings.session_ttl_seconds,
+        )
+        return {"authenticated": True, "user": {"id": user.id, "username": user.username,
+                "display_name": user.display_name, "family_id": user.family_id}}
+
+    @scoped.get("/me")
+    def me(request: Request, db: Session = Depends(session_dependency)):
+        settings = request.app.state.settings
+        token = request.cookies.get(settings.session_cookie_name)
+        user_id = verify_session_token(token, settings.session_secret)
+        if user_id is None:
+            raise HTTPException(status_code=401, detail="Требуется вход")
+        user = repository.get_user_by_id(db, user_id)
+        if user is None:
+            raise HTTPException(status_code=401, detail="Требуется вход")
+        return {"authenticated": True, "user": {"id": user.id, "username": user.username,
+                "display_name": user.display_name, "family_id": user.family_id}}
+
+    @scoped.post("/logout")
+    def logout(request: Request, response: Response,
+               _csrf: Annotated[None, Depends(require_csrf)]):
+        settings = request.app.state.settings
+        response.delete_cookie(settings.session_cookie_name, path="/", secure=settings.cookie_secure,
+                               httponly=True, samesite="lax")
+        return {"authenticated": False}
+
+    return scoped
