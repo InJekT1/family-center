@@ -2146,7 +2146,15 @@ def home(
     )
 
     active_treatments = (
-        db.query(models.ActiveTreatmentCourse).filter(
+        db.query(models.ActiveTreatmentCourse).options(load_only(
+            models.ActiveTreatmentCourse.id, models.ActiveTreatmentCourse.family_id,
+            models.ActiveTreatmentCourse.created_by_user_id, models.ActiveTreatmentCourse.patient_user_id,
+            models.ActiveTreatmentCourse.patient_name, models.ActiveTreatmentCourse.medicine_name,
+            models.ActiveTreatmentCourse.dosage, models.ActiveTreatmentCourse.next_dose_at,
+            models.ActiveTreatmentCourse.last_temp, models.ActiveTreatmentCourse.logs_json,
+            models.ActiveTreatmentCourse.schedule_json, models.ActiveTreatmentCourse.duration_days,
+            models.ActiveTreatmentCourse.doses_per_day, models.ActiveTreatmentCourse.pending_dose_at,
+        )).filter(
             models.ActiveTreatmentCourse.family_id == family.id,
             models.ActiveTreatmentCourse.is_active == True,
             or_(
@@ -2169,7 +2177,11 @@ def home(
         treatment.confirmed_dose_count = sum(1 for entry in treatment_history if isinstance(entry, dict) and entry.get("status") == "confirmed")
         treatment.dose_history = list(reversed([entry for entry in treatment_history if isinstance(entry, dict)][-10:]))
     raw_meds = (
-        db.query(models.MedicineCabinetItem).filter(models.MedicineCabinetItem.family_id == family.id).all()
+        db.query(models.MedicineCabinetItem).options(load_only(
+            models.MedicineCabinetItem.id, models.MedicineCabinetItem.family_id,
+            models.MedicineCabinetItem.name, models.MedicineCabinetItem.category,
+            models.MedicineCabinetItem.expiry_date, models.MedicineCabinetItem.quantity_note,
+        )).filter(models.MedicineCabinetItem.family_id == family.id).all()
         if tab == "health" else []
     )
     medicine_items = []
@@ -2182,7 +2194,14 @@ def home(
         medicine_items.append({"obj": med, "expired": expired, "expiring_soon": exp_soon})
 
     upcoming_visits = (
-        db.query(models.DoctorAppointment).filter(
+        db.query(models.DoctorAppointment).options(load_only(
+            models.DoctorAppointment.id, models.DoctorAppointment.family_id,
+            models.DoctorAppointment.created_by_user_id, models.DoctorAppointment.patient_user_id,
+            models.DoctorAppointment.patient_name, models.DoctorAppointment.specialty,
+            models.DoctorAppointment.clinic_place, models.DoctorAppointment.visit_at,
+            models.DoctorAppointment.notes, models.DoctorAppointment.doctor_recommendations,
+            models.DoctorAppointment.is_completed,
+        )).filter(
             models.DoctorAppointment.family_id == family.id,
             models.DoctorAppointment.is_completed == False,
             or_(
@@ -2194,7 +2213,14 @@ def home(
         if tab in ("today", "health") else []
     )
     completed_visits = (
-        db.query(models.DoctorAppointment).filter(
+        db.query(models.DoctorAppointment).options(load_only(
+            models.DoctorAppointment.id, models.DoctorAppointment.family_id,
+            models.DoctorAppointment.created_by_user_id, models.DoctorAppointment.patient_user_id,
+            models.DoctorAppointment.patient_name, models.DoctorAppointment.specialty,
+            models.DoctorAppointment.clinic_place, models.DoctorAppointment.visit_at,
+            models.DoctorAppointment.notes, models.DoctorAppointment.doctor_recommendations,
+            models.DoctorAppointment.is_completed,
+        )).filter(
             models.DoctorAppointment.family_id == family.id,
             models.DoctorAppointment.is_completed == True,
             or_(
