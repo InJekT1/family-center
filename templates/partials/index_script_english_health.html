@@ -1,3 +1,4 @@
+        {% if active_tab == 'english' and user.show_english %}
         // --- АНГЛИЙСКИЙ ЯЗЫК ---
         const engWords = [
             {% if all_words %}{% for w in all_words %}
@@ -198,6 +199,7 @@
                 finish.addEventListener('click', () => { location.href = '/?tab=english'; });
                 optBox.appendChild(finish);
             }}
+        {% endif %}
         // --- SERVICE WORKER И МГНОВЕННАЯ СИНХРОНИЗАЦИЯ (POLLING 3.5 СЕК) ---
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('/sw.js?v=23').catch(() => { });
