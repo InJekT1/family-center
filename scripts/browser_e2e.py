@@ -2038,6 +2038,10 @@ def run_online_shopping_receipt_e2e(browser, base_url: str) -> None:
     login(page, base_url)
     page.locator("#nav-shopping").click()
     assert_active_section(page, "shopping")
+    # Data-heavy tabs use a server-rendered navigation. A full document load
+    # creates a fresh in-memory vault session, so complete the normal PIN flow
+    # before interacting with private shopping data on the destination page.
+    unlock_local_vault(page)
 
     item_name = "Online E2E receipt item"
     with page.expect_navigation(wait_until="load"):
