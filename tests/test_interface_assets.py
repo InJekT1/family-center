@@ -15,6 +15,20 @@ from app.main import app, _aggregate_recipe_ingredients, _estimate_recipe_ingred
 
 
 class InterfaceAssetTests(unittest.TestCase):
+    def test_health_section_uses_compact_shared_family_center_surfaces(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates" / "tab_health.html").read_text(encoding="utf-8")
+        css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        self.assertIn('class="card health-panel"', template)
+        self.assertIn('class="health-treatment-card"', template)
+        self.assertIn('class="health-visit-card"', template)
+        self.assertIn('class="med-row health-medicine-row"', template)
+        self.assertIn("#health .health-panel", css)
+        self.assertIn("#health .health-treatment-card", css)
+        self.assertIn("#health .health-medicine-row", css)
+        self.assertIn("color: var(--text) !important", css)
+        self.assertIn("@media (max-width: 560px)", css)
+
     def test_english_vocabulary_is_loaded_only_on_its_server_rendered_tab(self):
         root = Path(__file__).resolve().parents[1]
         main = (root / "app" / "main.py").read_text(encoding="utf-8")
