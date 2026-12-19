@@ -1,0 +1,40 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import create_engine, inspect, text
+
+
+class V2MigrationTests(unittest.TestCase):
+    def test_initial_migration_adds_only_v2_tables_and_can_downgrade(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "migration-test.sqlite"
+            url = f"sqlite:///{database_path.as_posix()}"
+            engine = create_engine(url)
+            with engine.begin() as connection:
+                connection.execute(text(
+                    "CREATE TABLE families (id INTEGER NOT NULL PRIMARY KEY)"
+                ))
+                connection.execute(text(
+                    "CREATE TABLE users (id INTEGER NOT NULL PRIMARY KEY)"
+                ))
+            config = Config(str(root / "alembic.ini"))
+            config.set_main_option("script_location", str(root / "migrations"))
+            config.set_main_option("sqlalchemy.url", url)
+            command.upgrade(config, "head")
+            created = set(inspect(engine).get_table_names())
+            self.assertTrue({
+                "families", "users", "auth_sessions", "login_attempts",
+                "tasks", "calendar_events", "alembic_version",
+            }.issubset(created))
+            command.downgrade(config, "base")
+            remaining = set(inspect(engine).get_table_names())
+            self.assertEqual(remaining, {"families", "users"})
+            engine.dispose()
+
+
+if __name__ == "__main__":
+    unittest.main()
