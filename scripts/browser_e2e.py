@@ -436,11 +436,14 @@ def run_desktop(browser, base_url: str) -> None:
     page.add_init_script("""(() => {
         const foreignSnapshot = """ + __import__("json").dumps(foreign_snapshot) + """;
         const originalFetch = window.fetch.bind(window);
-        let intercepted = false;
+        // This init script runs again on every reload. Persist the one-shot
+        // marker for this tab so later reloads use the real authenticated API.
+        let intercepted = sessionStorage.getItem('fc_e2e_foreign_snapshot_once') === '1';
         window.fetch = (input, init) => {
             const url = typeof input === 'string' ? input : (input?.url || '');
             if (!intercepted && url.includes('/api/offline/tasks')) {
                 intercepted = true;
+                sessionStorage.setItem('fc_e2e_foreign_snapshot_once', '1');
                 return Promise.resolve(new Response(JSON.stringify(foreignSnapshot), {
                     status: 200, headers: { 'Content-Type': 'application/json' }
                 }));
