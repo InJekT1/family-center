@@ -3792,3 +3792,5 @@ class HomeModuleLazyLoadingTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         main = (root / "app" / "main.py").read_text(encoding="utf-8")
         self.assertIn('if tab == "storage" else []', main)
+        self.assertIn('if tab == "health" else []', main)
+        self.assertIn('if tab == "health" else set()', main)
