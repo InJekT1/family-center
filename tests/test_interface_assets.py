@@ -23,6 +23,11 @@
         self.assertIn("max-height: calc(100dvh - 100px", css)
         self.assertIn("grid-template-columns: repeat(2, minmax(0, 1fr))", css)
 
+        health_script = (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+        self.assertIn("let medicineSearchCache = null", health_script)
+        self.assertIn("medicineSearchCache = Array.from(document.querySelectorAll('.med-cat-group'))", health_script)
+        self.assertIn("item.name.includes(query)", health_script)
+
     def test_english_vocabulary_is_loaded_only_on_its_server_rendered_tab(self):
         root = Path(__file__).resolve().parents[1]
         main = (root / "app" / "main.py").read_text(encoding="utf-8")
