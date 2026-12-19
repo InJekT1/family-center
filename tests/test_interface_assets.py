@@ -3769,3 +3769,26 @@ class HomeQueryPerformanceRegressionTests(unittest.TestCase):
         main = (root / "app" / "main.py").read_text(encoding="utf-8")
         self.assertIn("# Items were fetched only for visible parent lists above.", main)
         self.assertIn("items = list_items_by_id.get(tl.id, [])", main)
+
+
+class HomeModuleLazyLoadingTests(unittest.TestCase):
+    def test_vehicle_history_and_analytics_are_loaded_only_on_auto_tab(self):
+        root = Path(__file__).resolve().parents[1]
+        main = (root / "app" / "main.py").read_text(encoding="utf-8")
+        marker = "    # Detailed vehicle history and analytics are only needed on the Auto tab."
+        start = main.index(marker)
+        end = main.index("    # Load the vocabulary and per-user learning progress only on the English page.", start)
+        block = main[start:end]
+        self.assertIn('if tab == "auto":', block)
+        self.assertIn('car_logs = []', block)
+        self.assertIn('car_supply_items = []', block)
+        self.assertIn('analytics_cost_per_1000_km = None', block)
+        self.assertIn('db.query(models.CarLog)', block)
+        query_pos = block.index('db.query(models.CarLog)')
+        guard_pos = block.index('if tab == "auto":')
+        self.assertLess(guard_pos, query_pos)
+
+    def test_storage_catalog_is_loaded_only_on_storage_tab(self):
+        root = Path(__file__).resolve().parents[1]
+        main = (root / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn('if tab == "storage" else []', main)
