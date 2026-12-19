@@ -186,6 +186,8 @@
   document.addEventListener('DOMContentLoaded',renderLevels);
   window.addEventListener('storage',renderLevels);
   window.addEventListener('family-english-progress',renderLevels);
+  window.addEventListener('family-english-sync-ready',renderLevels);
+  window.addEventListener('family-english-legacy-imported',renderLevels);
   renderLevels();
   window.FamilyEnglishExams={refresh:renderLevels};
 })();
