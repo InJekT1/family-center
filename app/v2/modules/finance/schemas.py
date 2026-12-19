@@ -44,19 +44,20 @@ class FinanceMandatoryCreate(BaseModel):
     is_shared: bool = True
 
 
-class PaydaySetting(BaseModel):
+class IncomeDateSetting(BaseModel):
     user_id: int
-    salary_day: int | None = Field(default=None, ge=1, le=31)
+    day_of_month: int = Field(ge=1, le=31)
+    title: str = Field(default="Поступление", min_length=1, max_length=80)
 
 
 class FinanceCycleUpdate(BaseModel):
-    paydays: list[PaydaySetting] = Field(max_length=50)
+    income_dates: list[IncomeDateSetting] = Field(max_length=100)
 
     @model_validator(mode="after")
-    def unique_members(self):
-        ids = [item.user_id for item in self.paydays]
-        if len(ids) != len(set(ids)):
-            raise ValueError("Участник указан несколько раз")
+    def unique_income_dates(self):
+        keys = [(item.user_id, item.day_of_month) for item in self.income_dates]
+        if len(keys) != len(set(keys)):
+            raise ValueError("У одного участника повторяется дата поступления")
         return self
 
 
