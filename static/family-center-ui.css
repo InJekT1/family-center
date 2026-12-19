@@ -1645,3 +1645,124 @@ body .bottom-nav .nav-item.active{background:var(--accent-soft)!important;color:
   #health .health-treatment-card form.row button { flex: 1 1 auto; }
   #health .health-visit-card .row { gap: 5px; }
 }
+
+
+/* Health workflows: unified bottom sheets for treatment, medicine and visits */
+#sheet-add-treatment .fc-health-sheet,
+#sheet-add-med .fc-health-sheet,
+#sheet-add-visit .fc-health-sheet,
+#sheet-complete-visit .fc-health-sheet {
+  width: min(100%, 560px);
+  box-sizing: border-box;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 22px 22px 0 0;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 -12px 40px color-mix(in srgb, var(--text) 10%, transparent);
+}
+.fc-health-sheet .fc-health-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  margin-bottom: 14px !important;
+  border-bottom: 1px solid var(--border);
+}
+.fc-health-sheet .fc-health-sheet-header h3 {
+  font-size: 17px;
+  font-weight: 780;
+  letter-spacing: -.025em;
+  line-height: 1.25;
+}
+.fc-health-sheet .fc-health-sheet-header button {
+  flex: 0 0 36px;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  border-radius: 11px;
+}
+.fc-health-sheet form {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+.fc-health-sheet form > label,
+.fc-health-sheet form .grid-2 > label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--muted) !important;
+  font-size: 11px !important;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.fc-health-sheet form > input,
+.fc-health-sheet form > select,
+.fc-health-sheet form > textarea,
+.fc-health-sheet form .grid-2 input,
+.fc-health-sheet form .grid-2 select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 43px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--primary) 2%, var(--card));
+  color: var(--text);
+  font-size: 14px;
+}
+.fc-health-sheet form textarea {
+  min-height: 112px;
+  resize: vertical;
+}
+.fc-health-sheet form .grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin: 0;
+}
+.fc-health-sheet form .grid-2 > label input {
+  margin-top: 0;
+}
+.fc-health-sheet form > button[type="submit"] {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 5px;
+  border-radius: 13px;
+  font-weight: 750;
+}
+#treatment-schedule-preview {
+  border: 1px solid color-mix(in srgb, var(--primary) 16%, var(--border));
+  background: color-mix(in srgb, var(--primary) 6%, var(--card)) !important;
+  color: var(--text);
+  padding: 11px 12px !important;
+  border-radius: 13px !important;
+}
+.fc-health-sheet form > p {
+  margin: 0;
+  padding: 2px 1px;
+}
+@media (max-width: 560px) {
+  #sheet-add-treatment .fc-health-sheet,
+  #sheet-add-med .fc-health-sheet,
+  #sheet-add-visit .fc-health-sheet,
+  #sheet-complete-visit .fc-health-sheet {
+    width: 100%;
+    max-height: calc(100dvh - 100px - env(safe-area-inset-top, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 15px 14px calc(16px + env(safe-area-inset-bottom, 0px));
+    margin-bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+  }
+  .fc-health-sheet form .grid-2 { gap: 8px; }
+  .fc-health-sheet form .grid-2 > label { font-size: 10px !important; }
+  .fc-health-sheet form > input,
+  .fc-health-sheet form > select,
+  .fc-health-sheet form .grid-2 input { min-height: 42px; }
+}
