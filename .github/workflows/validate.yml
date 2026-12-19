@@ -90,6 +90,12 @@ jobs:
           VOICE_UPLOAD_DIR: /tmp/family-center-voice
         run: python -m unittest tests.test_v2_tasks_calendar_api -v
 
+      - name: Run v2 shopping API tests
+        env:
+          SESSION_SECRET: ci-only-session-secret
+          VOICE_UPLOAD_DIR: /tmp/family-center-voice
+        run: python -m unittest tests.test_v2_shopping_api -v
+
       - name: Run v2 migration tests
         env:
           SESSION_SECRET: ci-only-session-secret
