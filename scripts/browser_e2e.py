@@ -1454,7 +1454,9 @@ def run_mobile(browser, base_url: str) -> None:
 
     sync_calls = {"tasks": 0, "task_state": 0, "budget": 0, "budget_transaction": 0}
     reject_identity_sync = {"enabled": False}
+    reject_task_conflict = {"enabled": False}
     task_sync_order = []
+    task_sync_action_ids = []
 
     def serve_offline_tasks(route):
         sync_calls["tasks"] += 1
@@ -1487,9 +1489,17 @@ def run_mobile(browser, base_url: str) -> None:
         assert payload["task_item_id"] == 7001
         assert payload["expected_user_id"] == 1 and payload["expected_family_id"] == 1
         assert isinstance(payload.get("base_is_done"), bool), "Task sync must include the state it was based on"
-        assert payload.get("base_updated_at") == "2026-12-15T12:00:00", "Task sync must include its base revision"
+        assert payload.get("base_updated_at") in ("2026-12-15T12:00:00", "2026-12-15T12:05:00"), "Task sync must include its current base revision"
+        task_sync_action_ids.append(payload["action_id"])
         if reject_identity_sync["enabled"]:
             route.fulfill(status=409, json={"error": "identity_mismatch"})
+            return
+        if reject_task_conflict["enabled"]:
+            reject_task_conflict["enabled"] = False
+            route.fulfill(status=409, json={
+                "error": "task_state_conflict", "current_is_done": True,
+                "current_updated_at": "2026-12-15T12:05:00"
+            })
             return
         task_sync_order.append(payload["is_done"])
         route.fulfill(status=200, json={"status": "applied", "action_id": payload["action_id"]})
@@ -1549,6 +1559,41 @@ def run_mobile(browser, base_url: str) -> None:
     )
     assert queue_state == [], f"Successfully synced operations should be removed; got {queue_state!r}"
     assert task_sync_order == [True, False, True], f"Offline task changes must sync in creation order: {task_sync_order!r}"
+
+    # A real task-state conflict is blocked until the user explicitly rebases it.
+    reject_task_conflict["enabled"] = True
+    offline_checkbox.uncheck()
+    offline_page.wait_for_function("""() => {
+        const panel = document.getElementById('offline-conflict-panel');
+        return !!panel && panel.textContent.includes('Повторить моё изменение');
+    }""", timeout=8000)
+    blocked_task = offline_page.evaluate("""async () => {
+        const store = await window.FamilyCenterSecureSession.getStore();
+        const queue = await store.list('queue');
+        return queue.filter(item => item.error_code === 'task_state_conflict').map(item => ({
+            action_id: item.action_id, status: item.status
+        }));
+    }""")
+    assert len(blocked_task) == 1 and blocked_task[0]["status"] == "blocked", (
+        f"Expected one blocked task operation before explicit rebase: {blocked_task!r}"
+    )
+    original_action_id = blocked_task[0]["action_id"]
+    offline_page.get_by_role("button", name="Повторить моё изменение").click()
+    offline_page.wait_for_function("""async () => {
+        const store = await window.FamilyCenterSecureSession.getStore();
+        const queue = await store.list('queue');
+        return queue.length === 0;
+    }""", timeout=8000)
+    assert task_sync_action_ids[-2:] == [original_action_id, original_action_id], (
+        "Rebasing a rejected task operation must preserve its action ID and must not leave a duplicate queue row: "
+        f"{task_sync_action_ids[-2:]!r}"
+    )
+    offline_checkbox.check()
+    offline_page.wait_for_function("""async () => {
+        const store = await window.FamilyCenterSecureSession.getStore();
+        const queue = await store.list('queue');
+        return queue.length === 0;
+    }""", timeout=8000)
 
     # A session change after the initial snapshot must leave the operation retryable,
     # not mark it as a permanent data conflict.
