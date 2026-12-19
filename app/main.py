@@ -6966,31 +6966,33 @@ def reopen_budget_period(request: Request, db: Session = Depends(database.get_db
 
         car_states = snapshot.get("cars")
         if car_states is not None:
-            for car_state in car_states:
-                car = db.query(models.CarProfile).filter(
-                    models.CarProfile.id == car_state["id"],
-                    models.CarProfile.family_id == user.family_id
-                ).first()
-                if car:
-                    car.maintenance_fund = car_state["maintenance_fund"]
-                    car.fuel_spent_month = car_state["fuel_spent_month"]
+            restore_car_states = car_states
         else:
             # Backward compatibility with snapshots created before multi-car support.
-            car_state = snapshot.get("car")
-            if car_state:
-                car = db.query(models.CarProfile).filter(
-                    models.CarProfile.id == car_state["id"],
-                    models.CarProfile.family_id == user.family_id
-                ).first()
-                if car:
-                    car.maintenance_fund = car_state["maintenance_fund"]
-                    car.fuel_spent_month = car_state["fuel_spent_month"]
+            legacy_car_state = snapshot.get("car")
+            restore_car_states = [legacy_car_state] if legacy_car_state else []
+        car_ids = [item["id"] for item in restore_car_states]
+        cars_by_id = {
+            car.id: car for car in db.query(models.CarProfile).filter(
+                models.CarProfile.family_id == user.family_id,
+                models.CarProfile.id.in_(car_ids or [-1]),
+            ).all()
+        }
+        for car_state in restore_car_states:
+            car = cars_by_id.get(car_state["id"])
+            if car:
+                car.maintenance_fund = car_state["maintenance_fund"]
+                car.fuel_spent_month = car_state["fuel_spent_month"]
 
-        for item in snapshot.get("banks", []):
-            bank = db.query(models.PiggyBank).filter(
-                models.PiggyBank.id == item["id"],
-                models.PiggyBank.family_id == user.family_id
-            ).first()
+        bank_states = snapshot.get("banks", [])
+        banks_by_id = {
+            bank.id: bank for bank in db.query(models.PiggyBank).filter(
+                models.PiggyBank.family_id == user.family_id,
+                models.PiggyBank.id.in_([item["id"] for item in bank_states] or [-1]),
+            ).all()
+        }
+        for item in bank_states:
+            bank = banks_by_id.get(item["id"])
             if bank:
                 restored_amount = float(item["current_amount"])
                 current_amount = float(bank.current_amount or 0.0)
@@ -7006,19 +7008,27 @@ def reopen_budget_period(request: Request, db: Session = Depends(database.get_db
                 else:
                     bank.current_amount = restored_amount
 
-        for item in snapshot.get("mandatory", []):
-            payment = db.query(models.MandatoryPayment).filter(
-                models.MandatoryPayment.id == item["id"],
-                models.MandatoryPayment.family_id == user.family_id
-            ).first()
+        mandatory_states = snapshot.get("mandatory", [])
+        payments_by_id = {
+            payment.id: payment for payment in db.query(models.MandatoryPayment).filter(
+                models.MandatoryPayment.family_id == user.family_id,
+                models.MandatoryPayment.id.in_([item["id"] for item in mandatory_states] or [-1]),
+            ).all()
+        }
+        for item in mandatory_states:
+            payment = payments_by_id.get(item["id"])
             if payment:
                 payment.is_paid_this_month = item["is_paid_this_month"]
 
-        for item in snapshot.get("transactions", []):
-            transaction = db.query(models.Transaction).filter(
-                models.Transaction.id == item["id"],
-                models.Transaction.family_id == user.family_id
-            ).first()
+        transaction_states = snapshot.get("transactions", [])
+        transactions_by_id = {
+            transaction.id: transaction for transaction in db.query(models.Transaction).filter(
+                models.Transaction.family_id == user.family_id,
+                models.Transaction.id.in_([item["id"] for item in transaction_states] or [-1]),
+            ).all()
+        }
+        for item in transaction_states:
+            transaction = transactions_by_id.get(item["id"])
             if transaction:
                 transaction.is_archived = item["is_archived"]
                 transaction.period_label = item["period_label"]
