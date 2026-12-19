@@ -9,7 +9,9 @@ Revision `0001_v2_core` creates only the new v2-owned tables:
 - `auth_sessions` — server-side session revocation and expiry.
 - `login_attempts` — persistent login throttling; stored keys are HMAC digests, not raw usernames or IP addresses.
 - `tasks` — family-scoped tasks.
-- `calendar_events` — family-scoped calendar events.\n\nRevision `0002_v2_shopping` adds `shopping_items_v2` with family ownership, item-level store, quantity, notes, purchased state, and purchase timestamp. It is separate from legacy shopping tables; no existing shopping data is copied or altered.
+- `calendar_events` — family-scoped calendar events.
+
+Revision `0002_v2_shopping` adds `shopping_items_v2` with family ownership, item-level store, quantity, notes, purchased state, and purchase timestamp. It is separate from legacy shopping tables; no existing shopping data is copied or altered.
 
 It deliberately does not create, rename, or alter the legacy `users` and `families` tables. Those tables are prerequisites and must already exist with compatible primary keys. A full legacy-to-v2 data mapping is a separate, reviewed migration project.
 
