@@ -33,7 +33,7 @@ class FinancePeriodTests(unittest.TestCase):
             FinanceTransactionCreate(entry_type="expense", category="X", amount=10,
                                      is_salary_contribution=True)
 
-    def test_duplicate_payday_member_is_rejected(self):
+    def test_duplicate_income_date_for_member_is_rejected(self):
         with self.assertRaises(ValueError):
             FinanceCycleUpdate(paydays=[{"user_id": 1, "salary_day": 10},
                                         {"user_id": 1, "salary_day": 15}])
