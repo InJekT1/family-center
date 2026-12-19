@@ -1427,7 +1427,10 @@ def home(
         if can_user_see(mp, user.id)
         and bool(mp.is_shared) == (b_mode != "personal")
     ]
-    categories = db.query(models.Category).filter(models.Category.family_id == family.id).all()
+    categories = (
+        db.query(models.Category).filter(models.Category.family_id == family.id).all()
+        if tab in {"today", "budget"} else []
+    )
 
     if edit_period and edit_period != family.current_period:
         active_period_label = edit_period
@@ -2460,7 +2463,12 @@ def home(
     ru_months = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"]
     ru_weekdays = ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"]
     today_label = f"Сегодня, {ru_weekdays[today.weekday()]}, {today.day} {ru_months[today.month - 1]} {today.year}"
-    salary_cycle_status = get_salary_cycle_status(db, family.id, family.current_period)
+    # Salary confirmations are displayed only in Budget; rollover checks above
+    # still calculate them when a period actually needs to close.
+    salary_cycle_status = (
+        get_salary_cycle_status(db, family.id, family.current_period)
+        if tab == "budget" else None
+    )
 
     return templates.TemplateResponse(
         request=request, name="index.html",
