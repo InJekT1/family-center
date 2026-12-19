@@ -126,3 +126,16 @@ button { color: inherit; }
 .fc-event-row:last-child { border-bottom: 0; }
 .fc-event-row strong { font-size: 12px; font-weight: 650; }
 .fc-event-row span { color: var(--fc-muted); font-size: 10px; }
+
+.fc-shopping-count { margin: -5px 0 5px; color: var(--fc-muted); font-size: 10px; }
+.fc-shopping-form input[name="title"] { flex: 1.4; }
+.fc-shopping-form input[name="store_name"] { flex: 1; }
+.fc-shopping-row { align-items: flex-start; }
+.fc-shopping-copy { display: flex; flex-direction: column; gap: 3px; }
+.fc-shopping-copy strong { font-size: 12px; font-weight: 650; }
+.fc-shopping-copy small { color: var(--fc-muted); font-size: 10px; }
+@media (max-width: 420px) {
+  .fc-shopping-form { gap: 5px; }
+  .fc-shopping-form input { padding: 0 7px; font-size: 11px; }
+  .fc-shopping-form button { flex-basis: 36px; width: 36px; height: 39px; }
+}
