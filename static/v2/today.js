@@ -217,6 +217,61 @@
       row.append(copy, add);
       recipeList.append(row);
 
+      const ingredientTools = document.createElement("details");
+      ingredientTools.className = "fc-recipe-select";
+      const ingredientSummary = document.createElement("summary");
+      ingredientSummary.textContent = "Выбрать ингредиенты";
+      const ingredientForm = document.createElement("form");
+      ingredientForm.className = "fc-recipe-ingredients";
+      const ingredientNames = (recipe.ingredients || "").split(/[\\n;,]+/).map((value) => value.trim()).filter(Boolean);
+      const uniqueIngredients = [...new Map(ingredientNames.map((value) => [value.toLocaleLowerCase("ru-RU"), value])).values()];
+      uniqueIngredients.forEach((ingredient) => {
+        const label = document.createElement("label");
+        label.className = "fc-check-line";
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.name = "ingredient";
+        checkbox.value = ingredient;
+        checkbox.checked = true;
+        label.append(checkbox, document.createTextNode(" " + ingredient));
+        ingredientForm.append(label);
+      });
+      const storeInput = document.createElement("input");
+      storeInput.name = "store_name";
+      storeInput.maxLength = 100;
+      storeInput.placeholder = "Магазин (необязательно)";
+      ingredientForm.append(storeInput);
+      const selectedButton = document.createElement("button");
+      selectedButton.type = "submit";
+      selectedButton.className = "fc-small-button";
+      selectedButton.textContent = "Добавить выбранное";
+      ingredientForm.append(selectedButton);
+      ingredientForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const selected = [...ingredientForm.querySelectorAll('input[name="ingredient"]:checked')].map((input) => input.value);
+        if (!selected.length) {
+          document.getElementById("dashboard-note").textContent = "Выберите хотя бы один ингредиент.";
+          return;
+        }
+        selectedButton.disabled = true;
+        try {
+          const result = await apiRequest("/api/v2/recipes/" + recipe.id + "/add-to-shopping", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ selected_ingredients: selected, store_name: storeInput.value })
+          });
+          document.getElementById("dashboard-note").textContent =
+            "Добавлено: " + result.created_count + ", уже было в списке: " + result.skipped_count + ".";
+          await showDashboard();
+        } catch (error) {
+          document.getElementById("dashboard-note").textContent = error.message;
+        } finally {
+          selectedButton.disabled = false;
+        }
+      });
+      ingredientTools.append(ingredientSummary, ingredientForm);
+      recipeList.append(ingredientTools);
+
       if (recipe.owner_id === snapshot.current_user_id) {
         const tools = document.createElement("details");
         tools.className = "fc-recipe-edit";
