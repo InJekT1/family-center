@@ -9,6 +9,9 @@ from app.v2.modules.family.models import Family
 from app.v2.modules.identity.models import AuthSession, LoginAttempt, User
 from app.v2.modules.tasks.models import Task
 from app.v2.modules.calendar.models import CalendarEvent
+from app.v2.modules.shopping.models import ShoppingItem
+from app.v2.modules.recipes.models import Recipe
+from app.v2.modules.meals.models import WeeklyMealPlan, DatedMealPlan
 
 config = context.config
 if config.config_file_name is not None:
@@ -19,7 +22,7 @@ if database_url:
     config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 
 target_metadata = Base.metadata
-MIGRATED_TABLES = {"auth_sessions", "login_attempts", "tasks", "calendar_events"}
+MIGRATED_TABLES = {\n    "auth_sessions", "login_attempts", "tasks", "calendar_events",\n    "shopping_items_v2", "recipes_v2", "weekly_meal_plans_v2", "dated_meal_plans_v2",\n}
 
 
 def include_object(obj, name, type_, reflected, compare_to):
