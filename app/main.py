@@ -121,7 +121,7 @@ def _aggregate_recipe_ingredients(recipe_ingredients):
     totals = {}
 
     for raw_recipe in recipe_ingredients or []:
-        for part in re.split(r",(?!\\d)|[;\\n]+", raw_recipe or ""):
+        for part in re.split(r",(?!\d)|[;\n]+", raw_recipe or ""):
             product, quantity, dimension, base_amount = _parse_recipe_ingredient(part)
             product = " ".join(product.strip(" -–—:").split())
             if not product:
