@@ -191,6 +191,9 @@
   // device its owner cannot be inferred. The signed-in user must explicitly
   // inspect and confirm the one-time import into this account's namespace.
   const hasLegacyCandidate=KEYS.some(key=>originalGetItem.call(localStorage,key)!==null);
+  // Public readiness signals let the vocabulary migration wait for the account
+  // snapshot and let review UI pause until legacy ownership is confirmed.
+  window.FamilyEnglishLegacyImportPending=hasLegacyCandidate;
   if(status&&hasLegacyCandidate){
     const recovery=document.createElement('details');
     recovery.id='english-legacy-recovery';
@@ -238,6 +241,8 @@
         catch(_){result.textContent='Не удалось сохранить данные. Освободи место на устройстве и повтори.';}
       });
       legacySnapshot=null; confirm.hidden=true;
+      window.FamilyEnglishLegacyImportPending=false;
+      window.dispatchEvent(new CustomEvent('family-english-legacy-imported'));
       result.textContent='Импортировано разделов: '+imported+'. Старые исходные записи не удалены. Синхронизируем прогресс этого аккаунта…';
       schedule();
     });
@@ -251,7 +256,14 @@
     revision=Number(server.revision)||0;
     lastServerUpdated=server.updated_at||'';
     ready=true;
+    window.FamilyEnglishSyncReady=true;
+    window.dispatchEvent(new CustomEvent('family-english-sync-ready'));
     await syncNow();
     window.setInterval(poll,45000);
-  }).catch(error=>{ready=true;say('Синхронизация недоступна: '+(error.message||'проверь подключение')) ;});
+  }).catch(error=>{
+    ready=true;
+    window.FamilyEnglishSyncReady=true;
+    window.dispatchEvent(new CustomEvent('family-english-sync-ready'));
+    say('Синхронизация недоступна: '+(error.message||'проверь подключение'));
+  });
 })();
