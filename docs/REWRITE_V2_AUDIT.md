@@ -10,7 +10,7 @@
 
 ## Размер и структура
 - app/main.py: 3 367 строк, 101 HTTP/WebSocket route decorator.
-- app/models.py: 32 SQLAlchemy-модели/таблицы.
+- app/models.py: 34 SQLAlchemy-модели/таблицы.
 - app/database.py: общий SQLAlchemy engine/session и SQLite pragmas.
 - templates/index.html: большая оболочка интерфейса.
 - Отдельные вкладки: today, budget, shopping, health, english, tasks, storage, settings, chat, auto.
