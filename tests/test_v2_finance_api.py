@@ -85,6 +85,21 @@ class V2FinanceApiTests(unittest.TestCase):
         finally:
             spouse.close()
 
+    def test_period_close_blocks_entries_until_reopened(self):
+        closed = self.client.post("/api/v2/finance/period/close", headers=self.headers())
+        self.assertEqual(closed.status_code, 200)
+        self.assertEqual(closed.json()["status"], "closed")
+        blocked = self.client.post("/api/v2/finance/transactions", json={
+            "entry_type": "expense", "category": "Продукты", "amount": 100,
+        }, headers=self.headers())
+        self.assertEqual(blocked.status_code, 409)
+        reopened = self.client.post("/api/v2/finance/period/reopen", headers=self.headers())
+        self.assertEqual(reopened.status_code, 200)
+        accepted = self.client.post("/api/v2/finance/transactions", json={
+            "entry_type": "expense", "category": "Продукты", "amount": 100,
+        }, headers=self.headers())
+        self.assertEqual(accepted.status_code, 201)
+
     def test_accounts_and_mandatory_payments_are_family_scoped(self):
         account = self.client.post("/api/v2/finance/accounts", json={
             "name": "Подушка", "target_amount": 50000, "is_shared": False,
