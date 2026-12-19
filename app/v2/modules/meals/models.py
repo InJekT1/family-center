@@ -37,7 +37,7 @@ class DatedMealPlan(Base):
     family_id: Mapped[int] = mapped_column(
         ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    plan_date: Mapped[date] = mapped_column(Date, nullable=False)
+    plan_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     meal_type: Mapped[str] = mapped_column(String(16), nullable=False, default="dinner")
     recipe_id: Mapped[int | None] = mapped_column(
         ForeignKey("recipes_v2.id", ondelete="SET NULL"), nullable=True
