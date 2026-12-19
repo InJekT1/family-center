@@ -1770,7 +1770,6 @@ def home(
             models.Recipe.category,
             models.Recipe.title,
             models.Recipe.ingredients,
-            models.Recipe.instructions,
             models.Recipe.is_shared,
         )).filter(
             models.Recipe.family_id == family.id,
@@ -3839,6 +3838,30 @@ def _clean_recipe_fields(category: str, title: str, ingredients: str, instructio
     if len(title) > 120 or len(ingredients) > 5000 or len(instructions) > 12000:
         return None
     return category, title, ingredients, instructions
+
+@app.get("/api/recipes/{recipe_id}")
+def get_recipe_details(recipe_id: int, request: Request, db: Session = Depends(database.get_db)):
+    user = get_current_user(request, db)
+    if not user or not user.show_recipes:
+        return JSONResponse({"error": "Доступ к рецептам отключён"}, status_code=403)
+    recipe = db.query(models.Recipe).filter(
+        models.Recipe.id == recipe_id,
+        models.Recipe.family_id == user.family_id,
+        or_(
+            models.Recipe.owner_id == user.id,
+            models.Recipe.is_shared == True,
+        ),
+    ).first()
+    if not recipe or not can_user_see(recipe, user.id):
+        return JSONResponse({"error": "Рецепт не найден"}, status_code=404)
+    return {
+        "id": recipe.id,
+        "category": recipe.category,
+        "title": recipe.title,
+        "ingredients": recipe.ingredients,
+        "instructions": recipe.instructions or "",
+    }
+
 
 @app.post("/recipe/add")
 def add_recipe(request: Request, category: str = Form(""), title: str = Form(""), ingredients: str = Form(""), instructions: str = Form(""), is_shared: str = Form(None), db: Session = Depends(database.get_db)):
