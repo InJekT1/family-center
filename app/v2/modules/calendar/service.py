@@ -35,8 +35,13 @@ def update_event(db: Session, user: User, event_id: int, payload: EventUpdate) -
     changes = payload.model_dump(exclude_unset=True)
     start = changes.get("starts_at", event.starts_at)
     end = changes.get("ends_at", event.ends_at)
-    if start is not None and end is not None and end < start:
-        raise ValueError("Окончание события не может быть раньше начала")
+    if start is not None and end is not None:
+        try:
+            invalid_range = end < start
+        except TypeError as exc:
+            raise ValueError("Даты события должны использовать совместимые часовые пояса") from exc
+        if invalid_range:
+            raise ValueError("Окончание события не может быть раньше начала")
     for field, value in changes.items():
         if field in {"title", "notes"} and value is not None:
             value = value.strip()
