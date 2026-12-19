@@ -546,7 +546,7 @@
                 box.hidden = !visibleCategories.has(box.dataset.category || '');
             });
             const empty = document.getElementById('recipe-filter-empty');
-            if (empty) empty.style.display = visible ? 'none' : 'block';
+            if (empty) empty.style.display = rows.length && !visible ? 'block' : 'none';
         }
 
         function filterMealRecipes() {
