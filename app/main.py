@@ -2077,12 +2077,15 @@ def home(
     )
 
     active_treatments = (
-        [
-            row for row in db.query(models.ActiveTreatmentCourse).filter(
-                models.ActiveTreatmentCourse.family_id == family.id,
-                models.ActiveTreatmentCourse.is_active == True,
-            ).all() if can_access_health_record(row, user)
-        ] if tab in ("today", "health") else []
+        db.query(models.ActiveTreatmentCourse).filter(
+            models.ActiveTreatmentCourse.family_id == family.id,
+            models.ActiveTreatmentCourse.is_active == True,
+            or_(
+                models.ActiveTreatmentCourse.created_by_user_id.is_(None),
+                models.ActiveTreatmentCourse.created_by_user_id == user.id,
+                models.ActiveTreatmentCourse.patient_user_id == user.id,
+            ),
+        ).all() if tab in ("today", "health") else []
     )
     for treatment in active_treatments:
         try:
@@ -2110,22 +2113,28 @@ def home(
         medicine_items.append({"obj": med, "expired": expired, "expiring_soon": exp_soon})
 
     upcoming_visits = (
-        [
-            row for row in db.query(models.DoctorAppointment).filter(
-                models.DoctorAppointment.family_id == family.id,
-                models.DoctorAppointment.is_completed == False,
-            ).order_by(models.DoctorAppointment.visit_at).all()
-            if can_access_health_record(row, user)
-        ] if tab in ("today", "health") else []
+        db.query(models.DoctorAppointment).filter(
+            models.DoctorAppointment.family_id == family.id,
+            models.DoctorAppointment.is_completed == False,
+            or_(
+                models.DoctorAppointment.created_by_user_id.is_(None),
+                models.DoctorAppointment.created_by_user_id == user.id,
+                models.DoctorAppointment.patient_user_id == user.id,
+            ),
+        ).order_by(models.DoctorAppointment.visit_at).all()
+        if tab in ("today", "health") else []
     )
     completed_visits = (
-        [
-            row for row in db.query(models.DoctorAppointment).filter(
-                models.DoctorAppointment.family_id == family.id,
-                models.DoctorAppointment.is_completed == True,
-            ).order_by(models.DoctorAppointment.visit_at.desc()).all()
-            if can_access_health_record(row, user)
-        ] if tab == "health" else []
+        db.query(models.DoctorAppointment).filter(
+            models.DoctorAppointment.family_id == family.id,
+            models.DoctorAppointment.is_completed == True,
+            or_(
+                models.DoctorAppointment.created_by_user_id.is_(None),
+                models.DoctorAppointment.created_by_user_id == user.id,
+                models.DoctorAppointment.patient_user_id == user.id,
+            ),
+        ).order_by(models.DoctorAppointment.visit_at.desc()).all()
+        if tab == "health" else []
     )
     today_iso = today.strftime("%Y-%m-%d")
     tomorrow_iso = (today + timedelta(days=1)).strftime("%Y-%m-%d")
