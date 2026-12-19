@@ -4180,3 +4180,21 @@ class WeeklyMealQueryBoundsTests(unittest.TestCase):
         self.assertNotIn("dated_meal_rows", source)
         self.assertIn("{{ dated_meal_plans_count }}", template)
         self.assertIn("Показаны ближайшие 100 планов", template)
+
+
+
+class RecipeCatalogFilterTests(unittest.TestCase):
+    def test_recipe_search_uses_cached_rows_and_filters_by_name_ingredients_and_category(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+
+        self.assertIn("function filterRecipes()", script)
+        self.assertIn("root._recipeFilterRows", script)
+        self.assertIn("row.dataset.rname", script)
+        self.assertIn("row.dataset.ringredients", script)
+        self.assertIn("row.category === category", script)
+        self.assertIn("recipe-filter-empty", script)
+        self.assertIn('oninput="filterRecipes()"', template)
+        self.assertIn('onchange="filterRecipes()"', template)
