@@ -1999,7 +1999,7 @@ class InterfaceAssetTests(unittest.TestCase):
         mealplan_start = template.index('<div id="shopping-view-mealplan"')
         mealplan = template[mealplan_start:]
         self.assertIn('<details class="fc-meal-overview-details">', mealplan)
-        self.assertIn('summary>📊 Сводка · {{ weekly_meals_filled }}/21 блюд', mealplan)
+        self.assertIn('summary>📊 Сводка меню и покупок · {{ weekly_meals_filled }}/21 блюд', mealplan)
         self.assertIn('weekly_ingredients_to_buy_count', mealplan)
         self.assertIn('class="success small fc-meal-overview-cart"', mealplan)
         self.assertIn('onclick="openSheet(\'sheet-mealplan-cart\')"', mealplan)
