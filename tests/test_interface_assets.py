@@ -1976,7 +1976,8 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("async function getRecipeDetails(id)", script)
         self.assertIn("recipeDetailsCache = new Map()", script)
         self.assertIn("await getRecipeDetails(id)", script)
-        self.assertIn("instructions: null", script)
+        self.assertIn("const allRecipes = {};", script)
+        self.assertIn("recipe.instructions = null;", script)
 
     def test_weekly_ingredients_are_built_only_from_the_selected_week(self):
         main_source = (Path(__file__).resolve().parents[1] / "app" / "main.py").read_text(encoding="utf-8")
