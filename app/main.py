@@ -21,10 +21,16 @@ import httpx
 from passlib.context import CryptContext
 
 from . import models, database, english_data, realtime, health_ai
-try:
-    from . import push_service
-except Exception:
-    push_service = None
+push_service = None
+
+
+def _get_push_service():
+    """Import push/crypto dependencies only when a push operation is actually used."""
+    global push_service
+    if push_service is None:
+        from . import push_service as push_module
+        push_service = push_module
+    return push_service
 
 _RECIPE_UNITS = {
     "г": ("mass", 1.0, "г"), "гр": ("mass", 1.0, "г"),
@@ -491,7 +497,7 @@ def safe_external_url(value: str) -> str:
 
 
 def is_safe_push_endpoint(value: str) -> bool:
-    return bool(push_service and push_service.is_trusted_push_endpoint(value))
+    return bool(_get_push_service().is_trusted_push_endpoint(value))
 
 def normalize_expiry_date(value):
     raw = str(value or "").strip()
@@ -2098,17 +2104,30 @@ def home(
         service_date_days_left = None
 
 
-    eng_lvl = db.query(models.UserEnglishLevel).filter(models.UserEnglishLevel.user_id == user.id).first()
-    if not eng_lvl:
-        eng_lvl = models.UserEnglishLevel(user_id=user.id, unlocked_level="A0", unlocked_block=1)
-        db.add(eng_lvl)
-        db.commit()
-        db.refresh(eng_lvl)
-
-    all_words = db.query(models.EnglishWord).all()
-    user_prog = {p.word_id: p for p in db.query(models.UserEnglishProgress).filter(models.UserEnglishProgress.user_id == user.id).all()}
-    known_words_set = {w.word for w in all_words if w.id in user_prog and (user_prog[w.id].is_mastered or user_prog[w.id].correct_count >= 1)}
-    available_stories = english_data.get_available_stories(known_words_set)
+    # Load the vocabulary and per-user learning progress only on the English page.
+    # Other tabs no longer query or serialize the complete dictionary into HTML.
+    if active_tab == "english" and user.show_english:
+        eng_lvl = db.query(models.UserEnglishLevel).filter(models.UserEnglishLevel.user_id == user.id).first()
+        if not eng_lvl:
+            eng_lvl = models.UserEnglishLevel(user_id=user.id, unlocked_level="A0", unlocked_block=1)
+            db.add(eng_lvl)
+            db.commit()
+            db.refresh(eng_lvl)
+        all_words = db.query(models.EnglishWord).all()
+        user_prog = {
+            p.word_id: p for p in db.query(models.UserEnglishProgress)
+            .filter(models.UserEnglishProgress.user_id == user.id).all()
+        }
+        known_words_set = {
+            w.word for w in all_words
+            if w.id in user_prog and (user_prog[w.id].is_mastered or user_prog[w.id].correct_count >= 1)
+        }
+        available_stories = english_data.get_available_stories(known_words_set)
+    else:
+        eng_lvl = None
+        all_words = []
+        user_prog = {}
+        available_stories = []
 
     all_rooms = db.query(models.ChatRoom).filter(models.ChatRoom.family_id == family.id).order_by(models.ChatRoom.updated_at.desc()).all()
     visible_room_objects = []
@@ -4621,7 +4640,7 @@ async def api_send_chat_message(request: Request, room_id: int = Form(...), text
     await realtime.manager.broadcast_to_users(user.family_id, recipient_ids, payload)
     if rm.chat_type == "group" and not rm.member_ids and push_service:
         push_targets = [uid for uid in recipient_ids if uid != user.id]
-        push_service.send_push_to_users(push_targets, f"💬 {user.display_name}", msg.text[:90], f"/?tab=chat&room_id={room_id}", db, category="chat")
+        _get_push_service().send_push_to_users(push_targets, f"💬 {user.display_name}", msg.text[:90], f"/?tab=chat&room_id={room_id}", db, category="chat")
     return {"status": "ok", "message": payload}
 
 @app.post("/api/chat/edit/{msg_id}")
