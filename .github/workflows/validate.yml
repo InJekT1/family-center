@@ -1,5 +1,9 @@
 name: Validate application
 
+concurrency:
+  group: family-center-validation-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
@@ -52,6 +56,12 @@ jobs:
           assert not missing, f"Missing SQLAlchemy models: {sorted(missing)}"
           print(f"Application imported; {len(app.routes)} routes registered.")
           PY
+
+      - name: Run v2 family repository tests
+        env:
+          SESSION_SECRET: ci-only-session-secret
+          VOICE_UPLOAD_DIR: /tmp/family-center-voice
+        run: python -m unittest tests.test_v2_family_repository -v
 
       - name: Run v2 security tests
         env:
