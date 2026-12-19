@@ -63,6 +63,9 @@ class V2TaskCalendarApiTests(unittest.TestCase):
         )
         self.assertEqual(created.status_code, 201)
         task_id = created.json()["id"]
+        dashboard = self.client.get("/api/v2/dashboard/snapshot")
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertEqual(dashboard.json()["tasks"]["open"], 1)
         changed = self.client.patch(
             f"/api/v2/tasks/{task_id}",
             json={"is_completed": True},
