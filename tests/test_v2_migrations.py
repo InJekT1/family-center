@@ -28,7 +28,8 @@ class V2MigrationTests(unittest.TestCase):
             created = set(inspect(engine).get_table_names())
             self.assertTrue({
                 "families", "users", "auth_sessions", "login_attempts",
-                "tasks", "calendar_events", "shopping_items_v2", "recipes_v2",\n                "weekly_meal_plans_v2", "dated_meal_plans_v2", "alembic_version",
+                "tasks", "calendar_events", "shopping_items_v2", "recipes_v2",
+                "weekly_meal_plans_v2", "dated_meal_plans_v2", "alembic_version",
             }.issubset(created))
             shopping_columns = {
                 column["name"] for column in inspect(engine).get_columns("shopping_items_v2")
@@ -36,6 +37,18 @@ class V2MigrationTests(unittest.TestCase):
             self.assertTrue(
                 {"family_id", "store_name", "is_purchased", "purchased_at"} <= shopping_columns
             )
+            recipe_columns = {
+                column["name"] for column in inspect(engine).get_columns("recipes_v2")
+            }
+            weekly_columns = {
+                column["name"] for column in inspect(engine).get_columns("weekly_meal_plans_v2")
+            }
+            dated_columns = {
+                column["name"] for column in inspect(engine).get_columns("dated_meal_plans_v2")
+            }
+            self.assertTrue({"family_id", "owner_id", "ingredients", "is_shared"} <= recipe_columns)
+            self.assertTrue({"family_id", "day_index", "meal_type", "recipe_id"} <= weekly_columns)
+            self.assertTrue({"family_id", "plan_date", "meal_type", "recipe_id"} <= dated_columns)
             command.downgrade(config, "base")
             remaining = set(inspect(engine).get_table_names())
             self.assertEqual(remaining, {"families", "users", "alembic_version"})
