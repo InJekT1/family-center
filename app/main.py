@@ -1548,18 +1548,20 @@ def home(
         models.PiggyBankOperation.created_at >= analytics_month_starts[0],
     ).all()
     # Group ledger changes once instead of filtering the same rows six times.
-    analytics_net_by_month = {month_start: 0.0 for month_start in analytics_month_starts}
+    analytics_net_by_month = {
+        (month_start.year, month_start.month): 0.0 for month_start in analytics_month_starts
+    }
     for operation in analytics_ledger:
         if not operation.created_at:
             continue
-        operation_month = operation.created_at.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        operation_month = (operation.created_at.year, operation.created_at.month)
         if operation_month in analytics_net_by_month:
             direction = -1 if operation.operation_type == "withdrawal" else 1
             analytics_net_by_month[operation_month] += direction * float(operation.amount or 0)
     for month_start in analytics_month_starts:
         analytics_savings_by_month.append({
             "label": f"{analytics_month_labels[month_start.month - 1]} {month_start.year}",
-            "net": round(analytics_net_by_month[month_start], 2),
+            "net": round(analytics_net_by_month[(month_start.year, month_start.month)], 2),
         })
     analytics_max_savings_change = max(
         [abs(item["net"]) for item in analytics_savings_by_month] or [0]
