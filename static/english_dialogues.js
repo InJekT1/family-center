@@ -6,16 +6,20 @@
     {title:'В кафе',vocab:['Еда','Базовые слова'],goal:'Заказать напиток и еду.',lines:[['Good morning. Can I have a coffee, please?','Доброе утро. Можно мне кофе, пожалуйста?'],['Of course. Anything else?','Конечно. Что-нибудь ещё?'],['A sandwich, please.','Сэндвич, пожалуйста.'],['That is five pounds.','С вас пять фунтов.']],questions:[['What does the customer order first?',['Coffee','Tea','Juice'],'Coffee','Он просит кофе.'],['What else does the customer want?',['A sandwich','A cake','Water'],'A sandwich','Anything else? — Что-нибудь ещё?'],['How much is it?',['Five pounds','Three pounds','Ten pounds'],'Five pounds','В последней реплике названа цена.']]},
     {title:'В магазине',vocab:['Покупки','Еда'],goal:'Спросить цену и выбрать товар.',lines:[['Excuse me. How much is this bag?','Извините. Сколько стоит эта сумка?'],['It is twenty euros.','Она стоит двадцать евро.'],['Do you have a smaller bag?','У вас есть сумка поменьше?'],['Yes, here you are.','Да, вот, пожалуйста.']],questions:[['What does the customer ask about?',['A bag','A phone','A book'],'A bag','Bag = сумка.'],['How much is the bag?',['Twenty euros','Ten euros','Five euros'],'Twenty euros','Продавец называет двадцать евро.'],['What kind of bag does the customer want?',['A smaller one','A bigger one','A red one'],'A smaller one','Smaller = меньше.']]},
     {title:'Дома и распорядок дня',vocab:['Дом','Каждый день','Еда','Даты и время'],goal:'Поговорить о ежедневных делах.',lines:[['What time do you get up?','Во сколько ты встаёшь?'],['I get up at seven.','Я встаю в семь.'],['Do you have breakfast at home?','Ты завтракаешь дома?'],['Yes, I usually have eggs and tea.','Да, обычно я ем яйца и пью чай.']],questions:[['What time does the person get up?',['At seven','At six','At eight'],'At seven','Он встаёт в семь.'],['Where does the person have breakfast?',['At home','At work','At school'],'At home','Вопрос о завтраке.'],['What does “usually” mean?',['Обычно','Редко','Никогда'],'Обычно','Usually = обычно.']]},
-    {title:'Как пройти?',vocab:['Места и транспорт','Описание и общение'],goal:'Спросить дорогу и понять простые указания.',lines:[['Excuse me. Where is the bus stop?','Извините. Где автобусная остановка?'],['Go straight and turn left.','Идите прямо и поверните налево.'],['Is it far?','Это далеко?'],['No, it is near the supermarket.','Нет, она рядом с супермаркетом.']],questions:[['What is the person looking for?',['A bus stop','A station','A cafe'],'A bus stop','Bus stop = автобусная остановка.'],['Which way should the person turn?',['Left','Right','Back'],'Left','Turn left = поверните налево.'],['Is it far?',['No, it is near','Yes, very far','The dialogue does not say'],'No, it is near','Она находится рядом с супермаркетом.']]}
+    {title:'Как пройти?',vocab:['Места и транспорт','Описание и общение'],goal:'Спросить дорогу и понять простые указания.',lines:[['Excuse me. Where is the bus stop?','Извините. Где автобусная остановка?'],['Go straight and turn left.','Идите прямо и поверните налево.'],['Is it far?','Это далеко?'],['No, it is near the supermarket.','Нет, она рядом с супермаркетом.']],questions:[['What is the person looking for?',['A bus stop','A station','A cafe'],'A bus stop','Bus stop = автобусная остановка.'],['Which way should the person turn?',['Left','Right','Back'],'Left','Turn left = поверните налево.'],['Is it far?',['No, it is near','Yes, very far','The dialogue does not say'],'No, it is near','Она находится рядом с супермаркетом.']]},
+    {title:'В отеле',vocab:['Дом','Даты и время','Базовые слова'],goal:'Заселиться и уточнить время завтрака.',lines:[['Good evening. I have a reservation.','Добрый вечер. У меня есть бронь.'],['What is your name, please?','Как вас зовут?'],['My name is Alex. Is breakfast included?','Меня зовут Алекс. Завтрак включён?'],['Yes. Breakfast is from seven to ten.','Да. Завтрак с семи до десяти.']],questions:[['Where is the conversation taking place?',['At a hotel','At a school','At a station'],'At a hotel','Reservation и breakfast часто встречаются в отеле.'],['What is the guest asking about?',['Breakfast','A bus ticket','The weather'],'Breakfast','Он спрашивает, включён ли завтрак.'],['When is breakfast?',['From seven to ten','From six to eight','At noon'],'From seven to ten','В ответе названо время завтрака.']]},
+    {title:'На работе',vocab:['Работа','Даты и время','Описание и общение'],goal:'Обсудить рабочий день и встречу.',lines:[['Good morning. Are you busy today?','Доброе утро. Ты сегодня занят?'],['I have a meeting at ten.','У меня встреча в десять.'],['Can you help me after lunch?','Ты можешь помочь мне после обеда?'],['Yes, I am free at two.','Да, я свободен в два.']],questions:[['When is the meeting?',['At ten','At two','At five'],'At ten','В первой реплике названа встреча в десять.'],['When can the colleague help?',['At two','At ten','In the evening'],'At two','Он свободен в два.'],['What does “busy” mean?',['Занятой','Свободный','Уставший'],'Занятой','Busy означает «занятой».']]},
+    {title:'На вокзале',vocab:['Места и транспорт','Числа','Даты и время'],goal:'Купить билет и узнать время отправления.',lines:[['Hello. One ticket to London, please.','Здравствуйте. Один билет до Лондона, пожалуйста.'],['Single or return?','В одну сторону или туда и обратно?'],['A return ticket, please. What time is the next train?','Туда и обратно, пожалуйста. Во сколько следующий поезд?'],['At half past eleven. Platform three.','В половине двенадцатого. Третья платформа.']],questions:[['Where does the person want to go?',['To London','To Paris','To Rome'],'To London','Направление названо в первой реплике.'],['What ticket does the person choose?',['Return','Single','A bus ticket'],'Return','Return ticket — билет туда и обратно.'],['Where does the train leave from?',['Platform three','Platform two','Platform five'],'Platform three','В последней реплике названа третья платформа.']]},
+    {title:'Планы на выходные',vocab:['Даты и время','Описание и общение','Каждый день'],goal:'Обсудить погоду и планы.',lines:[['What is the weather like today?','Какая сегодня погода?'],['It is sunny but a little cold.','Солнечно, но немного холодно.'],['Do you want to go for a walk on Saturday?','Хочешь погулять в субботу?'],['Yes. Let us meet at ten in the park.','Да. Давай встретимся в десять в парке.']],questions:[['What is the weather like?',['Sunny and a little cold','Rainy and warm','Snowy and windy'],'Sunny and a little cold','Так описана погода во второй реплике.'],['When do they want to go for a walk?',['On Saturday','On Monday','On Sunday'],'On Saturday','Они договариваются на субботу.'],['Where will they meet?',['In the park','At work','At the station'],'In the park','Место встречи — парк.']]}
   ];
   const KEY='familyCenterEnglishDialogsA1_v1', GRAMMAR='familyCenterEnglishGrammarA1_v1';
   const $=id=>document.getElementById(id);
   let progress={};try{progress=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){progress={};}
-  let active=0,questionIndex=0,correct=0,answered=false,playing=false,resultShown=false,speechRecognition=null,speakingLine=0;
+  let active=0,questionIndex=0,correct=0,answered=false,playing=false,resultShown=false,speechRecognition=null,speakingLine=0,roleplayIndex=0,roleplayScore=0,roleplayAnswered=false;
   function save(){try{localStorage.setItem(KEY,JSON.stringify(progress));}catch(e){}window.dispatchEvent(new CustomEvent('family-english-progress'));}
-  function grammarDone(){try{const p=JSON.parse(localStorage.getItem(GRAMMAR)||'{}')||{};return Array.from({length:8},(_,i)=>!!(p[i]&&p[i].done)).every(Boolean);}catch(e){return false;}}
+  function grammarDone(){try{const p=JSON.parse(localStorage.getItem(GRAMMAR)||'{}')||{};return Array.from({length:18},(_,i)=>!!(p[i]&&p[i].done)).every(Boolean);}catch(e){return false;}}
   function speak(text){return new Promise(resolve=>{if(!('speechSynthesis'in window)){resolve(false);return;}const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=.82;const v=speechSynthesis.getVoices().find(x=>/^en(-|_)/i.test(x.lang));if(v)u.voice=v;u.onend=()=>resolve(true);u.onerror=()=>resolve(false);speechSynthesis.speak(u);});}
-  function stop(){if(speechRecognition){try{speechRecognition.abort();}catch(e){}speechRecognition=null;}if('speechSynthesis'in window)speechSynthesis.cancel();playing=false;const b=$('dialogue-play');if(b)b.textContent='🔊 Прослушать диалог';}
+  function stop(){const current=speechRecognition;speechRecognition=null;if(current){current.onresult=null;current.onerror=null;current.onend=null;try{current.abort();}catch(e){}}if('speechSynthesis'in window)speechSynthesis.cancel();playing=false;const b=$('dialogue-play');if(b)b.textContent='🔊 Прослушать диалог';}
   function render(){
     if(!$('dialogue-list'))return;
     const unlocked=grammarDone(),done=dialogues.filter((_,i)=>progress[i]&&progress[i].done).length;
@@ -85,18 +89,88 @@
         $('dialogue-speaking-result').textContent='Распознано: “'+heard+'”. Совпадение слов: '+ratio+'%. Это ориентировочная проверка распознавания, не оценка акцента.';
       };
       recognition.onerror=event=>{
-        const messages={not-allowed:'Нет доступа к микрофону. Проверь разрешение браузера.','service-not-allowed':'Распознавание речи запрещено браузером.','no-speech':'Речь не услышана. Попробуй ещё раз.','audio-capture':'Микрофон не найден.'};
+        const messages={'not-allowed':'Нет доступа к микрофону. Проверь разрешение браузера.','service-not-allowed':'Распознавание речи запрещено браузером.','no-speech':'Речь не услышана. Попробуй ещё раз.','audio-capture':'Микрофон не найден.'};
         $('dialogue-speaking-result').textContent=messages[event.error]||'Не удалось распознать речь: '+event.error+'.';
       };
-      recognition.onend=()=>{if(speechRecognition===recognition)speechRecognition=null;record.disabled=false;record.textContent='🎙 Повторить фразу';};
+      recognition.onend=()=>{if(speechRecognition!==recognition)return;speechRecognition=null;record.disabled=false;record.textContent='🎙 Повторить фразу';};
       try{recognition.start();}catch(e){record.disabled=false;record.textContent='🎙 Повторить фразу';$('dialogue-speaking-result').textContent='Не удалось запустить микрофон. Попробуй ещё раз.';}
     };
-    $('dialogue-speaking-next').onclick=()=>{speakingLine=(speakingLine+1)%dialogues[active].lines.length;renderSpeaking();};
+    $('dialogue-speaking-next').onclick=()=>{stop();speakingLine=(speakingLine+1)%dialogues[active].lines.length;renderSpeaking();};
+  }
+  function roleplayChoices(dialogueIndex,turnIndex){
+    const lines=dialogues[dialogueIndex].lines,expected=lines[turnIndex*2+1],pool=[];
+    dialogues.forEach((dialogue,index)=>{if(index===dialogueIndex)return;dialogue.lines.forEach(line=>{if(line[0]!==expected[0]&&!pool.some(item=>item[0]===line[0]))pool.push(line);});});
+    const distractors=[];for(let offset=0;offset<pool.length&&distractors.length<2;offset++){const candidate=pool[(dialogueIndex*7+turnIndex*13+offset)%pool.length];if(candidate[0]!==expected[0]&&!distractors.some(item=>item[0]===candidate[0]))distractors.push(candidate);}
+    return shuffleRoleplay([expected,...distractors]);
+  }
+  function shuffleRoleplay(items){const result=items.slice();for(let i=result.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[result[i],result[j]]=[result[j],result[i]];}return result;}
+  function renderRoleplay(){
+    const dialogue=dialogues[active],turn=roleplayIndex,context=dialogue.lines[turn*2];
+    $('dialogue-roleplay-count').textContent='Ответ '+(turn+1)+' из 2'+(progress[active]?.roleplayBest!==undefined?' · Лучший результат: '+progress[active].roleplayBest+'/2':'');
+    $('dialogue-roleplay-context').textContent=context[0];
+    $('dialogue-roleplay-context-ru').textContent=context[1];
+    $('dialogue-roleplay-context-ru').style.display='none';
+    $('dialogue-roleplay-feedback').textContent='';
+    $('dialogue-roleplay-translation').textContent='';
+    $('dialogue-roleplay-speech').textContent='';
+    $('dialogue-roleplay-options').innerHTML='';
+    $('dialogue-roleplay-next').style.display='none';
+    $('dialogue-roleplay-next').textContent=turn===1?'Завершить практику':'Следующий ответ →';
+    roleplayAnswered=false;
+    roleplayChoices(active,turn).forEach(choice=>{
+      const button=document.createElement('button');button.type='button';button.className='secondary';button.style.cssText='height:auto;min-height:44px;text-align:left;padding:10px;';
+      button.textContent=choice[0];button.addEventListener('click',()=>answerRoleplay(choice,button));$('dialogue-roleplay-options').appendChild(button);
+    });
+    $('dialogue-roleplay-context-audio').onclick=()=>{stop();speak(context[0]);};
+    $('dialogue-roleplay-context-translation').onclick=()=>{$('dialogue-roleplay-context-ru').style.display='block';};
+    $('dialogue-roleplay-next').onclick=()=>{stop();if($('dialogue-roleplay-next').textContent==='Повторить разговор'){roleplayIndex=0;roleplayScore=0;renderRoleplay();return;}if(roleplayIndex===1){finishRoleplay();return;}roleplayIndex++;renderRoleplay();};
+  }
+  function answerRoleplay(choice,button){
+    if(roleplayAnswered)return;roleplayAnswered=true;
+    const expected=dialogues[active].lines[roleplayIndex*2+1],correctAnswer=choice[0]===expected[0];
+    if(correctAnswer)roleplayScore++;
+    Array.from($('dialogue-roleplay-options').children).forEach(item=>{item.disabled=true;if(item.textContent===expected[0]){item.style.background='#16a34a';item.style.color='#fff';}});
+    if(!correctAnswer){button.style.background='#dc2626';button.style.color='#fff';}
+    $('dialogue-roleplay-feedback').textContent=correctAnswer?'✓ Хороший ответ!': 'Подходящий ответ: '+expected[0];
+    $('dialogue-roleplay-translation').textContent=expected[1];
+    $('dialogue-roleplay-speech').textContent='Теперь произнеси правильный ответ вслух. Можно сначала послушать образец.';
+    $('dialogue-roleplay-audio').onclick=()=>{stop();speak(expected[0]);};
+    const record=$('dialogue-roleplay-record'),Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+    record.disabled=!Recognition;record.textContent=Recognition?'🎙 Произнести ответ':'Микрофон недоступен';
+    record.onclick=()=>{
+      if(!Recognition)return;stop();
+      const recognition=new Recognition();speechRecognition=recognition;recognition.lang='en-US';recognition.interimResults=false;recognition.maxAlternatives=1;
+      record.disabled=true;record.textContent='Слушаю…';$('dialogue-roleplay-speech').textContent='Произнеси: '+expected[0];
+      recognition.onresult=event=>{
+        if(speechRecognition!==recognition)return;
+        const heard=event.results?.[0]?.[0]?.transcript||'',expectedWords=normalizeSpeech(expected[0]).split(' ').filter(Boolean),heardWords=normalizeSpeech(heard).split(' ').filter(Boolean);
+        const matches=expectedWords.filter(word=>heardWords.includes(word)).length,ratio=expectedWords.length?Math.round(matches/expectedWords.length*100):0;
+        $('dialogue-roleplay-speech').textContent='Распознано: “'+heard+'”. Совпадение слов: '+ratio+'%. Это ориентир распознавания, а не оценка акцента.';
+      };
+      recognition.onerror=event=>{if(speechRecognition!==recognition)return;$('dialogue-roleplay-speech').textContent=event.error==='not-allowed'?'Нет доступа к микрофону. Разреши его в браузере.':'Не удалось распознать речь. Можно повторить самостоятельно.';};
+      recognition.onend=()=>{if(speechRecognition!==recognition)return;speechRecognition=null;record.disabled=false;record.textContent='🎙 Повторить ответ';};
+      try{recognition.start();}catch(error){if(speechRecognition===recognition)speechRecognition=null;record.disabled=false;record.textContent='🎙 Произнести ответ';$('dialogue-roleplay-speech').textContent='Не удалось запустить микрофон.';}
+    };
+    $('dialogue-roleplay-next').style.display='block';
+  }
+  function finishRoleplay(){
+    const previous=progress[active]||{},best=Math.max(Number(previous.roleplayBest)||0,roleplayScore);
+    progress[active]={...previous,roleplayBest:best,roleplayLast:roleplayScore,roleplayAt:new Date().toISOString()};
+    save();
+    $('dialogue-roleplay-count').textContent='Практика завершена · '+roleplayScore+' из 2';
+    $('dialogue-roleplay-context').textContent=roleplayScore===2?'Отлично! Ты выбрал оба подходящих ответа.':'Хорошая попытка. Вернись к этой ситуации позже и попробуй снова.';
+    $('dialogue-roleplay-context-ru').style.display='none';
+    $('dialogue-roleplay-options').innerHTML='';
+    $('dialogue-roleplay-feedback').textContent='Результат сохранён. Лучший результат: '+best+'/2.';
+    $('dialogue-roleplay-translation').textContent='';
+    $('dialogue-roleplay-speech').textContent='';
+    $('dialogue-roleplay-next').textContent='Повторить разговор';$('dialogue-roleplay-next').style.display='block';
+    window.FamilyEnglishStats?.record({type:'dialogue-roleplay',title:'Ответ собеседнику: '+dialogues[active].title,score:roleplayScore,total:2,passed:roleplayScore===2});
   }
   function openLesson(i){
-    stop();active=i;questionIndex=0;correct=0;answered=false;resultShown=false;
+    stop();active=i;questionIndex=0;correct=0;answered=false;resultShown=false;roleplayIndex=0;roleplayScore=0;
     $('dialogue-stage').style.display='block';$('dialogue-title').textContent=dialogues[i].title;$('dialogue-goal').textContent=dialogues[i].goal;
-    renderVocabulary(dialogues[i].vocab||[]);speakingLine=0;renderSpeaking();
+    renderVocabulary(dialogues[i].vocab||[]);speakingLine=0;renderSpeaking();renderRoleplay();
     $('dialogue-transcript').style.display='none';$('dialogue-play').textContent='🔊 Прослушать диалог';
     $('dialogue-play').onclick=playAll;
     $('dialogue-transcript-toggle').onclick=showTranscript;
@@ -145,8 +219,9 @@
   if($('dialogue-list')){
     render();
     $('dialogue-next').addEventListener('click',()=>{
-      if(resultShown){$('dialogue-stage').style.display='none';return;}
+      // A failed attempt also sets resultShown; retry must take precedence.
       if($('dialogue-next').textContent==='Повторить вопросы'){questionIndex=0;correct=0;resultShown=false;showQuestion();return;}
+      if(resultShown){$('dialogue-stage').style.display='none';return;}
       if(questionIndex===2){finish();return;}
       next();
     });
