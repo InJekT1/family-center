@@ -4014,3 +4014,18 @@ class HealthRecordSqlVisibilityTests(unittest.TestCase):
         self.assertIn("db.query(models.CheckupHistory.checkup_code)", query)
         self.assertIn("models.CheckupHistory.family_id == family.id", query)
         self.assertNotIn("db.query(models.CheckupHistory)", query)
+
+class RecipeFilterWiringTests(unittest.TestCase):
+    def test_recipe_search_and_category_filter_have_a_single_live_handler(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+        template = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        self.assertEqual(script.count("function filterRecipes()"), 1)
+        self.assertIn("function filterRecipesByName(q)", script)
+        self.assertIn("filterRecipes();", script)
+        self.assertIn('oninput="filterRecipes()"', template)
+        self.assertIn('onchange="filterRecipes()"', template)
+        self.assertIn("row.dataset.rname", script)
+        self.assertIn("row.dataset.ringredients", script)
+        self.assertIn("recipe-filter-empty", script)
+
