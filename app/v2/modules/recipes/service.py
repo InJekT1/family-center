@@ -71,7 +71,7 @@ def delete_recipe(db: Session, user: User, recipe_id: int) -> bool:
 
 def serialize_recipe(recipe: Recipe) -> dict:
     return {
-        "id": recipe.id, "category": recipe.category, "title": recipe.title,
+        "id": recipe.id, "owner_id": recipe.owner_id, "category": recipe.category, "title": recipe.title,
         "ingredients": recipe.ingredients, "instructions": recipe.instructions,
         "is_shared": recipe.is_shared, "created_at": recipe.created_at.isoformat(),
         "updated_at": recipe.updated_at.isoformat(),
