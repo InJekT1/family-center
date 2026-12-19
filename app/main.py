@@ -3702,6 +3702,8 @@ def add_shopping(request: Request, name: str = Form(...), store_name: str = Form
             product_url=safe_external_url(product_url), is_base_basket=(is_base == "on"),
         ))
         db.commit()
+        if request.headers.get("x-requested-with") == "XMLHttpRequest":
+            return Response(status_code=204)
     return RedirectResponse(url=f"/?tab=shopping&store={quote(clean_store, safe='')}", status_code=303)
 
 
