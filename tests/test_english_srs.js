@@ -107,7 +107,7 @@ assert.equal(srs.get(wrappedA2Word).attempts, 6);
 
 function oldRegistryId(word) {
   const normalize = value => String(value || '').normalize('NFKC').toLocaleLowerCase('en')
-    .replace(/[’‘]/g, "'").replace(/^[\\s"'“”([{]+|[\\s"'“”.,!?;:)}\\]]+$/g, '').replace(/\\s+/g, ' ').trim();
+    .replace(/[’‘]/g, "'").replace(/^[\s"'“”([{]+|[\s"'“”.,!?;:)}\]]+$/g, '').replace(/\s+/g, ' ').trim();
   const key = normalize(word.word) + '::' + normalize(word.senseId || 'default');
   let h = 2166136261, g = 0x9e3779b9;
   for (let i = 0; i < key.length; i++) {
