@@ -200,9 +200,9 @@ for (let i = 0; i < legacyKey.length; i++) {
   legacyHashA = Math.imul(legacyHashA, 16777619);
   legacyHashB = Math.imul(legacyHashB ^ code, 0x85ebca6b);
 }
-const oldRegistryId = 'ev1-' + (legacyHashA >>> 0).toString(36) + (legacyHashB >>> 0).toString(36);
+const oldRegistryWordId = 'ev1-' + (legacyHashA >>> 0).toString(36) + (legacyHashB >>> 0).toString(36);
 storage.set('familyCenterEnglishVocabularyProgress_v1', JSON.stringify({
-  [oldRegistryId]: { step: 3, attempts: 8, dueAt: now + 4 * 86400000 }
+  [oldRegistryWordId]: { step: 3, attempts: 8, dueAt: now + 4 * 86400000 }
 }));
 srs.importLegacy('c2', [], {});
 assert.equal(srs.get(legacyRegistryWord).attempts, 8, 'old cumulative-registry progress must migrate to the canonical SRS ID');
