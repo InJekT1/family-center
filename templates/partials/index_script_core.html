@@ -309,13 +309,16 @@
             const recipeList = document.getElementById('mc-recipe-list');
             if (!recipeList) return;
             const query = (searchInput?.value || '').trim().toLocaleLowerCase('ru');
+            // The recipe list is static while the sheet is open. Cache its nodes
+            // once so typing does not repeatedly query and allocate a new NodeList.
+            const options = recipeList._mealRecipeOptions ||
+                (recipeList._mealRecipeOptions = Array.from(recipeList.querySelectorAll('[data-recipe-option]')));
             let visible = 0;
-            recipeList.querySelectorAll('[data-recipe-option]').forEach(option => {
-                const haystack = (option.dataset.recipeSearch || option.textContent || '').toLocaleLowerCase('ru');
-                const matches = !query || haystack.includes(query);
+            for (const option of options) {
+                const matches = !query || (option.dataset.recipeSearch || '').includes(query);
                 option.hidden = !matches;
                 if (matches) visible++;
-            });
+            }
             const empty = document.getElementById('mc-recipe-empty');
             if (empty) empty.style.display = visible ? 'none' : 'block';
         }
