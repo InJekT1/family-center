@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 
-DEFAULT_ROOTS = ("app/v2", "tests")
+DEFAULT_ROOTS = ("app/v2", "tests", "migrations")
 
 
 def count_lines(path: Path) -> int:
