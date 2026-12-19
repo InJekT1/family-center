@@ -48,7 +48,10 @@ def build_dashboard_router(session_dependency):
                 "items": [serialize_task(task) for task in open_tasks[:8]],
             },
             "finance": None,
-            "shopping": {\n                "active_count": len(shopping_items),\n                "items": [serialize_item(item) for item in shopping_items[:8]],\n            },
+            "shopping": {
+                "active_count": len(shopping_items),
+                "items": [serialize_item(item) for item in shopping_items[:8]],
+            },
             "meals": [],
             "health_reminders": [],
             "family": family,
