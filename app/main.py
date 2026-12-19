@@ -57,6 +57,8 @@ from .recipes import (
     _recipe_ingredient_identity,
     _aggregate_recipe_ingredients,
     _estimate_recipe_ingredient_costs,
+    RECIPE_CATEGORIES,
+    _clean_recipe_fields,
 )
 
 
@@ -3692,19 +3694,6 @@ async def send_shopping_list(request: Request, db: Session = Depends(database.ge
                 assistant_room.updated_at = realtime.now_msk()
             db.commit()
     return RedirectResponse(url=f"/?tab=chat&room_id={assistant_room.id if assistant_room else 0}", status_code=303)
-
-RECIPE_CATEGORIES = {"Супы", "Салаты", "Вторые блюда", "Выпечка", "Торты"}
-
-def _clean_recipe_fields(category: str, title: str, ingredients: str, instructions: str):
-    category = (category or "").strip()
-    title = (title or "").strip()
-    ingredients = (ingredients or "").strip()
-    instructions = (instructions or "").strip()
-    if category not in RECIPE_CATEGORIES or not title or not ingredients:
-        return None
-    if len(title) > 120 or len(ingredients) > 5000 or len(instructions) > 12000:
-        return None
-    return category, title, ingredients, instructions
 
 @app.get("/api/recipes/catalog")
 def get_recipe_catalog(request: Request, db: Session = Depends(database.get_db)):
