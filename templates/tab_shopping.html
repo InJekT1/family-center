@@ -80,20 +80,28 @@
     </div>
     <div id="shopping-view-list" role="tabpanel" aria-labelledby="shopping-tab-list" tabindex="0" class="fc-shopping-view active" data-shopping-view="list">
     <section class="fc-shopping-add card fc-shopping-workspace" aria-label="Список покупок и добавление товара">
+        <div class="fc-shopping-add-heading">
+            <div><h3>Добавить товар</h3><p>Быстро внесите покупку в список</p></div>
+        </div>
         <form action="/shopping/add" method="post" class="fc-shopping-quick-form">
-            <input type="text" name="name" id="prod-search-input" aria-label="Название товара" oninput="filterProducts(this.value, 'prod-suggestions', 'prod-search-input')" placeholder="Что нужно купить?" autocomplete="off" autocorrect="off" spellcheck="false" required>
-            <button type="submit" aria-label="Добавить товар">+</button>
-            <div id="prod-suggestions" class="autocomplete-list" style="display: none;"></div>
-            <select class="fc-shopping-store-select" name="store_name" aria-label="Магазин"><option value="Любой">🏪 Любой магазин</option>{% for s in stores %}<option value="{{ s.name }}">{{ s.name }}</option>{% endfor %}</select>
+            <div class="fc-shopping-name-wrap">
+                <input type="text" name="name" id="prod-search-input" aria-label="Название товара" oninput="filterProducts(this.value, 'prod-suggestions', 'prod-search-input')" placeholder="Например, молоко" autocomplete="off" autocorrect="off" spellcheck="false" required>
+                <div id="prod-suggestions" class="autocomplete-list" style="display: none;"></div>
+            </div>
+            <button type="submit" class="fc-shopping-add-submit"><span aria-hidden="true">＋</span> Добавить</button>
+            <label class="fc-shopping-store-field">
+                <span>Магазин</span>
+                <select class="fc-shopping-store-select" name="store_name" aria-label="Магазин"><option value="Любой">Любой магазин</option>{% for s in stores %}<option value="{{ s.name }}">{{ s.name }}</option>{% endfor %}</select>
+            </label>
             <details class="fc-shopping-advanced">
-                <summary>Дополнительно <span>Количество, цена и ссылка</span></summary>
+                <summary><span>Дополнительные параметры</span><small>Количество, цена, ссылка</small></summary>
                 <div class="grid-2"><input type="text" name="weight" placeholder="Вес / количество (1 кг, 2 шт)" style="margin: 0;"><input type="number" step="0.01" name="max_price" placeholder="Лимит цены ₽" style="margin: 0;"></div>
                 <input type="url" name="product_url" placeholder="Ссылка на товар (необязательно)">
             </details>
         </form>
         <div class="fc-shopping-quick-actions">
-            <button type="button" class="secondary small" onclick="startVoiceDictation('shopping')">🎤 Голосом</button>
-            <button type="button" class="secondary small" onclick="openSheet('sheet-stores')">🏪 Магазины</button>
+            <button type="button" class="secondary small" onclick="startVoiceDictation('shopping')"><span aria-hidden="true">🎤</span> Голосовой ввод</button>
+            <button type="button" class="secondary small" onclick="openSheet('sheet-stores')"><span aria-hidden="true">🏪</span> Управление магазинами</button>
         </div>
     <div class="fc-shopping-list">
         <div class="row fc-shopping-list-heading">
