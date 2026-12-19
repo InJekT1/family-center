@@ -45,6 +45,7 @@ def build_dashboard_router(session_dependency):
         family = get_family_overview(db, user)
         return {
             "date": today.isoformat(),
+            "current_user_id": user.id,
             "priority_items": [],
             "calendar_events": [serialize_event(event) for event in events],
             "tasks": {
