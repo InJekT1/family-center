@@ -167,6 +167,48 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn('/static/family-center-ui.css?v=34', response.text)
         self.assertIn('/static/family-center-ui.js?v=18', response.text)
 
+    def test_today_uses_sql_balance_aggregate_instead_of_loading_transaction_rows(self):
+        from sqlalchemy import event
+
+        with self.TestSessionLocal() as db:
+            db.add_all([
+                models.Transaction(
+                    family_id=self.family_a_id, user_id=self.user_a_id,
+                    type="income", category="Зарплата", amount=1000,
+                    is_personal=False, is_archived=False, period_label="Текущий",
+                ),
+                models.Transaction(
+                    family_id=self.family_a_id, user_id=self.user_a_id,
+                    type="expense", category="Продукты", amount=250,
+                    is_personal=False, is_archived=False, period_label="Текущий",
+                ),
+                models.Transaction(
+                    family_id=self.family_a_id, user_id=self.user_a_id,
+                    type="income", category="Личное", amount=500,
+                    is_personal=True, is_archived=False, period_label="Текущий",
+                ),
+            ])
+            db.commit()
+
+        statements = []
+        def capture_sql(conn, cursor, statement, parameters, context, executemany):
+            normalized = statement.lower()
+            if "transactions" in normalized:
+                statements.append(normalized)
+
+        event.listen(self.engine, "before_cursor_execute", capture_sql)
+        try:
+            response = self.client.get("/?tab=today&b_mode=shared")
+        finally:
+            event.remove(self.engine, "before_cursor_execute", capture_sql)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("750", response.text)
+        self.assertEqual(len(statements), 1)
+        self.assertIn("sum(", statements[0])
+        self.assertIn("case", statements[0])
+        self.assertNotIn("order by transactions.created_at", statements[0])
+
     def test_family_hub_skips_unrelated_module_queries(self):
         from sqlalchemy import event
 
