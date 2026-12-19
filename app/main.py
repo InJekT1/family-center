@@ -1882,7 +1882,10 @@ def home(
         treatment.planned_dose_count = len(treatment_schedule)
         treatment.confirmed_dose_count = sum(1 for entry in treatment_history if isinstance(entry, dict) and entry.get("status") == "confirmed")
         treatment.dose_history = list(reversed([entry for entry in treatment_history if isinstance(entry, dict)][-10:]))
-    raw_meds = db.query(models.MedicineCabinetItem).filter(models.MedicineCabinetItem.family_id == family.id).all()
+    raw_meds = (
+        db.query(models.MedicineCabinetItem).filter(models.MedicineCabinetItem.family_id == family.id).all()
+        if tab == "health" else []
+    )
     medicine_items = []
     current_month_str = today.strftime("%Y-%m")
     next_month_str = (today.replace(day=1) + timedelta(days=32)).strftime("%Y-%m")
@@ -1910,8 +1913,14 @@ def home(
     tomorrow_iso = (today + timedelta(days=1)).strftime("%Y-%m-%d")
     upcoming_visits_today = [v for v in upcoming_visits if v.visit_at[:10] in (today_iso, tomorrow_iso)]
 
-    done_chk = {c.checkup_code for c in db.query(models.CheckupHistory).filter(models.CheckupHistory.family_id == family.id).all()}
-    recommended_checkups = health_ai.get_recommended_checkups(family_members, done_chk, today)
+    done_chk = (
+        {c.checkup_code for c in db.query(models.CheckupHistory).filter(models.CheckupHistory.family_id == family.id).all()}
+        if tab == "health" else set()
+    )
+    recommended_checkups = (
+        health_ai.get_recommended_checkups(family_members, done_chk, today)
+        if tab == "health" else []
+    )
     storage_items = (
         db.query(models.StorageItem).filter(models.StorageItem.family_id == family.id)
         .order_by(models.StorageItem.id.desc()).all()
@@ -2143,7 +2152,7 @@ def home(
             service_date_days_left = None
     
     
-        # Load the vocabulary and per-user learning progress only on the English page.
+    # Load the vocabulary and per-user learning progress only on the English page.
     # Other tabs no longer query or serialize the complete dictionary into HTML.
     if tab == "english" and user.show_english:
         eng_lvl = db.query(models.UserEnglishLevel).filter(models.UserEnglishLevel.user_id == user.id).first()
