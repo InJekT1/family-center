@@ -1,5 +1,6 @@
 from calendar import monthrange
 from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 from sqlalchemy.orm import Session
 from ..identity.models import User
 from .models import FinanceCategory, FinancePeriod, FinanceTransaction, FinanceAccount, FinanceMandatoryPayment
@@ -36,8 +37,9 @@ def configured_close_day(db: Session, family_id: int) -> int:
     return max(days) if days else 9
 
 
-def get_or_create_current_period(db: Session, family_id: int, today: date | None = None) -> FinancePeriod:
-    today = today or date.today()
+def get_or_create_current_period(db: Session, family_id: int, today: date | None = None,
+                                timezone_name: str = "Europe/Moscow") -> FinancePeriod:
+    today = today or datetime.now(ZoneInfo(timezone_name)).date()
     start, end = period_bounds(today, configured_close_day(db, family_id))
     period = db.query(FinancePeriod).filter(
         FinancePeriod.family_id == family_id,
@@ -60,10 +62,11 @@ def list_transactions(db: Session, user: User, period_id: int | None = None):
     return query.order_by(FinanceTransaction.occurred_at.desc(), FinanceTransaction.id.desc()).all()
 
 
-def create_transaction(db: Session, user: User, payload: FinanceTransactionCreate):
+def create_transaction(db: Session, user: User, payload: FinanceTransactionCreate,
+                       timezone_name: str = "Europe/Moscow"):
     if not user.family_id:
         raise ValueError("Пользователь не состоит в семье")
-    period = get_or_create_current_period(db, user.family_id)
+    period = get_or_create_current_period(db, user.family_id, timezone_name=timezone_name)
     if period.status != "open":
         raise ValueError("Финансовый период закрыт")
     item = FinanceTransaction(
@@ -134,13 +137,13 @@ def update_cycle(db: Session, user: User, payload: FinanceCycleUpdate):
     return cycle_summary(db, user)
 
 
-def cycle_summary(db: Session, user: User):
+def cycle_summary(db: Session, user: User, timezone_name: str = "Europe/Moscow"):
     members = db.query(User).filter(User.family_id == user.family_id).order_by(User.display_name).all()
     return {
         "close_day": configured_close_day(db, user.family_id),
         "contributors": [{"user_id": m.id, "display_name": m.display_name, "salary_day": m.salary_day}
                          for m in members],
-        "period": serialize_period(get_or_create_current_period(db, user.family_id)),
+        "period": serialize_period(get_or_create_current_period(db, user.family_id, timezone_name=timezone_name)),
     }
 
 
@@ -149,8 +152,8 @@ def serialize_period(period: FinancePeriod):
             "status": period.status, "closed_at": period.closed_at.isoformat() if period.closed_at else None}
 
 
-def close_period(db: Session, user: User):
-    period = get_or_create_current_period(db, user.family_id)
+def close_period(db: Session, user: User, timezone_name: str = "Europe/Moscow"):
+    period = get_or_create_current_period(db, user.family_id, timezone_name=timezone_name)
     if period.status == "closed":
         raise ValueError("Период уже закрыт")
     period.status = "closed"
