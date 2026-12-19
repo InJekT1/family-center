@@ -75,6 +75,12 @@ jobs:
           VOICE_UPLOAD_DIR: /tmp/family-center-voice
         run: python -m unittest tests.test_v2_security -v
 
+      - name: Run v2 authentication API tests
+        env:
+          SESSION_SECRET: ci-only-session-secret
+          VOICE_UPLOAD_DIR: /tmp/family-center-voice
+        run: python -m unittest tests.test_v2_auth_api -v
+
       - name: Run v2 bootstrap tests
         env:
           SESSION_SECRET: ci-only-session-secret
