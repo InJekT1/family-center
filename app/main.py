@@ -115,77 +115,38 @@ def _recipe_ingredient_identity(value):
 
 
 def _aggregate_recipe_ingredients(recipe_ingredients):
-    """Deduplicate recipe ingredients and add quantities only for recognized units."""
-    unit_defs = {
-        "г": ("mass", 1.0, "г"), "гр": ("mass", 1.0, "г"), "грамм": ("mass", 1.0, "г"),
-        "кг": ("mass", 1000.0, "кг"),
-        "мл": ("volume", 1.0, "мл"), "л": ("volume", 1000.0, "л"),
-        "шт": ("count", 1.0, "шт."),
-    }
-    prefix = re.compile(r"^\s*(\d+(?:[.,]\d+)?)\s*(кг|грамм|гр|г|л|мл|шт\.?)\s+(.+?)\s*$", re.I)
-    suffix = re.compile(r"^\s*(.+?)\s*[-–—:]?\s+(\d+(?:[.,]\d+)?)\s*(кг|грамм|гр|г|л|мл|шт\.?)\s*$", re.I)
-
+    """Deduplicate ingredients and combine quantities using the shared parser."""
     entries = []
     positions = {}
     totals = {}
 
-    def add(raw):
-        clean = " ".join((raw or "").split()).strip(" ,;")
-        if not clean:
-            return
-        match = prefix.match(clean)
-        if match:
-            amount_text, unit_text, product = match.groups()
-        else:
-            match = suffix.match(clean)
-            if not match:
-                key = clean.casefold()
+    for raw_recipe in recipe_ingredients or []:
+        for part in re.split(r",(?!\\d)|[;\\n]+", raw_recipe or ""):
+            product, quantity, dimension, base_amount = _parse_recipe_ingredient(part)
+            product = " ".join(product.strip(" -–—:").split())
+            if not product:
+                continue
+            if dimension is None or base_amount is None:
+                key = product.casefold()
                 if key not in positions:
                     positions[key] = len(entries)
-                    entries.append(clean)
-                return
-            product, amount_text, unit_text = match.groups()
+                    entries.append(product)
+                continue
 
-        product = " ".join(product.strip(" -–—:").split())
-        unit_key = unit_text.casefold().rstrip(".")
-        unit_def = unit_defs.get(unit_key)
-        try:
-            amount = float(amount_text.replace(",", "."))
-        except ValueError:
-            unit_def = None
-        if not product or not unit_def or not math.isfinite(amount) or amount <= 0:
-            key = clean.casefold()
+            key = (dimension, product.casefold())
             if key not in positions:
                 positions[key] = len(entries)
-                entries.append(clean)
-            return
-
-        dimension, factor, _ = unit_def
-        key = (dimension, product.casefold())
-        if key not in positions:
-            positions[key] = len(entries)
-            entries.append(None)
-            totals[key] = {"amount": 0.0, "product": product, "dimension": dimension}
-        totals[key]["amount"] += amount * factor
-
-    for raw_recipe in recipe_ingredients or []:
-        for part in re.split(r",(?!\d)|[;\n]+", raw_recipe or ""):
-            add(part)
+                entries.append(None)
+                totals[key] = {"amount": 0.0, "product": product}
+            totals[key]["amount"] += base_amount
 
     for key, index in positions.items():
         if isinstance(key, tuple):
-            total = totals[key]["amount"]
-            dimension = key[0]
-            if dimension == "mass":
-                amount, unit = (total / 1000.0, "кг") if total >= 1000 else (total, "г")
-            elif dimension == "volume":
-                amount, unit = (total / 1000.0, "л") if total >= 1000 else (total, "мл")
-            else:
-                amount, unit = total, "шт."
-            amount_text = f"{amount:g}".replace(".", ",")
-            entries[index] = f"{amount_text} {unit} {totals[key]['product']}"
+            entries[index] = (
+                f"{_format_shopping_weight(key[0], totals[key]['amount'])} "
+                f"{totals[key]['product']}"
+            )
     return entries
-
 
 def _estimate_recipe_ingredient_costs(ingredients, shopping_history):
     """Estimate recipe costs from the latest known price per package and package size.
