@@ -2050,7 +2050,11 @@ def home(
         bdays_list.append({"obj": birthday, "days_left": days_left, "turning_age": turning_age})
     bdays_list.sort(key=lambda item: item["days_left"])
     # Быстрые статусы, Аптечка, Врачи, Чекапы Минздрава и Система хранения
-    status_buttons = db.query(models.QuickStatusButton).filter(models.QuickStatusButton.family_id == family.id).all()
+    status_buttons = (
+        db.query(models.QuickStatusButton).filter(
+            models.QuickStatusButton.family_id == family.id
+        ).all() if tab == "settings" or (tab == "today" and user.show_statuses) else []
+    )
     family_statuses = (
         db.query(models.FamilyStatusLog)
         .filter(models.FamilyStatusLog.family_id == family.id)
@@ -2491,7 +2495,10 @@ def home(
         request=request, name="index.html",
         context={
             "user": user, "family": family, "members": family_members, "active_tab": tab,
-            "notification_preferences": db.query(models.UserNotificationPreference).filter_by(user_id=user.id).first(),
+            "notification_preferences": (
+                db.query(models.UserNotificationPreference).filter_by(user_id=user.id).first()
+                if tab == "settings" else None
+            ),
             "b_mode": b_mode, "err": err, "ok_msg": ok_msg,
             "fund_error": fund_error, "fuel_error": fuel_error,
             "mileage_error": mileage_error,
