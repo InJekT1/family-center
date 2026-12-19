@@ -854,10 +854,13 @@ def ensure_default_chat_rooms(family_id: int, user_id: int, db: Session):
 
     cleanup_now = realtime.now_msk()
     two_hours_ago = cleanup_now - timedelta(hours=2)
-    db.query(models.ChatMessage).join(models.ChatRoom).filter(
+    private_assistant_room_ids = db.query(models.ChatRoom.id).filter(
         models.ChatRoom.family_id == family_id,
         models.ChatRoom.owner_id == user_id,
         models.ChatRoom.chat_type == "assistant",
+    ).subquery()
+    db.query(models.ChatMessage).filter(
+        models.ChatMessage.room_id.in_(private_assistant_room_ids),
         models.ChatMessage.family_id == family_id,
         models.ChatMessage.created_at < two_hours_ago,
         models.ChatMessage.deleted_at == None
