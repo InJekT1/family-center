@@ -1386,7 +1386,12 @@ def home(
     if tab == "chat":
         ensure_default_chat_rooms(family.id, user.id, db)
 
-    family_members = db.query(models.User).filter(models.User.family_id == family.id).all()
+    # Member collections are used for budget contribution labels, health
+    # recommendations and chat-room display; other tabs need only the current user.
+    family_members = (
+        db.query(models.User).filter(models.User.family_id == family.id).all()
+        if tab in {"budget", "health", "chat"} else []
+    )
     # Savings accounts and their operation history are used only by Budget.
     all_banks = []
     visible_banks = []
