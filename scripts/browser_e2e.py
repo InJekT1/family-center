@@ -687,6 +687,9 @@ def run_english_legacy_recovery_e2e(browser, base_url: str) -> None:
     page.on("pageerror", lambda error: page_errors.append(str(error)))
     login(page, base_url)
     open_more_section(page, "Английский", "english")
+    # Opening a server-rendered tab can reload the page; unlock the same account
+    # session before interacting with the legacy recovery panel.
+    unlock_local_vault(page)
     panel = page.locator("#english-legacy-recovery")
     panel.wait_for(state="visible", timeout=10000)
     panel.locator("summary").click()
