@@ -7,6 +7,14 @@
             <p class="fc-section-description">Лекарства, назначения и важные записи</p>
         </div>
     </header>
+    {% set med_expiry = namespace(expired=0, soon=0) %}
+    {% for med in medicine_items %}{% if med.expired %}{% set med_expiry.expired = med_expiry.expired + 1 %}{% elif med.expiring_soon %}{% set med_expiry.soon = med_expiry.soon + 1 %}{% endif %}{% endfor %}
+    <section class="fc-health-overview" aria-label="Краткая сводка здоровья семьи">
+        <div class="fc-health-overview-item"><span>💊</span><strong>{{ active_treatments | length }}</strong><small>активных курсов</small></div>
+        <div class="fc-health-overview-item"><span>🩺</span><strong>{{ upcoming_visits | length }}</strong><small>предстоящих визитов</small></div>
+        <div class="fc-health-overview-item"><span>🧰</span><strong>{{ medicine_items | length }}</strong><small>в аптечке</small></div>
+        {% if med_expiry.expired or med_expiry.soon %}<div class="fc-health-overview-alert">{% if med_expiry.expired %}Просрочено: {{ med_expiry.expired }}{% endif %}{% if med_expiry.expired and med_expiry.soon %} · {% endif %}{% if med_expiry.soon %}Скоро срок: {{ med_expiry.soon }}{% endif %}</div>{% endif %}
+    </section>
     <!-- БЛОК 1: СЕЙЧАС ПРИНИМАЕМ (ТРЕКЕР ЛЕЧЕНИЯ И ТЕМПЕРАТУРЫ) -->
     <div class="card health-panel">
         <div class="row" style="margin-bottom: 10px;">
