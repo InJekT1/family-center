@@ -111,7 +111,9 @@ jobs:
           node-version: "22"
 
       - name: Check standalone JavaScript syntax
-        run: node --check static/english_course.js
+        run: |
+          node --check static/english_course.js
+          node --check static/v2/today.js
 
       - name: Check inline JavaScript syntax
         run: |
@@ -150,5 +152,7 @@ jobs:
           assert files, "No HTML templates found"
           for path in files:
               templates.env.get_template(path.name)
-          print(f"Parsed {len(files)} Jinja templates using app filters.")
+          for path in sorted(Path("templates/v2").glob("*.html")):
+              templates.env.from_string(path.read_text(encoding="utf-8"))
+          print(f"Parsed {len(files)} legacy templates and all v2 templates.")
           PY
