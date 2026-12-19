@@ -15,6 +15,7 @@ from fastapi import FastAPI, Depends, Request, Form, UploadFile, File, WebSocket
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse, Response, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 import httpx
@@ -1427,49 +1428,112 @@ def home(
         and bool(mp.is_shared) == (b_mode != "personal")
     ]
     categories = db.query(models.Category).filter(models.Category.family_id == family.id).all()
-    
+
     if edit_period and edit_period != family.current_period:
-        base_txs = db.query(models.Transaction).filter(models.Transaction.family_id == family.id, models.Transaction.period_label == edit_period).order_by(models.Transaction.created_at.desc()).all()
         active_period_label = edit_period
         is_editing_archive = True
     else:
-        base_txs = db.query(models.Transaction).filter(models.Transaction.family_id == family.id, models.Transaction.is_archived == False).order_by(models.Transaction.created_at.desc()).all()
         active_period_label = family.current_period
         is_editing_archive = False
 
-    if b_mode == "personal":
-        transactions = [t for t in base_txs if t.user_id == user.id and t.is_personal]
-    else:
-        transactions = [t for t in base_txs if not t.is_personal]
-
-    # Aggregate contributions in one pass: avoid rescanning the full ledger for every member.
-    member_contribution_totals = {}
-    for transaction in transactions:
-        totals = member_contribution_totals.setdefault(transaction.user_id, {"income": 0.0, "expense": 0.0})
-        if transaction.type == "income":
-            totals["income"] += float(transaction.amount or 0)
-        elif transaction.type == "expense":
-            totals["expense"] += float(transaction.amount or 0)
-
+    # Only Budget needs individual transaction rows and per-member breakdowns.
+    # Today displays a single balance, so calculate it in SQL without loading
+    # and serializing the entire current-period ledger into Python.
+    transactions = []
     member_contributions = {}
-    member_name_counts = {}
-    for member in family_members:
-        base_name = (member.display_name or member.username or "Участник").strip()
-        member_name_counts[base_name] = member_name_counts.get(base_name, 0) + 1
-    used_member_labels = set()
-    for m in family_members:
-        totals = member_contribution_totals.get(m.id, {})
-        base_name = (m.display_name or m.username or "Участник").strip()
-        label = f"{base_name} ({m.username})" if member_name_counts.get(base_name, 0) > 1 else base_name
-        if label in used_member_labels:
-            label = f"{label} · ID {m.id}"
-        used_member_labels.add(label)
-        member_contributions[label] = {
-            "income": totals.get("income", 0.0),
-            "expense": totals.get("expense", 0.0),
-        }
+    last_tx = None
+    total_income = 0.0
+    total_expense = 0.0
+    if tab == "budget":
+        transaction_query = db.query(models.Transaction).filter(
+            models.Transaction.family_id == family.id
+        )
+        if is_editing_archive:
+            transaction_query = transaction_query.filter(
+                models.Transaction.period_label == edit_period
+            )
+        else:
+            transaction_query = transaction_query.filter(
+                models.Transaction.is_archived == False
+            )
+        if b_mode == "personal":
+            transaction_query = transaction_query.filter(
+                models.Transaction.user_id == user.id,
+                models.Transaction.is_personal == True,
+            )
+        else:
+            transaction_query = transaction_query.filter(
+                models.Transaction.is_personal == False
+            )
+        transactions = transaction_query.order_by(
+            models.Transaction.created_at.desc()
+        ).all()
 
-    last_tx = transactions[0] if transactions else None
+        member_contribution_totals = {}
+        for transaction in transactions:
+            totals = member_contribution_totals.setdefault(
+                transaction.user_id, {"income": 0.0, "expense": 0.0}
+            )
+            if transaction.type == "income":
+                totals["income"] += float(transaction.amount or 0)
+            elif transaction.type == "expense":
+                totals["expense"] += float(transaction.amount or 0)
+
+        member_name_counts = {}
+        for member in family_members:
+            base_name = (member.display_name or member.username or "Участник").strip()
+            member_name_counts[base_name] = member_name_counts.get(base_name, 0) + 1
+        used_member_labels = set()
+        for member in family_members:
+            totals = member_contribution_totals.get(member.id, {})
+            base_name = (member.display_name or member.username or "Участник").strip()
+            label = f"{base_name} ({member.username})" if member_name_counts.get(base_name, 0) > 1 else base_name
+            if label in used_member_labels:
+                label = f"{label} · ID {member.id}"
+            used_member_labels.add(label)
+            member_contributions[label] = {
+                "income": totals.get("income", 0.0),
+                "expense": totals.get("expense", 0.0),
+            }
+        last_tx = transactions[0] if transactions else None
+        total_income = sum(float(tx.amount or 0) for tx in transactions if tx.type == "income")
+        total_expense = sum(float(tx.amount or 0) for tx in transactions if tx.type == "expense")
+    elif tab == "today":
+        balance_query = db.query(
+            func.coalesce(
+                func.sum(case(
+                    (models.Transaction.type == "income", models.Transaction.amount),
+                    else_=0,
+                )), 0
+            ),
+            func.coalesce(
+                func.sum(case(
+                    (models.Transaction.type == "expense", models.Transaction.amount),
+                    else_=0,
+                )), 0
+            ),
+        ).filter(models.Transaction.family_id == family.id)
+        if is_editing_archive:
+            balance_query = balance_query.filter(
+                models.Transaction.period_label == edit_period
+            )
+        else:
+            balance_query = balance_query.filter(
+                models.Transaction.is_archived == False
+            )
+        if b_mode == "personal":
+            balance_query = balance_query.filter(
+                models.Transaction.user_id == user.id,
+                models.Transaction.is_personal == True,
+            )
+        else:
+            balance_query = balance_query.filter(
+                models.Transaction.is_personal == False
+            )
+        total_income, total_expense = balance_query.one()
+        total_income = float(total_income or 0)
+        total_expense = float(total_expense or 0)
+    free_balance = total_income - total_expense
 
     # Archived transactions are needed only by the budget screen. The Today
     # dashboard uses the current-period balance and should not load the ledger.
