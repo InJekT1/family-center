@@ -1,24 +1,71 @@
 <div id="english" class="section {% if active_tab == 'english' %}active{% endif %}">
-    <div id="english-sync-status" role="status" aria-live="polite" style="font-size:12px;color:var(--muted);margin:0 0 12px;padding:9px 11px;border:1px solid var(--border);border-radius:10px;">Синхронизация прогресса будет запущена после загрузки курса.</div>
-    
-    <section class="card" id="english-weekly-report" style="border:2px solid #6366f1;margin-bottom:14px;">
-      <div style="font-size:11px;color:#6366f1;font-weight:800;">ТВОЙ ПРОГРЕСС</div>
-      <h2 style="margin:4px 0;">Отчёт за 7 дней</h2>
-      <p style="font-size:12px;color:var(--muted);margin:0 0 12px;">История начинается с момента включения отчёта. Минуты считаются по отмеченным заданиям плана, а не по секундомеру.</p>
-      <div class="grid-2" style="gap:8px;margin-bottom:12px;">
-        <div class="card" style="padding:10px;"><div id="english-week-minutes" style="font-size:24px;font-weight:800;">0</div><small style="color:var(--muted);">минут занятий</small></div>
-        <div class="card" style="padding:10px;"><div id="english-week-days" style="font-size:24px;font-weight:800;">0 / 7</div><small style="color:var(--muted);">дней с практикой</small></div>
-        <div class="card" style="padding:10px;"><div id="english-week-tests" style="font-size:24px;font-weight:800;">0</div><small style="color:var(--muted);">попыток тестов</small></div>
-        <div class="card" style="padding:10px;"><div id="english-week-accuracy" style="font-size:24px;font-weight:800;">—</div><small style="color:var(--muted);">средний результат</small></div>
-        <div class="card" style="padding:10px;"><div id="english-week-cards" style="font-size:24px;font-weight:800;">0</div><small style="color:var(--muted);">повторений карточек</small></div>
+<style>
+#english .english-course-home{padding:16px;margin:0 0 12px;border:1px solid var(--border);border-radius:16px;background:var(--card)}
+#english .english-course-eyebrow{font-size:10px;font-weight:800;letter-spacing:.08em;color:var(--muted)}
+#english .english-course-home h2{font-size:22px;margin:5px 0}
+#english .english-course-home p{font-size:13px;line-height:1.45;color:var(--muted);margin:0}
+#english .english-course-home-meta{display:flex;gap:7px;align-items:center;margin-top:10px;font-size:11px;color:var(--muted)}
+#english .english-module-panel{margin:8px 0;border:1px solid var(--border);border-radius:14px;background:var(--card);overflow:hidden}
+#english .english-module-panel>summary{list-style:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:13px 14px;cursor:pointer;min-height:48px}
+#english .english-module-panel>summary::-webkit-details-marker{display:none}
+#english .english-module-title{font-size:14px;font-weight:750}
+#english .english-module-subtitle{font-size:11px;color:var(--muted);grid-column:1}
+#english .english-module-chevron{grid-column:2;grid-row:1/3;color:var(--muted);font-size:18px;transition:transform .18s}
+#english .english-module-panel[open] .english-module-chevron{transform:rotate(180deg)}
+#english .english-module-panel>section{margin:0!important;border:0!important;border-top:1px solid var(--border)!important;border-radius:0!important;box-shadow:none!important}
+#english .english-module-panel>section#english-course{padding:0 12px 12px!important}
+#english .english-module-panel>section#english-course>div:first-child{margin:0 -12px 10px!important;border-radius:0!important}
+#english .english-module-panel>section#english-daily-plan,#english .english-module-panel>section#english-weekly-report{padding:12px!important}
+@media(prefers-reduced-motion:reduce){ #english .english-module-chevron{transition:none}}
+</style>
+<header class="english-course-home">
+  <div class="english-course-eyebrow">FAMILY CENTER · ОБУЧЕНИЕ</div>
+  <h2>Английский язык</h2>
+  <p>От первых букв до уверенного общения. Учись последовательно, а система поможет повторять сложное.</p>
+  <div class="english-course-home-meta"><span>20 минут в день</span><span>•</span><span>С нуля до продвинутого уровня</span></div>
+</header>
+<div id="english-sync-status" role="status" aria-live="polite" style="font-size:11px;color:var(--muted);margin:0 0 10px;padding:7px 10px;border:1px solid var(--border);border-radius:10px;">Синхронизация прогресса будет запущена после загрузки курса.</div>
+<details class="english-module-panel" id="english-panel-english-course" open><summary><span class="english-module-title">Продолжить обучение</span><span class="english-module-subtitle">Алфавит и первые уроки</span><span class="english-module-chevron" aria-hidden="true">⌄</span></summary><section class="card" id="english-course" style="border:2px solid #6366f1;overflow:hidden;">
+      <div style="background:linear-gradient(130deg,#312e81,#6d28d9);color:white;padding:18px;border-radius:14px;">
+        <div style="font-size:12px;opacity:.85;">ПЕРСОНАЛЬНЫЙ КУРС • 20 МИНУТ В ДЕНЬ</div>
+        <h2 style="margin:5px 0;color:white;">Английский с нуля</h2>
+        <div style="font-size:13px;opacity:.9;">Объяснение → произношение → практика → тест</div>
+        <div style="display:flex;justify-content:space-between;margin-top:15px;font-size:13px;"><b id="course-progress-label">Прогресс: 0 из 7 уроков</b><b id="course-progress-pct">0%</b></div>
+        <div style="height:8px;background:#ffffff45;border-radius:9px;margin-top:6px;overflow:hidden;"><div id="course-progress-bar" style="height:100%;width:0;background:#a7f3d0;"></div></div>
       </div>
-      <b style="font-size:13px;">Занятия по дням</b>
-      <div id="english-week-bars" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:10px 0 14px;"></div>
-      <div id="english-week-feedback" style="font-size:13px;padding:10px;border-radius:10px;background:var(--bg-secondary,var(--border));"></div>
-      <p style="font-size:11px;color:var(--muted);margin:9px 0 0;">Результат теста фиксируется после завершения попытки. Распознавание речи пока не оценивает произношение автоматически.</p>
-    </section>
-
-    <section class="card" id="english-daily-plan" style="border:2px solid #0d9488;margin-bottom:14px;">
+      <div style="padding:14px 2px 2px;">
+        <b>Структура занятия — 20 минут</b>
+        <div class="grid-2" style="gap:7px;margin:10px 0 14px;">
+          <div class="card" style="padding:10px;">5 мин<br><small>Объяснение</small></div><div class="card" style="padding:10px;">5 мин<br><small>Слушаем и повторяем</small></div>
+          <div class="card" style="padding:10px;">5 мин<br><small>Игровая практика</small></div><div class="card" style="padding:10px;">5 мин<br><small>Тест и повторение</small></div>
+        </div>
+        <div id="course-lesson-list" style="display:grid;gap:8px;"></div>
+        <div id="course-stage" style="display:none;margin-top:14px;border:1px solid var(--border);border-radius:14px;padding:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b id="course-stage-title">Урок</b><button type="button" class="secondary small" id="course-close">Закрыть</button></div>
+          <div id="course-stage-content" style="margin-top:12px;"></div><div id="course-stage-actions" style="margin-top:12px;"></div>
+        </div>
+        <p style="font-size:11px;color:var(--muted);margin-top:12px;">Аудио использует голос английского языка на устройстве. Русская подсказка приблизительная и не заменяет английские звуки.</p>
+      </div>
+    </section></details>
+<details class="english-module-panel" id="english-panel-english-connectors"><summary><span class="english-module-title">Связующие слова</span><span class="english-module-subtitle">Учимся соединять мысли: and, but, because, then</span><span class="english-module-chevron" aria-hidden="true">⌄</span></summary>
+<section class="card" id="english-connectors" style="border-top:1px solid var(--border);border-radius:0;padding:12px;">
+  <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">Выбери слово, которое правильно связывает две части мысли. После ответа увидишь объяснение и перевод.</p>
+  <div style="display:flex;gap:7px;margin-bottom:8px;"><button type="button" class="primary small" id="english-connectors-level-a0" aria-pressed="true">A0</button><button type="button" class="secondary small" id="english-connectors-level-a1" aria-pressed="false">A1</button></div>
+  <div id="english-connectors-record" style="font-size:11px;color:var(--muted);margin-bottom:10px;"></div>
+  <p id="english-connectors-status" role="status" style="font-size:12px;color:var(--muted);"></p>
+  <button type="button" class="primary" id="english-connectors-start" style="width:100%;">Начать тренировку</button>
+  <button type="button" class="secondary small" id="english-connectors-review" hidden style="margin-top:7px;">Повторить ошибки</button>
+  <div id="english-connectors-stage" hidden>
+    <p id="english-connectors-progress" style="font-size:11px;color:var(--muted);"></p>
+    <div style="padding:12px;border:1px solid var(--border);border-radius:10px;line-height:1.8;"><span id="english-connectors-before"></span> <select id="english-connectors-choice" aria-label="Связующее слово" style="padding:7px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--text);"></select> <span id="english-connectors-after"></span></div>
+    <p id="english-connectors-ru" style="font-size:12px;color:var(--muted);"></p>
+    <button type="button" class="primary" id="english-connectors-check" style="width:100%;">Проверить</button>
+    <p id="english-connectors-feedback" role="status" aria-live="polite" hidden style="font-size:13px;line-height:1.5;padding:10px;border-radius:9px;background:var(--bg-secondary,var(--border));"></p>
+    <button type="button" class="primary" id="english-connectors-next" hidden style="width:100%;">Следующее →</button>
+  </div>
+  <div id="english-connectors-summary" hidden style="padding:12px;border:1px solid var(--border);border-radius:10px;margin-top:10px;"><b id="english-connectors-summary-score"></b><p id="english-connectors-summary-note" style="font-size:12px;"></p></div>
+</section></details>
+<details class="english-module-panel" id="english-panel-english-daily-plan"><summary><span class="english-module-title">План на день</span><span class="english-module-subtitle">20 минут практики</span><span class="english-module-chevron" aria-hidden="true">⌄</span></summary><section class="card" id="english-daily-plan" style="border:2px solid #0d9488;margin-bottom:14px;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
         <div><div style="font-size:11px;color:#0d9488;font-weight:800;">ЕЖЕДНЕВНАЯ ПРАКТИКА</div><h2 style="margin:4px 0;">План на 20 минут</h2></div>
         <span id="english-daily-date" style="font-size:12px;color:var(--muted);"></span>
@@ -28,9 +75,309 @@
       <div style="height:8px;background:var(--border);border-radius:8px;margin:7px 0 12px;overflow:hidden;"><div id="english-daily-bar" style="height:100%;width:0;background:#0d9488;"></div></div>
       <div id="english-daily-tasks" style="display:grid;gap:8px;"></div>
       <p id="english-daily-complete" style="display:none;font-size:13px;font-weight:700;color:#0d9488;margin:10px 0 0;">🎉 Отлично! Сегодняшние 20 минут выполнены.</p>
-    </section>
+    </section></details>
+<details class="english-module-panel" id="english-panel-english-foundations-a0"><summary><span class="english-module-title">Первые фразы и общение · A0</span><span class="english-module-subtitle">10 последовательных уроков с объяснениями и проверкой</span><span class="english-module-chevron" aria-hidden="true">⌄</span></summary>
+<section class="card" id="english-foundations-a0" style="border:0;border-top:1px solid var(--border);border-radius:0;padding:12px;">
+  <p style="font-size:13px;color:var(--muted);margin-top:0;">После алфавита и чтения учимся знакомиться, задавать вопросы, говорить о себе и понимать простые инструкции.</p>
+  <div style="display:flex;justify-content:space-between;font-size:12px;gap:8px;"><b id="english-foundations-progress">Пройдено: 0 из 10</b><span>Порог зачёта: 80%</span></div>
+  <div style="height:7px;background:var(--border);border-radius:8px;margin:7px 0 12px;overflow:hidden;"><div id="english-foundations-bar" style="height:100%;width:0;background:#16a34a;"></div></div>
+  <p id="english-foundations-prerequisite" style="font-size:12px;color:var(--muted);padding:9px 10px;border-radius:9px;background:var(--bg-secondary,var(--border));">Сначала заверши алфавит и этап «Звуки и чтение».</p>
+  <div id="english-foundations-list" style="display:grid;gap:7px;"></div>
+  <div id="english-foundations-stage" style="display:none;margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:12px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><h3 id="english-foundations-stage-title" style="font-size:16px;margin:0;"></h3><button type="button" class="secondary small" id="english-foundations-close">Закрыть</button></div>
+    <div id="english-foundations-content" style="font-size:13px;line-height:1.5;margin-top:10px;"></div>
+    <div id="english-foundations-actions" style="display:grid;gap:8px;margin-top:12px;"></div>
+  </div>
+</section></details>
+<details class="english-module-panel" id="english-panel-english-reading-course"><summary><span class="english-module-title">Чтение</span><span class="english-module-subtitle">Звуки, сочетания букв и чтение</span><span class="english-module-chevron" aria-hidden="true">⌄</span></summary><section class="card" id="english-reading-course" style="margin-top:14px;border:1px solid var(--border);">
+      <h3>📖 Этап 2. Звуки и первое чтение</h3>
+      <p style="font-size:13px;color:var(--muted);">Откроется после завершения алфавита. Учимся слышать звуки, читать короткие слова и узнавать полезную лексику.</p>
+      <div style="display:flex;justify-content:space-between;font-size:13px;"><b id="reading-progress-label">Прогресс: 0 из 18 уроков</b><b id="reading-progress-pct">0%</b></div>
+      <div style="height:7px;background:var(--border);border-radius:8px;margin:7px 0 12px;overflow:hidden;"><div id="reading-progress-bar" style="height:100%;width:0;background:#16a34a;"></div></div>
+      <div id="reading-lesson-list" style="display:grid;gap:8px;"></div>
+      <div id="reading-stage" style="display:none;margin-top:14px;border:1px solid var(--border);border-radius:14px;padding:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b id="reading-stage-title">Урок</b><button type="button" class="secondary small" id="reading-close">Закрыть</button></div>
+        <div id="reading-stage-content" style="margin-top:12px;"></div>
+        <div id="reading-stage-actions" style="margin-top:12px;"></div>
+      </div>
+      <p style="font-size:11px;color:var(--muted);margin-top:10px;">Важно: русская подсказка приблизительная. В английском есть звуки, которых нет в русском; ориентируйся также на аудио.</p>
+    </section></details>
+<details class="english-module-panel" id="english-panel-english-vocabulary-review"><summary><span class="english-module-title">Словарь</span><span class="english-module-subtitle">Запоминание и повторение</span><span class="english-module-chevron" aria-hidden="true">⌄</span></summary><section class="card" id="english-vocabulary-review" style="margin-top:14px;border:2px solid #0d9488;">
+      <h3>🧠 Этап 3. Словарь и умное повторение</h3>
+      <p style="font-size:13px;color:var(--muted);">Стартовая база A1: 700 слов и выражений по 11 тематическим группам. Выбирай тему или повторяй всю базу; интервалы повторения сохраняются.</p>
+      <div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;flex-wrap:wrap;">
+        <b id="vocab-due-count">К повторению: 30</b><span id="vocab-learned-count">Выучено: 0 / 700</span>
+      </div>
+      <label for="vocab-category" style="display:block;font-size:13px;font-weight:700;margin:12px 0 6px;">Тематическая группа</label><select id="vocab-category" style="height:42px;margin:0 0 8px;"><option>Все темы</option><option>Базовые слова</option><option>Семья</option><option>Дом</option><option>Работа</option><option>Покупки</option><option>Еда</option><option>Числа</option><option>Даты и время</option><option>Каждый день</option><option>Места и транспорт</option><option>Описание и общение</option></select><div id="vocab-category-label" style="font-size:12px;color:var(--muted);margin:0 0 8px;">Все тематические группы</div><button type="button" class="secondary small" id="vocab-review-mode" style="margin:0 0 10px;">Повторить трудные слова (0)</button><div id="vocab-session" style="margin-top:12px;border:1px solid var(--border);border-radius:14px;padding:14px;">
+        <div id="vocab-session-status" style="font-size:12px;color:var(--muted);">Карточки готовы к занятию</div>
+        <div id="vocab-word" style="font-size:30px;font-weight:800;text-align:center;margin:14px 0 4px;">hello</div>
+        <div id="vocab-hint" style="font-size:14px;text-align:center;color:var(--muted);">[хэлоу]</div>
+        <div style="display:flex;justify-content:center;margin:10px 0;"><button type="button" class="secondary small" id="vocab-audio">🔊 Слушать</button></div>
+        <div id="vocab-translation" style="display:none;text-align:center;font-size:20px;font-weight:700;margin:12px 0;">привет</div>
+        <div id="vocab-actions" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button type="button" class="primary" id="vocab-reveal">Показать перевод</button>
+        </div>
+      </div>
+      <p style="font-size:11px;color:var(--muted);margin-top:10px;">Интервалы повторения: 1, 3, 7, 14 и 30 дней. Прогресс хранится на этом устройстве. Данные пока хранятся на этом устройстве.</p>
+    </section></details>
+<details class="english-module-panel" id="english-panel-english-vocabulary-units"><summary><span class="english-module-title">Слова по темам</span><span class="english-module-subtitle">Тематические уроки</span><span class="english-module-chevron" aria-hidden="true">⌄</span></summary><section class="card" id="english-vocabulary-units" style="margin-top:14px;border:2px solid #0f766e;">
+      <h3>🧩 Этап 3.1. Тематические уроки словаря A1</h3>
+      <p style="font-size:13px;color:var(--muted);">Изучаем слова последовательно: карточки с аудио и русской подсказкой, затем короткий тест. Для перехода к грамматике нужно пройти все 11 тем.</p>
+      <div id="english-units-progress" style="font-size:13px;font-weight:700;">Темы пройдены: 0 из 11</div>
+      <div style="height:7px;background:var(--border);border-radius:8px;margin:7px 0 12px;overflow:hidden;"><div id="english-units-bar" style="height:100%;width:0;background:#0f766e;"></div></div>
+      <p id="english-units-lock" style="font-size:12px;color:var(--muted);">Сначала заверши 12 уроков этапа «Звуки и чтение».</p>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:9px 0;"><button type="button" class="secondary small" id="english-units-review-start" disabled>Повторить слова (0)</button><span id="english-units-review-status" style="font-size:11px;color:var(--muted);">К повторению сейчас: 0 · слов в очереди: 0</span></div>
+      <div id="english-units-list" style="display:grid;gap:7px;"></div>
+      <div id="english-units-stage" style="display:none;margin-top:12px;border:1px solid var(--border);border-radius:12px;padding:13px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b id="english-units-title">Тема</b><button type="button" class="secondary small" id="english-units-close">Закрыть</button></div>
+        <div id="english-units-status" style="font-size:12px;color:var(--muted);margin-top:10px;"></div>
+        <div id="english-units-word" style="font-size:28px;font-weight:800;text-align:center;margin:14px 0 4px;"></div>
+        <div id="english-units-hint" style="font-size:13px;color:var(--muted);text-align:center;"></div>
+        <div style="display:flex;justify-content:center;margin:10px 0;"><button type="button" class="secondary small" id="english-units-audio">🔊 Слушать</button></div>
+        <div id="english-units-translation" style="display:none;text-align:center;font-size:19px;font-weight:700;margin:10px 0;"></div>
+        <div id="english-units-actions" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"></div>
+      </div>
+    </section></details>
+<details class="english-module-panel" id="english-panel-english-games"><summary><span class="english-module-title">Игры</span><span class="english-module-subtitle">Слова, фразы и логика</span><span class="english-module-chevron" aria-hidden="true">⌄</span></summary><section class="card" id="english-games" style="margin-top:14px;">
+  <div style="font-size:11px;color:var(--primary);font-weight:800;">ИГРОВАЯ ПРАКТИКА</div>
+  <h3 style="margin:5px 0;">Игры для запоминания</h3>
+  <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">Короткие раунды помогают закрепить слова и простые фразы без зубрёжки.</p>
+  <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px;">
+    <button type="button" class="secondary small" id="english-game-mode-words" aria-pressed="true">Слова</button>
+    <button type="button" class="secondary small" id="english-game-mode-sentences" aria-pressed="false">Собери фразу</button>
+    <button type="button" class="secondary small" id="english-game-mode-code" aria-pressed="false">Английский + логика</button>
+  </div>
+  <div id="english-game-intro" style="font-size:13px;color:var(--muted);margin-bottom:10px;">Выбери правильный перевод английского слова. За каждый правильный ответ получай очко.</div>
+  <button type="button" class="primary" id="english-game-start" style="width:100%;">Начать игру</button>
+  <div id="english-game-stage" hidden style="margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:12px;">
+    <div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);"><span id="english-game-counter">Раунд 1 из 10</span><span id="english-game-score">0 очков</span></div>
+    <div id="english-game-prompt" style="font-size:19px;font-weight:800;text-align:center;margin:16px 0;"></div>
+    <div id="english-game-options" style="display:grid;gap:7px;"></div>
+    <div id="english-game-feedback" role="status" aria-live="polite" style="font-size:13px;margin-top:9px;"></div>
+    <button type="button" class="primary" id="english-game-next" hidden style="width:100%;margin-top:10px;">Дальше</button>
+  </div>
+  <div id="english-game-summary" hidden style="margin-top:12px;padding:12px;border-radius:10px;background:var(--bg-secondary,var(--border));"></div>
+  <div id="english-game-record" style="font-size:11px;color:var(--muted);margin-top:9px;"></div>
+</section></details>
+<details class="english-module-panel" id="english-panel-english-writing"><summary><span class="english-module-title">Письменная практика</span><span class="english-module-subtitle">Составляй предложения самостоятельно · A0–A1</span><span class="english-module-chevron" aria-hidden="true">⌄</span></summary>
+<section class="card" id="english-writing" style="border-top:1px solid var(--border);border-radius:0;padding:12px;">
+  <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">Переводи короткие фразы на английский без готовых вариантов. Регистр и знаки препинания не влияют на проверку. Допустимые правильные формулировки учитываются.</p>
+  <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:8px;">
+    <button type="button" class="primary small" id="english-writing-mode-translate" aria-pressed="true">Перевод</button>
+    <button type="button" class="secondary small" id="english-writing-mode-build" aria-pressed="false">Собери фразу</button>
+    <button type="button" class="secondary small" id="english-writing-mode-fix" aria-pressed="false">Исправь ошибку</button>
+  </div>
+  <div style="display:flex;gap:7px;margin-bottom:10px;">
+    <button type="button" class="primary small" id="english-writing-level-a0" aria-pressed="true">Начальный A0</button>
+    <button type="button" class="secondary small" id="english-writing-level-a1" aria-pressed="false">Базовый A1</button>
+  </div>
+  <div id="english-writing-record" style="font-size:11px;color:var(--muted);margin-bottom:10px;"></div>
+  <button type="button" class="primary" id="english-writing-start" style="width:100%;">Начать занятие · 8 фраз</button>
+  <div id="english-writing-stage" hidden style="margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:12px;">
+    <div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);"><span id="english-writing-counter">Задание 1 из 8</span><span>Цель: 80%</span></div>
+    <div style="height:5px;background:var(--border);border-radius:6px;overflow:hidden;margin:7px 0 12px;"><div id="english-writing-progress" style="height:100%;width:0;background:#0d9488;"></div></div>
+    <div id="english-writing-prompt" style="font-size:19px;font-weight:750;text-align:center;margin:15px 0;"></div>
+    <label for="english-writing-answer" style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;">Твой ответ на английском</label>
+    <div id="english-writing-word-bank" hidden style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;"></div>
+    <input id="english-writing-answer" type="text" autocomplete="off" autocapitalize="sentences" spellcheck="false" placeholder="Напиши предложение…" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--text);font-size:16px;">
+    <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;">
+      <button type="button" class="primary small" id="english-writing-submit">Проверить</button>
+      <button type="button" class="secondary small" id="english-writing-hint-button">Подсказка</button>
+      <button type="button" class="secondary small" id="english-writing-show">Показать ответ</button>
+    </div>
+    <div id="english-writing-feedback" role="status" aria-live="polite" style="font-size:13px;font-weight:650;margin-top:10px;"></div>
+    <div id="english-writing-hint" style="font-size:12px;line-height:1.45;color:var(--muted);margin-top:5px;"></div>
+    <button type="button" class="primary" id="english-writing-next" hidden style="width:100%;margin-top:12px;">Следующее задание →</button>
+  </div>
+  <div id="english-writing-summary" hidden style="margin-top:12px;padding:12px;border-radius:10px;background:var(--bg-secondary,var(--border));">
+    <b id="english-writing-summary-score" style="font-size:20px;"></b>
+    <p id="english-writing-summary-note" style="font-size:13px;margin:6px 0;"></p>
+    <p id="english-writing-summary-errors" style="font-size:12px;color:var(--muted);margin:6px 0 10px;"></p>
+    <button type="button" class="primary" id="english-writing-review" hidden style="width:100%;margin-bottom:7px;">Повторить ошибки</button>
+  </div>
+</section></details>
+<details class="english-module-panel" id="english-panel-english-microtexts"><summary><span class="english-module-title">Мои первые тексты</span><span class="english-module-subtitle">Переход от фраз к небольшим рассказам · A0–A1</span><span class="english-module-chevron" aria-hidden="true">⌄</span></summary>
+<section class="card" id="english-microtexts" style="border-top:1px solid var(--border);border-radius:0;padding:12px;">
+  <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">Напиши небольшой текст самостоятельно. Подсказки помогут начать, а чек-лист позволит проверить себя. Образец можно открыть после собственной попытки.</p>
+  <div style="display:flex;gap:7px;margin-bottom:10px;">
+    <button type="button" class="primary small" id="english-micro-level-a0" aria-pressed="true">Начальный A0</button>
+    <button type="button" class="secondary small" id="english-micro-level-a1" aria-pressed="false">Базовый A1</button>
+  </div>
+  <div id="english-micro-record" style="font-size:11px;color:var(--muted);margin-bottom:8px;"></div>
+  <label for="english-micro-topic" style="font-size:12px;font-weight:700;">Тема</label>
+  <select id="english-micro-topic" style="width:100%;margin:5px 0 10px;padding:10px;border:1px solid var(--border);border-radius:9px;background:var(--card);color:var(--text);"></select>
+  <p id="english-micro-prompt" style="font-size:15px;font-weight:700;margin:8px 0;"></p>
+  <p id="english-micro-goal" style="font-size:12px;color:var(--muted);"></p>
+  <div style="padding:10px;border-radius:9px;background:var(--bg-secondary,var(--border));">
+    <b style="font-size:12px;">Полезные фразы</b>
+    <ul id="english-micro-phrases" style="font-size:12px;line-height:1.6;margin:6px 0 0;padding-left:18px;"></ul>
+  </div>
+  <textarea id="english-micro-answer" rows="5" maxlength="2000" placeholder="Напиши свой небольшой текст на английском…" style="width:100%;box-sizing:border-box;margin-top:10px;padding:11px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--text);font:inherit;line-height:1.5;"></textarea>
+  <div id="english-micro-count" style="font-size:11px;color:var(--muted);text-align:right;margin-top:3px;">0 слов</div>
+  <button type="button" class="secondary small" id="english-micro-example-button" style="margin-top:7px;">Показать пример текста</button>
+  <p id="english-micro-example" hidden style="font-size:13px;line-height:1.6;padding:10px;border:1px solid var(--border);border-radius:9px;"></p>
+  <p id="english-micro-focus" style="font-size:12px;color:var(--muted);"></p>
+  <b style="font-size:13px;">Самопроверка перед завершением</b>
+  <div style="display:grid;gap:7px;margin:8px 0;">
+    <label style="font-size:12px;"><input id="english-micro-check-1" type="checkbox"> Я написал нужное количество предложений.</label>
+    <label style="font-size:12px;"><input id="english-micro-check-2" type="checkbox"> Каждое предложение начинается с заглавной буквы.</label>
+    <label style="font-size:12px;"><input id="english-micro-check-3" type="checkbox"> Я проверил порядок слов и форму глаголов.</label>
+    <label style="font-size:12px;"><input id="english-micro-check-4" type="checkbox"> Я добавил все детали, которые просит задание.</label>
+  </div>
+  <button type="button" class="primary" id="english-micro-complete" style="width:100%;">Завершить тему</button>
+  <p id="english-micro-status" role="status" aria-live="polite" style="font-size:12px;color:var(--muted);margin:8px 0 0;">Черновик сохраняется на этом устройстве.</p>
+</section></details>
+<details class="english-module-panel" id="english-panel-english-grammar-a1"><summary><span class="english-module-title">Грамматика</span><span class="english-module-subtitle">Правила и упражнения</span><span class="english-module-chevron" aria-hidden="true">⌄</span></summary><section class="card" id="english-grammar-a1" style="margin-top:14px;border:2px solid #7c3aed;">
+      <h3>✍️ Этап 4. Грамматика A1</h3>
+      <p style="font-size:13px;color:var(--muted);">От первых фраз до настоящего, прошедшего и будущего времени. В каждом уроке — объяснение на русском, примеры с переводом, озвучивание и короткий тест.</p>
+      <p id="grammar-lock-note" style="font-size:12px;color:var(--muted);">Сначала пройди все 11 тематических уроков словаря A1.</p>
+      <div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;"><b id="grammar-progress">Прогресс: 0 из 18 уроков</b><b id="grammar-percent">0%</b></div>
+      <div style="height:7px;background:var(--border);border-radius:8px;margin:7px 0 12px;overflow:hidden;"><div id="grammar-bar" style="height:100%;width:0;background:#7c3aed;"></div></div>
+      <div id="grammar-list" style="display:grid;gap:8px;"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;">
+        <button type="button" class="secondary" id="grammar-review-start" disabled>Повторить ошибки (0)</button>
+        <button type="button" class="secondary" id="grammar-mixed-start" disabled>Смешать времена</button>
+      </div>
+      <p id="grammar-review-count" style="font-size:11px;color:var(--muted);margin:7px 0 0;">Ошибки для повторения: 0</p>
+      <p style="font-size:11px;color:var(--muted);margin:4px 0 0;">После ошибки вопрос вернётся в ближайшее повторение. Верные ответы постепенно увеличивают интервал: 1, 3, 7 и 14 дней.</p>
+      <div id="grammar-stage" style="display:none;margin-top:14px;border:1px solid var(--border);border-radius:14px;padding:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b id="grammar-stage-title">Урок</b><button type="button" class="secondary small" id="grammar-close">Закрыть</button></div>
+        <p id="grammar-theory" style="margin:12px 0;padding:12px;background:var(--bg-secondary,var(--border));border-radius:10px;line-height:1.5;"></p>
+        <div id="grammar-examples"></div>
+        <div id="grammar-vocabulary" style="margin:12px 0;padding:10px;border:1px solid var(--border);border-radius:10px;"></div>
+        <button type="button" class="secondary small" id="grammar-audio" style="margin-top:10px;">🔊 Прослушать примеры</button>
+        <div id="grammar-quiz" style="margin-top:16px;border-top:1px solid var(--border);padding-top:12px;">
+          <div id="grammar-qcount" style="font-size:12px;color:var(--muted);">Вопрос 1 из 5</div>
+          <b id="grammar-question" style="display:block;margin:10px 0;">Вопрос</b>
+          <div id="grammar-options" style="display:grid;gap:8px;"></div>
+          <div id="grammar-feedback" style="margin-top:10px;font-size:13px;font-weight:600;"></div>
+          <button type="button" class="primary" id="grammar-next" style="display:none;margin-top:10px;">Следующий вопрос</button>
+        </div>
+      </div>
+      <p style="font-size:11px;color:var(--muted);margin-top:10px;">Для зачёта нужно правильно ответить минимум на 4 вопроса из 5. Следующий урок открывается после предыдущего. Прогресс сохраняется на этом устройстве.</p>
+    </section></details>
+<details class="english-module-panel" id="english-panel-english-listening-lab"><summary><span class="english-module-title">Слушать и говорить</span><span class="english-module-subtitle">Аудирование и произношение</span><span class="english-module-chevron" aria-hidden="true">⌄</span></summary><section class="card" id="english-listening-lab" style="margin-top:14px;border:2px solid #0891b2;">
+      <div style="font-size:11px;color:#0891b2;font-weight:800;">ПРАКТИКА НА СЛУХ И РЕЧЬ</div>
+      <h3 style="margin:5px 0;">🎧 Тренажёр аудирования и произношения</h3>
+      <p style="font-size:13px;color:var(--muted);">Сначала слушай английскую фразу без текста, затем выбери её смысл. После ответа попробуй произнести фразу. Занятие рассчитано примерно на 4–5 минут.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;">
+        <button type="button" class="secondary small" id="listening-level-a0">A0 · Основы</button>
+        <button type="button" class="secondary small" id="listening-level-a1">A1 · Начальный</button>
+        <button type="button" class="secondary small" id="listening-dialogues-a0">Диалоги A0</button>
+        <button type="button" class="secondary small" id="listening-dialogues-a1">Диалоги A1</button>
+      </div>
+      <div id="listening-lock" style="font-size:12px;color:var(--muted);margin:7px 0;"></div>
+      <div id="listening-stage" style="border:1px solid var(--border);border-radius:12px;padding:13px;">
+        <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
+          <b id="listening-counter">Задание 1</b><span id="listening-score" style="font-size:12px;color:var(--muted);">Верно: 0</span>
+        </div>
+        <div style="height:6px;background:var(--border);border-radius:8px;margin:8px 0 12px;overflow:hidden;"><div id="listening-bar" style="height:100%;width:0;background:#0891b2;"></div></div>
+        <div id="listening-prompt" style="font-size:15px;font-weight:700;margin:8px 0;">Послушай фразу и выбери, что она означает.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="primary" id="listening-play">🔊 Слушать</button>
+          <button type="button" class="secondary small" id="listening-play-dialogue">▶ Прослушать диалог</button>
+          <label for="listening-speed" class="muted small">Скорость речи</label><select id="listening-speed" class="input" style="max-width:130px"><option value="0.68">Медленно</option><option value="0.78" selected>Обычно</option><option value="0.9">Быстрее</option></select>
+          <button type="button" class="secondary small" id="listening-slow">🐢 Медленно</button>
+          <button type="button" class="secondary small" id="listening-repeat">Повторить</button>
+        </div>
+        <div id="listening-options" style="display:grid;gap:7px;margin-top:12px;"></div>
+        <div id="listening-feedback" style="font-size:13px;margin-top:10px;"></div>
+        <div id="listening-speaking" style="display:none;margin-top:13px;padding-top:12px;border-top:1px solid var(--border);">
+          <b>Теперь произнеси фразу</b>
+          <div id="listening-model" style="font-size:18px;font-weight:700;text-align:center;margin:10px 0;"></div>
+          <div id="listening-translation" style="font-size:13px;color:var(--muted);text-align:center;margin-bottom:9px;"></div>
+          <div style="display:flex;gap:7px;flex-wrap:wrap;justify-content:center;">
+            <button type="button" class="secondary small" id="listening-say-audio">🔊 Послушать образец</button>
+            <button type="button" class="primary" id="listening-mic">🎙 Произнести</button>
+            <button type="button" class="secondary small" id="listening-self">Я повторил</button>
+          </div>
+          <div id="listening-speech-result" style="font-size:12px;color:var(--muted);text-align:center;margin-top:8px;"></div>
+        </div>
+        <button type="button" class="primary" id="listening-next" style="display:none;width:100%;margin-top:12px;">Следующее задание</button>
+      </div>
+      <div id="listening-summary" style="display:none;margin-top:12px;padding:12px;background:var(--bg-secondary,var(--border));border-radius:10px;"></div>
+      <button type="button" class="secondary" id="listening-review" style="display:none;width:100%;margin-top:8px;">Повторить ошибки</button>
+      <p style="font-size:11px;color:var(--muted);margin:10px 0 0;">Оценка микрофона сравнивает распознанные слова с образцом, а не измеряет качество звуков или акцент. Если распознавание недоступно, повторяй фразу за образцом и отмечай это самостоятельно. Запись голоса не сохраняется и не отправляется на сервер.</p>
+    </section></details>
+<details class="english-module-panel" id="english-panel-english-dialogues-a1"><summary><span class="english-module-title">Диалоги</span><span class="english-module-subtitle">Практика общения</span><span class="english-module-chevron" aria-hidden="true">⌄</span></summary><section class="card" id="english-dialogues-a1" style="margin-top:14px;border:2px solid #0d9488;">
+      <h3>🎧 Этап 5. Диалоги и аудирование A1</h3>
+      <p style="font-size:13px;color:var(--muted);">Слушай короткие бытовые разговоры, сначала попробуй понять смысл без текста, затем открой реплики и перевод. После каждого диалога — проверка понимания.</p>
+      <div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;"><b id="dialogue-progress">Пройдено: 0 из 10</b><b id="dialogue-percent">0%</b></div>
+      <div style="height:7px;background:var(--border);border-radius:8px;margin:7px 0 12px;overflow:hidden;"><div id="dialogue-bar" style="height:100%;width:0;background:#0d9488;"></div></div>
+      <p id="dialogue-lock-note" style="font-size:12px;color:var(--muted);">Сначала заверши 12 уроков грамматики A1 — тогда откроются диалоги.</p>
+      <div id="dialogue-list" style="display:grid;gap:8px;"></div>
+      <div id="dialogue-stage" style="display:none;margin-top:14px;border:1px solid var(--border);border-radius:14px;padding:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b id="dialogue-title">Диалог</b><button type="button" class="secondary small" id="dialogue-close">Закрыть</button></div>
+        <p id="dialogue-goal" style="font-size:13px;color:var(--muted);"></p>
+        <div id="dialogue-vocabulary" style="margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:10px;"></div>
+        <button type="button" class="primary" id="dialogue-play" style="width:100%;margin:8px 0;">🔊 Прослушать диалог</button>
+        <button type="button" class="secondary small" id="dialogue-transcript-toggle">Показать текст и перевод</button>
+          <div id="dialogue-roleplay" style="margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg-secondary,var(--card));">
+          <b>💬 Ответь собеседнику</b>
+          <p style="font-size:12px;color:var(--muted);margin:5px 0 9px;">Прочитай или прослушай реплику. Выбери естественный ответ, затем произнеси его вслух.</p>
+          <div id="dialogue-roleplay-count" style="font-size:12px;color:var(--muted);"></div>
+          <div id="dialogue-roleplay-context" style="font-size:17px;font-weight:700;text-align:center;margin:10px 0;"></div>
+          <div id="dialogue-roleplay-context-ru" style="display:none;font-size:12px;color:var(--muted);text-align:center;"></div>
+          <div style="display:flex;justify-content:center;gap:7px;flex-wrap:wrap;margin:8px 0;">
+            <button type="button" class="secondary small" id="dialogue-roleplay-context-audio">🔊 Прослушать</button>
+            <button type="button" class="secondary small" id="dialogue-roleplay-context-translation">Показать перевод</button>
+          </div>
+          <div id="dialogue-roleplay-options" style="display:grid;gap:7px;"></div>
+          <div id="dialogue-roleplay-feedback" aria-live="polite" style="font-size:13px;font-weight:600;margin-top:8px;"></div>
+          <div id="dialogue-roleplay-translation" style="font-size:13px;color:var(--muted);margin-top:5px;"></div>
+          <div style="display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-top:8px;">
+            <button type="button" class="secondary small" id="dialogue-roleplay-audio">🔊 Образец ответа</button>
+            <button type="button" class="primary small" id="dialogue-roleplay-record">🎙 Произнести ответ</button>
+          </div>
+          <div id="dialogue-roleplay-speech" aria-live="polite" style="font-size:12px;color:var(--muted);text-align:center;margin-top:7px;"></div>
+          <button type="button" class="secondary small" id="dialogue-roleplay-next" style="display:none;width:100%;margin-top:10px;">Следующий ответ →</button>
+        </div>
+      <div id="dialogue-speaking" style="margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:12px;">
+          <b>🎙 Разговорная практика</b>
+          <div id="dialogue-speaking-count" style="font-size:12px;color:var(--muted);margin:7px 0;"></div>
+          <div id="dialogue-speaking-prompt" style="font-size:19px;font-weight:700;margin:10px 0;text-align:center;"></div>
+          <div id="dialogue-speaking-translation" style="display:none;text-align:center;color:var(--muted);margin-bottom:8px;"></div>
+          <div style="display:flex;flex-wrap:wrap;gap:7px;justify-content:center;">
+            <button type="button" class="secondary small" id="dialogue-speaking-audio">🔊 Послушать</button>
+            <button type="button" class="secondary small" id="dialogue-speaking-reveal">Показать перевод</button>
+            <button type="button" class="primary small" id="dialogue-speaking-record">🎙 Произнести фразу</button>
+          </div>
+          <p id="dialogue-speaking-help" style="font-size:12px;color:var(--muted);margin:8px 0;"></p>
+          <p id="dialogue-speaking-result" aria-live="polite" style="font-size:13px;font-weight:600;"></p>
+          <button type="button" class="secondary small" id="dialogue-speaking-next" style="width:100%;">Следующая фраза →</button>
+        </div>
 
-    <section class="card" id="english-final-exams" style="border:2px solid #7c3aed;margin-bottom:14px;">
+        <div id="dialogue-transcript" style="display:none;margin-top:8px;"><div id="dialogue-lines"></div></div>
+        <div id="dialogue-quiz" style="margin-top:16px;border-top:1px solid var(--border);padding-top:12px;">
+          <div id="dialogue-qcount" style="font-size:12px;color:var(--muted);">Вопрос 1 из 3</div>
+          <b id="dialogue-question" style="display:block;margin:10px 0;">Вопрос</b>
+          <div id="dialogue-options" style="display:grid;gap:8px;"></div>
+          <div id="dialogue-feedback" style="margin-top:10px;font-size:13px;font-weight:600;"></div>
+          <button type="button" class="primary" id="dialogue-next" style="display:none;margin-top:10px;">Следующий вопрос</button>
+        </div>
+      </div>
+      <p style="font-size:11px;color:var(--muted);margin-top:10px;">Озвучивание использует английский голос устройства. Скорость замедлена. Если браузер не поддерживает речь, доступны текст и перевод. Прогресс сохраняется на устройстве.</p>
+    </section></details>
+<details class="english-module-panel" id="english-panel-english-learning-path"><summary><span class="english-module-title">Программа обучения</span><span class="english-module-subtitle">Уровни и этапы</span><span class="english-module-chevron" aria-hidden="true">⌄</span></summary><section class="card" id="english-learning-path" style="border:2px solid #2563eb;margin-bottom:14px;">
+      <div style="font-size:11px;color:var(--primary);font-weight:800;letter-spacing:.04em;">ЕДИНАЯ ПРОГРАММА</div>
+      <h2 style="margin:5px 0;">Твой маршрут английского A1</h2>
+      <p style="font-size:13px;color:var(--muted);margin:0 0 12px;">Проходим по порядку: от букв и чтения к словам, грамматике и разговору. Прогресс обновляется автоматически на этом устройстве.</p>
+      <div id="english-path-overall" style="font-size:13px;font-weight:700;">Общий прогресс: рассчитываем…</div>
+      <div style="height:8px;background:var(--border);border-radius:8px;margin:7px 0 12px;overflow:hidden;"><div id="english-path-bar" style="height:100%;width:0;background:#2563eb;"></div></div>
+      <div id="english-path-list" style="display:grid;gap:7px;"></div>
+    </section></details>
+<details class="english-module-panel" id="english-panel-english-a2"><summary><span class="english-module-title">Уровень A2 · Элементарный+</span><span class="english-module-subtitle">Грамматика, словарь, чтение и диалоги</span><span class="english-module-chevron" aria-hidden="true">⌄</span></summary><section class="card" id="english-a2" style="border:2px solid #0f766e;margin:12px 0;">
+<h3>🚀 Следующий уровень — A2</h3><p style="font-size:13px;color:var(--muted);">Расширяем фразы до самостоятельного общения: путешествия, здоровье, технологии, опыт, советы и планы. Объяснения и переводы — на русском.</p>
+<p id="english-a2-lock" role="status" style="font-size:12px;color:var(--muted);">Сначала заверши A1 и сдай итоговый экзамен.</p><div id="english-a2-content" style="display:none;">
+<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;"><b id="english-a2-progress">Пройдено: 0 из 37 блоков</b><b id="english-a2-percent">0%</b></div><div style="height:7px;background:var(--border);border-radius:8px;margin:7px 0 12px;overflow:hidden;"><div id="english-a2-bar" style="height:100%;width:0;background:#0f766e;"></div></div>
+<p style="font-size:12px;color:var(--muted);">В уроках можно прослушать английские примеры, новые слова, тексты и реплики диалогов. Озвучивание использует доступный голос устройства.</p><div style="margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:10px;"><button id="english-a2-review-start" type="button" class="secondary small" disabled>Повторить ошибки A2 · 0</button><p id="english-a2-review-status" role="status" style="font-size:12px;color:var(--muted);margin:5px 0 0;">Ошибок для повторения пока нет.</p></div><h4>Грамматика A2 · 8 уроков + смешанная практика</h4><div id="english-a2-grammar-list" style="display:grid;gap:7px;"></div><div style="margin:8px 0 12px;padding:10px;border:1px solid var(--border);border-radius:10px;"><button id="english-a2-grammar-workshop" type="button" class="secondary small">Смешанная грамматика · 30 вопросов</button><p style="font-size:12px;color:var(--muted);margin:5px 0 0;">Сравнения, количество, модальные глаголы, Present Perfect, условия, пассивный залог и другие темы. Не влияет на обязательный прогресс A2.</p></div><h4>Словарь A2 · 560 уникальных слов</h4><div id="english-a2-vocab-list" style="display:grid;gap:7px;"></div><div style="margin:8px 0 12px;padding:10px;border:1px solid var(--border);border-radius:10px;"><button id="english-a2-words-review-start" type="button" class="secondary small">Повторить слова A2</button><p id="english-a2-words-review-status" role="status" style="font-size:12px;color:var(--muted);margin:5px 0 0;">Новые слова появятся в очереди повторения.</p></div><h4>Письменная практика · перевод с русского на английский</h4><p style="font-size:12px;color:var(--muted);">Введи полный ответ самостоятельно. Проверка принимает только правильные варианты, а не просто похожие фразы.</p><div id="english-a2-writing-list" style="display:grid;gap:7px;"></div><h4>Письмо · практическое портфолио A2</h4><p style="font-size:12px;color:var(--muted);">Пиши реальные сообщения, письма и короткие тексты. Черновики сохраняются автоматически; готовность отмечаешь после самопроверки.</p><div id="english-a2-writing-projects" style="display:grid;gap:7px;margin-bottom:12px;"></div><h4>Чтение · 3 основных текста + дополнительная практика</h4><div id="english-a2-reading-list" style="display:grid;gap:7px;"></div><h4>Понимание прочитанного · ответ своими словами</h4><p style="font-size:12px;color:var(--muted);">Прочитай текст, затем ответь на вопросы самостоятельно на английском.</p><div id="english-a2-open-reading-list" style="display:grid;gap:7px;"></div><h4>Аудирование · 3 основных диалога + 3 дополнительных</h4><p style="font-size:12px;color:var(--muted);">30 вопросов: детали, причины и порядок событий. Сначала слушай весь диалог; текст откроется только после ответа.</p><div id="english-a2-listening-list" style="display:grid;gap:7px;"></div><h4>Разговорная практика · самостоятельные реплики</h4><p style="font-size:12px;color:var(--muted);">Сначала потренируй короткие самостоятельные ответы, затем пройди диалоги по ролям: 4 ситуации и 16 последовательных реплик. Слушай собеседника, выбирай ответ и повторяй его вслух.</p><div id="english-a2-roleplay-list" style="display:grid;gap:7px;"></div><h4>Произношение и звуки · A2</h4><p style="font-size:12px;color:var(--muted);">20 коротких фраз: TH, V/W, гласные, окончания -ed, ударение и связная речь. Прослушай, повтори в микрофон и посмотри, какие слова распознал браузер. Это не оценка акцента. Аудиозапись не сохраняется; распознанный текст и статистика остаются только на этом устройстве.</p><p id="english-a2-pronunciation-summary" style="font-size:12px;color:var(--muted);"></p><div id="english-a2-pronunciation-list" style="display:grid;gap:7px;"></div><div id="english-a2-pronunciation-stage" style="display:none;border:1px solid var(--border);border-radius:10px;padding:10px;margin-top:9px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b>Тренировка произношения</b><button type="button" class="secondary small" id="english-a2-pronunciation-close">Закрыть</button></div><p id="english-a2-pronunciation-progress" style="font-size:12px;color:var(--muted);"></p><p id="english-a2-pronunciation-target" style="font-weight:600;"></p><p id="english-a2-pronunciation-translation" style="font-size:12px;color:var(--muted);"></p><p id="english-a2-pronunciation-focus"></p><p id="english-a2-pronunciation-tip" style="font-size:12px;color:var(--muted);"></p><div style="display:flex;gap:7px;flex-wrap:wrap;"><button id="english-a2-pronunciation-listen" type="button" class="secondary">🔊 Прослушать</button><button id="english-a2-pronunciation-record" type="button" class="secondary">🎙 Произнести фразу</button></div><p id="english-a2-pronunciation-result" role="status" style="font-size:13px;"></p><button id="english-a2-pronunciation-next" type="button" class="primary" style="display:none;">Следующая фраза</button></div><h4>Различение звуков на слух · A2</h4><p style="font-size:12px;color:var(--muted);">12 пар похожих слов: ship/sheep, bed/bad, think/sink и другие. Прослушай слово, выбери его из двух вариантов. Ошибки сохраняются локально и доступны для повторения. Используется синтезированная речь; микрофон не нужен.</p><p id="english-a2-sound-summary" style="font-size:12px;color:var(--muted);"></p><div style="display:flex;gap:7px;flex-wrap:wrap;"><button id="english-a2-sound-start" type="button" class="secondary">Начать · 12 вопросов</button><button id="english-a2-sound-review" type="button" class="secondary" disabled>Повторить ошибки (0)</button></div><div id="english-a2-sound-stage" style="display:none;border:1px solid var(--border);border-radius:10px;padding:10px;margin-top:9px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b>Что ты услышал?</b><button type="button" class="secondary small" id="english-a2-sound-close">Закрыть</button></div><p id="english-a2-sound-progress" style="font-size:12px;color:var(--muted);"></p><p id="english-a2-sound-ipa" style="font-weight:600;"></p><button id="english-a2-sound-play" type="button" class="secondary">🔊 Прослушать слово</button><div id="english-a2-sound-options" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:10px 0;"></div><p id="english-a2-sound-example" style="font-size:12px;color:var(--muted);"></p><p id="english-a2-sound-status" role="status" style="font-size:13px;"></p><button id="english-a2-sound-next" type="button" class="primary" style="display:none;">Дальше</button></div><h4>Разговоры с выбором продолжения · A2</h4><p style="font-size:12px;color:var(--muted);">Четыре разветвлённые ситуации. Выбор ответа меняет реакцию собеседника и следующий ход разговора. После каждого шага есть объяснение; результаты сохраняются на устройстве.</p><div id="english-a2-branching-list" style="display:grid;gap:7px;"></div><div id="english-a2-branching-stage" style="display:none;border:1px solid var(--border);border-radius:10px;padding:10px;margin-top:9px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b id="english-a2-branching-title">Разговор</b><button type="button" class="secondary small" id="english-a2-branching-close">Закрыть</button></div><p id="english-a2-branching-progress" style="font-size:12px;color:var(--muted);"></p><p id="english-a2-branching-prompt" style="font-weight:600;"></p><p id="english-a2-branching-translation" style="font-size:12px;color:var(--muted);"></p><p id="english-a2-branching-task"></p><div id="english-a2-branching-choices" style="display:grid;gap:7px;"></div><p id="english-a2-branching-feedback" role="status" style="font-size:13px;white-space:pre-line;"></p><button id="english-a2-branching-next" type="button" class="primary" style="display:none;">Продолжить разговор</button></div><h4>Диалоги · 3 ситуации</h4><div id="english-a2-dialogue-list" style="display:grid;gap:7px;"></div>
+<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);"><b>Итоговый экзамен A2 · 20 вопросов</b><p style="font-size:12px;color:var(--muted);">Допуск после всех 37 обязательных блоков. Для зачёта нужно не менее 80%.</p><button id="english-a2-exam-start" type="button" class="primary" disabled>Заверши учебные блоки для допуска</button><p id="english-a2-exam-result" role="status" style="font-size:12px;color:var(--muted);"></p><div id="english-a2-exam-stage" style="display:none;border-top:1px solid var(--border);padding-top:10px;"><div id="english-a2-exam-progress" style="font-size:12px;color:var(--muted);"></div><b id="english-a2-exam-question"></b><div id="english-a2-exam-options" style="display:grid;gap:7px;margin:10px 0;"></div><p id="english-a2-exam-feedback" role="status" style="font-size:12px;"></p><button id="english-a2-exam-next" type="button" class="primary" style="display:none;">Дальше</button></div></div></div>
+<div id="english-a2-stage" style="display:none;border-top:1px solid var(--border);margin-top:12px;padding-top:10px;"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><b id="english-a2-stage-title">Урок A2</b><button type="button" id="english-a2-stage-close" class="secondary small">Закрыть</button></div><div id="english-a2-stage-body" style="font-size:13px;line-height:1.55;"></div><div id="english-a2-stage-questions" style="display:none;"><b id="english-a2-stage-question"></b><div id="english-a2-stage-options" style="display:grid;gap:7px;margin:9px 0;"></div><p id="english-a2-stage-feedback" role="status" style="font-size:12px;"></p><button id="english-a2-stage-next" type="button" class="primary" style="display:none;">Дальше</button></div></div></section></details>
+<details class="english-module-panel" id="english-panel-english-b1"><summary><span class="english-module-title">Уровень B1 · Средний</span><span class="english-module-subtitle">Грамматика, словарь, чтение, аудирование, речь и письмо</span><span class="english-module-chevron" aria-hidden="true">⌄</span></summary><section class="card" id="english-b1" style="border:2px solid #2563eb;margin:12px 0;"><h3>Уровень B1 · самостоятельное общение</h3><p style="font-size:13px;color:var(--muted);">Учись объяснять причины, описывать опыт, обсуждать планы и мнения, решать бытовые и рабочие ситуации. Все правила и задания сопровождаются русскими пояснениями.</p><p id="english-b1-lock" role="status" style="font-size:12px;color:var(--muted);">B1 откроется после A2.</p><div id="english-b1-content" style="display:none;"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;"><b id="english-b1-progress">Пройдено: 0 из 69 блоков</b><b id="english-b1-percent">0%</b></div><div style="height:7px;background:var(--border);border-radius:8px;margin:7px 0 12px;overflow:hidden;"><div id="english-b1-bar" style="height:100%;width:0;background:#2563eb;"></div></div><div style="margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:10px;"><button id="english-b1-review" type="button" class="secondary small" disabled>Повторить ошибки (0)</button><p id="english-b1-review-status" role="status" style="font-size:12px;color:var(--muted);margin:5px 0 0;">Ошибок для повторения пока нет.</p></div><h4>Грамматика B1 · 12 уроков</h4><p style="font-size:12px;color:var(--muted);">Объяснение, примеры с переводом и пять проверочных заданий в каждом уроке.</p><div id="english-b1-grammar-list" style="display:grid;gap:7px;"></div><h4>Словарь B1 · 850 уникальных слов</h4><p style="font-size:12px;color:var(--muted);">Контекстные примеры, мини-тесты и интервальное повторение.</p><div id="english-b1-vocab-list" style="display:grid;gap:7px;"></div><button id="english-b1-word-review" type="button" class="secondary small">Повторить слова B1</button><div id="english-b1-word-stage" style="display:none;border:1px solid var(--border);border-radius:10px;padding:10px;margin-top:8px;"><p id="english-b1-word-progress" style="font-size:12px;color:var(--muted);"></p><b id="english-b1-word-card" style="font-size:20px;"></b><p id="english-b1-word-translation"></p><p id="english-b1-word-example" style="font-size:12px;color:var(--muted);"></p><div style="display:flex;gap:7px;"><button id="english-b1-word-know" type="button" class="primary">Знаю</button><button id="english-b1-word-repeat" type="button" class="secondary">Повторить</button></div></div><h4>Чтение · 8 текстов</h4><p style="font-size:12px;color:var(--muted);">Тексты на темы работы, города, обучения, поездок и решений. После чтения — вопросы на детали, выводы и главную мысль.</p><div id="english-b1-reading-list" style="display:grid;gap:7px;"></div><h4>Аудирование · 8 диалогов</h4><p style="font-size:12px;color:var(--muted);">Сначала прослушай разговор целиком, затем ответь на вопросы. Текст и перевод реплик открываются после ответа.</p><div id="english-b1-listening-list" style="display:grid;gap:7px;"></div><h4>Говорение · 8 ситуаций</h4><p style="font-size:12px;color:var(--muted);">Отвечай на реплики собеседника, выбирай естественную формулировку, слушай образец и повторяй вслух. Это тренировка речевых стратегий, не автоматическая оценка произношения.</p><div id="english-b1-speaking-list" style="display:grid;gap:7px;"></div><h4>Письмо · 8 практических работ</h4><p style="font-size:12px;color:var(--muted);">Письма, отзывы, тексты-мнения и описания. Черновики сохраняются автоматически. Завершение — по объёму и чек-листу самопроверки, не по автоматической оценке языка.</p><div id="english-b1-writing-list" style="display:grid;gap:7px;"></div><div id="english-b1-writing-stage" style="display:none;border:1px solid var(--border);border-radius:10px;padding:10px;margin-top:9px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b id="english-b1-writing-title">Письменная работа</b><button id="english-b1-writing-close" type="button" class="secondary small">Закрыть</button></div><p id="english-b1-writing-prompt"></p><p id="english-b1-writing-range" style="font-size:12px;color:var(--muted);"></p><textarea id="english-b1-writing-input" rows="7" style="width:100%;"></textarea><p id="english-b1-writing-phrases" style="font-size:12px;color:var(--muted);"></p><div id="english-b1-writing-checks" style="display:grid;gap:4px;"></div><p id="english-b1-writing-sample" style="display:none;font-size:12px;white-space:pre-wrap;"></p><button id="english-b1-writing-complete" type="button" class="primary">Отметить работу выполненной</button><p id="english-b1-writing-status" role="status" style="font-size:12px;"></p></div><div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);"><b>Итоговый экзамен B1 · 50 вопросов</b><p style="font-size:12px;color:var(--muted);">Допуск после всех 69 блоков. В экзамене грамматика, словарь, чтение и аудирование. Для зачёта нужно не менее 80%.</p><button id="english-b1-exam-start" type="button" class="primary" disabled>Заверши 69 учебных блоков для допуска</button><p id="english-b1-exam-result" role="status" style="font-size:12px;color:var(--muted);"></p></div></div><div id="english-b1-stage" style="display:none;border-top:1px solid var(--border);margin-top:12px;padding-top:10px;"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><b id="english-b1-stage-title">Занятие B1</b><button id="english-b1-stage-close" type="button" class="secondary small">Закрыть</button></div><p id="english-b1-stage-progress" style="font-size:12px;color:var(--muted);"></p><b id="english-b1-stage-question"></b><p id="english-b1-stage-translation" style="font-size:12px;color:var(--muted);"></p><div id="english-b1-stage-reading" style="display:none;white-space:pre-wrap;line-height:1.55;padding:10px;border:1px solid var(--border);border-radius:9px;margin:8px 0;"></div><button id="english-b1-stage-speak" type="button" class="secondary small" style="display:none;">🔊 Прослушать реплику</button><button id="english-b1-stage-mic" type="button" class="secondary small" style="display:none;">🎙 Произнести ответ</button><button id="english-b1-stage-audio" type="button" class="secondary small" style="display:none;">🔊 Прослушать диалог</button><div id="english-b1-stage-options" style="display:grid;gap:7px;margin:9px 0;"></div><p id="english-b1-stage-feedback" role="status" style="font-size:13px;white-space:pre-wrap;"></p><button id="english-b1-stage-next" type="button" class="primary" style="display:none;">Дальше</button></div></section></details>
+<details class="english-module-panel" id="english-panel-english-b2"><summary><span class="english-module-title">Уровень B2 · Средний</span><span class="english-module-subtitle">Грамматика, словарь, чтение, аудирование, речь и письмо</span><span class="english-module-chevron" aria-hidden="true">⌄</span></summary><section class="card" id="english-b2" style="border:2px solid #2563eb;margin:12px 0;"><h3>Уровень B2 · самостоятельное общение</h3><p style="font-size:13px;color:var(--muted);">Осваивай продвинутые конструкции, формальную речь, аргументацию, академическую лексику и сложные рабочие ситуации. Все правила и задания сопровождаются русскими пояснениями.</p><p id="english-b2-lock" role="status" style="font-size:12px;color:var(--muted);">B2 откроется после A2.</p><div id="english-b2-content" style="display:none;"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;"><b id="english-b2-progress">Пройдено: 0 из 54 блоков</b><b id="english-b2-percent">0%</b></div><div style="height:7px;background:var(--border);border-radius:8px;margin:7px 0 12px;overflow:hidden;"><div id="english-b2-bar" style="height:100%;width:0;background:#2563eb;"></div></div><div style="margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:10px;"><button id="english-b2-review" type="button" class="secondary small" disabled>Повторить ошибки (0)</button><p id="english-b2-review-status" role="status" style="font-size:12px;color:var(--muted);margin:5px 0 0;">Ошибок для повторения пока нет.</p></div><h4>Грамматика B2 · 10 уроков</h4><p style="font-size:12px;color:var(--muted);">Объяснение, примеры с переводом и пять проверочных заданий в каждом уроке.</p><div id="english-b2-grammar-list" style="display:grid;gap:7px;"></div><h4>Словарь B2 · 300 слов в 20 темах</h4><p style="font-size:12px;color:var(--muted);">Контекстные примеры, мини-тесты и интервальное повторение.</p><div id="english-b2-vocab-list" style="display:grid;gap:7px;"></div><button id="english-b2-word-review" type="button" class="secondary small">Повторить слова B2</button><div id="english-b2-word-stage" style="display:none;border:1px solid var(--border);border-radius:10px;padding:10px;margin-top:8px;"><p id="english-b2-word-progress" style="font-size:12px;color:var(--muted);"></p><b id="english-b2-word-card" style="font-size:20px;"></b><p id="english-b2-word-translation"></p><p id="english-b2-word-example" style="font-size:12px;color:var(--muted);"></p><div style="display:flex;gap:7px;"><button id="english-b2-word-know" type="button" class="primary">Знаю</button><button id="english-b2-word-repeat" type="button" class="secondary">Повторить</button></div></div><h4>Чтение · 6 текстов</h4><p style="font-size:12px;color:var(--muted);">Тексты на темы работы, города, обучения, поездок и решений. После чтения — вопросы на детали, выводы и главную мысль.</p><div id="english-b2-reading-list" style="display:grid;gap:7px;"></div><h4>Аудирование · 6 диалогов</h4><p style="font-size:12px;color:var(--muted);">Сначала прослушай разговор целиком, затем ответь на вопросы. Текст и перевод реплик открываются после ответа.</p><div id="english-b2-listening-list" style="display:grid;gap:7px;"></div><h4>Говорение · 6 ситуаций</h4><p style="font-size:12px;color:var(--muted);">Отвечай на реплики собеседника, выбирай естественную формулировку, слушай образец и повторяй вслух. Это тренировка речевых стратегий, не автоматическая оценка произношения.</p><div id="english-b2-speaking-list" style="display:grid;gap:7px;"></div><h4>Письмо · 6 практических работ</h4><p style="font-size:12px;color:var(--muted);">Письма, отзывы, тексты-мнения и описания. Черновики сохраняются автоматически. Завершение — по объёму и чек-листу самопроверки, не по автоматической оценке языка.</p><div id="english-b2-writing-list" style="display:grid;gap:7px;"></div><div id="english-b2-writing-stage" style="display:none;border:1px solid var(--border);border-radius:10px;padding:10px;margin-top:9px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b id="english-b2-writing-title">Письменная работа</b><button id="english-b2-writing-close" type="button" class="secondary small">Закрыть</button></div><p id="english-b2-writing-prompt"></p><p id="english-b2-writing-range" style="font-size:12px;color:var(--muted);"></p><textarea id="english-b2-writing-input" rows="7" style="width:100%;"></textarea><p id="english-b2-writing-phrases" style="font-size:12px;color:var(--muted);"></p><div id="english-b2-writing-checks" style="display:grid;gap:4px;"></div><p id="english-b2-writing-sample" style="display:none;font-size:12px;white-space:pre-wrap;"></p><button id="english-b2-writing-complete" type="button" class="primary">Отметить работу выполненной</button><p id="english-b2-writing-status" role="status" style="font-size:12px;"></p></div><div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);"><b>Итоговый экзамен B2 · 44 вопроса</b><p style="font-size:12px;color:var(--muted);">Допуск после всех 54 блоков. В экзамене грамматика, словарь, чтение и аудирование. Для зачёта нужно не менее 80%.</p><button id="english-b2-exam-start" type="button" class="primary" disabled>Заверши 54 учебных блока для допуска</button><p id="english-b2-exam-result" role="status" style="font-size:12px;color:var(--muted);"></p></div></div><div id="english-b2-stage" style="display:none;border-top:1px solid var(--border);margin-top:12px;padding-top:10px;"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><b id="english-b2-stage-title">Занятие B2</b><button id="english-b2-stage-close" type="button" class="secondary small">Закрыть</button></div><p id="english-b2-stage-progress" style="font-size:12px;color:var(--muted);"></p><b id="english-b2-stage-question"></b><p id="english-b2-stage-translation" style="font-size:12px;color:var(--muted);"></p><div id="english-b2-stage-reading" style="display:none;white-space:pre-wrap;line-height:1.55;padding:10px;border:1px solid var(--border);border-radius:9px;margin:8px 0;"></div><button id="english-b2-stage-speak" type="button" class="secondary small" style="display:none;">🔊 Прослушать реплику</button><button id="english-b2-stage-mic" type="button" class="secondary small" style="display:none;">🎙 Произнести ответ</button><button id="english-b2-stage-audio" type="button" class="secondary small" style="display:none;">🔊 Прослушать диалог</button><div id="english-b2-stage-options" style="display:grid;gap:7px;margin:9px 0;"></div><p id="english-b2-stage-feedback" role="status" style="font-size:13px;white-space:pre-wrap;"></p><button id="english-b2-stage-next" type="button" class="primary" style="display:none;">Дальше</button></div></section></details>
+<details class="english-module-panel" id="english-panel-english-c1"><summary><span class="english-module-title">Уровень C1 · Продвинутый</span><span class="english-module-subtitle">Грамматика, словарь, чтение, аудирование, речь и письмо</span><span class="english-module-chevron" aria-hidden="true">⌄</span></summary><section class="card" id="english-c1" style="border:2px solid #2563eb;margin:12px 0;"><h3>Уровень C1 · самостоятельное общение</h3><p style="font-size:13px;color:var(--muted);">Осваивай продвинутые конструкции, формальную речь, аргументацию, академическую лексику и сложные рабочие ситуации. Все правила и задания сопровождаются русскими пояснениями.</p><p id="english-c1-lock" role="status" style="font-size:12px;color:var(--muted);">C1 откроется после A2.</p><div id="english-c1-content" style="display:none;"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;"><b id="english-c1-progress">Пройдено: 0 из 54 блоков</b><b id="english-c1-percent">0%</b></div><div style="height:7px;background:var(--border);border-radius:8px;margin:7px 0 12px;overflow:hidden;"><div id="english-c1-bar" style="height:100%;width:0;background:#2563eb;"></div></div><div style="margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:10px;"><button id="english-c1-review" type="button" class="secondary small" disabled>Повторить ошибки (0)</button><p id="english-c1-review-status" role="status" style="font-size:12px;color:var(--muted);margin:5px 0 0;">Ошибок для повторения пока нет.</p></div><h4>Грамматика C1 · 10 уроков</h4><p style="font-size:12px;color:var(--muted);">Объяснение, примеры с переводом и пять проверочных заданий в каждом уроке.</p><div id="english-c1-grammar-list" style="display:grid;gap:7px;"></div><h4>Словарь C1 · 352 слова в 20 темах</h4><p style="font-size:12px;color:var(--muted);">Контекстные примеры, мини-тесты и интервальное повторение.</p><div id="english-c1-vocab-list" style="display:grid;gap:7px;"></div><button id="english-c1-word-review" type="button" class="secondary small">Повторить слова C1</button><div id="english-c1-word-stage" style="display:none;border:1px solid var(--border);border-radius:10px;padding:10px;margin-top:8px;"><p id="english-c1-word-progress" style="font-size:12px;color:var(--muted);"></p><b id="english-c1-word-card" style="font-size:20px;"></b><p id="english-c1-word-translation"></p><p id="english-c1-word-example" style="font-size:12px;color:var(--muted);"></p><div style="display:flex;gap:7px;"><button id="english-c1-word-know" type="button" class="primary">Знаю</button><button id="english-c1-word-repeat" type="button" class="secondary">Повторить</button></div></div><h4>Чтение · 6 текстов</h4><p style="font-size:12px;color:var(--muted);">Тексты на темы работы, города, обучения, поездок и решений. После чтения — вопросы на детали, выводы и главную мысль.</p><div id="english-c1-reading-list" style="display:grid;gap:7px;"></div><h4>Аудирование · 6 диалогов</h4><p style="font-size:12px;color:var(--muted);">Сначала прослушай разговор целиком, затем ответь на вопросы. Текст и перевод реплик открываются после ответа.</p><div id="english-c1-listening-list" style="display:grid;gap:7px;"></div><h4>Говорение · 6 ситуаций</h4><p style="font-size:12px;color:var(--muted);">Отвечай на реплики собеседника, выбирай естественную формулировку, слушай образец и повторяй вслух. Это тренировка речевых стратегий, не автоматическая оценка произношения.</p><div id="english-c1-speaking-list" style="display:grid;gap:7px;"></div><h4>Письмо · 6 практических работ</h4><p style="font-size:12px;color:var(--muted);">Письма, отзывы, тексты-мнения и описания. Черновики сохраняются автоматически. Завершение — по объёму и чек-листу самопроверки, не по автоматической оценке языка.</p><div id="english-c1-writing-list" style="display:grid;gap:7px;"></div><div id="english-c1-writing-stage" style="display:none;border:1px solid var(--border);border-radius:10px;padding:10px;margin-top:9px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b id="english-c1-writing-title">Письменная работа</b><button id="english-c1-writing-close" type="button" class="secondary small">Закрыть</button></div><p id="english-c1-writing-prompt"></p><p id="english-c1-writing-range" style="font-size:12px;color:var(--muted);"></p><textarea id="english-c1-writing-input" rows="7" style="width:100%;"></textarea><p id="english-c1-writing-phrases" style="font-size:12px;color:var(--muted);"></p><div id="english-c1-writing-checks" style="display:grid;gap:4px;"></div><p id="english-c1-writing-sample" style="display:none;font-size:12px;white-space:pre-wrap;"></p><button id="english-c1-writing-complete" type="button" class="primary">Отметить работу выполненной</button><p id="english-c1-writing-status" role="status" style="font-size:12px;"></p></div><div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);"><b>Итоговый экзамен C1 · 44 вопроса</b><p style="font-size:12px;color:var(--muted);">Допуск после всех 54 блоков. В экзамене грамматика, словарь, чтение и аудирование. Для зачёта нужно не менее 80%.</p><button id="english-c1-exam-start" type="button" class="primary" disabled>Заверши 54 учебных блока для допуска</button><p id="english-c1-exam-result" role="status" style="font-size:12px;color:var(--muted);"></p></div></div><div id="english-c1-stage" style="display:none;border-top:1px solid var(--border);margin-top:12px;padding-top:10px;"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><b id="english-c1-stage-title">Занятие C1</b><button id="english-c1-stage-close" type="button" class="secondary small">Закрыть</button></div><p id="english-c1-stage-progress" style="font-size:12px;color:var(--muted);"></p><b id="english-c1-stage-question"></b><p id="english-c1-stage-translation" style="font-size:12px;color:var(--muted);"></p><div id="english-c1-stage-reading" style="display:none;white-space:pre-wrap;line-height:1.55;padding:10px;border:1px solid var(--border);border-radius:9px;margin:8px 0;"></div><button id="english-c1-stage-speak" type="button" class="secondary small" style="display:none;">🔊 Прослушать реплику</button><button id="english-c1-stage-mic" type="button" class="secondary small" style="display:none;">🎙 Произнести ответ</button><button id="english-c1-stage-audio" type="button" class="secondary small" style="display:none;">🔊 Прослушать диалог</button><div id="english-c1-stage-options" style="display:grid;gap:7px;margin:9px 0;"></div><p id="english-c1-stage-feedback" role="status" style="font-size:13px;white-space:pre-wrap;"></p><button id="english-c1-stage-next" type="button" class="primary" style="display:none;">Дальше</button></div></section></details>
+<details class="english-module-panel" id="english-panel-english-c2"><summary><span class="english-module-title">Уровень C2 · Экспертный</span><span class="english-module-subtitle">Грамматика, словарь, чтение, аудирование, речь и письмо</span><span class="english-module-chevron" aria-hidden="true">⌄</span></summary><section class="card" id="english-c2" style="border:2px solid #2563eb;margin:12px 0;"><h3>Уровень C2 · самостоятельное общение</h3><p style="font-size:13px;color:var(--muted);">Осваивай продвинутые конструкции, формальную речь, аргументацию, академическую лексику и сложные рабочие ситуации. Все правила и задания сопровождаются русскими пояснениями.</p><p id="english-c2-lock" role="status" style="font-size:12px;color:var(--muted);">C2 откроется после A2.</p><div id="english-c2-content" style="display:none;"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;"><b id="english-c2-progress">Пройдено: 0 из 54 блоков</b><b id="english-c2-percent">0%</b></div><div style="height:7px;background:var(--border);border-radius:8px;margin:7px 0 12px;overflow:hidden;"><div id="english-c2-bar" style="height:100%;width:0;background:#2563eb;"></div></div><div style="margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:10px;"><button id="english-c2-review" type="button" class="secondary small" disabled>Повторить ошибки (0)</button><p id="english-c2-review-status" role="status" style="font-size:12px;color:var(--muted);margin:5px 0 0;">Ошибок для повторения пока нет.</p></div><h4>Грамматика C2 · 10 уроков</h4><p style="font-size:12px;color:var(--muted);">Объяснение, примеры с переводом и пять проверочных заданий в каждом уроке.</p><div id="english-c2-grammar-list" style="display:grid;gap:7px;"></div><h4>Словарь C2 · 300 слов в 20 темах</h4><p style="font-size:12px;color:var(--muted);">Контекстные примеры, мини-тесты и интервальное повторение.</p><div id="english-c2-vocab-list" style="display:grid;gap:7px;"></div><button id="english-c2-word-review" type="button" class="secondary small">Повторить слова C2</button><div id="english-c2-word-stage" style="display:none;border:1px solid var(--border);border-radius:10px;padding:10px;margin-top:8px;"><p id="english-c2-word-progress" style="font-size:12px;color:var(--muted);"></p><b id="english-c2-word-card" style="font-size:20px;"></b><p id="english-c2-word-translation"></p><p id="english-c2-word-example" style="font-size:12px;color:var(--muted);"></p><div style="display:flex;gap:7px;"><button id="english-c2-word-know" type="button" class="primary">Знаю</button><button id="english-c2-word-repeat" type="button" class="secondary">Повторить</button></div></div><h4>Чтение · 6 текстов</h4><p style="font-size:12px;color:var(--muted);">Тексты на темы работы, города, обучения, поездок и решений. После чтения — вопросы на детали, выводы и главную мысль.</p><div id="english-c2-reading-list" style="display:grid;gap:7px;"></div><h4>Аудирование · 6 диалогов</h4><p style="font-size:12px;color:var(--muted);">Сначала прослушай разговор целиком, затем ответь на вопросы. Текст и перевод реплик открываются после ответа.</p><div id="english-c2-listening-list" style="display:grid;gap:7px;"></div><h4>Говорение · 6 ситуаций</h4><p style="font-size:12px;color:var(--muted);">Отвечай на реплики собеседника, выбирай естественную формулировку, слушай образец и повторяй вслух. Это тренировка речевых стратегий, не автоматическая оценка произношения.</p><div id="english-c2-speaking-list" style="display:grid;gap:7px;"></div><h4>Письмо · 6 практических работ</h4><p style="font-size:12px;color:var(--muted);">Письма, отзывы, тексты-мнения и описания. Черновики сохраняются автоматически. Завершение — по объёму и чек-листу самопроверки, не по автоматической оценке языка.</p><div id="english-c2-writing-list" style="display:grid;gap:7px;"></div><div id="english-c2-writing-stage" style="display:none;border:1px solid var(--border);border-radius:10px;padding:10px;margin-top:9px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b id="english-c2-writing-title">Письменная работа</b><button id="english-c2-writing-close" type="button" class="secondary small">Закрыть</button></div><p id="english-c2-writing-prompt"></p><p id="english-c2-writing-range" style="font-size:12px;color:var(--muted);"></p><textarea id="english-c2-writing-input" rows="7" style="width:100%;"></textarea><p id="english-c2-writing-phrases" style="font-size:12px;color:var(--muted);"></p><div id="english-c2-writing-checks" style="display:grid;gap:4px;"></div><p id="english-c2-writing-sample" style="display:none;font-size:12px;white-space:pre-wrap;"></p><button id="english-c2-writing-complete" type="button" class="primary">Отметить работу выполненной</button><p id="english-c2-writing-status" role="status" style="font-size:12px;"></p></div><div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);"><b>Итоговый экзамен C2 · 44 вопроса</b><p style="font-size:12px;color:var(--muted);">Допуск после всех 54 блоков. В экзамене грамматика, словарь, чтение и аудирование. Для зачёта нужно не менее 80%.</p><button id="english-c2-exam-start" type="button" class="primary" disabled>Заверши 54 учебных блока для допуска</button><p id="english-c2-exam-result" role="status" style="font-size:12px;color:var(--muted);"></p></div></div><div id="english-c2-stage" style="display:none;border-top:1px solid var(--border);margin-top:12px;padding-top:10px;"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><b id="english-c2-stage-title">Занятие C2</b><button id="english-c2-stage-close" type="button" class="secondary small">Закрыть</button></div><p id="english-c2-stage-progress" style="font-size:12px;color:var(--muted);"></p><b id="english-c2-stage-question"></b><p id="english-c2-stage-translation" style="font-size:12px;color:var(--muted);"></p><div id="english-c2-stage-reading" style="display:none;white-space:pre-wrap;line-height:1.55;padding:10px;border:1px solid var(--border);border-radius:9px;margin:8px 0;"></div><button id="english-c2-stage-speak" type="button" class="secondary small" style="display:none;">🔊 Прослушать реплику</button><button id="english-c2-stage-mic" type="button" class="secondary small" style="display:none;">🎙 Произнести ответ</button><button id="english-c2-stage-audio" type="button" class="secondary small" style="display:none;">🔊 Прослушать диалог</button><div id="english-c2-stage-options" style="display:grid;gap:7px;margin:9px 0;"></div><p id="english-c2-stage-feedback" role="status" style="font-size:13px;white-space:pre-wrap;"></p><button id="english-c2-stage-next" type="button" class="primary" style="display:none;">Дальше</button></div></section></details>
+<details class="english-module-panel" id="english-panel-english-final-exams"><summary><span class="english-module-title">Проверка уровня</span><span class="english-module-subtitle">Итоговые экзамены</span><span class="english-module-chevron" aria-hidden="true">⌄</span></summary><section class="card" id="english-final-exams" style="border:2px solid #7c3aed;margin-bottom:14px;">
       <div style="font-size:11px;color:#7c3aed;font-weight:800;">ПРОВЕРКА ЗНАНИЙ</div>
       <h2 style="margin:4px 0;">Итоговые экзамены</h2>
       <p style="font-size:12px;color:var(--muted);">Экзамены проверяют словарь, чтение, грамматику и аудирование. После заданий на слух можно повторить фразу и попробовать ответить через микрофон. Для зачёта нужно набрать 80% по основным вопросам.</p>
@@ -64,10 +411,24 @@
         <button type="button" class="primary" id="english-exam-next" style="display:none;width:100%;margin-top:12px;">Следующий вопрос</button>
       </div>
       <div id="english-exam-last-results" style="font-size:12px;color:var(--muted);margin-top:10px;"></div>
-    </section>
-
-
-    <section class="card" id="english-certificates" style="border:2px solid #0d9488;margin:14px 0;">
+    </section></details>
+<details class="english-module-panel" id="english-panel-english-weekly-report"><summary><span class="english-module-title">Статистика</span><span class="english-module-subtitle">Результаты за 7 дней</span><span class="english-module-chevron" aria-hidden="true">⌄</span></summary><section class="card" id="english-weekly-report" style="border:2px solid #6366f1;margin-bottom:14px;">
+      <div style="font-size:11px;color:#6366f1;font-weight:800;">ТВОЙ ПРОГРЕСС</div>
+      <h2 style="margin:4px 0;">Отчёт за 7 дней</h2>
+      <p style="font-size:12px;color:var(--muted);margin:0 0 12px;">История начинается с момента включения отчёта. Минуты считаются по отмеченным заданиям плана, а не по секундомеру.</p>
+      <div class="grid-2" style="gap:8px;margin-bottom:12px;">
+        <div class="card" style="padding:10px;"><div id="english-week-minutes" style="font-size:24px;font-weight:800;">0</div><small style="color:var(--muted);">минут занятий</small></div>
+        <div class="card" style="padding:10px;"><div id="english-week-days" style="font-size:24px;font-weight:800;">0 / 7</div><small style="color:var(--muted);">дней с практикой</small></div>
+        <div class="card" style="padding:10px;"><div id="english-week-tests" style="font-size:24px;font-weight:800;">0</div><small style="color:var(--muted);">попыток тестов</small></div>
+        <div class="card" style="padding:10px;"><div id="english-week-accuracy" style="font-size:24px;font-weight:800;">—</div><small style="color:var(--muted);">средний результат</small></div>
+        <div class="card" style="padding:10px;"><div id="english-week-cards" style="font-size:24px;font-weight:800;">0</div><small style="color:var(--muted);">повторений карточек</small></div>
+      </div>
+      <b style="font-size:13px;">Занятия по дням</b>
+      <div id="english-week-bars" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:10px 0 14px;"></div>
+      <div id="english-week-feedback" style="font-size:13px;padding:10px;border-radius:10px;background:var(--bg-secondary,var(--border));"></div>
+      <p style="font-size:11px;color:var(--muted);margin:9px 0 0;">Результат теста фиксируется после завершения попытки. Распознавание речи пока не оценивает произношение автоматически.</p>
+    </section></details>
+<details class="english-module-panel" id="english-panel-english-certificates"><summary><span class="english-module-title">Достижения</span><span class="english-module-subtitle">Сертификаты</span><span class="english-module-chevron" aria-hidden="true">⌄</span></summary><section class="card" id="english-certificates" style="border:2px solid #0d9488;margin:14px 0;">
       <div style="font-size:11px;color:#0d9488;font-weight:800;">ТВОИ ДОСТИЖЕНИЯ</div>
       <h3 style="margin:5px 0;">🏅 Сертификаты английского</h3>
       <p style="font-size:13px;color:var(--muted);">Сертификат становится доступен после успешной сдачи соответствующего итогового экзамена (не менее 80%). Укажи имя, которое будет напечатано в документе.</p>
@@ -75,346 +436,5 @@
       <input id="english-certificate-name" type="text" maxlength="60" placeholder="Например, Алексей Иванов" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--border);border-radius:9px;background:var(--card);color:var(--text);">
       <div id="english-certificate-list" style="display:grid;gap:9px;margin-top:12px;"></div>
       <p style="font-size:11px;color:var(--muted);margin:10px 0 0;">Это учебный сертификат Family Center, подтверждающий результат внутреннего теста. Он не является государственным или международным документом.</p>
-    </section>
-
-    <section class="card" id="english-listening-lab" style="margin-top:14px;border:2px solid #0891b2;">
-      <div style="font-size:11px;color:#0891b2;font-weight:800;">ПРАКТИКА НА СЛУХ И РЕЧЬ</div>
-      <h3 style="margin:5px 0;">🎧 Тренажёр аудирования и произношения</h3>
-      <p style="font-size:13px;color:var(--muted);">Сначала слушай английскую фразу без текста, затем выбери её смысл. После ответа попробуй произнести фразу. Занятие рассчитано примерно на 4–5 минут.</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;">
-        <button type="button" class="secondary small" id="listening-level-a0">A0 · Основы</button>
-        <button type="button" class="secondary small" id="listening-level-a1">A1 · Начальный</button>
-      </div>
-      <div id="listening-lock" style="font-size:12px;color:var(--muted);margin:7px 0;"></div>
-      <div id="listening-stage" style="border:1px solid var(--border);border-radius:12px;padding:13px;">
-        <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
-          <b id="listening-counter">Задание 1</b><span id="listening-score" style="font-size:12px;color:var(--muted);">Верно: 0</span>
-        </div>
-        <div style="height:6px;background:var(--border);border-radius:8px;margin:8px 0 12px;overflow:hidden;"><div id="listening-bar" style="height:100%;width:0;background:#0891b2;"></div></div>
-        <div id="listening-prompt" style="font-size:15px;font-weight:700;margin:8px 0;">Послушай фразу и выбери, что она означает.</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="primary" id="listening-play">🔊 Слушать</button>
-          <button type="button" class="secondary small" id="listening-slow">🐢 Медленно</button>
-          <button type="button" class="secondary small" id="listening-repeat">Повторить</button>
-        </div>
-        <div id="listening-options" style="display:grid;gap:7px;margin-top:12px;"></div>
-        <div id="listening-feedback" style="font-size:13px;margin-top:10px;"></div>
-        <div id="listening-speaking" style="display:none;margin-top:13px;padding-top:12px;border-top:1px solid var(--border);">
-          <b>Теперь произнеси фразу</b>
-          <div id="listening-model" style="font-size:18px;font-weight:700;text-align:center;margin:10px 0;"></div>
-          <div id="listening-translation" style="font-size:13px;color:var(--muted);text-align:center;margin-bottom:9px;"></div>
-          <div style="display:flex;gap:7px;flex-wrap:wrap;justify-content:center;">
-            <button type="button" class="secondary small" id="listening-say-audio">🔊 Послушать образец</button>
-            <button type="button" class="primary" id="listening-mic">🎙 Произнести</button>
-            <button type="button" class="secondary small" id="listening-self">Я повторил</button>
-          </div>
-          <div id="listening-speech-result" style="font-size:12px;color:var(--muted);text-align:center;margin-top:8px;"></div>
-        </div>
-        <button type="button" class="primary" id="listening-next" style="display:none;width:100%;margin-top:12px;">Следующее задание</button>
-      </div>
-      <div id="listening-summary" style="display:none;margin-top:12px;padding:12px;background:var(--bg-secondary,var(--border));border-radius:10px;"></div>
-      <p style="font-size:11px;color:var(--muted);margin:10px 0 0;">Оценка микрофона сравнивает распознанные слова с образцом, а не измеряет качество звуков или акцент. Если распознавание недоступно, повторяй фразу за образцом и отмечай это самостоятельно. Запись голоса не сохраняется и не отправляется на сервер.</p>
-    </section>
-
-    <section class="card" id="english-learning-path" style="border:2px solid #2563eb;margin-bottom:14px;">
-      <div style="font-size:11px;color:var(--primary);font-weight:800;letter-spacing:.04em;">ЕДИНАЯ ПРОГРАММА</div>
-      <h2 style="margin:5px 0;">Твой маршрут английского A1</h2>
-      <p style="font-size:13px;color:var(--muted);margin:0 0 12px;">Проходим по порядку: от букв и чтения к словам, грамматике и разговору. Прогресс обновляется автоматически на этом устройстве.</p>
-      <div id="english-path-overall" style="font-size:13px;font-weight:700;">Общий прогресс: рассчитываем…</div>
-      <div style="height:8px;background:var(--border);border-radius:8px;margin:7px 0 12px;overflow:hidden;"><div id="english-path-bar" style="height:100%;width:0;background:#2563eb;"></div></div>
-      <div id="english-path-list" style="display:grid;gap:7px;"></div>
-    </section>
-
-    <section class="card" id="english-course" style="border:2px solid #6366f1;overflow:hidden;">
-      <div style="background:linear-gradient(130deg,#312e81,#6d28d9);color:white;padding:18px;border-radius:14px;">
-        <div style="font-size:12px;opacity:.85;">ПЕРСОНАЛЬНЫЙ КУРС • 20 МИНУТ В ДЕНЬ</div>
-        <h2 style="margin:5px 0;color:white;">Английский с нуля</h2>
-        <div style="font-size:13px;opacity:.9;">Объяснение → произношение → практика → тест</div>
-        <div style="display:flex;justify-content:space-between;margin-top:15px;font-size:13px;"><b id="course-progress-label">Прогресс: 0 из 7 уроков</b><b id="course-progress-pct">0%</b></div>
-        <div style="height:8px;background:#ffffff45;border-radius:9px;margin-top:6px;overflow:hidden;"><div id="course-progress-bar" style="height:100%;width:0;background:#a7f3d0;"></div></div>
-      </div>
-      <div style="padding:14px 2px 2px;">
-        <b>Структура занятия — 20 минут</b>
-        <div class="grid-2" style="gap:7px;margin:10px 0 14px;">
-          <div class="card" style="padding:10px;">5 мин<br><small>Объяснение</small></div><div class="card" style="padding:10px;">5 мин<br><small>Слушаем и повторяем</small></div>
-          <div class="card" style="padding:10px;">5 мин<br><small>Игровая практика</small></div><div class="card" style="padding:10px;">5 мин<br><small>Тест и повторение</small></div>
-        </div>
-        <div id="course-lesson-list" style="display:grid;gap:8px;"></div>
-        <div id="course-stage" style="display:none;margin-top:14px;border:1px solid var(--border);border-radius:14px;padding:14px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b id="course-stage-title">Урок</b><button type="button" class="secondary small" id="course-close">Закрыть</button></div>
-          <div id="course-stage-content" style="margin-top:12px;"></div><div id="course-stage-actions" style="margin-top:12px;"></div>
-        </div>
-        <p style="font-size:11px;color:var(--muted);margin-top:12px;">Аудио использует голос английского языка на устройстве. Русская подсказка приблизительная и не заменяет английские звуки.</p>
-      </div>
-    </section>
-
-    <section class="card" id="english-reading-course" style="margin-top:14px;border:1px solid var(--border);">
-      <h3>📖 Этап 2. Звуки и первое чтение</h3>
-      <p style="font-size:13px;color:var(--muted);">Откроется после завершения алфавита. Учимся слышать звуки, читать короткие слова и узнавать полезную лексику.</p>
-      <div style="display:flex;justify-content:space-between;font-size:13px;"><b id="reading-progress-label">Прогресс: 0 из 5 уроков</b><b id="reading-progress-pct">0%</b></div>
-      <div style="height:7px;background:var(--border);border-radius:8px;margin:7px 0 12px;overflow:hidden;"><div id="reading-progress-bar" style="height:100%;width:0;background:#16a34a;"></div></div>
-      <div id="reading-lesson-list" style="display:grid;gap:8px;"></div>
-      <div id="reading-stage" style="display:none;margin-top:14px;border:1px solid var(--border);border-radius:14px;padding:14px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b id="reading-stage-title">Урок</b><button type="button" class="secondary small" id="reading-close">Закрыть</button></div>
-        <div id="reading-stage-content" style="margin-top:12px;"></div>
-        <div id="reading-stage-actions" style="margin-top:12px;"></div>
-      </div>
-      <p style="font-size:11px;color:var(--muted);margin-top:10px;">Важно: русская подсказка приблизительная. В английском есть звуки, которых нет в русском; ориентируйся также на аудио.</p>
-    </section>
-
-    <section class="card" id="english-vocabulary-review" style="margin-top:14px;border:2px solid #0d9488;">
-      <h3>🧠 Этап 3. Словарь и умное повторение</h3>
-      <p style="font-size:13px;color:var(--muted);">Полноценная стартовая база A1: 188 слов и выражений по 11 тематическим группам. Выбирай тему или повторяй всю базу; интервалы повторения сохраняются.</p>
-      <div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;flex-wrap:wrap;">
-        <b id="vocab-due-count">К повторению: 30</b><span id="vocab-learned-count">Выучено: 0 / 188</span>
-      </div>
-      <label for="vocab-category" style="display:block;font-size:13px;font-weight:700;margin:12px 0 6px;">Тематическая группа</label><select id="vocab-category" style="height:42px;margin:0 0 8px;"><option>Все темы</option><option>Базовые слова</option><option>Семья</option><option>Дом</option><option>Работа</option><option>Покупки</option><option>Еда</option><option>Числа</option><option>Даты и время</option><option>Каждый день</option><option>Места и транспорт</option><option>Описание и общение</option></select><div id="vocab-category-label" style="font-size:12px;color:var(--muted);margin:0 0 8px;">Все тематические группы</div><button type="button" class="secondary small" id="vocab-review-mode" style="margin:0 0 10px;">Повторить трудные слова (0)</button><div id="vocab-session" style="margin-top:12px;border:1px solid var(--border);border-radius:14px;padding:14px;">
-        <div id="vocab-session-status" style="font-size:12px;color:var(--muted);">Карточки готовы к занятию</div>
-        <div id="vocab-word" style="font-size:30px;font-weight:800;text-align:center;margin:14px 0 4px;">hello</div>
-        <div id="vocab-hint" style="font-size:14px;text-align:center;color:var(--muted);">[хэлоу]</div>
-        <div style="display:flex;justify-content:center;margin:10px 0;"><button type="button" class="secondary small" id="vocab-audio">🔊 Слушать</button></div>
-        <div id="vocab-translation" style="display:none;text-align:center;font-size:20px;font-weight:700;margin:12px 0;">привет</div>
-        <div id="vocab-actions" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-          <button type="button" class="primary" id="vocab-reveal">Показать перевод</button>
-        </div>
-      </div>
-      <p style="font-size:11px;color:var(--muted);margin-top:10px;">Интервалы повторения: 1, 3, 7, 14 и 30 дней. Прогресс хранится на этом устройстве. Данные пока хранятся на этом устройстве.</p>
-    </section>
-
-
-    <section class="card" id="english-vocabulary-units" style="margin-top:14px;border:2px solid #0f766e;">
-      <h3>🧩 Этап 3.1. Тематические уроки словаря A1</h3>
-      <p style="font-size:13px;color:var(--muted);">Изучаем слова последовательно: карточки с аудио и русской подсказкой, затем короткий тест. Для перехода к грамматике нужно пройти все 11 тем.</p>
-      <div id="english-units-progress" style="font-size:13px;font-weight:700;">Темы пройдены: 0 из 11</div>
-      <div style="height:7px;background:var(--border);border-radius:8px;margin:7px 0 12px;overflow:hidden;"><div id="english-units-bar" style="height:100%;width:0;background:#0f766e;"></div></div>
-      <p id="english-units-lock" style="font-size:12px;color:var(--muted);">Сначала заверши 5 уроков этапа «Звуки и чтение».</p>
-      <div id="english-units-list" style="display:grid;gap:7px;"></div>
-      <div id="english-units-stage" style="display:none;margin-top:12px;border:1px solid var(--border);border-radius:12px;padding:13px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b id="english-units-title">Тема</b><button type="button" class="secondary small" id="english-units-close">Закрыть</button></div>
-        <div id="english-units-status" style="font-size:12px;color:var(--muted);margin-top:10px;"></div>
-        <div id="english-units-word" style="font-size:28px;font-weight:800;text-align:center;margin:14px 0 4px;"></div>
-        <div id="english-units-hint" style="font-size:13px;color:var(--muted);text-align:center;"></div>
-        <div style="display:flex;justify-content:center;margin:10px 0;"><button type="button" class="secondary small" id="english-units-audio">🔊 Слушать</button></div>
-        <div id="english-units-translation" style="display:none;text-align:center;font-size:19px;font-weight:700;margin:10px 0;"></div>
-        <div id="english-units-actions" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"></div>
-      </div>
-    </section>
-
-    <section class="card" id="english-grammar-a1" style="margin-top:14px;border:2px solid #7c3aed;">
-      <h3>✍️ Этап 4. Грамматика A1</h3>
-      <p style="font-size:13px;color:var(--muted);">От простых местоимений до первых вопросов. В каждом уроке — понятное правило, примеры с переводом, озвучивание и короткий тест.</p>
-      <p id="grammar-lock-note" style="font-size:12px;color:var(--muted);">Сначала пройди все 11 тематических уроков словаря A1.</p>
-      <div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;"><b id="grammar-progress">Прогресс: 0 из 8 уроков</b><b id="grammar-percent">0%</b></div>
-      <div style="height:7px;background:var(--border);border-radius:8px;margin:7px 0 12px;overflow:hidden;"><div id="grammar-bar" style="height:100%;width:0;background:#7c3aed;"></div></div>
-      <div id="grammar-list" style="display:grid;gap:8px;"></div>
-      <div id="grammar-stage" style="display:none;margin-top:14px;border:1px solid var(--border);border-radius:14px;padding:14px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b id="grammar-stage-title">Урок</b><button type="button" class="secondary small" id="grammar-close">Закрыть</button></div>
-        <p id="grammar-theory" style="margin:12px 0;padding:12px;background:var(--bg-secondary,var(--border));border-radius:10px;line-height:1.5;"></p>
-        <div id="grammar-examples"></div>
-        <div id="grammar-vocabulary" style="margin:12px 0;padding:10px;border:1px solid var(--border);border-radius:10px;"></div>
-        <button type="button" class="secondary small" id="grammar-audio" style="margin-top:10px;">🔊 Прослушать примеры</button>
-        <div id="grammar-quiz" style="margin-top:16px;border-top:1px solid var(--border);padding-top:12px;">
-          <div id="grammar-qcount" style="font-size:12px;color:var(--muted);">Вопрос 1 из 5</div>
-          <b id="grammar-question" style="display:block;margin:10px 0;">Вопрос</b>
-          <div id="grammar-options" style="display:grid;gap:8px;"></div>
-          <div id="grammar-feedback" style="margin-top:10px;font-size:13px;font-weight:600;"></div>
-          <button type="button" class="primary" id="grammar-next" style="display:none;margin-top:10px;">Следующий вопрос</button>
-        </div>
-      </div>
-      <p style="font-size:11px;color:var(--muted);margin-top:10px;">Для зачёта нужно правильно ответить минимум на 4 вопроса из 5. Следующий урок открывается после предыдущего. Прогресс сохраняется на этом устройстве.</p>
-    </section>
-
-
-    <section class="card" id="english-dialogues-a1" style="margin-top:14px;border:2px solid #0d9488;">
-      <h3>🎧 Этап 5. Диалоги и аудирование A1</h3>
-      <p style="font-size:13px;color:var(--muted);">Слушай короткие бытовые разговоры, сначала попробуй понять смысл без текста, затем открой реплики и перевод. После каждого диалога — проверка понимания.</p>
-      <div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;"><b id="dialogue-progress">Пройдено: 0 из 6</b><b id="dialogue-percent">0%</b></div>
-      <div style="height:7px;background:var(--border);border-radius:8px;margin:7px 0 12px;overflow:hidden;"><div id="dialogue-bar" style="height:100%;width:0;background:#0d9488;"></div></div>
-      <p id="dialogue-lock-note" style="font-size:12px;color:var(--muted);">Сначала заверши 8 уроков грамматики A1 — тогда откроются диалоги.</p>
-      <div id="dialogue-list" style="display:grid;gap:8px;"></div>
-      <div id="dialogue-stage" style="display:none;margin-top:14px;border:1px solid var(--border);border-radius:14px;padding:14px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><b id="dialogue-title">Диалог</b><button type="button" class="secondary small" id="dialogue-close">Закрыть</button></div>
-        <p id="dialogue-goal" style="font-size:13px;color:var(--muted);"></p>
-        <div id="dialogue-vocabulary" style="margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:10px;"></div>
-        <button type="button" class="primary" id="dialogue-play" style="width:100%;margin:8px 0;">🔊 Прослушать диалог</button>
-        <button type="button" class="secondary small" id="dialogue-transcript-toggle">Показать текст и перевод</button>
-        <div id="dialogue-speaking" style="margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:12px;">
-          <b>🎙 Разговорная практика</b>
-          <div id="dialogue-speaking-count" style="font-size:12px;color:var(--muted);margin:7px 0;"></div>
-          <div id="dialogue-speaking-prompt" style="font-size:19px;font-weight:700;margin:10px 0;text-align:center;"></div>
-          <div id="dialogue-speaking-translation" style="display:none;text-align:center;color:var(--muted);margin-bottom:8px;"></div>
-          <div style="display:flex;flex-wrap:wrap;gap:7px;justify-content:center;">
-            <button type="button" class="secondary small" id="dialogue-speaking-audio">🔊 Послушать</button>
-            <button type="button" class="secondary small" id="dialogue-speaking-reveal">Показать перевод</button>
-            <button type="button" class="primary small" id="dialogue-speaking-record">🎙 Произнести фразу</button>
-          </div>
-          <p id="dialogue-speaking-help" style="font-size:12px;color:var(--muted);margin:8px 0;"></p>
-          <p id="dialogue-speaking-result" aria-live="polite" style="font-size:13px;font-weight:600;"></p>
-          <button type="button" class="secondary small" id="dialogue-speaking-next" style="width:100%;">Следующая фраза →</button>
-        </div>
-
-        <div id="dialogue-transcript" style="display:none;margin-top:8px;"><div id="dialogue-lines"></div></div>
-        <div id="dialogue-quiz" style="margin-top:16px;border-top:1px solid var(--border);padding-top:12px;">
-          <div id="dialogue-qcount" style="font-size:12px;color:var(--muted);">Вопрос 1 из 3</div>
-          <b id="dialogue-question" style="display:block;margin:10px 0;">Вопрос</b>
-          <div id="dialogue-options" style="display:grid;gap:8px;"></div>
-          <div id="dialogue-feedback" style="margin-top:10px;font-size:13px;font-weight:600;"></div>
-          <button type="button" class="primary" id="dialogue-next" style="display:none;margin-top:10px;">Следующий вопрос</button>
-        </div>
-      </div>
-      <p style="font-size:11px;color:var(--muted);margin-top:10px;">Озвучивание использует английский голос устройства. Скорость замедлена. Если браузер не поддерживает речь, доступны текст и перевод. Прогресс сохраняется на устройстве.</p>
-    </section>
-
-    {% set mastered_ns = namespace(count=0, errors=0) %}
-    {% for w in all_words %}
-        {% if w.id in user_prog %}
-            {% if user_prog[w.id].is_mastered %}{% set mastered_ns.count = mastered_ns.count + 1 %}{% endif %}
-            {% if user_prog[w.id].error_count > 0 %}{% set mastered_ns.errors = mastered_ns.errors + 1 %}{% endif %}
-        {% endif %}
-    {% endfor %}
-
-    <!-- Прогресс и главные кнопки -->
-    <div class="hero-card" style="background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);">
-        <div class="row">
-            <div>
-                <div style="font-size: 12px; opacity: 0.85;">Текущий этап</div>
-                <div style="font-size: 24px; font-weight: 800;">Уровень {{ eng_lvl.unlocked_level }} • Блок {{ eng_lvl.unlocked_block }}</div>
-            </div>
-            <div style="text-align: right;">
-                <div style="font-size: 12px; opacity: 0.85;">Выучено слов</div>
-                <div style="font-size: 22px; font-weight: 800;">{{ mastered_ns.count }} / {{ all_words | length }}</div>
-            </div>
-        </div>
-
-        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 14px;">
-            <button type="button" onclick="openStudyMode('cards')" style="background: #ffffff; color: #4f46e5; height: 42px; font-size: 12px; padding: 0 4px;">
-                🃏 Учить слова
-            </button>
-            <button type="button" onclick="openStudyMode('match')" style="background: #e0e7ff; color: #3730a3; height: 42px; font-size: 12px; padding: 0 4px;">
-                🧩 Игра: Пары
-            </button>
-            <button type="button" onclick="startQuiz('exam')" style="background: #fde047; color: #1e1b4b; height: 42px; font-size: 12px; padding: 0 4px;">
-                🏆 Тест блока
-            </button>
-        </div>
-
-        <div class="grid-2" style="margin-top: 8px; gap: 6px;">
-            <button type="button" onclick="openSheet('sheet-eng-import')" style="background: rgba(255,255,255,0.18); color: #fff; height: 36px; font-size: 12px;">
-                📥 Загрузить слова
-            </button>
-            <button type="button" onclick="startQuiz('mistakes')" style="background: {{ '#ef4444' if mastered_ns.errors > 0 else 'rgba(255,255,255,0.18)' }}; color: #fff; height: 36px; font-size: 12px;">
-                🩺 Ошибки ({{ mastered_ns.errors }})
-            </button>
-        </div>
-    </div>
-
-    <!-- ОКНО 1: ИЗУЧЕНИЕ СЛОВ (КАРТОЧКИ И ИГРА НАЙДИ ПАРУ С ВЫБОРОМ УРОВНЯ) -->
-    <div id="study-arena" class="card" style="display: none; border: 2px solid #7c3aed;">
-        <div class="row" style="margin-bottom: 10px;">
-            <span id="study-title" style="font-size: 13px; font-weight: 700; color: #7c3aed;">🃏 Карточки слов</span>
-            <button type="button" class="secondary small" style="height: 28px;" onclick="document.getElementById('study-arena').style.display='none'">Закрыть ✕</button>
-        </div>
-
-        <!-- Выбор уровня для карточек и игры Пары -->
-        <select id="study-level-select" onchange="restartCurrentStudy()" style="height: 40px; font-size: 13px; margin-bottom: 10px;">
-            <option value="CURRENT">Текущий этап ({{ eng_lvl.unlocked_level }}, Блок {{ eng_lvl.unlocked_block }})</option>
-            <option value="ALL">Все уровни (A0 – C2)</option>
-            <option value="A0">Уровень A0 (Алфавит и старт)</option>
-            <option value="A1">Уровень A1 (Начальный)</option>
-            <option value="A2">Уровень A2 (Базовый)</option>
-            <option value="B1">Уровень B1 (Средний)</option>
-            <option value="B2">Уровень B2 (Выше среднего)</option>
-            <option value="C1">Уровень C1 (Продвинутый)</option>
-            <option value="C2">Уровень C2 (В совершенстве)</option>
-        </select>
-
-        <!-- Режим Флеш-карточек -->
-        <div id="flashcard-box" style="display: none;">
-            <div id="fc-card" onclick="flipFlashcard()" style="background: #f5f3ff; border: 1.5px solid #c4b5fd; border-radius: 18px; padding: 26px 14px; text-align: center; cursor: pointer; min-height: 170px; display: flex; flex-direction: column; justify-content: center;">
-                <div id="fc-front">
-                    <div id="fc-word" style="font-size: 30px; font-weight: 800; color: #1e1b4b;">word</div>
-                    <div id="fc-en-tr" style="font-size: 16px; color: #4f46e5; font-family: monospace; margin-top: 6px;">[wɜːd]</div>
-                    <div id="fc-ru-tr" style="font-size: 15px; color: #6d28d9; font-weight: 600; margin-top: 2px;">[уёд]</div>
-                    <div style="font-size: 11px; color: var(--muted); margin-top: 12px;">Нажмите на карточку, чтобы увидеть перевод ↻</div>
-                </div>
-                <div id="fc-back" style="display: none;">
-                    <div style="font-size: 12px; color: var(--muted);">Перевод:</div>
-                    <div id="fc-trans" style="font-size: 24px; font-weight: 800; color: #16a34a; margin-top: 6px;">слово</div>
-                </div>
-            </div>
-            <div class="grid-2" style="margin-top: 12px;">
-                <button type="button" class="secondary" onclick="nextFlashcard(false)">🔄 Повторить позже</button>
-                <button type="button" class="success" onclick="nextFlashcard(true)">✔ Запомнил</button>
-            </div>
-        </div>
-
-        <!-- Режим Игры «Найди пару» -->
-        <div id="match-box" style="display: none;">
-            <div class="row" style="margin-bottom: 8px;">
-                <span id="match-mode-hint" style="font-size: 12px; color: var(--muted);">Соедините пары:</span>
-                <span id="match-round-badge" style="font-size: 12px; font-weight: 700; color: #7c3aed;">Раунд 1</span>
-            </div>
-            <div class="grid-2" id="match-grid">
-                <div id="match-left" style="display: grid; gap: 8px;"></div>
-                <div id="match-right" style="display: grid; gap: 8px;"></div>
-            </div>
-            <div id="match-status" style="text-align: center; font-weight: 700; color: var(--success); margin-top: 10px;"></div>
-        </div>
-    </div>
-
-    <!-- ОКНО 2: ТРЕНАЖЕР И СВОБОДНОЕ ПОВТОРЕНИЕ -->
-    <div class="card">
-        <h3>🔄 Тренировка и Свободное повторение</h3>
-        <div class="grid-2" style="margin-bottom: 8px;">
-            <button type="button" class="secondary" style="height: 42px; font-size: 13px;" onclick="startQuiz('block')">🎯 Тренировать блок</button>
-            <button type="button" style="height: 42px; font-size: 13px;" onclick="startQuiz('free')">🔥 Свободный тест</button>
-        </div>
-        <select id="free-level-select" style="margin: 0; height: 42px;">
-            <option value="ALL">Для свободного теста: Все уровни (A0 – C2)</option>
-            <option value="A0">Уровень A0</option><option value="A1">Уровень A1</option>
-            <option value="A2">Уровень A2</option><option value="B1">Уровень B1</option>
-            <option value="B2">Уровень B2</option><option value="C1">Уровень C1</option>
-            <option value="C2">Уровень C2</option>
-        </select>
-    </div>
-
-    <!-- ЗОНА АКТИВНОГО ТЕСТА / РАБОТЫ НАД ОШИБКАМИ -->
-    <div id="quiz-arena" class="card" style="display: none; border: 2px solid var(--primary);">
-        <div class="row" style="margin-bottom: 10px;">
-            <span id="quiz-mode-badge" style="font-size: 12px; font-weight: 700; color: var(--primary);">Тренировка</span>
-            <span id="quiz-counter" style="font-size: 12px; color: var(--muted);">1 / 10</span>
-        </div>
-
-        <div style="text-align: center; padding: 18px 10px; background: #f8fafc; border-radius: 16px; margin-bottom: 14px;">
-            <div id="quiz-hint" style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">Переведите слово</div>
-            <div id="quiz-question" style="font-size: 28px; font-weight: 800; color: var(--text);">word</div>
-            <div id="quiz-sub" style="font-size: 15px; color: var(--primary); font-family: monospace; margin-top: 4px;">[wɜːd] • [уёд]</div>
-        </div>
-
-        <div id="quiz-options" style="display: grid; gap: 8px;"></div>
-
-        <div id="quiz-typing-box" style="display: none;">
-            <input type="text" id="quiz-type-input" placeholder="Введите слово на английском..." autocomplete="off" style="text-align: center; font-size: 18px; font-weight: 600;">
-            <button type="button" onclick="checkTypedAnswer()">Проверить</button>
-        </div>
-
-        <div id="quiz-feedback" style="margin-top: 10px; text-align: center; font-weight: 700; font-size: 15px;"></div>
-    </div>
-
-    <!-- Мини-тексты -->
-    <div class="card">
-        <h3>📖 Мини-тексты из выученных слов</h3>
-        {% if not available_stories %}
-            <div style="font-size: 13px; color: var(--muted);">Изучите слова первого блока A0, чтобы открыть первый рассказ!</div>
-        {% endif %}
-        {% for st in available_stories %}
-        <div style="background: #f8fafc; border-radius: 14px; padding: 12px; margin-bottom: 8px;">
-            <div style="font-size: 16px; font-weight: 700; color: var(--text); margin-bottom: 4px;">{{ st.en }}</div>
-            <details>
-                <summary style="font-size: 12px; color: var(--primary); cursor: pointer;">Показать перевод</summary>
-                <div style="font-size: 13px; color: var(--muted); margin-top: 4px;">{{ st.ru }}</div>
-            </details>
-        </div>
-        {% endfor %}
-    </div>
+    </section></details>
 </div>
