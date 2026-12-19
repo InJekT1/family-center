@@ -165,7 +165,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn('В фонде еды осталось', response.text)
         self.assertIn('В фонде быта и детей осталось', response.text)
         self.assertIn('/static/family-center-ui.css?v=34', response.text)
-        self.assertIn('/static/family-center-ui.js?v=15', response.text)
+        self.assertIn('/static/family-center-ui.js?v=16', response.text)
 
     def test_family_hub_skips_unrelated_module_queries(self):
         from sqlalchemy import event
