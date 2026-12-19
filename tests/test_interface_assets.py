@@ -4192,6 +4192,7 @@ class RecipeCatalogFilterTests(unittest.TestCase):
 
         self.assertIn("function filterRecipes()", script)
         self.assertIn("root._recipeFilterRows", script)
+        self.assertIn("root._recipeFilterCategories", script)
         self.assertIn("row.dataset.rname", script)
         self.assertIn("row.dataset.ringredients", script)
         self.assertIn("row.category === category", script)
