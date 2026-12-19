@@ -1363,7 +1363,8 @@ def home(
                     family.current_period = next_period
                     db.commit()
 
-    ensure_default_chat_rooms(family.id, user.id, db)
+    if tab == "chat":
+        ensure_default_chat_rooms(family.id, user.id, db)
 
     family_members = db.query(models.User).filter(models.User.family_id == family.id).all()
     all_banks = db.query(models.PiggyBank).filter(models.PiggyBank.family_id == family.id).all()
@@ -2176,7 +2177,11 @@ def home(
         user_prog = {}
         available_stories = []
 
-    all_rooms = db.query(models.ChatRoom).filter(models.ChatRoom.family_id == family.id).order_by(models.ChatRoom.updated_at.desc()).all()
+    all_rooms = (
+        db.query(models.ChatRoom).filter(models.ChatRoom.family_id == family.id)
+        .order_by(models.ChatRoom.updated_at.desc()).all()
+        if user.show_chat else []
+    )
     visible_room_objects = []
     for rm in all_rooms:
         if rm.chat_type == "assistant" and rm.owner_id != user.id:
@@ -2223,7 +2228,7 @@ def home(
             models.ChatMessage.room_id.in_(visible_room_ids),
             models.ChatMessage.deleted_at == None,
             models.ChatMessage.sender_id != user.id,
-            models.ChatMessage.status != "read",
+            (models.ChatMessage.status != "read") | models.ChatMessage.status.is_(None),
             (models.ChatMessage.deleted_for_user_id == None)
             | (models.ChatMessage.deleted_for_user_id != user.id),
         ).count()
