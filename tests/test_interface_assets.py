@@ -3954,3 +3954,18 @@ class BudgetReopenBatchLoadingTests(unittest.TestCase):
         self.assertGreaterEqual(restore.count("models.PiggyBank.family_id == user.family_id"), 1)
         self.assertGreaterEqual(restore.count("models.MandatoryPayment.family_id == user.family_id"), 1)
         self.assertGreaterEqual(restore.count("models.Transaction.family_id == user.family_id"), 1)
+
+
+class HealthRecordSqlVisibilityTests(unittest.TestCase):
+    def test_private_health_record_visibility_is_filtered_in_database(self):
+        root = Path(__file__).resolve().parents[1]
+        main = (root / "app" / "main.py").read_text(encoding="utf-8")
+        start = main.index("active_treatments = (")
+        end = main.index("raw_meds = (", start)
+        health_queries = main[start:end]
+        self.assertEqual(health_queries.count("created_by_user_id.is_(None)"), 3)
+        self.assertEqual(health_queries.count("created_by_user_id == user.id"), 3)
+        self.assertEqual(health_queries.count("patient_user_id == user.id"), 3)
+        self.assertNotIn("if can_access_health_record(row, user)", health_queries)
+        self.assertIn("models.ActiveTreatmentCourse.family_id == family.id", health_queries)
+        self.assertIn("models.DoctorAppointment.family_id == family.id", health_queries)
