@@ -15,7 +15,7 @@ class AmveraStartupConfigurationTests(unittest.TestCase):
         self.assertIn("useCache: false", config)
         self.assertIn("command: sh start_amvera.sh", config)
         self.assertIn("uvicorn==0.34.0", requirements)
-        self.assertIn("python -m pip install --no-cache-dir -r requirements.txt", script)
+        self.assertIn("python -m pip install --no-cache-dir --no-compile -r requirements.txt", script)
         self.assertIn("exec python -m uvicorn app.main:app", script)
 
     def test_amvera_startup_script_has_valid_shell_syntax(self):
