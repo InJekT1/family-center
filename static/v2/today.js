@@ -128,6 +128,78 @@
       shoppingList.append(row);
     });
 
+    const mealData = snapshot.meals || {};
+    const dayNames = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"];
+    const mealNames = { breakfast: "З", lunch: "О", dinner: "У" };
+    const weekList = document.getElementById("meal-week-list");
+    weekList.replaceChildren();
+    const weekItems = mealData.week || [];
+    const recipeMap = new Map((mealData.recipes || []).map((recipe) => [String(recipe.id), recipe]));
+    for (let day = 0; day < 7; day += 1) {
+      const row = document.createElement("div");
+      row.className = "fc-meal-day";
+      const dayTitle = document.createElement("strong");
+      dayTitle.textContent = dayNames[day];
+      const slots = document.createElement("div");
+      slots.className = "fc-meal-day-slots";
+      ["breakfast", "lunch", "dinner"].forEach((mealType) => {
+        const slot = weekItems.find((item) => item.day_index === day && item.meal_type === mealType);
+        const value = slot?.recipe_title || slot?.custom_title || "";
+        const item = document.createElement("span");
+        item.className = "fc-meal-slot" + (value ? " is-filled" : "");
+        item.textContent = mealNames[mealType] + ": " + (value || "—");
+        item.title = (mealType === "breakfast" ? "Завтрак" : mealType === "lunch" ? "Обед" : "Ужин") + (value ? ": " + value : ": не заполнено");
+        slots.append(item);
+      });
+      row.append(dayTitle, slots);
+      weekList.append(row);
+    }
+    const fillRecipeSelect = (selectId) => {
+      const select = document.getElementById(selectId);
+      const selected = select.value;
+      select.replaceChildren();
+      const empty = document.createElement("option");
+      empty.value = "";
+      empty.textContent = "Выбрать рецепт";
+      select.append(empty);
+      (mealData.recipes || []).forEach((recipe) => {
+        const option = document.createElement("option");
+        option.value = String(recipe.id);
+        option.textContent = recipe.title;
+        select.append(option);
+      });
+      if (recipeMap.has(selected)) select.value = selected;
+    };
+    fillRecipeSelect("meal-recipe-select");
+    fillRecipeSelect("dated-recipe-select");
+    const datedList = document.getElementById("dated-meals-list");
+    datedList.replaceChildren();
+    (mealData.dated || []).slice(0, 8).forEach((item) => {
+      const row = document.createElement("div");
+      row.className = "fc-dated-meal-row";
+      const date = document.createElement("span");
+      date.textContent = new Date(item.plan_date + "T12:00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
+      const title = document.createElement("strong");
+      title.textContent = item.recipe_title || item.custom_title || "Блюдо";
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "fc-text-button";
+      remove.textContent = "×";
+      remove.setAttribute("aria-label", "Удалить блюдо");
+      remove.addEventListener("click", async () => {
+        remove.disabled = true;
+        try {
+          await apiRequest("/api/v2/meals/dated/" + item.plan_date + "/" + item.meal_type, { method: "DELETE" });
+          await showDashboard();
+        } catch (error) {
+          document.getElementById("dashboard-note").textContent = error.message;
+          remove.disabled = false;
+        }
+      });
+      row.append(date, title, remove);
+      datedList.append(row);
+    });
+
     const calendarList = document.getElementById("calendar-list");
     calendarList.replaceChildren();
     const events = snapshot.calendar_events || [];
@@ -233,6 +305,83 @@
         body: JSON.stringify({
           title: values.get("title"),
           store_name: values.get("store_name") || ""
+        })
+      });
+      form.reset();
+      await showDashboard();
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  document.getElementById("quick-recipe-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const button = form.querySelector("button");
+    button.disabled = true;
+    try {
+      await apiRequest("/api/v2/recipes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: values.get("title"),
+          category: values.get("category") || "Другое",
+          ingredients: values.get("ingredients"),
+          instructions: values.get("instructions") || "",
+          is_shared: values.get("is_shared") === "on"
+        })
+      });
+      form.reset();
+      await showDashboard();
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  document.getElementById("quick-meal-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const button = form.querySelector("button");
+    const recipeId = values.get("recipe_id");
+    button.disabled = true;
+    try {
+      await apiRequest("/api/v2/meals/week/" + values.get("day_index") + "/" + values.get("meal_type"), {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          recipe_id: recipeId ? Number(recipeId) : null,
+          custom_title: values.get("custom_title") || ""
+        })
+      });
+      form.reset();
+      await showDashboard();
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  document.getElementById("quick-dated-meal-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const button = form.querySelector("button");
+    const recipeId = values.get("recipe_id");
+    button.disabled = true;
+    try {
+      await apiRequest("/api/v2/meals/dated/" + values.get("plan_date") + "/" + values.get("meal_type"), {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          recipe_id: recipeId ? Number(recipeId) : null,
+          custom_title: values.get("custom_title") || ""
         })
       });
       form.reset();
