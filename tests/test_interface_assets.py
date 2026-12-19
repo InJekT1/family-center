@@ -1,20 +1,3 @@
-import json
-import os
-import re
-import unittest
-from pathlib import Path
-from datetime import datetime
-from types import SimpleNamespace
-
-os.environ.setdefault("SESSION_SECRET", "interface-test-session-secret")
-os.environ.setdefault("VOICE_UPLOAD_DIR", "/tmp/family-center-interface-test-voice")
-
-from starlette.testclient import TestClient
-
-from app.main import app, _aggregate_recipe_ingredients, _estimate_recipe_ingredient_costs
-
-
-class InterfaceAssetTests(unittest.TestCase):
     def test_health_section_uses_compact_shared_family_center_surfaces(self):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates" / "tab_health.html").read_text(encoding="utf-8")
@@ -28,6 +11,17 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("#health .health-medicine-row", css)
         self.assertIn("color: var(--text) !important", css)
         self.assertIn("@media (max-width: 560px)", css)
+
+        modals = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        for sheet_id in ("sheet-add-treatment", "sheet-add-med", "sheet-add-visit", "sheet-complete-visit"):
+            sheet_start = modals.index(f'id="{sheet_id}"')
+            sheet_end = modals.index("</div>\\n</div>", sheet_start)
+            sheet = modals[sheet_start:sheet_end]
+            self.assertIn('class="sheet fc-health-sheet"', sheet)
+            self.assertIn('class="row fc-health-sheet-header"', sheet)
+        self.assertIn("#sheet-add-treatment .fc-health-sheet", css)
+        self.assertIn("max-height: calc(100dvh - 100px", css)
+        self.assertIn("grid-template-columns: repeat(2, minmax(0, 1fr))", css)
 
     def test_english_vocabulary_is_loaded_only_on_its_server_rendered_tab(self):
         root = Path(__file__).resolve().parents[1]
