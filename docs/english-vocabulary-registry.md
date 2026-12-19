@@ -7,10 +7,11 @@ The A1–C2 lesson banks remain the authored source of course content. A shared 
 ## Identity rules
 
 - The canonical identity is the normalized English headword/expression; translation does not create a second identity.
+- When a source explicitly supplies `senseId`, that normalized sense is appended to the identity so distinct meanings of one spelling can be studied and tracked separately. Without `senseId`, the legacy `lex:` ID remains unchanged.
 - Normalization applies Unicode NFKC, case normalization, apostrophe and dash normalization, punctuation cleanup, and whitespace collapsing.
 - Multiword expressions remain one unit (for example, `get up`).
-- Different translations and examples are retained on the same entry.
-- IDs use the `lex:` prefix and the encoded normalized headword, so reordering level arrays does not change identity.
+- Different translations and examples are retained on the same entry when they share the same explicit sense.
+- IDs use the `lex:` prefix and the encoded normalized headword, with an optional `::sense:` suffix; reordering level arrays does not change identity.
 
 ## Runtime API
 
@@ -25,7 +26,7 @@ The browser API is `window.FamilyEnglishWordRegistry` in `static/english_vocabul
 - `allUniqueWords()`: return the complete deduplicated registry.
 - `snapshot()`: return configured targets and registered entry/unique counts.
 
-Configured planning targets are A1 700, A2 1,200, B1 2,000, B2 4,000, C1 6,000, and C2 8,000 unique headwords/expressions. These are targets, not claims that the current content has already reached those counts.
+Configured planning targets are A1 700, A2 1,200, B1 2,000, B2 4,000, C1 6,000, and C2 8,000 unique learning units (headwords/expressions, with explicit senses where needed). These are targets, not claims that the current content has already reached those counts.
 
 ## Vocabulary audit
 
@@ -42,7 +43,7 @@ Use `FamilyEnglishWordRegistry.audit()` when validating a content import. It rep
 
 ## Review progress
 
-`static/english_srs.js` stores review state separately from vocabulary definitions. It keys progress by the canonical lexical ID, rekeys existing records when the registry becomes available, and merges imported records while retaining the strongest learning counters and review history. This prevents the same headword from receiving separate progress records merely because it appears in several levels.
+`static/english_srs.js` stores review state separately from vocabulary definitions. It keys progress by the canonical lexical ID, rekeys existing records when the registry becomes available, and merges imported records while retaining the strongest learning counters and review history. This merges progress when the same headword and sense appear in several levels, while keeping explicitly distinct senses in separate progress records.
 
 Legacy progress is imported through the SRS adapter using the level's local word IDs. Original lesson banks and legacy stores are not deleted by the registry.
 
