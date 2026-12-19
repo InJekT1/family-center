@@ -1529,18 +1529,6 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
     page_errors: list[str] = []
     page.on("pageerror", lambda error: page_errors.append(str(error)))
     login(page, base_url)
-    vocabulary = page.evaluate("""() => {
-        const words = window.FamilyEnglishVocabulary?.words || [];
-        return {
-            count: words.length,
-            unique: new Set(words.map(item => item.word.toLowerCase())).size,
-            complete: words.every(item => item.word && item.translation && item.hint && item.category)
-        };
-    }""")
-    assert vocabulary == {"count": 700, "unique": 700, "complete": True}, (
-        f"English vocabulary runtime data is incomplete: {vocabulary!r}"
-    )
-
     page.evaluate("""() => {
         const done = total => Object.fromEntries(
             Array.from({length: total}, (_, index) => [String(index), {
@@ -1575,6 +1563,17 @@ def run_english_learning_retry_e2e(browser, base_url: str) -> None:
     page.reload(wait_until="domcontentloaded")
     page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
     unlock_local_vault(page)
+    vocabulary = page.evaluate("""() => {
+        const words = window.FamilyEnglishVocabulary?.words || [];
+        return {
+            count: words.length,
+            unique: new Set(words.map(item => item.word.toLowerCase())).size,
+            complete: words.every(item => item.word && item.translation && item.hint && item.category)
+        };
+    }""")
+    assert vocabulary == {"count": 700, "unique": 700, "complete": True}, (
+        f"English vocabulary runtime data is incomplete: {vocabulary!r}"
+    )
     assert page.locator("#english-units-list button").first.is_enabled()
     exam_buttons = page.locator("#english-exam-levels button")
     assert exam_buttons.nth(0).is_enabled()
