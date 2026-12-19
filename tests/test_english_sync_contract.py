@@ -23,6 +23,12 @@ class EnglishSyncContractTests(unittest.TestCase):
         self.assertEqual(len(server_keys), len(set(server_keys)), "Server allowlist keys must be unique")
         self.assertEqual(set(client_keys), set(server_keys))
 
+    def test_sync_and_srs_assets_have_cache_busters(self):
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        self.assertRegex(index, r'english_sync\\.js\\?v=\\d+')
+        self.assertRegex(index, r'english_srs\\.js\\?v=\\d+')
+
     def test_unscoped_legacy_progress_requires_explicit_confirmation(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static" / "english_sync.js").read_text(encoding="utf-8")
