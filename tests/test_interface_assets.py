@@ -3920,3 +3920,18 @@ class HomeHealthLazyLoadingRegressionTests(unittest.TestCase):
         self.assertIn("completed_visits = (", main)
         self.assertIn("family_statuses = (", main)
 
+
+
+class AutomaticRolloverBulkUpdateTests(unittest.TestCase):
+    def test_automatic_budget_rollover_uses_set_based_family_updates(self):
+        root = Path(__file__).resolve().parents[1]
+        main = (root / "app" / "main.py").read_text(encoding="utf-8")
+        start = main.index("# Rollover touches every shared record in the family.")
+        end = main.index("family.current_period = next_period", start)
+        rollover = main[start:end]
+        self.assertEqual(rollover.count(".update("), 3)
+        self.assertIn("models.Transaction.period_label: case(", rollover)
+        self.assertIn("models.Transaction.period_label.is_(None)", rollover)
+        self.assertIn('models.Transaction.period_label == ""', rollover)
+        self.assertIn("synchronize_session=False", rollover)
+        self.assertNotIn(".all()", rollover)
