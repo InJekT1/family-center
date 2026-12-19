@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const KEY='familyCenterEnglishSRS_v1',INTERVALS=[1,3,7,14,30],RETRY_MS=10*60*1000;
-  const LEGACY_KEYS={a1:'familyCenterEnglishWordReview_v1','a1-course':'familyCenterEnglishWordReview_v1',a2:'familyCenterEnglishA2WordReview_v1',b1:'familyCenterEnglishB1Words_v1',b2:'familyCenterEnglishB2Words_v1',c1:'familyCenterEnglishC1Words_v1',c2:'familyCenterEnglishC2Words_v1'};
+  const LEGACY_KEYS={a1:'familyCenterEnglishWordReview_v1','a1-course':'familyCenterEnglishVocab_v1',a2:'familyCenterEnglishA2WordReview_v1',b1:'familyCenterEnglishB1Words_v1',b2:'familyCenterEnglishB2Words_v1',c1:'familyCenterEnglishC1Words_v1',c2:'familyCenterEnglishC2Words_v1'};
   const pendingImports=new Map();
   const registry=()=>window.FamilyEnglishWordRegistry;
   const read=()=>{try{const value=JSON.parse(localStorage.getItem(KEY)||'null');return value&&value.items?value:{version:1,items:{},imports:{}};}catch(e){return {version:1,items:{},imports:{}};}};
