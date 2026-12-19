@@ -123,7 +123,6 @@ The extraction test suite checks helper behavior, current-user resolution, permi
 
 ### Next legacy extraction targets
 
-1. Move current-user/session dependency and module-permission middleware into dedicated application wiring.
-2. Extract the oversized home/dashboard query assembly into dashboard query/service modules.
-3. Move route clusters into routers one domain at a time, beginning with tasks and calendar, while keeping legacy URLs stable.
-4. Retire the legacy entry point only after v2 route parity and data migration are proven.
+1. Extract the oversized home/dashboard query assembly into dashboard query/service modules, starting with independently testable query groups.
+2. Continue domain parity with shopping and weekly meals, keeping legacy URLs stable until replacement coverage is complete.
+3. Retire the legacy entry point only after v2 route parity and data migration are proven.
