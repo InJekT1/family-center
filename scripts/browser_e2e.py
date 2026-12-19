@@ -342,6 +342,346 @@ def run_no_javascript_navigation(browser, base_url: str) -> None:
     print("PASS no-JavaScript: primary navigation links open all core sections")
 
 
+def assert_compact_section_headers(page) -> None:
+    section_ids = ["today", "shopping", "budget", "tasks", "chat", "auto", "english", "health", "storage", "profile", "settings"]
+    sections_with_shared_heading = {"shopping", "budget", "tasks", "chat", "auto", "health", "storage", "profile", "settings"}
+    for section_id in section_ids:
+        state = page.evaluate("""sectionId => {
+            window.showTab(sectionId, null, false);
+            const section = document.getElementById(sectionId);
+            const heading = section?.querySelector(':scope > .fc-section-heading');
+            const title = heading?.querySelector('.fc-section-title');
+            const labelledBy = section?.getAttribute('aria-labelledby');
+            return {
+                exists: !!section,
+                headingCount: section?.querySelectorAll(':scope > .fc-section-heading').length ?? -1,
+                hasNamedHeading: !!title && !!title.id && labelledBy === title.id,
+                top: section?.getBoundingClientRect().top ?? Infinity
+            };
+        }""", section_id)
+        assert state["exists"], f"Expected section {section_id!r} to exist"
+        expected_count = 1 if section_id in sections_with_shared_heading else 0
+        assert state["headingCount"] == expected_count, f"Unexpected shared heading count in {section_id}: {state!r}"
+        if expected_count:
+            assert state["hasNamedHeading"], f"Section {section_id!r} must reference its visible heading: {state!r}"
+        assert state["top"] <= 12, f"Section {section_id!r} does not start near the top: {state!r}"
+    page.evaluate("window.showTab('shopping', null, false)")
+    shopping_tabs = page.locator('#shopping [role="tab"][data-shopping-tab]')
+    if shopping_tabs.count() > 1:
+        first_tab = shopping_tabs.nth(0)
+        second_tab = shopping_tabs.nth(1)
+        first_tab.focus()
+        first_tab.press("ArrowRight")
+        assert second_tab.get_attribute("aria-selected") == "true", "ArrowRight did not activate the next shopping tab"
+        assert second_tab.evaluate("element => document.activeElement === element"), "ArrowRight did not move focus to the next shopping tab"
+        second_tab.press("Home")
+        assert first_tab.get_attribute("aria-selected") == "true", "Home did not activate the first shopping tab"
+    page.evaluate("window.switchShoppingView('list')")
+    page.evaluate("window.showTab('budget', null, false)")
+    income_status = page.locator("#budget .fc-budget-income-status")
+    if income_status.count():
+        summary = income_status.locator(":scope > summary")
+        summary.click()
+        assert income_status.get_attribute("open") is not None, "Budget income status disclosure did not open"
+        summary.click()
+        assert income_status.get_attribute("open") is None, "Budget income status disclosure did not close"
+    page.evaluate("window.showTab('today', null, false)")
+
+
+def run_english_learning_retry_e2e(browser, base_url: str) -> None:
+    """Verify English course progression and that failed grammar/dialogue tests can be retried."""
+    context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    page = context.new_page()
+    page_errors: list[str] = []
+    page.on("pageerror", lambda error: page_errors.append(str(error)))
+    login(page, base_url)
+    page.evaluate("""() => {
+        const done = total => Object.fromEntries(
+            Array.from({length: total}, (_, index) => [String(index), {
+                done: true, score: 5, completedAt: new Date().toISOString()
+            }])
+        );
+        localStorage.setItem('familyCenterEnglishA0_v1', JSON.stringify(done(7)));
+        localStorage.setItem('familyCenterEnglishReading_v1', JSON.stringify(done(7)));
+        localStorage.setItem('familyCenterEnglishFoundationsA0_v1', JSON.stringify(done(10)));
+        const units = done(11);
+        const vocabulary = window.FamilyEnglishVocabulary?.words || [];
+        const dateTimeWords = vocabulary.filter(item => item.category === "Даты и время").length;
+        units["7"] = {done: false, offset: Math.max(0, dateTimeWords - 1)};
+        localStorage.setItem('familyCenterEnglishUnitsA1_v1', JSON.stringify(units));
+        localStorage.setItem('familyCenterEnglishGrammarA1_v1', JSON.stringify({}));
+    }""")
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#today.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+    open_more_section(page, "Английский", "english")
+    assert page.locator("#english-units-list button").first.is_disabled()
+
+    # Eleven reading lessons are not enough; all twelve must be complete.
+    page.evaluate("""() => {
+        const done = total => Object.fromEntries(
+            Array.from({length: total}, (_, index) => [String(index), {
+                done: true, score: 5, completedAt: new Date().toISOString()
+            }])
+        );
+        localStorage.setItem('familyCenterEnglishReading_v1', JSON.stringify(done(12)));
+    }""")
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+    vocabulary = page.evaluate("""() => {
+        const words = window.FamilyEnglishVocabulary?.words || [];
+        return {
+            count: words.length,
+            unique: new Set(words.map(item => item.word.toLowerCase())).size,
+            complete: words.every(item => item.word && item.translation && item.hint && item.category)
+        };
+    }""")
+    assert vocabulary == {"count": 700, "unique": 700, "complete": True}, (
+        f"English vocabulary runtime data is incomplete: {vocabulary!r}"
+    )
+    assert page.locator("#english-units-list button").first.is_enabled()
+    exam_buttons = page.locator("#english-exam-levels button")
+    assert exam_buttons.nth(0).is_enabled()
+    assert exam_buttons.nth(1).is_disabled()
+
+    # The vocabulary unit lives inside a collapsed module panel. Expand it
+    # before interacting with the category buttons on the mobile viewport.
+    page.locator("#english-panel-english-vocabulary-units > summary").click()
+    page.locator("#english-units-list button").nth(7).wait_for(state="visible", timeout=10000)
+
+    # The final vocabulary chunk contains one new word; its quiz must include
+    # four previously studied words so the learner still gets five questions.
+    page.locator("#english-units-list button").nth(7).click()
+    assert page.locator("#english-units-status").inner_text() == "Слова 1 из 1"
+    page.locator("#english-units-actions button").filter(has_text="Показать перевод").click()
+    page.locator("#english-units-actions button").filter(has_text="Знаю").click()
+    assert page.locator("#english-units-status").inner_text() == "Проверка: вопрос 1 из 5"
+
+    page.evaluate("""() => {
+        const done = total => Object.fromEntries(
+            Array.from({length: total}, (_, index) => [String(index), {
+                done: true, score: 5, completedAt: new Date().toISOString()
+            }])
+        );
+        localStorage.setItem('familyCenterEnglishUnitsA1_v1', JSON.stringify(done(11)));
+    }""")
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+
+    # Set the panel state explicitly: clicking summary can close it when
+    # browser state or a previous test left the panel already expanded.
+    page.locator("#english-panel-english-grammar-a1").evaluate("(panel) => { panel.open = true; }")
+    page.locator("#grammar-list button").first.wait_for(state="visible", timeout=10000)
+    page.locator("#grammar-list button").first.click()
+    page.locator("#grammar-stage").wait_for(state="visible")
+    wrong_answers = ["they", "he", "we", "he", "you"]
+    for index, wrong in enumerate(wrong_answers):
+        page.locator("#grammar-options button").filter(has_text=wrong).first.click()
+        page.locator("#grammar-next").wait_for(state="visible")
+        page.locator("#grammar-next").click()
+    retry = page.locator("#grammar-next")
+    assert retry.inner_text() == "Повторить тест"
+    retry.click()
+    assert page.locator("#grammar-qcount").inner_text() == "Вопрос 1 из 5"
+    assert page.locator("#grammar-stage").is_visible()
+
+    # Dialogue access must remain locked until every grammar lesson is complete.
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+    assert page.locator("#dialogue-list button").first.is_disabled()
+
+    page.evaluate("""() => {
+        const done = total => Object.fromEntries(
+            Array.from({length: total}, (_, index) => [String(index), {
+                done: true, score: 5, completedAt: new Date().toISOString()
+            }])
+        );
+        localStorage.setItem('familyCenterEnglishGrammarA1_v1', JSON.stringify(done(11)));
+    }""")
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+    assert page.locator("#dialogue-list button").first.is_disabled()
+
+    page.evaluate("""() => {
+        const done = total => Object.fromEntries(
+            Array.from({length: total}, (_, index) => [String(index), {
+                done: true, score: 5, completedAt: new Date().toISOString()
+            }])
+        );
+        // The current A1 grammar course has 18 lessons; 17 must not unlock dialogues.
+        localStorage.setItem('familyCenterEnglishGrammarA1_v1', JSON.stringify(done(17)));
+    }""")
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+    assert page.locator("#dialogue-list button").first.is_disabled()
+
+    page.evaluate("""() => {
+        const done = total => Object.fromEntries(
+            Array.from({length: total}, (_, index) => [String(index), {
+                done: true, score: 5, completedAt: new Date().toISOString()
+            }])
+        );
+        localStorage.setItem('familyCenterEnglishGrammarA1_v1', JSON.stringify(done(18)));
+    }""")
+    page.reload(wait_until="domcontentloaded")
+    # Navigation preserves the selected tab in the URL, so reload returns to English.
+    page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+    assert page.locator("#dialogue-list button").first.is_enabled()
+    page.locator("#english-panel-english-dialogues-a1").evaluate("(panel) => { panel.open = true; }")
+    page.locator("#dialogue-list button").first.wait_for(state="visible", timeout=10000)
+
+    page.locator("#dialogue-list button").first.click()
+    page.locator("#dialogue-stage").wait_for(state="visible")
+    assert page.locator("#dialogue-list button").count() == 10
+    assert page.locator("#english-exam-levels button").nth(1).is_disabled()
+    wrong_answers = ["Kate", "Her brother", "До свидания"]
+    for index, wrong in enumerate(wrong_answers):
+        page.locator("#dialogue-options button").filter(has_text=wrong).first.click()
+        page.locator("#dialogue-next").wait_for(state="visible")
+        page.locator("#dialogue-next").click()
+    retry = page.locator("#dialogue-next")
+    assert retry.inner_text() == "Повторить вопросы"
+    retry.click()
+    assert page.locator("#dialogue-qcount").inner_text() == "Вопрос 1 из 3"
+    assert page.locator("#dialogue-stage").is_visible()
+
+    # The A1 exam opens only after all ten dialogues and a passed A0 exam.
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+    # Seed after vault unlock: legacy migration may rewrite local progress keys.
+    page.evaluate("""() => {
+        const done = total => Object.fromEntries(
+            Array.from({length: total}, (_, index) => [String(index), {
+                done: true, score: 5, completedAt: new Date().toISOString()
+            }])
+        );
+        localStorage.setItem('familyCenterEnglishA0_v1', JSON.stringify(done(7)));
+        localStorage.setItem('familyCenterEnglishReading_v1', JSON.stringify(done(12)));
+        localStorage.setItem('familyCenterEnglishFoundationsA0_v1', JSON.stringify(done(10)));
+        localStorage.setItem('familyCenterEnglishUnitsA1_v1', JSON.stringify(done(11)));
+        localStorage.setItem('familyCenterEnglishGrammarA1_v1', JSON.stringify(done(18)));
+        localStorage.setItem('familyCenterEnglishDialogsA1_v1', JSON.stringify(done(10)));
+        localStorage.setItem('familyCenterEnglishExams_v1', JSON.stringify({
+            a0: [{score: 18, total: 18, percent: 100, passed: true}],
+            a1: []
+        }));
+        window.dispatchEvent(new CustomEvent('family-english-progress'));
+        window.dispatchEvent(new Event('storage'));
+    }""")
+    page.locator("#english-panel-english-daily-plan").evaluate("(panel) => { panel.open = true; }")
+    page.wait_for_function(
+        "() => (document.querySelector('#english-daily-tasks')?.children.length || 0) >= 2",
+        timeout=10000,
+    )
+    assert page.locator("#english-exam-levels button").nth(1).is_enabled()
+    daily_plan = page.locator("#english-daily-tasks").inner_text()
+    # All A0/A1 learning stages are complete, but only the A0 exam is
+    # passed above; the daily plan must therefore prepare the learner for A1.
+    daily_progress = page.evaluate("""() => Object.fromEntries([
+        'familyCenterEnglishA0_v1',
+        'familyCenterEnglishReading_v1',
+        'familyCenterEnglishFoundationsA0_v1',
+        'familyCenterEnglishUnitsA1_v1',
+        'familyCenterEnglishGrammarA1_v1',
+        'familyCenterEnglishDialogsA1_v1',
+        'familyCenterEnglishExams_v1'
+    ].map(key => [key, localStorage.getItem(key)]))""")
+    assert "Подготовка к экзамену" in daily_plan, (
+        f"Expected exam preparation; daily plan={daily_plan!r}; "
+        f"local progress snapshot={daily_progress!r}"
+    )
+    assert "Повторение перед экзаменом" in daily_plan, daily_plan
+    page.locator("#english-panel-english-weekly-report").evaluate("(panel) => { panel.open = true; }")
+    page.locator("#english-week-tests").wait_for(state="visible", timeout=10000)
+    assert int(page.locator("#english-week-tests").inner_text()) >= 2
+
+    # A passed A1 attempt unlocks the corresponding course certificate.
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+    # Seed all certificate prerequisites after vault migration so neither
+    # the A0 prerequisite nor the A1 result is overwritten on this reload.
+    page.evaluate("""() => {
+        const done = total => Object.fromEntries(
+            Array.from({length: total}, (_, index) => [String(index), {
+                done: true, score: 5, completedAt: new Date().toISOString()
+            }])
+        );
+        localStorage.setItem('familyCenterEnglishA0_v1', JSON.stringify(done(7)));
+        localStorage.setItem('familyCenterEnglishReading_v1', JSON.stringify(done(12)));
+        localStorage.setItem('familyCenterEnglishFoundationsA0_v1', JSON.stringify(done(10)));
+        localStorage.setItem('familyCenterEnglishUnitsA1_v1', JSON.stringify(done(11)));
+        localStorage.setItem('familyCenterEnglishGrammarA1_v1', JSON.stringify(done(18)));
+        localStorage.setItem('familyCenterEnglishDialogsA1_v1', JSON.stringify(done(10)));
+        const exams = JSON.parse(localStorage.getItem('familyCenterEnglishExams_v1') || '{}');
+        exams.a0 = [{score: 18, total: 18, percent: 100, passed: true, at: new Date().toISOString()}];
+        exams.a1 = [{score: 28, total: 28, percent: 100, passed: true, at: new Date().toISOString()}];
+        localStorage.setItem('familyCenterEnglishExams_v1', JSON.stringify(exams));
+        window.dispatchEvent(new CustomEvent('family-english-progress'));
+        window.dispatchEvent(new Event('storage'));
+    }""")
+    page.locator("#english-panel-english-certificates").evaluate("(panel) => { panel.open = true; }")
+    certificates = page.locator("#english-certificate-list button")
+    page.wait_for_function(
+        "() => document.querySelectorAll('#english-certificate-list button').length === 7",
+        timeout=10000,
+    )
+    assert certificates.count() == 7
+    assert certificates.nth(0).is_enabled()
+    assert certificates.nth(1).is_enabled()
+    for index in range(2, 7):
+        assert certificates.nth(index).is_disabled()
+
+    assert not page_errors, f"English learning flow raised browser errors: {page_errors!r}"
+    print("PASS English learning: sequential unlocks and retry after failed grammar/dialogue tests")
+    context.close()
+
+
+def run_english_legacy_recovery_e2e(browser, base_url: str) -> None:
+    """Verify legacy English progress is offered only when present and imports by consent."""
+    context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    context.add_init_script("""(() => {
+        const key = 'familyCenterEnglishA0_v1';
+        if (localStorage.getItem(key) === null) {
+            Storage.prototype.setItem.call(localStorage, key, JSON.stringify({
+                legacyRecoveryE2E: 'owned-by-current-test-account'
+            }));
+        }
+    })();""")
+    page = context.new_page()
+    page_errors: list[str] = []
+    page.on("pageerror", lambda error: page_errors.append(str(error)))
+    login(page, base_url)
+    open_more_section(page, "Английский", "english")
+    panel = page.locator("#english-legacy-recovery")
+    panel.wait_for(state="visible", timeout=10000)
+    panel.locator("summary").click()
+    assert panel.locator("summary").inner_text() == "Восстановить старый прогресс на этом устройстве"
+    assert panel.locator("button").filter(has_text="Импортировать в этот аккаунт").count() == 1
+    panel.locator("button").filter(has_text="Проверить старые данные").click()
+    confirm = panel.locator("button").filter(has_text="Импортировать в этот аккаунт")
+    confirm.wait_for(state="visible", timeout=5000)
+    confirm.click()
+    page.wait_for_function("""() => {
+        const key = 'familyCenterEnglishAccount_v1:' +
+            document.body.dataset.userId + ':' + document.body.dataset.familyId +
+            ':familyCenterEnglishA0_v1';
+        const raw = Storage.prototype.getItem.call(localStorage, key);
+        try { return JSON.parse(raw || '{}').legacyRecoveryE2E === 'owned-by-current-test-account'; }
+        catch (_) { return false; }
+    }""", timeout=10000)
+    assert not page_errors, f"English legacy recovery raised browser errors: {page_errors!r}"
+    print("PASS English legacy progress: explicit account-scoped recovery and no implicit import")
+    context.close()
+
+
 def run_desktop(browser, base_url: str) -> None:
     context = browser.new_context(viewport={"width": 1440, "height": 1000})
     page = context.new_page()
@@ -418,6 +758,7 @@ def run_desktop(browser, base_url: str) -> None:
     ) if message.type == "error" else None)
 
     login(page, base_url)
+    assert_compact_section_headers(page)
     assert_shopping_subviews(page)
 
     # Another tab may replace the shared session cookie while this page is still
@@ -726,6 +1067,7 @@ def run_mobile(browser, base_url: str) -> None:
     ) if message.type == "error" else None)
 
     login(page, base_url)
+    assert_compact_section_headers(page)
     assert_shopping_subviews(page)
     nav = page.locator(".bottom-nav")
     assert nav.is_visible(), "Bottom navigation is not visible on mobile"
@@ -1750,6 +2092,8 @@ def main() -> None:
                     run_optional_pin_e2e(browser, base_url)
                     run_mealplan_e2e(browser, base_url)
                     run_online_shopping_receipt_e2e(browser, base_url)
+                    run_english_learning_retry_e2e(browser, base_url)
+                    run_english_legacy_recovery_e2e(browser, base_url)
                     run_legacy_pin_e2e(browser, base_url)
                     run_desktop(browser, base_url)
                     run_mobile(browser, base_url)
