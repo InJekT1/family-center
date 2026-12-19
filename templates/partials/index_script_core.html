@@ -351,6 +351,8 @@
                     search: ((row.dataset.rname || '') + ' ' + (row.dataset.ringredients || '')).toLocaleLowerCase('ru'),
                     category: row.closest('.recipe-cat-box')?.dataset.category || ''
                 })));
+            const categories = root._recipeFilterCategories ||
+                (root._recipeFilterCategories = Array.from(root.querySelectorAll('.recipe-cat-box')));
             const query = (searchInput?.value || '').trim().toLocaleLowerCase('ru');
             const category = (categoryInput?.value || '').trim().toLocaleLowerCase('ru');
             const visibleCategories = new Set();
@@ -366,7 +368,7 @@
                 }
             }
 
-            root.querySelectorAll('.recipe-cat-box').forEach(box => {
+            categories.forEach(box => {
                 box.hidden = !visibleCategories.has(box.dataset.category || '');
             });
             const empty = document.getElementById('recipe-filter-empty');
