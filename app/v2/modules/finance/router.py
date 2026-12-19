@@ -32,6 +32,8 @@ def build_finance_router(session_dependency):
 
     @router.get("/cycle")
     def get_cycle(request: Request, user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        if not user.family_id:
+            raise HTTPException(status_code=403, detail="Пользователь не состоит в семье")
         return service.cycle_summary(db, user, request.app.state.settings.timezone_name)
 
     @router.put("/cycle")
@@ -84,6 +86,8 @@ def build_finance_router(session_dependency):
     @router.post("/accounts", status_code=status.HTTP_201_CREATED)
     def post_account(payload: FinanceAccountCreate, _csrf=Depends(require_csrf),
                      user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        if not user.family_id:
+            raise HTTPException(status_code=403, detail="Пользователь не состоит в семье")
         item = service.create_account(db, user, payload)
         return {"id": item.id, "name": item.name, "balance": item.balance,
                 "target_amount": item.target_amount, "is_shared": item.is_shared}
@@ -99,6 +103,8 @@ def build_finance_router(session_dependency):
     @router.post("/mandatory", status_code=status.HTTP_201_CREATED)
     def post_mandatory(payload: FinanceMandatoryCreate, _csrf=Depends(require_csrf),
                        user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        if not user.family_id:
+            raise HTTPException(status_code=403, detail="Пользователь не состоит в семье")
         item = service.create_mandatory(db, user, payload)
         return {"id": item.id, "title": item.title, "expected_amount": item.expected_amount,
                 "is_shared": item.is_shared}
@@ -106,6 +112,8 @@ def build_finance_router(session_dependency):
     @router.post("/period/close")
     def post_close(request: Request, _csrf=Depends(require_csrf), user: User = Depends(current_user),
                    db: Session = Depends(session_dependency)):
+        if not user.family_id:
+            raise HTTPException(status_code=403, detail="Пользователь не состоит в семье")
         try:
             return service.serialize_period(service.close_period(db, user, request.app.state.settings.timezone_name))
         except ValueError as exc:
@@ -114,6 +122,8 @@ def build_finance_router(session_dependency):
     @router.post("/period/reopen")
     def post_reopen(_csrf=Depends(require_csrf), user: User = Depends(current_user),
                     db: Session = Depends(session_dependency)):
+        if not user.family_id:
+            raise HTTPException(status_code=403, detail="Пользователь не состоит в семье")
         try:
             return service.serialize_period(service.reopen_period(db, user))
         except LookupError as exc:
