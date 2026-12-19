@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/family-center-overhaul
+      - rewrite/family-center-v2
   pull_request:
     branches:
       - main
@@ -51,6 +52,12 @@ jobs:
           assert not missing, f"Missing SQLAlchemy models: {sorted(missing)}"
           print(f"Application imported; {len(app.routes)} routes registered.")
           PY
+
+      - name: Run v2 bootstrap tests
+        env:
+          SESSION_SECRET: ci-only-session-secret
+          VOICE_UPLOAD_DIR: /tmp/family-center-voice
+        run: python -m unittest tests.test_v2_bootstrap -v
 
       - name: Run unit tests
         env:
