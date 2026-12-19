@@ -112,10 +112,13 @@
           <div class="fc-card-title"><span class="fc-card-icon">⌑</span> Покупки</div>
           <span class="fc-card-link">Список</span>
         </div>
-        <div class="fc-empty">
-          <span class="fc-empty-symbol">＋</span>
-          <span>Активный список покупок, количество товаров и выбранный магазин.</span>
-        </div>
+        <div class="fc-shopping-count" id="shopping-count">0 товаров</div>
+        <div class="fc-data-list" id="shopping-list"><p class="fc-list-empty">Список пока пуст.</p></div>
+        <form class="fc-quick-form fc-shopping-form" id="quick-shopping-form">
+          <input name="title" maxlength="200" placeholder="Что купить?" aria-label="Что купить" required>
+          <input name="store_name" maxlength="100" placeholder="Магазин" aria-label="Магазин">
+          <button type="submit" aria-label="Добавить товар">＋</button>
+        </form>
       </article>
 
       <article class="fc-card fc-card-half">
