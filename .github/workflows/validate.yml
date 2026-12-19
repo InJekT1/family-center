@@ -57,6 +57,12 @@ jobs:
           print(f"Application imported; {len(app.routes)} routes registered.")
           PY
 
+      - name: Run v2 identity security tests
+        env:
+          SESSION_SECRET: ci-only-session-secret
+          VOICE_UPLOAD_DIR: /tmp/family-center-voice
+        run: python -m unittest tests.test_v2_identity_security -v
+
       - name: Run v2 family repository tests
         env:
           SESSION_SECRET: ci-only-session-secret
