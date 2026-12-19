@@ -31,6 +31,10 @@ from .legacy_periods import (
 )
 from .legacy_security import make_session_cookie, read_session_cookie
 from .legacy_chat_helpers import ensure_default_chat_rooms
+from .legacy_request_context import (
+    register_module_permission_middleware,
+    resolve_current_user,
+)
 try:
     from . import push_service
 except Exception:
@@ -63,31 +67,7 @@ def serve_service_worker():
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 
-@app.middleware("http")
-async def enforce_module_permissions(request: Request, call_next):
-    path = request.url.path
-    module_rules = [
-        (("/transaction", "/category", "/mandatory", "/piggy", "/budget"), "show_budget"),
-        (("/shopping",), "show_shopping"),
-        (("/recipe", "/mealplan"), "show_recipes"),
-        (("/car",), "show_auto"),
-        (("/english",), "show_english"),
-        (("/health",), "show_health"),
-        (("/storage",), "show_storage"),
-        (("/bday",), "show_bdays"),
-        (("/cal",), "show_tasks"),
-        (("/status",), "show_statuses"),
-        (("/chat", "/api/chat"), "show_chat"),
-    ]
-    required = next((flag for prefixes, flag in module_rules if path.startswith(prefixes)), None)
-    if required:
-        user_id = read_session_cookie(request.cookies.get("user_id"))
-        if user_id:
-            with database.SessionLocal() as permission_db:
-                actor = permission_db.query(models.User).filter(models.User.id == user_id).first()
-                if not actor or not getattr(actor, required, False):
-                    return RedirectResponse(url="/?tab=settings&err=Доступ%20к%20разделу%20ограничен", status_code=303)
-    return await call_next(request)
+register_module_permission_middleware(app, database, models.User, read_session_cookie)
 
 
 templates = Jinja2Templates(directory="templates")
@@ -138,16 +118,9 @@ def get_salary_cycle_status(db: Session, family_id: int, period_label: str):
 
 
 def get_current_user(request: Request, db: Session = Depends(database.get_db)):
-    user_id = read_session_cookie(request.cookies.get("user_id"))
-    if not user_id:
-        return None
-    u = db.query(models.User).filter(models.User.id == user_id).first()
-    if u:
-        now = realtime.now_msk()
-        if not u.last_seen or (now - u.last_seen).total_seconds() >= 180:
-            u.last_seen = now
-            db.commit()
-    return u
+    return resolve_current_user(
+        request, db, models.User, read_session_cookie, realtime.now_msk
+    )
 
 
 @app.websocket("/ws/{family_id}/{user_id}")
