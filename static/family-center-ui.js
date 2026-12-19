@@ -86,6 +86,9 @@
       tab.tabIndex = active ? 0 : -1;
     });
     window.activeShoppingView = targetView;
+    if (targetView === 'recipes' && typeof window.ensureRecipeCatalogLoaded === 'function') {
+      window.ensureRecipeCatalogLoaded().catch(error => console.warn('[Family Center] Не удалось загрузить каталог рецептов', error));
+    }
     return true;
   }
   window.switchShoppingView = switchShoppingView;
