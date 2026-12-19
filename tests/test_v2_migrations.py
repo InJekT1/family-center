@@ -32,7 +32,7 @@ class V2MigrationTests(unittest.TestCase):
             }.issubset(created))
             command.downgrade(config, "base")
             remaining = set(inspect(engine).get_table_names())
-            self.assertEqual(remaining, {"families", "users"})
+            self.assertEqual(remaining, {"families", "users", "alembic_version"})
             engine.dispose()
 
 
