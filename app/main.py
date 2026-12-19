@@ -32,6 +32,14 @@ def _get_push_service():
         push_service = push_module
     return push_service
 
+def _send_push_to_users_safely(*args, **kwargs):
+    """Keep chat/status mutations available when optional push delivery is unavailable."""
+    try:
+        return _get_push_service().send_push_to_users(*args, **kwargs)
+    except Exception:
+        logging.getLogger(__name__).exception("Push notification delivery failed")
+        return set()
+
 _RECIPE_UNITS = {
     "г": ("mass", 1.0, "г"), "гр": ("mass", 1.0, "г"),
     "грамм": ("mass", 1.0, "г"), "кг": ("mass", 1000.0, "кг"),
@@ -4796,9 +4804,13 @@ async def api_send_chat_message(request: Request, room_id: int = Form(...), text
         }}
     recipient_ids = chat_room_recipient_ids(rm, user, db)
     await realtime.manager.broadcast_to_users(user.family_id, recipient_ids, payload)
-    if rm.chat_type == "group" and not rm.member_ids and push_service:
+    if rm.chat_type == "group" and not rm.member_ids:
         push_targets = [uid for uid in recipient_ids if uid != user.id]
-        _get_push_service().send_push_to_users(push_targets, f"💬 {user.display_name}", msg.text[:90], f"/?tab=chat&room_id={room_id}", db, category="chat")
+        if push_targets:
+            _send_push_to_users_safely(
+                push_targets, f"💬 {user.display_name}", msg.text[:90],
+                f"/?tab=chat&room_id={room_id}", db, category="chat"
+            )
     return {"status": "ok", "message": payload}
 
 @app.post("/api/chat/edit/{msg_id}")
@@ -4940,10 +4952,15 @@ async def api_send_chat_voice(request: Request, room_id: int = Form(...), durati
         }
         recipient_ids = chat_room_recipient_ids(rm, user, db)
         await realtime.manager.broadcast_to_users(user.family_id, recipient_ids, payload)
-        if rm.chat_type == "group" and not rm.member_ids and push_service:
+        if rm.chat_type == "group" and not rm.member_ids:
             # One notification per voice message; avoid duplicate generic + voice pushes.
             push_targets = [uid for uid in recipient_ids if uid != user.id]
-            push_service.send_push_to_users(push_targets, f"🎤 {user.display_name}", f"Голосовое сообщение ({duration} сек.)", f"/?tab=chat&room_id={room_id}", db, category="chat")
+            if push_targets:
+                _send_push_to_users_safely(
+                    push_targets, f"🎤 {user.display_name}",
+                    f"Голосовое сообщение ({duration} сек.)",
+                    f"/?tab=chat&room_id={room_id}", db, category="chat"
+                )
         return {"status": "ok", "message": payload}
     return {"status": "error"}
 
@@ -6150,10 +6167,11 @@ async def send_quick_status(request: Request, status_text: str = Form(...), db: 
             "type": "new_message", "room_id": 0, "sender_id": user.id,
             "sender": user.display_name, "preview": status_text.strip()
         })
-        if push_service:
-            push_service.send_push_to_users(
-                [uid for uid in status_targets if uid != user.id],
-                f"⚡ {user.display_name}", status_text.strip(), "/?tab=today", db, category="tasks"
+        push_targets = [uid for uid in status_targets if uid != user.id]
+        if push_targets:
+            _send_push_to_users_safely(
+                push_targets, f"⚡ {user.display_name}", status_text.strip(),
+                "/?tab=today", db, category="tasks"
             )
     return RedirectResponse(url="/?tab=today", status_code=303)
 
@@ -7606,9 +7624,10 @@ async def forward_list_to_spouse(msg_id: int, request: Request, target_user_id: 
     return RedirectResponse(url="/?tab=chat", status_code=303)
 @app.get("/api/push/vapid_public_key")
 def get_vapid_public():
-    if push_service:
-        return {"public_key": push_service.get_vapid_keys()["public_key"]}
-    return {"public_key": ""}
+    try:
+        return {"public_key": _get_push_service().get_vapid_keys()["public_key"]}
+    except Exception:
+        return {"public_key": ""}
 
 @app.post("/api/push/test")
 def send_push_test_notification(request: Request, db: Session = Depends(database.get_db)):
@@ -7616,7 +7635,9 @@ def send_push_test_notification(request: Request, db: Session = Depends(database
     user = get_current_user(request, db)
     if not user:
         return JSONResponse({"status": "error", "message": "Требуется вход"}, status_code=401)
-    if not push_service:
+    try:
+        push_module = _get_push_service()
+    except Exception:
         return JSONResponse({"status": "error", "message": "Сервис Push не настроен на сервере"}, status_code=503)
     subscriptions = db.query(models.PushSubscription).filter(
         models.PushSubscription.user_id == user.id
@@ -7630,7 +7651,7 @@ def send_push_test_notification(request: Request, db: Session = Depends(database
         return JSONResponse({"status": "error", "message": "Сейчас включён режим тишины. Снимите его для теста."}, status_code=409)
     tag = f"push_test_{user.id}_{now_dt.strftime('%Y%m%d%H%M%S')}"
     try:
-        delivered = push_service.send_push_to_users(
+        delivered = push_module.send_push_to_users(
             [user.id], "Family Center · проверка связи",
             "Тестовое уведомление. Если экран телефона заблокирован, проверьте экран блокировки.",
             "/?tab=settings", db, category="general", tag=tag,
@@ -8048,10 +8069,10 @@ def _dispatch_scheduled_pushes(db, limit=100):
                 current.next_attempt_at = recipient.mute_until
                 db.commit()
                 continue
-            delivered = push_service.send_push_to_users(
+            delivered = _get_push_service().send_push_to_users(
                 [delivery.user_id], delivery.title, delivery.body, delivery.url, db,
                 category=delivery.category, tag=delivery.event_key,
-            ) if push_service else set()
+            )
             current = db.query(models.ScheduledPushDelivery).filter_by(id=delivery.id).one()
             if delivery.user_id in (delivered or set()):
                 current.status = "sent"
@@ -8075,8 +8096,8 @@ def _dispatch_scheduled_pushes(db, limit=100):
                 db.commit()
 
 def _run_scheduled_push_tick():
-    if not push_service:
-        return
+    # Reminder creation must not depend on whether the optional push module has
+    # already been imported; delivery loads it only when a queued push is due.
     now_dt = realtime.now_msk()
     cur_min = now_dt.strftime("%Y-%m-%dT%H:%M")
     in_60m = (now_dt + timedelta(minutes=60)).strftime("%Y-%m-%dT%H:%M")
