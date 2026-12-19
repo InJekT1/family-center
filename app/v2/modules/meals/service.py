@@ -15,25 +15,25 @@ def list_week(db: Session, user: User) -> list[dict]:
     rows = db.scalars(select(WeeklyMealPlan).where(
         WeeklyMealPlan.family_id == user.family_id
     ).order_by(WeeklyMealPlan.day_index, WeeklyMealPlan.meal_type)).all()
-    return [_serialize_weekly(db, row) for row in rows]
+    return [_serialize_weekly(db, row, user) for row in rows]
 
 
-def _serialize_weekly(db: Session, row: WeeklyMealPlan) -> dict:
-    from ..recipes.models import Recipe
-    recipe = db.get(Recipe, row.recipe_id) if row.recipe_id else None
+def _serialize_weekly(db: Session, row: WeeklyMealPlan, user: User) -> dict:
+    from ..recipes.service import get_recipe
+    recipe = get_recipe(db, user, row.recipe_id) if row.recipe_id else None
     return {
         "id": row.id, "day_index": row.day_index, "meal_type": row.meal_type,
-        "recipe_id": row.recipe_id, "recipe_title": recipe.title if recipe else None,
+        "recipe_id": recipe.id if recipe else None, "recipe_title": recipe.title if recipe else None,
         "custom_title": row.custom_title, "updated_at": row.updated_at.isoformat(),
     }
 
 
-def _serialize_dated(db: Session, row: DatedMealPlan) -> dict:
-    from ..recipes.models import Recipe
-    recipe = db.get(Recipe, row.recipe_id) if row.recipe_id else None
+def _serialize_dated(db: Session, row: DatedMealPlan, user: User) -> dict:
+    from ..recipes.service import get_recipe
+    recipe = get_recipe(db, user, row.recipe_id) if row.recipe_id else None
     return {
         "id": row.id, "plan_date": row.plan_date.isoformat(), "meal_type": row.meal_type,
-        "recipe_id": row.recipe_id, "recipe_title": recipe.title if recipe else None,
+        "recipe_id": recipe.id if recipe else None, "recipe_title": recipe.title if recipe else None,
         "custom_title": row.custom_title, "updated_at": row.updated_at.isoformat(),
     }
 
@@ -70,7 +70,7 @@ def set_weekly_slot(
     row.updated_at = datetime.utcnow()
     db.commit()
     db.refresh(row)
-    return _serialize_weekly(db, row)
+    return _serialize_weekly(db, row, user)
 
 
 def list_dated_slots(
@@ -83,7 +83,7 @@ def list_dated_slots(
         DatedMealPlan.plan_date >= from_date,
         DatedMealPlan.plan_date <= to_date,
     ).order_by(DatedMealPlan.plan_date, DatedMealPlan.meal_type)).all()
-    return [_serialize_dated(db, row) for row in rows]
+    return [_serialize_dated(db, row, user) for row in rows]
 
 
 def set_dated_slot(
@@ -109,7 +109,7 @@ def set_dated_slot(
     row.updated_at = datetime.utcnow()
     db.commit()
     db.refresh(row)
-    return _serialize_dated(db, row)
+    return _serialize_dated(db, row, user)
 
 
 def delete_dated_slot(db: Session, user: User, plan_date: date, meal_type: str) -> bool:
