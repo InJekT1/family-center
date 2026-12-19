@@ -3763,6 +3763,29 @@ class BudgetVisualConsistencyTests(unittest.TestCase):
         self.assertIn('action="/transaction/delete/{{ t.id }}"', budget)
 
 
+class BudgetAnalyticsLazyLoadingTests(unittest.TestCase):
+    def test_archived_transactions_and_savings_ledger_are_budget_only(self):
+        root = Path(__file__).resolve().parents[1]
+        main = (root / "app" / "main.py").read_text(encoding="utf-8")
+        archive_start = main.index("    # Archived transactions are needed only by the budget screen.")
+        archive_end = main.index("    total_income = sum(", archive_start)
+        archive_block = main[archive_start:archive_end]
+        self.assertIn('if tab == "budget":', archive_block)
+        self.assertLess(archive_block.index('if tab == "budget":'), archive_block.index("archived_query = db.query"))
+        analytics_start = main.index("    # Detailed budget analytics (including the six-month savings ledger)")
+        analytics_end = main.index("    stores = (", analytics_start)
+        analytics_block = main[analytics_start:analytics_end]
+        self.assertIn('if tab == "budget":', analytics_block)
+        self.assertLess(analytics_block.index('if tab == "budget":'), analytics_block.index("db.query(models.PiggyBankOperation)"))
+        for default in (
+            "analytics_savings_total = 0", "analytics_goals = []",
+            "analytics_period_rows = []", "analytics_savings_by_month = []",
+        ):
+            self.assertIn(default, analytics_block)
+        today = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
+        self.assertIn("{{ free_balance | money }} ₽", today)
+
+
 class HomeQueryPerformanceRegressionTests(unittest.TestCase):
     def test_visible_task_list_items_do_not_requery_their_parent_list(self):
         root = Path(__file__).resolve().parents[1]
