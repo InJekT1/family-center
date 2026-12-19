@@ -12,8 +12,15 @@ class EventCreate(BaseModel):
 
     @model_validator(mode="after")
     def validate_range(self):
-        if self.ends_at and self.ends_at < self.starts_at:
-            raise ValueError("Окончание события не может быть раньше начала")
+        if self.ends_at:
+            try:
+                invalid = self.ends_at < self.starts_at
+            except TypeError as exc:
+                raise ValueError("Даты события должны использовать совместимые часовые пояса") from exc
+            if invalid:
+                raise ValueError("Окончание события не может быть раньше начала")
+        if not self.title.strip():
+            raise ValueError("Название события не может быть пустым")
         return self
 
 
@@ -23,3 +30,11 @@ class EventUpdate(BaseModel):
     starts_at: datetime | None = None
     ends_at: datetime | None = None
     all_day: bool | None = None
+
+    @model_validator(mode="after")
+    def validate_patch(self):
+        if "starts_at" in self.model_fields_set and self.starts_at is None:
+            raise ValueError("Дата начала обязательна")
+        if self.title is not None and not self.title.strip():
+            raise ValueError("Название события не может быть пустым")
+        return self
