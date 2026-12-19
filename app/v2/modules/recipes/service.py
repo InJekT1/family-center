@@ -18,7 +18,7 @@ def list_recipes(db: Session, user: User) -> list[Recipe]:
         return []
     statement = statement.where(
         (Recipe.is_shared.is_(True)) | (Recipe.owner_id == user.id)
-    ).order_by(Recipe.category.asc(), Recipe.title.collate("NOCASE").asc())
+    ).order_by(Recipe.category.asc(), Recipe.title.asc())
     return list(db.scalars(statement).all())
 
 
