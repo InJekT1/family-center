@@ -17,6 +17,20 @@ from sqlalchemy.orm import Session
 from passlib.context import CryptContext
 
 from . import models, database, english_data, realtime, health_ai
+from .legacy_helpers import (
+    check_password_errors, format_money, format_date_ru, format_age_ru,
+    MONTHS_RU_NOM, safe_external_url, is_safe_push_endpoint,
+    normalize_expiry_date, format_expiry_ru,
+)
+from .legacy_permissions import (
+    can_user_see, can_access_task, can_access_task_item,
+    can_access_chat_room, chat_room_recipient_ids,
+)
+from .legacy_periods import (
+    _month_day, _period_dates, get_current_period_label, get_next_period_label,
+)
+from .legacy_security import make_session_cookie, read_session_cookie
+from .legacy_chat_helpers import ensure_default_chat_rooms
 try:
     from . import push_service
 except Exception:
@@ -82,250 +96,16 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 with database.SessionLocal() as db_init:
     english_data.seed_english_words(db_init)
 
-def check_password_errors(pw: str) -> str:
-    missing = []
-    if len(pw) < 8:
-        missing.append("минимум 8 символов")
-    if not re.search(r"[A-ZА-Я]", pw):
-        missing.append("заглавная буква (A-Z)")
-    if not re.search(r"[a-zа-я]", pw):
-        missing.append("строчная буква (a-z)")
-    if not re.search(r"\d", pw):
-        missing.append("цифра (0-9)")
-    if not re.search(r"[!@#$%^&*()_+\-=\[\]{};':\"\\|,.<>\/?]", pw):
-        missing.append("спецсимвол (!@#$% и т.д.)")
-    if missing:
-        return "Вы ввели неподходящий пароль, попробуйте снова. Отсутствует: " + ", ".join(missing) + "."
-    return ""
-
-def can_user_see(obj, user_id: int) -> bool:
-    if getattr(obj, "owner_id", None) == user_id:
-        return True
-    allowed = getattr(obj, "allowed_users", "") or ""
-    if allowed.strip():
-        ids = [int(x) for x in allowed.split(",") if x.strip().isdigit()]
-        return user_id in ids
-    return bool(getattr(obj, "is_shared", True))
-
-def can_access_task(obj, user) -> bool:
-    """При выключенном модуле оставляет доступ только к явно общим или назначенным задачам."""
-    if user.show_tasks:
-        return can_user_see(obj, user.id)
-    allowed = getattr(obj, "allowed_users", "") or ""
-    allowed_ids = {int(x) for x in allowed.split(",") if x.strip().isdigit()}
-    return bool(getattr(obj, "is_shared", False)) or user.id in allowed_ids
 
 
-def can_access_task_item(item, user, db: Session) -> bool:
-    """Задачи внутри списка наследуют доступность самого списка."""
-    if item.list_id is not None:
-        task_list = db.query(models.TaskList).filter(
-            models.TaskList.id == item.list_id,
-            models.TaskList.family_id == user.family_id
-        ).first()
-        return bool(task_list and can_access_task(task_list, user))
-    return can_access_task(item, user)
-
-
-def can_access_chat_room(room, user) -> bool:
-    if not room or room.family_id != user.family_id:
-        return False
-    if room.chat_type == "assistant":
-        return room.owner_id == user.id
-    if room.chat_type == "direct" or (room.chat_type == "group" and room.member_ids):
-        member_ids = {
-            int(x) for x in (room.member_ids or "").split(",")
-            if x.strip().isdigit()
-        }
-        return user.id in member_ids
-    return room.chat_type == "group"
-
-
-def chat_room_recipient_ids(room, user, db: Session) -> set[int]:
-    if room.chat_type == "assistant":
-        candidate_ids = {room.owner_id}
-    elif room.chat_type in ("direct", "group") and room.member_ids:
-        candidate_ids = {
-            int(x) for x in room.member_ids.split(",") if x.strip().isdigit()
-        }
-    elif room.chat_type == "group":
-        candidate_ids = None
-    else:
-        candidate_ids = {user.id}
-    query = db.query(models.User.id).filter(
-        models.User.family_id == user.family_id,
-        models.User.show_chat == True
-    )
-    if candidate_ids is not None:
-        query = query.filter(models.User.id.in_(candidate_ids))
-    return {uid for (uid,) in query.all()}
-
-
-def format_money(value):
-    try:
-        val = float(value or 0)
-        if val.is_integer():
-            return f"{int(val):,}".replace(",", " ")
-        return f"{val:,.2f}".replace(",", " ")
-    except Exception:
-        return str(value)
-
-def format_date_ru(value):
-    if not value:
-        return ""
-    if isinstance(value, (datetime, date)):
-        return value.strftime("%d.%m.%Y")
-    try:
-        dt = datetime.strptime(str(value)[:10], "%Y-%m-%d")
-        return dt.strftime("%d.%m.%Y")
-    except Exception:
-        return str(value)
 
 templates.env.filters["money"] = format_money
 templates.env.filters["date_ru"] = format_date_ru
 
-def format_age_ru(value):
-    try:
-        n = abs(int(value))
-    except Exception:
-        return f"{value} лет"
-    if 11 <= (n % 100) <= 14:
-        word = "лет"
-    elif n % 10 == 1:
-        word = "год"
-    elif n % 10 in (2, 3, 4):
-        word = "года"
-    else:
-        word = "лет"
-    return f"{n} {word}"
-
-MONTHS_RU_NOM = {
-    "01": "январь", "02": "февраль", "03": "март", "04": "апрель",
-    "05": "май", "06": "июнь", "07": "июль", "08": "август",
-    "09": "сентябрь", "10": "октябрь", "11": "ноябрь", "12": "декабрь"
-}
-
-def safe_external_url(value: str) -> str:
-    raw = str(value or "").strip()
-    if not raw or len(raw) > 2048:
-        return ""
-    try:
-        parsed = urlsplit(raw)
-        if parsed.scheme.lower() in ("http", "https") and parsed.netloc and parsed.hostname:
-            return raw
-    except ValueError:
-        pass
-    return ""
-
-
-def is_safe_push_endpoint(value: str) -> bool:
-    raw = str(value or "").strip()
-    if not raw or len(raw) > 2048:
-        return False
-    try:
-        parsed = urlsplit(raw)
-        host = (parsed.hostname or "").lower().rstrip(".")
-        if (
-            parsed.scheme.lower() != "https"
-            or not host
-            or parsed.username
-            or parsed.password
-            or parsed.port not in (None, 443)
-            or host in {"localhost", "metadata.google.internal"}
-            or host.endswith((".local", ".internal", ".localhost", ".test", ".invalid"))
-        ):
-            return False
-        try:
-            address = ipaddress.ip_address(host)
-            if not address.is_global:
-                return False
-        except ValueError:
-            if "." not in host:
-                return False
-        return True
-    except ValueError:
-        return False
-
-
-def normalize_expiry_date(value):
-    raw = str(value or "").strip()
-    if not raw:
-        return ""
-    if re.fullmatch(r"(0[1-9]|1[0-2])[./](19|20)\d{2}", raw):
-        month, year = re.split(r"[./]", raw)
-        return f"{year}-{month}"
-    if re.fullmatch(r"(19|20)\d{2}-(0[1-9]|1[0-2])", raw):
-        return raw
-    return ""
-
-
-def format_expiry_ru(value):
-    s = str(value or "").strip()
-    if len(s) >= 7 and s[4] == "-":
-        yr, mo = s[:4], s[5:7]
-        return f"{MONTHS_RU_NOM.get(mo, mo)} {yr}"
-    if len(s) >= 7 and s[2] == ".":
-        mo, yr = s[:2], s[3:7]
-        return f"{MONTHS_RU_NOM.get(mo, mo)} {yr}"
-    return s
 
 templates.env.filters["age_ru"] = format_age_ru
 templates.env.filters["expiry_ru"] = format_expiry_ru
 
-
-def _month_day(year: int, month: int, requested_day: int) -> date:
-    """Return a date clamped to the last calendar day of the requested month."""
-    first_next = date(year + (1 if month == 12 else 0), 1 if month == 12 else month + 1, 1)
-    last_day = (first_next - timedelta(days=1)).day
-    return date(year, month, min(max(int(requested_day), 1), last_day))
-
-
-def _period_dates(period_label: str):
-    try:
-        start_raw, end_raw = [part.strip() for part in period_label.split("–", 1)]
-        return (
-            datetime.strptime(start_raw, "%d.%m.%Y").date(),
-            datetime.strptime(end_raw, "%d.%m.%Y").date(),
-        )
-    except (ValueError, TypeError):
-        return None, None
-
-
-def get_current_period_label(close_day: int = 9):
-    """Default cycle remains 10th–9th; configured close days are supported."""
-    today = realtime.now_msk().date()
-    close_day = min(max(int(close_day or 9), 1), 31)
-    this_close = _month_day(today.year, today.month, close_day)
-    if today > this_close:
-        start = this_close + timedelta(days=1)
-        next_month = 1 if today.month == 12 else today.month + 1
-        next_year = today.year + (1 if today.month == 12 else 0)
-        end = _month_day(next_year, next_month, close_day)
-    else:
-        prev_month = 12 if today.month == 1 else today.month - 1
-        prev_year = today.year - (1 if today.month == 1 else 0)
-        start = _month_day(prev_year, prev_month, close_day) + timedelta(days=1)
-        end = this_close
-    return f"{start.strftime('%d.%m.%Y')} – {end.strftime('%d.%m.%Y')}"
-
-
-def get_next_period_label(period_label: str, close_day: int = 9) -> str:
-    """Start the next cycle the day after the previous close; end on the next configured payday."""
-    try:
-        _, end_date = _period_dates(period_label)
-        if not end_date:
-            return get_current_period_label(close_day)
-        start = end_date + timedelta(days=1)
-        close_day = min(max(int(close_day or 9), 1), 31)
-        if start.day <= close_day:
-            end = _month_day(start.year, start.month, close_day)
-        else:
-            next_month = 1 if start.month == 12 else start.month + 1
-            next_year = start.year + (1 if start.month == 12 else 0)
-            end = _month_day(next_year, next_month, close_day)
-        return f"{start.strftime('%d.%m.%Y')} – {end.strftime('%d.%m.%Y')}"
-    except (ValueError, TypeError):
-        return get_current_period_label(close_day)
 
 
 def get_salary_cycle_status(db: Session, family_id: int, period_label: str):
@@ -356,46 +136,6 @@ def get_salary_cycle_status(db: Session, family_id: int, period_label: str):
     }
 
 
-def _session_secret() -> bytes:
-    configured = os.getenv("SESSION_SECRET")
-    if configured:
-        return configured.encode("utf-8")
-    secret_path = "/data/.family_session_secret" if os.path.isdir("/data") else ".family_session_secret"
-    try:
-        if os.path.exists(secret_path):
-            with open(secret_path, "rb") as handle:
-                value = handle.read().strip()
-                if value:
-                    return value
-        value = secrets.token_bytes(48)
-        fd = os.open(secret_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(fd, "wb") as handle:
-            handle.write(value)
-        return value
-    except FileExistsError:
-        with open(secret_path, "rb") as handle:
-            return handle.read().strip()
-    except OSError as exc:
-        raise RuntimeError("Set SESSION_SECRET to a stable secret in the deployment environment") from exc
-
-
-def make_session_cookie(user_id: int) -> str:
-    raw = str(int(user_id))
-    signature = hmac.new(_session_secret(), raw.encode("ascii"), hashlib.sha256).hexdigest()
-    return raw + "." + signature
-
-
-def read_session_cookie(value: str | None) -> int | None:
-    if not value or "." not in value:
-        return None
-    raw, supplied = value.split(".", 1)
-    if not raw.isdigit() or len(supplied) != 64:
-        return None
-    expected = hmac.new(_session_secret(), raw.encode("ascii"), hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(supplied, expected):
-        return None
-    return int(raw)
-
 
 def get_current_user(request: Request, db: Session = Depends(database.get_db)):
     user_id = read_session_cookie(request.cookies.get("user_id"))
@@ -409,45 +149,6 @@ def get_current_user(request: Request, db: Session = Depends(database.get_db)):
             db.commit()
     return u
 
-def ensure_default_chat_rooms(family_id: int, user_id: int, db: Session):
-    """Создает строго приватный 'Мой личный помощник', 'Общий чат семьи' и быстрые статусы"""
-    assistant = db.query(models.ChatRoom).filter(
-        models.ChatRoom.family_id == family_id,
-        models.ChatRoom.chat_type == "assistant",
-        models.ChatRoom.owner_id == user_id
-    ).first()
-    if not assistant:
-        db.add(models.ChatRoom(family_id=family_id, owner_id=user_id, title="Мой личный помощник", chat_type="assistant", updated_at=realtime.now_msk()))
-
-    group = db.query(models.ChatRoom).filter(
-        models.ChatRoom.family_id == family_id,
-        models.ChatRoom.chat_type == "group"
-    ).first()
-    if not group:
-        db.add(models.ChatRoom(family_id=family_id, title="Общий чат семьи", chat_type="group", updated_at=realtime.now_msk()))
-
-    if db.query(models.QuickStatusButton).filter(models.QuickStatusButton.family_id == family_id).count() == 0:
-        for em, lbl in [("🚗", "Выехал домой"), ("🛒", "Я в магазине"), ("📦", "Заберу посылки"), ("😴", "Сплю / занят")]:
-            db.add(models.QuickStatusButton(family_id=family_id, emoji=em, label=lbl))
-
-    two_hours_ago = realtime.now_msk() - timedelta(hours=2)
-    for m in db.query(models.ChatMessage).join(models.ChatRoom).filter(
-        models.ChatRoom.chat_type == "assistant",
-        models.ChatMessage.created_at < two_hours_ago,
-        models.ChatMessage.deleted_at == None
-    ).all():
-        m.deleted_at = realtime.now_msk()
-
-    today_start = realtime.now_msk().replace(hour=0, minute=0, second=0, microsecond=0)
-    for t in db.query(models.TaskItem).filter(
-        models.TaskItem.family_id == family_id,
-        models.TaskItem.is_done == True,
-        models.TaskItem.is_archived == False,
-        models.TaskItem.completed_at < today_start
-    ).all():
-        t.is_archived = True
-
-    db.commit()
 
 @app.websocket("/ws/{family_id}/{user_id}")
 async def websocket_endpoint(websocket: WebSocket, family_id: int, user_id: int):
