@@ -30,6 +30,14 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("from . import push_service as push_module", main)
         self.assertNotIn("from . import push_service\\n", main)
 
+    def test_english_course_assets_are_loaded_only_on_the_english_tab(self):
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        english_assets = index[index.index('english_sync.js'):index.index('family-center-ui.js')]
+        self.assertIn("{% if active_tab == 'english' and user.show_english %}", english_assets)
+        self.assertIn("english_c2.js", english_assets)
+        self.assertNotIn("active_tab not in ['family', 'family_growth']", english_assets)
+
     def test_today_matches_compact_reference_and_keeps_theme_selection_in_settings(self):
         root = Path(__file__).resolve().parents[1]
         today = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
