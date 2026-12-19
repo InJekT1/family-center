@@ -2,11 +2,9 @@ import secrets
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from ...core.database import get_db
 from ...core.passwords import verify_password_and_update
 from ...core.security import create_session_token, verify_session_token
 from . import repository
@@ -28,11 +26,6 @@ def _csrf_valid(request: Request) -> bool:
 def require_csrf(request: Request) -> None:
     if not _csrf_valid(request):
         raise HTTPException(status_code=403, detail="CSRF validation failed")
-
-
-def current_user(request: Request, db: Annotated[Session, Depends(lambda: None)] = None):
-    # Replaced by the app-scoped dependency in create_app; kept as a clear contract.
-    raise RuntimeError("current_user dependency must be bound by create_app")
 
 
 def build_auth_router(session_dependency):
