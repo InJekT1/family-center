@@ -92,7 +92,7 @@
         for theme in ("light-air", "warm-sand", "soft-lavender", "nordic-sage", "oled-dark", "midnight-ocean"):
             self.assertIn('value="' + theme + '"', settings)
             self.assertIn('"' + theme + '"', main)
-        self.assertIn("family-center-ui.css?v=43", index)
+        self.assertIn("family-center-ui.css?v=44", index)
 
 
     def test_shopping_list_view_does_not_repeat_top_funds_panel(self):
@@ -1149,7 +1149,7 @@
         self.assertEqual(response.status_code, 200)
         self.assertIn("/static/family-center-ui.css", response.text)
         self.assertIn("/static/family-center-ui.js?v=18", response.text)
-        self.assertIn("/static/family-center-ui.css?v=43", response.text)
+        self.assertIn("/static/family-center-ui.css?v=44", response.text)
         from pathlib import Path
         index_html = (Path(__file__).resolve().parents[1] / "templates" / "index.html").read_text(encoding="utf-8")
         container_end = index_html.index('    </div>\n\n    {% if user %}\n    <!-- Навигация вынесена из .container')
@@ -1528,9 +1528,9 @@
         viewport = index.split('name="viewport"', 1)[1].split(">", 1)[0]
         self.assertNotIn("user-scalable=no", viewport)
         self.assertNotIn("maximum-scale=1.0", viewport)
-        self.assertIn("family-center-ui.css?v=43", index)
+        self.assertIn("family-center-ui.css?v=44", index)
         self.assertIn("family-center-ui.js?v=18", index)
-        self.assertIn("family-center-ui.css?v=43", service_worker)
+        self.assertIn("family-center-ui.css?v=44", service_worker)
         self.assertIn("family-center-shell-v109", service_worker)
         self.assertNotIn("z-index: 140 !important", css)
         self.assertIn("z-index: 110 !important", css)
@@ -1666,8 +1666,8 @@
         self.assertIn("@media (max-width: 360px)", css)
         self.assertIn("prefers-reduced-motion: reduce", css)
         self.assertIn('body[data-theme="tg_dark"]', css)
-        self.assertIn("family-center-ui.css?v=43", index)
-        self.assertIn("family-center-ui.css?v=43", worker)
+        self.assertIn("family-center-ui.css?v=44", index)
+        self.assertIn("family-center-ui.css?v=44", worker)
         self.assertIn("family-center-shell-v109", worker)
 
 
@@ -1683,7 +1683,7 @@
         self.assertIn(".fc-push-setup", css)
         self.assertIn("#tasks .row:has(> .task-batch-cb) { min-height: 48px; }", css)
         self.assertIn("#shopping .shop-check-row { min-height: 48px; }", css)
-        self.assertIn("family-center-ui.css?v=43", (root / "templates" / "index.html").read_text(encoding="utf-8"))
+        self.assertIn("family-center-ui.css?v=44", (root / "templates" / "index.html").read_text(encoding="utf-8"))
     def test_section_navigation_does_not_inject_redundant_page_headings(self):
         root = Path(__file__).resolve().parents[1]
         ui = (root / "static" / "family-center-ui.js").read_text(encoding="utf-8")
@@ -1723,7 +1723,7 @@
         self.assertIn('showTab(\'profile\', null)', index)
         self.assertIn('showTab(\'settings\', null)', index)
         self.assertIn(".fc-more-group-label", css)
-        self.assertIn("family-center-ui.css?v=43", index)
+        self.assertIn("family-center-ui.css?v=44", index)
 
     def test_profile_and_app_settings_are_separated(self):
         from pathlib import Path
@@ -1763,8 +1763,8 @@
         self.assertIn("@media (prefers-reduced-motion: reduce)", css)
         self.assertIn("@media (forced-colors: active)", css)
         self.assertIn("button:disabled", css)
-        self.assertIn("family-center-ui.css?v=43", index)
-        self.assertIn("family-center-ui.css?v=43", worker)
+        self.assertIn("family-center-ui.css?v=44", index)
+        self.assertIn("family-center-ui.css?v=44", worker)
         self.assertNotIn("family-center-ui.css?v=11", worker)
         self.assertIn("family-center-shell-v109", worker)
 
@@ -1796,9 +1796,9 @@
             self.assertIn(workflow, template)
         self.assertIn("fc-shopping-tabs", css)
         self.assertIn("fc-shopping-quick-form", css)
-        self.assertIn("family-center-ui.css?v=43", index)
+        self.assertIn("family-center-ui.css?v=44", index)
         self.assertIn("family-center-ui.js?v=18", index)
-        self.assertIn("family-center-ui.css?v=43", worker)
+        self.assertIn("family-center-ui.css?v=44", worker)
         self.assertIn("family-center-ui.js?v=18", worker)
         self.assertIn("family-center-shell-v109", worker)
 
@@ -3725,7 +3725,7 @@ class UnifiedSectionInterfaceTests(unittest.TestCase):
                 self.assertIn(f'id="fc-section-title-{section}"', template)
                 self.assertIn("fc-section-heading", template)
         self.assertIn(".section > .fc-section-heading", styles)
-        self.assertIn("family-center-ui.css?v=43", index)
+        self.assertIn("family-center-ui.css?v=44", index)
         self.assertIn("family-center-ui.js?v=18", index)
 
     def test_family_hub_uses_compact_icon_tiles_and_child_growth_entry(self):
@@ -4088,6 +4088,30 @@ class HealthRecordSqlVisibilityTests(unittest.TestCase):
         self.assertIn("db.query(models.CheckupHistory.checkup_code)", query)
         self.assertIn("models.CheckupHistory.family_id == family.id", query)
         self.assertNotIn("db.query(models.CheckupHistory)", query)
+
+
+    def test_health_page_queries_load_only_fields_rendered_in_health_panels(self):
+        root = Path(__file__).resolve().parents[1]
+        main = (root / "app" / "main.py").read_text(encoding="utf-8")
+        treatment_start = main.index("active_treatments = (")
+        med_start = main.index("raw_meds = (", treatment_start)
+        visit_start = main.index("upcoming_visits = (", med_start)
+        completed_start = main.index("completed_visits = (", visit_start)
+        treatment_query = main[treatment_start:med_start]
+        medicine_query = main[med_start:visit_start]
+        upcoming_query = main[visit_start:completed_start]
+        completed_end = main.index("today_iso =", completed_start)
+        completed_query = main[completed_start:completed_end]
+        for field in ("patient_name", "medicine_name", "dosage", "logs_json", "schedule_json",
+                      "pending_dose_at", "created_by_user_id", "patient_user_id"):
+            self.assertIn(f"models.ActiveTreatmentCourse.{field}", treatment_query)
+        for field in ("name", "category", "expiry_date", "quantity_note"):
+            self.assertIn(f"models.MedicineCabinetItem.{field}", medicine_query)
+        for query in (upcoming_query, completed_query):
+            self.assertIn("options(load_only(", query)
+            for field in ("patient_name", "specialty", "clinic_place", "visit_at", "notes",
+                          "doctor_recommendations", "created_by_user_id", "patient_user_id"):
+                self.assertIn(f"models.DoctorAppointment.{field}", query)
 
 
 class ShoppingRecipeQueryOptimizationTests(unittest.TestCase):
