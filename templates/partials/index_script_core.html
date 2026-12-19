@@ -1,12 +1,3 @@
-        async function manageOfflinePinSettings(action) {
-            if (!window.FamilyCenterSecureSession) {
-                const status = document.getElementById('offline-security-settings-status');
-                if (status) status.textContent = 'Модуль локальной защиты ещё загружается. Повторите попытку.';
-                return;
-            }
-            await window.FamilyCenterSecureSession.manageSettings(action);
-        }
-
         function manageOfflinePinSettings(action) {
             const session = window.FamilyCenterSecureSession;
             if (!session) {
