@@ -3696,14 +3696,20 @@ def add_shopping(request: Request, name: str = Form(...), store_name: str = Form
     if clean_name and len(clean_name) <= 200 and math.isfinite(max_price) and 0 <= max_price <= 10000000:
         clean_store = _normalize_shopping_store(db, user.family_id, store_name)
         _ensure_product_catalog_entry(db, user.family_id, clean_name)
-        db.add(models.ShoppingItem(
+        item = models.ShoppingItem(
             family_id=user.family_id, name=clean_name, store_name=clean_store,
             weight=(weight or "").strip()[:100], max_price=max_price,
             product_url=safe_external_url(product_url), is_base_basket=(is_base == "on"),
-        ))
+        )
+        db.add(item)
         db.commit()
         if request.headers.get("x-requested-with") == "XMLHttpRequest":
-            return Response(status_code=204)
+            return JSONResponse({
+                "id": item.id, "name": item.name, "store": item.store_name,
+                "price": item.max_price, "actualPrice": item.actual_price,
+                "weight": item.weight or "", "url": item.product_url or "",
+                "isBought": bool(item.is_bought),
+            })
     return RedirectResponse(url=f"/?tab=shopping&store={quote(clean_store, safe='')}", status_code=303)
 
 
