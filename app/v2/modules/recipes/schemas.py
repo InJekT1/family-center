@@ -36,6 +36,28 @@ class RecipeUpdate(BaseModel):
         return value.strip() if value is not None else None
 
 
+class RecipeShoppingRequest(BaseModel):
+    selected_ingredients: list[str] | None = Field(default=None, max_length=200)
+    store_name: str = Field(default="", max_length=100)
+
+    @field_validator("selected_ingredients")
+    @classmethod
+    def clean_selected_ingredients(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        cleaned = [item.strip() for item in value if item.strip()]
+        if not cleaned:
+            raise ValueError("Выберите хотя бы один ингредиент")
+        if len(cleaned) != len(set(item.casefold() for item in cleaned)):
+            raise ValueError("Ингредиенты не должны повторяться")
+        return cleaned
+
+    @field_validator("store_name")
+    @classmethod
+    def trim_store(cls, value: str) -> str:
+        return value.strip()
+
+
 class RecipeOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
