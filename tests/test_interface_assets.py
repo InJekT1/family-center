@@ -3794,3 +3794,6 @@ class HomeModuleLazyLoadingTests(unittest.TestCase):
         self.assertIn('if tab == "storage" else []', main)
         self.assertIn('if tab == "health" else []', main)
         self.assertIn('if tab == "health" else set()', main)
+        self.assertIn('if tab == "health" else []', main)
+        self.assertIn('child_growth_by_child = {}', main)
+        self.assertIn('dedicated family-growth route', main)
