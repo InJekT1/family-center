@@ -19,7 +19,6 @@ def list_week(db: Session, user: User) -> list[dict]:
 
 
 def _serialize_weekly(db: Session, row: WeeklyMealPlan, user: User) -> dict:
-    from ..recipes.service import get_recipe
     recipe = get_recipe(db, user, row.recipe_id) if row.recipe_id else None
     return {
         "id": row.id, "day_index": row.day_index, "meal_type": row.meal_type,
@@ -131,8 +130,7 @@ def weekly_ingredients(db: Session, user: User) -> list[str]:
         recipe_id = slot["recipe_id"]
         if not recipe_id:
             continue
-        from ..recipes.models import Recipe
-        recipe = db.get(Recipe, recipe_id)
+        recipe = get_recipe(db, user, recipe_id)
         if not recipe:
             continue
         for part in recipe.ingredients.replace("\n", ",").split(","):
