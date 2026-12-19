@@ -1035,6 +1035,25 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertNotIn("staleKeys", client)
         self.assertIn("offline-task-list", offline)
 
+    def test_c1_has_original_advanced_grammar_and_at_least_three_hundred_unique_words(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_c1.js").read_text(encoding="utf-8")
+        grammar = json.loads(re.search(r"const grammar=(\\[.*?\\]),themes=", script, re.S).group(1))
+        themes = json.loads(re.search(r",themes=(\\[.*?\\]),readings=", script, re.S).group(1))
+        self.assertEqual(len(grammar), 10)
+        self.assertTrue(all(len(item["qs"]) == 5 for item in grammar))
+        self.assertEqual(grammar[0]["title"], "Inversion for emphasis")
+        self.assertEqual(grammar[2]["title"], "Formal subjunctive")
+        self.assertEqual(len(themes), 20)
+        words = [word[0] for theme in themes for word in theme[1]]
+        self.assertGreaterEqual(len(words), 300)
+        self.assertEqual(len(words), len(set(words)))
+        self.assertEqual(themes[0][0], "Rhetoric & argument")
+        self.assertEqual(themes[9][0], "Advanced collocations")
+        self.assertTrue(all(len(word) >= 4 and word[2].strip() and word[3].strip()
+                            for theme in themes for word in theme[1]))
+        self.assertFalse(any("Use “" in word[2] for theme in themes for word in theme[1]))
+
     def test_account_sync_scripts_wait_until_a_family_session_exists(self):
         root = Path(__file__).resolve().parents[1]
         english_sync = (root / "static" / "english_sync.js").read_text(encoding="utf-8")
