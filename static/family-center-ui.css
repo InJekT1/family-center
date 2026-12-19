@@ -1824,3 +1824,22 @@ body .bottom-nav .nav-item.active{background:var(--accent-soft)!important;color:
 #health .fc-health-medicine-item .row{align-items:center;gap:6px;}
 #health .fc-health-medicine-item button,#health .fc-health-medicine-item form button{min-width:32px;min-height:32px;}
 @media(max-width:390px){#health .fc-health-dose-form button[type="submit"]{font-size:11px;}#health .fc-health-treatment-actions{flex-wrap:wrap;}#health .fc-health-treatment-actions>form:first-child{flex-basis:100%;}#health .fc-health-treatment-actions>form:last-child{margin-left:auto!important;}}
+
+/* Shopping quick-add: product + store on the first row, compact plus action below.
+   Keep this final override after legacy shopping rules to avoid cascade conflicts. */
+#shopping .fc-shopping-quick-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(112px,.62fr);gap:8px;align-items:center;margin:0}
+#shopping .fc-shopping-name-wrap{grid-column:1;grid-row:1;min-width:0}
+#shopping .fc-shopping-name-wrap>input{width:100%;min-width:0;height:44px;min-height:44px;font-size:16px}
+#shopping .fc-shopping-store-field{grid-column:2;grid-row:1;display:grid;grid-template-columns:1fr;gap:3px;min-width:0;margin:0;font-size:10px}
+#shopping .fc-shopping-store-field>span{display:block;line-height:1.1}
+#shopping .fc-shopping-store-select{width:100%;min-width:0;height:44px;min-height:44px;padding-inline:8px;font-size:12px}
+#shopping .fc-shopping-add-submit{grid-column:1/-1;grid-row:2;justify-self:start;width:42px;min-width:42px;height:38px;min-height:38px;padding:0;border-radius:11px;font-size:23px;line-height:1}
+#shopping .fc-shopping-add-submit span{font-size:23px;line-height:1}
+#shopping .fc-shopping-add-submit:disabled{opacity:.55}
+#shopping .fc-shopping-advanced{grid-column:1/-1;grid-row:3;min-width:0}
+#shopping .fc-shopping-quick-form #prod-suggestions{grid-column:1;grid-row:1;width:100%}
+@media(max-width:360px){
+ #shopping .fc-shopping-quick-form{grid-template-columns:minmax(0,1fr) minmax(100px,.58fr);gap:6px}
+ #shopping .fc-shopping-name-wrap>input{padding-inline:10px;font-size:15px}
+ #shopping .fc-shopping-store-select{padding-inline:6px;font-size:11px}
+}
