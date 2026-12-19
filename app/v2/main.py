@@ -25,7 +25,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @application.get("/", response_class=HTMLResponse, tags=["dashboard"])
     def today_dashboard(request: Request):
         try:
-            local_now = datetime.now(ZoneInfo("Europe/Moscow"))
+            local_now = datetime.now(ZoneInfo(runtime_settings.timezone_name))
         except Exception:
             local_now = datetime.now()
         return templates.TemplateResponse(
