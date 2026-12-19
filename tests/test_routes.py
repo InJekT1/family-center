@@ -10591,6 +10591,20 @@ class RouteAuthorizationTests(unittest.TestCase):
             self.assertTrue(pref_b.birthdays_enabled)
             self.assertTrue(pref_b.chat_enabled)
 
+    def test_push_category_cache_preserves_defaults_without_database_queries(self):
+        class DisabledPreference:
+            tasks_enabled = False
+            health_enabled = True
+            birthdays_enabled = True
+            chat_enabled = True
+
+        cache = {123: DisabledPreference()}
+        self.assertFalse(main_module._push_category_enabled(None, 123, "tasks", cache))
+        self.assertTrue(main_module._push_category_enabled(None, 123, "health", cache))
+        # Users without a preference row retain the historical all-enabled behavior.
+        self.assertTrue(main_module._push_category_enabled(None, 456, "tasks", cache))
+        self.assertTrue(main_module._push_category_enabled(None, 123, "unknown", cache))
+
     def test_scheduled_push_category_is_persisted_and_disabled_items_are_skipped(self):
         now_dt = main_module.realtime.now_msk()
         with self.TestSessionLocal() as db:
