@@ -4036,3 +4036,32 @@ class ShoppingItemEditDesignTests(unittest.TestCase):
         self.assertIn("openShopItemDetail", (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8"))
         self.assertIn("#sheet-shop-detail .fc-shop-detail-field", styles)
         self.assertIn("#sheet-shop-detail .fc-shop-detail-save", styles)
+
+
+class ShoppingActionSheetsDesignTests(unittest.TestCase):
+    def test_purchase_confirmation_and_receipt_sheets_keep_contracts_and_share_style(self):
+        root = Path(__file__).resolve().parents[1]
+        modal = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        styles = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+
+        buy_start = modal.index('id="sheet-buy-confirm"')
+        buy_end = modal.index('id="sheet-recipe"', buy_start)
+        buy_sheet = modal[buy_start:buy_end]
+        self.assertIn('id="bc-title"', buy_sheet)
+        self.assertIn('id="bc-form" method="post"', buy_sheet)
+        self.assertIn('name="actual_spent"', buy_sheet)
+        self.assertIn('closeSheetOnBg(event, \'sheet-buy-confirm\')', buy_sheet)
+
+        receipt_start = modal.index('id="sheet-close-receipt"')
+        receipt_end = modal.index('id="sheet-meal-cell"', receipt_start)
+        receipt_sheet = modal[receipt_start:receipt_end]
+        for contract in ('action="/shopping/close_receipt"', 'name="operation_key"',
+                         'id="cr-selected-item-ids"', 'name="fund_type"',
+                         'id="cr-total-input"', 'name="receipt_total"'):
+            self.assertIn(contract, receipt_sheet)
+        self.assertIn('{% for fund in shopping_funds %}', receipt_sheet)
+        self.assertIn('closeSheetOnBg(event, \'sheet-close-receipt\')', receipt_sheet)
+
+        for selector in ('.fc-shopping-action-sheet', '.fc-shopping-action-heading',
+                         '.fc-shopping-action-field', '.fc-shopping-action-primary'):
+            self.assertIn(selector, styles)
