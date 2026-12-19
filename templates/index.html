@@ -95,7 +95,7 @@ padding: 12px;
             {% include "tab_budget.html" %}
             {% include "tab_tasks.html" %}
             {% include "tab_chat.html" %}
-            {% include "tab_auto.html" %}
+            {% if active_tab == "auto" %}{% include "tab_auto.html" %}{% endif %}
             {% include "tab_english.html" %}
             {% include "tab_health.html" %}
             {% include "tab_storage.html" %}
