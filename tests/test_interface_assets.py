@@ -4047,3 +4047,11 @@ class StorageFilterWiringTests(unittest.TestCase):
         self.assertIn('oninput="filterStorageItems()"', template)
         self.assertIn('onchange="filterStorageItems()"', template)
 
+class EnglishExamSyncRefreshTests(unittest.TestCase):
+    def test_exam_access_recalculates_after_account_sync_and_legacy_recovery(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static" / "english_exams.js").read_text(encoding="utf-8")
+        self.assertIn("window.addEventListener('family-english-sync-ready',renderLevels)", script)
+        self.assertIn("window.addEventListener('family-english-legacy-imported',renderLevels)", script)
+        self.assertIn("const a0=countDone('familyCenterEnglishA0_v1',7)", script)
+
