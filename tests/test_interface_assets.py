@@ -4160,3 +4160,23 @@ class ShoppingReceiptHistoryDesignTests(unittest.TestCase):
         for selector in (".fc-shopping-receipt>summary", ".fc-shopping-receipt-content",
                          ".fc-shopping-receipt-item", ".fc-shopping-history-empty"):
             self.assertIn(selector, styles)
+
+
+
+class WeeklyMealQueryBoundsTests(unittest.TestCase):
+    def test_meal_plans_are_loaded_for_selected_week_calendar_and_bounded_list(self):
+        from pathlib import Path
+        source = (Path(__file__).resolve().parents[1] / "app" / "main.py").read_text(encoding="utf-8")
+        template = (Path(__file__).resolve().parents[1] / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+
+        self.assertIn("dated_week_rows =", source)
+        self.assertIn("selected_week_start.strftime(\"%Y-%m-%d\")", source)
+        self.assertIn("calendar_dated_rows =", source)
+        self.assertIn("calendar_until.strftime(\"%Y-%m-%d\")", source)
+        self.assertIn("dated_meal_plans_count =", source)
+        self.assertIn(".limit(100).all()", source)
+        self.assertIn("for plan in calendar_dated_rows:", source)
+        self.assertIn("for plan in dated_week_rows:", source)
+        self.assertNotIn("dated_meal_rows", source)
+        self.assertIn("{{ dated_meal_plans_count }}", template)
+        self.assertIn("Показаны ближайшие 100 планов", template)
