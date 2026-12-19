@@ -209,6 +209,24 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertIn("case", statements[0])
         self.assertNotIn("order by transactions.created_at", statements[0])
 
+    def test_shopping_tab_skips_vehicle_and_member_collection_queries(self):
+        from sqlalchemy import event
+
+        statements = []
+        def capture_sql(conn, cursor, statement, parameters, context, executemany):
+            statements.append(statement.lower())
+
+        event.listen(self.engine, "before_cursor_execute", capture_sql)
+        try:
+            response = self.client.get("/?tab=shopping")
+        finally:
+            event.remove(self.engine, "before_cursor_execute", capture_sql)
+
+        self.assertEqual(response.status_code, 200)
+        sql = "\\n".join(statements)
+        self.assertNotIn("from car_profiles", sql)
+        self.assertNotIn("from users where users.family_id", sql)
+
     def test_family_hub_skips_unrelated_module_queries(self):
         from sqlalchemy import event
 
