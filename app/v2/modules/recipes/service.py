@@ -82,7 +82,7 @@ def serialize_recipe(recipe: Recipe) -> dict:
 def _ingredient_parts(raw: str) -> list[str]:
     parts = []
     seen = set()
-    for line in raw.replace("\r", "\n").split("\n"):
+    for line in raw.replace("\\n", "\n").replace("\r", "\n").split("\n"):
         for chunk in line.replace(";", ",").split(","):
             value = " ".join(chunk.strip().split())
             key = value.casefold()
