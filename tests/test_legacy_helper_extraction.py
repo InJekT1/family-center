@@ -1,6 +1,5 @@
 import unittest
 from datetime import date
-from types import SimpleNamespace
 
 from app.legacy_helpers import (
     check_password_errors, format_date_ru, format_expiry_ru,
