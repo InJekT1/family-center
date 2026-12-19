@@ -90,8 +90,8 @@
             </div>
             <button type="submit" class="fc-shopping-add-submit"><span aria-hidden="true">＋</span> Добавить</button>
             <label class="fc-shopping-store-field">
-                <span>Магазин</span>
-                <select class="fc-shopping-store-select" name="store_name" aria-label="Магазин"><option value="Любой">Любой магазин</option>{% for s in stores %}<option value="{{ s.name }}">{{ s.name }}</option>{% endfor %}</select>
+                <span>🏪</span>
+                <select class="fc-shopping-store-select" name="store_name" aria-label="Магазин"><option value="Любой" {% if request.query_params.get('store') == 'Любой' or not request.query_params.get('store') %}selected{% endif %}>Любой</option>{% for s in stores %}<option value="{{ s.name }}" {% if request.query_params.get('store') == s.name %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select>
             </label>
             <details class="fc-shopping-advanced">
                 <summary><span>Дополнительные параметры</span><small>Количество, цена, ссылка</small></summary>
