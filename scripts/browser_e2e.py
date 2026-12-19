@@ -1313,8 +1313,12 @@ def run_mealplan_e2e(browser, base_url: str) -> None:
     def open_weekly_menu():
         # Shopping is server-rendered, so entering it performs a full document
         # navigation. Unlock the local vault only after the destination page loads.
-        page.locator("#nav-shopping").click()
-        page.wait_for_load_state("load", timeout=15000)
+        shopping_nav = page.locator("#nav-shopping")
+        if shopping_nav.get_attribute("aria-current") != "page":
+            with page.expect_navigation(wait_until="load", timeout=15000):
+                shopping_nav.click()
+        else:
+            page.wait_for_load_state("load", timeout=15000)
         if page.locator('form[action="/login"]').count():
             raise AssertionError(
                 f"Meal planner navigation lost the authenticated session: url={page.url}"
