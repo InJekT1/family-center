@@ -1,0 +1,119 @@
+import unittest
+
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.v2.core.config import Settings
+from app.v2.core.database import Base, build_engine, build_session_factory
+from app.v2.core.passwords import hash_password
+from app.v2.main import create_app
+from app.v2.modules.family.models import Family
+from app.v2.modules.identity.models import User
+from app.v2.modules.tasks.models import Task
+
+
+class V2TaskCalendarApiTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = build_engine("sqlite://")
+        Base.metadata.create_all(self.engine)
+        self.factory = build_session_factory(self.engine)
+        with Session(self.engine) as db:
+            family = Family(name="Семья А", invite_code="family-a")
+            other = Family(name="Семья Б", invite_code="family-b")
+            db.add_all([family, other])
+            db.flush()
+            self.family_id = family.id
+            foreign_task = Task(family_id=other.id, created_by=1, title="Чужая задача")
+            db.add(User(id=1, username="member-a", display_name="Участник",
+                        hashed_password=hash_password("family password"), family_id=family.id))
+            db.flush()
+            foreign_task.created_by = 1
+            db.add(foreign_task)
+            db.commit()
+            self.foreign_task_id = foreign_task.id
+        settings = Settings(
+            session_secret="task-calendar-test-secret-more-than-32-bytes",
+            database_url="sqlite://", cookie_secure=False,
+        )
+        self.client = TestClient(create_app(settings, session_factory=self.factory))
+        csrf = self.client.get("/api/v2/auth/csrf").json()["csrf_token"]
+        login = self.client.post(
+            "/api/v2/auth/login",
+            json={"username": "member-a", "password": "family password"},
+            headers={"x-csrf-token": csrf},
+        )
+        self.assertEqual(login.status_code, 200)
+        self.csrf = csrf
+
+    def tearDown(self):
+        self.client.close()
+        self.engine.dispose()
+
+    def headers(self):
+        return {"x-csrf-token": self.csrf}
+
+    def test_tasks_crud_and_family_isolation(self):
+        listing = self.client.get("/api/v2/tasks")
+        self.assertEqual(listing.status_code, 200)
+        self.assertEqual(listing.json()["items"], [])
+        created = self.client.post(
+            "/api/v2/tasks",
+            json={"title": "Купить продукты", "notes": "Молоко и хлеб"},
+            headers=self.headers(),
+        )
+        self.assertEqual(created.status_code, 201)
+        task_id = created.json()["id"]
+        changed = self.client.patch(
+            f"/api/v2/tasks/{task_id}",
+            json={"is_completed": True},
+            headers=self.headers(),
+        )
+        self.assertTrue(changed.json()["is_completed"])
+        foreign = self.client.get("/api/v2/tasks").json()["items"]
+        self.assertNotIn(self.foreign_task_id, [item["id"] for item in foreign])
+        self.assertEqual(
+            self.client.patch(
+                f"/api/v2/tasks/{self.foreign_task_id}",
+                json={"title": "Подмена"},
+                headers=self.headers(),
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.delete(f"/api/v2/tasks/{task_id}", headers=self.headers()).status_code,
+            204,
+        )
+
+    def test_calendar_crud_and_invalid_time_range(self):
+        invalid = self.client.post(
+            "/api/v2/calendar/events",
+            json={"title": "Некорректное", "starts_at": "2026-12-20T12:00:00",
+                  "ends_at": "2026-12-20T11:00:00"},
+            headers=self.headers(),
+        )
+        self.assertEqual(invalid.status_code, 422)
+        created = self.client.post(
+            "/api/v2/calendar/events",
+            json={"title": "Детский сад", "starts_at": "2026-12-20T09:00:00",
+                  "ends_at": "2026-12-20T10:00:00"},
+            headers=self.headers(),
+        )
+        self.assertEqual(created.status_code, 201)
+        event_id = created.json()["id"]
+        self.assertEqual(len(self.client.get("/api/v2/calendar/events").json()["items"]), 1)
+        updated = self.client.patch(
+            f"/api/v2/calendar/events/{event_id}",
+            json={"title": "Утренник"},
+            headers=self.headers(),
+        )
+        self.assertEqual(updated.json()["title"], "Утренник")
+        self.assertEqual(
+            self.client.delete(
+                f"/api/v2/calendar/events/{event_id}", headers=self.headers()
+            ).status_code,
+            204,
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
