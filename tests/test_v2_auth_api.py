@@ -61,8 +61,12 @@ class V2AuthApiTests(unittest.TestCase):
             json={"username": "test-user", "password": "strong test password"},
             headers={"x-csrf-token": csrf})
         self.assertEqual(self.client.get("/api/v2/auth/me").status_code, 200)
+        copied_session = self.client.cookies.get("fc_v2_session")
         out = self.client.post("/api/v2/auth/logout", headers={"x-csrf-token": csrf})
         self.assertEqual(out.status_code, 200)
+        self.assertEqual(self.client.get("/api/v2/auth/me").status_code, 401)
+        # A copied cookie must remain invalid after server-side revocation.
+        self.client.cookies.set("fc_v2_session", copied_session)
         self.assertEqual(self.client.get("/api/v2/auth/me").status_code, 401)
 
 
