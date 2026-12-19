@@ -1841,36 +1841,49 @@ def home(
         0, len(weekly_ing_set) - weekly_ingredients_already_count
     )
 
-    # Задачи (активные и архивные)
-    all_single_tasks = db.query(models.TaskItem).filter(models.TaskItem.family_id == family.id, models.TaskItem.list_id == None, models.TaskItem.is_archived == False).all()
-    single_tasks = [t for t in all_single_tasks if can_access_task(t, user)]
-    archived_task_rows = db.query(models.TaskItem).filter(
-        models.TaskItem.family_id == family.id, models.TaskItem.is_archived == True
-    ).order_by(models.TaskItem.completed_at.desc()).limit(100).all()
-    archived_parent_ids = {t.list_id for t in archived_task_rows if t.list_id is not None}
-    archived_parent_map = {
-        tl.id: tl for tl in db.query(models.TaskList).filter(
-            models.TaskList.family_id == family.id,
-            models.TaskList.id.in_(archived_parent_ids)
-        ).all()
-    } if archived_parent_ids else {}
-    archived_tasks = [
-        t for t in archived_task_rows
-        if (
-            can_access_task(t, user) if t.list_id is None
-            else bool(archived_parent_map.get(t.list_id) and can_access_task(archived_parent_map[t.list_id], user))
-        )
-    ]
+    # The Today dashboard needs only live tasks and nearby birthdays. Task archive
+    # and calendar reminder management are loaded only in the full Tasks section.
+    task_data_needed = tab in ("today", "tasks")
+    all_single_tasks = (
+        db.query(models.TaskItem).filter(
+            models.TaskItem.family_id == family.id,
+            models.TaskItem.list_id == None,
+            models.TaskItem.is_archived == False,
+        ).all() if task_data_needed else []
+    )
+    single_tasks = [task for task in all_single_tasks if can_access_task(task, user)]
+    archived_tasks = []
+    if tab == "tasks":
+        archived_task_rows = db.query(models.TaskItem).filter(
+            models.TaskItem.family_id == family.id, models.TaskItem.is_archived == True
+        ).order_by(models.TaskItem.completed_at.desc()).limit(100).all()
+        archived_parent_ids = {task.list_id for task in archived_task_rows if task.list_id is not None}
+        archived_parent_map = {
+            item.id: item for item in db.query(models.TaskList).filter(
+                models.TaskList.family_id == family.id,
+                models.TaskList.id.in_(archived_parent_ids)
+            ).all()
+        } if archived_parent_ids else {}
+        archived_tasks = [
+            task for task in archived_task_rows
+            if (
+                can_access_task(task, user) if task.list_id is None
+                else bool(archived_parent_map.get(task.list_id) and can_access_task(archived_parent_map[task.list_id], user))
+            )
+        ]
 
-    all_lists = db.query(models.TaskList).filter(models.TaskList.family_id == family.id, models.TaskList.is_archived == False).all()
-    visible_lists = [l for l in all_lists if can_access_task(l, user)]
+    all_lists = (
+        db.query(models.TaskList).filter(
+            models.TaskList.family_id == family.id, models.TaskList.is_archived == False
+        ).all() if task_data_needed else []
+    )
+    visible_lists = [item for item in all_lists if can_access_task(item, user)]
     task_lists_data = []
     has_assigned_tasks = bool(single_tasks or visible_lists)
     if tab == "tasks" and not user.show_tasks and not has_assigned_tasks:
         tab = "today"
     all_reminders_for_push = []
-
-    visible_list_ids = [tl.id for tl in visible_lists]
+    visible_list_ids = [item.id for item in visible_lists]
     list_items_by_id = {}
     if visible_list_ids:
         list_items = db.query(models.TaskItem).filter(
@@ -1881,25 +1894,31 @@ def home(
         for item in list_items:
             list_items_by_id.setdefault(item.list_id, []).append(item)
 
-    for tl in visible_lists:
-        # Items were fetched only for visible parent lists above. Access is inherited
-        # from that list, so re-querying the same parent for every item was N+1.
-        items = list_items_by_id.get(tl.id, [])
+    for task_list in visible_lists:
+        # Items were fetched once for visible parent lists; access is inherited.
+        items = list_items_by_id.get(task_list.id, [])
         try:
-            rems = json.loads(tl.reminders_json or "[]")
+            reminders = json.loads(task_list.reminders_json or "[]")
         except Exception:
-            rems = []
-        if any(not i.is_done for i in items):
-            for r_dt in rems:
-                all_reminders_for_push.append({"title": tl.title, "dt": r_dt})
-        task_lists_data.append({"list": tl, "items": items, "reminders": rems})
+            reminders = []
+        if any(not item.is_done for item in items):
+            for reminder_at in reminders:
+                all_reminders_for_push.append({"title": task_list.title, "dt": reminder_at})
+        task_lists_data.append({"list": task_list, "items": items, "reminders": reminders})
 
-    all_cal = db.query(models.CalendarReminder).filter(models.CalendarReminder.family_id == family.id).order_by(models.CalendarReminder.remind_at).all()
-    cal_reminders = [c for c in all_cal if user.show_tasks and can_user_see(c, user.id)]
-    for c in cal_reminders:
-        all_reminders_for_push.append({"title": c.title, "dt": c.remind_at})
+    cal_reminders = []
+    if tab == "tasks" and user.show_tasks:
+        all_cal = db.query(models.CalendarReminder).filter(
+            models.CalendarReminder.family_id == family.id
+        ).order_by(models.CalendarReminder.remind_at).all()
+        cal_reminders = [item for item in all_cal if can_user_see(item, user.id)]
+        for reminder in cal_reminders:
+            all_reminders_for_push.append({"title": reminder.title, "dt": reminder.remind_at})
 
-    all_bdays = db.query(models.Birthday).filter(models.Birthday.family_id == family.id).all()
+    all_bdays = (
+        db.query(models.Birthday).filter(models.Birthday.family_id == family.id).all()
+        if task_data_needed and user.show_bdays else []
+    )
     bdays_list = []
     today = realtime.now_msk().date()
     today_iso = today.strftime("%Y-%m-%d")
@@ -1916,27 +1935,26 @@ def home(
             and (not item.due_date or item.due_date <= today_iso)
             and (not item.is_done or (item.completed_at and item.completed_at.date() == today))
         ])
-    for b in all_bdays:
-        if not can_user_see(b, user.id):
+    for birthday in all_bdays:
+        if not can_user_see(birthday, user.id):
             continue
         try:
-            bdate = datetime.strptime(b.birth_date, "%Y-%m-%d").date()
+            birth_date = datetime.strptime(birthday.birth_date, "%Y-%m-%d").date()
             def birthday_in_year(year):
                 try:
-                    return bdate.replace(year=year)
+                    return birth_date.replace(year=year)
                 except ValueError:
                     return date(year, 2, 28)
-            next_bday = birthday_in_year(today.year)
-            if next_bday < today:
-                next_bday = birthday_in_year(today.year + 1)
-            days_left = (next_bday - today).days
-            turning_age = next_bday.year - bdate.year
+            next_birthday = birthday_in_year(today.year)
+            if next_birthday < today:
+                next_birthday = birthday_in_year(today.year + 1)
+            days_left = (next_birthday - today).days
+            turning_age = next_birthday.year - birth_date.year
         except Exception:
             days_left = 999
             turning_age = 0
-        bdays_list.append({"obj": b, "days_left": days_left, "turning_age": turning_age})
-    bdays_list.sort(key=lambda x: x["days_left"])
-
+        bdays_list.append({"obj": birthday, "days_left": days_left, "turning_age": turning_age})
+    bdays_list.sort(key=lambda item: item["days_left"])
     # Быстрые статусы, Аптечка, Врачи, Чекапы Минздрава и Система хранения
     status_buttons = db.query(models.QuickStatusButton).filter(models.QuickStatusButton.family_id == family.id).all()
     family_statuses = db.query(models.FamilyStatusLog).filter(models.FamilyStatusLog.family_id == family.id).order_by(models.FamilyStatusLog.updated_at.desc()).all()
