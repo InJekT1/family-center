@@ -3898,7 +3898,8 @@ class ShoppingAndMealLazyLoadingTests(unittest.TestCase):
 
 class HomeHealthLazyLoadingRegressionTests(unittest.TestCase):
     def test_health_records_are_loaded_only_on_tabs_that_display_them(self):
-        main = Path("app/main.py").read_text(encoding="utf-8")
+        root = Path(__file__).resolve().parents[1]
+        main = (root / "app" / "main.py").read_text(encoding="utf-8")
         self.assertIn('if tab in ("today", "health") else []', main)
         self.assertIn('if tab == "health" else []', main)
         self.assertIn('if tab == "today" else []', main)
