@@ -27,7 +27,7 @@ are visible only to their owner in summaries; shared totals exclude personal ent
 
 ## Cycle boundaries
 
-The monthly close day is the maximum configured payday among family members. A period
+The monthly close day is the latest configured income date across all family members. Each member can have several income dates (for example, 5, 10, 15, and 25 across the household). A period
 starts the day after the previous month's close day and ends on the current month's close
 day. Payday days beyond a month's length are clamped to that month's last day. With no
 configured paydays, the compatibility default is day 9.
