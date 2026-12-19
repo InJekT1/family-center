@@ -60,6 +60,33 @@ class DatabaseMigrationSafetyTests(unittest.TestCase):
             finally:
                 test_engine.dispose()
 
+    def test_frequently_used_family_lookup_indexes_are_migrated_idempotently(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            test_engine = create_engine(f"sqlite:///{Path(temp_dir) / 'family-lookup-indexes.db'}")
+            expected = {
+                "users": "ix_users_family_id",
+                "categories": "ix_categories_family_id",
+                "piggy_banks": "ix_piggy_banks_family_id",
+                "mandatory_payments": "ix_mandatory_payments_family_id",
+                "stores": "ix_stores_family_id",
+                "recipes": "ix_recipes_family_id",
+            }
+            try:
+                models.Base.metadata.create_all(bind=test_engine)
+                with test_engine.begin() as conn:
+                    for table_name, index_name in expected.items():
+                        conn.exec_driver_sql(f"DROP INDEX IF EXISTS {index_name}")
+
+                run_auto_migrations(target_engine=test_engine, create_backup=False)
+                run_auto_migrations(target_engine=test_engine, create_backup=False)
+                inspector = inspect(test_engine)
+                for table_name, index_name in expected.items():
+                    with self.subTest(table=table_name):
+                        indexes = {item["name"] for item in inspector.get_indexes(table_name)}
+                        self.assertIn(index_name, indexes)
+            finally:
+                test_engine.dispose()
+
     def test_health_record_author_columns_migrate_without_losing_legacy_rows(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             database_path = Path(temp_dir) / "health-migration.db"
