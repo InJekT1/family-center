@@ -349,30 +349,35 @@ def run_no_javascript_navigation(browser, base_url: str) -> None:
     print("PASS no-JavaScript: primary navigation links open all core sections")
 
 
-def assert_compact_section_headers(page) -> None:
+def assert_compact_section_headers(page, base_url: str) -> None:
     section_ids = ["today", "shopping", "budget", "tasks", "chat", "auto", "english", "health", "storage", "profile", "settings"]
     sections_with_shared_heading = {"shopping", "budget", "tasks", "chat", "auto", "health", "storage", "profile", "settings"}
     for section_id in section_ids:
-        state = page.evaluate("""sectionId => {
-            window.showTab(sectionId, null, false);
-            const section = document.getElementById(sectionId);
-            const heading = section?.querySelector(':scope > .fc-section-heading');
+        # Heavy sections are rendered server-side one at a time. Navigate to the
+        # real route instead of asking the SPA to reveal a section absent from DOM.
+        page.goto(f"{base_url}/?tab={section_id}", wait_until="domcontentloaded")
+        section = page.locator(f"#{section_id}.section")
+        section.wait_for(state="attached", timeout=10000)
+        section.wait_for(state="visible", timeout=10000)
+        unlock_local_vault(page)
+        state = section.evaluate("""section => {
+            const heading = section.querySelector(':scope > .fc-section-heading');
             const title = heading?.querySelector('.fc-section-title');
-            const labelledBy = section?.getAttribute('aria-labelledby');
+            const labelledBy = section.getAttribute('aria-labelledby');
             return {
-                exists: !!section,
-                headingCount: section?.querySelectorAll(':scope > .fc-section-heading').length ?? -1,
+                headingCount: section.querySelectorAll(':scope > .fc-section-heading').length,
                 hasNamedHeading: !!title && !!title.id && labelledBy === title.id,
-                top: section?.getBoundingClientRect().top ?? Infinity
+                top: section.getBoundingClientRect().top
             };
-        }""", section_id)
-        assert state["exists"], f"Expected section {section_id!r} to exist"
+        }""")
         expected_count = 1 if section_id in sections_with_shared_heading else 0
         assert state["headingCount"] == expected_count, f"Unexpected shared heading count in {section_id}: {state!r}"
         if expected_count:
             assert state["hasNamedHeading"], f"Section {section_id!r} must reference its visible heading: {state!r}"
         assert state["top"] <= 12, f"Section {section_id!r} does not start near the top: {state!r}"
-    page.evaluate("window.showTab('shopping', null, false)")
+    page.goto(f"{base_url}/?tab=shopping", wait_until="domcontentloaded")
+    page.locator("#shopping.section").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
     shopping_tabs = page.locator('#shopping [role="tab"][data-shopping-tab]')
     if shopping_tabs.count() > 1:
         first_tab = shopping_tabs.nth(0)
@@ -791,7 +796,7 @@ def run_desktop(browser, base_url: str) -> None:
     ) if message.type == "error" else None)
 
     login(page, base_url)
-    assert_compact_section_headers(page)
+    assert_compact_section_headers(page, base_url)
     assert_shopping_subviews(page)
     # Return to Today after the shopping checks, then verify its quick-add task
     # action opens the real task form and preserves the dashboard as return target.
@@ -1117,7 +1122,7 @@ def run_mobile(browser, base_url: str) -> None:
     ) if message.type == "error" else None)
 
     login(page, base_url)
-    assert_compact_section_headers(page)
+    assert_compact_section_headers(page, base_url)
     today = page.locator("#today")
     assert today.is_visible(), "Today dashboard should be the initial mobile section"
     assert today.locator("#today-theme-trigger, #today-theme-panel").count() == 0, (
