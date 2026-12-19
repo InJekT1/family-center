@@ -882,7 +882,11 @@ class InterfaceAssetTests(unittest.TestCase):
         modals = (root / "templates" / "modals.html").read_text(encoding="utf-8")
         self.assertIn('{% if active_tab == "auto" %}{% include "tab_auto.html" %}{% endif %}', index)
         self.assertIn('{% if car %}', modals)
-        self.assertIn('{% endif %}\\n\\n<!-- ШТОРКА ИМПОРТА СЛОВ АНГЛИЙСКОГО -->', modals)
+        self.assertIn("<!-- ШТОРКИ АВТО -->", modals)
+        self.assertLess(
+            modals.index("{% if car %}"),
+            modals.index("<!-- ШТОРКА ИМПОРТА СЛОВ АНГЛИЙСКОГО -->"),
+        )
 
     def test_auto_maintenance_uses_one_compact_add_sheet(self):
         root = Path(__file__).resolve().parents[1]
