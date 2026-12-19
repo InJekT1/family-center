@@ -189,7 +189,7 @@
     {% if user.show_recipes %}
     <div id="shopping-view-recipes" role="tabpanel" aria-labelledby="shopping-tab-recipes" tabindex="0" class="fc-shopping-view" data-shopping-view="recipes">
     <div class="card">
-        <div class="row fc-shopping-panel-heading"><div><h2>Рецепты</h2><p>{{ recipes_by_cat.values() | map('length') | sum }} рецептов · поиск по названию и ингредиентам</p></div><button type="button" class="small" onclick="openSheet('sheet-recipe')">+ Добавить</button></div>
+        <div class="row fc-shopping-panel-heading"><div><h2>Рецепты</h2><p><span id="recipe-catalog-count">Каталог загрузится при открытии</span> · поиск по названию и ингредиентам</p></div><button type="button" class="small" onclick="openSheet('sheet-recipe')">+ Добавить</button></div>
 
         <!-- Подвкладка 1: Книга рецептов (поиск + алфавитная сортировка + категории) -->
         <div id="subtab-recipes">
@@ -201,30 +201,9 @@
                 </select>
             </div>
             <div id="recipe-filter-empty" role="status" style="display: none; font-size: 13px; color: var(--muted); padding: 8px 0;">Ничего не найдено. Измените запрос или категорию.</div>
-
-            {% if not recipes_by_cat %}<div class="fc-empty-recipes"><b>Пока нет рецептов</b><span>Сохраните любимые блюда семьи. Ингредиенты можно будет отправлять в покупки, а рецепты — добавлять в меню недели.</span><button type="button" class="small" onclick="openSheet('sheet-recipe')">Добавить первый рецепт</button></div>{% endif %}
-            {% for cat, r_list in recipes_by_cat.items() %}
-            <details class="recipe-cat-box" data-category="{{ cat | lower }}" style="border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px;">
-                <summary style="cursor: pointer; font-weight: 700; font-size: 15px;">
-                    {{ cat }} <span style="color: var(--muted); font-weight: 400; font-size: 13px;">({{ r_list | length }})</span>
-                </summary>
-                <div style="margin-top: 8px; border-top: 1px solid var(--border); padding-top: 6px;">
-                    {% for r in r_list %}
-                    <div class="recipe-item-row" data-rname="{{ r.title | lower }}" data-ringredients="{{ r.ingredients | lower }}" style="padding: 8px 0; border-bottom: 1px solid var(--border);">
-                        <button type="button" class="fc-recipe-title" onclick="openRecipeReadModal({{ r.id }})">{{ r.title }}</button>
-                        <div class="fc-recipe-ingredients">{{ r.ingredients }}</div>
-                        <div class="row" style="justify-content: flex-start; gap: 6px; flex-wrap: wrap;">
-                            <button type="button" class="small" style="height: 28px; font-size: 11px;" onclick="openRecipeBuyModal({{ r.id }})">🛒 Купить ингредиенты</button>
-                            <button type="button" class="secondary small" style="height: 28px; font-size: 11px;" onclick="openRecipeEditModal({{ r.id }})">✏️ Изменить</button>
-                            <form action="/recipe/delete/{{ r.id }}" method="post" style="margin: 0;" onsubmit="return confirm('Удалить рецепт?');">
-                                <button type="submit" class="danger-soft small" style="height: 28px; font-size: 11px; padding: 0 8px;">🗑</button>
-                            </form>
-                        </div>
-                    </div>
-                    {% endfor %}
-                </div>
-            </details>
-            {% endfor %}
+            <div id="recipe-catalog-content" aria-live="polite">
+                <div class="fc-empty-recipes">Каталог загрузится при первом открытии этого раздела.</div>
+            </div>
         </div>
 
         </div>
