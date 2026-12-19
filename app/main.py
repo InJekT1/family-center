@@ -193,11 +193,10 @@ def _estimate_recipe_ingredient_costs(ingredients, shopping_history):
     max_price is deliberately ignored: it is a spending limit, not a purchase price.
     """
     latest_prices = {}
-    history = sorted(
-        shopping_history or [],
-        key=lambda item: (str(item.bought_at or ""), int(item.id or 0)),
-    )
-    for item in history:
+    latest_order = {}
+    # A single pass avoids sorting the full shopping history on every menu render.
+    # Preserve the original ordering rule: newest bought_at, then greatest item id.
+    for item in shopping_history or []:
         product_key = _recipe_ingredient_identity(item.name or "")
         price_basis_weight = getattr(item, "price_weight", "") or item.weight or ""
         dimension, package_amount = _parse_shopping_weight(price_basis_weight)
@@ -206,6 +205,10 @@ def _estimate_recipe_ingredient_costs(ingredients, shopping_history):
             continue
         if not math.isfinite(price) or price <= 0:
             continue
+        order_key = (str(item.bought_at or ""), int(item.id or 0))
+        if order_key < latest_order.get(product_key, ("", -1)):
+            continue
+        latest_order[product_key] = order_key
         latest_prices[product_key] = {
             "dimension": dimension,
             "package_amount": package_amount,
@@ -3972,7 +3975,14 @@ def recipe_to_cart_selected(request: Request, selected_items: list[str] = Form([
     if not user or not user.show_recipes or not user.show_shopping:
         return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     if user and selected_items:
-        existing = db.query(models.ShoppingItem).filter(
+        existing = db.query(models.ShoppingItem).options(load_only(
+            models.ShoppingItem.id,
+            models.ShoppingItem.name,
+            models.ShoppingItem.weight,
+            models.ShoppingItem.price_weight,
+            models.ShoppingItem.last_price,
+            models.ShoppingItem.actual_price,
+        )).filter(
             models.ShoppingItem.family_id == user.family_id,
             models.ShoppingItem.is_bought == False,
         ).all()
@@ -4004,6 +4014,21 @@ def recipe_to_cart_selected(request: Request, selected_items: list[str] = Form([
                 }
             elif dimension and base_amount is not None:
                 pending[group_key]["amount"] += base_amount
+
+        # Synchronize product suggestions in one read and add only missing names.
+        catalog_names = db.query(models.ProductCatalog.name).filter(
+            models.ProductCatalog.family_id == user.family_id,
+        ).all()
+        catalog_keys = {
+            " ".join((name or "").split()).casefold()
+            for (name,) in catalog_names
+        }
+        for entry in pending.values():
+            normalized_name = " ".join(entry["name"].split())
+            catalog_key = normalized_name.casefold()
+            if catalog_key not in catalog_keys:
+                db.add(models.ProductCatalog(family_id=user.family_id, name=normalized_name))
+                catalog_keys.add(catalog_key)
 
         for entry in pending.values():
             product_key = _recipe_ingredient_identity(entry["name"])
