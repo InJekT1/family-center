@@ -392,7 +392,7 @@
             openSheet('sheet-recipe-read');
             try {
                 const r = await getRecipeDetails(id);
-                const lines = (r.instructions || '').split(/\\n+/).map(s => s.trim()).filter(Boolean);
+                const lines = (r.instructions || '').split(/\r?\n+/).map(s => s.trim()).filter(Boolean);
                 stepsBox.innerHTML = '';
                 if (!lines.length) {
                     const empty = document.createElement('p');
