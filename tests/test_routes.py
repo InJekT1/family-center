@@ -203,7 +203,7 @@ class RouteAuthorizationTests(unittest.TestCase):
             event.remove(self.engine, "before_cursor_execute", capture_sql)
 
         self.assertEqual(response.status_code, 200)
-        self.assertIn("750", response.text)
+        self.assertIn("750 ₽", response.text)
         self.assertEqual(len(statements), 1)
         self.assertIn("sum(", statements[0])
         self.assertIn("case", statements[0])
