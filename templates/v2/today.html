@@ -19,7 +19,7 @@
       </div>
       <div class="fc-top-actions">
         <button class="fc-icon-button" type="button" id="theme-toggle" aria-label="Переключить тему" title="Переключить тему">◐</button>
-        <button class="fc-icon-button" type="button" aria-label="Профиль и настройки" title="Профиль и настройки">◉</button>
+        <div class="fc-icon-button" aria-hidden="true" title="Профиль и настройки">◉</div>
       </div>
     </header>
 
@@ -47,7 +47,7 @@
       <article class="fc-card fc-card-side">
         <div class="fc-card-head">
           <div class="fc-card-title"><span class="fc-card-icon">▦</span> Задачи</div>
-          <a class="fc-card-link" href="/app/tasks">Все задачи</a>
+          <span class="fc-card-link">Все задачи</span>
         </div>
         <div class="fc-metric-row">
           <div class="fc-metric">
@@ -66,7 +66,7 @@
       <article class="fc-card fc-card-half">
         <div class="fc-card-head">
           <div class="fc-card-title"><span class="fc-card-icon">⌁</span> Семейный календарь</div>
-          <a class="fc-card-link" href="/app/family">Открыть</a>
+          <span class="fc-card-link">Открыть</span>
         </div>
         <div class="fc-empty">
           <span class="fc-empty-symbol">◷</span>
@@ -77,7 +77,7 @@
       <article class="fc-card fc-card-half">
         <div class="fc-card-head">
           <div class="fc-card-title"><span class="fc-card-icon">₽</span> Финансы</div>
-          <a class="fc-card-link" href="/app/finance">Подробно</a>
+          <span class="fc-card-link">Подробно</span>
         </div>
         <div class="fc-empty">
           <span class="fc-empty-symbol">↗</span>
@@ -88,7 +88,7 @@
       <article class="fc-card fc-card-half">
         <div class="fc-card-head">
           <div class="fc-card-title"><span class="fc-card-icon">⌑</span> Покупки</div>
-          <a class="fc-card-link" href="/app/shopping">Список</a>
+          <span class="fc-card-link">Список</span>
         </div>
         <div class="fc-empty">
           <span class="fc-empty-symbol">＋</span>
@@ -99,7 +99,7 @@
       <article class="fc-card fc-card-half">
         <div class="fc-card-head">
           <div class="fc-card-title"><span class="fc-card-icon">◒</span> Меню на сегодня</div>
-          <a class="fc-card-link" href="/app/shopping">Меню недели</a>
+          <span class="fc-card-link">Меню недели</span>
         </div>
         <div class="fc-empty">
           <span class="fc-empty-symbol">⌂</span>
@@ -110,7 +110,7 @@
       <article class="fc-card fc-card-half">
         <div class="fc-card-head">
           <div class="fc-card-title"><span class="fc-card-icon">♡</span> Здоровье семьи</div>
-          <a class="fc-card-link" href="/app/family/health">Открыть</a>
+          <span class="fc-card-link">Открыть</span>
         </div>
         <div class="fc-empty">
           <span class="fc-empty-symbol">＋</span>
@@ -121,7 +121,7 @@
       <article class="fc-card fc-card-half">
         <div class="fc-card-head">
           <div class="fc-card-title"><span class="fc-card-icon">⌂</span> Дом и вещи</div>
-          <a class="fc-card-link" href="/app/family/home">Открыть</a>
+          <span class="fc-card-link">Открыть</span>
         </div>
         <div class="fc-empty">
           <span class="fc-empty-symbol">⌕</span>
@@ -133,11 +133,11 @@
   </main>
 
   <nav class="fc-bottom-nav" aria-label="Основная навигация">
-    <button class="fc-nav-item" aria-current="page" type="button"><span>⌂</span><span>Сегодня</span></button>
-    <button class="fc-nav-item" type="button"><span>♧</span><span>Семья</span></button>
-    <button class="fc-nav-item" type="button"><span>⌑</span><span>Покупки</span></button>
-    <button class="fc-nav-item" type="button"><span>₽</span><span>Финансы</span></button>
-    <button class="fc-nav-item" type="button"><span>✧</span><span>Развитие</span></button>
+    <div class="fc-nav-item" aria-current="page"><span>⌂</span><span>Сегодня</span></div>
+    <div class="fc-nav-item"><span>♧</span><span>Семья</span></div>
+    <div class="fc-nav-item"><span>⌑</span><span>Покупки</span></div>
+    <div class="fc-nav-item"><span>₽</span><span>Финансы</span></div>
+    <div class="fc-nav-item"><span>✧</span><span>Развитие</span></div>
   </nav>
   <script src="/assets/v2/today.js" defer></script>
 </body>
