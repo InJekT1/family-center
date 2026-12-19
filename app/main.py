@@ -1861,32 +1861,70 @@ def home(
         elif mr.custom_title:
             weekly_plan_map[(mr.day_index, mr.meal_type)] = mr.custom_title
 
-    # Планы на конкретные даты: ограничиваем горизонт одним годом, чтобы
-    # экран оставался быстрым и предсказуемым.
+    # Загружаем планы отдельными небольшими выборками: выбранная неделя
+    # нужна для меню и корзины, текущий месяц — для календаря, а список
+    # будущих дат ограничен ближайшими 100 записями.
     plans_until = max_week_start + timedelta(days=6)
-    dated_meal_rows = (
+    calendar_first = meal_today.replace(day=1)
+    calendar_start = calendar_first - timedelta(days=calendar_first.weekday())
+    calendar_until = calendar_start + timedelta(days=41)
+    meal_data_enabled = tab == "shopping" and user.show_recipes
+    dated_week_rows = (
+        db.query(models.DatedMealPlan).filter(
+            models.DatedMealPlan.family_id == family.id,
+            models.DatedMealPlan.plan_date >= selected_week_start.strftime("%Y-%m-%d"),
+            models.DatedMealPlan.plan_date <= (selected_week_start + timedelta(days=6)).strftime("%Y-%m-%d"),
+        ).order_by(models.DatedMealPlan.plan_date, models.DatedMealPlan.meal_type).all()
+        if meal_data_enabled else []
+    )
+    calendar_dated_rows = (
+        db.query(models.DatedMealPlan).filter(
+            models.DatedMealPlan.family_id == family.id,
+            models.DatedMealPlan.plan_date >= calendar_start.strftime("%Y-%m-%d"),
+            models.DatedMealPlan.plan_date <= calendar_until.strftime("%Y-%m-%d"),
+        ).all()
+        if meal_data_enabled else []
+    )
+    dated_meal_plans_count = (
+        db.query(func.count(models.DatedMealPlan.id)).filter(
+            models.DatedMealPlan.family_id == family.id,
+            models.DatedMealPlan.plan_date >= current_week_start.strftime("%Y-%m-%d"),
+            models.DatedMealPlan.plan_date <= plans_until.strftime("%Y-%m-%d"),
+        ).scalar() or 0
+        if meal_data_enabled else 0
+    )
+    dated_meal_list_rows = (
         db.query(models.DatedMealPlan).filter(
             models.DatedMealPlan.family_id == family.id,
             models.DatedMealPlan.plan_date >= current_week_start.strftime("%Y-%m-%d"),
             models.DatedMealPlan.plan_date <= plans_until.strftime("%Y-%m-%d"),
-        ).order_by(models.DatedMealPlan.plan_date, models.DatedMealPlan.meal_type).all()
-        if tab == "shopping" and user.show_recipes else []
+        ).order_by(models.DatedMealPlan.plan_date, models.DatedMealPlan.meal_type)
+        .limit(100).all()
+        if meal_data_enabled else []
     )
-    dated_meal_plans = []
+    dated_meal_plans = [
+        {
+            "obj": plan,
+            "title": (
+                rec_map[plan.recipe_id].title
+                if plan.recipe_id and plan.recipe_id in rec_map
+                else (plan.custom_title or "Блюдо не указано")
+            ),
+        }
+        for plan in dated_meal_list_rows
+    ]
     dated_week_map = {}
-    for plan in dated_meal_rows:
+    for plan in dated_week_rows:
         recipe = rec_map.get(plan.recipe_id) if plan.recipe_id else None
         title = recipe.title if recipe else (plan.custom_title or "Блюдо не указано")
-        dated_meal_plans.append({"obj": plan, "title": title})
         try:
             plan_day = datetime.strptime(plan.plan_date, "%Y-%m-%d").date()
         except (TypeError, ValueError):
             continue
-        if selected_week_start <= plan_day <= selected_week_start + timedelta(days=6):
-            day_index = (plan_day - selected_week_start).days
-            dated_week_map[(day_index, plan.meal_type)] = {
-                "obj": plan, "title": title, "recipe": recipe
-            }
+        day_index = (plan_day - selected_week_start).days
+        dated_week_map[(day_index, plan.meal_type)] = {
+            "obj": plan, "title": title, "recipe": recipe
+        }
 
     # Данные для выбранной недели. Недельный шаблон показываем только
     # в текущей неделе; будущие недели состоят из планов на конкретные даты.
@@ -1918,8 +1956,6 @@ def home(
     current_week_day_dates = [
         current_week_start + timedelta(days=day_index) for day_index in range(7)
     ]
-    calendar_first = meal_today.replace(day=1)
-    calendar_start = calendar_first - timedelta(days=calendar_first.weekday())
     calendar_slots = {}
     meal_order = ("breakfast", "lunch", "dinner")
     for day_index, plan_date in enumerate(current_week_day_dates):
@@ -1927,7 +1963,7 @@ def home(
             meal_type for meal_type in meal_order
             if weekly_plan_map.get((day_index, meal_type))
         }
-    for plan in dated_meal_rows:
+    for plan in calendar_dated_rows:
         try:
             plan_day = datetime.strptime(plan.plan_date, "%Y-%m-%d").date()
         except (TypeError, ValueError):
