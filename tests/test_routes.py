@@ -10668,6 +10668,9 @@ class RouteAuthorizationTests(unittest.TestCase):
         # Users without a preference row retain the historical all-enabled behavior.
         self.assertTrue(main_module._push_category_enabled(None, 456, "tasks", cache))
         self.assertTrue(main_module._push_category_enabled(None, 123, "unknown", cache))
+        scalar_cache = {789: {"tasks_enabled": False, "health_enabled": True}}
+        self.assertFalse(main_module._push_category_enabled(None, 789, "tasks", scalar_cache))
+        self.assertTrue(main_module._push_category_enabled(None, 789, "health", scalar_cache))
 
     def test_scheduled_push_category_is_persisted_and_disabled_items_are_skipped(self):
         now_dt = main_module.realtime.now_msk()
