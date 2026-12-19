@@ -742,7 +742,7 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn('id="recipe-filter-empty"', template)
         self.assertIn("function filterRecipes()", script)
         self.assertIn("row.dataset.ringredients", script)
-        self.assertIn("box.dataset.category === category", script)
+        self.assertIn("row.category === category", script)
 
     def test_reverse_proxy_origin_scheme_preserves_csrf_host_validation(self):
         from app.main import _external_origin_scheme, _is_same_origin_websocket
