@@ -4199,3 +4199,40 @@ class RecipeCatalogFilterTests(unittest.TestCase):
         self.assertIn("recipe-filter-empty", script)
         self.assertIn('oninput="filterRecipes()"', template)
         self.assertIn('onchange="filterRecipes()"', template)
+
+
+class LazyRecipeCatalogTests(unittest.TestCase):
+    def test_recipe_catalog_and_all_picker_options_are_loaded_on_demand(self):
+        root = Path(__file__).resolve().parents[1]
+        main = (root / "app" / "main.py").read_text(encoding="utf-8")
+        script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        shopping = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
+        modals = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        navigation = (root / "static" / "family-center-ui.js").read_text(encoding="utf-8")
+
+        catalog_route = main.index('@app.get("/api/recipes/catalog")')
+        detail_route = main.index('@app.get("/api/recipes/{recipe_id}")')
+        self.assertLess(catalog_route, detail_route)
+        endpoint = main[catalog_route:detail_route]
+        self.assertIn("user.show_recipes", endpoint)
+        self.assertIn("models.Recipe.family_id == user.family_id", endpoint)
+        self.assertIn("models.Recipe.owner_id == user.id", endpoint)
+        self.assertIn("models.Recipe.is_shared == True", endpoint)
+        self.assertIn("can_user_see(recipe, user.id)", endpoint)
+        self.assertIn('"ingredients": recipe.ingredients or ""', endpoint)
+
+        self.assertIn("const allRecipes = {};", script)
+        self.assertIn("async function ensureRecipeCatalogLoaded()", script)
+        self.assertIn("fetch('/api/recipes/catalog'", script)
+        self.assertIn("window.ensureRecipeCatalogLoaded = ensureRecipeCatalogLoaded", script)
+        self.assertIn("await ensureRecipeCatalogLoaded()", script)
+        self.assertIn("catalogRoot.replaceChildren()", script)
+        self.assertIn("title.textContent = recipe.title", script)
+        self.assertIn("datedSelect.replaceChildren", script)
+        self.assertIn("targetView === 'recipes'", navigation)
+
+        self.assertIn('id="recipe-catalog-content"', shopping)
+        self.assertNotIn("recipes_by_cat.items()", shopping)
+        self.assertNotIn("recipes_by_cat.items()", modals)
+        self.assertIn('id="mc-rec-select" hidden', modals)
+        self.assertIn('id="dm-recipe-id"', modals)
