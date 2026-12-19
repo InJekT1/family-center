@@ -191,7 +191,7 @@ registry.registerLevel('b2', []);
 registry.registerLevel('c1', []);
 registry.registerLevel('c2', []);
 const legacyNormalize = value => String(value || '').normalize('NFKC').toLocaleLowerCase('en')
-  .replace(/[’‘]/g, "'").replace(/^[\\s"'“”([{]+|[\\s"'“”.,!?;:)}\\]]+$/g, '').replace(/\\s+/g, ' ').trim();
+  .replace(/[’‘]/g, "'").replace(/^[\s"'“”([{]+|[\s"'“”.,!?;:)}\]]+$/g, '').replace(/\s+/g, ' ').trim();
 const legacyKey = legacyNormalize(legacyRegistryWord.word) + '::' + legacyNormalize('default');
 let legacyHashA = 2166136261, legacyHashB = 0x9e3779b9;
 for (let i = 0; i < legacyKey.length; i++) {
