@@ -1,0 +1,146 @@
+from datetime import date, datetime, timedelta
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ...modules.identity.models import User
+from ..recipes.service import get_recipe
+from .models import DatedMealPlan, WeeklyMealPlan
+from .schemas import MEAL_TYPES, MealSlotUpdate
+
+
+def list_week(db: Session, user: User) -> list[dict]:
+    if user.family_id is None:
+        return []
+    rows = db.scalars(select(WeeklyMealPlan).where(
+        WeeklyMealPlan.family_id == user.family_id
+    ).order_by(WeeklyMealPlan.day_index, WeeklyMealPlan.meal_type)).all()
+    return [_serialize_weekly(db, row) for row in rows]
+
+
+def _serialize_weekly(db: Session, row: WeeklyMealPlan) -> dict:
+    from ..recipes.models import Recipe
+    recipe = db.get(Recipe, row.recipe_id) if row.recipe_id else None
+    return {
+        "id": row.id, "day_index": row.day_index, "meal_type": row.meal_type,
+        "recipe_id": row.recipe_id, "recipe_title": recipe.title if recipe else None,
+        "custom_title": row.custom_title, "updated_at": row.updated_at.isoformat(),
+    }
+
+
+def _serialize_dated(db: Session, row: DatedMealPlan) -> dict:
+    from ..recipes.models import Recipe
+    recipe = db.get(Recipe, row.recipe_id) if row.recipe_id else None
+    return {
+        "id": row.id, "plan_date": row.plan_date.isoformat(), "meal_type": row.meal_type,
+        "recipe_id": row.recipe_id, "recipe_title": recipe.title if recipe else None,
+        "custom_title": row.custom_title, "updated_at": row.updated_at.isoformat(),
+    }
+
+
+def _validated_recipe(db: Session, user: User, recipe_id: int | None):
+    if recipe_id is None:
+        return None
+    recipe = get_recipe(db, user, recipe_id)
+    if recipe is None:
+        raise ValueError("Рецепт не найден или недоступен")
+    return recipe
+
+
+def set_weekly_slot(
+    db: Session, user: User, day_index: int, meal_type: str, payload: MealSlotUpdate
+) -> dict:
+    if user.family_id is None:
+        raise ValueError("Пользователь не состоит в семье")
+    if day_index not in range(7) or meal_type not in MEAL_TYPES:
+        raise ValueError("Некорректный день или приём пищи")
+    recipe = _validated_recipe(db, user, payload.recipe_id)
+    row = db.scalar(select(WeeklyMealPlan).where(
+        WeeklyMealPlan.family_id == user.family_id,
+        WeeklyMealPlan.day_index == day_index,
+        WeeklyMealPlan.meal_type == meal_type,
+    ))
+    if row is None:
+        row = WeeklyMealPlan(
+            family_id=user.family_id, day_index=day_index, meal_type=meal_type
+        )
+        db.add(row)
+    row.recipe_id = recipe.id if recipe else None
+    row.custom_title = payload.custom_title.strip()
+    row.updated_at = datetime.utcnow()
+    db.commit()
+    db.refresh(row)
+    return _serialize_weekly(db, row)
+
+
+def list_dated_slots(
+    db: Session, user: User, from_date: date, to_date: date
+) -> list[dict]:
+    if user.family_id is None:
+        return []
+    rows = db.scalars(select(DatedMealPlan).where(
+        DatedMealPlan.family_id == user.family_id,
+        DatedMealPlan.plan_date >= from_date,
+        DatedMealPlan.plan_date <= to_date,
+    ).order_by(DatedMealPlan.plan_date, DatedMealPlan.meal_type)).all()
+    return [_serialize_dated(db, row) for row in rows]
+
+
+def set_dated_slot(
+    db: Session, user: User, plan_date: date, meal_type: str, payload: MealSlotUpdate
+) -> dict:
+    if user.family_id is None:
+        raise ValueError("Пользователь не состоит в семье")
+    if meal_type not in MEAL_TYPES:
+        raise ValueError("Некорректный приём пищи")
+    recipe = _validated_recipe(db, user, payload.recipe_id)
+    row = db.scalar(select(DatedMealPlan).where(
+        DatedMealPlan.family_id == user.family_id,
+        DatedMealPlan.plan_date == plan_date,
+        DatedMealPlan.meal_type == meal_type,
+    ))
+    if row is None:
+        row = DatedMealPlan(
+            family_id=user.family_id, plan_date=plan_date, meal_type=meal_type
+        )
+        db.add(row)
+    row.recipe_id = recipe.id if recipe else None
+    row.custom_title = payload.custom_title.strip()
+    row.updated_at = datetime.utcnow()
+    db.commit()
+    db.refresh(row)
+    return _serialize_dated(db, row)
+
+
+def delete_dated_slot(db: Session, user: User, plan_date: date, meal_type: str) -> bool:
+    row = db.scalar(select(DatedMealPlan).where(
+        DatedMealPlan.family_id == user.family_id,
+        DatedMealPlan.plan_date == plan_date,
+        DatedMealPlan.meal_type == meal_type,
+    ))
+    if row is None:
+        return False
+    db.delete(row)
+    db.commit()
+    return True
+
+
+def weekly_ingredients(db: Session, user: User) -> list[str]:
+    ingredients = []
+    for slot in list_week(db, user):
+        recipe_id = slot["recipe_id"]
+        if not recipe_id:
+            continue
+        from ..recipes.models import Recipe
+        recipe = db.get(Recipe, recipe_id)
+        if not recipe:
+            continue
+        for part in recipe.ingredients.replace("\n", ",").split(","):
+            clean = part.strip()
+            if clean and clean not in ingredients:
+                ingredients.append(clean)
+    return ingredients
+
+
+def next_seven_days(today: date) -> tuple[date, date]:
+    return today, today + timedelta(days=6)
