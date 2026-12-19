@@ -2,6 +2,21 @@
     <style>
         #today.active { display:flex; flex-direction:column; gap:12px; }
         #today .card { margin-bottom:0; }
+        #today .today-shop-stores { display:flex; flex-direction:column; gap:5px; margin:4px 0 8px; }
+        #today .today-shop-store { border:1px solid var(--border); border-radius:11px; padding:0 9px; background:var(--surface-2,var(--bg)); }
+        #today .today-shop-store > summary { display:flex; align-items:center; gap:8px; min-height:34px; cursor:pointer; list-style:none; }
+        #today .today-shop-store > summary::-webkit-details-marker { display:none; }
+        #today .today-shop-store > summary::after { content:"⌄"; margin-left:auto; color:var(--muted); font-size:16px; transition:transform .15s ease; }
+        #today .today-shop-store[open] > summary::after { transform:rotate(180deg); }
+        #today .today-shop-store-name { min-width:0; font-size:12px; font-weight:750; color:var(--text); }
+        #today .today-shop-store-count { display:inline-flex; align-items:center; justify-content:center; min-width:20px; height:19px; padding:0 5px; border-radius:99px; background:var(--card); color:var(--muted); font-size:10px; font-weight:700; }
+        #today .today-shop-store-items { padding:0 0 3px; }
+        #today .today-shop-store .today-task.shop-check-row { display:flex; align-items:center; gap:8px; min-height:32px; padding:3px 0; margin:0; border-bottom:1px solid var(--border); }
+        #today .today-shop-store .today-task.shop-check-row:last-child { border-bottom:0; }
+        #today .today-shop-store .shop-item-cb { appearance:auto; width:17px; height:17px; min-width:17px; flex:0 0 17px; margin:0; padding:0; }
+        #today .today-shop-item-name { min-width:0; flex:1; font-size:12px; line-height:1.25; overflow-wrap:anywhere; }
+        #today .today-shop-item-name small { color:var(--muted); font-size:10px; }
+        #today .today-shop-item-name.is-bought { color:var(--muted); text-decoration:line-through; }
         #today .today-hero { padding:14px 16px; border:1px solid var(--border); border-radius:18px; background:var(--card); color:var(--text); margin:0; box-shadow:none; }
         #today .today-title { font-size:19px; line-height:1.25; font-weight:800; margin:0 0 3px; letter-spacing:-.025em; }
         #today .today-date { color:var(--muted); font-size:12px; margin-top:3px; }
@@ -221,17 +236,24 @@
                         <button type="submit" class="success" style="width:44px;min-width:44px;height:40px;padding:0;">+</button>
                     </form>
                     {% if shopping_by_store %}
-                    <details class="today-shop-stores" style="margin:4px 0 8px;"><summary style="font-size:12px;font-weight:700;color:var(--muted);padding:7px 0;cursor:pointer;">Магазины и товары · показать список</summary>
+                    <div class="today-shop-stores" aria-label="Список покупок по магазинам">
                     {% for store_title, items in shopping_by_store.items() %}
-                    <div style="font-size:11px;font-weight:750;color:var(--muted);margin:8px 0 3px;">{{ store_title }}</div>
-                    {% for item in items %}
-                    <div class="today-task shop-check-row{% if item.is_bought %} is-bought{% endif %}" style="padding:7px 0;">
-                        <input type="checkbox" class="shop-item-cb" value="{{ item.id }}" aria-label="{% if item.is_bought %}Включить купленный товар {{ item.name | e }} в чек{% else %}Выбрать {{ item.name | e }}{% endif %}" onchange="this.closest('.shop-check-row').classList.toggle('row-checked', this.checked)" {% if item.is_bought %}checked{% endif %} style="width:22px;height:22px;margin:0;flex:0 0 22px;">
-                        <div style="flex:1;min-width:0;font-size:13px;{% if item.is_bought %}text-decoration:line-through;color:var(--muted);{% endif %}">{{ item.name }}{% if item.weight %} <span class="today-muted">· {{ item.weight }}</span>{% endif %}</div>
-                    </div>
-                    {% endfor %}
-                    {% endfor %}
+                    <details class="today-shop-store" open>
+                        <summary class="today-shop-store-summary">
+                            <span class="today-shop-store-name">{{ store_title }}</span>
+                            <span class="today-shop-store-count">{{ items | length }}</span>
+                        </summary>
+                        <div class="today-shop-store-items">
+                        {% for item in items %}
+                        <label class="today-task shop-check-row{% if item.is_bought %} is-bought{% endif %}">
+                            <input type="checkbox" class="shop-item-cb" value="{{ item.id }}" aria-label="{% if item.is_bought %}Включить купленный товар {{ item.name | e }} в чек{% else %}Выбрать {{ item.name | e }}{% endif %}" onchange="this.closest('.shop-check-row').classList.toggle('row-checked', this.checked)" {% if item.is_bought %}checked{% endif %}>
+                            <span class="today-shop-item-name{% if item.is_bought %} is-bought{% endif %}">{{ item.name }}{% if item.weight %} <small>· {{ item.weight }}</small>{% endif %}</span>
+                        </label>
+                        {% endfor %}
+                        </div>
                     </details>
+                    {% endfor %}
+                    </div>
                     {% else %}<div class="today-empty">Список покупок пока пуст.</div>{% endif %}
                     <button type="button" class="success" style="width:100%;height:44px;margin-top:10px;" onclick="openCloseReceiptModal()">🧾 Закрыть чек</button>
                 </div>
