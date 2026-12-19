@@ -172,6 +172,51 @@
     };
     fillRecipeSelect("meal-recipe-select");
     fillRecipeSelect("dated-recipe-select");
+    const recipeList = document.getElementById("recipe-list");
+    recipeList.replaceChildren();
+    const recipes = mealData.recipes || [];
+    if (!recipes.length) {
+      const empty = document.createElement("p");
+      empty.className = "fc-list-empty";
+      empty.textContent = "Рецептов пока нет.";
+      recipeList.append(empty);
+    }
+    recipes.forEach((recipe) => {
+      const row = document.createElement("div");
+      row.className = "fc-data-row";
+      const copy = document.createElement("span");
+      copy.className = "fc-shopping-copy";
+      const title = document.createElement("strong");
+      title.textContent = recipe.title;
+      const meta = document.createElement("small");
+      meta.textContent = [recipe.category, recipe.ingredients].filter(Boolean).join(" · ");
+      copy.append(title, meta);
+      const add = document.createElement("button");
+      add.type = "button";
+      add.className = "fc-text-button";
+      add.textContent = "В покупки";
+      add.addEventListener("click", async () => {
+        add.disabled = true;
+        try {
+          const result = await apiRequest("/api/v2/recipes/" + recipe.id + "/add-to-shopping", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({})
+          });
+          const note = document.getElementById("dashboard-note");
+          note.textContent = result.created_count
+            ? "Добавлено в покупки: " + result.created_count + (result.skipped_count ? ", уже есть: " + result.skipped_count : "") + "."
+            : "Все ингредиенты этого рецепта уже есть в списке покупок.";
+          await showDashboard();
+        } catch (error) {
+          document.getElementById("dashboard-note").textContent = error.message;
+        } finally {
+          add.disabled = false;
+        }
+      });
+      row.append(copy, add);
+      recipeList.append(row);
+    });
     const datedList = document.getElementById("dated-meals-list");
     datedList.replaceChildren();
     (mealData.dated || []).slice(0, 8).forEach((item) => {
