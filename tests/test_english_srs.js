@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const storage = new Map();
 const context = {
-  window: { dispatchEvent() {} },
+  window: { FamilyEnglishSyncReady: true, FamilyEnglishLegacyImportPending: false, addEventListener() {}, dispatchEvent() {} },
   localStorage: {
     getItem(key) { return storage.has(key) ? storage.get(key) : null; },
     setItem(key, value) { storage.set(key, String(value)); }
@@ -77,4 +77,43 @@ assert.equal(srs.due([apple], now + 2 * 86400000).length, 1);
 const retry = srs.rate(apple, false, now + 2 * 86400000);
 assert.equal(retry.step, 0);
 assert.equal(retry.dueAt, now + 2 * 86400000 + 10 * 60 * 1000);
+
+const deferredStorage = new Map();
+const deferredListeners = {};
+const deferredContext = {
+  window: {
+    FamilyEnglishSyncReady: false,
+    FamilyEnglishLegacyImportPending: true,
+    addEventListener(name, callback) { deferredListeners[name] = callback; },
+    dispatchEvent() {}
+  },
+  localStorage: {
+    getItem(key) { return deferredStorage.has(key) ? deferredStorage.get(key) : null; },
+    setItem(key, value) { deferredStorage.set(key, String(value)); }
+  },
+  Event: function Event(type) { this.type = type; },
+  Date,
+  console
+};
+vm.createContext(deferredContext);
+vm.runInContext(fs.readFileSync('static/english_vocabulary_registry.js', 'utf8'), deferredContext);
+vm.runInContext(fs.readFileSync('static/english_srs.js', 'utf8'), deferredContext);
+const deferredRegistry = deferredContext.window.FamilyEnglishWordRegistry;
+const deferredSrs = deferredContext.window.FamilyEnglishSRS;
+const deferredWord = { id: '2-0', word: 'take care', translation: 'заботиться' };
+deferredRegistry.registerLevel('a2', [deferredWord]);
+deferredStorage.set('familyCenterEnglishA2WordReview_v1', JSON.stringify([
+  { id: '2-0', repetitions: 3, interval: 3, attempts: 6, dueAt: now + 86400000 }
+]));
+const deferredResult = deferredSrs.importLegacy('a2', [deferredWord], []);
+assert.equal(deferredResult.pending, true, 'legacy migration must wait for account sync and explicit consent');
+assert.equal(deferredSrs.get(deferredWord), null, 'unscoped legacy progress must not be imported before consent');
+deferredContext.window.FamilyEnglishSyncReady = true;
+deferredListeners['family-english-sync-ready']();
+assert.equal(deferredSrs.get(deferredWord), null, 'sync readiness alone must not bypass legacy ownership consent');
+deferredContext.window.FamilyEnglishLegacyImportPending = false;
+deferredListeners['family-english-legacy-imported']();
+assert.equal(deferredSrs.get(deferredWord).attempts, 6, 'confirmed account-scoped legacy progress must be imported after consent');
+assert.equal(deferredSrs.get(deferredWord).step, 3);
+
 console.log('Shared English SRS tests passed: canonical deduplication, migration, idempotency, intervals, and retry scheduling.');
