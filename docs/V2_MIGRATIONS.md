@@ -11,7 +11,9 @@ Revision `0001_v2_core` creates only the new v2-owned tables:
 - `tasks` — family-scoped tasks.
 - `calendar_events` — family-scoped calendar events.
 
-Revision `0002_v2_shopping` adds `shopping_items_v2` with family ownership, item-level store, quantity, notes, purchased state, and purchase timestamp. It is separate from legacy shopping tables; no existing shopping data is copied or altered.\n\nRevision `0003_v2_meals` adds `recipes_v2`, `weekly_meal_plans_v2`, and `dated_meal_plans_v2`. Recipe visibility is owner/family scoped; the weekly plan has seven weekday slots with breakfast/lunch/dinner, while date-specific plans remain separate. Existing legacy recipes and meal plans are not copied or altered.
+Revision `0002_v2_shopping` adds `shopping_items_v2` with family ownership, item-level store, quantity, notes, purchased state, and purchase timestamp. It is separate from legacy shopping tables; no existing shopping data is copied or altered.
+
+Revision `0003_v2_meals` adds `recipes_v2`, `weekly_meal_plans_v2`, and `dated_meal_plans_v2`. Recipe visibility is owner/family scoped; the weekly plan has seven weekday slots with breakfast/lunch/dinner, while date-specific plans remain separate. Existing legacy recipes and meal plans are not copied or altered.
 
 It deliberately does not create, rename, or alter the legacy `users` and `families` tables. Those tables are prerequisites and must already exist with compatible primary keys. A full legacy-to-v2 data mapping is a separate, reviewed migration project.
 
