@@ -1768,13 +1768,42 @@ body .bottom-nav .nav-item.active{background:var(--accent-soft)!important;color:
 }
 
 /* Add-product row: store selector sits beside the product name; compact action label. */
-#shopping .fc-shopping-quick-form{grid-template-columns:minmax(0,1fr) minmax(105px,.62fr) auto;align-items:center;gap:7px;}
-#shopping .fc-shopping-store-field{grid-column:2;display:block;min-width:0;margin:0;}
+/* Shopping list layout: keep the add form and the actual list as separate cards. */
+#shopping .fc-shopping-add{min-width:0;margin-bottom:10px;}
+#shopping .fc-shopping-quick-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,.58fr) auto;grid-template-rows:auto auto;align-items:center;gap:8px;min-width:0;}
+#shopping .fc-shopping-name-wrap{grid-column:1;grid-row:1;min-width:0;}
+#shopping .fc-shopping-name-wrap input[name="name"]{box-sizing:border-box;width:100%;min-width:0;height:44px;margin:0;font-size:15px;}
+#shopping .fc-shopping-quick-form #prod-suggestions{grid-column:1/-1;grid-row:2;width:100%;margin-top:-2px;}
+#shopping .fc-shopping-store-field{grid-column:2;grid-row:1;display:block;min-width:0;margin:0;}
 #shopping .fc-shopping-store-field>span{display:none;}
-#shopping .fc-shopping-store-select{height:44px;min-height:44px;padding-inline:8px;font-size:12px;}
-#shopping .fc-shopping-add-submit{font-size:11px;font-weight:650;padding-inline:9px;gap:3px;}
+#shopping .fc-shopping-store-select{box-sizing:border-box;width:100%;height:44px;min-height:44px;margin:0;padding-inline:8px;font-size:12px;}
+#shopping .fc-shopping-add-submit{grid-column:3;grid-row:1;width:auto;min-width:94px;min-height:44px;height:44px;padding-inline:10px;font-size:12px;font-weight:700;white-space:nowrap;}
 #shopping .fc-shopping-add-submit span{font-size:14px;}
-@media(max-width:420px){#shopping .fc-shopping-quick-form{grid-template-columns:minmax(0,1fr) minmax(100px,.58fr);gap:7px;}#shopping .fc-shopping-add-submit{grid-column:1/-1;width:100%;height:38px;min-height:38px;font-size:11px;}#shopping .fc-shopping-store-field{grid-column:2;}}
+#shopping .fc-shopping-advanced{grid-column:1/-1;grid-row:3;min-width:0;}
+#shopping .fc-shopping-list-card{min-width:0;margin-top:0;padding:12px!important;}
+#shopping .fc-shopping-list{min-width:0;}
+#shopping .fc-shopping-list-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
+#shopping .fc-shopping-store{min-width:0;overflow:hidden;margin:0 0 9px!important;padding:10px 11px!important;border:1px solid var(--border);border-radius:14px;background:var(--card);}
+#shopping .fc-shopping-store>summary{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;min-width:0;line-height:1.35;}
+#shopping .fc-shopping-store>summary .fc-shopping-store-hint{margin-left:auto;font-size:10px;font-weight:500;color:var(--muted);}
+#shopping .fc-shopping-aisle{min-width:0;overflow:hidden;}
+#shopping .fc-shopping-aisle>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+#shopping .fc-shopping-list .shop-check-row{display:flex;align-items:center;min-width:0;gap:7px;}
+#shopping .fc-shopping-list .shop-check-row>div[onclick]{flex:1 1 0;min-width:0;overflow-wrap:anywhere;}
+#shopping .fc-shopping-list .shop-check-row>button,
+#shopping .fc-shopping-list .shop-check-row>form{flex:0 0 auto;}
+@media(max-width:600px){
+  #shopping .fc-shopping-quick-form{grid-template-columns:minmax(0,1fr) minmax(104px,.58fr);grid-template-rows:auto auto auto;gap:7px;}
+  #shopping .fc-shopping-name-wrap{grid-column:1;grid-row:1;}
+  #shopping .fc-shopping-store-field{grid-column:2;grid-row:1;}
+  #shopping .fc-shopping-add-submit{grid-column:1/-1;grid-row:2;width:100%;min-width:0;height:40px;min-height:40px;}
+  #shopping .fc-shopping-advanced{grid-column:1/-1;grid-row:3;}
+  #shopping .fc-shopping-quick-form #prod-suggestions{grid-row:2;}
+  #shopping .fc-shopping-list-card{padding:11px!important;}
+  #shopping .fc-shopping-store>summary .fc-shopping-store-hint{display:none;}
+  #shopping .fc-shopping-list .shop-check-row{gap:6px;padding-inline:2px!important;}
+}
+@media(max-width:360px){#shopping .fc-shopping-quick-form{grid-template-columns:minmax(0,1fr) 100px;}#shopping .fc-shopping-list-heading h3{font-size:15px;}}
 
 /* Compact Health overview counters, consistent with the shared card surfaces. */
 #health .fc-health-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px;padding:10px;border:1px solid var(--border);border-radius:16px;background:var(--card);}
