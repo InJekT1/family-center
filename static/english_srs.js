@@ -85,18 +85,19 @@
     let legacy=null;
     try{legacy=JSON.parse(localStorage.getItem('familyCenterEnglishVocabularyProgress_v1')||'null');}
     catch(_){return 0;}
+    // Do not mark the migration complete when this key is absent: an account
+    // snapshot or a later sync event may make the old progress available.
+    if(!legacy||typeof legacy!=='object'||Array.isArray(legacy))return 0;
     let imported=0;
-    if(legacy&&typeof legacy==='object'&&!Array.isArray(legacy)){
-      required.forEach(level=>{
-        (api.wordsForLevel(level)||[]).forEach(word=>{
-          const item=legacy[legacyRegistryId(word)];
-          if(!item||typeof item!=='object')return;
-          const record=fromLegacy(item,word,level);
-          if(!record)return;
-          mergeRecord(idOf(word),record);imported++;
-        });
+    required.forEach(level=>{
+      (api.wordsForLevel(level)||[]).forEach(word=>{
+        const item=legacy[legacyRegistryId(word)];
+        if(!item||typeof item!=='object')return;
+        const record=fromLegacy(item,word,level);
+        if(!record)return;
+        mergeRecord(idOf(word),record);imported++;
       });
-    }
+    });
     state.imports['legacy-registry-v1']={at:new Date().toISOString(),count:imported};
     persist();
     return imported;
