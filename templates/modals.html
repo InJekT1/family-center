@@ -403,6 +403,7 @@
     </div>
 </div>
 
+{% if car %}
 <!-- ШТОРКИ АВТО -->
 <div id="sheet-car-calc" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-car-calc')">
     <div class="sheet" style="max-height:88vh; overflow-y:auto;">
@@ -584,6 +585,8 @@
         </form>
     </div>
 </div>
+
+{% endif %}
 
 <!-- ШТОРКА ИМПОРТА СЛОВ АНГЛИЙСКОГО -->
 <div id="sheet-eng-import" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-eng-import')">
