@@ -3666,6 +3666,7 @@ def add_shopping(request: Request, name: str = Form(...), store_name: str = Form
     if not user or not user.show_shopping:
         return RedirectResponse(url="/?tab=settings&err=module_access_disabled", status_code=303)
     clean_name = " ".join((name or "").split())
+    clean_store = "Любой"
     if clean_name and len(clean_name) <= 200 and math.isfinite(max_price) and 0 <= max_price <= 10000000:
         clean_store = _normalize_shopping_store(db, user.family_id, store_name)
         _ensure_product_catalog_entry(db, user.family_id, clean_name)
