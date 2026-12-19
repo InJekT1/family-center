@@ -2,7 +2,14 @@ import unittest
 from datetime import date
 
 from app.v2.modules.finance.schemas import FinanceTransactionCreate, FinanceCycleUpdate
-from app.v2.modules.finance.service import period_bounds
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+
+from app.v2.core.database import Base
+from app.v2.modules.family.models import Family
+from app.v2.modules.identity.models import User
+from app.v2.modules.finance.models import FinanceIncomeSchedule
+from app.v2.modules.finance.service import period_bounds, configured_close_day
 
 
 class FinancePeriodTests(unittest.TestCase):
@@ -23,6 +30,37 @@ class FinancePeriodTests(unittest.TestCase):
             period_bounds(date(2027, 2, 28), 31),
             (date(2027, 2, 1), date(2027, 2, 28)),
         )
+
+    def test_multiple_income_dates_for_one_member_are_supported(self):
+        payload = FinanceCycleUpdate(income_dates=[
+            {"user_id": 1, "day_of_month": 10, "title": "Основная зарплата"},
+            {"user_id": 1, "day_of_month": 15, "title": "Доплата"},
+            {"user_id": 1, "day_of_month": 25, "title": "Премия"},
+            {"user_id": 2, "day_of_month": 5, "title": "Зарплата супруги"},
+        ])
+        self.assertEqual(len(payload.income_dates), 4)
+
+    def test_latest_configured_income_date_sets_cycle_close(self):
+        engine = create_engine("sqlite:///:memory:")
+        Family.__table__.create(engine)
+        User.__table__.create(engine)
+        FinanceIncomeSchedule.__table__.create(engine)
+        with Session(engine) as db:
+            db.add(Family(id=1, name="Test", invite_code="test-family"))
+            db.flush()
+            db.add_all([
+                User(id=1, username="one", display_name="One", hashed_password="x", family_id=1),
+                User(id=2, username="two", display_name="Two", hashed_password="x", family_id=1),
+            ])
+            db.flush()
+            db.add_all([
+                FinanceIncomeSchedule(family_id=1, user_id=1, day_of_month=10, title="Salary"),
+                FinanceIncomeSchedule(family_id=1, user_id=1, day_of_month=25, title="Bonus"),
+                FinanceIncomeSchedule(family_id=1, user_id=2, day_of_month=5, title="Salary"),
+            ])
+            db.commit()
+            self.assertEqual(configured_close_day(db, 1), 25)
+        engine.dispose()
 
     def test_invalid_transaction_type_is_rejected(self):
         with self.assertRaises(ValueError):
