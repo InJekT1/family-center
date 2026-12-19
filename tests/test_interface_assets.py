@@ -4018,3 +4018,21 @@ class ShoppingAddProductDesignTests(unittest.TestCase):
         self.assertIn("#shopping .fc-shopping-add-submit", styles)
         self.assertIn("#shopping .fc-shopping-store-select", styles)
         self.assertIn("#shopping .fc-shopping-quick-actions", styles)
+
+
+class ShoppingItemEditDesignTests(unittest.TestCase):
+    def test_shopping_item_edit_sheet_keeps_existing_fields_and_uses_shared_form_style(self):
+        root = Path(__file__).resolve().parents[1]
+        modal = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        styles = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        start = modal.index('id="sheet-shop-detail"')
+        end = modal.index('id="sheet-buy-confirm"', start)
+        sheet = modal[start:end]
+        for field_id in ("sd-name", "sd-weight", "sd-store", "sd-price", "sd-url", "sd-actual-price"):
+            self.assertIn(f'id="{field_id}"', sheet)
+        self.assertIn('id="sd-form" method="post"', sheet)
+        self.assertIn('fc-shop-detail-extra', sheet)
+        self.assertIn('fc-shop-detail-save', sheet)
+        self.assertIn("openShopItemDetail", (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8"))
+        self.assertIn("#sheet-shop-detail .fc-shop-detail-field", styles)
+        self.assertIn("#sheet-shop-detail .fc-shop-detail-save", styles)
