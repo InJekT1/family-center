@@ -1055,6 +1055,16 @@ class InterfaceAssetTests(unittest.TestCase):
             self.assertIn(label, template, f"{filename} must identify its section")
             self.assertNotIn(">FAMILY CENTER</div>", template, f"{filename} still has a generic heading")
 
+    def test_stylesheet_cache_version_matches_offline_service_worker(self):
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
+        index_match = re.search(r'family-center-ui\\.css\\?v=(\\d+)', index)
+        worker_versions = re.findall(r'family-center-ui\\.css\\?v=(\\d+)', worker)
+        self.assertIsNotNone(index_match)
+        self.assertTrue(worker_versions)
+        self.assertEqual(set(worker_versions), {index_match.group(1)})
+
     def test_account_sync_scripts_wait_until_a_family_session_exists(self):
         root = Path(__file__).resolve().parents[1]
         english_sync = (root / "static" / "english_sync.js").read_text(encoding="utf-8")
