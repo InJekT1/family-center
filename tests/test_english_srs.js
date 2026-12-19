@@ -87,6 +87,33 @@ assert.equal(rated.step, 1);
 assert.equal(rated.dueAt, now + 86400000);
 assert.equal(srs.due([apple], now).length, 0);
 assert.equal(srs.due([apple], now + 2 * 86400000).length, 1);
+
+const oldA1Review = {
+  id: 'Базовые слова::get up', word: 'get up', category: 'Базовые слова',
+  step: 3, seen: 7, dueAt: now + 4 * 86400000
+};
+storage.set('familyCenterEnglishWordReview_v1', JSON.stringify([oldA1Review]));
+srs.importLegacy('a1', a1, []);
+assert.ok(srs.get(a1[0]).attempts >= 7, 'A1 category::word review IDs must resolve by their headword');
+
+const wrappedA2Word = { id: '2-1', word: 'take off', translation: 'взлетать' };
+registry.registerLevel('a2', [a2[0], wrappedA2Word]);
+storage.set('familyCenterEnglishA2WordReview_v1', JSON.stringify({
+  items: [{ id: '2-1', repetitions: 3, interval: 3, attempts: 6, dueAt: now + 2 * 86400000 }]
+}));
+const wrappedA2Import = srs.importLegacy('a2', [wrappedA2Word], []);
+assert.equal(wrappedA2Import.imported, 1, 'wrapped A2 {items:[...]} progress must migrate');
+assert.equal(srs.get(wrappedA2Word).attempts, 6);
+
+for (const level of ['b1', 'b2', 'c1', 'c2']) {
+  const word = { id: 'legacy-0', word: 'legacy ' + level, translation: 'старое ' + level };
+  registry.registerLevel(level, [word]);
+  const key = 'familyCenterEnglish' + level.toUpperCase() + 'Words_v1';
+  storage.set(key, JSON.stringify({ 'legacy-0': { step: 2, attempts: 5, dueAt: now + 3 * 86400000 } }));
+  const result = srs.importLegacy(level, [word], {});
+  assert.equal(result.imported, 1, level + ' legacy progress must migrate by stable source ID');
+  assert.equal(srs.get(word).attempts, 5);
+}
 const retry = srs.rate(apple, false, now + 2 * 86400000);
 assert.equal(retry.step, 0);
 assert.equal(retry.dueAt, now + 2 * 86400000 + 10 * 60 * 1000);
