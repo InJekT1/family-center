@@ -56,7 +56,7 @@ The shared SRS key is `familyCenterEnglishSRS_v1`. During migration, the adapter
 - A2 word review: `familyCenterEnglishA2WordReview_v1`
 - B1–C2 word review: `familyCenterEnglish{LEVEL}Words_v1`
 
-The registry metadata and compatibility progress stores are `familyCenterEnglishVocabularyRegistry_v1` and `familyCenterEnglishVocabularyProgress_v1`. Keep these legacy keys in the account-scoped sync allowlist while old course screens still read them. New review history belongs in the shared SRS store and is keyed by canonical lexical identity, not by a level-specific array index.
+The registry metadata and compatibility progress stores are `familyCenterEnglishVocabularyRegistry_v1` and `familyCenterEnglishVocabularyProgress_v1`. The SRS also migrates progress written by the earlier cumulative registry (its `ev1-` IDs) after all six banks are registered and account sync/legacy consent are complete. Keep these legacy keys in the account-scoped sync allowlist while old course screens or migration code still read them. New review history belongs in the shared SRS store and is keyed by canonical lexical identity, not by a level-specific array index. Original compatibility stores are not deleted by migration.
 
 ## Account-scoped sync and legacy consent
 
