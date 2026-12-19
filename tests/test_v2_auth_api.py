@@ -55,6 +55,30 @@ class V2AuthApiTests(unittest.TestCase):
             headers={"x-csrf-token": csrf})
         self.assertEqual(bad.status_code, 401)
 
+    def test_login_throttle_persists_and_blocks_after_five_failures(self):
+        csrf = self.client.get("/api/v2/auth/csrf").json()["csrf_token"]
+        headers = {"x-csrf-token": csrf}
+        for attempt in range(4):
+            response = self.client.post(
+                "/api/v2/auth/login",
+                json={"username": "test-user", "password": "incorrect"},
+                headers=headers,
+            )
+            self.assertEqual(response.status_code, 401, f"attempt {attempt + 1}")
+        fifth = self.client.post(
+            "/api/v2/auth/login",
+            json={"username": "test-user", "password": "incorrect"},
+            headers=headers,
+        )
+        self.assertEqual(fifth.status_code, 429)
+        self.assertEqual(fifth.headers.get("retry-after"), "900")
+        blocked = self.client.post(
+            "/api/v2/auth/login",
+            json={"username": "test-user", "password": "strong test password"},
+            headers=headers,
+        )
+        self.assertEqual(blocked.status_code, 429)
+
     def test_logout_clears_session_cookie(self):
         csrf = self.client.get("/api/v2/auth/csrf").json()["csrf_token"]
         self.client.post("/api/v2/auth/login",
