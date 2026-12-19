@@ -15,7 +15,7 @@ from fastapi import FastAPI, Depends, Request, Form, UploadFile, File, WebSocket
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse, Response, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import case, func
+from sqlalchemy import and_, case, func, or_
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 import httpx
@@ -8088,7 +8088,12 @@ def _push_category_enabled(db, user_id, category, preference_cache=None):
         preference = preference_cache.get(user_id)
     else:
         preference = db.query(models.UserNotificationPreference).filter_by(user_id=user_id).first()
-    return bool(getattr(preference, field, True)) if preference else True
+    if not preference:
+        return True
+    # Scalar cache entries avoid hidden SELECTs after ORM objects expire on commit.
+    if isinstance(preference, dict):
+        return bool(preference.get(field, True))
+    return bool(getattr(preference, field, True))
 
 
 def _queue_scheduled_push(db, event_key, user_ids, title, body, url, family_id, category="general"):
@@ -8131,14 +8136,33 @@ def _dispatch_scheduled_pushes(db, limit=100, preference_cache=None):
         models.ScheduledPushDelivery.next_attempt_at <= now_dt,
         models.ScheduledPushDelivery.attempts < 5,
     ).order_by(models.ScheduledPushDelivery.created_at).limit(limit).all()
+    pending_user_ids = {delivery.user_id for delivery in pending}
     if preference_cache is None:
-        pending_user_ids = {delivery.user_id for delivery in pending}
+        preference_rows = db.query(
+            models.UserNotificationPreference.user_id,
+            models.UserNotificationPreference.tasks_enabled,
+            models.UserNotificationPreference.health_enabled,
+            models.UserNotificationPreference.birthdays_enabled,
+            models.UserNotificationPreference.chat_enabled,
+        ).filter(
+            models.UserNotificationPreference.user_id.in_(pending_user_ids)
+        ).all() if pending_user_ids else []
         preference_cache = {
-            preference.user_id: preference
-            for preference in db.query(models.UserNotificationPreference).filter(
-                models.UserNotificationPreference.user_id.in_(pending_user_ids)
-            ).all()
-        } if pending_user_ids else {}
+            row.user_id: {
+                "tasks_enabled": row.tasks_enabled,
+                "health_enabled": row.health_enabled,
+                "birthdays_enabled": row.birthdays_enabled,
+                "chat_enabled": row.chat_enabled,
+            } for row in preference_rows
+        }
+    recipient_rows = db.query(
+        models.User.id, models.User.family_id,
+        models.User.push_enabled, models.User.mute_until,
+    ).filter(models.User.id.in_(pending_user_ids)).all() if pending_user_ids else []
+    recipients_by_id = {
+        row.id: (row.family_id, row.push_enabled, row.mute_until)
+        for row in recipient_rows
+    }
     for delivery in pending:
         # Conditional UPDATE is the cross-process claim: only one worker can win.
         claimed = db.query(models.ScheduledPushDelivery).filter(
@@ -8154,24 +8178,24 @@ def _dispatch_scheduled_pushes(db, limit=100, preference_cache=None):
         if not claimed:
             continue
         try:
-            recipient = db.query(models.User).filter_by(id=delivery.user_id).first()
+            recipient = recipients_by_id.get(delivery.user_id)
             if (
                 not recipient or delivery.family_id is None
-                or recipient.family_id != delivery.family_id
+                or recipient[0] != delivery.family_id
             ):
                 current = db.query(models.ScheduledPushDelivery).filter_by(id=delivery.id).one()
                 current.status = "skipped"
                 db.commit()
                 continue
-            if recipient.push_enabled is False or not _push_category_enabled(db, delivery.user_id, delivery.category, preference_cache):
+            if recipient[1] is False or not _push_category_enabled(db, delivery.user_id, delivery.category, preference_cache):
                 current = db.query(models.ScheduledPushDelivery).filter_by(id=delivery.id).one()
                 current.status = "skipped"
                 db.commit()
                 continue
-            if recipient.mute_until and recipient.mute_until > now_dt:
+            if recipient[2] and recipient[2] > now_dt:
                 current = db.query(models.ScheduledPushDelivery).filter_by(id=delivery.id).one()
                 current.status = "pending"
-                current.next_attempt_at = recipient.mute_until
+                current.next_attempt_at = recipient[2]
                 db.commit()
                 continue
             delivered = _get_push_service().send_push_to_users(
@@ -8209,25 +8233,67 @@ def _run_scheduled_push_tick():
     today_mmdd = now_dt.strftime("%m-%d")
 
     with database.SessionLocal() as db:
+        families = db.query(models.Family).all()
+        family_ids = [family.id for family in families]
+        all_members = db.query(models.User).filter(
+            models.User.family_id.in_(family_ids)
+        ).all() if family_ids else []
+        members_by_family = {}
+        for member in all_members:
+            members_by_family.setdefault(member.family_id, []).append(member)
+        member_ids = [member.id for member in all_members]
+        preference_rows = db.query(
+            models.UserNotificationPreference.user_id,
+            models.UserNotificationPreference.tasks_enabled,
+            models.UserNotificationPreference.health_enabled,
+            models.UserNotificationPreference.birthdays_enabled,
+            models.UserNotificationPreference.chat_enabled,
+        ).filter(
+            models.UserNotificationPreference.user_id.in_(member_ids)
+        ).all() if member_ids else []
         notification_preferences = {
-            preference.user_id: preference
-            for preference in db.query(models.UserNotificationPreference).all()
+            row.user_id: {
+                "tasks_enabled": row.tasks_enabled,
+                "health_enabled": row.health_enabled,
+                "birthdays_enabled": row.birthdays_enabled,
+                "chat_enabled": row.chat_enabled,
+            } for row in preference_rows
         }
-        for fam in db.query(models.Family).all():
-            members = db.query(models.User).filter(models.User.family_id == fam.id).all()
+        for fam in families:
+            members = members_by_family.get(fam.id, [])
             if not members:
                 continue
-            for c in db.query(models.CalendarReminder).filter(models.CalendarReminder.family_id == fam.id).all():
-                if (c.remind_at or "")[:16] == cur_min:
-                    targets = [u.id for u in members if u.show_tasks and can_user_see(c, u.id) and _push_category_enabled(db, u.id, "tasks", notification_preferences)]
-                    _queue_scheduled_push(db, f"cal_{c.id}_{cur_min}", targets, "⏰ Напоминание", c.title, "/?tab=tasks", fam.id, "tasks")
-            for tl in db.query(models.TaskList).filter(models.TaskList.family_id == fam.id, models.TaskList.is_archived == False).all():
+            for c in db.query(models.CalendarReminder).filter(
+                models.CalendarReminder.family_id == fam.id,
+                models.CalendarReminder.remind_at.like(f"{cur_min}%"),
+            ).all():
+                targets = [u.id for u in members if u.show_tasks and can_user_see(c, u.id) and _push_category_enabled(db, u.id, "tasks", notification_preferences)]
+                _queue_scheduled_push(db, f"cal_{c.id}_{cur_min}", targets, "⏰ Напоминание", c.title, "/?tab=tasks", fam.id, "tasks")
+            for tl in db.query(models.TaskList).filter(
+                models.TaskList.family_id == fam.id,
+                models.TaskList.is_archived == False,
+                models.TaskList.reminders_json.like(f"%{cur_min}%"),
+            ).all():
                 try: rems = json.loads(tl.reminders_json or "[]")
                 except Exception: rems = []
                 if any(str(r)[:16] == cur_min for r in rems):
                     targets = [u.id for u in members if u.show_tasks and can_user_see(tl, u.id) and _push_category_enabled(db, u.id, "tasks", notification_preferences)]
                     _queue_scheduled_push(db, f"tl_{tl.id}_{cur_min}", targets, "📋 Список задач", tl.title, "/?tab=tasks", fam.id, "tasks")
-            for tr in db.query(models.ActiveTreatmentCourse).filter(models.ActiveTreatmentCourse.family_id == fam.id, models.ActiveTreatmentCourse.is_active == True).all():
+            for tr in db.query(models.ActiveTreatmentCourse).filter(
+                models.ActiveTreatmentCourse.family_id == fam.id,
+                models.ActiveTreatmentCourse.is_active == True,
+                or_(
+                    and_(
+                        models.ActiveTreatmentCourse.pending_dose_at.isnot(None),
+                        models.ActiveTreatmentCourse.pending_dose_at <= now_dt,
+                    ),
+                    and_(
+                        models.ActiveTreatmentCourse.pending_dose_at.is_(None),
+                        models.ActiveTreatmentCourse.next_dose_at.isnot(None),
+                        models.ActiveTreatmentCourse.next_dose_at <= now_dt,
+                    ),
+                ),
+            ).all():
                 if tr.created_by_user_id is None:
                     targets = [member.id for member in members if member.show_health and _push_category_enabled(db, member.id, "health", notification_preferences)]
                 else:
@@ -8258,18 +8324,25 @@ def _run_scheduled_push_tick():
                         "Приём лекарства всё ещё ожидает подтверждения. Проверьте назначение в приложении.",
                         "/?tab=health", fam.id, "health"
                     )
-            for v in db.query(models.DoctorAppointment).filter(models.DoctorAppointment.family_id == fam.id, models.DoctorAppointment.is_completed == False).all():
+            due_visits = db.query(models.DoctorAppointment).filter(
+                models.DoctorAppointment.family_id == fam.id,
+                models.DoctorAppointment.is_completed == False,
+                or_(
+                    models.DoctorAppointment.visit_at.like(f"{cur_min}%"),
+                    models.DoctorAppointment.visit_at.like(f"{in_60m}%"),
+                ),
+            ).all()
+            for v in due_visits:
                 v_str = (v.visit_at or "")[:16]
-                if v_str in (cur_min, in_60m):
-                    prefix = "Через 1 час врач" if v_str == in_60m else "Время приёма у врача"
-                    if v.created_by_user_id is None:
-                        targets = [member.id for member in members if member.show_health and _push_category_enabled(db, member.id, "health", notification_preferences)]
-                    else:
-                        recipient_ids = {v.created_by_user_id}
-                        if v.patient_user_id:
-                            recipient_ids.add(v.patient_user_id)
-                        targets = [member.id for member in members if member.id in recipient_ids and member.show_health and _push_category_enabled(db, member.id, "health", notification_preferences)]
-                    _queue_scheduled_push(db, f"vis_{v.id}_{v_str}", targets, f"🩺 {prefix}", "У вас есть запланированный медицинский визит.", "/?tab=health", fam.id, "health")
+                prefix = "Через 1 час врач" if v_str == in_60m else "Время приёма у врача"
+                if v.created_by_user_id is None:
+                    targets = [member.id for member in members if member.show_health and _push_category_enabled(db, member.id, "health", notification_preferences)]
+                else:
+                    recipient_ids = {v.created_by_user_id}
+                    if v.patient_user_id:
+                        recipient_ids.add(v.patient_user_id)
+                    targets = [member.id for member in members if member.id in recipient_ids and member.show_health and _push_category_enabled(db, member.id, "health", notification_preferences)]
+                _queue_scheduled_push(db, f"vis_{v.id}_{v_str}", targets, f"🩺 {prefix}", "У вас есть запланированный медицинский визит.", "/?tab=health", fam.id, "health")
             if now_dt.strftime("%H:%M") == "09:00":
                 for b in db.query(models.Birthday).filter(models.Birthday.family_id == fam.id).all():
                     if (b.birth_date or "")[5:10] == today_mmdd:
