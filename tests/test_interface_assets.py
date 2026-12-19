@@ -1059,8 +1059,8 @@ class InterfaceAssetTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         index = (root / "templates" / "index.html").read_text(encoding="utf-8")
         worker = (root / "static" / "sw.js").read_text(encoding="utf-8")
-        index_match = re.search(r'family-center-ui\\.css\\?v=(\\d+)', index)
-        worker_versions = re.findall(r'family-center-ui\\.css\\?v=(\\d+)', worker)
+        index_match = re.search(r'family-center-ui\.css\?v=(\d+)', index)
+        worker_versions = re.findall(r'family-center-ui\.css\?v=(\d+)', worker)
         self.assertIsNotNone(index_match)
         self.assertTrue(worker_versions)
         self.assertEqual(set(worker_versions), {index_match.group(1)})
