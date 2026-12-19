@@ -876,6 +876,14 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("function clearMealplanCartSelection()", script)
         self.assertIn("updateMealplanCartSummary();", script)
 
+    def test_auto_tab_and_car_modals_are_rendered_only_when_vehicle_data_exists(self):
+        root = Path(__file__).resolve().parents[1]
+        index = (root / "templates" / "index.html").read_text(encoding="utf-8")
+        modals = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        self.assertIn('{% if active_tab == "auto" %}{% include "tab_auto.html" %}{% endif %}', index)
+        self.assertIn('{% if car %}', modals)
+        self.assertIn('{% endif %}\\n\\n<!-- ШТОРКА ИМПОРТА СЛОВ АНГЛИЙСКОГО -->', modals)
+
     def test_auto_maintenance_uses_one_compact_add_sheet(self):
         root = Path(__file__).resolve().parents[1]
         auto = (root / "templates" / "tab_auto.html").read_text(encoding="utf-8")
