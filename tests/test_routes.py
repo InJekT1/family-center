@@ -9027,7 +9027,9 @@ class RouteAuthorizationTests(unittest.TestCase):
             lock_calls.append(family_id)
             family = db.query(models.Family).filter_by(id=family_id).one()
             family.current_period = "10.12.2026 – 09.01.2027"
-            db.flush()
+            # Simulate the other request's committed transaction, not merely a
+            # pending flush in this request's own session.
+            db.commit()
             return True
 
         with (
