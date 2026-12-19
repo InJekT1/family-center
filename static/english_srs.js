@@ -1,6 +1,8 @@
 (() => {
   'use strict';
   const KEY='familyCenterEnglishSRS_v1',INTERVALS=[1,3,7,14,30],RETRY_MS=10*60*1000;
+  const LEGACY_KEYS={a1:'familyCenterEnglishWordReview_v1','a1-course':'familyCenterEnglishWordReview_v1',a2:'familyCenterEnglishA2WordReview_v1',b1:'familyCenterEnglishB1Words_v1',b2:'familyCenterEnglishB2Words_v1',c1:'familyCenterEnglishC1Words_v1',c2:'familyCenterEnglishC2Words_v1'};
+  const pendingImports=new Map();
   const registry=()=>window.FamilyEnglishWordRegistry;
   const read=()=>{try{const value=JSON.parse(localStorage.getItem(KEY)||'null');return value&&value.items?value:{version:1,items:{},imports:{}};}catch(e){return {version:1,items:{},imports:{}};}};
   let state=read();
@@ -29,8 +31,7 @@
     const parsedDue=typeof rawDue==='string'?(/^\d{4}-\d{2}-\d{2}$/.test(rawDue)?Date.parse(rawDue+'T12:00:00'):Date.parse(rawDue)):Number(rawDue);
     return {id:idOf(word),word:word.word,translation:word.translation||word.ru||'',step,streak:Number(item.streak||item.repetitions||step)||0,attempts,intervalDays:Number(item.intervalDays)||INTERVALS[Math.max(0,step-1)]||0,dueAt:Number.isFinite(parsedDue)?parsedDue:0,lastReviewedAt:item.lastReviewedAt||item.updatedAt||'',levels:[level],updatedAt:item.updatedAt||item.lastReviewedAt||new Date().toISOString(),migrated:true};
   }
-  function importLegacy(level,words,legacy){
-    
+  function importLegacyNow(level,words,legacy){
     const byLocal=new Map((words||[]).map(word=>[String(word.id??word.index??''),word]));
     const byCanonical=new Map((words||[]).map(word=>[idOf(word),word]));
     let imported=0;
@@ -54,6 +55,33 @@
     state.imports[level]={at:new Date().toISOString(),count:imported};
     persist();return {imported,skipped:false};
   }
+  function storedLegacy(level,fallback){
+    const key=LEGACY_KEYS[level];
+    if(!key)return fallback;
+    try{
+      const raw=localStorage.getItem(key);
+      if(raw===null)return fallback;
+      const parsed=JSON.parse(raw);
+      return parsed===null?fallback:parsed;
+    }catch(_){return fallback;}
+  }
+  function importLegacy(level,words,legacy){
+    if(window.FamilyEnglishSyncReady!==true||window.FamilyEnglishLegacyImportPending===true){
+      pendingImports.set(level,{words,legacy});
+      return {imported:0,skipped:true,pending:true};
+    }
+    return importLegacyNow(level,words,storedLegacy(level,legacy));
+  }
+  function drainPendingImports(){
+    if(window.FamilyEnglishSyncReady!==true||window.FamilyEnglishLegacyImportPending===true)return;
+    for(const [level,pending] of pendingImports){
+      importLegacyNow(level,pending.words,storedLegacy(level,pending.legacy));
+      pendingImports.delete(level);
+    }
+  }
+  window.addEventListener?.('family-english-sync-ready',drainPendingImports);
+  window.addEventListener?.('family-english-legacy-imported',drainPendingImports);
+  if(window.FamilyEnglishSyncReady===true&&window.FamilyEnglishLegacyImportPending!==true)drainPendingImports();
   function rekeyExisting(){
     const previous=Object.entries(state.items||{});state.items={};
     previous.forEach(([oldId,record])=>{const id=idOf(record)||oldId;mergeRecord(id,{...record,id});});
