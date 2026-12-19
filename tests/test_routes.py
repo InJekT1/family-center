@@ -226,6 +226,8 @@ class RouteAuthorizationTests(unittest.TestCase):
         sql = "\\n".join(statements)
         self.assertNotIn("from car_profiles", sql)
         self.assertNotIn("from users where users.family_id", sql)
+        self.assertNotIn("from quick_status_buttons", sql)
+        self.assertNotIn("from user_notification_preferences", sql)
 
     def test_family_hub_skips_unrelated_module_queries(self):
         from sqlalchemy import event
