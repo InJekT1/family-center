@@ -1311,15 +1311,15 @@ def run_mealplan_e2e(browser, base_url: str) -> None:
     login(page, base_url)
 
     def open_weekly_menu():
-        # A form POST performs a full server redirect. Wait for deferred security
-        # bundles on the destination document before asking the vault to unlock.
+        # Shopping is server-rendered, so entering it performs a full document
+        # navigation. Unlock the local vault only after the destination page loads.
+        page.locator("#nav-shopping").click()
         page.wait_for_load_state("load", timeout=15000)
         if page.locator('form[action="/login"]').count():
             raise AssertionError(
-                f"Meal planner redirect lost the authenticated session: url={page.url}"
+                f"Meal planner navigation lost the authenticated session: url={page.url}"
             )
         unlock_local_vault(page)
-        page.locator("#nav-shopping").click()
         assert_active_section(page, "shopping")
         tab = page.locator('#shopping [data-shopping-tab="mealplan"]')
         tab.click()
