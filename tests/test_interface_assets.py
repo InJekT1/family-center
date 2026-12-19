@@ -4045,6 +4045,19 @@ class HealthRecordSqlVisibilityTests(unittest.TestCase):
         self.assertNotIn("db.query(models.CheckupHistory)", query)
 
 
+class ShoppingRecipeQueryOptimizationTests(unittest.TestCase):
+    def test_recipe_page_query_loads_only_rendered_fields_and_filters_visibility_in_sql(self):
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "app" / "main.py").read_text(encoding="utf-8")
+        query = source[source.index("    all_recipes = ("):source.index("    recipes_by_cat = {}", source.index("    all_recipes = ("))]
+        self.assertIn("load_only(", query)
+        for field in ("id", "family_id", "owner_id", "category", "title", "ingredients", "is_shared"):
+            self.assertIn(f"models.Recipe.{field}", query)
+        self.assertNotIn("models.Recipe.instructions", query)
+        self.assertIn("models.Recipe.owner_id == user.id", query)
+        self.assertIn("models.Recipe.is_shared == True", query)
+
+
 class ShoppingAddProductDesignTests(unittest.TestCase):
     def test_add_product_form_uses_shared_compact_family_center_surface(self):
         root = Path(__file__).resolve().parents[1]
