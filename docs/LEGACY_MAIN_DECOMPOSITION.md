@@ -129,3 +129,15 @@ The next v2 package is also underway: family-scoped shopping item CRUD, per-item
 1. Extract the oversized home/dashboard query assembly into dashboard query/service modules, starting with independently testable query groups.
 2. Continue domain parity with shopping and weekly meals, keeping legacy URLs stable until replacement coverage is complete.
 3. Retire the legacy entry point only after v2 route parity and data migration are proven.
+
+### Dashboard data-helper extraction (2026-12-19)
+
+Extracted pure data assembly from the legacy `home()` handler into `app/legacy_dashboard_helpers.py`:
+- shopping items grouped by store;
+- visible recipes grouped by category;
+- purchase receipts decoded and grouped by store;
+- weekly meal map and unique ingredient summary;
+- dated meal display rows;
+- visible birthdays sorted by next occurrence, including February 29 handling.
+
+The helpers receive already-loaded rows and the existing visibility callback. They do not issue queries, mutate database rows, or change route contracts. The route now delegates these transformations, reducing `app/main.py` from about 3,041 to about 2,995 lines. New characterization tests cover grouping, private recipe filtering, malformed receipt JSON, meal visibility, and birthday edge cases. CI now runs the focused dashboard-helper suite.
