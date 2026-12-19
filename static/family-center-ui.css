@@ -1783,3 +1783,15 @@ body .bottom-nav .nav-item.active{background:var(--accent-soft)!important;color:
 #health .fc-health-overview-item>strong{font-size:20px;line-height:1.2;font-weight:800;color:var(--text);}
 #health .fc-health-overview-item>small{font-size:10px;line-height:1.25;color:var(--muted);}
 #health .fc-health-overview-alert{grid-column:1/-1;padding-top:7px;border-top:1px solid var(--border);font-size:11px;font-weight:700;color:var(--danger);text-align:center;}
+
+/* Health controls: compact but comfortably tappable on mobile. */
+#health .fc-health-treatment-actions{align-items:stretch;}
+#health .fc-health-dose-form{min-width:0;align-items:stretch;}
+#health .fc-health-dose-form input[name="temp"]{width:76px!important;min-width:76px;}
+#health .fc-health-dose-form button[type="submit"]{min-width:0;padding-inline:8px;font-size:12px;}
+#health .fc-health-treatment-actions>form:last-child button{padding-inline:9px;}
+#health .fc-health-visit-actions{align-items:center;}
+#health .fc-health-visit-actions button{min-height:34px;}
+#health .fc-health-medicine-item .row{align-items:center;gap:6px;}
+#health .fc-health-medicine-item button,#health .fc-health-medicine-item form button{min-width:32px;min-height:32px;}
+@media(max-width:390px){#health .fc-health-dose-form button[type="submit"]{font-size:11px;}#health .fc-health-treatment-actions{flex-wrap:wrap;}#health .fc-health-treatment-actions>form:first-child{flex-basis:100%;}#health .fc-health-treatment-actions>form:last-child{margin-left:auto!important;}}
