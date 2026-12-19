@@ -1,0 +1,101 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+from ..identity.auth import require_csrf
+from ..identity.dependencies import build_current_user_dependency
+from ..identity.models import User
+from . import service
+from .schemas import FinanceTransactionCreate, FinanceCategoryCreate, FinanceAccountCreate, FinanceMandatoryCreate, FinanceCycleUpdate
+
+
+def build_finance_router(session_dependency):
+    router = APIRouter(prefix="/api/v2/finance", tags=["finance"])
+    current_user = build_current_user_dependency(session_dependency)
+
+    @router.get("/summary")
+    def summary(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        if not user.family_id:
+            raise HTTPException(status_code=403, detail="Пользователь не состоит в семье")
+        period = service.get_or_create_current_period(db, user.family_id)
+        transactions = service.list_transactions(db, user, period.id)
+        shared = [item for item in transactions if not item.is_personal]
+        personal = [item for item in transactions if item.is_personal and item.user_id == user.id]
+        return {
+            "period": service.serialize_period(period),
+            "income": round(sum(x.amount for x in shared if x.entry_type == "income"), 2),
+            "expense": round(sum(x.amount for x in shared if x.entry_type == "expense"), 2),
+            "balance": round(sum(x.amount if x.entry_type == "income" else -x.amount for x in shared), 2),
+            "personal_income": round(sum(x.amount for x in personal if x.entry_type == "income"), 2),
+            "personal_expense": round(sum(x.amount for x in personal if x.entry_type == "expense"), 2),
+            "transactions": [serialize_transaction(x) for x in transactions if not x.is_personal or x.user_id == user.id],
+            "categories": [{"id": x.id, "entry_type": x.entry_type, "name": x.name} for x in service.list_categories(db, user.family_id)],
+        }
+
+    @router.get("/cycle")
+    def get_cycle(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        return service.cycle_summary(db, user)
+
+    @router.put("/cycle")
+    def put_cycle(payload: FinanceCycleUpdate, _csrf=Depends(require_csrf),
+                  user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        try:
+            return service.update_cycle(db, user, payload)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @router.post("/transactions", status_code=status.HTTP_201_CREATED)
+    def post_transaction(payload: FinanceTransactionCreate, _csrf=Depends(require_csrf),
+                         user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        try:
+            return serialize_transaction(service.create_transaction(db, user, payload))
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    @router.post("/categories", status_code=status.HTTP_201_CREATED)
+    def post_category(payload: FinanceCategoryCreate, _csrf=Depends(require_csrf),
+                      user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        try:
+            item = service.create_category(db, user, payload)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return {"id": item.id, "entry_type": item.entry_type, "name": item.name}
+
+    @router.post("/accounts", status_code=status.HTTP_201_CREATED)
+    def post_account(payload: FinanceAccountCreate, _csrf=Depends(require_csrf),
+                     user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        item = service.create_account(db, user, payload)
+        return {"id": item.id, "name": item.name, "balance": item.balance,
+                "target_amount": item.target_amount, "is_shared": item.is_shared}
+
+    @router.post("/mandatory", status_code=status.HTTP_201_CREATED)
+    def post_mandatory(payload: FinanceMandatoryCreate, _csrf=Depends(require_csrf),
+                       user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        item = service.create_mandatory(db, user, payload)
+        return {"id": item.id, "title": item.title, "expected_amount": item.expected_amount,
+                "is_shared": item.is_shared}
+
+    @router.post("/period/close")
+    def post_close(_csrf=Depends(require_csrf), user: User = Depends(current_user),
+                   db: Session = Depends(session_dependency)):
+        try:
+            return service.serialize_period(service.close_period(db, user))
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    @router.post("/period/reopen")
+    def post_reopen(_csrf=Depends(require_csrf), user: User = Depends(current_user),
+                    db: Session = Depends(session_dependency)):
+        try:
+            return service.serialize_period(service.reopen_period(db, user))
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    return router
+
+
+def serialize_transaction(item):
+    return {"id": item.id, "entry_type": item.entry_type, "category": item.category, "amount": item.amount,
+            "comment": item.comment, "is_personal": item.is_personal,
+            "is_salary_contribution": item.is_salary_contribution,
+            "user_id": item.user_id, "occurred_at": item.occurred_at.isoformat()}
