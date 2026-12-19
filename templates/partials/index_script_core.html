@@ -296,6 +296,11 @@
                     mealList.replaceChildren();
                     const select = document.getElementById('mc-rec-select');
                     if (select) select.replaceChildren(new Option('Свой вариант', '0'));
+                    const datedSelect = document.getElementById('dm-recipe-id');
+                    if (datedSelect) {
+                        datedSelect.replaceChildren(new Option('— Вписать своё блюдо —', '0'));
+                        recipes.forEach(recipe => datedSelect.add(new Option(recipe.title + ' (' + recipe.category + ')', String(recipe.id))));
+                    }
                     recipes.forEach(recipe => {
                         const option = document.createElement('button');
                         option.type = 'button';
@@ -658,7 +663,8 @@
             openSheet('sheet-edit-bday');
         }
 
-        function openDatedMealModal(selectedDate = '') {
+        async function openDatedMealModal(selectedDate = '') {
+            try { await ensureRecipeCatalogLoaded(); } catch (error) { alert(error.message); return; }
             const form = document.getElementById('dated-meal-form');
             if (form) form.reset();
             document.getElementById('dm-plan-id').value = '0';
@@ -670,7 +676,8 @@
             openSheet('sheet-dated-meal');
         }
 
-        function editDatedMeal(id, planDate, mealType, recipeId, customTitle) {
+        async function editDatedMeal(id, planDate, mealType, recipeId, customTitle) {
+            try { await ensureRecipeCatalogLoaded(); } catch (error) { alert(error.message); return; }
             document.getElementById('dm-plan-id').value = String(id);
             document.getElementById('dm-plan-date').value = planDate;
             document.getElementById('dm-meal-type').value = mealType;
