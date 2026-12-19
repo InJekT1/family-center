@@ -50,7 +50,7 @@ Progress written by the previous cumulative registry (`ev1-` IDs) is also migrat
 
 ## Lesson-bank sources and legacy keys
 
-The registry indexes the existing lesson banks; it does not replace them or rewrite their lesson/exam logic. A1 registers `FamilyEnglishVocabulary.words` from `static/english_units.js`; A2 and B1–C2 register their current level banks from their respective level modules. Registration is performed once the registry and the level bank are both available.
+The registry indexes the existing lesson banks; it does not replace them or rewrite their lesson/exam logic. The A1 bank is `FamilyEnglishVocabulary.words` and is registered by `static/english_units.js`; A2 and B1–C2 register their current level banks from their respective level modules. Registration is performed once the registry and the level bank are both available.
 
 The shared SRS key is `familyCenterEnglishSRS_v1`. During migration, the adapter can read the legacy progress stores:
 - A1 course progress: `familyCenterEnglishVocab_v1`
