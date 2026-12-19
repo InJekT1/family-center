@@ -25,6 +25,9 @@ storage.set('familyCenterEnglishSRS_v1', JSON.stringify({
 vm.runInContext(fs.readFileSync('static/english_srs.js', 'utf8'), context);
 const registry = context.window.FamilyEnglishWordRegistry;
 const srs = context.window.FamilyEnglishSRS;
+assert.equal(registry.identity('get up', 'вставать'), 'lex:get%20up', 'legacy canonical IDs must remain stable when no senseId is supplied');
+assert.notEqual(registry.identity('bank', 'банк', 'financial-institution'), registry.identity('bank', 'берег', 'river-edge'), 'different explicit senses of the same headword must remain separate learning units');
+assert.equal(registry.identity('bank', 'банк', 'financial-institution'), registry.identity('bank', 'кредитная организация', 'financial-institution'), 'translations must not split one explicitly identified sense');
 const a1 = [{ word: 'get up', translation: 'вставать' }];
 const a2 = [{ id: '2-0', word: 'get up', translation: 'подниматься' }];
 registry.registerLevel('a1', a1);
