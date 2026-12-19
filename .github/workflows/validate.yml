@@ -102,6 +102,12 @@ jobs:
           VOICE_UPLOAD_DIR: /tmp/family-center-voice
         run: python -m unittest tests.test_v2_bootstrap -v
 
+      - name: Run extracted legacy helper tests
+        env:
+          SESSION_SECRET: ci-only-session-secret
+          VOICE_UPLOAD_DIR: /tmp/family-center-voice
+        run: python -m unittest tests.test_legacy_helper_extraction -v
+
       - name: Run unit tests
         env:
           SESSION_SECRET: ci-only-session-secret
