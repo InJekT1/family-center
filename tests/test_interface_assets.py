@@ -3893,3 +3893,17 @@ class ShoppingAndMealLazyLoadingTests(unittest.TestCase):
         self.assertIn('dated_meal_rows = (', main)
         self.assertIn('elif tab == "today" and user.show_shopping:', main)
         self.assertIn('models.ShoppingFund.is_active == True', main)
+
+
+
+class HomeHealthLazyLoadingRegressionTests(unittest.TestCase):
+    def test_health_records_are_loaded_only_on_tabs_that_display_them(self):
+        main = Path("app/main.py").read_text(encoding="utf-8")
+        self.assertIn('if tab in ("today", "health") else []', main)
+        self.assertIn('if tab == "health" else []', main)
+        self.assertIn('if tab == "today" else []', main)
+        self.assertIn("active_treatments = (", main)
+        self.assertIn("upcoming_visits = (", main)
+        self.assertIn("completed_visits = (", main)
+        self.assertIn("family_statuses = (", main)
+
