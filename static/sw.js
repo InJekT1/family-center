@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'family-center-shell-v109';
+const CACHE_VERSION = 'family-center-shell-v110';
 const REQUIRED_OFFLINE_ASSETS = [
     '/static/family-center-inline.css?v=5',
     '/static/family-center-ui.css?v=48',
