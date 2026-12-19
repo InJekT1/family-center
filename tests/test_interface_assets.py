@@ -835,6 +835,16 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("recipeSelect.value = String(recipeId)", script)
         self.assertIn("option.hidden = !matches", script)
 
+    def test_weekly_meal_picker_searches_ingredients_and_caches_recipe_nodes(self):
+        root = Path(__file__).resolve().parents[1]
+        modal = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        self.assertIn("r.title ~ ' ' ~ cat ~ ' ' ~ r.ingredients", modal)
+        self.assertIn("recipeList._mealRecipeOptions", script)
+        self.assertIn("for (const option of options)", script)
+        self.assertIn("(option.dataset.recipeSearch || '').includes(query)", script)
+        self.assertNotIn("recipeList.querySelectorAll('[data-recipe-option]').forEach", script)
+
     def test_weekly_meal_slots_open_the_recipe_picker(self):
         root = Path(__file__).resolve().parents[1]
         shopping_html = (root / "templates" / "tab_shopping.html").read_text(encoding="utf-8")
