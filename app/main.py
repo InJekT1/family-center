@@ -2106,7 +2106,7 @@ def home(
 
     # Load the vocabulary and per-user learning progress only on the English page.
     # Other tabs no longer query or serialize the complete dictionary into HTML.
-    if active_tab == "english" and user.show_english:
+    if tab == "english" and user.show_english:
         eng_lvl = db.query(models.UserEnglishLevel).filter(models.UserEnglishLevel.user_id == user.id).first()
         if not eng_lvl:
             eng_lvl = models.UserEnglishLevel(user_id=user.id, unlocked_level="A0", unlocked_block=1)
