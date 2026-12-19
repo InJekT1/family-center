@@ -3675,7 +3675,7 @@ def add_shopping(request: Request, name: str = Form(...), store_name: str = Form
             product_url=safe_external_url(product_url), is_base_basket=(is_base == "on"),
         ))
         db.commit()
-    return RedirectResponse(url="/?tab=shopping", status_code=303)
+    return RedirectResponse(url=f"/?tab=shopping&store={quote(clean_store, safe='')}", status_code=303)
 
 
 @app.post("/shopping/update/{item_id}")
