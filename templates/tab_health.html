@@ -8,14 +8,14 @@
         </div>
     </header>
     <!-- БЛОК 1: СЕЙЧАС ПРИНИМАЕМ (ТРЕКЕР ЛЕЧЕНИЯ И ТЕМПЕРАТУРЫ) -->
-    <div class="card">
+    <div class="card health-panel">
         <div class="row" style="margin-bottom: 10px;">
             <h3 style="margin: 0;">💊 Сейчас принимаем</h3>
             <button type="button" class="small" onclick="openSheet('sheet-add-treatment')">+ Назначить</button>
         </div>
         {% if not active_treatments %}<div style="font-size: 13px; color: var(--muted);">Активных курсов приёма лекарств нет.</div>{% endif %}
         {% for tr in active_treatments %}
-        <div style="border: 1.5px solid #fca5a5; background: #fef2f2; border-radius: 16px; padding: 12px; margin-bottom: 10px; color: #7f1d1d;">
+        <div class="health-treatment-card" style="border: 1.5px solid #fca5a5; background: #fef2f2; border-radius: 16px; padding: 12px; margin-bottom: 10px; color: #7f1d1d;">
             <div class="row">
                 <div>
                     <div style="font-weight: 800; font-size: 15px;">{{ tr.patient_name }} — {{ tr.medicine_name }}</div>
@@ -60,7 +60,7 @@
                 {% if not upcoming_visits %}<div style="font-size: 13px; color: var(--muted);">Предстоящих визитов к врачу нет.</div>{% endif %}
                 {% for v in upcoming_visits %}
                 {% set is_due = (now_iso and v.visit_at <= now_iso) %}
-                <div style="border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px;">
+                <div class="health-visit-card" style="border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px;">
                     <div style="font-weight: 700; font-size: 15px;">{{ v.patient_name }} — {{ v.specialty }}</div>
                     <div style="font-size: 12px; color: var(--primary);">📅 {{ v.visit_at | date_ru }} в {{ v.visit_at[11:16] }}{% if v.clinic_place %} • {{ v.clinic_place }}{% endif %}</div>
                     {% if v.notes %}<div style="font-size: 12px; color: var(--muted);">📝 {{ v.notes }}</div>{% endif %}
@@ -124,7 +124,7 @@
             <summary style="cursor: pointer; font-weight: 700; font-size: 14px;">{{ cat_name }} ({{ cat_list | length }})</summary>
             <div style="margin-top: 8px;">
                 {% for m in cat_list %}
-                <div class="med-row" data-mname="{{ m.obj.name | lower }}" style="padding: 8px; border-radius: 12px; margin-bottom: 6px; border: 1px solid {{ '#f59e0b' if m.expiring_soon else 'var(--border)' }}; background: {{ '#fef3c7' if m.expiring_soon else 'transparent' }};">
+                <div class="med-row health-medicine-row" data-mname="{{ m.obj.name | lower }}" style="padding: 8px; border-radius: 12px; margin-bottom: 6px; border: 1px solid {{ '#f59e0b' if m.expiring_soon else 'var(--border)' }}; background: {{ '#fef3c7' if m.expiring_soon else 'transparent' }};">
                     <div class="row">
                         <div style="flex: 1;">
                             <div style="font-weight: 700; font-size: 14px;">{{ m.obj.name }}</div>
