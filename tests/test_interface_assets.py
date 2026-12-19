@@ -3748,7 +3748,8 @@ class ShoppingAisleAndQuickFundTests(unittest.TestCase):
         self.assertIn("({{ items | length }} товаров)", shopping)
         self.assertIn('class="fc-shopping-aisle"', shopping)
         self.assertIn("shopping_sections_by_store.get(store_title, [])", shopping)
-        self.assertIn("def _shopping_aisle(name: str)", main)
+        self.assertIn("from .shopping import", main)
+        self.assertIn("_shopping_aisle", main)
         self.assertIn("shopping_sections_by_store", main)
         store_summary = shopping[shopping.index('class="fc-shopping-store"'):shopping.index('{% if shopping_active %}')]
         self.assertNotIn(" open", store_summary)
@@ -4056,3 +4057,18 @@ class EnglishExamSyncRefreshTests(unittest.TestCase):
         self.assertIn("window.addEventListener('family-english-legacy-imported',renderLevels)", script)
         self.assertIn("const a0=countDone('familyCenterEnglishA0_v1',7)", script)
 
+
+
+class ShoppingHelperUnitTests(unittest.TestCase):
+    def test_product_names_are_grouped_into_stable_grocery_aisles(self):
+        from app.shopping import _shopping_aisle
+
+        self.assertEqual(_shopping_aisle("Молоко 3,2%"), (2, "🥛 Молочное и яйца"))
+        self.assertEqual(_shopping_aisle("Бананы"), (0, "🥬 Овощи и фрукты"))
+        self.assertEqual(_shopping_aisle("Неизвестный товар"), (8, "🛒 Прочее"))
+
+    def test_shopping_identity_normalizes_case_whitespace_and_default_store(self):
+        from app.shopping import _shopping_identity
+
+        self.assertEqual(_shopping_identity("  Молоко   3,2% ", "  Пятёрочка "), ("молоко 3,2%", "пятёрочка"))
+        self.assertEqual(_shopping_identity(" Хлеб ", ""), ("хлеб", "любой"))
