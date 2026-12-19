@@ -113,9 +113,9 @@ The first low-risk extraction batch has been applied on `rewrite/family-center-v
 - `app/legacy_permissions.py`: object, task, task-item and chat-room visibility checks.
 - `app/legacy_periods.py`: budget-cycle date calculations.
 - `app/legacy_security.py`: legacy signed-cookie helpers.
-- `app/legacy_chat_helpers.py`: default chat-room and quick-status bootstrap.
+- `app/legacy_chat_helpers.py`: default chat-room and quick-status bootstrap.\n- `app/legacy_request_context.py`: module-permission middleware rules and current-user/session resolution, with dependencies injected to avoid circular imports.
 
-The legacy `app/main.py` now delegates these responsibilities through imports, preserving the old import surface for route handlers and tests. Its measured size fell from approximately 3,367 to approximately 3,068 lines (about 299 lines extracted). It is **not yet below the 1,000-line ceiling**.
+The legacy `app/main.py` now delegates these responsibilities through imports, preserving the old import surface for route handlers and tests. Its measured size fell from approximately 3,367 to approximately 3,041 lines (about 326 lines extracted). It is **not yet below the 1,000-line ceiling**.
 
 The file-size guard now includes every extracted legacy helper module, all v2 modules, v2 tests, and migrations. The old monolith is intentionally not excluded from the final decomposition goal; it is temporarily exempt from the CI failure gate until route extraction is complete.
 
