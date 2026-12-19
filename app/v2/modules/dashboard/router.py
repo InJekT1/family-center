@@ -57,7 +57,12 @@ def build_dashboard_router(session_dependency):
                 "active_count": len(shopping_items),
                 "items": [serialize_item(item) for item in shopping_items[:8]],
             },
-            "meals": {\n                "week": weekly_meals,\n                "today": [item for item in weekly_meals if item["day_index"] == today.weekday()],\n                "dated": dated_meals,\n                "recipes": [serialize_recipe(recipe) for recipe in recipes[:100]],\n            },
+            "meals": {
+                "week": weekly_meals,
+                "today": [item for item in weekly_meals if item["day_index"] == today.weekday()],
+                "dated": dated_meals,
+                "recipes": [serialize_recipe(recipe) for recipe in recipes[:100]],
+            },
             "health_reminders": [],
             "family": family,
             "empty_state": not bool(open_tasks or events or family),
