@@ -6,6 +6,7 @@ from app.v2.core.database import Base, build_engine
 from app.v2.core.permissions import belongs_to_family
 from app.v2.modules.family.models import Family
 from app.v2.modules.family.repository import get_family, get_member, list_members
+from app.v2.modules.family.service import get_family_overview
 from app.v2.modules.identity.models import User
 
 
@@ -45,6 +46,15 @@ class V2FamilyRepositoryTests(unittest.TestCase):
         self.assertTrue(belongs_to_family(self.user_a, self.family_a_id))
         self.assertFalse(belongs_to_family(self.user_a, self.family_b_id))
         self.assertFalse(belongs_to_family(None, self.family_a_id))
+
+    def test_family_overview_excludes_credentials_and_other_families(self):
+        payload = get_family_overview(self.db, self.user_a)
+        self.assertEqual(payload["name"], "A")
+        self.assertEqual([m["display_name"] for m in payload["members"]], ["User A"])
+        self.assertNotIn("hashed_password", payload)
+        self.assertNotIn("hashed_password", payload["members"][0])
+        orphan = User(username="orphan", display_name="Orphan", hashed_password="hash")
+        self.assertIsNone(get_family_overview(self.db, orphan))
 
 
 if __name__ == "__main__":
