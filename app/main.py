@@ -8155,14 +8155,7 @@ def _dispatch_scheduled_pushes(db, limit=100, preference_cache=None):
                 "chat_enabled": row.chat_enabled,
             } for row in preference_rows
         }
-    recipient_rows = db.query(
-        models.User.id, models.User.family_id,
-        models.User.push_enabled, models.User.mute_until,
-    ).filter(models.User.id.in_(pending_user_ids)).all() if pending_user_ids else []
-    recipients_by_id = {
-        row.id: (row.family_id, row.push_enabled, row.mute_until)
-        for row in recipient_rows
-    }
+    claimed_deliveries = []
     for delivery in pending:
         # Conditional UPDATE is the cross-process claim: only one worker can win.
         claimed = db.query(models.ScheduledPushDelivery).filter(
@@ -8175,8 +8168,21 @@ def _dispatch_scheduled_pushes(db, limit=100, preference_cache=None):
             models.ScheduledPushDelivery.next_attempt_at: lease_until,
         }, synchronize_session=False)
         db.commit()
-        if not claimed:
-            continue
+        if claimed:
+            claimed_deliveries.append(delivery)
+
+    # Read recipient state once after claims, so family membership is not taken
+    # from a snapshot captured before another worker could update the delivery.
+    claimed_user_ids = {delivery.user_id for delivery in claimed_deliveries}
+    recipient_rows = db.query(
+        models.User.id, models.User.family_id,
+        models.User.push_enabled, models.User.mute_until,
+    ).filter(models.User.id.in_(claimed_user_ids)).all() if claimed_user_ids else []
+    recipients_by_id = {
+        row.id: (row.family_id, row.push_enabled, row.mute_until)
+        for row in recipient_rows
+    }
+    for delivery in claimed_deliveries:
         try:
             recipient = recipients_by_id.get(delivery.user_id)
             if (
