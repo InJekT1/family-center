@@ -737,14 +737,14 @@
 </div>
 
 <div id="sheet-meal-cell" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-meal-cell')">
-    <div class="sheet">
-        <div class="row" style="margin-bottom: 12px;"><h3 id="mc-title" style="margin: 0;">🗓 Выбор блюда</h3><button class="secondary small" onclick="closeSheet('sheet-meal-cell')">✕</button></div>
-        <form action="/mealplan/set" method="post">
+    <div class="sheet fc-meal-picker">
+        <div class="fc-meal-picker-heading"><div><h3 id="mc-title">🗓 Выбор блюда</h3><p>Выберите рецепт или укажите свой вариант</p></div><button type="button" class="secondary small" aria-label="Закрыть выбор блюда" onclick="closeSheet('sheet-meal-cell')">✕</button></div>
+        <form action="/mealplan/set" method="post" class="fc-meal-picker-form">
             <input type="hidden" name="day_index" id="mc-day">
             <input type="hidden" name="meal_type" id="mc-meal">
-            <label for="mc-recipe-search" style="display:block;font-size:12px;color:var(--muted);margin-bottom:5px;">Найдите блюдо в книге рецептов:</label>
-            <input type="search" id="mc-recipe-search" placeholder="Поиск по названию или категории..." autocomplete="off" oninput="filterMealRecipes()">
-            <div id="mc-recipe-list" role="listbox" aria-label="Блюда из книги рецептов" style="display:grid;gap:5px;max-height:230px;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--border);border-radius:12px;padding:6px;margin-bottom:10px;">
+            <label for="mc-recipe-search" class="fc-meal-picker-label">Поиск по рецептам</label>
+            <input type="search" id="mc-recipe-search" class="fc-meal-picker-search" placeholder="Например, суп, каша, курица..." autocomplete="off" oninput="filterMealRecipes()">
+            <div id="mc-recipe-list" class="fc-meal-picker-list" role="listbox" aria-label="Блюда из книги рецептов">
                 {% for cat, r_list in recipes_by_cat.items() %}{% for r in r_list %}
                 <button type="button" role="option" aria-selected="false" data-recipe-option data-recipe-id="{{ r.id }}" data-recipe-search="{{ (r.title ~ ' ' ~ cat) | lower }}" onclick='selectMealRecipe({{ r.id }}, {{ r.title | tojson }})' class="secondary" style="width:100%;height:auto;min-height:40px;padding:9px 11px;justify-content:flex-start;text-align:left;">
                     <span style="display:grid;gap:2px;"><b>{{ r.title }}</b><small style="color:var(--muted);font-weight:500;">{{ cat }}</small></span>
@@ -758,10 +758,13 @@
                 <option value="{{ r.id }}">{{ r.title }} ({{ cat }})</option>
                 {% endfor %}{% endfor %}
             </select>
-            <input type="text" name="custom_title" id="mc-custom" placeholder="Или впишите название блюда вручную...">
-            <div class="row" style="gap: 8px; margin-top: 8px;">
-                <button type="submit" style="flex: 1;">Сохранить в меню</button>
-                <button type="submit" class="danger-soft" formaction="/mealplan/clear" formmethod="post" formnovalidate onclick="return confirm('Убрать блюдо из этого дня?');" style="flex: 1;">Убрать из меню</button>
+            <div class="fc-meal-picker-custom">
+                <label for="mc-custom" class="fc-meal-picker-label">Или своё блюдо</label>
+                <input type="text" name="custom_title" id="mc-custom" placeholder="Напишите название блюда..." autocomplete="off">
+            </div>
+            <div class="fc-meal-picker-actions">
+                <button type="submit" class="fc-meal-picker-save">Сохранить в меню</button>
+                <button type="submit" class="danger-soft fc-meal-picker-clear" formaction="/mealplan/clear" formmethod="post" formnovalidate onclick="return confirm('Убрать блюдо из этого дня?');">Убрать из меню</button>
             </div>
         </form>
 
