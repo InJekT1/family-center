@@ -35,8 +35,17 @@ Purpose: prevent endpoint/function loss during v2 rewrite. Route names below are
 | POST /api/v2/shopping/items | Implemented | CSRF-protected create; item-level store and quantity. |
 | PATCH /api/v2/shopping/items/{item_id} | Implemented | CSRF-protected update and purchased timestamp. |
 | DELETE /api/v2/shopping/items/{item_id} | Implemented | CSRF-protected, family-scoped delete. |
+| GET /api/v2/recipes | Implemented | Family-shared recipes plus the current user's private recipes. |
+| POST /api/v2/recipes | Implemented | CSRF-protected recipe creation. |
+| PATCH /api/v2/recipes/{recipe_id} | Implemented | Owner-only recipe updates. |
+| DELETE /api/v2/recipes/{recipe_id} | Implemented | Owner-only recipe deletion. |
+| GET /api/v2/meals/week | Implemented | Seven-day plan and ingredient summary. |
+| PUT /api/v2/meals/week/{day_index}/{meal_type} | Implemented | Upsert one of 21 weekly slots. |
+| GET /api/v2/meals/dated | Implemented | Date-range query, capped at 366 days. |
+| PUT /api/v2/meals/dated/{plan_date}/{meal_type} | Implemented | Upsert meal for an arbitrary date. |
+| DELETE /api/v2/meals/dated/{plan_date}/{meal_type} | Implemented | CSRF-protected dated-plan removal. |
 
-This is only the first shopping slice. Store catalog management, shopping lists, receipts, budgets/funds, recipe-to-cart, chat import, and legacy data migration remain outstanding.
+Shopping still needs store catalog management, named lists, receipts, budgets/funds, recipe-to-cart, chat import, and legacy data migration. Recipes and meal planning now have separate v2 tables and APIs; legacy data migration and complete recipe-to-shopping integration remain outstanding.
 
 ## Migration gates
 - Each legacy operation must be mapped to a new service/use case and a new endpoint or explicitly retired with product approval.
