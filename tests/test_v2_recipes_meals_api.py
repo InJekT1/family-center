@@ -115,6 +115,73 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         )
         self.assertEqual(deleted.status_code, 204)
 
+    def test_recipe_ingredients_add_to_shopping_and_skip_duplicates(self):
+        recipe = self.create_recipe(
+            ingredients="Творог, яйцо\\nМука; Соль, яйцо"
+        )
+        response = self.client.post(
+            f"/api/v2/recipes/{recipe['id']}/add-to-shopping",
+            json={"store_name": "Лента"},
+            headers=self.headers(),
+        )
+        self.assertEqual(response.status_code, 200)
+        result = response.json()
+        self.assertEqual(result["created_count"], 4)
+        self.assertEqual(result["skipped_count"], 0)
+
+        items = self.client.get("/api/v2/shopping/items?include_purchased=false").json()["items"]
+        self.assertEqual({item["title"] for item in items}, {"Творог", "яйцо", "Мука", "Соль"})
+        self.assertTrue(all(item["store_name"] == "Лента" for item in items))
+
+        again = self.client.post(
+            f"/api/v2/recipes/{recipe['id']}/add-to-shopping",
+            json={},
+            headers=self.headers(),
+        )
+        self.assertEqual(again.status_code, 200)
+        self.assertEqual(again.json()["created_count"], 0)
+        self.assertEqual(again.json()["skipped_count"], 4)
+
+    def test_recipe_selected_ingredients_and_access_control(self):
+        recipe = self.create_recipe(ingredients="Творог, яйцо, мука")
+        selected = self.client.post(
+            f"/api/v2/recipes/{recipe['id']}/add-to-shopping",
+            json={"selected_ingredients": ["яйцо", "Мука"], "store_name": "Ашан"},
+            headers=self.headers(),
+        )
+        self.assertEqual(selected.status_code, 200)
+        self.assertEqual(selected.json()["created"], ["яйцо", "мука"])
+
+        invalid = self.client.post(
+            f"/api/v2/recipes/{recipe['id']}/add-to-shopping",
+            json={"selected_ingredients": ["Икра"]},
+            headers=self.headers(),
+        )
+        self.assertEqual(invalid.status_code, 422)
+
+        private = self.create_recipe(
+            title="Личный рецепт", ingredients="Секретный продукт", is_shared=False
+        )
+        spouse = TestClient(self.app)
+        outsider = TestClient(self.app)
+        try:
+            spouse_csrf = self.login(spouse, "spouse")
+            hidden_private = spouse.post(
+                f"/api/v2/recipes/{private['id']}/add-to-shopping",
+                json={}, headers={"x-csrf-token": spouse_csrf},
+            )
+            self.assertEqual(hidden_private.status_code, 404)
+
+            outsider_csrf = self.login(outsider, "outsider")
+            hidden_foreign = outsider.post(
+                f"/api/v2/recipes/{recipe['id']}/add-to-shopping",
+                json={}, headers={"x-csrf-token": outsider_csrf},
+            )
+            self.assertEqual(hidden_foreign.status_code, 404)
+        finally:
+            spouse.close()
+            outsider.close()
+
     def test_weekly_and_dated_meals_and_ingredient_summary(self):
         recipe = self.create_recipe()
         weekly = self.client.put(
