@@ -1,0 +1,115 @@
+import unittest
+
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.v2.core.config import Settings
+from app.v2.core.database import Base, build_engine, build_session_factory
+from app.v2.core.passwords import hash_password
+from app.v2.main import create_app
+from app.v2.modules.family.models import Family
+from app.v2.modules.identity.models import User
+from app.v2.modules.shopping.models import ShoppingItem
+
+
+class V2ShoppingApiTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = build_engine("sqlite://")
+        Base.metadata.create_all(self.engine)
+        self.factory = build_session_factory(self.engine)
+        with Session(self.engine) as db:
+            family = Family(name="Семья А", invite_code="shopping-family-a")
+            other = Family(name="Семья Б", invite_code="shopping-family-b")
+            db.add_all([family, other])
+            db.flush()
+            self.family_id = family.id
+            user = User(
+                id=1, username="shopper", display_name="Покупатель",
+                hashed_password=hash_password("family password"), family_id=family.id,
+            )
+            db.add(user)
+            db.flush()
+            foreign = ShoppingItem(
+                family_id=other.id, created_by=user.id, title="Чужой товар",
+            )
+            db.add(foreign)
+            db.commit()
+            self.foreign_item_id = foreign.id
+        settings = Settings(
+            session_secret="shopping-test-secret-more-than-32-bytes",
+            database_url="sqlite://",
+            cookie_secure=False,
+        )
+        self.client = TestClient(create_app(settings, session_factory=self.factory))
+        csrf = self.client.get("/api/v2/auth/csrf").json()["csrf_token"]
+        login = self.client.post(
+            "/api/v2/auth/login",
+            json={"username": "shopper", "password": "family password"},
+            headers={"x-csrf-token": csrf},
+        )
+        self.assertEqual(login.status_code, 200)
+        self.csrf = csrf
+
+    def tearDown(self):
+        self.client.close()
+        self.engine.dispose()
+
+    def headers(self):
+        return {"x-csrf-token": self.csrf}
+
+    def test_create_update_purchase_history_and_delete(self):
+        created = self.client.post(
+            "/api/v2/shopping/items",
+            json={
+                "title": "Молоко",
+                "quantity": "2 л",
+                "store_name": "Перекрёсток",
+                "notes": "Безлактозное",
+            },
+            headers=self.headers(),
+        )
+        self.assertEqual(created.status_code, 201)
+        item_id = created.json()["id"]
+        self.assertEqual(created.json()["store_name"], "Перекрёсток")
+
+        dashboard = self.client.get("/api/v2/dashboard/snapshot")
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertEqual(dashboard.json()["shopping"]["active_count"], 1)
+        self.assertEqual(dashboard.json()["shopping"]["items"][0]["title"], "Молоко")
+
+        purchased = self.client.patch(
+            f"/api/v2/shopping/items/{item_id}",
+            json={"is_purchased": True},
+            headers=self.headers(),
+        )
+        self.assertTrue(purchased.json()["is_purchased"])
+        self.assertIsNotNone(purchased.json()["purchased_at"])
+        active = self.client.get("/api/v2/shopping/items?include_purchased=false")
+        self.assertEqual(active.json()["items"], [])
+        history = self.client.get("/api/v2/shopping/items")
+        self.assertTrue(history.json()["items"][0]["is_purchased"])
+
+        self.assertEqual(
+            self.client.delete(
+                f"/api/v2/shopping/items/{item_id}", headers=self.headers()
+            ).status_code,
+            204,
+        )
+
+    def test_family_isolation_and_validation(self):
+        foreign = self.client.patch(
+            f"/api/v2/shopping/items/{self.foreign_item_id}",
+            json={"title": "Подмена"},
+            headers=self.headers(),
+        )
+        self.assertEqual(foreign.status_code, 404)
+        invalid = self.client.post(
+            "/api/v2/shopping/items",
+            json={"title": "   "},
+            headers=self.headers(),
+        )
+        self.assertEqual(invalid.status_code, 422)
+
+
+if __name__ == "__main__":
+    unittest.main()
