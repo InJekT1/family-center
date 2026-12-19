@@ -1054,6 +1054,26 @@ class InterfaceAssetTests(unittest.TestCase):
                             for theme in themes for word in theme[1]))
         self.assertFalse(any("Use “" in word[2] for theme in themes for word in theme[1]))
 
+    def test_each_server_rendered_section_has_a_distinct_russian_heading_label(self):
+        root = Path(__file__).resolve().parents[1]
+        labels = {
+            "tab_shopping.html": "ПЛАНИРОВАНИЕ",
+            "tab_budget.html": "ФИНАНСЫ",
+            "tab_tasks.html": "СЕМЕЙНЫЕ ДЕЛА",
+            "tab_chat.html": "ОБЩЕНИЕ",
+            "tab_auto.html": "ОБСЛУЖИВАНИЕ",
+            "tab_english.html": "ОБУЧЕНИЕ",
+            "tab_health.html": "ЗДОРОВЬЕ",
+            "tab_storage.html": "ДОМ",
+            "tab_family.html": "СЕМЬЯ",
+            "tab_profile.html": "АККАУНТ",
+            "tab_settings.html": "ПРИЛОЖЕНИЕ",
+        }
+        for filename, label in labels.items():
+            template = (root / "templates" / filename).read_text(encoding="utf-8")
+            self.assertIn(label, template, f"{filename} must identify its section")
+            self.assertNotIn(">FAMILY CENTER</div>", template, f"{filename} still has a generic heading")
+
     def test_account_sync_scripts_wait_until_a_family_session_exists(self):
         root = Path(__file__).resolve().parents[1]
         english_sync = (root / "static" / "english_sync.js").read_text(encoding="utf-8")
