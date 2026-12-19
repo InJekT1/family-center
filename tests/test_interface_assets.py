@@ -3777,6 +3777,8 @@ class TaskDashboardLazyLoadingTests(unittest.TestCase):
         self.assertIn(').all() if task_data_needed else []', block)
         today_template = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
         self.assertIn("today_tasks | selectattr", today_template)
+        navigation = (root / "static" / "family-center-ui.js").read_text(encoding="utf-8")
+        self.assertIn("targetId === 'today' || targetId === 'tasks'", navigation)
         self.assertIn("bdays | selectattr('days_left', 'le', 7)", today_template)
 
 
