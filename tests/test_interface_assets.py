@@ -38,6 +38,17 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("english_c2.js", english_assets)
         self.assertNotIn("active_tab not in ['family', 'family_growth']", english_assets)
 
+    def test_legacy_english_inline_logic_is_rendered_only_on_english_tab(self):
+        root = Path(__file__).resolve().parents[1]
+        partial = (root / "templates" / "partials" / "index_script_english_health.html").read_text(encoding="utf-8")
+        start = partial.index("// --- АНГЛИЙСКИЙ ЯЗЫК ---")
+        end = partial.index("// --- SERVICE WORKER И МГНОВЕННАЯ СИНХРОНИЗАЦИЯ")
+        section = partial[start:end]
+        self.assertIn("{% if active_tab == 'english' and user.show_english %}", partial[:start])
+        self.assertIn("{% endif %}", partial[end-40:end])
+        self.assertIn("const engWords =", section)
+        self.assertIn("function openStudyMode", section)
+
     def test_today_matches_compact_reference_and_keeps_theme_selection_in_settings(self):
         root = Path(__file__).resolve().parents[1]
         today = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
