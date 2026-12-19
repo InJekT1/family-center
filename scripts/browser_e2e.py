@@ -264,7 +264,11 @@ def assert_active_section(page, section_id: str) -> None:
 
 
 def assert_shopping_subviews(page) -> None:
-    page.locator("#nav-shopping").click()
+    nav = page.locator("#nav-shopping")
+    if nav.get_attribute("aria-current") != "page":
+        with page.expect_navigation(wait_until="load", timeout=15000):
+            nav.click()
+    unlock_local_vault(page)
     assert_active_section(page, "shopping")
     for view in ("list", "history", "mealplan", "recipes"):
         tab = page.locator(f'#shopping [data-shopping-tab="{view}"]')
