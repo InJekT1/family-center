@@ -599,6 +599,15 @@ def run_desktop(browser, base_url: str) -> None:
                 url: location.href,
                 activeSections: Array.from(document.querySelectorAll('.section.active')).map(node => node.id),
                 vaultUnlocked: window.FamilyCenterSecureSession?.isUnlocked() === true,
+                sessionIdentity: window.FamilyCenterSecureSession?.getIdentity?.() || null,
+                pageIdentity: {
+                    userId: document.body?.dataset?.userId || null,
+                    familyId: document.body?.dataset?.familyId || null
+                },
+                announcedProfile: (() => {
+                    try { return JSON.parse(localStorage.getItem('fc_local_security_profile') || 'null'); }
+                    catch (_) { return 'invalid-json'; }
+                })(),
                 openDialogs: Array.from(document.querySelectorAll('dialog[open]')).map(dialog => ({
                     title: dialog.querySelector('h2')?.textContent || '',
                     text: (dialog.innerText || '').slice(0, 500)
