@@ -1965,14 +1965,21 @@ def home(
     bdays_list.sort(key=lambda item: item["days_left"])
     # Быстрые статусы, Аптечка, Врачи, Чекапы Минздрава и Система хранения
     status_buttons = db.query(models.QuickStatusButton).filter(models.QuickStatusButton.family_id == family.id).all()
-    family_statuses = db.query(models.FamilyStatusLog).filter(models.FamilyStatusLog.family_id == family.id).order_by(models.FamilyStatusLog.updated_at.desc()).all()
+    family_statuses = (
+        db.query(models.FamilyStatusLog)
+        .filter(models.FamilyStatusLog.family_id == family.id)
+        .order_by(models.FamilyStatusLog.updated_at.desc()).all()
+        if tab == "today" else []
+    )
 
-    active_treatments = [
-        row for row in db.query(models.ActiveTreatmentCourse).filter(
-            models.ActiveTreatmentCourse.family_id == family.id,
-            models.ActiveTreatmentCourse.is_active == True,
-        ).all() if can_access_health_record(row, user)
-    ]
+    active_treatments = (
+        [
+            row for row in db.query(models.ActiveTreatmentCourse).filter(
+                models.ActiveTreatmentCourse.family_id == family.id,
+                models.ActiveTreatmentCourse.is_active == True,
+            ).all() if can_access_health_record(row, user)
+        ] if tab in ("today", "health") else []
+    )
     for treatment in active_treatments:
         try:
             treatment_schedule = json.loads(treatment.schedule_json or "[]")
@@ -1998,20 +2005,24 @@ def home(
         exp_soon = bool(expiry and current_month_str <= expiry <= next_month_str)
         medicine_items.append({"obj": med, "expired": expired, "expiring_soon": exp_soon})
 
-    upcoming_visits = [
-        row for row in db.query(models.DoctorAppointment).filter(
-            models.DoctorAppointment.family_id == family.id,
-            models.DoctorAppointment.is_completed == False,
-        ).order_by(models.DoctorAppointment.visit_at).all()
-        if can_access_health_record(row, user)
-    ]
-    completed_visits = [
-        row for row in db.query(models.DoctorAppointment).filter(
-            models.DoctorAppointment.family_id == family.id,
-            models.DoctorAppointment.is_completed == True,
-        ).order_by(models.DoctorAppointment.visit_at.desc()).all()
-        if can_access_health_record(row, user)
-    ]
+    upcoming_visits = (
+        [
+            row for row in db.query(models.DoctorAppointment).filter(
+                models.DoctorAppointment.family_id == family.id,
+                models.DoctorAppointment.is_completed == False,
+            ).order_by(models.DoctorAppointment.visit_at).all()
+            if can_access_health_record(row, user)
+        ] if tab in ("today", "health") else []
+    )
+    completed_visits = (
+        [
+            row for row in db.query(models.DoctorAppointment).filter(
+                models.DoctorAppointment.family_id == family.id,
+                models.DoctorAppointment.is_completed == True,
+            ).order_by(models.DoctorAppointment.visit_at.desc()).all()
+            if can_access_health_record(row, user)
+        ] if tab == "health" else []
+    )
     today_iso = today.strftime("%Y-%m-%d")
     tomorrow_iso = (today + timedelta(days=1)).strftime("%Y-%m-%d")
     upcoming_visits_today = [v for v in upcoming_visits if v.visit_at[:10] in (today_iso, tomorrow_iso)]
