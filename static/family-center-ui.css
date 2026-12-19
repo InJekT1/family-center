@@ -1533,3 +1533,22 @@ body .bottom-nav .nav-item.active{background:var(--accent-soft)!important;color:
 #shopping .fc-meal-overview-body{padding-top:9px;}
 #shopping .fc-meal-overview-cart{flex:0 0 auto;min-height:34px;padding:0 9px;font-size:11px;white-space:nowrap;}
 @media(max-width:380px){#shopping .fc-meal-overview-heading{align-items:stretch;flex-direction:column;}#shopping .fc-meal-overview-cart{width:100%;}}
+
+
+/* Mobile-first recipe picker for the weekly menu. */
+#shopping .fc-meal-picker{padding-bottom:max(16px,env(safe-area-inset-bottom));}
+#shopping .fc-meal-picker-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:14px;}
+#shopping .fc-meal-picker-heading h3{margin:0;font-size:17px;line-height:1.3;}
+#shopping .fc-meal-picker-heading p{margin:4px 0 0;color:var(--muted);font-size:11px;line-height:1.4;}
+#shopping .fc-meal-picker-heading>button{flex:0 0 34px;min-height:34px;padding:0;}
+#shopping .fc-meal-picker-form{display:grid;gap:8px;}
+#shopping .fc-meal-picker-label{display:block;margin:2px 0 0;color:var(--muted);font-size:11px;font-weight:700;}
+#shopping .fc-meal-picker-search{min-height:43px!important;border-radius:12px!important;}
+#shopping .fc-meal-picker-list{display:grid;gap:5px;max-height:min(34vh,270px);overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--border);border-radius:12px;padding:6px;background:var(--bg);}
+#shopping .fc-meal-picker-list [data-recipe-option]{display:flex;align-items:center;min-height:44px!important;padding:8px 10px!important;border-radius:9px!important;text-align:left;}
+#shopping .fc-meal-picker-list [data-recipe-option][aria-selected="true"]{border-color:var(--primary)!important;background:color-mix(in srgb,var(--primary) 12%,var(--card))!important;box-shadow:inset 0 0 0 1px var(--primary);}
+#shopping .fc-meal-picker-custom{display:grid;gap:6px;padding-top:5px;}
+#shopping #mc-custom{min-height:43px!important;border-radius:12px!important;}
+#shopping .fc-meal-picker-actions{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px;margin-top:4px;}
+#shopping .fc-meal-picker-actions button{min-height:43px;padding:8px 10px;font-size:12px;}
+@media(max-width:380px){#shopping .fc-meal-picker-actions{grid-template-columns:1fr;}#shopping .fc-meal-picker-clear{min-height:38px!important;}}
