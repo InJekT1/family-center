@@ -1,0 +1,70 @@
+import unittest
+
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.v2.core.config import Settings
+from app.v2.core.database import Base, build_engine, build_session_factory
+from app.v2.core.passwords import hash_password
+from app.v2.main import create_app
+from app.v2.modules.family.models import Family
+from app.v2.modules.identity.models import User
+
+
+class V2AuthApiTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = build_engine("sqlite://")
+        Base.metadata.create_all(self.engine)
+        self.factory = build_session_factory(self.engine)
+        with Session(self.engine) as db:
+            family = Family(name="Дом", invite_code="auth-test-family")
+            db.add(family)
+            db.flush()
+            db.add(User(username="test-user", display_name="Тест",
+                        hashed_password=hash_password("strong test password"), family_id=family.id))
+            db.commit()
+        settings = Settings(session_secret="test-session-secret-with-more-than-32-bytes",
+                            database_url="sqlite://", cookie_secure=False)
+        self.app = create_app(settings, session_factory=self.factory)
+        self.client = TestClient(self.app)
+
+    def tearDown(self):
+        self.client.close()
+        self.engine.dispose()
+
+    def test_dashboard_requires_login_and_returns_scoped_family_after_login(self):
+        self.assertEqual(self.client.get("/api/v2/dashboard/snapshot").status_code, 401)
+        csrf = self.client.get("/api/v2/auth/csrf").json()["csrf_token"]
+        response = self.client.post("/api/v2/auth/login",
+            json={"username": "test-user", "password": "strong test password"},
+            headers={"x-csrf-token": csrf})
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["authenticated"])
+        snapshot = self.client.get("/api/v2/dashboard/snapshot")
+        self.assertEqual(snapshot.status_code, 200)
+        self.assertEqual(snapshot.json()["family"]["name"], "Дом")
+        self.assertEqual(snapshot.json()["family"]["members"][0]["display_name"], "Тест")
+
+    def test_login_rejects_missing_csrf_and_bad_credentials(self):
+        no_csrf = self.client.post("/api/v2/auth/login",
+            json={"username": "test-user", "password": "strong test password"})
+        self.assertEqual(no_csrf.status_code, 403)
+        csrf = self.client.get("/api/v2/auth/csrf").json()["csrf_token"]
+        bad = self.client.post("/api/v2/auth/login",
+            json={"username": "test-user", "password": "wrong"},
+            headers={"x-csrf-token": csrf})
+        self.assertEqual(bad.status_code, 401)
+
+    def test_logout_clears_session_cookie(self):
+        csrf = self.client.get("/api/v2/auth/csrf").json()["csrf_token"]
+        self.client.post("/api/v2/auth/login",
+            json={"username": "test-user", "password": "strong test password"},
+            headers={"x-csrf-token": csrf})
+        self.assertEqual(self.client.get("/api/v2/auth/me").status_code, 200)
+        out = self.client.post("/api/v2/auth/logout", headers={"x-csrf-token": csrf})
+        self.assertEqual(out.status_code, 200)
+        self.assertEqual(self.client.get("/api/v2/auth/me").status_code, 401)
+
+
+if __name__ == "__main__":
+    unittest.main()
