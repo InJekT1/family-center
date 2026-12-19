@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ...core.passwords import verify_password_and_update
+from ...core.rate_limit import blocked_until, clear_failures, login_key, record_failure
 from ...core.security import create_session_token, verify_session_token
 from . import repository
 
@@ -63,12 +64,23 @@ def build_auth_router(session_dependency):
         if len(settings.session_secret.encode("utf-8")) < 32:
             raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                                 detail="Сервис авторизации не настроен")
+        client_host = request.client.host if request.client else None
+        throttle_key = login_key(payload.username, client_host, settings.session_secret)
+        if blocked_until(db, throttle_key) is not None:
+            raise HTTPException(status_code=429, detail="Слишком много попыток. Попробуйте позже.",
+                                headers={"Retry-After": "900"})
         user = repository.get_user_by_username(db, payload.username)
-        if user is None:
-            raise HTTPException(status_code=401, detail="Неверный логин или пароль")
-        valid, replacement = verify_password_and_update(payload.password, user.hashed_password)
+        valid = False
+        replacement = None
+        if user is not None:
+            valid, replacement = verify_password_and_update(payload.password, user.hashed_password)
         if not valid:
+            locked_until = record_failure(db, throttle_key)
+            if locked_until is not None:
+                raise HTTPException(status_code=429, detail="Слишком много попыток. Попробуйте позже.",
+                                    headers={"Retry-After": "900"})
             raise HTTPException(status_code=401, detail="Неверный логин или пароль")
+        clear_failures(db, throttle_key)
         if replacement:
             user.hashed_password = replacement
             db.commit()
