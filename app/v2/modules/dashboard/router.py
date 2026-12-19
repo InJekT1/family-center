@@ -10,6 +10,8 @@ from ...modules.identity.models import User
 from ...modules.tasks.service import list_family_tasks, serialize_task
 from ...modules.calendar.service import list_family_events, serialize_event
 from ...modules.shopping.service import list_items, serialize_item
+from ...modules.meals.service import list_week, list_dated_slots
+from ...modules.recipes.service import list_recipes, serialize_recipe
 
 
 def build_dashboard_router(session_dependency):
@@ -37,6 +39,9 @@ def build_dashboard_router(session_dependency):
         open_tasks = [task for task in tasks if not task.is_completed]
         completed_tasks = [task for task in tasks if task.is_completed]
         shopping_items = list_items(db, user, include_purchased=False)
+        weekly_meals = list_week(db, user)
+        dated_meals = list_dated_slots(db, user, today, today + timedelta(days=30))
+        recipes = list_recipes(db, user)
         family = get_family_overview(db, user)
         return {
             "date": today.isoformat(),
@@ -52,7 +57,7 @@ def build_dashboard_router(session_dependency):
                 "active_count": len(shopping_items),
                 "items": [serialize_item(item) for item in shopping_items[:8]],
             },
-            "meals": [],
+            "meals": {\n                "week": weekly_meals,\n                "today": [item for item in weekly_meals if item["day_index"] == today.weekday()],\n                "dated": dated_meals,\n                "recipes": [serialize_recipe(recipe) for recipe in recipes[:100]],\n            },
             "health_reminders": [],
             "family": family,
             "empty_state": not bool(open_tasks or events or family),
