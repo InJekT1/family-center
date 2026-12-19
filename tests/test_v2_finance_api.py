@@ -1,0 +1,117 @@
+import unittest
+
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.v2.core.config import Settings
+from app.v2.core.database import Base, build_engine, build_session_factory
+from app.v2.core.passwords import hash_password
+from app.v2.main import create_app
+from app.v2.modules.family.models import Family
+from app.v2.modules.identity.models import User
+
+
+class V2FinanceApiTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = build_engine("sqlite://")
+        Base.metadata.create_all(self.engine)
+        self.factory = build_session_factory(self.engine)
+        with Session(self.engine) as db:
+            family = Family(name="Семья А", invite_code="finance-family-a")
+            other = Family(name="Семья Б", invite_code="finance-family-b")
+            db.add_all([family, other])
+            db.flush()
+            self.family_id, self.other_family_id = family.id, other.id
+            db.add_all([
+                User(id=1, username="admin", display_name="Основной", hashed_password=hash_password("family password"),
+                     family_id=family.id, is_admin=True),
+                User(id=2, username="spouse", display_name="Супруга", hashed_password=hash_password("family password"),
+                     family_id=family.id),
+                User(id=3, username="outsider", display_name="Чужой", hashed_password=hash_password("family password"),
+                     family_id=other.id),
+            ])
+            db.commit()
+        settings = Settings(session_secret="finance-test-secret-more-than-32-bytes",
+                            database_url="sqlite://", cookie_secure=False)
+        self.app = create_app(settings, session_factory=self.factory)
+        self.client = TestClient(self.app)
+        self.csrf = self.login(self.client, "admin")
+
+    def tearDown(self):
+        self.client.close()
+        self.engine.dispose()
+
+    def login(self, client, username):
+        csrf = client.get("/api/v2/auth/csrf").json()["csrf_token"]
+        response = client.post("/api/v2/auth/login",
+                               json={"username": username, "password": "family password"},
+                               headers={"x-csrf-token": csrf})
+        self.assertEqual(response.status_code, 200)
+        return csrf
+
+    def headers(self, csrf=None):
+        return {"x-csrf-token": csrf or self.csrf}
+
+    def test_multiple_income_dates_determine_cycle_close_day(self):
+        response = self.client.put("/api/v2/finance/cycle", json={"income_dates": [
+            {"user_id": 1, "day_of_month": 10, "title": "Основная зарплата"},
+            {"user_id": 1, "day_of_month": 15, "title": "Доплата"},
+            {"user_id": 1, "day_of_month": 25, "title": "Премия"},
+            {"user_id": 2, "day_of_month": 5, "title": "Зарплата супруги"},
+        ]}, headers=self.headers())
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["close_day"], 25)
+        self.assertEqual(len(response.json()["income_dates"]), 4)
+
+    def test_shared_and_personal_transactions_are_separated(self):
+        shared = self.client.post("/api/v2/finance/transactions", json={
+            "entry_type": "income", "category": "Зарплата", "amount": 100000,
+            "is_salary_contribution": True,
+        }, headers=self.headers())
+        personal = self.client.post("/api/v2/finance/transactions", json={
+            "entry_type": "expense", "category": "Личное", "amount": 2500,
+            "is_personal": True,
+        }, headers=self.headers())
+        self.assertEqual(shared.status_code, 201)
+        self.assertEqual(personal.status_code, 201)
+        spouse = TestClient(self.app)
+        try:
+            spouse_csrf = self.login(spouse, "spouse")
+            summary = spouse.get("/api/v2/finance/summary").json()
+            self.assertEqual(summary["income"], 100000)
+            self.assertEqual(summary["personal_expense"], 0)
+            self.assertNotIn(personal.json()["id"], {item["id"] for item in summary["transactions"]})
+            self.assertIn(shared.json()["id"], {item["id"] for item in summary["transactions"]})
+        finally:
+            spouse.close()
+
+    def test_accounts_and_mandatory_payments_are_family_scoped(self):
+        account = self.client.post("/api/v2/finance/accounts", json={
+            "name": "Подушка", "target_amount": 50000, "is_shared": False,
+        }, headers=self.headers())
+        self.assertEqual(account.status_code, 201)
+        adjust = self.client.post(f"/api/v2/finance/accounts/{account.json()['id']}/adjust",
+                                  json={"action": "add", "amount": 1200}, headers=self.headers())
+        self.assertEqual(adjust.status_code, 200)
+        self.assertEqual(adjust.json()["balance"], 1200)
+        denied = self.client.post(f"/api/v2/finance/accounts/{account.json()['id']}/adjust",
+                                  json={"action": "subtract", "amount": 1500}, headers=self.headers())
+        self.assertEqual(denied.status_code, 409)
+
+        mandatory = self.client.post("/api/v2/finance/mandatory", json={
+            "title": "Ипотека", "expected_amount": 40000, "is_shared": True,
+        }, headers=self.headers())
+        self.assertEqual(mandatory.status_code, 201)
+        self.assertEqual(len(self.client.get("/api/v2/finance/mandatory").json()["items"]), 1)
+
+        outsider = TestClient(self.app)
+        try:
+            self.login(outsider, "outsider")
+            self.assertEqual(outsider.get("/api/v2/finance/accounts").json()["items"], [])
+            self.assertEqual(outsider.get("/api/v2/finance/mandatory").json()["items"], [])
+        finally:
+            outsider.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
