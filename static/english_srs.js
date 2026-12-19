@@ -19,6 +19,7 @@
     const dates=[Number(old.dueAt)||0,Number(record.dueAt)||0].filter(x=>x>0);
     old.dueAt=dates.length?Math.max(...dates):0;
     old.lastReviewedAt=[old.lastReviewedAt,record.lastReviewedAt].filter(Boolean).sort().at(-1)||'';
+    old.senseId=old.senseId||record.senseId||'';
     old.levels=[...new Set([...(old.levels||[]),...(record.levels||[])])];
     old.updatedAt=new Date().toISOString();
   }
@@ -29,7 +30,7 @@
     if(!attempts&&!step&&!Number(item.streak||item.repetitions||0))return null;
     const rawDue=item.dueAt??item.due??0;
     const parsedDue=typeof rawDue==='string'?(/^\d{4}-\d{2}-\d{2}$/.test(rawDue)?Date.parse(rawDue+'T12:00:00'):Date.parse(rawDue)):Number(rawDue);
-    return {id:idOf(word),word:word.word,translation:word.translation||word.ru||'',step,streak:Number(item.streak||item.repetitions||step)||0,attempts,intervalDays:Number(item.intervalDays)||INTERVALS[Math.max(0,step-1)]||0,dueAt:Number.isFinite(parsedDue)?parsedDue:0,lastReviewedAt:item.lastReviewedAt||item.updatedAt||'',levels:[level],updatedAt:item.updatedAt||item.lastReviewedAt||new Date().toISOString(),migrated:true};
+    return {id:idOf(word),word:word.word,translation:word.translation||word.ru||'',senseId:word.senseId||'',step,streak:Number(item.streak||item.repetitions||step)||0,attempts,intervalDays:Number(item.intervalDays)||INTERVALS[Math.max(0,step-1)]||0,dueAt:Number.isFinite(parsedDue)?parsedDue:0,lastReviewedAt:item.lastReviewedAt||item.updatedAt||'',levels:[level],updatedAt:item.updatedAt||item.lastReviewedAt||new Date().toISOString(),migrated:true};
   }
   function importLegacyNow(level,words,legacy){
     // A2's earlier review store wrapped its array in an {items: [...]} object;
@@ -138,8 +139,8 @@
   function due(words,now=Date.now()){const seen=new Set();return (words||[]).filter(word=>{const id=idOf(word);if(!id||seen.has(id))return false;seen.add(id);return isDue(word,now);});}
   function rate(word,known,now=Date.now()){
     const id=idOf(word);if(!id)return null;
-    const old=state.items[id]||{id,word:word.word,translation:word.translation||word.ru||'',step:0,streak:0,attempts:0,levels:[]};
-    old.word=word.word;old.translation=word.translation||word.ru||old.translation;old.attempts=(Number(old.attempts)||0)+1;
+    const old=state.items[id]||{id,word:word.word,translation:word.translation||word.ru||'',senseId:word.senseId||'',step:0,streak:0,attempts:0,levels:[]};
+    old.word=word.word;old.translation=word.translation||word.ru||old.translation;old.senseId=word.senseId||old.senseId||'';old.attempts=(Number(old.attempts)||0)+1;
     if(known){old.step=Math.min(INTERVALS.length,Math.max(0,Number(old.step)||0)+1);old.streak=(Number(old.streak)||0)+1;old.intervalDays=INTERVALS[Math.max(0,old.step-1)];old.dueAt=now+old.intervalDays*86400000;}
     else{old.step=0;old.streak=0;old.intervalDays=0;old.dueAt=now+RETRY_MS;}
     old.lastReviewedAt=new Date(now).toISOString();old.updatedAt=old.lastReviewedAt;
