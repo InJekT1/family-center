@@ -32,6 +32,9 @@
     return {id:idOf(word),word:word.word,translation:word.translation||word.ru||'',step,streak:Number(item.streak||item.repetitions||step)||0,attempts,intervalDays:Number(item.intervalDays)||INTERVALS[Math.max(0,step-1)]||0,dueAt:Number.isFinite(parsedDue)?parsedDue:0,lastReviewedAt:item.lastReviewedAt||item.updatedAt||'',levels:[level],updatedAt:item.updatedAt||item.lastReviewedAt||new Date().toISOString(),migrated:true};
   }
   function importLegacyNow(level,words,legacy){
+    // A2's earlier review store wrapped its array in an {items: [...]} object;
+    // accept both persisted formats so no completed reviews disappear.
+    if(legacy&&!Array.isArray(legacy)&&Array.isArray(legacy.items))legacy=legacy.items;
     const byLocal=new Map((words||[]).map(word=>[String(word.id??word.index??''),word]));
     const byCanonical=new Map((words||[]).map(word=>[idOf(word),word]));
     let imported=0;
