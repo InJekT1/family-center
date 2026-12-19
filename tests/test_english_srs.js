@@ -108,9 +108,17 @@ deferredStorage.set('familyCenterEnglishA2WordReview_v1', JSON.stringify([
 const deferredResult = deferredSrs.importLegacy('a2', [deferredWord], []);
 assert.equal(deferredResult.pending, true, 'legacy migration must wait for account sync and explicit consent');
 assert.equal(deferredSrs.get(deferredWord), null, 'unscoped legacy progress must not be imported before consent');
+const remoteWord = { word: 'book', translation: 'книга' };
+const remoteId = deferredRegistry.identity(remoteWord.word, remoteWord.translation);
+deferredStorage.set('familyCenterEnglishSRS_v1', JSON.stringify({
+  version: 1,
+  items: { [remoteId]: { id: remoteId, ...remoteWord, step: 2, attempts: 4, dueAt: now + 86400000 } },
+  imports: {}
+}));
 deferredContext.window.FamilyEnglishSyncReady = true;
 deferredListeners['family-english-sync-ready']();
 assert.equal(deferredSrs.get(deferredWord), null, 'sync readiness alone must not bypass legacy ownership consent');
+assert.equal(deferredSrs.get(remoteWord).attempts, 4, 'SRS state from the server snapshot must hydrate after the sync-ready event');
 deferredContext.window.FamilyEnglishLegacyImportPending = false;
 deferredListeners['family-english-legacy-imported']();
 assert.equal(deferredSrs.get(deferredWord).attempts, 6, 'confirmed account-scoped legacy progress must be imported after consent');
