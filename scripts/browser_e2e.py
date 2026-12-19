@@ -1854,14 +1854,12 @@ def run_mealplan_e2e(browser, base_url: str) -> None:
     login(page, base_url)
 
     def open_weekly_menu():
-        # Shopping is server-rendered, so entering it performs a full document
-        # navigation. Unlock the local vault only after the destination page loads.
+        # The tab is already server-rendered; showTab switches sections client-side.
+        # Wait for the active section rather than a document navigation.
         shopping_nav = page.locator("#nav-shopping")
         if shopping_nav.get_attribute("aria-current") != "page":
-            with page.expect_navigation(wait_until="load", timeout=15000):
-                shopping_nav.click()
-        else:
-            page.wait_for_load_state("load", timeout=15000)
+            shopping_nav.click()
+            page.locator("#shopping.section.active").wait_for(state="visible", timeout=10000)
         if page.locator('form[action="/login"]').count():
             raise AssertionError(
                 f"Meal planner navigation lost the authenticated session: url={page.url}"
@@ -1975,8 +1973,8 @@ def run_online_shopping_receipt_e2e(browser, base_url: str) -> None:
     context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     page = context.new_page()
     login(page, base_url)
-    with page.expect_navigation(wait_until="load"):
-        page.locator("#nav-shopping").click()
+    page.locator("#nav-shopping").click()
+    page.locator("#shopping.section.active").wait_for(state="visible", timeout=10000)
     unlock_local_vault(page)
     assert_active_section(page, "shopping")
 
