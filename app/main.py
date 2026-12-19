@@ -16,7 +16,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import and_, case, func, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 from sqlalchemy.exc import IntegrityError
 import httpx
 from passlib.context import CryptContext
@@ -1763,8 +1763,21 @@ def home(
         ]
 
     all_recipes = (
-        db.query(models.Recipe).filter(models.Recipe.family_id == family.id)
-        .order_by(models.Recipe.title.asc()).all()
+        db.query(models.Recipe).options(load_only(
+            models.Recipe.id,
+            models.Recipe.family_id,
+            models.Recipe.owner_id,
+            models.Recipe.category,
+            models.Recipe.title,
+            models.Recipe.ingredients,
+            models.Recipe.is_shared,
+        )).filter(
+            models.Recipe.family_id == family.id,
+            or_(
+                models.Recipe.owner_id == user.id,
+                models.Recipe.is_shared == True,
+            ),
+        ).order_by(models.Recipe.title.asc()).all()
         if tab == "shopping" and user.show_recipes else []
     )
     recipes_by_cat = {}
