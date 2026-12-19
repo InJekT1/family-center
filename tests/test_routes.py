@@ -6858,7 +6858,7 @@ class RouteAuthorizationTests(unittest.TestCase):
 
         self.assertEqual(len(realtime_recorder.calls), 1)
         self.assertEqual(realtime_recorder.calls[0][1], {self.user_a_id})
-        self.assertEqual(push_recorder.calls, [[]])
+        self.assertEqual(push_recorder.calls, [])
 
 
     def test_chat_events_exclude_family_members_without_chat_module(self):
@@ -6910,7 +6910,7 @@ class RouteAuthorizationTests(unittest.TestCase):
         self.assertEqual(response.json().get("status"), "ok")
         self.assertEqual(broadcast.family_calls, [])
         self.assertEqual(broadcast.user_calls[0][1], {self.user_a_id})
-        self.assertEqual(push.calls, [[]])
+        self.assertEqual(push.calls, [])
 
 
     def test_home_does_not_expose_active_child_task_from_private_list(self):
