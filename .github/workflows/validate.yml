@@ -36,6 +36,9 @@ jobs:
       - name: Compile Python modules
         run: python -m compileall -q app
 
+      - name: Enforce v2 Python file size limit
+        run: python scripts/check_python_file_lengths.py --max-lines 1000
+
       - name: Import application and initialize database
         env:
           SESSION_SECRET: ci-only-session-secret
