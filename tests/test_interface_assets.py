@@ -11,7 +11,8 @@ os.environ.setdefault("VOICE_UPLOAD_DIR", "/tmp/family-center-interface-test-voi
 
 from starlette.testclient import TestClient
 
-from app.main import app, _aggregate_recipe_ingredients, _estimate_recipe_ingredient_costs
+from app.main import app
+from app.recipes import _aggregate_recipe_ingredients, _estimate_recipe_ingredient_costs
 
 
 class InterfaceAssetTests(unittest.TestCase):
