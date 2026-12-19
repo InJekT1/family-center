@@ -22,7 +22,10 @@ if database_url:
     config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 
 target_metadata = Base.metadata
-MIGRATED_TABLES = {\n    "auth_sessions", "login_attempts", "tasks", "calendar_events",\n    "shopping_items_v2", "recipes_v2", "weekly_meal_plans_v2", "dated_meal_plans_v2",\n}
+MIGRATED_TABLES = {
+    "auth_sessions", "login_attempts", "tasks", "calendar_events",
+    "shopping_items_v2", "recipes_v2", "weekly_meal_plans_v2", "dated_meal_plans_v2",
+}
 
 
 def include_object(obj, name, type_, reflected, compare_to):
