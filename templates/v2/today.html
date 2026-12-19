@@ -19,10 +19,25 @@
       </div>
       <div class="fc-top-actions">
         <button class="fc-icon-button" type="button" id="theme-toggle" aria-label="Переключить тему" title="Переключить тему">◐</button>
-        <div class="fc-icon-button" aria-hidden="true" title="Профиль и настройки">◉</div>
+        <button class="fc-icon-button" type="button" id="logout-button" hidden aria-label="Выйти" title="Выйти">↪</button>
       </div>
     </header>
 
+    <section class="fc-login-card" id="login-panel" aria-labelledby="login-title" hidden>
+      <div class="fc-eyebrow">Личное пространство</div>
+      <h1 id="login-title">Войти в Family Center</h1>
+      <p>Ваши семейные данные доступны только после входа.</p>
+      <form id="login-form" class="fc-login-form" autocomplete="on">
+        <label for="login-username">Логин</label>
+        <input id="login-username" name="username" autocomplete="username" required maxlength="120">
+        <label for="login-password">Пароль</label>
+        <input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="1024">
+        <button type="submit" class="fc-primary-button" id="login-submit">Войти</button>
+        <p id="login-message" class="fc-login-message" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <div id="dashboard-content" hidden>
     <section class="fc-heading" aria-labelledby="today-title">
       <div>
         <div class="fc-eyebrow">Семейная панель</div>
@@ -129,7 +144,8 @@
         </div>
       </article>
     </section>
-    <p class="fc-footer-note">Панель пока показывает структуру и пустые состояния. Реальные семейные данные подключаются отдельными этапами.</p>
+    <p class="fc-footer-note" id="dashboard-note">Панель подключена к защищённому API. Разделы будут наполняться по мере переноса данных.</p>
+    </div>
   </main>
 
   <nav class="fc-bottom-nav" aria-label="Основная навигация">
