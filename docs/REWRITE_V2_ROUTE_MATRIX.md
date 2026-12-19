@@ -39,13 +39,14 @@ Purpose: prevent endpoint/function loss during v2 rewrite. Route names below are
 | POST /api/v2/recipes | Implemented | CSRF-protected recipe creation. |
 | PATCH /api/v2/recipes/{recipe_id} | Implemented | Owner-only recipe updates. |
 | DELETE /api/v2/recipes/{recipe_id} | Implemented | Owner-only recipe deletion. |
+| POST /api/v2/recipes/{recipe_id}/add-to-shopping | Implemented | Adds all or selected recipe ingredients to the current family list; skips existing open items and rejects private/foreign recipes. |
 | GET /api/v2/meals/week | Implemented | Seven-day plan and ingredient summary. |
 | PUT /api/v2/meals/week/{day_index}/{meal_type} | Implemented | Upsert one of 21 weekly slots. |
 | GET /api/v2/meals/dated | Implemented | Date-range query, capped at 366 days. |
 | PUT /api/v2/meals/dated/{plan_date}/{meal_type} | Implemented | Upsert meal for an arbitrary date. |
 | DELETE /api/v2/meals/dated/{plan_date}/{meal_type} | Implemented | CSRF-protected dated-plan removal. |
 
-Shopping still needs store catalog management, named lists, receipts, budgets/funds, recipe-to-cart, chat import, and legacy data migration. Recipes and meal planning now have separate v2 tables and APIs; legacy data migration and complete recipe-to-shopping integration remain outstanding.
+Shopping still needs store catalog management, named lists, receipts, budgets/funds, chat import, and legacy data migration. Recipe-to-shopping now supports all or selected ingredients, store assignment, duplicate skipping, and family/private-recipe authorization. Legacy recipe/menu data migration remains outstanding.
 
 ## Migration gates
 - Each legacy operation must be mapped to a new service/use case and a new endpoint or explicitly retired with product approval.
