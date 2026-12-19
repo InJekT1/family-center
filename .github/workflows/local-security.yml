@@ -3,10 +3,12 @@ name: Local security crypto tests
 on:
   push:
     branches:
-      - ui/complete-interface-rebuild
+      - main
+      - "ui/**"
+      - "integration/**"
   pull_request:
     branches:
-      - ui/complete-interface-rebuild
+      - main
 
 permissions:
   contents: read
@@ -20,7 +22,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Check offline security and car calculator JavaScript syntax
         run: node --check static/local-security.js && node --check static/secure-offline-store.js && node --check static/secure-offline-session.js && node --check static/secure-offline-bridge.js && node --check static/offline-tasks.js && node --check static/car-calculators.js
       - name: Run WebCrypto vault, repository, and bridge tests
