@@ -1,15 +1,43 @@
 import unittest
 
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
 from app.v2.core.config import Settings
+from app.v2.core.database import Base, build_engine, build_session_factory
+from app.v2.core.passwords import hash_password
 from app.v2.main import create_app
+from app.v2.modules.family.models import Family
+from app.v2.modules.identity.models import User
 
 
 class V2BootstrapTests(unittest.TestCase):
     def setUp(self):
-        self.app = create_app(Settings(environment="test"))
+        self.engine = build_engine("sqlite://")
+        Base.metadata.create_all(self.engine)
+        self.factory = build_session_factory(self.engine)
+        with Session(self.engine) as db:
+            family = Family(name="Тестовая семья", invite_code="bootstrap-family")
+            db.add(family)
+            db.flush()
+            db.add(User(username="bootstrap-user", display_name="Пользователь",
+                        hashed_password=hash_password("bootstrap password"), family_id=family.id))
+            db.commit()
+        settings = Settings(environment="test", database_url="sqlite://",
+                            session_secret="bootstrap-test-secret-with-at-least-32-bytes",
+                            cookie_secure=False)
+        self.app = create_app(settings, session_factory=self.factory)
         self.client = TestClient(self.app)
+
+    def tearDown(self):
+        self.client.close()
+        self.engine.dispose()
+
+    def login(self):
+        csrf = self.client.get("/api/v2/auth/csrf").json()["csrf_token"]
+        return self.client.post("/api/v2/auth/login",
+            json={"username": "bootstrap-user", "password": "bootstrap password"},
+            headers={"x-csrf-token": csrf})
 
     def test_healthcheck_is_available(self):
         response = self.client.get("/healthz")
@@ -20,20 +48,23 @@ class V2BootstrapTests(unittest.TestCase):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
         self.assertIn("Сегодня", response.text)
-        self.assertIn("Семейная панель", response.text)
+        self.assertIn("Войти в Family Center", response.text)
         css = self.client.get("/assets/v2/family-center.css")
         self.assertEqual(css.status_code, 200)
         self.assertIn("--fc-bg", css.text)
 
     def test_dashboard_contract_has_all_primary_widgets(self):
+        self.assertEqual(self.client.get("/api/v2/dashboard/snapshot").status_code, 401)
+        self.assertEqual(self.login().status_code, 200)
         response = self.client.get("/api/v2/dashboard/snapshot")
         self.assertEqual(response.status_code, 200)
         payload = response.json()
         for key in (
             "priority_items", "calendar_events", "tasks", "finance",
-            "shopping", "meals", "health_reminders",
+            "shopping", "meals", "health_reminders", "family",
         ):
             self.assertIn(key, payload)
+        self.assertEqual(payload["family"]["name"], "Тестовая семья")
 
     def test_factory_does_not_change_legacy_entrypoint(self):
         self.assertEqual(self.app.version, "2.0.0")
