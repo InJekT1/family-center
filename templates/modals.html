@@ -834,8 +834,8 @@
 </div>
 <!-- ШТОРКИ АПТЕЧКИ, ЗАПИСИ К ВРАЧУ, СИСТЕМЫ ХРАНЕНИЯ И АРХИВОВ -->
 <div id="sheet-add-treatment" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-add-treatment')">
-    <div class="sheet">
-        <div class="row" style="margin-bottom:12px;"><h3 style="margin:0;">💊 Новый курс лечения</h3><button type="button" class="secondary small" onclick="closeSheet('sheet-add-treatment')">✕</button></div>
+    <div class="sheet fc-health-sheet">
+        <div class="row fc-health-sheet-header" style="margin-bottom:12px;"><h3 style="margin:0;">💊 Новый курс лечения</h3><button type="button" class="secondary small" onclick="closeSheet('sheet-add-treatment')">✕</button></div>
         <form action="/health/treatment/add" method="post" id="treatment-course-form">
             <label style="font-size:12px;color:var(--muted);">Пациент</label>
             <input type="text" name="patient_name" list="treatment-patients" placeholder="Выберите или введите имя" maxlength="80" required>
@@ -894,8 +894,8 @@
     </div>
 </div>
 <div id="sheet-add-med" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-add-med')">
-    <div class="sheet">
-        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">🧰 Добавить в аптечку</h3><button class="secondary small" onclick="closeSheet('sheet-add-med')">✕</button></div>
+    <div class="sheet fc-health-sheet">
+        <div class="row fc-health-sheet-header" style="margin-bottom: 12px;"><h3 style="margin: 0;">🧰 Добавить в аптечку</h3><button class="secondary small" onclick="closeSheet('sheet-add-med')">✕</button></div>
         <form action="/health/med/add" method="post" onsubmit="const b=this.querySelector('button[type=submit]'); if(b){b.disabled=true;b.textContent='Сохраняю…';}">
             <input type="text" name="name" placeholder="Название лекарства" required>
             <input type="text" name="category" list="medicine-category-options" value="Прочее" placeholder="Категория или новая группа">
@@ -913,8 +913,8 @@
 </div>
 
 <div id="sheet-add-visit" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-add-visit')">
-    <div class="sheet">
-        <div class="row" style="margin-bottom: 12px;"><h3 style="margin: 0;">🩺 Запись к врачу</h3><button class="secondary small" onclick="closeSheet('sheet-add-visit')">✕</button></div>
+    <div class="sheet fc-health-sheet">
+        <div class="row fc-health-sheet-header" style="margin-bottom: 12px;"><h3 style="margin: 0;">🩺 Запись к врачу</h3><button class="secondary small" onclick="closeSheet('sheet-add-visit')">✕</button></div>
         <form action="/health/visit/add" method="post" onsubmit="const b=this.querySelector('button[type=submit]'); if(b){b.disabled=true;b.textContent='Сохраняю…';}">
             <input type="text" name="patient_name" id="vis-patient" list="patients-datalist" placeholder="Имя и возраст (выберите или впишите, напр. Миша, 4 года)" required>
             <datalist id="patients-datalist">
@@ -941,8 +941,8 @@
 
 
 <div id="sheet-complete-visit" class="modal-backdrop" onclick="closeSheetOnBg(event, 'sheet-complete-visit')">
-    <div class="sheet">
-        <div class="row" style="margin-bottom: 12px;"><h3 id="cv-title" style="margin: 0;">✔ Итоги приёма</h3><button class="secondary small" onclick="closeSheet('sheet-complete-visit')">✕</button></div>
+    <div class="sheet fc-health-sheet">
+        <div class="row fc-health-sheet-header" style="margin-bottom: 12px;"><h3 id="cv-title" style="margin: 0;">✔ Итоги приёма</h3><button class="secondary small" onclick="closeSheet('sheet-complete-visit')">✕</button></div>
         <form id="cv-form" method="post">
             <textarea name="doctor_recommendations" placeholder="Впишите назначения и рекомендации врача для архива здоровья..."></textarea>
             <button type="submit" class="success">Перенести в архив здоровья</button>
