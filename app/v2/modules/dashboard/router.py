@@ -9,6 +9,7 @@ from ...modules.identity.dependencies import build_current_user_dependency
 from ...modules.identity.models import User
 from ...modules.tasks.service import list_family_tasks, serialize_task
 from ...modules.calendar.service import list_family_events, serialize_event
+from ...modules.shopping.service import list_items, serialize_item
 
 
 def build_dashboard_router(session_dependency):
@@ -35,6 +36,7 @@ def build_dashboard_router(session_dependency):
         )
         open_tasks = [task for task in tasks if not task.is_completed]
         completed_tasks = [task for task in tasks if task.is_completed]
+        shopping_items = list_items(db, user, include_purchased=False)
         family = get_family_overview(db, user)
         return {
             "date": today.isoformat(),
@@ -46,7 +48,7 @@ def build_dashboard_router(session_dependency):
                 "items": [serialize_task(task) for task in open_tasks[:8]],
             },
             "finance": None,
-            "shopping": {"active_count": 0, "items": []},
+            "shopping": {\n                "active_count": len(shopping_items),\n                "items": [serialize_item(item) for item in shopping_items[:8]],\n            },
             "meals": [],
             "health_reminders": [],
             "family": family,
