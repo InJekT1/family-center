@@ -4219,6 +4219,9 @@ class LazyRecipeCatalogTests(unittest.TestCase):
         self.assertIn("models.Recipe.owner_id == user.id", endpoint)
         self.assertIn("models.Recipe.is_shared == True", endpoint)
         self.assertIn("can_user_see(recipe, user.id)", endpoint)
+        self.assertIn("models.Recipe.id.in_(referenced_recipe_ids)", main)
+        self.assertIn("referenced_recipe_ids = db.query(models.WeeklyMealPlan.recipe_id)", main)
+        self.assertIn(".union(", main)
         self.assertIn('"ingredients": recipe.ingredients or ""', endpoint)
 
         self.assertIn("const allRecipes = {};", script)
