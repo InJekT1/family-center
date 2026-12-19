@@ -55,5 +55,5 @@ class ShoppingItemOut(BaseModel):
     store_name: str
     notes: str
     is_purchased: bool
-    purchased_at: str | None
-    created_at: str
+    purchased_at: datetime | None
+    created_at: datetime
