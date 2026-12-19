@@ -1,11 +1,13 @@
 import unittest
-from datetime import date
+from datetime import date, datetime, timedelta
+from unittest.mock import Mock
 
 from app.legacy_helpers import (
     check_password_errors, format_date_ru, format_expiry_ru,
     is_safe_push_endpoint, safe_external_url,
 )
 from app.legacy_periods import _month_day, _period_dates, get_next_period_label
+from app.legacy_request_context import MODULE_PERMISSION_RULES, resolve_current_user
 from app.main import (
     check_password_errors as main_password_check,
     format_date_ru as main_date_format,
@@ -42,6 +44,39 @@ class ExtractedLegacyHelperTests(unittest.TestCase):
             get_next_period_label("10.11.2026 – 09.12.2026", 9),
             "10.12.2026 – 09.01.2027",
         )
+
+    def test_current_user_resolution_preserves_last_seen_behavior(self):
+        now = datetime(2026, 12, 19, 12, 0, 0)
+        user = Mock(last_seen=now - timedelta(minutes=5))
+        query = Mock()
+        query.filter.return_value.first.return_value = user
+        db = Mock()
+        db.query.return_value = query
+        request = Mock()
+        request.cookies.get.return_value = "456"
+
+        resolved = resolve_current_user(
+            request, db, Mock(id=Mock()), lambda value: int(value), lambda: now
+        )
+
+        self.assertIs(resolved, user)
+        self.assertEqual(user.last_seen, now)
+        db.commit.assert_called_once()
+
+    def test_current_user_resolution_rejects_missing_cookie(self):
+        request = Mock()
+        request.cookies.get.return_value = None
+        db = Mock()
+
+        resolved = resolve_current_user(request, db, Mock(), lambda value: None, datetime.now)
+
+        self.assertIsNone(resolved)
+        db.query.assert_not_called()
+
+    def test_module_permission_rules_cover_legacy_domains(self):
+        rules = {flag for _prefixes, flag in MODULE_PERMISSION_RULES}
+        self.assertTrue({"show_budget", "show_shopping", "show_recipes",
+                         "show_health", "show_chat", "show_english"} <= rules)
 
     def test_legacy_signed_cookie_exports_remain_available(self):
         cookie = make_session_cookie(456)
