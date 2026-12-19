@@ -488,17 +488,27 @@
             vdText = '';
         }
 
+        let medicineSearchCache = null;
         function searchMedicinesLive(q) {
             const query = q.trim().toLowerCase();
-            document.querySelectorAll('.med-cat-group').forEach(grp => {
+            if (!medicineSearchCache) {
+                medicineSearchCache = Array.from(document.querySelectorAll('.med-cat-group')).map(group => ({
+                    group,
+                    rows: Array.from(group.querySelectorAll('.med-row')).map(row => ({
+                        row,
+                        name: row.dataset.mname || ''
+                    }))
+                }));
+            }
+            medicineSearchCache.forEach(entry => {
                 let found = 0;
-                grp.querySelectorAll('.med-row').forEach(r => {
-                    const ok = !query || r.dataset.mname.includes(query);
-                    r.style.display = ok ? 'block' : 'none';
-                    if (ok) found++;
+                entry.rows.forEach(item => {
+                    const matches = !query || item.name.includes(query);
+                    item.row.style.display = matches ? 'block' : 'none';
+                    if (matches) found++;
                 });
-                grp.style.display = found > 0 ? 'block' : 'none';
-                grp.open = Boolean(query && found > 0);
+                entry.group.style.display = found > 0 ? 'block' : 'none';
+                entry.group.open = Boolean(query && found > 0);
             });
         }
         function openAddMed() {
