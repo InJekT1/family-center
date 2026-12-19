@@ -1443,131 +1443,144 @@ def home(
 
     last_tx = transactions[0] if transactions else None
 
-    archived_query = db.query(models.Transaction).filter(
-        models.Transaction.family_id == family.id,
-        models.Transaction.is_archived == True,
-    )
-    if b_mode == "personal":
-        archived_query = archived_query.filter(
-            models.Transaction.user_id == user.id,
-            models.Transaction.is_personal == True,
-        )
-    else:
-        archived_query = archived_query.filter(models.Transaction.is_personal == False)
-    archived_txs = archived_query.order_by(models.Transaction.created_at.desc()).all()
+    # Archived transactions are needed only by the budget screen. The Today
+    # dashboard uses the current-period balance and should not load the ledger.
     budget_archive = {}
-    for t in archived_txs:
-        p = t.period_label or "Прошлый период"
-        budget_archive.setdefault(p, {"income": 0.0, "expense": 0.0, "items": []})
-        if t.type == "income":
-            budget_archive[p]["income"] += t.amount
+    if tab == "budget":
+        archived_query = db.query(models.Transaction).filter(
+            models.Transaction.family_id == family.id,
+            models.Transaction.is_archived == True,
+        )
+        if b_mode == "personal":
+            archived_query = archived_query.filter(
+                models.Transaction.user_id == user.id,
+                models.Transaction.is_personal == True,
+            )
         else:
-            budget_archive[p]["expense"] += t.amount
-        budget_archive[p]["items"].append(t)
+            archived_query = archived_query.filter(models.Transaction.is_personal == False)
+        archived_txs = archived_query.order_by(models.Transaction.created_at.desc()).all()
+        for t in archived_txs:
+            p = t.period_label or "Прошлый период"
+            budget_archive.setdefault(p, {"income": 0.0, "expense": 0.0, "items": []})
+            if t.type == "income":
+                budget_archive[p]["income"] += t.amount
+            else:
+                budget_archive[p]["expense"] += t.amount
+            budget_archive[p]["items"].append(t)
 
     total_income = sum(t.amount for t in transactions if t.type == "income")
     total_expense = sum(t.amount for t in transactions if t.type == "expense")
     free_balance = total_income - total_expense
 
-    # Финансовая аналитика: только доступные пользователю копилки и операции.
-    analytics_savings_total = round(sum(float(bank.current_amount or 0) for bank in budget_banks), 2)
-    analytics_savings_target = round(sum(float(bank.target_amount or 0) for bank in budget_banks), 2)
-    analytics_goals = [
-        {
-            "name": bank.name or "Цель",
-            "current": round(float(bank.current_amount or 0), 2),
-            "target": round(float(bank.target_amount or 0), 2),
-            "percent": min(100, round(float(bank.current_amount or 0) / float(bank.target_amount or 1) * 100))
-                if float(bank.target_amount or 0) > 0 else 0,
-            "remaining": max(0, round(float(bank.target_amount or 0) - float(bank.current_amount or 0), 2)),
-        }
-        for bank in budget_banks if float(bank.target_amount or 0) > 0
-    ]
-
-    # Доходы и расходы по последним шести периодам — независимо от открытого архива.
+    # Detailed budget analytics (including the six-month savings ledger) are
+    # calculated only when the user opens Budget. Today needs only free_balance.
+    analytics_savings_total = 0
+    analytics_savings_target = 0
+    analytics_goals = []
     analytics_period_rows = []
-    # On the current-period view, transactions already contains exactly the
-    # same family/mode-filtered rows. Reuse it instead of loading the full
-    # current-period transaction set a second time. Archive editing still
-    # needs a separate current-period query for the comparison chart.
-    if is_editing_archive:
-        analytics_current_txs = db.query(models.Transaction).filter(
-            models.Transaction.family_id == family.id,
-            models.Transaction.is_archived == False,
-        ).all()
-        if b_mode == "personal":
-            analytics_current_txs = [
-                tx for tx in analytics_current_txs
-                if tx.user_id == user.id and tx.is_personal
-            ]
-        else:
-            analytics_current_txs = [
-                tx for tx in analytics_current_txs if not tx.is_personal
-            ]
-    else:
-        analytics_current_txs = transactions
-    current_income = round(sum(float(tx.amount or 0) for tx in analytics_current_txs if tx.type == "income"), 2)
-    current_expense = round(sum(float(tx.amount or 0) for tx in analytics_current_txs if tx.type == "expense"), 2)
-    analytics_period_rows.append({
-        "label": family.current_period or "Текущий период",
-        "income": current_income,
-        "expense": current_expense,
-        "current": True,
-    })
-    for period, stats in budget_archive.items():
-        analytics_period_rows.append({
-            "label": period,
-            "income": round(float(stats["income"] or 0), 2),
-            "expense": round(float(stats["expense"] or 0), 2),
-            "current": False,
-        })
-    def _analytics_period_start(item):
-        try:
-            return datetime.strptime(item["label"].split(" – ")[0], "%d.%m.%Y")
-        except (ValueError, IndexError):
-            return datetime.min
-    analytics_period_rows.sort(key=_analytics_period_start)
-    analytics_period_rows = analytics_period_rows[-6:]
-    analytics_max_period_value = max(
-        [max(item["income"], item["expense"]) for item in analytics_period_rows] or [0]
-    )
-
-    # Динамика накоплений по журналу движений за последние шесть календарных месяцев.
-    analytics_now = realtime.now_msk()
-    analytics_month_starts = []
-    month_cursor = analytics_now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    for _ in range(6):
-        analytics_month_starts.append(month_cursor)
-        previous_day = month_cursor - timedelta(days=1)
-        month_cursor = previous_day.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    analytics_month_starts.reverse()
+    analytics_max_period_value = 0
     analytics_savings_by_month = []
-    analytics_month_labels = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"]
-    analytics_ledger = db.query(models.PiggyBankOperation).filter(
-        models.PiggyBankOperation.family_id == family.id,
-        models.PiggyBankOperation.bank_id.in_(visible_bank_ids or {-1}),
-        models.PiggyBankOperation.created_at >= analytics_month_starts[0],
-    ).all()
-    # Group ledger changes once instead of filtering the same rows six times.
-    analytics_net_by_month = {
-        (month_start.year, month_start.month): 0.0 for month_start in analytics_month_starts
-    }
-    for operation in analytics_ledger:
-        if not operation.created_at:
-            continue
-        operation_month = (operation.created_at.year, operation.created_at.month)
-        if operation_month in analytics_net_by_month:
-            direction = -1 if operation.operation_type == "withdrawal" else 1
-            analytics_net_by_month[operation_month] += direction * float(operation.amount or 0)
-    for month_start in analytics_month_starts:
-        analytics_savings_by_month.append({
-            "label": f"{analytics_month_labels[month_start.month - 1]} {month_start.year}",
-            "net": round(analytics_net_by_month[(month_start.year, month_start.month)], 2),
+    analytics_max_savings_change = 0
+    if tab == "budget":
+        analytics_savings_total = round(sum(float(bank.current_amount or 0) for bank in budget_banks), 2)
+        analytics_savings_target = round(sum(float(bank.target_amount or 0) for bank in budget_banks), 2)
+        analytics_goals = [
+            {
+                "name": bank.name or "Цель",
+                "current": round(float(bank.current_amount or 0), 2),
+                "target": round(float(bank.target_amount or 0), 2),
+                "percent": min(100, round(float(bank.current_amount or 0) / float(bank.target_amount or 1) * 100))
+                    if float(bank.target_amount or 0) > 0 else 0,
+                "remaining": max(0, round(float(bank.target_amount or 0) - float(bank.current_amount or 0), 2)),
+            }
+            for bank in budget_banks if float(bank.target_amount or 0) > 0
+        ]
+    
+        # Доходы и расходы по последним шести периодам — независимо от открытого архива.
+        analytics_period_rows = []
+        # On the current-period view, transactions already contains exactly the
+        # same family/mode-filtered rows. Reuse it instead of loading the full
+        # current-period transaction set a second time. Archive editing still
+        # needs a separate current-period query for the comparison chart.
+        if is_editing_archive:
+            analytics_current_txs = db.query(models.Transaction).filter(
+                models.Transaction.family_id == family.id,
+                models.Transaction.is_archived == False,
+            ).all()
+            if b_mode == "personal":
+                analytics_current_txs = [
+                    tx for tx in analytics_current_txs
+                    if tx.user_id == user.id and tx.is_personal
+                ]
+            else:
+                analytics_current_txs = [
+                    tx for tx in analytics_current_txs if not tx.is_personal
+                ]
+        else:
+            analytics_current_txs = transactions
+        current_income = round(sum(float(tx.amount or 0) for tx in analytics_current_txs if tx.type == "income"), 2)
+        current_expense = round(sum(float(tx.amount or 0) for tx in analytics_current_txs if tx.type == "expense"), 2)
+        analytics_period_rows.append({
+            "label": family.current_period or "Текущий период",
+            "income": current_income,
+            "expense": current_expense,
+            "current": True,
         })
-    analytics_max_savings_change = max(
-        [abs(item["net"]) for item in analytics_savings_by_month] or [0]
-    )
-
+        for period, stats in budget_archive.items():
+            analytics_period_rows.append({
+                "label": period,
+                "income": round(float(stats["income"] or 0), 2),
+                "expense": round(float(stats["expense"] or 0), 2),
+                "current": False,
+            })
+        def _analytics_period_start(item):
+            try:
+                return datetime.strptime(item["label"].split(" – ")[0], "%d.%m.%Y")
+            except (ValueError, IndexError):
+                return datetime.min
+        analytics_period_rows.sort(key=_analytics_period_start)
+        analytics_period_rows = analytics_period_rows[-6:]
+        analytics_max_period_value = max(
+            [max(item["income"], item["expense"]) for item in analytics_period_rows] or [0]
+        )
+    
+        # Динамика накоплений по журналу движений за последние шесть календарных месяцев.
+        analytics_now = realtime.now_msk()
+        analytics_month_starts = []
+        month_cursor = analytics_now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        for _ in range(6):
+            analytics_month_starts.append(month_cursor)
+            previous_day = month_cursor - timedelta(days=1)
+            month_cursor = previous_day.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        analytics_month_starts.reverse()
+        analytics_savings_by_month = []
+        analytics_month_labels = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"]
+        analytics_ledger = db.query(models.PiggyBankOperation).filter(
+            models.PiggyBankOperation.family_id == family.id,
+            models.PiggyBankOperation.bank_id.in_(visible_bank_ids or {-1}),
+            models.PiggyBankOperation.created_at >= analytics_month_starts[0],
+        ).all()
+        # Group ledger changes once instead of filtering the same rows six times.
+        analytics_net_by_month = {
+            (month_start.year, month_start.month): 0.0 for month_start in analytics_month_starts
+        }
+        for operation in analytics_ledger:
+            if not operation.created_at:
+                continue
+            operation_month = (operation.created_at.year, operation.created_at.month)
+            if operation_month in analytics_net_by_month:
+                direction = -1 if operation.operation_type == "withdrawal" else 1
+                analytics_net_by_month[operation_month] += direction * float(operation.amount or 0)
+        for month_start in analytics_month_starts:
+            analytics_savings_by_month.append({
+                "label": f"{analytics_month_labels[month_start.month - 1]} {month_start.year}",
+                "net": round(analytics_net_by_month[(month_start.year, month_start.month)], 2),
+            })
+        analytics_max_savings_change = max(
+            [abs(item["net"]) for item in analytics_savings_by_month] or [0]
+        )
+    
+    
     stores = (
         db.query(models.Store).filter(models.Store.family_id == family.id).all()
         if tab == "shopping" and user.show_shopping else []
