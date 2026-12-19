@@ -79,35 +79,6 @@
         </button>
     </div>
     <div id="shopping-view-list" role="tabpanel" aria-labelledby="shopping-tab-list" tabindex="0" class="fc-shopping-view active" data-shopping-view="list">
-    <!-- Бюджет покупок скрыт в компактном раскрывающемся блоке -->
-    <details class="fc-shopping-funds"><summary><span>💳 Лимиты и фонды</span><span class="fc-shopping-muted">Показать остатки</span></summary>
-    <div class="grid-2" style="margin-bottom: 12px;">
-        {% set food_rem = family.food_fund_budget - family.food_fund_spent %}
-        {% set food_pct = (family.food_fund_spent / family.food_fund_budget * 100) | round if family.food_fund_budget > 0 else 0 %}
-        <div class="card" style="margin: 0; padding: 12px;">
-            <div class="row" style="margin-bottom: 4px;">
-                <span style="font-size: 12px; font-weight: 700;">🍏 Продукты</span>
-                <button type="button" class="secondary small" style="height: 24px; padding: 0 7px; font-size: 11px;" onclick="openFundModal('food')">+</button>
-            </div>
-            <div style="font-size: 17px; font-weight: 800; color: {{ 'var(--danger)' if food_rem < 0 else 'var(--success)' }};">{{ food_rem | money }} ₽</div>
-            <div style="font-size: 10px; color: var(--muted);">из {{ family.food_fund_budget | money }} ₽</div>
-            <div class="progress-bg" style="height: 6px;"><div class="progress-fill" style="width: {{ food_pct if food_pct <= 100 else 100 }}%; background: {{ 'var(--danger)' if food_rem < 0 else 'var(--success)' }};"></div></div>
-        </div>
-
-        {% set house_rem = family.household_fund_budget - family.household_fund_spent %}
-        {% set house_pct = (family.household_fund_spent / family.household_fund_budget * 100) | round if family.household_fund_budget > 0 else 0 %}
-        <div class="card" style="margin: 0; padding: 12px;">
-            <div class="row" style="margin-bottom: 4px;">
-                <span style="font-size: 12px; font-weight: 700;">🧸 Быт / Дети</span>
-                <button type="button" class="secondary small" style="height: 24px; padding: 0 7px; font-size: 11px;" onclick="openFundModal('household')">+</button>
-            </div>
-            <div style="font-size: 17px; font-weight: 800; color: {{ 'var(--danger)' if house_rem < 0 else 'var(--success)' }};">{{ house_rem | money }} ₽</div>
-            <div style="font-size: 10px; color: var(--muted);">из {{ family.household_fund_budget | money }} ₽</div>
-            <div class="progress-bg" style="height: 6px;"><div class="progress-fill" style="width: {{ house_pct if house_pct <= 100 else 100 }}%; background: {{ 'var(--danger)' if house_rem < 0 else 'var(--success)' }};"></div></div>
-        </div>
-    </div>
-    </details>
-
     <section class="fc-shopping-add card fc-shopping-workspace" aria-label="Список покупок и добавление товара">
         <form action="/shopping/add" method="post" class="fc-shopping-quick-form">
             <input type="text" name="name" id="prod-search-input" aria-label="Название товара" oninput="filterProducts(this.value, 'prod-suggestions', 'prod-search-input')" placeholder="Что нужно купить?" autocomplete="off" autocorrect="off" spellcheck="false" required>
