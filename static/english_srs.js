@@ -68,12 +68,47 @@
       return parsed===null?fallback:parsed;
     }catch(_){return fallback;}
   }
+  function legacyRegistryId(word){
+    const normalizeLegacy=value=>String(value||'').normalize('NFKC').toLocaleLowerCase('en')
+      .replace(/[’‘]/g,"'").replace(/^[\\s"'“”([{]+|[\\s"'“”.,!?;:)}\\]]+$/g,'').replace(/\\s+/g,' ').trim();
+    const key=normalizeLegacy(word?.word)+'::'+normalizeLegacy(word?.senseId||'default');
+    let h=2166136261,g=0x9e3779b9;
+    for(let i=0;i<key.length;i++){const code=key.charCodeAt(i);h^=code;h=Math.imul(h,16777619);g=Math.imul(g^code,0x85ebca6b);}
+    return 'ev1-'+(h>>>0).toString(36)+(g>>>0).toString(36);
+  }
+  function maybeImportLegacyRegistryProgress(){
+    if(window.FamilyEnglishSyncReady!==true||window.FamilyEnglishLegacyImportPending===true)return 0;
+    if(state.imports['legacy-registry-v1'])return 0;
+    const api=registry(),snapshot=api?.snapshot?.();
+    const required=['a1','a2','b1','b2','c1','c2'];
+    if(!snapshot||!required.every(level=>snapshot.levels?.[level]))return 0;
+    let legacy=null;
+    try{legacy=JSON.parse(localStorage.getItem('familyCenterEnglishVocabularyProgress_v1')||'null');}
+    catch(_){return 0;}
+    let imported=0;
+    if(legacy&&typeof legacy==='object'&&!Array.isArray(legacy)){
+      required.forEach(level=>{
+        (api.wordsForLevel(level)||[]).forEach(word=>{
+          const item=legacy[legacyRegistryId(word)];
+          if(!item||typeof item!=='object')return;
+          const record=fromLegacy(item,word,level);
+          if(!record)return;
+          mergeRecord(idOf(word),record);imported++;
+        });
+      });
+    }
+    state.imports['legacy-registry-v1']={at:new Date().toISOString(),count:imported};
+    persist();
+    return imported;
+  }
   function importLegacy(level,words,legacy){
     if(window.FamilyEnglishSyncReady!==true||window.FamilyEnglishLegacyImportPending===true){
       pendingImports.set(level,{words,legacy});
       return {imported:0,skipped:true,pending:true};
     }
-    return importLegacyNow(level,words,storedLegacy(level,legacy));
+    const result=importLegacyNow(level,words,storedLegacy(level,legacy));
+    maybeImportLegacyRegistryProgress();
+    return result;
   }
   function drainPendingImports(){
     if(window.FamilyEnglishSyncReady!==true)return;
@@ -86,6 +121,7 @@
       importLegacyNow(level,pending.words,storedLegacy(level,pending.legacy));
       pendingImports.delete(level);
     }
+    maybeImportLegacyRegistryProgress();
   }
   window.addEventListener?.('family-english-sync-ready',drainPendingImports);
   window.addEventListener?.('family-english-legacy-imported',drainPendingImports);
