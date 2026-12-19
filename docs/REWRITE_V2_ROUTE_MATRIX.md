@@ -27,7 +27,7 @@ Purpose: prevent endpoint/function loss during v2 rewrite. Route names below are
 | Health | POST /health/treatment/add, /health/treatment/dose/{tr_id}, /health/treatment/stop/{tr_id}, /health/med/add, /health/med/to_shop/{med_id}, /health/med/delete/{med_id}, /health/visit/add, /health/visit/complete/{visit_id}, /health/checkup/done, /health/med/edit/{med_id}, /health/visit/edit/{visit_id}, /health/visit/delete/{visit_id} | health, shopping |
 | Home inventory | POST /storage/add, /storage/delete/{item_id} | home_inventory |
 
-## Migration gates
+## Current v2 endpoint coverage (incremental)\n\n| V2 endpoint | Coverage | Notes |\n|---|---|---|\n| GET /api/v2/shopping/items | Implemented | Family-scoped list; optional `include_purchased=false`. |\n| POST /api/v2/shopping/items | Implemented | CSRF-protected create; item-level store and quantity. |\n| PATCH /api/v2/shopping/items/{item_id} | Implemented | CSRF-protected update and purchased timestamp. |\n| DELETE /api/v2/shopping/items/{item_id} | Implemented | CSRF-protected, family-scoped delete. |\n\nThis is only the first shopping slice. Store catalog management, shopping lists, receipts, budgets/funds, recipe-to-cart, chat import, and legacy data migration remain outstanding.\n\n## Migration gates
 - Each legacy operation must be mapped to a new service/use case and a new endpoint or explicitly retired with product approval.
 - Keep an endpoint parity checklist and test every create/read/update/delete path.
 - Re-check object ownership and family scoping; never port an endpoint without its authorization test.
