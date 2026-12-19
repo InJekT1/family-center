@@ -94,6 +94,48 @@
             };
         }
 
+        async function submitShoppingQuickAdd(event) {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const input = form.querySelector('input[name="name"]');
+            const submit = form.querySelector('button[type="submit"]');
+            const storeSelect = form.querySelector('select[name="store_name"]');
+            const name = (input?.value || '').trim();
+            if (!name) { input?.focus(); return false; }
+            if (submit) submit.disabled = true;
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    body: new FormData(form),
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin'
+                });
+                if (!response.ok) throw new Error('Не удалось добавить товар');
+                const store = storeSelect?.value || 'Любой';
+                const refreshUrl = '/?tab=shopping&store=' + encodeURIComponent(store);
+                const pageResponse = await fetch(refreshUrl, { credentials: 'same-origin' });
+                if (!pageResponse.ok) throw new Error('Не удалось обновить список');
+                const pageHtml = await pageResponse.text();
+                const parsed = new DOMParser().parseFromString(pageHtml, 'text/html');
+                const newList = parsed.querySelector('#shopping-view-list .fc-shopping-list-card');
+                const currentList = document.querySelector('#shopping-view-list .fc-shopping-list-card');
+                if (newList && currentList) currentList.replaceWith(newList);
+                const newCount = parsed.querySelector('#shopping-tab-list small');
+                const currentCount = document.querySelector('#shopping-tab-list small');
+                if (newCount && currentCount) currentCount.textContent = newCount.textContent;
+                input.value = '';
+                const suggestions = form.querySelector('#prod-suggestions');
+                if (suggestions) suggestions.style.display = 'none';
+                form.querySelectorAll('.fc-shopping-advanced input').forEach(field => { field.value = ''; });
+                input.focus({ preventScroll: true });
+            } catch (error) {
+                alert(error.message || 'Не удалось добавить товар. Попробуйте ещё раз.');
+            } finally {
+                if (submit) submit.disabled = false;
+            }
+            return false;
+        }
+
         function filterProducts(val, boxId, inputId) {
             const box = document.getElementById(boxId);
             if (!box) return;
