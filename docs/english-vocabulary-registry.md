@@ -46,6 +46,8 @@ Use `FamilyEnglishWordRegistry.audit()` when validating a content import. It rep
 
 Legacy progress is imported through the SRS adapter using the level's local word IDs. Original lesson banks and legacy stores are not deleted by the registry.
 
+Progress written by the previous cumulative registry (`ev1-` IDs) is also migrated once into the shared SRS after all six level banks are registered. The adapter reconstructs each old registry ID from its legacy normalization rules, maps it to the current canonical lexical ID, and records a `legacy-registry-v1` migration marker. The original compatibility stores are retained.
+
 ## Lesson-bank sources and legacy keys
 
 The registry indexes the existing lesson banks; it does not replace them or rewrite their lesson/exam logic. A1 registers `FamilyEnglishVocabulary.words` from `static/english_units.js`; A2 and B1–C2 register their current level banks from their respective level modules. Registration is performed once the registry and the level bank are both available.
