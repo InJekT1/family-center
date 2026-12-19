@@ -2189,7 +2189,11 @@ def home(
 
     visible_room_ids = [rm.id for rm in visible_room_objects]
     messages_by_room = {}
-    if visible_room_ids:
+    visible_rooms = []
+    total_unread_chat = 0
+
+    if tab == "chat" and visible_room_ids:
+        # Full message history is needed only while the user is actually in Chat.
         room_messages = db.query(models.ChatMessage).filter(
             models.ChatMessage.room_id.in_(visible_room_ids),
             models.ChatMessage.deleted_at == None
@@ -2197,24 +2201,32 @@ def home(
         for message in room_messages:
             messages_by_room.setdefault(message.room_id, []).append(message)
 
-    visible_rooms = []
-    total_unread_chat = 0
-    for rm in visible_room_objects:
-        msgs = messages_by_room.get(rm.id, [])
-        visible_msgs = [m for m in msgs if m.deleted_for_user_id != user.id]
-        last_m = visible_msgs[0] if visible_msgs else None
-        unread = sum(1 for m in visible_msgs if m.sender_id != user.id and m.status != "read")
-        total_unread_chat += unread
-        display_title = rm.title
-        if rm.chat_type == "direct" and rm.member_ids:
-            other_ids = [int(x) for x in rm.member_ids.split(",") if x.strip().isdigit() and int(x) != user.id]
-            if other_ids:
-                other_u = next((u for u in family_members if u.id == other_ids[0]), None)
-                if other_u:
-                    display_title = other_u.display_name
-        visible_rooms.append({"room": rm, "title": display_title, "last_msg": last_m, "unread": unread})
+        for rm in visible_room_objects:
+            msgs = messages_by_room.get(rm.id, [])
+            visible_msgs = [m for m in msgs if m.deleted_for_user_id != user.id]
+            last_m = visible_msgs[0] if visible_msgs else None
+            unread = sum(1 for m in visible_msgs if m.sender_id != user.id and m.status != "read")
+            total_unread_chat += unread
+            display_title = rm.title
+            if rm.chat_type == "direct" and rm.member_ids:
+                other_ids = [int(x) for x in rm.member_ids.split(",") if x.strip().isdigit() and int(x) != user.id]
+                if other_ids:
+                    other_u = next((u for u in family_members if u.id == other_ids[0]), None)
+                    if other_u:
+                        display_title = other_u.display_name
+            visible_rooms.append({"room": rm, "title": display_title, "last_msg": last_m, "unread": unread})
 
-    visible_rooms.sort(key=lambda x: 0 if x["room"].chat_type == "assistant" else (1 if x["room"].chat_type == "group" else 2))
+        visible_rooms.sort(key=lambda x: 0 if x["room"].chat_type == "assistant" else (1 if x["room"].chat_type == "group" else 2))
+    elif visible_room_ids:
+        # Keep the navigation badge accurate without loading every message body.
+        total_unread_chat = db.query(models.ChatMessage).filter(
+            models.ChatMessage.room_id.in_(visible_room_ids),
+            models.ChatMessage.deleted_at == None,
+            models.ChatMessage.sender_id != user.id,
+            models.ChatMessage.status != "read",
+            (models.ChatMessage.deleted_for_user_id == None)
+            | (models.ChatMessage.deleted_for_user_id != user.id),
+        ).count()
 
     active_room = None
     active_room_grouped = []
