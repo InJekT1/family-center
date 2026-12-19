@@ -2141,8 +2141,11 @@ def home(
     upcoming_visits_today = [v for v in upcoming_visits if v.visit_at[:10] in (today_iso, tomorrow_iso)]
 
     done_chk = (
-        {c.checkup_code for c in db.query(models.CheckupHistory).filter(models.CheckupHistory.family_id == family.id).all()}
-        if tab == "health" else set()
+        {
+            row[0] for row in db.query(models.CheckupHistory.checkup_code).filter(
+                models.CheckupHistory.family_id == family.id
+            ).all()
+        } if tab == "health" else set()
     )
     recommended_checkups = (
         health_ai.get_recommended_checkups(family_members, done_chk, today)
