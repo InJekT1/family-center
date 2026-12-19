@@ -26,7 +26,7 @@ class InterfaceAssetTests(unittest.TestCase):
     def test_dashboard_aggregates_member_and_savings_ledgers_in_single_passes(self):
         root = Path(__file__).resolve().parents[1]
         main = (root / "app" / "main.py").read_text(encoding="utf-8")
-        self.assertIn("member_contribution_totals.setdefault(transaction.user_id", main)
+        self.assertRegex(main, r"member_contribution_totals\.setdefault\(\s*transaction\.user_id")
         self.assertIn("analytics_net_by_month[(month_start.year, month_start.month)]", main)
         self.assertIn("Group ledger changes once instead of filtering the same rows six times", main)
 
@@ -3827,7 +3827,7 @@ class HomeQueryPerformanceRegressionTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         main = (root / "app" / "main.py").read_text(encoding="utf-8")
         self.assertIn("# Items were fetched once for visible parent lists; access is inherited.", main)
-        self.assertIn("items = list_items_by_id.get(tl.id, [])", main)
+        self.assertIn("items = list_items_by_id.get(task_list.id, [])", main)
 
 
 class HomeModuleLazyLoadingTests(unittest.TestCase):
