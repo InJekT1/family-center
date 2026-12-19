@@ -52,6 +52,13 @@ class PaydaySetting(BaseModel):
 class FinanceCycleUpdate(BaseModel):
     paydays: list[PaydaySetting] = Field(max_length=50)
 
+    @model_validator(mode="after")
+    def unique_members(self):
+        ids = [item.user_id for item in self.paydays]
+        if len(ids) != len(set(ids)):
+            raise ValueError("Участник указан несколько раз")
+        return self
+
 
 class FinancePeriodClose(BaseModel):
     confirm: bool = True
