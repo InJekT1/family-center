@@ -1,80 +1,158 @@
 <div id="today" class="section {% if active_tab == 'today' %}active{% endif %}">
     <style>
-        #today .today-hero { padding: 20px; border-radius: 24px; background: linear-gradient(135deg,#1e40af 0%,#3b82f6 100%); color: #fff; margin-bottom: 14px; box-shadow: 0 8px 22px rgba(37,99,235,.16); }
-        #today .today-kicker { font-size: 12px; opacity: .82; letter-spacing: .2px; }
-        #today .today-date { font-size: 13px; opacity: .88; margin-top: 5px; }
-        #today .today-title { font-size: 25px; line-height: 1.2; font-weight: 850; margin: 8px 0 5px; }
-        #today .today-subtitle { font-size: 13px; opacity: .9; }
+        #today.active { display:flex; flex-direction:column; gap:12px; }
+        #today .card { margin-bottom:0; }
+        #today .today-shop-stores { display:flex; flex-direction:column; gap:5px; margin:4px 0 8px; }
+        #today .today-shop-store { border:1px solid var(--border); border-radius:11px; padding:0 9px; background:var(--surface-2,var(--bg)); }
+        #today .today-shop-store > summary { display:flex; align-items:center; gap:8px; min-height:34px; cursor:pointer; list-style:none; }
+        #today .today-shop-store > summary::-webkit-details-marker { display:none; }
+        #today .today-shop-store > summary::after { content:"⌄"; margin-left:auto; color:var(--muted); font-size:16px; transition:transform .15s ease; }
+        #today .today-shop-store[open] > summary::after { transform:rotate(180deg); }
+        #today .today-shop-store-name { min-width:0; font-size:12px; font-weight:750; color:var(--text); }
+        #today .today-shop-store-count { display:inline-flex; align-items:center; justify-content:center; min-width:20px; height:19px; padding:0 5px; border-radius:99px; background:var(--card); color:var(--muted); font-size:10px; font-weight:700; }
+        #today .today-shop-store-items { padding:0 0 3px; }
+        #today .today-shop-store .today-task.shop-check-row { display:flex; align-items:center; gap:8px; min-height:32px; padding:3px 0; margin:0; border-bottom:1px solid var(--border); }
+        #today .today-shop-store .today-task.shop-check-row:last-child { border-bottom:0; }
+        #today .today-shop-store .shop-item-cb { appearance:auto; width:17px; height:17px; min-width:17px; flex:0 0 17px; margin:0; padding:0; }
+        #today .today-shop-item-name { min-width:0; flex:1; font-size:12px; line-height:1.25; overflow-wrap:anywhere; }
+        #today .today-shop-item-name small { color:var(--muted); font-size:10px; }
+        #today .today-shop-item-name.is-bought { color:var(--muted); text-decoration:line-through; }
+        #today .today-hero { padding:14px 16px; border:1px solid var(--border); border-radius:18px; background:var(--card); color:var(--text); margin:0; box-shadow:none; }
+        #today .today-title { font-size:19px; line-height:1.25; font-weight:800; margin:0 0 3px; letter-spacing:-.025em; }
+        #today .today-date { color:var(--muted); font-size:12px; margin-top:3px; }
         #today .today-section-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
-        #today .today-section-head h3 { margin:0; font-size:16px; }
-        #today .today-link { width:auto; height:30px; padding:0 10px; font-size:12px; }
-        #today .today-event { display:flex; gap:10px; align-items:flex-start; padding:10px 0; border-bottom:1px solid var(--border); font-size:13px; }
+        #today .today-section-head h3 { margin:0; font-size:15px; font-weight:750; }
+        #today .today-link { width:auto; min-height:32px; height:32px; padding:0 10px; font-size:12px; white-space:nowrap; }
+        #today .today-event { display:flex; gap:10px; align-items:flex-start; padding:10px 0; border-bottom:1px solid var(--border); font-size:13px; min-width:0; }
+        #today .today-event > div:nth-child(2) { min-width:0; overflow-wrap:anywhere; }
+        #today .today-event form { flex:0 0 auto; }
+        #today .today-stat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+        #today .today-stat { min-width:0; overflow:hidden; }
+        #today .today-stat-actions button { flex:0 1 auto; min-width:0; white-space:normal; }
+        @media (max-width:380px) {
+            #today .today-stat-grid { grid-template-columns:minmax(0,1fr); }
+            #today .today-stat-actions button { flex:1 1 100%; }
+        }
         #today .today-event:last-child { border-bottom:0; padding-bottom:0; }
-        #today .today-event-icon { width:34px; height:34px; flex:0 0 34px; display:grid; place-items:center; background:rgba(37,99,235,.09); border-radius:11px; font-size:17px; }
+        #today .today-event-icon { width:32px; height:32px; flex:0 0 32px; display:grid; place-items:center; background:var(--surface-2, var(--bg)); border-radius:10px; font-size:15px; }
         #today .today-muted { color:var(--muted); font-size:12px; }
-        #today .today-task { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--border); font-size:14px; }
+        #today .today-task { display:flex; align-items:center; gap:9px; padding:4px 0; border-bottom:1px solid var(--border); font-size:13px; min-width:0; }
         #today .today-task:last-child { border-bottom:0; }
-        #today .today-check { width:32px; height:32px; flex:0 0 32px; padding:0; border-radius:10px; }
-        #today .today-stat-grid { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
-        #today .today-stat { min-width:0; padding:12px; background:rgba(148,163,184,.10); border-radius:15px; }
-        #today .today-stat-value { font-size:19px; font-weight:800; margin-top:4px; overflow-wrap:anywhere; }
-        #today details.today-quick { margin-top:12px; border-top:1px solid rgba(255,255,255,.22); padding-top:10px; }
-        #today details.today-quick summary { cursor:pointer; font-size:13px; font-weight:700; }
-        #today details.today-quick .today-quick-content { padding-top:10px; }
+        #today .today-task > div { min-width:0; overflow-wrap:anywhere; }
+        #today .today-check { width:23px; height:23px; min-width:23px; flex:0 0 23px; padding:0; border-radius:8px; border:1.5px solid var(--primary); background:var(--surface-2,var(--bg)); color:var(--primary); font-size:13px; font-weight:850; line-height:1; display:grid; place-items:center; box-shadow:none; transition:background .15s ease, transform .15s ease; }
+        #today .today-check:active { transform:scale(.94); }
+        #today .today-task.is-complete { opacity:.72; }
+        #today .today-completed-fold { margin-top:7px; border-top:1px solid var(--border); padding-top:6px; }
+        #today .today-completed-fold > summary { cursor:pointer; color:var(--muted); font-size:11px; font-weight:650; list-style:none; }
+        #today .today-completed-fold > summary::-webkit-details-marker { display:none; }
+        #today .today-check:focus-visible { outline:3px solid var(--primary); outline-offset:2px; }
+        #today .today-progress { margin:0 0 8px; padding:10px 11px; border-radius:12px; background:var(--surface-2, var(--bg)); }
+        #today .today-progress-track { height:7px; overflow:hidden; border-radius:99px; background:var(--border); }
+        #today .today-progress-track span { display:block; height:100%; border-radius:inherit; background:var(--primary); transition:width .2s ease; }
+        #today .today-stat-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+        #today .today-stat { min-width:0; padding:14px; margin:0; }
+        #today .today-stat-value { font-size:20px; font-weight:800; margin-top:5px; overflow-wrap:anywhere; letter-spacing:-.02em; }
+        #today .today-stat-actions { display:flex; gap:7px; flex-wrap:wrap; margin-top:10px; }
+        #today .today-stat-actions button { min-height:34px; height:34px; width:auto; padding:0 9px; font-size:12px; }
+        #today .today-stat[role="button"]:focus-visible { outline:3px solid var(--primary); outline-offset:2px; }
         #today .today-empty { color:var(--muted); font-size:13px; padding:7px 0; }
-        @media (max-width:360px) { #today .today-title {font-size:22px;} #today .today-stat-value {font-size:17px;} }
+        #today .today-fold { margin:0; }
+        #today .today-fold > summary { display:flex; align-items:center; justify-content:space-between; gap:8px; cursor:pointer; list-style:none; min-height:32px; }
+        #today .today-fold > summary::-webkit-details-marker { display:none; }
+        #today .today-fold > summary::after { content:"⌄"; color:var(--muted); font-size:17px; transition:transform .15s ease; }
+        #today .today-fold[open] > summary::after { transform:rotate(180deg); }
+        #today .today-count { display:inline-flex; min-width:22px; height:22px; align-items:center; justify-content:center; padding:0 6px; border-radius:99px; background:var(--surface-2,var(--bg)); color:var(--text); font-size:11px; font-weight:750; }
+        #today .today-done { color:var(--success,var(--primary)); font-size:13px; font-weight:650; padding:8px 0 2px; }
+        @media (max-width:360px) {
+            #today .today-title {font-size:19px;}
+            #today .today-stat-grid {grid-template-columns:1fr;}
+        }
+
+        #today .today-hero { padding:14px 16px; }
+        #today .today-stat-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+        #today .today-quick-tile { min-width:0; min-height:82px; padding:8px 3px; border:1px solid var(--border-card); border-radius:15px; background:var(--bg-card); color:var(--text-primary); box-shadow:var(--shadow-card); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; }
+        #today .today-quick-icon { width:32px; height:32px; display:grid; place-items:center; border-radius:10px; background:var(--bg-card-secondary,var(--surface-2,var(--bg))); font-size:17px; }
+        #today .today-quick-label { font-size:10px; line-height:1.15; font-weight:750; }
+        #today .today-quick-value { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); font-size:9px; line-height:1.1; font-variant-numeric:tabular-nums; }
+        #today .today-quick-tile:active { transform:scale(.97); }
+        #today .today-quick-tile:focus-visible { outline:3px solid var(--primary); outline-offset:2px; }
+        .today-quick-panel[hidden] { display:none !important; }
+        .today-quick-panel { position:fixed; inset:0; z-index:140; display:flex; align-items:flex-end; justify-content:center; padding:12px 10px calc(10px + env(safe-area-inset-bottom)); background:rgba(15,23,42,.48); backdrop-filter:blur(5px); -webkit-backdrop-filter:blur(5px); }
+        .today-quick-panel-dialog { width:min(100%,620px); max-height:min(88dvh,900px); display:flex; flex-direction:column; overflow:hidden; border:1px solid var(--border-card); border-radius:22px; background:var(--bg-card); color:var(--text-primary); box-shadow:0 20px 60px rgba(0,0,0,.24); }
+        .today-quick-panel-head { min-height:54px; flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 15px; border-bottom:1px solid var(--border-card); font-size:15px; }
+        .today-quick-panel-close { width:34px; height:34px; min-height:34px; padding:0; border:0; border-radius:50%; background:var(--bg-card-secondary,var(--surface-2,var(--bg))); color:var(--text-primary); font-size:24px; line-height:1; }
+        .today-quick-panel-body { min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:10px 12px calc(18px + env(safe-area-inset-bottom)); }
+        .today-quick-panel-body > .section { display:block !important; width:100%; max-height:none; padding:0; margin:0; }
+        .today-quick-panel-body > .section > .fc-section-heading { display:none; }
+        .today-quick-panel-body > .section .card { max-width:100%; }
+        @media (max-width:380px) {
+            #today .today-stat-grid { gap:5px; }
+            #today .today-quick-tile { min-height:76px; padding:7px 2px; border-radius:12px; }
+            #today .today-quick-icon { width:29px;height:29px;font-size:16px; }
+            #today .today-quick-label { font-size:9px; }
+            #today .today-quick-value { font-size:8px; }
+        }
+        #today .today-stat-tile:focus-visible { outline:3px solid var(--primary); outline-offset:2px; }
+        @media (max-width:360px) {
+            #today .today-stat-tile { padding:9px; min-height:102px; }
+            #today .today-stat-tile .today-stat-value { font-size:16px; }
+            #today .today-stat-icon { width:27px;height:27px;flex-basis:27px; }
+        }
+
+        #today .today-hero { padding:calc(14px + env(safe-area-inset-top)) 16px 14px; }
+        #today .today-greeting { display:flex; align-items:center; gap:10px; min-width:0; }
+        #today .today-greeting-copy { min-width:0; overflow-wrap:anywhere; }
+        #today .today-title { font-size:clamp(16px,4.6vw,19px); line-height:1.25; }
+        @media (max-width:430px) {
+            #today .today-hero { padding-top:calc(12px + env(safe-area-inset-top)); }
+            #today .today-avatar { width:42px;height:42px;flex-basis:42px;font-size:18px; }
+        }
+        #today .today-avatar { width:52px; height:52px; flex:0 0 52px; display:grid; place-items:center; border-radius:50%; background:var(--accent-soft); color:var(--accent); font-size:21px; font-weight:850; }
+        #today .today-greeting-copy { min-width:0; }
+        #today .today-title { font-size:19px; }
+        #today .today-date { font-size:13px; line-height:1.4; }
+        /* Keep the quick tiles in a 2×2 layout even on compact iPhones. */
+        @media (max-width:380px) {
+            #today .today-stat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+            #today .today-quick-tile { min-height:76px; }
+        }
     </style>
 
     <section class="today-hero">
-        <div class="today-kicker">СЕМЕЙНЫЙ ЦЕНТР</div>
-        <div class="today-title">Привет, {{ user.display_name }}! 👋</div>
-        <div class="today-date">{{ today_label or 'Ваш план на сегодня' }}</div>
-        <div class="today-subtitle" style="margin-top:9px;">Самое важное — в одном месте.</div>
-
-        {% if user.show_statuses %}
-        <details class="today-quick">
-            <summary>⚡ Быстрые статусы семьи</summary>
-            <div class="today-quick-content">
-                {% if family_statuses %}
-                <div style="background:rgba(255,255,255,.14);border-radius:12px;padding:8px 10px;margin-bottom:10px;font-size:12px;">
-                    {% for st in family_statuses %}
-                    <div class="row" style="margin-bottom:3px;"><span><b>{{ st.user_name }}</b>: {{ st.status_text }}</span><span style="opacity:.8;">{{ st.updated_at.strftime('%H:%M') if st.updated_at else '' }}</span></div>
-                    {% endfor %}
-                </div>
-                {% endif %}
-                <div class="grid-2" style="gap:6px;">
-                    {% for btn in status_buttons %}
-                    <form action="/status/send" method="post" style="margin:0;">
-                        <input type="hidden" name="status_text" value="{{ btn.emoji }} {{ btn.label }}">
-                        <button type="submit" class="secondary" style="height:38px;font-size:12px;justify-content:flex-start;padding:0 9px;">{{ btn.emoji }} {{ btn.label }}</button>
-                    </form>
-                    {% endfor %}
-                </div>
-                <button type="button" class="secondary small" style="margin-top:8px;height:30px;" onclick="showTab('settings', null)">Настроить статусы</button>
+        <div class="today-greeting">
+            <div class="today-avatar" aria-hidden="true">{{ (user.display_name or 'С')[0] | upper }}</div>
+            <div class="today-greeting-copy">
+                <div class="today-title">Привет, {{ user.display_name or user.username or "друг" }}!</div>
+                <div class="today-date">{{ today_label or 'Ваш план на сегодня' }}</div>
             </div>
-        </details>
-        {% endif %}
-    </section>
-
-    {% set active_today_tasks = today_tasks | selectattr('is_done', 'equalto', False) | list %}
-    {% set has_events = upcoming_visits_today or active_treatments or (bdays | selectattr('days_left', 'le', 7) | list) %}
-    <section class="card">
-        <div class="today-section-head">
-            <h3>📌 Главное сегодня</h3>
-            <span class="today-muted">Ближайшее</span>
         </div>
+
+
+    </section>
+    {% set active_today_tasks = today_tasks | selectattr('is_done', 'equalto', False) | list %}
+    {% set completed_today_tasks = today_tasks | selectattr('is_done', 'equalto', True) | list %}
+    {% set has_events = upcoming_visits_today or active_treatments or (bdays | selectattr('days_left', 'le', 7) | list) %}
+    {% set today_event_count = (upcoming_visits_today | length) + (active_treatments | length) + (bdays | selectattr('days_left', 'le', 7) | list | length) %}
+    <section class="card today-events-card" style="padding:12px 14px;">
+        <details class="today-fold" open>
+            <summary><span class="today-events-heading"><span class="today-events-icon" aria-hidden="true">🗓</span><span>Ближайшие события</span></span><span class="today-count" aria-label="{{ today_event_count }} событий">{{ today_event_count }}</span></summary>
+            <div style="padding-top:7px;">
 
         {% if active_treatments %}
             {% for tr in active_treatments %}
             <div class="today-event">
                 <div class="today-event-icon">💊</div>
                 <div style="flex:1;min-width:0;">
-                    <div style="font-weight:750;">{{ tr.patient_name }} — {{ tr.medicine_name }}</div>
-                    <div class="today-muted">Следующий приём: <b>{{ tr.next_dose_at.strftime('%H:%M') if tr.next_dose_at else 'сейчас' }}</b>{% if tr.last_temp %} · Температура {{ tr.last_temp }}°{% endif %}</div>
+                    <div style="font-weight:700;">{{ tr.patient_name }} — {{ tr.medicine_name }}</div>
+                    <div class="today-muted">{% if tr.pending_dose_at %}Ожидает подтверждения · {% else %}Следующий приём: {% endif %}<b>{{ (tr.pending_dose_at or tr.next_dose_at).strftime('%H:%M') if (tr.pending_dose_at or tr.next_dose_at) else 'сейчас' }}</b>{% if tr.last_temp %} · Температура {{ tr.last_temp }}°{% endif %}</div>
                 </div>
-                <form action="/health/treatment/dose/{{ tr.id }}" method="post" style="margin:0;">
-                    <button type="submit" class="success small" style="height:32px;">Дал(а)</button>
+                {% if tr.created_by_user_id is none or tr.created_by_user_id == user.id %}
+                <form action="/health/treatment/dose/{{ tr.id }}" method="post" style="margin:0;" onsubmit="if(!confirm(&quot;Подтвердить, что препарат действительно принят?&quot;)) return false; this.querySelector('[name=confirm_dose]').value='yes';">
+                    <input type="hidden" name="return_tab" value="today">
+                    <input type="hidden" name="confirm_dose" value="">
+                    <button type="submit" class="success small" style="height:32px;">Подтвердить</button>
                 </form>
+                {% endif %}
             </div>
             {% endfor %}
         {% endif %}
@@ -82,9 +160,9 @@
         {% if upcoming_visits_today %}
             {% for v in upcoming_visits_today %}
             <div class="today-event">
-                <div class="today-event-icon">🩺</div>
+                <div class="today-event-icon">＋</div>
                 <div style="flex:1;min-width:0;">
-                    <div style="font-weight:750;">{{ v.patient_name }} — {{ v.specialty }}</div>
+                    <div style="font-weight:700;">{{ v.patient_name }} — {{ v.specialty }}</div>
                     <div class="today-muted">{{ v.visit_at | date_ru }} · {{ v.visit_at[11:16] }}{% if v.clinic_place %} · {{ v.clinic_place }}{% endif %}</div>
                     {% if v.notes %}<div class="today-muted">{{ v.notes }}</div>{% endif %}
                 </div>
@@ -96,61 +174,259 @@
         <div class="today-event">
             <div class="today-event-icon">🎂</div>
             <div style="flex:1;min-width:0;">
-                <div style="font-weight:750;">{{ item.obj.person_name }}</div>
-                <div class="today-muted">{% if item.days_left == 0 %}День рождения сегодня!{% else %}Через {{ item.days_left }} дн.{% endif %} · исполняется {{ item.turning_age | age_ru }}</div>
+                <div style="font-weight:700;">{{ item.obj.person_name }}</div>
+                <div class="today-muted">{% if item.days_left == 0 %}Сегодня день рождения{% else %}Через {{ item.days_left }} дн.{% endif %} · исполняется {{ item.turning_age | age_ru }}</div>
             </div>
         </div>
         {% endif %}{% endfor %}
 
         {% if not has_events %}
-        <div class="today-empty">Пока нет срочных событий и ближайших напоминаний.</div>
+        <div class="today-empty">В ближайшие дни нет срочных событий.</div>
         {% endif %}
-        {% if user.show_health or user.show_bdays %}
-        <button type="button" class="secondary today-link" style="margin-top:10px;" onclick="showTab('health', null)">Все события и здоровье →</button>
-        {% endif %}
+            </div>
+        </details>
     </section>
 
-    <section class="card">
-        <div class="today-section-head">
-            <h3>☑️ Задачи на сегодня</h3>
-            {% if user.show_tasks or has_assigned_tasks %}
-            <button type="button" class="secondary today-link" onclick="showTab('tasks', document.getElementById('nav-tasks'))">Все дела →</button>
-            {% endif %}
-        </div>
-        {% if not active_today_tasks %}
-        <div class="today-empty">На сегодня невыполненных задач нет. Можно выдохнуть! 🌿</div>
-        {% else %}
-            {% for t in active_today_tasks[:5] %}
-            <div class="today-task">
-                <form action="/taskitem/toggle/{{ t.id }}" method="post" style="margin:0;">
-                    <button type="submit" class="secondary today-check" aria-label="Завершить задачу">○</button>
-                </form>
-                <div style="flex:1;min-width:0;">
-                    {% if t.time_slot %}<div style="font-size:11px;color:var(--primary);font-weight:800;">{{ t.time_slot }}</div>{% endif %}
-                    <div style="font-weight:600;">{{ t.title }}</div>
+    <div class="today-stat-grid" aria-label="Быстрые разделы">
+        {% if user.show_shopping %}<button type="button" class="today-quick-tile" onclick="openTodayQuickPanel('shopping')" aria-label="Открыть покупки поверх главного экрана"><span class="today-quick-icon" aria-hidden="true">🛒</span><span class="today-quick-label">Покупки</span><span class="today-quick-value">{{ unbought_count }}</span></button>{% endif %}
+        {% if user.show_auto and car %}<button type="button" class="today-quick-tile" onclick="openTodayQuickPanel('auto')" aria-label="Открыть автомобиль поверх главного экрана"><span class="today-quick-icon" aria-hidden="true">🚗</span><span class="today-quick-label">Авто</span><span class="today-quick-value">{{ car.current_mileage | money }} км</span></button>{% endif %}
+        {% if user.show_tasks or has_assigned_tasks %}<button type="button" class="today-quick-tile" onclick="openTodayQuickPanel('tasks')" aria-label="Открыть задачи поверх главного экрана"><span class="today-quick-icon" aria-hidden="true">☑️</span><span class="today-quick-label">Дела</span><span class="today-quick-value">{{ active_today_tasks | length }}</span></button>{% endif %}
+        {% if user.show_budget %}<button type="button" class="today-quick-tile today-budget-tile" onclick="openTodayQuickPanel('budget')" aria-label="Открыть бюджет поверх главного экрана"><span class="today-quick-icon" aria-hidden="true">💰</span><span class="today-quick-label">Бюджет</span><span class="today-quick-value">{{ free_balance | money }} ₽</span></button>{% endif %}
+    </div>
+    <div id="today-quick-panel" class="today-quick-panel" hidden aria-hidden="true" onclick="if(event.target===this)closeTodayQuickPanel()">
+        <div class="today-quick-panel-dialog" role="dialog" aria-modal="true" aria-labelledby="today-quick-panel-title">
+            <div class="today-quick-panel-head"><strong id="today-quick-panel-title">Быстрый просмотр</strong><button type="button" class="today-quick-panel-close" aria-label="Закрыть" onclick="closeTodayQuickPanel()">×</button></div>
+            <div id="today-quick-panel-body" class="today-quick-panel-body">
+                <div id="today-quick-content-shopping" class="today-quick-content" hidden>
+                    <div class="fc-shopping-fund-grid today-shopping-fund-grid" aria-label="Доступные остатки фондов перед покупкой">
+                        {% set food_rem = family.food_fund_budget - family.food_fund_spent %}
+                        {% set food_pct = (family.food_fund_spent / family.food_fund_budget * 100) | round if family.food_fund_budget > 0 else 0 %}
+                        <article class="fc-shopping-fund-card today-shopping-fund-card">
+                            <div class="fc-shopping-fund-topline"><span class="fc-shopping-fund-icon" style="--fund-accent:#16A34A">🍏</span><strong>Фонд еды</strong></div>
+                            <div class="fc-shopping-fund-balance" style="color:{{ 'var(--danger)' if food_rem < 0 else 'var(--success)' }};">{{ food_rem | money }} ₽</div>
+                            <div class="fc-shopping-fund-caption">В фонде еды осталось · из {{ family.food_fund_budget | money }} ₽</div>
+                            <div class="progress-bg"><div class="progress-fill" style="width:{{ [food_pct, 100] | min }}%;"></div></div>
+                            <div class="fc-shopping-fund-foot"><span>Потрачено {{ family.food_fund_spent | money }} ₽</span></div>
+                        </article>
+                        {% set house_rem = family.household_fund_budget - family.household_fund_spent %}
+                        {% set house_pct = (family.household_fund_spent / family.household_fund_budget * 100) | round if family.household_fund_budget > 0 else 0 %}
+                        <article class="fc-shopping-fund-card today-shopping-fund-card">
+                            <div class="fc-shopping-fund-topline"><span class="fc-shopping-fund-icon" style="--fund-accent:#D97706">🧸</span><strong>Фонд быта и детей</strong></div>
+                            <div class="fc-shopping-fund-balance" style="color:{{ 'var(--danger)' if house_rem < 0 else 'var(--success)' }};">{{ house_rem | money }} ₽</div>
+                            <div class="fc-shopping-fund-caption">В фонде быта и детей осталось · из {{ family.household_fund_budget | money }} ₽</div>
+                            <div class="progress-bg"><div class="progress-fill" style="width:{{ [house_pct, 100] | min }}%;"></div></div>
+                            <div class="fc-shopping-fund-foot"><span>Потрачено {{ family.household_fund_spent | money }} ₽</span></div>
+                        </article>
+                        {% for fund in shopping_funds %}
+                        {% set fund_rem = fund.budget - fund.spent %}
+                        {% set fund_pct = (fund.spent / fund.budget * 100) | round if fund.budget > 0 else 0 %}
+                        <article class="fc-shopping-fund-card today-shopping-fund-card">
+                            <div class="fc-shopping-fund-topline"><span class="fc-shopping-fund-icon" style="--fund-accent:#6366F1">💰</span><strong>{{ fund.name }}</strong></div>
+                            <div class="fc-shopping-fund-balance" style="color:{{ 'var(--danger)' if fund_rem < 0 else 'var(--success)' }};">{{ fund_rem | money }} ₽</div>
+                            <div class="fc-shopping-fund-caption">В фонде «{{ fund.name }}» осталось · из {{ fund.budget | money }} ₽</div>
+                            <div class="progress-bg"><div class="progress-fill" style="width:{{ [fund_pct, 100] | min }}%;"></div></div>
+                            <div class="fc-shopping-fund-foot"><span>Потрачено {{ fund.spent | money }} ₽</span></div>
+                        </article>
+                        {% endfor %}
+                    </div>
+                    <form action="/shopping/add" method="post" style="display:flex;gap:6px;margin:0 0 10px;position:relative;">
+                        <input type="text" name="name" id="today-quick-shopping-name" oninput="filterProducts(this.value, 'today-quick-shopping-suggestions', 'today-quick-shopping-name')" placeholder="Добавить покупку…" aria-label="Название покупки" autocomplete="off" autocorrect="off" spellcheck="false" required style="margin:0;min-width:0;flex:1;height:40px;"><div id="today-quick-shopping-suggestions" class="autocomplete-list" style="display:none;position:absolute;z-index:20;left:12px;right:12px;top:54px;"></div>
+                        <input type="hidden" name="store_name" value="Любой">
+                        <button type="button" class="secondary" onclick="startVoiceDictation('shopping')" aria-label="Добавить продукты голосом" title="Добавить голосом" style="height:40px;padding:0 10px;white-space:nowrap;">🎤</button>
+                        <button type="submit" class="success" style="width:44px;min-width:44px;height:40px;padding:0;">+</button>
+                    </form>
+                    {% if shopping_by_store %}
+                    <div class="today-shop-stores" aria-label="Список покупок по магазинам">
+                    {% for store_title, items in shopping_by_store.items() %}
+                    <details class="today-shop-store" open>
+                        <summary class="today-shop-store-summary">
+                            <span class="today-shop-store-name">{{ store_title }}</span>
+                            <span class="today-shop-store-count">{{ items | length }}</span>
+                        </summary>
+                        <div class="today-shop-store-items">
+                        {% for item in items %}
+                        <label class="today-task shop-check-row{% if item.is_bought %} is-bought{% endif %}">
+                            <input type="checkbox" class="shop-item-cb" value="{{ item.id }}" aria-label="{% if item.is_bought %}Включить купленный товар {{ item.name | e }} в чек{% else %}Выбрать {{ item.name | e }}{% endif %}" onchange="this.closest('.shop-check-row').classList.toggle('row-checked', this.checked)" {% if item.is_bought %}checked{% endif %}>
+                            <span class="today-shop-item-name{% if item.is_bought %} is-bought{% endif %}">{{ item.name }}{% if item.weight %} <small>· {{ item.weight }}</small>{% endif %}</span>
+                        </label>
+                        {% endfor %}
+                        </div>
+                    </details>
+                    {% endfor %}
+                    </div>
+                    {% else %}<div class="today-empty">Список покупок пока пуст.</div>{% endif %}
+                    <button type="button" class="success" style="width:100%;height:44px;margin-top:10px;" onclick="openCloseReceiptModal()">🧾 Закрыть чек</button>
+                </div>
+                {% if car %}
+                <div id="today-quick-content-auto" class="today-quick-content" hidden>
+                    <div style="font-size:12px;color:var(--muted);margin-bottom:5px;">{{ car.car_name }} · {{ car.current_mileage | money }} км</div>
+                    <div style="padding:8px 10px;border-radius:12px;background:var(--surface-2,var(--bg));margin-bottom:10px;font-size:12px;">Остаток фонда авто: <b style="font-size:16px;">{{ car.maintenance_fund | money }} ₽</b><div style="color:var(--muted);margin-top:2px;">Заправки за месяц: {{ car.fuel_spent_month | money }} ₽ из {{ car.fuel_budget_month | money }} ₽</div></div>
+                    <form action="/car/fuel" method="post" style="padding:10px;border:1px solid var(--border-card);border-radius:14px;margin:0 0 10px;">
+                        <input type="hidden" name="car_id" value="{{ car.id }}"><input type="hidden" name="operation_key" value="{{ budget_operation_token }}-car-fuel-{{ car.id }}">
+                        <div style="font-weight:750;font-size:13px;margin-bottom:8px;">⛽ Заправка</div>
+                        <label style="font-size:11px;color:var(--muted);">Сумма заправки, ₽</label><input type="number" step="0.01" min="0.01" name="amount" placeholder="Например, 2500" required style="margin:3px 0 7px;height:42px;">
+                        <label style="font-size:11px;color:var(--muted);">Цена за литр, ₽</label><input type="number" step="0.01" min="0.01" name="price_per_liter" value="{{ car.planned_fuel_price }}" required style="margin:3px 0 7px;height:42px;">
+                        <input type="hidden" name="new_mileage" value="0"><button type="submit" class="success" style="height:40px;">Сохранить заправку</button>
+                    </form>
+                    <form action="/car/mileage" method="post" style="padding:10px;border:1px solid var(--border-card);border-radius:14px;margin:0;">
+                        <input type="hidden" name="car_id" value="{{ car.id }}"><div style="font-weight:750;font-size:13px;margin-bottom:8px;">📍 Еженедельный пробег</div>
+                        <input type="number" name="new_mileage" min="{{ car.current_mileage }}" max="10000000" value="{{ car.current_mileage }}" aria-label="Новый пробег автомобиля" required style="margin:0 0 8px;height:42px;">
+                        <button type="submit" class="secondary" style="height:40px;">Обновить пробег</button>
+                    </form>
+                </div>
+                {% endif %}
+                <div id="today-quick-content-budget" class="today-quick-content" hidden>
+                    <div style="font-size:12px;color:var(--muted);margin-bottom:12px;">Остаток свободных средств: <b>{{ free_balance | money }} ₽</b></div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                        <button type="button" class="success" style="height:48px;" onclick="openTxModal('income')">＋ Доход</button>
+                        <button type="button" class="secondary" style="height:48px;" onclick="openTxModal('expense')">－ Расход</button>
+                    </div>
+                </div>
+                <div id="today-quick-tasks" hidden>
+                    <details class="today-fold" id="today-status-fold">
+                        <summary><span style="font-size:14px;font-weight:750;">Задачи на сегодня</span><span class="today-count" aria-label="{{ active_today_tasks | length }} активных задач">{{ active_today_tasks | length }}</span></summary>
+                        <div style="padding-top:7px;">
+                    {% if today_tasks %}
+                    <div class="today-progress" aria-label="Прогресс задач за сегодня">
+                        <div class="row" style="justify-content:space-between;gap:8px;margin-bottom:7px;"><span class="today-muted">Выполнено</span><strong style="font-size:12px;">{{ completed_today_tasks | length }} из {{ today_tasks | length }}</strong></div>
+                        <div class="today-progress-track" role="progressbar" aria-label="Выполнение задач" aria-valuemin="0" aria-valuemax="{{ today_tasks | length }}" aria-valuenow="{{ completed_today_tasks | length }}"><span style="width:{{ ((completed_today_tasks | length) / (today_tasks | length) * 100) | round(0) }}%;"></span></div>
+                    </div>
+                    {% endif %}
+                    {% if not today_tasks %}
+                    <div class="today-empty">На сегодня пока нет запланированных задач.</div>
+                    {% else %}
+                        {% if not active_today_tasks %}<div class="today-done">Все задачи на сегодня выполнены.</div>{% endif %}
+                        {% for t in active_today_tasks %}
+                        <div class="today-task">
+                            <form action="/taskitem/toggle/{{ t.id }}" method="post" style="margin:0;"><input type="hidden" name="return_tab" value="today"><button type="submit" class="secondary today-check" aria-label="Отметить выполненной: {{ t.title }}" title="Выполнить">✓</button></form>
+                            <div style="flex:1;min-width:0;">{% if t.time_slot %}<div style="font-size:10px;color:var(--primary);font-weight:750;">{{ t.time_slot }}</div>{% endif %}<div style="font-weight:600;">{{ t.title }}</div></div>
+                        </div>
+                        {% endfor %}
+                        {% if completed_today_tasks %}
+                        <details class="today-completed-fold"><summary>Выполнено сегодня · {{ completed_today_tasks | length }}</summary><div style="padding-top:4px;">
+                            {% for t in completed_today_tasks %}
+                            <div class="today-task is-complete">
+                                <form action="/taskitem/toggle/{{ t.id }}" method="post" style="margin:0;"><input type="hidden" name="return_tab" value="today"><button type="submit" class="secondary today-check" aria-label="Вернуть в работу: {{ t.title }}" title="Вернуть в работу">✓</button></form>
+                                <div style="flex:1;min-width:0;">{% if t.time_slot %}<div style="font-size:10px;color:var(--muted);font-weight:650;">{{ t.time_slot }}</div>{% endif %}<div style="font-weight:550;text-decoration:line-through;color:var(--muted);">{{ t.title }}</div></div>
+                            </div>
+                            {% endfor %}
+                        </div></details>
+                        {% endif %}
+                    {% endif %}
+                        </div>
+                    </details>
                 </div>
             </div>
-            {% endfor %}
-            {% if active_today_tasks | length > 5 %}
-            <div class="today-muted" style="padding-top:8px;">И ещё {{ active_today_tasks | length - 5 }} задач — откройте раздел «Дела».</div>
-            {% endif %}
-        {% endif %}
-    </section>
-
-    <div class="today-stat-grid">
-        {% if user.show_budget %}
-        <section class="card today-stat" style="margin:0;">
-            <div class="today-muted">💰 Остаток бюджета</div>
-            <div class="today-stat-value">{{ free_balance | money }} ₽</div>
-            <button type="button" onclick="openTxModal('expense')" style="margin-top:10px;height:36px;font-size:12px;">+ Расход</button>
-        </section>
-        {% endif %}
-        {% if user.show_shopping %}
-        <section class="card today-stat" style="margin:0;cursor:pointer;" onclick="showTab('shopping', document.getElementById('nav-shopping'))">
-            <div class="today-muted">🛒 Осталось купить</div>
-            <div class="today-stat-value">{{ unbought_count }} поз.</div>
-            <div class="today-muted" style="margin-top:7px;">В {{ shopping_by_store | length }} магазинах · Открыть →</div>
-        </section>
-        {% endif %}
+        </div>
     </div>
+    <div id="today-quick-sheet" hidden style="position:fixed;right:14px;bottom:calc(142px + env(safe-area-inset-bottom));z-index:121;width:min(310px,calc(100vw - 28px));padding:10px;background:var(--bg-card);border:1px solid var(--border-card);border-radius:18px;box-shadow:var(--shadow-card);">
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;">
+            <button type="button" class="secondary" style="min-height:42px;height:auto;font-size:12px;" onclick="openTodayQuickAction('expense')">➖ Расход</button>
+            <button type="button" class="secondary" style="min-height:42px;height:auto;font-size:12px;" onclick="openTodayQuickAction('income')">➕ Доход</button>
+            <button type="button" class="secondary" style="min-height:42px;height:auto;font-size:12px;" onclick="openTodayQuickAction('shopping')">🛒 Покупка</button>
+            <button type="button" class="secondary" style="min-height:42px;height:auto;font-size:12px;" onclick="openTodayQuickAction('task')">☑️ Задача</button>
+            <button type="button" class="secondary" style="min-height:42px;height:auto;font-size:12px;" onclick="openTodayQuickAction('reminder')">⏰ Напоминание</button>
+            <button type="button" class="secondary" style="min-height:42px;height:auto;font-size:12px;" onclick="openTodayQuickAction('visit')">🩺 Запись к врачу</button>
+            <button type="button" class="secondary" style="min-height:42px;height:auto;font-size:12px;grid-column:1/-1;" onclick="openTodayQuickAction('birthday')">🎂 День рождения</button>
+        </div>
+    </div>
+    <button type="button" id="today-quick-fab" aria-label="Быстро добавить" style="position:fixed;right:18px;bottom:calc(82px + env(safe-area-inset-bottom));z-index:100;width:52px;height:52px;min-height:52px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:white;box-shadow:0 8px 22px color-mix(in srgb,var(--accent) 32%,transparent);font-size:28px;border:0;" onclick="toggleTodayQuickSheet()">+</button>
+    <script>
+    (function(){
+        // Render the fixed quick panel at document level so mobile navigation or transformed sections cannot cover it.
+        const quickPanel=document.getElementById('today-quick-panel');
+        if(quickPanel&&quickPanel.parentElement!==document.body)document.body.appendChild(quickPanel);
+        window.openTodayQuickPanel=function(name){
+            const panel=document.getElementById('today-quick-panel');
+            const title=document.getElementById('today-quick-panel-title');
+            const names={shopping:'Покупки',auto:'Авто',tasks:'Задачи',budget:'Бюджет'};
+            if(!panel||!names[name])return;
+            if(window.__todayQuickPanelState)window.closeTodayQuickPanel();
+            const quickTasks=document.getElementById('today-quick-tasks');
+            document.querySelectorAll('#today-quick-panel .today-quick-content').forEach(node=>node.hidden=true);
+            if(name==='tasks'){
+                if(!quickTasks)return;
+                window.__todayQuickPanelState={taskMode:true,quickNode:quickTasks,scrollY:window.scrollY};
+                quickTasks.hidden=false;const taskDetails=quickTasks.querySelector('details');if(taskDetails)taskDetails.open=true;
+            }else{
+                const quickNode=document.getElementById('today-quick-content-'+name);
+                if(!quickNode)return;
+                window.__todayQuickPanelState={quickMode:true,quickNode,scrollY:window.scrollY};
+                quickNode.hidden=false;
+            }
+            title.textContent=names[name];panel.hidden=false;panel.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';
+            panel.querySelector('.today-quick-panel-close')?.focus();
+        };
+        window.closeTodayQuickPanel=function(){
+            const panel=document.getElementById('today-quick-panel'),state=window.__todayQuickPanelState;
+            if(!panel||!state)return;
+            if(state.quickNode)state.quickNode.hidden=true;
+            panel.hidden=true;panel.setAttribute('aria-hidden','true');document.body.style.overflow='';
+            window.__todayQuickPanelState=null;window.scrollTo(0,state.scrollY);
+        };
+        document.addEventListener('submit',async event=>{
+            if(event.defaultPrevented)return;
+            const form=event.target;
+            const state=window.__todayQuickPanelState;
+            if(!state||!(form instanceof HTMLFormElement)||form.target==='_blank')return;
+            event.preventDefault();
+            const submitter=event.submitter;
+            const method=(form.method||'get').toUpperCase();
+            const data=new FormData(form);
+            if(submitter&&submitter.name&&!data.has(submitter.name))data.append(submitter.name,submitter.value);
+            let url=form.action||window.location.href;
+            const options={method,credentials:'same-origin',redirect:'follow'};
+            if(method==='GET'){
+                const query=new URLSearchParams(data);
+                url+=(url.includes('?')?'&':'?')+query.toString();
+            }else options.body=data;
+            const buttons=[...form.querySelectorAll('button[type="submit"],input[type="submit"]')];
+            buttons.forEach(button=>button.disabled=true);
+            try{
+                const response=await fetch(url,options);
+                const html=await response.text();
+                if(!response.ok||!html.includes('</html>'))throw new Error('Не удалось обновить раздел');
+                const doc=new DOMParser().parseFromString(html,'text/html');
+                const refreshed=doc.getElementById(state.taskMode?'today-quick-tasks':state.quickMode?state.quickNode.id:state.node.id);
+                if(!refreshed)throw new Error('Раздел не найден в ответе');
+                if(state.taskMode){
+                    refreshed.hidden=false;const taskDetails=refreshed.querySelector('details');if(taskDetails)taskDetails.open=true;state.quickNode.replaceWith(refreshed);state.quickNode=refreshed;
+                }else if(state.quickMode){
+                    refreshed.hidden=false;state.quickNode.replaceWith(refreshed);state.quickNode=refreshed;
+                }else{
+                    refreshed.classList.add('active');refreshed.style.display='block';state.node.replaceWith(refreshed);state.node=refreshed;
+                }
+                document.querySelectorAll('.sheet.open').forEach(sheet=>sheet.classList.remove('open'));
+                const body=document.getElementById('today-quick-panel-body');
+                if(body)body.scrollTop=0;
+            }catch(error){
+                if(method==='GET')window.location.assign(url);else form.submit();
+            }finally{
+                buttons.forEach(button=>button.disabled=false);
+            }
+        });
+        document.addEventListener('keydown',event=>{if(event.key==='Escape'&&window.__todayQuickPanelState){event.preventDefault();window.closeTodayQuickPanel();}});
+        window.openTodayQuickAction=function(action){
+            window.closeTodayQuickSheet();
+            if(action==='expense'||action==='income'){window.openTxModal(action);return;}
+            if(action==='task'){window.openSmartTaskModal('today');return;}
+            if(action==='reminder'){window.openSheet('sheet-cal-rem');return;}
+            if(action==='visit'){window.openSheet('sheet-add-visit');return;}
+            if(action==='birthday'){window.openSheet('sheet-bday');return;}
+            if(action==='shopping'){
+                window.openTodayQuickPanel('shopping');
+                window.setTimeout(()=>document.getElementById('today-quick-shopping-name')?.focus(),80);
+            }
+        };
+        window.toggleTodayQuickSheet=function(){
+            const panel=document.getElementById('today-quick-sheet');
+            if(panel)panel.hidden=!panel.hidden;
+        };
+        window.closeTodayQuickSheet=function(){
+            const panel=document.getElementById('today-quick-sheet');
+            if(panel)panel.hidden=true;
+        };
+    })();
+
+    </script>
 </div>

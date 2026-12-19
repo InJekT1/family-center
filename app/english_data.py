@@ -140,7 +140,7 @@ def get_available_stories(known_words: set):
 
 def parse_and_import_words(raw_text: str, level: str, block_num: int, db: Session) -> int:
     """Импортирует слова формата: 'слово | [en] | [ru] | перевод' или просто 'слово - перевод'"""
-    if level not in LEVEL_ORDER or not isinstance(block_num, int) or not 1 <= block_num <= 100:
+    if level not in LEVEL_ORDER or isinstance(block_num, bool) or not isinstance(block_num, int) or not 1 <= block_num <= 100:
         return 0
     if not isinstance(raw_text, str) or len(raw_text) > 100000:
         return 0

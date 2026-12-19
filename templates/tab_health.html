@@ -1,32 +1,56 @@
-<div id="health" class="section {% if active_tab == 'health' %}active{% endif %}">
+<div id="health" class="section {% if active_tab == 'health' %}active{% endif %}" aria-labelledby="fc-section-title-health">
+    <header class="fc-section-heading">
+        <span class="fc-section-icon" aria-hidden="true">♡</span>
+        <div class="fc-section-heading-copy">
+            <div class="fc-section-eyebrow">ЗДОРОВЬЕ</div>
+            <h1 class="fc-section-title" id="fc-section-title-health">Здоровье семьи</h1>
+            <p class="fc-section-description">Лекарства, назначения и важные записи</p>
+        </div>
+    </header>
+    {% set med_expiry = namespace(expired=0, soon=0) %}
+    {% for med in medicine_items %}{% if med.expired %}{% set med_expiry.expired = med_expiry.expired + 1 %}{% elif med.expiring_soon %}{% set med_expiry.soon = med_expiry.soon + 1 %}{% endif %}{% endfor %}
+    <section class="fc-health-overview" aria-label="Краткая сводка здоровья семьи">
+        <div class="fc-health-overview-item"><span>💊</span><strong>{{ active_treatments | length }}</strong><small>активных курсов</small></div>
+        <div class="fc-health-overview-item"><span>🩺</span><strong>{{ upcoming_visits | length }}</strong><small>предстоящих визитов</small></div>
+        <div class="fc-health-overview-item"><span>🧰</span><strong>{{ medicine_items | length }}</strong><small>в аптечке</small></div>
+        {% if med_expiry.expired or med_expiry.soon %}<div class="fc-health-overview-alert">{% if med_expiry.expired %}Просрочено: {{ med_expiry.expired }}{% endif %}{% if med_expiry.expired and med_expiry.soon %} · {% endif %}{% if med_expiry.soon %}Скоро срок: {{ med_expiry.soon }}{% endif %}</div>{% endif %}
+    </section>
     <!-- БЛОК 1: СЕЙЧАС ПРИНИМАЕМ (ТРЕКЕР ЛЕЧЕНИЯ И ТЕМПЕРАТУРЫ) -->
-    <div class="card">
+    <div class="card health-panel">
         <div class="row" style="margin-bottom: 10px;">
             <h3 style="margin: 0;">💊 Сейчас принимаем</h3>
             <button type="button" class="small" onclick="openSheet('sheet-add-treatment')">+ Назначить</button>
         </div>
         {% if not active_treatments %}<div style="font-size: 13px; color: var(--muted);">Активных курсов приёма лекарств нет.</div>{% endif %}
         {% for tr in active_treatments %}
-        <div style="border: 1.5px solid #fca5a5; background: #fef2f2; border-radius: 16px; padding: 12px; margin-bottom: 10px; color: #7f1d1d;">
+        <div class="health-treatment-card" style="border: 1.5px solid #fca5a5; background: #fef2f2; border-radius: 16px; padding: 12px; margin-bottom: 10px; color: #7f1d1d;">
             <div class="row">
                 <div>
                     <div style="font-weight: 800; font-size: 15px;">{{ tr.patient_name }} — {{ tr.medicine_name }}</div>
-                    <div style="font-size: 12px;">Доза: <b>{{ tr.dosage }}</b> • Интервал: каждые {{ tr.interval_hours }} ч.</div>
+                    <div style="font-size: 12px;">Доза: <b>{{ tr.dosage }}</b> • {% if tr.duration_days and tr.duration_days > 1 %}Курс {{ tr.duration_days }} дн. · {% endif %}{{ tr.doses_per_day or 1 }} приём(а) в сутки</div>
+                    {% if tr.planned_dose_count %}<div style="font-size:11px;margin-top:3px;">Подтверждено: <b>{{ tr.confirmed_dose_count }} из {{ tr.planned_dose_count }}</b></div>{% endif %}
                     <div style="font-size: 13px; margin-top: 4px; color: #b91c1c;">
-                        ⏰ Следующий приём: <b>{{ tr.next_dose_at.strftime('%d.%m в %H:%M') if tr.next_dose_at else 'сейчас' }}</b>
+                        ⏰ {% if tr.pending_dose_at %}Ожидает подтверждения с {% else %}Следующий приём: {% endif %}<b>{{ (tr.pending_dose_at or tr.next_dose_at).strftime('%d.%m в %H:%M') if (tr.pending_dose_at or tr.next_dose_at) else 'сейчас' }}</b>
                         {% if tr.last_temp %} • 🌡 {{ tr.last_temp }}°{% endif %}
                     </div>
                 </div>
             </div>
-            <div class="row" style="margin-top: 8px; gap: 6px;">
-                <form action="/health/treatment/dose/{{ tr.id }}" method="post" class="row" style="margin: 0; flex: 1; gap: 4px;">
+            {% if tr.dose_history %}
+            <details style="margin-top:7px;font-size:11px;"><summary>История приёмов · {{ tr.dose_history | length }}</summary>
+                {% for dose in tr.dose_history %}<div style="padding:4px 0;border-top:1px solid rgba(127,29,29,.15);">{{ dose.confirmed_at }} · Подтверждено</div>{% endfor %}
+            </details>
+            {% endif %}
+            {% if tr.created_by_user_id is none or tr.created_by_user_id == user.id %}
+            <div class="row fc-health-treatment-actions" style="margin-top: 8px; gap: 6px;">
+                <form action="/health/treatment/dose/{{ tr.id }}" method="post" class="row fc-health-dose-form" style="margin: 0; flex: 1; gap: 4px;" onsubmit="if(!confirm(&quot;Подтвердить, что препарат действительно принят?&quot;)) return false; this.querySelector('[name=confirm_dose]').value='yes';">
                     <input type="text" name="temp" placeholder="Темп. °C" style="width: 85px; height: 36px; margin: 0; font-size: 13px; background: #fff; color: #000;">
-                    <button type="submit" class="success small" style="height: 36px; flex: 1;">✔ Дал(а) дозу</button>
+                    <button type="submit" class="success small" style="height: 36px; flex: 1;">✔ Приём подтверждён</button><input type="hidden" name="confirm_dose" value="">
                 </form>
                 <form action="/health/treatment/stop/{{ tr.id }}" method="post" style="margin: 0;" onsubmit="return confirm('Завершить этот курс лечения?');">
                     <button type="submit" class="danger-soft small" style="height: 36px;">Завершить</button>
                 </form>
             </div>
+            {% endif %}
         </div>
         {% endfor %}
     </div>
@@ -44,20 +68,26 @@
                 {% if not upcoming_visits %}<div style="font-size: 13px; color: var(--muted);">Предстоящих визитов к врачу нет.</div>{% endif %}
                 {% for v in upcoming_visits %}
                 {% set is_due = (now_iso and v.visit_at <= now_iso) %}
-                <div style="border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px;">
+                <div class="health-visit-card fc-health-visit-item" style="border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px;">
                     <div style="font-weight: 700; font-size: 15px;">{{ v.patient_name }} — {{ v.specialty }}</div>
                     <div style="font-size: 12px; color: var(--primary);">📅 {{ v.visit_at | date_ru }} в {{ v.visit_at[11:16] }}{% if v.clinic_place %} • {{ v.clinic_place }}{% endif %}</div>
                     {% if v.notes %}<div style="font-size: 12px; color: var(--muted);">📝 {{ v.notes }}</div>{% endif %}
-                    <div class="row" style="margin-top: 8px; gap: 6px; flex-wrap: wrap;">
+                    <div class="row fc-health-visit-actions" style="margin-top: 8px; gap: 6px; flex-wrap: wrap;">
                         {% if is_due %}
-                        <button type="button" class="success small" style="height: 32px;" onclick="openCompleteVisitModal({{ v.id }}, {{ v.specialty | tojson }})">✔ Приём прошёл</button>
+                            {% if v.created_by_user_id is none or v.created_by_user_id == user.id %}
+                            <button type="button" class="success small" style="height: 32px;" onclick='openCompleteVisitModal({{ v.id }}, {{ v.specialty | tojson }})'>✔ Приём прошёл</button>
+                            {% else %}
+                            <span class="small" style="font-size:12px;color:var(--muted);padding:0 6px;">Ожидает отметки автора записи</span>
+                            {% endif %}
                         {% else %}
                         <button type="button" class="small" style="height: 32px; background: #eab308; color: #1e293b;" onclick="alert('Время приёма ещё не наступило: {{ v.visit_at | date_ru }} в {{ v.visit_at[11:16] }}')">⏳ Ожидание приёма</button>
                         {% endif %}
-                        <button type="button" class="secondary small" style="height: 32px; padding: 0 8px;" onclick="openEditVisit({{ v.id }}, {{ v.patient_name | tojson }}, {{ v.specialty | tojson }}, {{ (v.clinic_place or '') | tojson }}, {{ v.visit_at | tojson }}, {{ (v.notes or '') | tojson }})">✏️</button>
+                        {% if v.created_by_user_id is none or v.created_by_user_id == user.id %}
+                        <button type="button" class="secondary small" style="height: 32px; padding: 0 8px;" onclick='openEditVisit({{ v.id }}, {{ v.patient_name | tojson }}, {{ v.specialty | tojson }}, {{ (v.clinic_place or '') | tojson }}, {{ v.visit_at | tojson }}, {{ (v.notes or '') | tojson }})'>✏️</button>
                         <form action="/health/visit/delete/{{ v.id }}" method="post" style="margin: 0;">
                             <button type="submit" class="danger-soft small" style="height: 32px; padding: 0 8px;">🗑</button>
                         </form>
+                        {% endif %}
                     </div>
                 </div>
                 {% endfor %}
@@ -76,12 +106,14 @@
                     <div style="font-size:12px;color:var(--muted);">📅 {{ v.visit_at | date_ru }} в {{ v.visit_at[11:16] }}{% if v.clinic_place %} · {{ v.clinic_place }}{% endif %}</div>
                     {% if v.notes %}<div style="font-size:12px;color:var(--muted);">📝 {{ v.notes }}</div>{% endif %}
                     {% if v.doctor_recommendations %}<div style="font-size:12px;margin-top:4px;">Назначения: {{ v.doctor_recommendations }}</div>{% endif %}
+                    {% if v.created_by_user_id is none or v.created_by_user_id == user.id %}
                     <div class="row" style="justify-content:flex-start;gap:6px;margin-top:7px;">
-                        <button type="button" class="secondary small" onclick="openEditVisit({{ v.id }}, {{ v.patient_name | tojson }}, {{ v.specialty | tojson }}, {{ (v.clinic_place or '') | tojson }}, {{ v.visit_at | tojson }}, {{ (v.notes or '') | tojson }})">✏️</button>
+                        <button type="button" class="secondary small" onclick='openEditVisit({{ v.id }}, {{ v.patient_name | tojson }}, {{ v.specialty | tojson }}, {{ (v.clinic_place or '') | tojson }}, {{ v.visit_at | tojson }}, {{ (v.notes or '') | tojson }})'>✏️</button>
                         <form action="/health/visit/delete/{{ v.id }}" method="post" style="margin:0;" onsubmit="return confirm('Удалить запись из архива?');">
                             <button type="submit" class="danger-soft small">🗑</button>
                         </form>
                     </div>
+                    {% endif %}
                 </div>
                 {% endfor %}
             </div>
@@ -100,18 +132,20 @@
             <summary style="cursor: pointer; font-weight: 700; font-size: 14px;">{{ cat_name }} ({{ cat_list | length }})</summary>
             <div style="margin-top: 8px;">
                 {% for m in cat_list %}
-                <div class="med-row" data-mname="{{ m.obj.name | lower }}" style="padding: 8px; border-radius: 12px; margin-bottom: 6px; border: 1px solid {{ '#f59e0b' if m.expiring_soon else 'var(--border)' }}; background: {{ '#fef3c7' if m.expiring_soon else 'transparent' }};">
+                <div class="med-row health-medicine-row fc-health-medicine-item" data-mname="{{ m.obj.name | lower }}" style="padding: 8px; border-radius: 12px; margin-bottom: 6px; border: 1px solid {{ '#f59e0b' if m.expiring_soon else 'var(--border)' }}; background: {{ '#fef3c7' if m.expiring_soon else 'transparent' }};">
                     <div class="row">
                         <div style="flex: 1;">
                             <div style="font-weight: 700; font-size: 14px;">{{ m.obj.name }}</div>
                             <div style="font-size: 12px; color: var(--muted);">
-                                Годен до: <b>{{ m.obj.expiry_date | expiry_ru }}</b>{% if m.expiring_soon %} • ⚠️ Истекает!{% endif %}{% if m.obj.quantity_note %} • {{ m.obj.quantity_note }}{% endif %}
+                                Годен до: <b>{{ m.obj.expiry_date | expiry_ru }}</b>{% if m.expired %} • ⛔ Просрочено{% elif m.expiring_soon %} • ⚠️ Скоро истекает{% endif %}{% if m.obj.quantity_note %} • {{ m.obj.quantity_note }}{% endif %}
                             </div>
                         </div>
-                        <button type="button" class="secondary small" style="height: 30px; padding: 0 7px;" onclick="openEditMed({{ m.obj.id }}, {{ m.obj.name | tojson }}, {{ m.obj.category | tojson }}, {{ (m.obj.expiry_date or '') | tojson }}, {{ (m.obj.quantity_note or '') | tojson }})">✏️</button>
+                        <button type="button" class="secondary small" style="height: 30px; padding: 0 7px;" onclick='openEditMed({{ m.obj.id }}, {{ m.obj.name | tojson }}, {{ m.obj.category | tojson }}, {{ (m.obj.expiry_date or '') | tojson }}, {{ (m.obj.quantity_note or '') | tojson }})'>✏️</button>
+                        {% if user.show_shopping %}
                         <form action="/health/med/to_shop/{{ m.obj.id }}" method="post" style="margin: 0;">
                             <button type="submit" class="small" style="height: 30px; padding: 0 7px;">🛒</button>
                         </form>
+                        {% endif %}
                         <form action="/health/med/delete/{{ m.obj.id }}" method="post" style="margin: 0;">
                             <button type="submit" class="danger-soft small" style="height: 30px; padding: 0 7px;">🗑</button>
                         </form>
@@ -122,3 +156,4 @@
         </details>
         {% endfor %}
     </div>
+</div>

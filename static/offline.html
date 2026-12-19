@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2563eb">
+<title>Family Center — офлайн</title>
+<style>
+:root{color-scheme:light dark;font-family:system-ui,-apple-system,sans-serif}
+body{max-width:620px;margin:0 auto;padding:24px 18px 48px;line-height:1.5}
+h1{font-size:25px;margin:8px 0} h2{font-size:19px;margin:24px 0 8px}
+p{color:CanvasText;opacity:.78}
+#offline-task-list{display:grid;gap:10px;margin:24px 0}
+.offline-task{display:flex;align-items:center;gap:14px;padding:14px;border:1px solid #8886;border-radius:14px;font-size:16px}
+.offline-task input{width:22px;height:22px;flex:0 0 22px}
+.done{text-decoration:line-through;opacity:.6}
+#offline-sync-status{padding:12px;border-radius:10px;background:Canvas;color:CanvasText;border:1px solid #8886}
+a{display:inline-block;margin-top:18px}
+button{font:inherit;padding:10px 16px;border-radius:10px}
+#offline-budget-cache-view{margin:28px 0;padding:16px;border:1px solid #8886;border-radius:16px}
+.offline-budget-totals{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0}
+.offline-budget-form{display:grid;gap:10px;margin:14px 0}
+.offline-budget-form label{display:grid;gap:4px;font-size:13px}
+.offline-budget-form input,.offline-budget-form select{font:inherit;padding:10px;border:1px solid #8888;border-radius:8px;background:Canvas;color:CanvasText}
+.offline-budget-personal{display:flex!important;align-items:center}
+.offline-budget-personal input{width:20px;height:20px}
+#offline-shopping-cache-view{margin:28px 0;padding:16px;border:1px solid #8886;border-radius:16px}
+.offline-shopping-form{display:grid;gap:10px;margin:14px 0}
+.offline-shopping-form label{display:grid;gap:4px;font-size:13px}
+.offline-shopping-form input{font:inherit;padding:10px;border:1px solid #8888;border-radius:8px;background:Canvas;color:CanvasText;min-width:0}
+.offline-shopping-actions{display:flex;gap:8px;flex-wrap:wrap}
+.offline-shopping-actions button{padding:7px 10px;font-size:14px}
+#offline-shopping-items .offline-task{align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+</style>
+<script src="/static/local-security.js?v=2" defer></script>
+<script src="/static/secure-offline-store.js?v=8" defer></script>
+<script src="/static/secure-offline-session.js?v=13" defer></script>
+<script src="/static/secure-offline-bridge.js?v=2" defer></script>
+<script src="/static/offline-tasks.js?v=50" defer></script>
+</head>
+<body>
+<section id="offline-initial-gate" aria-labelledby="offline-initial-title">
+<h1 id="offline-initial-title">Локальные данные Family Center</h1>
+<p>На устройстве сохранены задачи, напоминания и финансовые сведения. Продолжайте только если это ваш аккаунт и вы используете доверенное устройство.</p>
+<button id="offline-reveal-button" type="button" aria-controls="offline-private-content" aria-expanded="false">Показать сохранённые данные</button>
+</section>
+<main id="offline-private-content" hidden>
+<p>FAMILY CENTER · ОФЛАЙН-РЕЖИМ</p>
+<p role="note" style="padding:12px;border:1px solid #d97706;border-radius:10px;">Важно: офлайн доступны сохранённые задачи, напоминания, бюджет и список покупок. Изменения списка покупок сохраняются в зашифрованной очереди и синхронизируются после подключения. Закрытие чека и списание средств выполняются только онлайн. Рецепты пока не сохраняются.</p>
+<h1>Сохранённые задачи</h1>
+<section id="offline-access-gate" role="group" aria-labelledby="offline-access-title">
+<h2 id="offline-access-title">Проверка доступа</h2>
+<p>На этом устройстве могут быть сохранены личные и семейные данные предыдущего аккаунта. Показывайте их только если вы имеете право пользоваться этим аккаунтом.</p>
+<button type="button" id="offline-access-confirm">Показать сохранённые данные</button>
+</section>
+<p id="offline-saved-at" hidden>Показываются данные, сохранённые на этом устройстве при последнем подключении.</p>
+<section id="offline-budget-cache-view" hidden>
+<h2>Семейный бюджет</h2>
+<p>Последняя сохранённая копия. Новые записи будут синхронизированы после восстановления интернета.</p>
+<div class="offline-budget-totals">
+<div>Доход: <strong id="offline-budget-income">0 ₽</strong></div>
+<div>Расход: <strong id="offline-budget-expense">0 ₽</strong></div>
+</div>
+<form action="/transaction/add" method="post" class="offline-budget-form">
+<label>Тип операции<select id="offline-budget-type" name="t_type"><option value="expense">Расход</option><option value="income">Доход</option></select></label>
+<label>Категория<select id="offline-budget-category" name="category" required></select></label>
+<label>Сумма, ₽<input type="number" name="amount" min="0.01" step="0.01" required></label>
+<label>Комментарий<input type="text" name="comment" maxlength="500"></label>
+<label class="offline-budget-personal"><input type="checkbox" id="offline-budget-personal" name="is_personal"> Только мой личный бюджет</label>
+<button type="submit">Сохранить операцию</button>
+</form>
+<div id="offline-budget-transactions"></div>
+</section>
+<section id="offline-shopping-cache-view" hidden>
+<h2>Список покупок</h2>
+<p>Изменения сохраняются в зашифрованной очереди и отправляются после подключения. Закрытие чека и списание средств доступны только онлайн.</p>
+<form id="offline-shopping-add-form" class="offline-shopping-form">
+<label>Товар<input name="name" maxlength="200" required placeholder="Например, молоко"></label>
+<label>Магазин<input name="store_name" maxlength="120" value="Любой"></label>
+<label>Количество<input name="weight" maxlength="100" placeholder="1 л, 500 г"></label>
+<label>Предельная цена, ₽<input name="max_price" type="number" min="0" max="10000000" step="0.01" value="0"></label>
+<label>Ссылка на товар<input name="product_url" type="url" maxlength="2048" placeholder="https://..."></label>
+<button type="submit">Добавить товар</button>
+</form>
+<form id="offline-shopping-store-form" class="offline-shopping-form">
+<label>Новый магазин<input name="name" maxlength="80" required placeholder="Название магазина"></label>
+<button type="submit">Добавить магазин</button>
+</form>
+<button type="button" id="offline-shopping-load-base">Добавить базовую корзину в список</button>
+<div id="offline-shopping-stores"></div>
+<div id="offline-shopping-items"></div>
+</section>
+<div id="offline-task-list"><p>Загружаю сохранённые задачи…</p></div>
+<p id="offline-sync-status" role="status" aria-live="polite">Проверяю локальные данные…</p>
+<button type="button" id="offline-change-pin" hidden>Сменить PIN</button>
+<button type="button" onclick="location.reload()">Обновить</button>
+<a href="/">Вернуться в приложение</a>
+</main>
+<script>
+(() => {
+    const gate = document.getElementById('offline-initial-gate');
+    const content = document.getElementById('offline-private-content');
+    const button = document.getElementById('offline-reveal-button');
+    if (!gate || !content || !button) return;
+    button.addEventListener('click', () => {
+        gate.hidden = true;
+        content.hidden = false;
+        button.setAttribute('aria-expanded', 'true');
+    });
+})();
+</script>
+</body>
+</html>

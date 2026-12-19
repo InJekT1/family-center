@@ -222,6 +222,13 @@ optional_user = models.User(
     is_admin=True,
 )
 db.add_all([user, optional_user])
+db.add(models.TaskItem(
+    family_id=family.id, owner_id=user.id, title="Quick panel task",
+    is_shared=True, is_done=False, due_date="",
+))
+db.add(models.CarProfile(
+    family_id=family.id, car_name="E2E test car", current_mileage=12345,
+))
 db.commit()
 db.close()
 """
@@ -264,7 +271,13 @@ def assert_active_section(page, section_id: str) -> None:
 
 
 def assert_shopping_subviews(page) -> None:
-    page.locator("#nav-shopping").click()
+    nav = page.locator("#nav-shopping")
+    if nav.get_attribute("aria-current") != "page":
+        # Section navigation is client-side (showTab); it updates the active
+        # section and history state without a full document navigation.
+        nav.click()
+        page.locator("#shopping.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
     assert_active_section(page, "shopping")
     for view in ("list", "history", "mealplan", "recipes"):
         tab = page.locator(f'#shopping [data-shopping-tab="{view}"]')
@@ -299,6 +312,10 @@ def collect_script_syntax_errors(page) -> list[str]:
     return errors
 
 def open_more_section(page, button_text: str, section_id: str) -> None:
+    # Server-rendered section transitions can relock the local vault; unlock
+    # before opening the navigation sheet rather than letting the modal overlay
+    # intercept the menu button.
+    unlock_local_vault(page)
     page.locator("#nav-more").click()
     dialog = page.locator("#sheet-more-menu")
     dialog.wait_for(state="visible")
@@ -336,6 +353,377 @@ def run_no_javascript_navigation(browser, base_url: str) -> None:
 
     context.close()
     print("PASS no-JavaScript: primary navigation links open all core sections")
+
+
+def assert_compact_section_headers(page, base_url: str) -> None:
+    section_ids = ["today", "shopping", "budget", "tasks", "chat", "auto", "english", "health", "storage", "profile", "settings"]
+    sections_with_shared_heading = {"shopping", "budget", "tasks", "chat", "auto", "health", "storage", "profile", "settings"}
+    for section_id in section_ids:
+        # Heavy sections are rendered server-side one at a time. Navigate to the
+        # real route instead of asking the SPA to reveal a section absent from DOM.
+        page.goto(f"{base_url}/?tab={section_id}", wait_until="domcontentloaded")
+        section = page.locator(f"#{section_id}.section")
+        section.wait_for(state="attached", timeout=10000)
+        section.wait_for(state="visible", timeout=10000)
+        unlock_local_vault(page)
+        state = section.evaluate("""section => {
+            const heading = section.querySelector(':scope > .fc-section-heading');
+            const title = heading?.querySelector('.fc-section-title');
+            const labelledBy = section.getAttribute('aria-labelledby');
+            return {
+                headingCount: section.querySelectorAll(':scope > .fc-section-heading').length,
+                hasNamedHeading: !!title && !!title.id && labelledBy === title.id,
+                top: section.getBoundingClientRect().top
+            };
+        }""")
+        expected_count = 1 if section_id in sections_with_shared_heading else 0
+        assert state["headingCount"] == expected_count, f"Unexpected shared heading count in {section_id}: {state!r}"
+        if expected_count:
+            assert state["hasNamedHeading"], f"Section {section_id!r} must reference its visible heading: {state!r}"
+        assert state["top"] <= 12, f"Section {section_id!r} does not start near the top: {state!r}"
+    page.goto(f"{base_url}/?tab=shopping", wait_until="domcontentloaded")
+    page.locator("#shopping.section").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+    shopping_tabs = page.locator('#shopping [role="tab"][data-shopping-tab]')
+    if shopping_tabs.count() > 1:
+        first_tab = shopping_tabs.nth(0)
+        second_tab = shopping_tabs.nth(1)
+        first_tab.focus()
+        first_tab.press("ArrowRight")
+        assert second_tab.get_attribute("aria-selected") == "true", "ArrowRight did not activate the next shopping tab"
+        assert second_tab.evaluate("element => document.activeElement === element"), "ArrowRight did not move focus to the next shopping tab"
+        second_tab.press("Home")
+        assert first_tab.get_attribute("aria-selected") == "true", "Home did not activate the first shopping tab"
+    page.evaluate("window.switchShoppingView('list')")
+    page.evaluate("window.showTab('budget', null, false)")
+    income_status = page.locator("#budget .fc-budget-income-status")
+    if income_status.count():
+        summary = income_status.locator(":scope > summary")
+        summary.click()
+        assert income_status.get_attribute("open") is not None, "Budget income status disclosure did not open"
+        summary.click()
+        assert income_status.get_attribute("open") is None, "Budget income status disclosure did not close"
+    page.evaluate("window.showTab('today', null, false)")
+
+
+def run_english_learning_retry_e2e(browser, base_url: str) -> None:
+    """Verify English course progression and that failed grammar/dialogue tests can be retried."""
+    context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    page = context.new_page()
+    page_errors: list[str] = []
+    page.on("pageerror", lambda error: page_errors.append(str(error)))
+    login(page, base_url)
+    page.locator("#today.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+    open_more_section(page, "Английский", "english")
+    page.wait_for_function("() => window.FamilyEnglishSyncReady === true", timeout=10000)
+    # Seed account-scoped progress only after the English sync adapter is active.
+    # Writing these keys on Today would create unowned legacy data, which must not
+    # be silently imported into the signed-in account.
+    page.evaluate("""() => {
+        const done = total => Object.fromEntries(
+            Array.from({length: total}, (_, index) => [String(index), {
+                done: true, score: 5, completedAt: new Date().toISOString()
+            }])
+        );
+        localStorage.setItem('familyCenterEnglishA0_v1', JSON.stringify(done(7)));
+        localStorage.setItem('familyCenterEnglishReading_v1', JSON.stringify(done(7)));
+        localStorage.setItem('familyCenterEnglishFoundationsA0_v1', JSON.stringify(done(10)));
+        const units = done(11);
+        const vocabulary = window.FamilyEnglishVocabulary?.words || [];
+        const dateTimeWords = vocabulary.filter(item => item.category === "Даты и время").length;
+        units["7"] = {done: false, offset: Math.max(0, dateTimeWords - 1)};
+        localStorage.setItem('familyCenterEnglishUnitsA1_v1', JSON.stringify(units));
+        localStorage.setItem('familyCenterEnglishGrammarA1_v1', JSON.stringify({}));
+    }""")
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+    assert page.locator("#english-units-list button").first.is_disabled()
+
+    # Eleven reading lessons are not enough; all twelve must be complete.
+    page.evaluate("""() => {
+        const done = total => Object.fromEntries(
+            Array.from({length: total}, (_, index) => [String(index), {
+                done: true, score: 5, completedAt: new Date().toISOString()
+            }])
+        );
+        localStorage.setItem('familyCenterEnglishReading_v1', JSON.stringify(done(12)));
+    }""")
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+    vocabulary = page.evaluate("""() => {
+        const words = window.FamilyEnglishVocabulary?.words || [];
+        return {
+            count: words.length,
+            unique: new Set(words.map(item => item.word.toLowerCase())).size,
+            complete: words.every(item => item.word && item.translation && item.hint && item.category)
+        };
+    }""")
+    assert vocabulary == {"count": 700, "unique": 700, "complete": True}, (
+        f"English vocabulary runtime data is incomplete: {vocabulary!r}"
+    )
+    assert page.locator("#english-units-list button").first.is_enabled()
+    # The exam module is rendered before the asynchronous account snapshot
+    # arrives; it must refresh its access state when sync becomes ready.
+    page.wait_for_function("() => window.FamilyEnglishSyncReady === true", timeout=10000)
+    exam_buttons = page.locator("#english-exam-levels button")
+    exam_state = page.evaluate("""() => {
+        const done = (key, total) => {
+            let state = {};
+            try { state = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (_) {}
+            return Array.from({length: total}, (_, index) => !!state[index]?.done).filter(Boolean).length;
+        };
+        return {
+            syncReady: window.FamilyEnglishSyncReady === true,
+            alphabet: done('familyCenterEnglishA0_v1', 7),
+            reading: done('familyCenterEnglishReading_v1', 12),
+            foundations: done('familyCenterEnglishFoundationsA0_v1', 10),
+            buttons: Array.from(document.querySelectorAll('#english-exam-levels button')).map(button => button.disabled)
+        };
+    }""")
+    assert exam_buttons.nth(0).is_enabled(), f"A0 exam should unlock after synced prerequisites: {exam_state!r}"
+    assert exam_buttons.nth(1).is_disabled()
+
+    # The vocabulary unit lives inside a collapsed module panel. Expand it
+    # before interacting with the category buttons on the mobile viewport.
+    page.locator("#english-panel-english-vocabulary-units > summary").click()
+    page.locator("#english-units-list button").nth(7).wait_for(state="visible", timeout=10000)
+
+    # The final vocabulary chunk contains one new word; its quiz must include
+    # four previously studied words so the learner still gets five questions.
+    page.locator("#english-units-list button").nth(7).click()
+    assert page.locator("#english-units-status").inner_text() == "Слова 1 из 1"
+    page.locator("#english-units-actions button").filter(has_text="Показать перевод").click()
+    page.locator("#english-units-actions button").filter(has_text="Знаю").click()
+    assert page.locator("#english-units-status").inner_text() == "Проверка: вопрос 1 из 5"
+
+    page.evaluate("""() => {
+        const done = total => Object.fromEntries(
+            Array.from({length: total}, (_, index) => [String(index), {
+                done: true, score: 5, completedAt: new Date().toISOString()
+            }])
+        );
+        localStorage.setItem('familyCenterEnglishUnitsA1_v1', JSON.stringify(done(11)));
+    }""")
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+
+    # Set the panel state explicitly: clicking summary can close it when
+    # browser state or a previous test left the panel already expanded.
+    page.locator("#english-panel-english-grammar-a1").evaluate("(panel) => { panel.open = true; }")
+    page.locator("#grammar-list button").first.wait_for(state="visible", timeout=10000)
+    page.locator("#grammar-list button").first.click()
+    page.locator("#grammar-stage").wait_for(state="visible")
+    wrong_answers = ["they", "he", "we", "he", "you"]
+    for index, wrong in enumerate(wrong_answers):
+        page.locator("#grammar-options button").filter(has_text=wrong).first.click()
+        page.locator("#grammar-next").wait_for(state="visible")
+        page.locator("#grammar-next").click()
+    retry = page.locator("#grammar-next")
+    assert retry.inner_text() == "Повторить тест"
+    retry.click()
+    assert page.locator("#grammar-qcount").inner_text() == "Вопрос 1 из 5"
+    assert page.locator("#grammar-stage").is_visible()
+
+    # Dialogue access must remain locked until every grammar lesson is complete.
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+    assert page.locator("#dialogue-list button").first.is_disabled()
+
+    page.evaluate("""() => {
+        const done = total => Object.fromEntries(
+            Array.from({length: total}, (_, index) => [String(index), {
+                done: true, score: 5, completedAt: new Date().toISOString()
+            }])
+        );
+        localStorage.setItem('familyCenterEnglishGrammarA1_v1', JSON.stringify(done(11)));
+    }""")
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+    assert page.locator("#dialogue-list button").first.is_disabled()
+
+    page.evaluate("""() => {
+        const done = total => Object.fromEntries(
+            Array.from({length: total}, (_, index) => [String(index), {
+                done: true, score: 5, completedAt: new Date().toISOString()
+            }])
+        );
+        // The current A1 grammar course has 18 lessons; 17 must not unlock dialogues.
+        localStorage.setItem('familyCenterEnglishGrammarA1_v1', JSON.stringify(done(17)));
+    }""")
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+    assert page.locator("#dialogue-list button").first.is_disabled()
+
+    page.evaluate("""() => {
+        const done = total => Object.fromEntries(
+            Array.from({length: total}, (_, index) => [String(index), {
+                done: true, score: 5, completedAt: new Date().toISOString()
+            }])
+        );
+        localStorage.setItem('familyCenterEnglishGrammarA1_v1', JSON.stringify(done(18)));
+    }""")
+    page.reload(wait_until="domcontentloaded")
+    # Navigation preserves the selected tab in the URL, so reload returns to English.
+    page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+    assert page.locator("#dialogue-list button").first.is_enabled()
+    page.locator("#english-panel-english-dialogues-a1").evaluate("(panel) => { panel.open = true; }")
+    page.locator("#dialogue-list button").first.wait_for(state="visible", timeout=10000)
+
+    page.locator("#dialogue-list button").first.click()
+    page.locator("#dialogue-stage").wait_for(state="visible")
+    assert page.locator("#dialogue-list button").count() == 10
+    assert page.locator("#english-exam-levels button").nth(1).is_disabled()
+    wrong_answers = ["Kate", "Her brother", "До свидания"]
+    for index, wrong in enumerate(wrong_answers):
+        page.locator("#dialogue-options button").filter(has_text=wrong).first.click()
+        page.locator("#dialogue-next").wait_for(state="visible")
+        page.locator("#dialogue-next").click()
+    retry = page.locator("#dialogue-next")
+    assert retry.inner_text() == "Повторить вопросы"
+    retry.click()
+    assert page.locator("#dialogue-qcount").inner_text() == "Вопрос 1 из 3"
+    assert page.locator("#dialogue-stage").is_visible()
+
+    # The A1 exam opens only after all ten dialogues and a passed A0 exam.
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+    # Seed after vault unlock: legacy migration may rewrite local progress keys.
+    page.evaluate("""() => {
+        const done = total => Object.fromEntries(
+            Array.from({length: total}, (_, index) => [String(index), {
+                done: true, score: 5, completedAt: new Date().toISOString()
+            }])
+        );
+        localStorage.setItem('familyCenterEnglishA0_v1', JSON.stringify(done(7)));
+        localStorage.setItem('familyCenterEnglishReading_v1', JSON.stringify(done(12)));
+        localStorage.setItem('familyCenterEnglishFoundationsA0_v1', JSON.stringify(done(10)));
+        localStorage.setItem('familyCenterEnglishUnitsA1_v1', JSON.stringify(done(11)));
+        localStorage.setItem('familyCenterEnglishGrammarA1_v1', JSON.stringify(done(18)));
+        localStorage.setItem('familyCenterEnglishDialogsA1_v1', JSON.stringify(done(10)));
+        localStorage.setItem('familyCenterEnglishExams_v1', JSON.stringify({
+            a0: [{score: 18, total: 18, percent: 100, passed: true}],
+            a1: []
+        }));
+        window.dispatchEvent(new CustomEvent('family-english-progress'));
+        window.dispatchEvent(new Event('storage'));
+    }""")
+    page.locator("#english-panel-english-daily-plan").evaluate("(panel) => { panel.open = true; }")
+    page.wait_for_function(
+        "() => (document.querySelector('#english-daily-tasks')?.children.length || 0) >= 2",
+        timeout=10000,
+    )
+    assert page.locator("#english-exam-levels button").nth(1).is_enabled()
+    daily_plan = page.locator("#english-daily-tasks").inner_text()
+    # All A0/A1 learning stages are complete, but only the A0 exam is
+    # passed above; the daily plan must therefore prepare the learner for A1.
+    daily_progress = page.evaluate("""() => Object.fromEntries([
+        'familyCenterEnglishA0_v1',
+        'familyCenterEnglishReading_v1',
+        'familyCenterEnglishFoundationsA0_v1',
+        'familyCenterEnglishUnitsA1_v1',
+        'familyCenterEnglishGrammarA1_v1',
+        'familyCenterEnglishDialogsA1_v1',
+        'familyCenterEnglishExams_v1'
+    ].map(key => [key, localStorage.getItem(key)]))""")
+    assert "Подготовка к экзамену" in daily_plan, (
+        f"Expected exam preparation; daily plan={daily_plan!r}; "
+        f"local progress snapshot={daily_progress!r}"
+    )
+    assert "Повторение перед экзаменом" in daily_plan, daily_plan
+    page.locator("#english-panel-english-weekly-report").evaluate("(panel) => { panel.open = true; }")
+    page.locator("#english-week-tests").wait_for(state="visible", timeout=10000)
+    assert int(page.locator("#english-week-tests").inner_text()) >= 2
+
+    # A passed A1 attempt unlocks the corresponding course certificate.
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#english.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
+    # Seed all certificate prerequisites after vault migration so neither
+    # the A0 prerequisite nor the A1 result is overwritten on this reload.
+    page.evaluate("""() => {
+        const done = total => Object.fromEntries(
+            Array.from({length: total}, (_, index) => [String(index), {
+                done: true, score: 5, completedAt: new Date().toISOString()
+            }])
+        );
+        localStorage.setItem('familyCenterEnglishA0_v1', JSON.stringify(done(7)));
+        localStorage.setItem('familyCenterEnglishReading_v1', JSON.stringify(done(12)));
+        localStorage.setItem('familyCenterEnglishFoundationsA0_v1', JSON.stringify(done(10)));
+        localStorage.setItem('familyCenterEnglishUnitsA1_v1', JSON.stringify(done(11)));
+        localStorage.setItem('familyCenterEnglishGrammarA1_v1', JSON.stringify(done(18)));
+        localStorage.setItem('familyCenterEnglishDialogsA1_v1', JSON.stringify(done(10)));
+        const exams = JSON.parse(localStorage.getItem('familyCenterEnglishExams_v1') || '{}');
+        exams.a0 = [{score: 18, total: 18, percent: 100, passed: true, at: new Date().toISOString()}];
+        exams.a1 = [{score: 28, total: 28, percent: 100, passed: true, at: new Date().toISOString()}];
+        localStorage.setItem('familyCenterEnglishExams_v1', JSON.stringify(exams));
+        window.dispatchEvent(new CustomEvent('family-english-progress'));
+        window.dispatchEvent(new Event('storage'));
+    }""")
+    page.locator("#english-panel-english-certificates").evaluate("(panel) => { panel.open = true; }")
+    certificates = page.locator("#english-certificate-list button")
+    page.wait_for_function(
+        "() => document.querySelectorAll('#english-certificate-list button').length === 7",
+        timeout=10000,
+    )
+    assert certificates.count() == 7
+    assert certificates.nth(0).is_enabled()
+    assert certificates.nth(1).is_enabled()
+    for index in range(2, 7):
+        assert certificates.nth(index).is_disabled()
+
+    assert not page_errors, f"English learning flow raised browser errors: {page_errors!r}"
+    print("PASS English learning: sequential unlocks and retry after failed grammar/dialogue tests")
+    context.close()
+
+
+def run_english_legacy_recovery_e2e(browser, base_url: str) -> None:
+    """Verify legacy English progress is offered only when present and imports by consent."""
+    context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    context.add_init_script("""(() => {
+        const key = 'familyCenterEnglishA0_v1';
+        if (localStorage.getItem(key) === null) {
+            Storage.prototype.setItem.call(localStorage, key, JSON.stringify({
+                legacyRecoveryE2E: 'owned-by-current-test-account'
+            }));
+        }
+    })();""")
+    page = context.new_page()
+    page_errors: list[str] = []
+    page.on("pageerror", lambda error: page_errors.append(str(error)))
+    login(page, base_url)
+    open_more_section(page, "Английский", "english")
+    # Opening a server-rendered tab can reload the page; unlock the same account
+    # session before interacting with the legacy recovery panel.
+    unlock_local_vault(page)
+    panel = page.locator("#english-legacy-recovery")
+    panel.wait_for(state="visible", timeout=10000)
+    panel.locator("summary").click()
+    assert panel.locator("summary").inner_text() == "Восстановить старый прогресс на этом устройстве"
+    assert panel.locator("button").filter(has_text="Импортировать в этот аккаунт").count() == 1
+    panel.locator("button").filter(has_text="Проверить старые данные").click()
+    confirm = panel.locator("button").filter(has_text="Импортировать в этот аккаунт")
+    confirm.wait_for(state="visible", timeout=5000)
+    confirm.click()
+    page.wait_for_function("""() => {
+        const key = 'familyCenterEnglishAccount_v1:' +
+            document.body.dataset.userId + ':' + document.body.dataset.familyId +
+            ':familyCenterEnglishA0_v1';
+        const raw = Storage.prototype.getItem.call(localStorage, key);
+        try { return JSON.parse(raw || '{}').legacyRecoveryE2E === 'owned-by-current-test-account'; }
+        catch (_) { return false; }
+    }""", timeout=10000)
+    assert not page_errors, f"English legacy recovery raised browser errors: {page_errors!r}"
+    print("PASS English legacy progress: explicit account-scoped recovery and no implicit import")
+    context.close()
 
 
 def run_desktop(browser, base_url: str) -> None:
@@ -414,7 +802,28 @@ def run_desktop(browser, base_url: str) -> None:
     ) if message.type == "error" else None)
 
     login(page, base_url)
+    assert_compact_section_headers(page, base_url)
     assert_shopping_subviews(page)
+    # Return to Today after the shopping checks, then verify its quick-add task
+    # action opens the real task form and preserves the dashboard as return target.
+    page.locator("#nav-today").click()
+    page.locator("#today.active").wait_for(state="visible", timeout=5000)
+    # Server-rendered tab navigation can trigger a fresh local-vault lock.
+    # Complete that real unlock flow before interacting with the dashboard.
+    unlock_local_vault(page)
+    page.locator("#today-quick-fab").click()
+    page.get_by_role("button", name="☑️ Задача").click()
+    task_sheet = page.locator("#sheet-tasklist")
+    task_sheet.wait_for(state="visible", timeout=5000)
+    assert task_sheet.locator("#task-return-tab").input_value() == "today", (
+        "Creating a task from the Today quick menu must return to the Today dashboard"
+    )
+    assert task_sheet.locator("#task-main-title").count() == 1, (
+        "The Today quick action must open the actual task creation form"
+    )
+    task_sheet.locator("button").filter(has_text="✕").click()
+    assert task_sheet.is_hidden(), "The task sheet should close cleanly after the quick-add check"
+
 
     # Another tab may replace the shared session cookie while this page is still
     # rendered for the original account. A foreign snapshot must never be adopted.
@@ -432,11 +841,14 @@ def run_desktop(browser, base_url: str) -> None:
     page.add_init_script("""(() => {
         const foreignSnapshot = """ + __import__("json").dumps(foreign_snapshot) + """;
         const originalFetch = window.fetch.bind(window);
-        let intercepted = false;
+        // This init script runs again on every reload. Persist the one-shot
+        // marker for this tab so later reloads use the real authenticated API.
+        let intercepted = sessionStorage.getItem('fc_e2e_foreign_snapshot_once') === '1';
         window.fetch = (input, init) => {
             const url = typeof input === 'string' ? input : (input?.url || '');
             if (!intercepted && url.includes('/api/offline/tasks')) {
                 intercepted = true;
+                sessionStorage.setItem('fc_e2e_foreign_snapshot_once', '1');
                 return Promise.resolve(new Response(JSON.stringify(foreignSnapshot), {
                     status: 200, headers: { 'Content-Type': 'application/json' }
                 }));
@@ -588,10 +1000,38 @@ def run_desktop(browser, base_url: str) -> None:
         ("nav-tasks", "tasks"),
         ("nav-chat", "chat"),
     ):
-        page.locator(f"#{button_id}").click()
+        # Server-rendered navigation can relock the local vault on every
+        # section transition. Unlock before interacting with the next nav item.
+        unlock_local_vault(page)
+        try:
+            page.locator(f"#{button_id}").click(timeout=7000)
+        except PlaywrightTimeoutError as error:
+            security_state = page.evaluate("""() => ({
+                url: location.href,
+                activeSections: Array.from(document.querySelectorAll('.section.active')).map(node => node.id),
+                vaultUnlocked: window.FamilyCenterSecureSession?.isUnlocked() === true,
+                sessionIdentity: window.FamilyCenterSecureSession?.getIdentity?.() || null,
+                pageIdentity: {
+                    userId: document.body?.dataset?.userId || null,
+                    familyId: document.body?.dataset?.familyId || null
+                },
+                announcedProfile: (() => {
+                    try { return JSON.parse(localStorage.getItem('fc_local_security_profile') || 'null'); }
+                    catch (_) { return 'invalid-json'; }
+                })(),
+                openDialogs: Array.from(document.querySelectorAll('dialog[open]')).map(dialog => ({
+                    title: dialog.querySelector('h2')?.textContent || '',
+                    text: (dialog.innerText || '').slice(0, 500)
+                })),
+                securityStatus: document.getElementById('offline-sync-status')?.textContent || ''
+            })""")
+            raise AssertionError(
+                f"Navigation to {section} was blocked: {security_state!r}"
+            ) from error
         assert_active_section(page, section)
 
     # Dialog semantics, Escape handling, and focus restoration.
+    unlock_local_vault(page)
     trigger = page.locator("#nav-more")
     trigger.click()
     dialog = page.locator("#sheet-more-menu")
@@ -695,6 +1135,75 @@ def run_mobile(browser, base_url: str) -> None:
     ) if message.type == "error" else None)
 
     login(page, base_url)
+    assert_compact_section_headers(page, base_url)
+    today = page.locator("#today")
+    assert today.is_visible(), "Today dashboard should be the initial mobile section"
+    assert today.locator("#today-theme-trigger, #today-theme-panel").count() == 0, (
+        "Theme selection must live in Settings, not on the Today dashboard"
+    )
+    stat_columns = page.locator("#today .today-stat-grid").evaluate(
+        "element => getComputedStyle(element).gridTemplateColumns.split(' ').length"
+    )
+    assert stat_columns == 2, (
+        f"Today quick shortcuts should form a 2x2 grid on a 390px phone, got {stat_columns} columns"
+    )
+    assert page.locator("#today .today-weather-card").count() == 0, (
+        "Weather must not occupy space on the Today dashboard"
+    )
+    assert page.locator("#today-quick-tasks").is_hidden(), (
+        "The daily checklist must stay inside its closed quick panel until requested"
+    )
+    assert page.locator("#today .today-task:visible").count() == 0, (
+        "Task rows must not occupy space on the Today dashboard before the overlay opens"
+    )
+    page.locator("#today-quick-fab").click()
+    quick_sheet = page.locator("#today-quick-sheet")
+    assert quick_sheet.is_visible(), "The Today plus button should open quick-add actions"
+    quick_sheet.get_by_role("button", name="🛒 Покупка").click()
+    page.locator("#today-quick-panel").wait_for(state="visible", timeout=5000)
+    product_input = page.locator("#today-quick-panel-body #today-quick-shopping-name")
+    assert product_input.is_visible(), "Quick-add purchase should open the actual shopping input"
+    page.wait_for_function(
+        "() => document.activeElement?.id === 'today-quick-shopping-name'",
+        timeout=3000,
+    )
+    assert product_input.evaluate("element => document.activeElement === element"), (
+        "Quick-add purchase should focus the product input"
+    )
+    page.locator("#today-quick-panel .today-quick-panel-close").click()
+    for label, section in (
+        ("Покупки", "shopping"), ("Авто", "auto"),
+        ("Дела", "tasks"), ("Бюджет", "budget"),
+    ):
+        tile = page.locator("#today .today-quick-tile").filter(has_text=label)
+        assert tile.count() == 1, f"Expected exactly one Today quick tile for {label!r}"
+        tile.click()
+        panel = page.locator("#today-quick-panel")
+        panel.wait_for(state="visible", timeout=5000)
+        assert page.locator("#today.active").is_visible(), (
+            f"Opening {label} must keep Today visible underneath the overlay"
+        )
+        if section == "tasks":
+            quick_tasks = page.locator("#today-quick-panel-body > #today-quick-tasks")
+            assert quick_tasks.is_visible(), "The task shortcut should show today's compact checklist"
+            quick_check = quick_tasks.get_by_role("button", name="Отметить выполненной: Quick panel task")
+            if quick_check.count():
+                quick_check.click()
+                page.wait_for_function(
+                    "() => document.querySelector('#today-quick-panel')?.hidden === false && "
+                    "document.querySelector('#today-quick-tasks .today-task.is-complete')",
+                    timeout=8000,
+                )
+                assert page.locator("#today.active").is_visible(), (
+                    "Completing a task from the overlay must keep the Today dashboard open"
+                )
+        else:
+            assert page.locator(f"#today-quick-panel-body > #today-quick-content-{section}").is_visible(), (
+                f"{label} should show only its compact quick-action panel, not the full section"
+            )
+        page.keyboard.press("Escape")
+        panel.wait_for(state="hidden", timeout=5000)
+        assert_active_section(page, "today")
     assert_shopping_subviews(page)
     nav = page.locator(".bottom-nav")
     assert nav.is_visible(), "Bottom navigation is not visible on mobile"
@@ -970,7 +1479,9 @@ def run_mobile(browser, base_url: str) -> None:
 
     sync_calls = {"tasks": 0, "task_state": 0, "budget": 0, "budget_transaction": 0}
     reject_identity_sync = {"enabled": False}
+    reject_task_conflict = {"enabled": False}
     task_sync_order = []
+    task_sync_action_ids = []
 
     def serve_offline_tasks(route):
         sync_calls["tasks"] += 1
@@ -1003,9 +1514,17 @@ def run_mobile(browser, base_url: str) -> None:
         assert payload["task_item_id"] == 7001
         assert payload["expected_user_id"] == 1 and payload["expected_family_id"] == 1
         assert isinstance(payload.get("base_is_done"), bool), "Task sync must include the state it was based on"
-        assert payload.get("base_updated_at") == "2026-12-15T12:00:00", "Task sync must include its base revision"
+        assert payload.get("base_updated_at") in ("2026-12-15T12:00:00", "2026-12-15T12:05:00"), "Task sync must include its current base revision"
+        task_sync_action_ids.append(payload["action_id"])
         if reject_identity_sync["enabled"]:
             route.fulfill(status=409, json={"error": "identity_mismatch"})
+            return
+        if reject_task_conflict["enabled"]:
+            reject_task_conflict["enabled"] = False
+            route.fulfill(status=409, json={
+                "error": "task_state_conflict", "current_is_done": True,
+                "current_updated_at": "2026-12-15T12:05:00"
+            })
             return
         task_sync_order.append(payload["is_done"])
         route.fulfill(status=200, json={"status": "applied", "action_id": payload["action_id"]})
@@ -1065,6 +1584,41 @@ def run_mobile(browser, base_url: str) -> None:
     )
     assert queue_state == [], f"Successfully synced operations should be removed; got {queue_state!r}"
     assert task_sync_order == [True, False, True], f"Offline task changes must sync in creation order: {task_sync_order!r}"
+
+    # A real task-state conflict is blocked until the user explicitly rebases it.
+    reject_task_conflict["enabled"] = True
+    offline_checkbox.uncheck()
+    offline_page.wait_for_function("""() => {
+        const panel = document.getElementById('offline-conflict-panel');
+        return !!panel && panel.textContent.includes('Повторить моё изменение');
+    }""", timeout=8000)
+    blocked_task = offline_page.evaluate("""async () => {
+        const store = await window.FamilyCenterSecureSession.getStore();
+        const queue = await store.list('queue');
+        return queue.filter(item => item.error_code === 'task_state_conflict').map(item => ({
+            action_id: item.action_id, status: item.status
+        }));
+    }""")
+    assert len(blocked_task) == 1 and blocked_task[0]["status"] == "blocked", (
+        f"Expected one blocked task operation before explicit rebase: {blocked_task!r}"
+    )
+    original_action_id = blocked_task[0]["action_id"]
+    offline_page.get_by_role("button", name="Повторить моё изменение").click()
+    offline_page.wait_for_function("""async () => {
+        const store = await window.FamilyCenterSecureSession.getStore();
+        const queue = await store.list('queue');
+        return queue.length === 0;
+    }""", timeout=8000)
+    assert task_sync_action_ids[-2:] == [original_action_id, original_action_id], (
+        "Rebasing a rejected task operation must preserve its action ID and must not leave a duplicate queue row: "
+        f"{task_sync_action_ids[-2:]!r}"
+    )
+    offline_checkbox.check()
+    offline_page.wait_for_function("""async () => {
+        const store = await window.FamilyCenterSecureSession.getStore();
+        const queue = await store.list('queue');
+        return queue.length === 0;
+    }""", timeout=8000)
 
     # A session change after the initial snapshot must leave the operation retryable,
     # not mark it as a permanent data conflict.
@@ -1137,7 +1691,14 @@ def run_optional_pin_e2e(browser, base_url: str) -> None:
 
     toggle.click()
     dialog = page.locator("dialog[open]").first
-    dialog.wait_for(state="visible", timeout=5000)
+    try:
+        dialog.wait_for(state="visible", timeout=5000)
+    except Exception as exc:
+        status_text = page.locator("#offline-security-settings-status").inner_text()
+        raise AssertionError(
+            "Enabling optional PIN did not open the PIN dialog; "
+            f"security settings status: {status_text!r}"
+        ) from exc
     enter_pin_on_keypad(dialog, "1234")
     enter_pin_on_keypad(dialog, "1234", confirmation=True)
     dialog.locator('button[type="submit"]').click()
@@ -1311,15 +1872,17 @@ def run_mealplan_e2e(browser, base_url: str) -> None:
     login(page, base_url)
 
     def open_weekly_menu():
-        # A form POST performs a full server redirect. Wait for deferred security
-        # bundles on the destination document before asking the vault to unlock.
-        page.wait_for_load_state("load", timeout=15000)
+        # The tab is already server-rendered; showTab switches sections client-side.
+        # Wait for the active section rather than a document navigation.
+        shopping_nav = page.locator("#nav-shopping")
+        if shopping_nav.get_attribute("aria-current") != "page":
+            shopping_nav.click()
+            page.locator("#shopping.section.active").wait_for(state="visible", timeout=10000)
         if page.locator('form[action="/login"]').count():
             raise AssertionError(
-                f"Meal planner redirect lost the authenticated session: url={page.url}"
+                f"Meal planner navigation lost the authenticated session: url={page.url}"
             )
         unlock_local_vault(page)
-        page.locator("#nav-shopping").click()
         assert_active_section(page, "shopping")
         tab = page.locator('#shopping [data-shopping-tab="mealplan"]')
         tab.click()
@@ -1429,21 +1992,34 @@ def run_online_shopping_receipt_e2e(browser, base_url: str) -> None:
     page = context.new_page()
     login(page, base_url)
     page.locator("#nav-shopping").click()
+    page.locator("#shopping.section.active").wait_for(state="visible", timeout=10000)
+    unlock_local_vault(page)
     assert_active_section(page, "shopping")
 
     item_name = "Online E2E receipt item"
-    with page.expect_navigation(wait_until="load"):
+    with page.expect_response(
+        lambda response: response.request.method == "POST"
+        and response.url.rstrip("/").endswith("/shopping/add")
+    ) as add_response:
         page.locator("#prod-search-input").fill(item_name)
         page.locator('#shopping-view-list button[aria-label="Добавить товар"]').click()
-
-    unlock_local_vault(page)
-    page.locator("#nav-shopping").click()
+    add_result = add_response.value
+    if add_result.status != 200:
+        raise AssertionError(
+            f"Quick shopping add must return HTTP 200 JSON; got {add_result.status}"
+        )
     assert_active_section(page, "shopping")
-    row = page.locator(".shop-check-row").filter(has_text=item_name)
+    row = page.locator("#shopping-view-list .shop-check-row").filter(has_text=item_name)
     row.wait_for(state="attached", timeout=5000)
-    store_group = row.locator("xpath=ancestor::details[1]")
-    if not store_group.evaluate("(element) => element.open"):
-        store_group.locator("summary").click()
+    # The receipt flow needs the selected row visible; open its nested store
+    # and aisle containers from the DOM outward without relying on hidden summaries.
+    row.evaluate("""element => {
+        let parent = element.parentElement;
+        while (parent) {
+            if (parent.tagName === 'DETAILS') parent.open = true;
+            parent = parent.parentElement;
+        }
+    }""")
     row.wait_for(state="visible", timeout=5000)
     item_id = row.locator("input.shop-item-cb").get_attribute("value")
     assert item_id and item_id.isdigit(), "New shopping item must have a stable item ID"
@@ -1456,13 +2032,19 @@ def run_online_shopping_receipt_e2e(browser, base_url: str) -> None:
     page.reload(wait_until="load")
     unlock_local_vault(page)
     page.locator("#nav-shopping").click()
-    row = page.locator(".shop-check-row").filter(has_text=item_name)
+    row = page.locator("#shopping-view-list .shop-check-row").filter(has_text=item_name)
     assert row.locator(".fc-shopping-bought-label").count() == 1, (
         "Purchased item status must survive a full page reload"
     )
-    store_group = row.locator("xpath=ancestor::details[1]")
-    if not store_group.evaluate("(element) => element.open"):
-        store_group.locator("summary").click()
+    # The receipt flow needs the selected row visible; open its nested store
+    # and aisle containers from the DOM outward without relying on hidden summaries.
+    row.evaluate("""element => {
+        let parent = element.parentElement;
+        while (parent) {
+            if (parent.tagName === 'DETAILS') parent.open = true;
+            parent = parent.parentElement;
+        }
+    }""")
     row.wait_for(state="visible", timeout=5000)
     row.locator("input.shop-item-cb").check()
     page.locator("#shopping-view-list button[onclick='openCloseReceiptModal()']").click()
@@ -1478,10 +2060,11 @@ def run_online_shopping_receipt_e2e(browser, base_url: str) -> None:
     page.locator('#shopping [data-shopping-tab="history"]').click()
     history = page.locator('#shopping [data-shopping-view="history"]')
     history.wait_for(state="visible", timeout=5000)
-    receipt_history = history.locator("details").first
-    if not receipt_history.evaluate("(element) => element.open"):
-        receipt_history.locator("summary").first.click()
-    receipt_entry = history.locator("details").nth(1)
+    # Each saved receipt is one expandable details element; target the receipt
+    # containing the item instead of assuming a nested second accordion exists.
+    receipt_entry = history.locator("details.fc-shopping-receipt").filter(
+        has_text=item_name
+    ).first
     receipt_entry.wait_for(state="attached", timeout=5000)
     if not receipt_entry.evaluate("(element) => element.open"):
         receipt_entry.locator("summary").click()
@@ -1695,6 +2278,8 @@ def main() -> None:
                     run_optional_pin_e2e(browser, base_url)
                     run_mealplan_e2e(browser, base_url)
                     run_online_shopping_receipt_e2e(browser, base_url)
+                    run_english_learning_retry_e2e(browser, base_url)
+                    run_english_legacy_recovery_e2e(browser, base_url)
                     run_legacy_pin_e2e(browser, base_url)
                     run_desktop(browser, base_url)
                     run_mobile(browser, base_url)
