@@ -1262,7 +1262,6 @@ def home(
     if tab not in allowed_tabs:
         tab = "today"
 
-    family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
     tab_permissions = {
         "budget": "show_budget", "shopping": "show_shopping",
         "auto": "show_auto", "english": "show_english",
@@ -1272,19 +1271,26 @@ def home(
     if required_tab_flag and not getattr(user, required_tab_flag, False):
         tab = "today"
 
-    # Keep the family hub and child-growth page lightweight. The shared home
-    # handler used to load every module even when only the family landing page
-    # was requested.
+    # The family hub needs only a child count; the growth page needs the
+    # profiles and measurements. Avoid hydrating ORM rows on the hub and avoid
+    # loading the Family object when neither lightweight page uses it.
     if tab in {"family", "family_growth"}:
         family_members = []
-        child_profiles = db.query(models.ChildProfile).filter(
-            models.ChildProfile.family_id == family.id
-        ).order_by(models.ChildProfile.id.asc()).all()
+        child_profiles_count = 0
+        if tab == "family":
+            child_profiles_count = db.query(func.count(models.ChildProfile.id)).filter(
+                models.ChildProfile.family_id == user.family_id
+            ).scalar() or 0
+            child_profiles = []
+        else:
+            child_profiles = db.query(models.ChildProfile).filter(
+                models.ChildProfile.family_id == user.family_id
+            ).order_by(models.ChildProfile.id.asc()).all()
         child_growth_by_child = {}
         if tab == "family_growth" and child_profiles:
             child_ids = [child.id for child in child_profiles]
             growth_rows = db.query(models.ChildGrowthRecord).filter(
-                models.ChildGrowthRecord.family_id == family.id,
+                models.ChildGrowthRecord.family_id == user.family_id,
                 models.ChildGrowthRecord.child_id.in_(child_ids),
             ).order_by(
                 models.ChildGrowthRecord.child_id.asc(),
@@ -1298,8 +1304,9 @@ def home(
             request=request,
             name="index.html",
             context={
-                "user": user, "family": family, "members": family_members,
-                "active_tab": tab, "b_mode": b_mode, "err": err, "ok_msg": ok_msg,
+                "user": user, "family": None, "members": family_members,
+                "active_tab": tab, "child_profiles_count": child_profiles_count,
+                "b_mode": b_mode, "err": err, "ok_msg": ok_msg,
                 "fund_error": fund_error, "fuel_error": fuel_error,
                 "mileage_error": mileage_error, "piggy_error": piggy_error,
                 "notification_preferences": None,
@@ -1315,6 +1322,7 @@ def home(
                 "has_assigned_tasks": False, "total_unread_chat": 0,
             },
         )
+    family = db.query(models.Family).filter(models.Family.id == user.family_id).first()
     today_for_budget = realtime.now_msk().date()
     active_close = db.query(models.PeriodCloseSnapshot).filter(
         models.PeriodCloseSnapshot.family_id == family.id,
