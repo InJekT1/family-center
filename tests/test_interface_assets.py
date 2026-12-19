@@ -3832,3 +3832,5 @@ class ShoppingAndMealLazyLoadingTests(unittest.TestCase):
         self.assertIn('if tab == "shopping" and user.show_recipes else []', main)
         self.assertIn('raw_receipts = (', main)
         self.assertIn('dated_meal_rows = (', main)
+        self.assertIn('elif tab == "today" and user.show_shopping:', main)
+        self.assertIn('models.ShoppingFund.is_active == True', main)
