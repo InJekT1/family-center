@@ -1923,6 +1923,11 @@ def run_mealplan_e2e(browser, base_url: str) -> None:
             )
         unlock_local_vault(page)
         page.locator("#nav-shopping").click()
+        # Switching to a data-heavy tab performs a full server render. The
+        # local vault is initialized again on that document, so unlock only
+        # after the destination page has finished loading.
+        page.wait_for_load_state("load", timeout=15000)
+        unlock_local_vault(page)
         assert_active_section(page, "shopping")
         tab = page.locator('#shopping [data-shopping-tab="mealplan"]')
         tab.click()
