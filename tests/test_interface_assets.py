@@ -3763,6 +3763,23 @@ class BudgetVisualConsistencyTests(unittest.TestCase):
         self.assertIn('action="/transaction/delete/{{ t.id }}"', budget)
 
 
+class TaskDashboardLazyLoadingTests(unittest.TestCase):
+    def test_task_archive_calendar_and_birthdays_are_tab_scoped(self):
+        root = Path(__file__).resolve().parents[1]
+        main = (root / "app" / "main.py").read_text(encoding="utf-8")
+        start = main.index("    # The Today dashboard needs only live tasks and nearby birthdays.")
+        end = main.index("    # Быстрые статусы", start)
+        block = main[start:end]
+        self.assertIn('task_data_needed = tab in ("today", "tasks")', block)
+        self.assertLess(block.index('if tab == "tasks":'), block.index("archived_task_rows = db.query"))
+        self.assertLess(block.index('if tab == "tasks" and user.show_tasks:'), block.index("all_cal = db.query"))
+        self.assertIn('if task_data_needed and user.show_bdays else []', block)
+        self.assertIn(').all() if task_data_needed else []', block)
+        today_template = (root / "templates" / "tab_today.html").read_text(encoding="utf-8")
+        self.assertIn("today_tasks | selectattr", today_template)
+        self.assertIn("bdays | selectattr('days_left', 'le', 7)", today_template)
+
+
 class BudgetAnalyticsLazyLoadingTests(unittest.TestCase):
     def test_archived_transactions_and_savings_ledger_are_budget_only(self):
         root = Path(__file__).resolve().parents[1]
