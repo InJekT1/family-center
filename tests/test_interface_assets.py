@@ -4186,7 +4186,8 @@ class ShoppingAddProductDesignTests(unittest.TestCase):
         script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
         self.assertIn("async function submitShoppingQuickAdd(event)", script)
         self.assertIn("X-Requested-With", script)
-        self.assertIn('return Response(status_code=204)', main)
+        self.assertIn('return JSONResponse({', main)
+        self.assertIn('allShopItems[addedItem.id] = addedItem', script)
 
 
 class HealthOverviewSummaryTests(unittest.TestCase):
