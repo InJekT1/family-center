@@ -4091,3 +4091,25 @@ class RecipeValidationUnitTests(unittest.TestCase):
         self.assertIsNone(_clean_recipe_fields("Супы", "Б" * 121, "Вода", ""))
         self.assertIsNone(_clean_recipe_fields("Супы", "Борщ", "И" * 5001, ""))
         self.assertIsNone(_clean_recipe_fields("Супы", "Борщ", "Вода", "И" * 12001))
+
+
+class FinancePeriodHelperTests(unittest.TestCase):
+    def test_calendar_day_is_clamped_for_short_and_leap_months(self):
+        from app.finance import _month_day
+        from datetime import date
+
+        self.assertEqual(_month_day(2026, 2, 31), date(2026, 2, 28))
+        self.assertEqual(_month_day(2024, 2, 31), date(2024, 2, 29))
+        self.assertEqual(_month_day(2026, 4, 0), date(2026, 4, 1))
+
+    def test_next_budget_period_uses_configured_close_day_without_gaps(self):
+        from app.finance import get_next_period_label
+
+        self.assertEqual(
+            get_next_period_label("10.01.2026 – 09.02.2026", close_day=9),
+            "10.02.2026 – 09.03.2026",
+        )
+        self.assertEqual(
+            get_next_period_label("10.01.2026 – 09.02.2026", close_day=15),
+            "10.02.2026 – 15.02.2026",
+        )
