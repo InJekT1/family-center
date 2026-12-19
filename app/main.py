@@ -2004,11 +2004,11 @@ def home(
 
     weekly_ing_set = _aggregate_recipe_ingredients(recipe_ingredient_sources)
     weekly_cost_estimate = _estimate_recipe_ingredient_costs(weekly_ing_set, raw_shop)
-    weekly_ingredients_in_cart = {
-        _recipe_ingredient_identity(item.name)
-        for item in shopping_active
-        if item.name and _recipe_ingredient_identity(item.name)
-    }
+    weekly_ingredients_in_cart = set()
+    for item in shopping_active:
+        product_key = _recipe_ingredient_identity(item.name) if item.name else ""
+        if product_key:
+            weekly_ingredients_in_cart.add(product_key)
     weekly_meals_filled = sum(1 for value in selected_week_plan_map.values() if value)
     weekly_ingredients_already_count = sum(
         1 for ingredient in weekly_ing_set
