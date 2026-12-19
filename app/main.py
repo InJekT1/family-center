@@ -1413,6 +1413,15 @@ def home(
     else:
         transactions = [t for t in base_txs if not t.is_personal]
 
+    # Aggregate contributions in one pass: avoid rescanning the full ledger for every member.
+    member_contribution_totals = {}
+    for transaction in transactions:
+        totals = member_contribution_totals.setdefault(transaction.user_id, {"income": 0.0, "expense": 0.0})
+        if transaction.type == "income":
+            totals["income"] += float(transaction.amount or 0)
+        elif transaction.type == "expense":
+            totals["expense"] += float(transaction.amount or 0)
+
     member_contributions = {}
     member_name_counts = {}
     for member in family_members:
@@ -1420,14 +1429,16 @@ def home(
         member_name_counts[base_name] = member_name_counts.get(base_name, 0) + 1
     used_member_labels = set()
     for m in family_members:
-        m_inc = sum(t.amount for t in transactions if t.user_id == m.id and t.type == "income")
-        m_exp = sum(t.amount for t in transactions if t.user_id == m.id and t.type == "expense")
+        totals = member_contribution_totals.get(m.id, {})
         base_name = (m.display_name or m.username or "Участник").strip()
         label = f"{base_name} ({m.username})" if member_name_counts.get(base_name, 0) > 1 else base_name
         if label in used_member_labels:
             label = f"{label} · ID {m.id}"
         used_member_labels.add(label)
-        member_contributions[label] = {"income": m_inc, "expense": m_exp}
+        member_contributions[label] = {
+            "income": totals.get("income", 0.0),
+            "expense": totals.get("expense", 0.0),
+        }
 
     last_tx = transactions[0] if transactions else None
 
@@ -1536,19 +1547,19 @@ def home(
         models.PiggyBankOperation.bank_id.in_(visible_bank_ids or {-1}),
         models.PiggyBankOperation.created_at >= analytics_month_starts[0],
     ).all()
+    # Group ledger changes once instead of filtering the same rows six times.
+    analytics_net_by_month = {month_start: 0.0 for month_start in analytics_month_starts}
+    for operation in analytics_ledger:
+        if not operation.created_at:
+            continue
+        operation_month = operation.created_at.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        if operation_month in analytics_net_by_month:
+            direction = -1 if operation.operation_type == "withdrawal" else 1
+            analytics_net_by_month[operation_month] += direction * float(operation.amount or 0)
     for month_start in analytics_month_starts:
-        month_end = (month_start.replace(day=28) + timedelta(days=4)).replace(day=1)
-        month_ops = [
-            op for op in analytics_ledger
-            if op.created_at and month_start <= op.created_at < month_end
-        ]
-        net = sum(
-            (-1 if op.operation_type == "withdrawal" else 1) * float(op.amount or 0)
-            for op in month_ops
-        )
         analytics_savings_by_month.append({
             "label": f"{analytics_month_labels[month_start.month - 1]} {month_start.year}",
-            "net": round(net, 2),
+            "net": round(analytics_net_by_month[month_start], 2),
         })
     analytics_max_savings_change = max(
         [abs(item["net"]) for item in analytics_savings_by_month] or [0]
