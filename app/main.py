@@ -1912,7 +1912,11 @@ def home(
 
     done_chk = {c.checkup_code for c in db.query(models.CheckupHistory).filter(models.CheckupHistory.family_id == family.id).all()}
     recommended_checkups = health_ai.get_recommended_checkups(family_members, done_chk, today)
-    storage_items = db.query(models.StorageItem).filter(models.StorageItem.family_id == family.id).order_by(models.StorageItem.id.desc()).all()
+    storage_items = (
+        db.query(models.StorageItem).filter(models.StorageItem.family_id == family.id)
+        .order_by(models.StorageItem.id.desc()).all()
+        if tab == "storage" else []
+    )
     child_profiles = db.query(models.ChildProfile).filter(
         models.ChildProfile.family_id == family.id
     ).order_by(models.ChildProfile.id.asc()).all()
@@ -1940,184 +1944,206 @@ def home(
         requested_car_id = 0
     car = next((item for item in cars if item.id == requested_car_id), cars[0])
     mileage_due = (not car.last_mileage_check or (realtime.now_msk() - car.last_mileage_check).days >= 7)
-    # Maintenance entries have their own compact history above; keep the general
-    # vehicle journal focused on fuel, mileage and fund movements without duplicates.
-    car_logs = db.query(models.CarLog).filter(
-        models.CarLog.family_id == family.id,
-        models.CarLog.car_id == car.id,
-        ~models.CarLog.log_type.in_(("service_complete", "parts", "oil_change")),
-    ).order_by(models.CarLog.created_at.desc(), models.CarLog.id.desc()).limit(20).all()
-
-    # Эксплуатационная аналитика строится по реально внесённому диапазону одометра.
-    # Не используем current_mileage как начальную точку: без истории это создало бы ложную точность.
-    car_analytics_logs = db.query(models.CarLog).filter(
-        models.CarLog.family_id == family.id,
-        models.CarLog.car_id == car.id,
-    ).all()
-    mileage_points = sorted({
-        int(row.mileage_at or 0) for row in car_analytics_logs
-        if int(row.mileage_at or 0) > 0
-    })
-    analytics_distance_km = (
-        mileage_points[-1] - mileage_points[0] if len(mileage_points) >= 2 else 0
-    )
-    analytics_cost_rows = [
-        row for row in car_analytics_logs
-        if row.log_type in ("fuel", "service_complete", "parts", "oil_change")
-        and int(row.mileage_at or 0) > 0
-        and len(mileage_points) >= 2
-        and mileage_points[0] <= int(row.mileage_at) <= mileage_points[-1]
-    ]
-    analytics_fuel_cost = round(sum(
-        float(row.amount or 0) for row in analytics_cost_rows if row.log_type == "fuel"
-    ), 2)
-    analytics_maintenance_cost = round(sum(
-        float(row.amount or 0) for row in analytics_cost_rows
-        if row.log_type in ("service_complete", "parts", "oil_change")
-    ), 2)
-    analytics_total_cost = round(analytics_fuel_cost + analytics_maintenance_cost, 2)
-    analytics_cost_per_km = (
-        round(analytics_total_cost / analytics_distance_km, 2)
-        if analytics_distance_km > 0 else None
-    )
-    analytics_cost_per_1000_km = (
-        round(analytics_total_cost * 1000 / analytics_distance_km, 2)
-        if analytics_distance_km > 0 else None
-    )
-
-    # Сравнение автомобилей семьи: один общий запрос журнала и отдельные расчёты по car_id.
-    family_car_logs = db.query(models.CarLog).filter(
-        models.CarLog.family_id == family.id,
-        models.CarLog.car_id.in_([item.id for item in cars]),
-    ).all() if cars else []
-    logs_by_car = {}
-    for row in family_car_logs:
-        logs_by_car.setdefault(row.car_id, []).append(row)
+    # Detailed vehicle history and analytics are only needed on the Auto tab.
+    car_logs = []
+    car_service_logs = []
+    car_supply_items = []
+    car_supply_archive = []
+    car_seasonal_tasks = []
+    car_seasonal_archive = []
+    car_documents = []
+    documents_due_count = 0
+    car_service_cost_total = 0
+    car_service_cost_year = 0
+    service_cost_months = []
+    service_cost_month_max = 0
+    analytics_distance_km = 0
+    analytics_fuel_cost = 0
+    analytics_maintenance_cost = 0
+    analytics_total_cost = 0
+    analytics_cost_per_km = None
+    analytics_cost_per_1000_km = None
     car_operating_comparison = []
-    for family_car in cars:
-        rows = logs_by_car.get(family_car.id, [])
-        points = sorted({
-            int(row.mileage_at or 0) for row in rows
+    service_date_days_left = None
+    if tab == "auto":
+        # Maintenance entries have their own compact history above; keep the general
+        # vehicle journal focused on fuel, mileage and fund movements without duplicates.
+        car_logs = db.query(models.CarLog).filter(
+            models.CarLog.family_id == family.id,
+            models.CarLog.car_id == car.id,
+            ~models.CarLog.log_type.in_(("service_complete", "parts", "oil_change")),
+        ).order_by(models.CarLog.created_at.desc(), models.CarLog.id.desc()).limit(20).all()
+    
+        # Эксплуатационная аналитика строится по реально внесённому диапазону одометра.
+        # Не используем current_mileage как начальную точку: без истории это создало бы ложную точность.
+        car_analytics_logs = db.query(models.CarLog).filter(
+            models.CarLog.family_id == family.id,
+            models.CarLog.car_id == car.id,
+        ).all()
+        mileage_points = sorted({
+            int(row.mileage_at or 0) for row in car_analytics_logs
             if int(row.mileage_at or 0) > 0
         })
-        distance = points[-1] - points[0] if len(points) >= 2 else 0
-        cost_rows = [
-            row for row in rows
+        analytics_distance_km = (
+            mileage_points[-1] - mileage_points[0] if len(mileage_points) >= 2 else 0
+        )
+        analytics_cost_rows = [
+            row for row in car_analytics_logs
             if row.log_type in ("fuel", "service_complete", "parts", "oil_change")
             and int(row.mileage_at or 0) > 0
-            and distance > 0
-            and points[0] <= int(row.mileage_at) <= points[-1]
+            and len(mileage_points) >= 2
+            and mileage_points[0] <= int(row.mileage_at) <= mileage_points[-1]
         ]
-        fuel_cost = round(sum(
-            float(row.amount or 0) for row in cost_rows if row.log_type == "fuel"
+        analytics_fuel_cost = round(sum(
+            float(row.amount or 0) for row in analytics_cost_rows if row.log_type == "fuel"
         ), 2)
-        maintenance_cost = round(sum(
-            float(row.amount or 0) for row in cost_rows
+        analytics_maintenance_cost = round(sum(
+            float(row.amount or 0) for row in analytics_cost_rows
             if row.log_type in ("service_complete", "parts", "oil_change")
         ), 2)
-        total_cost = round(fuel_cost + maintenance_cost, 2)
-        car_operating_comparison.append({
-            "id": family_car.id,
-            "name": family_car.car_name or "Автомобиль",
-            "distance_km": distance,
-            "fuel_cost": fuel_cost,
-            "maintenance_cost": maintenance_cost,
-            "total_cost": total_cost,
-            "cost_per_1000_km": round(total_cost * 1000 / distance, 2) if distance > 0 else None,
-            "is_selected": family_car.id == car.id,
-        })
-
-    # Active and archived consumables are always isolated by family and selected vehicle.
-    car_supply_items = db.query(models.CarSupplyItem).filter(
-        models.CarSupplyItem.family_id == family.id,
-        models.CarSupplyItem.car_id == car.id,
-        models.CarSupplyItem.is_archived.is_(False),
-    ).order_by(models.CarSupplyItem.is_bought.asc(), models.CarSupplyItem.created_at.asc()).all()
-    car_supply_archive = db.query(models.CarSupplyItem).filter(
-        models.CarSupplyItem.family_id == family.id,
-        models.CarSupplyItem.car_id == car.id,
-        models.CarSupplyItem.is_archived.is_(True),
-    ).order_by(models.CarSupplyItem.bought_at.desc(), models.CarSupplyItem.id.desc()).limit(30).all()
-
-    # Seasonal reminders are isolated by family and selected vehicle.
-    car_seasonal_tasks = db.query(models.CarSeasonalTask).filter(
-        models.CarSeasonalTask.family_id == family.id,
-        models.CarSeasonalTask.car_id == car.id,
-        models.CarSeasonalTask.is_active.is_(True),
-    ).order_by(models.CarSeasonalTask.due_date.asc(), models.CarSeasonalTask.id.asc()).all()
-    car_seasonal_archive = db.query(models.CarSeasonalTask).filter(
-        models.CarSeasonalTask.family_id == family.id,
-        models.CarSeasonalTask.car_id == car.id,
-        models.CarSeasonalTask.is_active.is_(False),
-    ).order_by(models.CarSeasonalTask.last_completed_at.desc(), models.CarSeasonalTask.id.desc()).limit(20).all()
-
-    # Document reminders are scoped to the selected family vehicle.
-    car_documents = db.query(models.CarDocument).filter(
-        models.CarDocument.family_id == family.id,
-        models.CarDocument.car_id == car.id,
-        models.CarDocument.is_active.is_(True),
-    ).order_by(models.CarDocument.expires_on.asc(), models.CarDocument.id.asc()).all()
-    for document in car_documents:
-        try:
-            document.days_left = (date.fromisoformat(document.expires_on) - today).days
-        except (TypeError, ValueError):
-            document.days_left = None
-    documents_due_count = sum(
-        1 for document in car_documents
-        if document.days_left is not None and document.days_left <= document.remind_days
-    )
-
-    # Unified maintenance history: completed services, parts/repairs and oil changes.
-    # Keep it separate from fuel and reserve movements; those remain in the general car log.
-    car_service_logs = db.query(models.CarLog).filter(
-        models.CarLog.family_id == family.id,
-        models.CarLog.car_id == car.id,
-        models.CarLog.log_type.in_(("service_complete", "parts", "oil_change")),
-    ).order_by(
-        models.CarLog.created_at.desc(), models.CarLog.id.desc()
-    ).limit(50).all()
-
-    # Vehicle-only service costs: completed services and direct parts/oil expenses.
-    # Fund deposits are deliberately excluded to avoid counting the same money twice.
-    car_service_cost_rows = db.query(models.CarLog).filter(
-        models.CarLog.family_id == family.id,
-        models.CarLog.car_id == car.id,
-        models.CarLog.log_type.in_(("service_complete", "parts", "oil_change")),
-    ).all()
-    car_service_cost_total = round(sum(float(row.amount or 0) for row in car_service_cost_rows), 2)
-    car_service_cost_year = round(sum(
-        float(row.amount or 0) for row in car_service_cost_rows
-        if row.created_at and row.created_at.year == realtime.now_msk().year
-    ), 2)
-
-    # Last six calendar months, including zero-cost months, for the selected car only.
-    month_names = ("янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек")
-    current_month = realtime.now_msk().date().replace(day=1)
-    service_cost_months = []
-    for offset in range(5, -1, -1):
-        month_index = current_month.month - 1 - offset
-        year = current_month.year + month_index // 12
-        month = month_index % 12 + 1
-        month_total = round(sum(
-            float(row.amount or 0) for row in car_service_cost_rows
-            if row.created_at and row.created_at.year == year and row.created_at.month == month
-        ), 2)
-        service_cost_months.append({
-            "label": month_names[month - 1],
-            "year": year,
-            "amount": month_total,
-        })
-    service_cost_month_max = max((item["amount"] for item in service_cost_months), default=0)
-    try:
-        service_date_days_left = (
-            (date.fromisoformat(car.next_service_date) - realtime.now_msk().date()).days
-            if car.next_service_date else None
+        analytics_total_cost = round(analytics_fuel_cost + analytics_maintenance_cost, 2)
+        analytics_cost_per_km = (
+            round(analytics_total_cost / analytics_distance_km, 2)
+            if analytics_distance_km > 0 else None
         )
-    except (TypeError, ValueError):
-        service_date_days_left = None
-
-
-    # Load the vocabulary and per-user learning progress only on the English page.
+        analytics_cost_per_1000_km = (
+            round(analytics_total_cost * 1000 / analytics_distance_km, 2)
+            if analytics_distance_km > 0 else None
+        )
+    
+        # Сравнение автомобилей семьи: один общий запрос журнала и отдельные расчёты по car_id.
+        family_car_logs = db.query(models.CarLog).filter(
+            models.CarLog.family_id == family.id,
+            models.CarLog.car_id.in_([item.id for item in cars]),
+        ).all() if cars else []
+        logs_by_car = {}
+        for row in family_car_logs:
+            logs_by_car.setdefault(row.car_id, []).append(row)
+        car_operating_comparison = []
+        for family_car in cars:
+            rows = logs_by_car.get(family_car.id, [])
+            points = sorted({
+                int(row.mileage_at or 0) for row in rows
+                if int(row.mileage_at or 0) > 0
+            })
+            distance = points[-1] - points[0] if len(points) >= 2 else 0
+            cost_rows = [
+                row for row in rows
+                if row.log_type in ("fuel", "service_complete", "parts", "oil_change")
+                and int(row.mileage_at or 0) > 0
+                and distance > 0
+                and points[0] <= int(row.mileage_at) <= points[-1]
+            ]
+            fuel_cost = round(sum(
+                float(row.amount or 0) for row in cost_rows if row.log_type == "fuel"
+            ), 2)
+            maintenance_cost = round(sum(
+                float(row.amount or 0) for row in cost_rows
+                if row.log_type in ("service_complete", "parts", "oil_change")
+            ), 2)
+            total_cost = round(fuel_cost + maintenance_cost, 2)
+            car_operating_comparison.append({
+                "id": family_car.id,
+                "name": family_car.car_name or "Автомобиль",
+                "distance_km": distance,
+                "fuel_cost": fuel_cost,
+                "maintenance_cost": maintenance_cost,
+                "total_cost": total_cost,
+                "cost_per_1000_km": round(total_cost * 1000 / distance, 2) if distance > 0 else None,
+                "is_selected": family_car.id == car.id,
+            })
+    
+        # Active and archived consumables are always isolated by family and selected vehicle.
+        car_supply_items = db.query(models.CarSupplyItem).filter(
+            models.CarSupplyItem.family_id == family.id,
+            models.CarSupplyItem.car_id == car.id,
+            models.CarSupplyItem.is_archived.is_(False),
+        ).order_by(models.CarSupplyItem.is_bought.asc(), models.CarSupplyItem.created_at.asc()).all()
+        car_supply_archive = db.query(models.CarSupplyItem).filter(
+            models.CarSupplyItem.family_id == family.id,
+            models.CarSupplyItem.car_id == car.id,
+            models.CarSupplyItem.is_archived.is_(True),
+        ).order_by(models.CarSupplyItem.bought_at.desc(), models.CarSupplyItem.id.desc()).limit(30).all()
+    
+        # Seasonal reminders are isolated by family and selected vehicle.
+        car_seasonal_tasks = db.query(models.CarSeasonalTask).filter(
+            models.CarSeasonalTask.family_id == family.id,
+            models.CarSeasonalTask.car_id == car.id,
+            models.CarSeasonalTask.is_active.is_(True),
+        ).order_by(models.CarSeasonalTask.due_date.asc(), models.CarSeasonalTask.id.asc()).all()
+        car_seasonal_archive = db.query(models.CarSeasonalTask).filter(
+            models.CarSeasonalTask.family_id == family.id,
+            models.CarSeasonalTask.car_id == car.id,
+            models.CarSeasonalTask.is_active.is_(False),
+        ).order_by(models.CarSeasonalTask.last_completed_at.desc(), models.CarSeasonalTask.id.desc()).limit(20).all()
+    
+        # Document reminders are scoped to the selected family vehicle.
+        car_documents = db.query(models.CarDocument).filter(
+            models.CarDocument.family_id == family.id,
+            models.CarDocument.car_id == car.id,
+            models.CarDocument.is_active.is_(True),
+        ).order_by(models.CarDocument.expires_on.asc(), models.CarDocument.id.asc()).all()
+        for document in car_documents:
+            try:
+                document.days_left = (date.fromisoformat(document.expires_on) - today).days
+            except (TypeError, ValueError):
+                document.days_left = None
+        documents_due_count = sum(
+            1 for document in car_documents
+            if document.days_left is not None and document.days_left <= document.remind_days
+        )
+    
+        # Unified maintenance history: completed services, parts/repairs and oil changes.
+        # Keep it separate from fuel and reserve movements; those remain in the general car log.
+        car_service_logs = db.query(models.CarLog).filter(
+            models.CarLog.family_id == family.id,
+            models.CarLog.car_id == car.id,
+            models.CarLog.log_type.in_(("service_complete", "parts", "oil_change")),
+        ).order_by(
+            models.CarLog.created_at.desc(), models.CarLog.id.desc()
+        ).limit(50).all()
+    
+        # Vehicle-only service costs: completed services and direct parts/oil expenses.
+        # Fund deposits are deliberately excluded to avoid counting the same money twice.
+        car_service_cost_rows = db.query(models.CarLog).filter(
+            models.CarLog.family_id == family.id,
+            models.CarLog.car_id == car.id,
+            models.CarLog.log_type.in_(("service_complete", "parts", "oil_change")),
+        ).all()
+        car_service_cost_total = round(sum(float(row.amount or 0) for row in car_service_cost_rows), 2)
+        car_service_cost_year = round(sum(
+            float(row.amount or 0) for row in car_service_cost_rows
+            if row.created_at and row.created_at.year == realtime.now_msk().year
+        ), 2)
+    
+        # Last six calendar months, including zero-cost months, for the selected car only.
+        month_names = ("янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек")
+        current_month = realtime.now_msk().date().replace(day=1)
+        service_cost_months = []
+        for offset in range(5, -1, -1):
+            month_index = current_month.month - 1 - offset
+            year = current_month.year + month_index // 12
+            month = month_index % 12 + 1
+            month_total = round(sum(
+                float(row.amount or 0) for row in car_service_cost_rows
+                if row.created_at and row.created_at.year == year and row.created_at.month == month
+            ), 2)
+            service_cost_months.append({
+                "label": month_names[month - 1],
+                "year": year,
+                "amount": month_total,
+            })
+        service_cost_month_max = max((item["amount"] for item in service_cost_months), default=0)
+        try:
+            service_date_days_left = (
+                (date.fromisoformat(car.next_service_date) - realtime.now_msk().date()).days
+                if car.next_service_date else None
+            )
+        except (TypeError, ValueError):
+            service_date_days_left = None
+    
+    
+        # Load the vocabulary and per-user learning progress only on the English page.
     # Other tabs no longer query or serialize the complete dictionary into HTML.
     if tab == "english" and user.show_english:
         eng_lvl = db.query(models.UserEnglishLevel).filter(models.UserEnglishLevel.user_id == user.id).first()
