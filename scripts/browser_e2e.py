@@ -996,6 +996,9 @@ def run_desktop(browser, base_url: str) -> None:
         ("nav-tasks", "tasks"),
         ("nav-chat", "chat"),
     ):
+        # Server-rendered navigation can relock the local vault on every
+        # section transition. Unlock before interacting with the next nav item.
+        unlock_local_vault(page)
         try:
             page.locator(f"#{button_id}").click(timeout=7000)
         except PlaywrightTimeoutError as error:
