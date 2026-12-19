@@ -33,6 +33,18 @@ Configured planning targets are A1 700, A2 1,200, B1 2,000, B2 4,000, C1 6,000, 
 
 Legacy progress is imported through the SRS adapter using the level's local word IDs. Original lesson banks and legacy stores are not deleted by the registry.
 
+## Lesson-bank sources and legacy keys
+
+The registry indexes the existing lesson banks; it does not replace them or rewrite their lesson/exam logic. A1 registers `FamilyEnglishVocabulary.words` from `static/english_units.js`; A2 and B1–C2 register their current level banks from their respective level modules. Registration is performed once the registry and the level bank are both available.
+
+The shared SRS key is `familyCenterEnglishSRS_v1`. During migration, the adapter can read the legacy progress stores:
+- A1 course progress: `familyCenterEnglishVocab_v1`
+- A1 word review: `familyCenterEnglishWordReview_v1`
+- A2 word review: `familyCenterEnglishA2WordReview_v1`
+- B1–C2 word review: `familyCenterEnglish{LEVEL}Words_v1`
+
+The registry metadata and compatibility progress stores are `familyCenterEnglishVocabularyRegistry_v1` and `familyCenterEnglishVocabularyProgress_v1`. Keep these legacy keys in the account-scoped sync allowlist while old course screens still read them. New review history belongs in the shared SRS store and is keyed by canonical lexical identity, not by a level-specific array index.
+
 ## Account-scoped sync and legacy consent
 
 English progress keys are namespaced by both the signed-in user and family, so switching family members on the same device does not mix their learning records. The sync module exposes `FamilyEnglishSyncReady` and the `family-english-sync-ready` event only after the account snapshot has been applied (also when the server is temporarily unavailable); migration code can wait for this boundary before reading account data.
