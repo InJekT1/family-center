@@ -4169,7 +4169,7 @@ class ShoppingAddProductDesignTests(unittest.TestCase):
         self.assertIn('aria-label="Список покупок"', template)
         self.assertIn("#shopping .fc-shopping-name-wrap{grid-column:1;grid-row:1", styles)
         self.assertIn("#shopping .fc-shopping-store-field{grid-column:2;grid-row:1", styles)
-        self.assertIn("#shopping .fc-shopping-add-submit{grid-column:1/-1;grid-row:3", styles)
+        self.assertIn("#shopping .fc-shopping-add-submit{grid-column:1/-1;grid-row:2", styles)
         self.assertIn("#shopping .fc-shopping-list-card{", styles)
 
 
@@ -4181,10 +4181,12 @@ class ShoppingAddProductDesignTests(unittest.TestCase):
         self.assertIn("request.query_params.get('store') == s.name", template)
         endpoint = main.split('@app.post("/shopping/add")', 1)[1].split('@app.post("/shopping/update/{item_id}")', 1)[0]
         self.assertIn("store={quote(clean_store, safe='')}", endpoint)
-        self.assertIn("grid-template-columns:minmax(0,1fr) minmax(120px,.58fr) auto", styles)
-        self.assertIn("font-size:11px;font-weight:650;padding-inline:9px", styles)
-        self.assertIn("@media(max-width:600px)", styles)
+        self.assertIn("grid-template-columns:minmax(0,1fr) minmax(112px,.62fr)", styles)
         self.assertIn("#shopping .fc-shopping-add-submit{grid-column:1/-1;grid-row:2", styles)
+        script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
+        self.assertIn("async function submitShoppingQuickAdd(event)", script)
+        self.assertIn("X-Requested-With", script)
+        self.assertIn('return Response(status_code=204)', main)
 
 
 class HealthOverviewSummaryTests(unittest.TestCase):
