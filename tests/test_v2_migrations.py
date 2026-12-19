@@ -51,7 +51,11 @@ class V2MigrationTests(unittest.TestCase):
             self.assertTrue({"family_id", "owner_id", "ingredients", "is_shared"} <= recipe_columns)
             self.assertTrue({"family_id", "day_index", "meal_type", "recipe_id"} <= weekly_columns)
             self.assertTrue({"family_id", "plan_date", "meal_type", "recipe_id"} <= dated_columns)
-            income_schedule_columns = {\n                column["name"] for column in inspect(engine).get_columns("finance_income_schedules_v2")\n            }\n            self.assertTrue({"family_id", "user_id", "day_of_month", "title"} <= income_schedule_columns)\n            finance_columns = {
+            income_schedule_columns = {
+                column["name"] for column in inspect(engine).get_columns("finance_income_schedules_v2")
+            }
+            self.assertTrue({"family_id", "user_id", "day_of_month", "title"} <= income_schedule_columns)
+            finance_columns = {
                 column["name"] for column in inspect(engine).get_columns("finance_transactions_v2")
             }
             self.assertTrue({"family_id", "period_id", "user_id", "entry_type", "amount",
