@@ -1432,7 +1432,9 @@ def run_online_shopping_receipt_e2e(browser, base_url: str) -> None:
     context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     page = context.new_page()
     login(page, base_url)
-    page.locator("#nav-shopping").click()
+    with page.expect_navigation(wait_until="load"):
+        page.locator("#nav-shopping").click()
+    unlock_local_vault(page)
     assert_active_section(page, "shopping")
 
     item_name = "Online E2E receipt item"
