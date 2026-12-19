@@ -1805,7 +1805,9 @@ def home(
             list_items_by_id.setdefault(item.list_id, []).append(item)
 
     for tl in visible_lists:
-        items = [i for i in list_items_by_id.get(tl.id, []) if can_access_task_item(i, user, db)]
+        # Items were fetched only for visible parent lists above. Access is inherited
+        # from that list, so re-querying the same parent for every item was N+1.
+        items = list_items_by_id.get(tl.id, [])
         try:
             rems = json.loads(tl.reminders_json or "[]")
         except Exception:
