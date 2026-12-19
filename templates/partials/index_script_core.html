@@ -337,6 +337,42 @@
             filterMealRecipes();
         }
 
+        function filterRecipes() {
+            const searchInput = document.getElementById('recipe-search-inp');
+            const categoryInput = document.getElementById('recipe-category-filter');
+            const root = document.getElementById('subtab-recipes');
+            if (!root) return;
+
+            // Recipe rows and category containers are static after page render.
+            // Cache them once to keep filtering responsive with a large cookbook.
+            const rows = root._recipeFilterRows ||
+                (root._recipeFilterRows = Array.from(root.querySelectorAll('.recipe-item-row')).map(row => ({
+                    element: row,
+                    search: ((row.dataset.rname || '') + ' ' + (row.dataset.ringredients || '')).toLocaleLowerCase('ru'),
+                    category: row.closest('.recipe-cat-box')?.dataset.category || ''
+                })));
+            const query = (searchInput?.value || '').trim().toLocaleLowerCase('ru');
+            const category = (categoryInput?.value || '').trim().toLocaleLowerCase('ru');
+            const visibleCategories = new Set();
+            let visible = 0;
+
+            for (const row of rows) {
+                const matches = (!query || row.search.includes(query)) &&
+                    (!category || row.category === category);
+                row.element.hidden = !matches;
+                if (matches) {
+                    visible++;
+                    visibleCategories.add(row.category);
+                }
+            }
+
+            root.querySelectorAll('.recipe-cat-box').forEach(box => {
+                box.hidden = !visibleCategories.has(box.dataset.category || '');
+            });
+            const empty = document.getElementById('recipe-filter-empty');
+            if (empty) empty.style.display = visible ? 'none' : 'block';
+        }
+
         function filterMealRecipes() {
             const searchInput = document.getElementById('mc-recipe-search');
             const recipeList = document.getElementById('mc-recipe-list');
