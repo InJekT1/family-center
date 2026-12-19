@@ -70,7 +70,7 @@
   }
   function legacyRegistryId(word){
     const normalizeLegacy=value=>String(value||'').normalize('NFKC').toLocaleLowerCase('en')
-      .replace(/[’‘]/g,"'").replace(/^[\\s"'“”([{]+|[\\s"'“”.,!?;:)}\\]]+$/g,'').replace(/\\s+/g,' ').trim();
+      .replace(/[’‘]/g,"'").replace(/^[\s"'“”([{]+|[\s"'“”.,!?;:)}\]]+$/g,'').replace(/\s+/g,' ').trim();
     const key=normalizeLegacy(word?.word)+'::'+normalizeLegacy(word?.senseId||'default');
     let h=2166136261,g=0x9e3779b9;
     for(let i=0;i<key.length;i++){const code=key.charCodeAt(i);h^=code;h=Math.imul(h,16777619);g=Math.imul(g^code,0x85ebca6b);}
