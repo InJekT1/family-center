@@ -1,4 +1,6 @@
-from datetime import datetime\n\nfrom pydantic import BaseModel, ConfigDict, Field, field_validator
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ShoppingItemCreate(BaseModel):
