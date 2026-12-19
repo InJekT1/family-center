@@ -1,7 +1,7 @@
 import secrets
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -55,6 +55,9 @@ def build_auth_router(session_dependency):
             user.hashed_password = replacement
             db.commit()
         settings = request.app.state.settings
+        if len(settings.session_secret.encode("utf-8")) < 32:
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                                detail="Сервис авторизации не настроен")
         token = create_session_token(user.id, settings.session_secret, settings.session_ttl_seconds)
         response.set_cookie(
             settings.session_cookie_name, token, httponly=True,
