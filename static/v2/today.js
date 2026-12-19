@@ -223,7 +223,7 @@
       ingredientSummary.textContent = "Выбрать ингредиенты";
       const ingredientForm = document.createElement("form");
       ingredientForm.className = "fc-recipe-ingredients";
-      const ingredientNames = (recipe.ingredients || "").split(/[\\n;,]+/).map((value) => value.trim()).filter(Boolean);
+      const ingredientNames = (recipe.ingredients || "").split(/[\n;,]+/).map((value) => value.trim()).filter(Boolean);
       const uniqueIngredients = [...new Map(ingredientNames.map((value) => [value.toLocaleLowerCase("ru-RU"), value])).values()];
       uniqueIngredients.forEach((ingredient) => {
         const label = document.createElement("label");
