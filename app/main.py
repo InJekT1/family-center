@@ -1605,13 +1605,11 @@ def home(
 
     # Пользовательские фонды покупок. Системные «Продукты» и «Быт / Дети»
     # остаются в полях Family для обратной совместимости со старой историей.
-    shopping_funds = db.query(models.ShoppingFund).filter(
-        models.ShoppingFund.family_id == family.id,
-        models.ShoppingFund.is_active == True,
-    ).order_by(models.ShoppingFund.created_at.asc(), models.ShoppingFund.id.asc()).all()
+    # One family-scoped read supplies both the active list and historical fund names.
     all_shopping_funds = db.query(models.ShoppingFund).filter(
         models.ShoppingFund.family_id == family.id
-    ).all()
+    ).order_by(models.ShoppingFund.created_at.asc(), models.ShoppingFund.id.asc()).all()
+    shopping_funds = [item for item in all_shopping_funds if item.is_active]
     shopping_fund_names = {item.id: item.name for item in all_shopping_funds}
 
     # Закрытые чеки покупок (День -> Магазин -> Товары)
