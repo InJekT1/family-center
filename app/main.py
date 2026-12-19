@@ -1362,24 +1362,38 @@ def home(
                         family.household_fund_budget - family.household_fund_spent, 0.0
                     )
                     family.household_fund_spent = 0.0
-                    for transaction in db.query(models.Transaction).filter(
+                    # Rollover touches every shared record in the family. Use
+                    # set-based UPDATEs instead of loading each row into Python.
+                    db.query(models.Transaction).filter(
                         models.Transaction.family_id == family.id,
                         models.Transaction.is_archived == False,
                         models.Transaction.is_personal == False,
-                    ).all():
-                        transaction.is_archived = True
-                        if not transaction.period_label:
-                            transaction.period_label = previous_period
-                    for payment in db.query(models.MandatoryPayment).filter(
+                    ).update({
+                        models.Transaction.is_archived: True,
+                        models.Transaction.period_label: case(
+                            (
+                                or_(
+                                    models.Transaction.period_label.is_(None),
+                                    models.Transaction.period_label == "",
+                                ),
+                                previous_period,
+                            ),
+                            else_=models.Transaction.period_label,
+                        ),
+                    }, synchronize_session=False)
+                    db.query(models.MandatoryPayment).filter(
                         models.MandatoryPayment.family_id == family.id,
                         models.MandatoryPayment.is_shared == True,
-                    ).all():
-                        payment.is_paid_this_month = False
-                    cars_for_rollover = db.query(models.CarProfile).filter(
+                    ).update(
+                        {models.MandatoryPayment.is_paid_this_month: False},
+                        synchronize_session=False,
+                    )
+                    db.query(models.CarProfile).filter(
                         models.CarProfile.family_id == family.id
-                    ).all()
-                    for car_for_rollover in cars_for_rollover:
-                        car_for_rollover.fuel_spent_month = 0.0
+                    ).update(
+                        {models.CarProfile.fuel_spent_month: 0.0},
+                        synchronize_session=False,
+                    )
                     family.current_period = next_period
                     db.commit()
 
