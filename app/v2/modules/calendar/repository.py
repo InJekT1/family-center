@@ -1,0 +1,34 @@
+from datetime import datetime
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .models import CalendarEvent
+
+
+def list_events(db: Session, family_id: int, from_at: datetime | None = None,
+                to_at: datetime | None = None) -> list[CalendarEvent]:
+    query = select(CalendarEvent).where(CalendarEvent.family_id == family_id)
+    if from_at:
+        query = query.where(CalendarEvent.starts_at >= from_at)
+    if to_at:
+        query = query.where(CalendarEvent.starts_at <= to_at)
+    return list(db.scalars(query.order_by(CalendarEvent.starts_at.asc(), CalendarEvent.id.asc())).all())
+
+
+def get_event(db: Session, family_id: int, event_id: int) -> CalendarEvent | None:
+    return db.scalar(select(CalendarEvent).where(
+        CalendarEvent.id == event_id, CalendarEvent.family_id == family_id
+    ))
+
+
+def save_event(db: Session, event: CalendarEvent) -> CalendarEvent:
+    db.add(event)
+    db.commit()
+    db.refresh(event)
+    return event
+
+
+def delete_event(db: Session, event: CalendarEvent) -> None:
+    db.delete(event)
+    db.commit()
