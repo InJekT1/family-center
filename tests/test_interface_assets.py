@@ -1959,6 +1959,16 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("' · Показано: ' + visibleItems.length + ' из ' + items.length", client)
 
 
+    def test_recipe_instructions_are_loaded_in_the_initial_recipe_query(self):
+        from pathlib import Path
+        main_source = (Path(__file__).resolve().parents[1] / "app" / "main.py").read_text(encoding="utf-8")
+        recipe_query = main_source.split("all_recipes = (", 1)[1].split("recipes_by_cat = {}", 1)[0]
+        self.assertIn("models.Recipe.ingredients,", recipe_query)
+        # allRecipes serializes instructions into the page; leaving this field
+        # deferred would issue one extra SQL query per recipe during rendering.
+        self.assertIn("models.Recipe.instructions,", recipe_query)
+        self.assertIn(".options(load_only(", recipe_query)
+
     def test_weekly_ingredients_are_built_only_from_the_selected_week(self):
         main_source = (Path(__file__).resolve().parents[1] / "app" / "main.py").read_text(encoding="utf-8")
         self.assertIn("if is_current_meal_week:", main_source)
