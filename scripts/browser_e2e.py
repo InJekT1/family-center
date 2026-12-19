@@ -592,7 +592,22 @@ def run_desktop(browser, base_url: str) -> None:
         ("nav-tasks", "tasks"),
         ("nav-chat", "chat"),
     ):
-        page.locator(f"#{button_id}").click()
+        try:
+            page.locator(f"#{button_id}").click(timeout=7000)
+        except PlaywrightTimeoutError as error:
+            security_state = page.evaluate("""() => ({
+                url: location.href,
+                activeSections: Array.from(document.querySelectorAll('.section.active')).map(node => node.id),
+                vaultUnlocked: window.FamilyCenterSecureSession?.isUnlocked() === true,
+                openDialogs: Array.from(document.querySelectorAll('dialog[open]')).map(dialog => ({
+                    title: dialog.querySelector('h2')?.textContent || '',
+                    text: (dialog.innerText || '').slice(0, 500)
+                })),
+                securityStatus: document.getElementById('offline-sync-status')?.textContent || ''
+            })""")
+            raise AssertionError(
+                f"Navigation to {section} was blocked: {security_state!r}"
+            ) from error
         assert_active_section(page, section)
 
     # Dialog semantics, Escape handling, and focus restoration.
