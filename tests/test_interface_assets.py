@@ -806,6 +806,22 @@ class InterfaceAssetTests(unittest.TestCase):
         self.assertIn("window.selectMealRecipe = selectMealRecipe", secondary)
         self.assertIn("window.openMealCellModal = openMealCellModal", secondary)
 
+    def test_weekly_meal_picker_uses_compact_mobile_form_without_losing_actions(self):
+        root = Path(__file__).resolve().parents[1]
+        modal = (root / "templates" / "modals.html").read_text(encoding="utf-8")
+        css = (root / "static" / "family-center-ui.css").read_text(encoding="utf-8")
+        picker = modal[modal.index('id="sheet-meal-cell"'):modal.index('id="sheet-mealplan-cart"')]
+        self.assertIn('class="sheet fc-meal-picker"', picker)
+        self.assertIn('class="fc-meal-picker-search"', picker)
+        self.assertIn('class="fc-meal-picker-list"', picker)
+        self.assertIn('id="mc-rec-select"', picker)
+        self.assertIn('id="mc-custom"', picker)
+        self.assertIn('action="/mealplan/set"', picker)
+        self.assertIn('formaction="/mealplan/clear"', picker)
+        self.assertIn('class="fc-meal-picker-actions"', picker)
+        self.assertIn('max-height:min(34vh,270px)', css)
+        self.assertIn('[data-recipe-option][aria-selected="true"]', css)
+
     def test_weekly_meal_recipe_picker_selects_and_filters_recipe_buttons(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "templates" / "partials" / "index_script_core.html").read_text(encoding="utf-8")
