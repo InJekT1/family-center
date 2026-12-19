@@ -62,3 +62,14 @@ class FinanceCycleUpdate(BaseModel):
 
 class FinancePeriodClose(BaseModel):
     confirm: bool = True
+
+
+class FinanceAccountAdjust(BaseModel):
+    action: str
+    amount: float = Field(gt=0, allow_inf_nan=False)
+
+    @model_validator(mode="after")
+    def validate_adjustment(self):
+        if self.action not in {"add", "subtract"}:
+            raise ValueError("Действие должно быть add или subtract")
+        return self
