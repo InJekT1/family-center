@@ -3812,3 +3812,23 @@ class ChatHistoryLazyLoadingTests(unittest.TestCase):
         self.assertIn('if tab == "chat":', main)
         self.assertIn('if user.show_chat else []', main)
         self.assertLess(block.index('if tab == "chat" and visible_room_ids:'), block.index('db.query(models.ChatMessage)'))
+
+
+class ShoppingAndMealLazyLoadingTests(unittest.TestCase):
+    def test_today_loads_only_live_shopping_items_and_skips_heavy_catalogs(self):
+        root = Path(__file__).resolve().parents[1]
+        main = (root / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn('if tab in ("today", "shopping") and user.show_shopping else []', main)
+        self.assertIn('if tab == "today":', main)
+        self.assertIn('models.ShoppingItem.bought_at >= cutoff_30m', main)
+        self.assertIn('if tab == "shopping" and user.show_shopping else []', main)
+        self.assertIn('if tab == "shopping" and user.show_recipes else []', main)
+        self.assertIn('if tab == "shopping" and user.show_shopping else []', main)
+
+    def test_receipts_and_meal_plans_are_not_loaded_on_today(self):
+        root = Path(__file__).resolve().parents[1]
+        main = (root / "app" / "main.py").read_text(encoding="utf-8")
+        self.assertIn('if tab == "shopping" and user.show_shopping else []', main)
+        self.assertIn('if tab == "shopping" and user.show_recipes else []', main)
+        self.assertIn('raw_receipts = (', main)
+        self.assertIn('dated_meal_rows = (', main)
