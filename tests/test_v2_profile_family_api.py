@@ -154,6 +154,24 @@ class V2ProfileFamilyApiTests(unittest.TestCase):
         self.assertEqual(rotated.status_code, 200)
         self.assertNotEqual(rotated.json()["invite_code"], "family-invite-original")
 
+    def test_create_family_for_user_without_membership(self):
+        csrf = self.outsider.cookies.get("fc_v2_csrf")
+        response = self.outsider.post(
+            "/api/v2/family",
+            json={"name": "New family"},
+            headers={"x-csrf-token": csrf},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["name"], "New family")
+        self.assertTrue(response.json()["is_admin"])
+        self.assertTrue(response.json()["invite_code"])
+        refused = self.member.post(
+            "/api/v2/family",
+            json={"name": "Another family"},
+            headers={"x-csrf-token": self.member.cookies.get("fc_v2_csrf")},
+        )
+        self.assertEqual(refused.status_code, 409)
+
     def test_join_family_and_prevent_silent_family_transfer(self):
         csrf = self.admin.cookies.get("fc_v2_csrf")
         rotated = self.admin.post("/api/v2/family/invite/rotate",
