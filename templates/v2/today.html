@@ -101,10 +101,30 @@
           <div class="fc-card-title"><span class="fc-card-icon">₽</span> Финансы</div>
           <span class="fc-card-link">Подробно</span>
         </div>
-        <div class="fc-empty">
-          <span class="fc-empty-symbol">↗</span>
-          <span>Остаток бюджета, ближайшие поступления и обязательные платежи.</span>
+        <div class="fc-finance-metrics" id="finance-metrics">
+          <div><small>Доходы семьи</small><strong id="finance-income">—</strong></div>
+          <div><small>Расходы семьи</small><strong id="finance-expense">—</strong></div>
+          <div><small>Остаток периода</small><strong id="finance-balance">—</strong></div>
+          <div><small>Личные расходы</small><strong id="finance-personal">—</strong></div>
         </div>
+        <div class="fc-finance-period" id="finance-period">Финансовый период загружается…</div>
+        <div class="fc-data-list" id="finance-transactions"><p class="fc-list-empty">Операций пока нет.</p></div>
+        <form class="fc-quick-form fc-finance-form" id="quick-finance-form">
+          <select name="entry_type" aria-label="Тип операции"><option value="expense">Расход</option><option value="income">Доход</option></select>
+          <input name="category" maxlength="80" placeholder="Категория" aria-label="Категория" required>
+          <input name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="₽" aria-label="Сумма" required>
+          <button type="submit" aria-label="Добавить операцию">＋</button>
+          <input name="comment" maxlength="500" placeholder="Комментарий (необязательно)" aria-label="Комментарий" class="fc-finance-comment">
+          <label class="fc-check-line"><input name="is_personal" type="checkbox"> Личная операция</label>
+        </form>
+        <details class="fc-meal-tools">
+          <summary>Накопления и фонды</summary>
+          <div class="fc-data-list" id="finance-accounts"><p class="fc-list-empty">Счетов пока нет.</p></div>
+        </details>
+        <details class="fc-meal-tools">
+          <summary>Обязательные платежи</summary>
+          <div class="fc-data-list" id="finance-mandatory"><p class="fc-list-empty">Платежей пока нет.</p></div>
+        </details>
       </article>
 
       <article class="fc-card fc-card-half">
