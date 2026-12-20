@@ -1,0 +1,100 @@
+import unittest
+
+from fastapi.routing import APIRoute
+
+from app.v2.core.config import Settings
+from app.v2.main import create_app
+
+
+class V2RouteRegistryTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        settings = Settings(
+            environment="test",
+            database_url="sqlite://",
+            session_secret="route-registry-test-secret-at-least-32-bytes",
+            cookie_secure=False,
+        )
+        cls.app = create_app(settings, session_factory=lambda: None)
+        cls.routes = {
+            (method, route.path): route
+            for route in cls.app.routes
+            if isinstance(route, APIRoute)
+            for method in route.methods
+        }
+
+    def test_primary_v2_domain_routes_are_registered(self):
+        expected = {
+            ("GET", "/api/v2/auth/csrf"),
+            ("POST", "/api/v2/auth/login"),
+            ("GET", "/api/v2/auth/me"),
+            ("POST", "/api/v2/auth/logout"),
+            ("GET", "/api/v2/dashboard/snapshot"),
+            ("GET", "/api/v2/tasks"),
+            ("POST", "/api/v2/tasks"),
+            ("PATCH", "/api/v2/tasks/{task_id}"),
+            ("DELETE", "/api/v2/tasks/{task_id}"),
+            ("GET", "/api/v2/calendar/events"),
+            ("POST", "/api/v2/calendar/events"),
+            ("PATCH", "/api/v2/calendar/events/{event_id}"),
+            ("DELETE", "/api/v2/calendar/events/{event_id}"),
+            ("GET", "/api/v2/shopping/items"),
+            ("POST", "/api/v2/shopping/items"),
+            ("PATCH", "/api/v2/shopping/items/{item_id}"),
+            ("DELETE", "/api/v2/shopping/items/{item_id}"),
+            ("GET", "/api/v2/recipes"),
+            ("POST", "/api/v2/recipes"),
+            ("POST", "/api/v2/recipes/{recipe_id}/add-to-shopping"),
+            ("PATCH", "/api/v2/recipes/{recipe_id}"),
+            ("DELETE", "/api/v2/recipes/{recipe_id}"),
+            ("GET", "/api/v2/meals/week"),
+            ("PUT", "/api/v2/meals/week/{day_index}/{meal_type}"),
+            ("GET", "/api/v2/meals/dated"),
+            ("PUT", "/api/v2/meals/dated/{plan_date}/{meal_type}"),
+            ("DELETE", "/api/v2/meals/dated/{plan_date}/{meal_type}"),
+            ("GET", "/api/v2/finance/summary"),
+            ("GET", "/api/v2/finance/cycle"),
+            ("PUT", "/api/v2/finance/cycle"),
+            ("POST", "/api/v2/finance/transactions"),
+            ("POST", "/api/v2/finance/categories"),
+            ("GET", "/api/v2/finance/accounts"),
+            ("GET", "/api/v2/finance/mandatory"),
+            ("POST", "/api/v2/finance/period/close"),
+            ("POST", "/api/v2/finance/period/reopen"),
+            ("GET", "/healthz"),
+            ("GET", "/api/v2/meta"),
+        }
+        missing = expected - self.routes.keys()
+        self.assertEqual(missing, set(), f"Missing V2 routes: {sorted(missing)}")
+
+    def test_legacy_only_endpoints_are_not_accidentally_exposed_by_v2(self):
+        legacy_only = {
+            ("POST", "/register"),
+            ("POST", "/profile/update"),
+            ("POST", "/bday/add"),
+            ("POST", "/api/chat/send"),
+            ("GET", "/api/english/progress"),
+            ("POST", "/health/med/add"),
+            ("POST", "/car/fuel"),
+            ("POST", "/storage/add"),
+        }
+        exposed = legacy_only & self.routes.keys()
+        self.assertEqual(exposed, set(), f"Unexpected legacy routes: {sorted(exposed)}")
+
+    def test_protected_mutations_include_csrf_dependency(self):
+        def dependency_calls(dependant):
+            calls = set()
+            for item in dependant.dependencies:
+                call = item.call
+                calls.add(getattr(call, "__name__", ""))
+                calls.update(dependency_calls(item))
+            return calls
+
+        for (method, path), route in self.routes.items():
+            if method in {"POST", "PUT", "PATCH", "DELETE"}:
+                with self.subTest(method=method, path=path):
+                    self.assertIn("require_csrf", dependency_calls(route.dependant))
+
+
+if __name__ == "__main__":
+    unittest.main()
