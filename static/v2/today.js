@@ -45,7 +45,121 @@
     return response.status === 204 ? null : response.json();
   };
 
+  const money = (amount) => new Intl.NumberFormat("ru-RU", {
+    style: "currency", currency: "RUB", maximumFractionDigits: 2
+  }).format(Number(amount || 0));
+
+  const renderFinance = (finance) => {
+    const summary = finance?.summary || {};
+    document.getElementById("finance-income").textContent = money(summary.income);
+    document.getElementById("finance-expense").textContent = money(summary.expense);
+    document.getElementById("finance-balance").textContent = money(summary.balance);
+    document.getElementById("finance-personal").textContent = money(summary.personal_expense);
+    const period = summary.period || {};
+    document.getElementById("finance-period").textContent =
+      (period.start_date || "—") + " — " + (period.end_date || "—") +
+      (period.status === "closed" ? " · закрыт" : " · открыт");
+
+    const transactions = document.getElementById("finance-transactions");
+    transactions.replaceChildren();
+    const rows = summary.transactions || [];
+    if (!rows.length) {
+      const empty = document.createElement("p");
+      empty.className = "fc-list-empty";
+      empty.textContent = "Операций пока нет.";
+      transactions.append(empty);
+    }
+    rows.slice(0, 5).forEach((item) => {
+      const row = document.createElement("div");
+      row.className = "fc-finance-row";
+      const label = document.createElement("span");
+      label.textContent = item.category + (item.comment ? " · " + item.comment : "");
+      const amount = document.createElement("strong");
+      amount.textContent = (item.entry_type === "income" ? "+" : "−") + money(item.amount);
+      amount.className = item.entry_type === "income" ? "is-income" : "is-expense";
+      row.append(label, amount);
+      transactions.append(row);
+    });
+
+    const accounts = document.getElementById("finance-accounts");
+    accounts.replaceChildren();
+    const accountItems = finance?.accounts?.items || [];
+    if (!accountItems.length) {
+      const empty = document.createElement("p");
+      empty.className = "fc-list-empty";
+      empty.textContent = "Фондов пока нет.";
+      accounts.append(empty);
+    }
+    accountItems.forEach((account) => {
+      const row = document.createElement("div");
+      row.className = "fc-finance-account-row";
+      const name = document.createElement("strong");
+      name.textContent = account.name;
+      const balance = document.createElement("span");
+      balance.textContent = money(account.balance) + (account.target_amount ? " / " + money(account.target_amount) : "");
+      const amount = document.createElement("input");
+      amount.type = "number"; amount.min = "0.01"; amount.step = "0.01";
+      amount.placeholder = "Сумма"; amount.setAttribute("aria-label", "Сумма для " + account.name);
+      const add = document.createElement("button");
+      add.type = "button"; add.textContent = "+";
+      const subtract = document.createElement("button");
+      subtract.type = "button"; subtract.textContent = "−";
+      const adjust = async (action, button) => {
+        if (!(Number(amount.value) > 0)) { amount.focus(); return; }
+        button.disabled = true;
+        try {
+          await apiRequest("/api/v2/finance/accounts/" + account.id + "/adjust", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action, amount: Number(amount.value), comment: "" })
+          });
+          await showDashboard();
+        } catch (error) {
+          document.getElementById("dashboard-note").textContent = error.message;
+        } finally { button.disabled = false; }
+      };
+      add.addEventListener("click", () => adjust("add", add));
+      subtract.addEventListener("click", () => adjust("subtract", subtract));
+      row.append(name, balance, amount, add, subtract);
+      accounts.append(row);
+    });
+
+    const mandatory = document.getElementById("finance-mandatory");
+    mandatory.replaceChildren();
+    const mandatoryItems = finance?.mandatory?.items || [];
+    const paidIds = new Set((finance?.mandatoryRuns?.items || []).map((run) => run.mandatory_payment_id));
+    if (!mandatoryItems.length) {
+      const empty = document.createElement("p");
+      empty.className = "fc-list-empty";
+      empty.textContent = "Обязательных платежей пока нет.";
+      mandatory.append(empty);
+    }
+    mandatoryItems.forEach((payment) => {
+      const row = document.createElement("div");
+      row.className = "fc-finance-row";
+      const label = document.createElement("span");
+      label.textContent = payment.title + " · до " + payment.due_day + " числа · " + money(payment.expected_amount);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "fc-small-button";
+      button.textContent = paidIds.has(payment.id) ? "Оплачено" : "Оплатить";
+      button.disabled = paidIds.has(payment.id);
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        try {
+          await apiRequest("/api/v2/finance/mandatory/" + payment.id + "/pay", { method: "POST" });
+          await showDashboard();
+        } catch (error) {
+          document.getElementById("dashboard-note").textContent = error.message;
+          button.disabled = false;
+        }
+      });
+      row.append(label, button);
+      mandatory.append(row);
+    });
+  };
+
   const renderDashboard = (snapshot) => {
+    renderFinance(snapshot.finance || {});
     document.getElementById("task-open-count").textContent = snapshot.tasks?.open ?? 0;
     document.getElementById("task-done-count").textContent = snapshot.tasks?.completed ?? 0;
 
@@ -406,6 +520,14 @@
     const response = await fetch("/api/v2/dashboard/snapshot", { credentials: "same-origin" });
     if (!response.ok) throw new Error("Сессия завершена. Войдите снова.");
     const snapshot = await response.json();
+    const [financeSummary, financeAccounts, financeMandatory, financeRuns] = await Promise.all([
+      apiRequest("/api/v2/finance/summary").catch(() => ({})),
+      apiRequest("/api/v2/finance/accounts").catch(() => ({ items: [] })),
+      apiRequest("/api/v2/finance/mandatory").catch(() => ({ items: [] })),
+      apiRequest("/api/v2/finance/mandatory/runs").catch(() => ({ items: [] }))
+    ]);
+    snapshot.finance = { summary: financeSummary, accounts: financeAccounts,
+      mandatory: financeMandatory, mandatoryRuns: financeRuns };
     const title = document.getElementById("today-title");
     if (snapshot.family?.name) title.textContent = "Сегодня · " + snapshot.family.name;
     renderDashboard(snapshot);
