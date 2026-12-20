@@ -41,7 +41,7 @@ def update_family_name(db: Session, user: User, name: str) -> dict:
 
 def rotate_invite_code(db: Session, user: User) -> dict:
     family = _require_admin_family(db, user)
-    family.invite_code = secrets.token_urlsafe(18)
+    family.invite_code = secrets.token_hex(16).upper()
     db.commit()
     db.refresh(family)
     return get_family_overview(db, user)
