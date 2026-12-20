@@ -71,11 +71,23 @@ def build_finance_router(session_dependency):
             for x in service.list_accounts(db, user)
         ]}
 
+    @router.get("/accounts/{account_id}/history")
+    def get_account_history(account_id: int, user: User = Depends(current_user),
+                            db: Session = Depends(session_dependency)):
+        items = service.list_account_entries(db, user, account_id)
+        if items is None:
+            raise HTTPException(status_code=404, detail="Счёт не найден")
+        return {"items": [
+            {"id": x.id, "action": x.action, "amount": x.amount, "balance_after": x.balance_after,
+             "comment": x.comment, "user_id": x.user_id, "created_at": x.created_at.isoformat()}
+            for x in items
+        ]}
+
     @router.post("/accounts/{account_id}/adjust")
     def post_account_adjust(account_id: int, payload: FinanceAccountAdjust, _csrf=Depends(require_csrf),
                             user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         try:
-            item = service.adjust_account(db, user, account_id, payload.action, payload.amount)
+            item = service.adjust_account(db, user, account_id, payload.action, payload.amount, payload.comment)
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         if item is None:
@@ -96,9 +108,40 @@ def build_finance_router(session_dependency):
     def get_mandatory(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         return {"items": [
             {"id": x.id, "title": x.title, "expected_amount": x.expected_amount,
-             "is_shared": x.is_shared, "owner_id": x.owner_id}
+             "due_day": x.due_day, "category": x.category, "is_shared": x.is_shared,
+             "owner_id": x.owner_id}
             for x in service.list_mandatory(db, user)
         ]}
+
+    @router.get("/mandatory/runs")
+    def get_mandatory_runs(request: Request, user: User = Depends(current_user),
+                           db: Session = Depends(session_dependency)):
+        if not user.family_id:
+            raise HTTPException(status_code=403, detail="Пользователь не состоит в семье")
+        period = service.get_or_create_current_period(
+            db, user.family_id, timezone_name=request.app.state.settings.timezone_name
+        )
+        return {"items": [
+            {"id": x.id, "mandatory_payment_id": x.mandatory_payment_id,
+             "period_id": x.period_id, "transaction_id": x.transaction_id,
+             "paid_by": x.paid_by, "paid_at": x.paid_at.isoformat()}
+            for x in service.list_mandatory_runs(db, user, period.id)
+        ]}
+
+    @router.post("/mandatory/{payment_id}/pay")
+    def post_mandatory_pay(request: Request, payment_id: int, _csrf=Depends(require_csrf),
+                           user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        if not user.family_id:
+            raise HTTPException(status_code=403, detail="Пользователь не состоит в семье")
+        try:
+            run = service.pay_mandatory(db, user, payment_id, request.app.state.settings.timezone_name)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        if run is None:
+            raise HTTPException(status_code=404, detail="Обязательный платёж не найден")
+        return {"id": run.id, "mandatory_payment_id": run.mandatory_payment_id,
+                "period_id": run.period_id, "transaction_id": run.transaction_id,
+                "paid_by": run.paid_by, "paid_at": run.paid_at.isoformat()}
 
     @router.post("/mandatory", status_code=status.HTTP_201_CREATED)
     def post_mandatory(payload: FinanceMandatoryCreate, _csrf=Depends(require_csrf),
@@ -107,7 +150,7 @@ def build_finance_router(session_dependency):
             raise HTTPException(status_code=403, detail="Пользователь не состоит в семье")
         item = service.create_mandatory(db, user, payload)
         return {"id": item.id, "title": item.title, "expected_amount": item.expected_amount,
-                "is_shared": item.is_shared}
+                "due_day": item.due_day, "category": item.category, "is_shared": item.is_shared}
 
     @router.post("/period/close")
     def post_close(request: Request, _csrf=Depends(require_csrf), user: User = Depends(current_user),
