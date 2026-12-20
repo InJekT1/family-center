@@ -102,7 +102,7 @@ class V2BirthdaysApiTests(unittest.TestCase):
         )
         self.assertEqual(created.status_code, 201)
         self.assertTrue(created.json()["is_shared"])
-        self.assertEqual(created.json()["is_owner"], False)
+        self.assertEqual(created.json()["is_owner"], True)
         member_list = self.member.get("/api/v2/birthdays").json()["items"]
         self.assertTrue(next(item for item in member_list if item["id"] == created.json()["id"])["is_owner"])
 
