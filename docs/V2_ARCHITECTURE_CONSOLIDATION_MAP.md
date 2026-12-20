@@ -7,14 +7,16 @@ Status: inventory only; no legacy files deleted and no runtime entrypoint change
 ## 1. Executive findings
 
 1. The deployed Amvera command in `amvera.yml` is currently `uvicorn app.main:app`. This is the legacy application entrypoint.
-2. V2 now includes authenticated profile and family APIs: self-service profile/module visibility, notification preferences, password change with revocation of other sessions, admin-only family rename/invite rotation, and guarded joining by invitation code.
-3. The independent V2 application factory is `app/v2/main.py:create_app`. It registers V2 auth, dashboard, tasks, calendar, shopping, recipes, meals, and finance routers and serves `templates/v2/today.html` plus `static/v2/*`.
-4. V2 bootstrap tests exercise the factory separately and explicitly verify that it does not change the legacy entrypoint. They do not prove that Amvera is running V2.
-5. The legacy `app/main.py` performs legacy metadata `create_all`, calls `realtime.run_auto_migrations()`, initializes voice-upload storage, and seeds English vocabulary during import/startup. These startup side effects must be removed or deliberately replaced before switching the production entrypoint.
-6. V2 Alembic migrations are scoped through `MIGRATED_TABLES` in `migrations/env.py`; legacy tables are not currently part of that V2 migration allowlist.
-7. V2 dashboard is a partial aggregation contract: finance is currently `None`, health reminders and priority items are empty arrays. These are explicit migration gaps, not completed feature parity.
-8. V2 family and profile routers are now registered. The profile endpoints update only the authenticated user; family rename and invitation rotation require family admin rights.
-9. The English course, health, chat/realtime, birthdays, vehicle, storage, push, registration/onboarding and several legacy workflows have no corresponding V2 module visible in the current V2 module tree. They must be inventoried and ported or consciously retired before legacy deletion.
+2. V2 now includes account registration with normalized unique usernames, PBKDF2 password hashing and immediate server-side session creation. First-run onboarding guides new accounts to create a family or join by invite code.
+3. V2 includes profile and family APIs: self-service profile/module visibility, notification preferences, password change with revocation of other sessions, admin-only family rename/invite rotation, and guarded joining by invitation code.
+4. Birthday records are stored in a dedicated `birthdays_v2` table, with family-visible/private scope and owner/admin mutation permissions. No legacy birthday rows are copied.
+5. The independent V2 application factory is `app/v2/main.py:create_app`. It registers V2 auth, dashboard, tasks, calendar, shopping, recipes, meals, and finance routers and serves `templates/v2/today.html` plus `static/v2/*`.
+6. V2 bootstrap tests exercise the factory separately and explicitly verify that it does not change the legacy entrypoint. They do not prove that Amvera is running V2.
+7. The legacy `app/main.py` performs legacy metadata `create_all`, calls `realtime.run_auto_migrations()`, initializes voice-upload storage, and seeds English vocabulary during import/startup. These startup side effects must be removed or deliberately replaced before switching the production entrypoint.
+8. V2 Alembic migrations are scoped through `MIGRATED_TABLES` in `migrations/env.py`; legacy tables are not currently part of that V2 migration allowlist.
+9. V2 dashboard is a partial aggregation contract: finance is currently `None`, health reminders and priority items are empty arrays. These are explicit migration gaps, not completed feature parity.
+10. V2 family, profile, registration and birthday routers are now registered. The profile endpoints update only the authenticated user; family rename and invitation rotation require family admin rights.
+11. The English course, health, chat/realtime, vehicle, storage, calendar reminders, stores/receipts, push and several legacy workflows have no corresponding V2 module visible in the current V2 module tree. They must be inventoried and ported or consciously retired before legacy deletion.
 
 ## 2. Runtime and migration boundaries
 
@@ -97,6 +99,8 @@ A symbol-level call-site scan is still required before deciding that any helper 
 - [x] Identify dashboard placeholders and major legacy-only feature groups.
 - [x] Build endpoint-by-endpoint legacy/V2 route matrix.
 - [x] Implement authenticated V2 profile and family settings APIs with tests.
+- [x] Implement V2 account registration and first-run family onboarding.
+- [x] Add isolated V2 birthday storage, migration, privacy-aware CRUD and dashboard integration.
 - [ ] Build model-field and permission-semantic matrix for every domain.
 
 ### Phase B — Feature parity
