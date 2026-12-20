@@ -282,15 +282,25 @@ def list_mandatory(db: Session, user: User):
 
 
 def list_mandatory_runs(db: Session, user: User, period_id: int | None = None):
+    """Return payment runs only for mandatory definitions visible to this member."""
     if not user.family_id:
         return []
-    query = db.query(FinanceMandatoryPaymentRun).filter(
-        FinanceMandatoryPaymentRun.family_id == user.family_id
+    query = db.query(FinanceMandatoryPaymentRun).join(
+        FinanceMandatoryPayment,
+        FinanceMandatoryPayment.id == FinanceMandatoryPaymentRun.mandatory_payment_id,
+    ).filter(
+        FinanceMandatoryPaymentRun.family_id == user.family_id,
+        FinanceMandatoryPayment.family_id == user.family_id,
+        FinanceMandatoryPayment.is_active.is_(True),
+        ((FinanceMandatoryPayment.is_shared.is_(True)) |
+         (FinanceMandatoryPayment.owner_id == user.id)),
     )
     if period_id is not None:
         query = query.filter(FinanceMandatoryPaymentRun.period_id == period_id)
-    return query.order_by(FinanceMandatoryPaymentRun.paid_at.desc()).all()
-
+    return query.order_by(
+        FinanceMandatoryPaymentRun.paid_at.desc(),
+        FinanceMandatoryPaymentRun.id.desc(),
+    ).all()
 
 def pay_mandatory(db: Session, user: User, payment_id: int, timezone_name: str = "Europe/Moscow"):
     if not user.family_id:
