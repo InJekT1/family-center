@@ -32,7 +32,7 @@ class V2MigrationTests(unittest.TestCase):
                 "weekly_meal_plans_v2", "dated_meal_plans_v2", "finance_categories_v2",
                 "finance_periods_v2", "finance_transactions_v2", "finance_accounts_v2",
                 "finance_mandatory_payments_v2", "finance_income_schedules_v2", "finance_account_entries_v2",
-                "finance_mandatory_payment_runs_v2", "alembic_version",
+                "finance_mandatory_payment_runs_v2", "birthdays_v2", "alembic_version",
             }.issubset(created))
             shopping_columns = {
                 column["name"] for column in inspect(engine).get_columns("shopping_items_v2")
@@ -71,6 +71,11 @@ class V2MigrationTests(unittest.TestCase):
             }
             self.assertTrue({"family_id", "period_id", "user_id", "entry_type", "amount",
                              "is_personal", "is_salary_contribution"} <= finance_columns)
+            birthday_columns = {
+                column["name"] for column in inspect(engine).get_columns("birthdays_v2")
+            }
+            self.assertTrue({"family_id", "owner_id", "person_name", "birth_date",
+                             "gift_ideas", "is_shared"} <= birthday_columns)
             command.downgrade(config, "base")
             remaining = set(inspect(engine).get_table_names())
             self.assertEqual(remaining, {"families", "users", "alembic_version"})
