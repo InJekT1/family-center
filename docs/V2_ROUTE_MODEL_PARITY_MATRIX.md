@@ -24,7 +24,7 @@ This is a route/model inventory, not permission to delete or migrate anything.
 | Profile | GET/PATCH `/api/v2/profile` | Read/update own profile and module visibility |
 | Profile | PATCH `/api/v2/profile/notifications` | Update own push and mute settings |
 | Profile | POST `/api/v2/profile/password` | Change password and revoke other sessions |
-| Family | GET/PATCH `/api/v2/family` | Read family / admin-only rename |
+| Family | GET/POST/PATCH `/api/v2/family` | Read family, create family for an unassigned account, admin-only rename |
 | Family | POST `/api/v2/family/invite/rotate` | Admin-only invitation rotation |
 | Family | POST `/api/v2/family/join` | Join by invitation code; prevents silent family transfer |
 | Dashboard | GET `/api/v2/dashboard/snapshot` | Aggregated dashboard (some placeholders remain) |
@@ -87,7 +87,7 @@ Status meanings:
 | POST `/profile/update` | PATCH `/api/v2/profile` | Covered (partial): password change separated; legacy multi-theme options narrowed to V2 dark/light |
 | POST `/profile/notifications` | PATCH `/api/v2/profile/notifications` | Covered (partial): browser push subscription lifecycle still missing |
 | POST `/profile/join_family` | POST `/api/v2/family/join` | Covered (partial): existing family membership cannot be silently replaced |
-| Family name / invite code | GET/PATCH `/api/v2/family`, POST `/invite/rotate` | Covered: admin-only rename and invite rotation |
+| Family name / invite code | GET/POST/PATCH `/api/v2/family`, POST `/invite/rotate` | Covered: family creation for an unassigned account, admin-only rename and invite rotation |
 | POST `/settings/modules` | — | Missing: per-user module visibility/preferences |
 | GET `/sw.js`, GET `/static/voice/{filename}`, GET `/media/voice/{filename}` | V2 static mount only | Infrastructure / missing voice endpoint parity |
 
