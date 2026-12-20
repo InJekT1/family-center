@@ -593,12 +593,14 @@
   const registrationMessage = document.getElementById("registration-message");
   document.getElementById("show-registration")?.addEventListener("click", () => {
     loginForm.hidden = true;
+    document.getElementById("show-registration").hidden = true;
     registrationForm.hidden = false;
     document.getElementById("login-title").textContent = "Создать аккаунт";
     registrationMessage.textContent = "";
   });
   document.getElementById("show-login")?.addEventListener("click", () => {
     registrationForm.hidden = true;
+    document.getElementById("show-registration").hidden = false;
     loginForm.hidden = false;
     document.getElementById("login-title").textContent = "Войти в Family Center";
     loginMessage.textContent = "";
