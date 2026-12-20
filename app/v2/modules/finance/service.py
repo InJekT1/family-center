@@ -124,7 +124,8 @@ def create_mandatory(db: Session, user: User, payload: FinanceMandatoryCreate):
     if not user.family_id:
         raise ValueError("Пользователь не состоит в семье")
     item = FinanceMandatoryPayment(family_id=user.family_id, owner_id=user.id, title=payload.title.strip(),
-                                   expected_amount=payload.expected_amount, due_day=payload.due_day,\n                                   category=payload.category.strip(), is_shared=payload.is_shared)
+                                   expected_amount=payload.expected_amount, due_day=payload.due_day,
+                                   category=payload.category.strip(), is_shared=payload.is_shared)
     db.add(item)
     db.commit()
     db.refresh(item)
