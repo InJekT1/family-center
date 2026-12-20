@@ -203,3 +203,14 @@ button { color: inherit; }
   .fc-finance-account-row { grid-template-columns: minmax(0, 1fr) minmax(74px, auto) 58px 25px 25px; gap: 4px; }
   .fc-finance-account-row span { font-size: 9px; }
 }
+
+
+/* Compact profile and family settings */
+.fc-settings-checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 12px; padding: 8px 0; }
+.fc-settings-card code { display: block; margin: 8px 0; padding: 9px 10px; border: 1px solid var(--fc-border); border-radius: 9px; background: var(--fc-surface-soft); color: var(--fc-text); font-size: 12px; overflow-wrap: anywhere; }
+.fc-settings-card .fc-meal-tools { margin-top: 8px; }
+.fc-settings-card .fc-meal-tools > summary { cursor: pointer; }
+.fc-settings-card .fc-meal-form { margin-top: 9px; }
+@media (max-width: 420px) {
+  .fc-settings-checks { grid-template-columns: 1fr 1fr; gap: 6px 8px; }
+}
