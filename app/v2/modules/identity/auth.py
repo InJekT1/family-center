@@ -144,19 +144,21 @@ def build_auth_router(session_dependency):
         )
         db.add(user)
         try:
+            db.flush()
+            now = datetime.utcnow()
+            token = create_session_token(user.id, settings.session_secret, settings.session_ttl_seconds,
+                                         now=int(now.timestamp()))
+            session_id = token.split(".")[4]
+            from .models import AuthSession
+            db.add(AuthSession(
+                session_id=session_id, user_id=user.id, created_at=now,
+                expires_at=now + timedelta(seconds=settings.session_ttl_seconds),
+            ))
             db.commit()
         except IntegrityError as exc:
             db.rollback()
             raise HTTPException(status_code=409, detail="Такой логин уже занят") from exc
         db.refresh(user)
-        now = datetime.utcnow()
-        token = create_session_token(user.id, settings.session_secret, settings.session_ttl_seconds,
-                                     now=int(now.timestamp()))
-        session_id = token.split(".")[4]
-        repository.add_auth_session(
-            db, session_id, user.id, now,
-            now + timedelta(seconds=settings.session_ttl_seconds),
-        )
         response.set_cookie(
             settings.session_cookie_name, token, httponly=True,
             secure=settings.cookie_secure, samesite="lax", path="/",
