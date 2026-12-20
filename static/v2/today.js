@@ -768,7 +768,7 @@
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: values.get("name"), target_amount: Number(values.get("target_amount") || 0),
-          is_shared: values.get("is_shared") === "on",\n          custom_next_at: values.get("custom_next_at") || null
+          is_shared: values.get("is_shared") === "on"
         })
       });
       form.reset();
