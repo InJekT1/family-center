@@ -35,6 +35,52 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         self.assertFalse(report["migration_performed"])
         self.assertFalse(report["database_mutated"])
 
+    def test_period_snapshot_is_inventoried_but_not_migrated(self):
+        data = fixture()
+        data["period_close_snapshots"] = [{
+            "id": 7, "family_id": 1, "previous_period": "01.11–30.11",
+            "next_period": "01.12–31.12", "snapshot_json": '{"food_fund_spent": 20}',
+            "is_active": True, "created_at": "2026-12-01 10:00:00",
+        }]
+        report = build_report(data)
+        family = report["families"][0]
+        self.assertEqual(family["source_counts"]["period_close_snapshots"], 1)
+        self.assertEqual(family["period_close_snapshots"][0]["payload_top_level_keys"], ["food_fund_spent"])
+        self.assertTrue(any("semantic review" in warning for warning in family["warnings"]))
+        self.assertFalse(report["migration_performed"])
+
+    def test_invalid_snapshot_json_blocks_family(self):
+        data = fixture()
+        data["period_close_snapshots"] = [{
+            "id": 8, "family_id": 1, "snapshot_json": "{not-json", "is_active": True,
+        }]
+        report = build_report(data)
+        self.assertEqual(report["families"][0]["status"], "blocked")
+        self.assertTrue(any("invalid JSON payload" in reason
+                            for reason in report["families"][0]["blocking_reasons"]))
+
+    def test_multiple_active_period_snapshots_block_automatic_choice(self):
+        data = fixture()
+        data["period_close_snapshots"] = [
+            {"id": 8, "family_id": 1, "snapshot_json": "{}", "is_active": True},
+            {"id": 9, "family_id": 1, "snapshot_json": "{}", "is_active": True},
+        ]
+        report = build_report(data)
+        self.assertTrue(any("multiple active" in reason
+                            for reason in report["families"][0]["blocking_reasons"]))
+
+    def test_archived_and_salary_contribution_flags_are_counted(self):
+        data = fixture()
+        data["transactions"][0]["is_archived"] = 1
+        data["transactions"][0]["is_salary_contribution"] = 1
+        data["transactions"][0]["period_label"] = "2026-01"
+        report = build_report(data)
+        family = report["families"][0]
+        self.assertEqual(family["archived_transaction_count"], 1)
+        self.assertEqual(family["active_transaction_count"], 0)
+        self.assertEqual(family["salary_contribution_count"], 1)
+        self.assertEqual(family["period_label_counts"]["2026-01"], 1)
+
     def test_category_type_mismatch_blocks_transaction(self):
         data = fixture()
         data["categories"][0]["t_type"] = "income"
