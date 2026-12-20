@@ -61,8 +61,35 @@ class FinanceMandatoryPayment(Base):
     owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     title: Mapped[str] = mapped_column(String(120), nullable=False)
     expected_amount: Mapped[float] = mapped_column(Float, nullable=False, default=0)
+    due_day: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    category: Mapped[str] = mapped_column(String(80), nullable=False, default="Обязательные платежи")
     is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class FinanceAccountEntry(Base):
+    __tablename__ = "finance_account_entries_v2"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("finance_accounts_v2.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    action: Mapped[str] = mapped_column(String(12), nullable=False)
+    amount: Mapped[float] = mapped_column(Float, nullable=False)
+    balance_after: Mapped[float] = mapped_column(Float, nullable=False)
+    comment: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+
+
+class FinanceMandatoryPaymentRun(Base):
+    __tablename__ = "finance_mandatory_payment_runs_v2"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    mandatory_payment_id: Mapped[int] = mapped_column(ForeignKey("finance_mandatory_payments_v2.id", ondelete="CASCADE"), nullable=False)
+    period_id: Mapped[int] = mapped_column(ForeignKey("finance_periods_v2.id", ondelete="RESTRICT"), nullable=False)
+    transaction_id: Mapped[int] = mapped_column(ForeignKey("finance_transactions_v2.id", ondelete="RESTRICT"), nullable=False, unique=True)
+    paid_by: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    paid_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
+    __table_args__ = (UniqueConstraint("family_id", "mandatory_payment_id", "period_id", name="uq_finance_mandatory_run_v2_period"),)
 
 
 Index("ix_finance_tx_v2_family_period_type", FinanceTransaction.family_id, FinanceTransaction.period_id, FinanceTransaction.entry_type)
