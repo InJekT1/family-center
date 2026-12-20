@@ -79,6 +79,41 @@ class V2AuthApiTests(unittest.TestCase):
         )
         self.assertEqual(blocked.status_code, 429)
 
+    def test_registration_creates_normalized_account_and_authenticated_session(self):
+        csrf = self.client.get("/api/v2/auth/csrf").json()["csrf_token"]
+        response = self.client.post(
+            "/api/v2/auth/register",
+            json={"username": "New.User_1", "display_name": "Новый пользователь",
+                  "password": "a very strong new password"},
+            headers={"x-csrf-token": csrf},
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["user"]["username"], "new.user_1")
+        self.assertIsNone(response.json()["user"]["family_id"])
+        self.assertEqual(self.client.get("/api/v2/auth/me").status_code, 200)
+        duplicate = self.client.post(
+            "/api/v2/auth/register",
+            json={"username": "NEW.USER_1", "display_name": "Дубликат",
+                  "password": "another very strong password"},
+            headers={"x-csrf-token": csrf},
+        )
+        self.assertEqual(duplicate.status_code, 409)
+
+    def test_registration_requires_csrf_and_strong_password(self):
+        missing_csrf = self.client.post(
+            "/api/v2/auth/register",
+            json={"username": "new-user", "display_name": "Имя",
+                  "password": "a very strong new password"},
+        )
+        self.assertEqual(missing_csrf.status_code, 403)
+        csrf = self.client.get("/api/v2/auth/csrf").json()["csrf_token"]
+        weak = self.client.post(
+            "/api/v2/auth/register",
+            json={"username": "new-user", "display_name": "Имя", "password": "short"},
+            headers={"x-csrf-token": csrf},
+        )
+        self.assertEqual(weak.status_code, 422)
+
     def test_logout_clears_session_cookie(self):
         csrf = self.client.get("/api/v2/auth/csrf").json()["csrf_token"]
         self.client.post("/api/v2/auth/login",
