@@ -497,6 +497,34 @@
       datedList.append(row);
     });
 
+    const birthdaysList = document.getElementById("birthdays-list");
+    birthdaysList.replaceChildren();
+    const birthdays = snapshot.birthdays?.items || [];
+    if (!birthdays.length) {
+      const empty = document.createElement("p");
+      empty.className = "fc-list-empty";
+      empty.textContent = "Пока нет дней рождения.";
+      birthdaysList.append(empty);
+    }
+    birthdays.slice(0, 8).forEach((item) => {
+      const row = document.createElement("div");
+      row.className = "fc-birthday-row";
+      const copy = document.createElement("div");
+      copy.className = "fc-birthday-copy";
+      const name = document.createElement("strong");
+      name.textContent = item.person_name;
+      const date = document.createElement("small");
+      date.textContent = new Date(item.next_date + "T12:00:00").toLocaleDateString("ru-RU", {
+        day: "numeric", month: "long"
+      });
+      copy.append(name, date);
+      const countdown = document.createElement("span");
+      countdown.className = "fc-birthday-count";
+      countdown.textContent = item.days_until === 0 ? "Сегодня" : "через " + item.days_until + " дн.";
+      row.append(copy, countdown);
+      birthdaysList.append(row);
+    });
+
     const calendarList = document.getElementById("calendar-list");
     calendarList.replaceChildren();
     const events = snapshot.calendar_events || [];
@@ -560,6 +588,51 @@
       loginMessage.textContent = error.message || "Не удалось подключиться.";
     }
   })();
+
+  const registrationForm = document.getElementById("registration-form");
+  const registrationMessage = document.getElementById("registration-message");
+  document.getElementById("show-registration")?.addEventListener("click", () => {
+    loginForm.hidden = true;
+    registrationForm.hidden = false;
+    document.getElementById("login-title").textContent = "Создать аккаунт";
+    registrationMessage.textContent = "";
+  });
+  document.getElementById("show-login")?.addEventListener("click", () => {
+    registrationForm.hidden = true;
+    loginForm.hidden = false;
+    document.getElementById("login-title").textContent = "Войти в Family Center";
+    loginMessage.textContent = "";
+  });
+  registrationForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = document.getElementById("register-submit");
+    button.disabled = true;
+    registrationMessage.textContent = "";
+    try {
+      if (!csrfToken) await getCsrf();
+      const values = new FormData(registrationForm);
+      const response = await fetch("/api/v2/auth/register", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
+        body: JSON.stringify({
+          display_name: values.get("display_name"),
+          username: values.get("username"),
+          password: values.get("password")
+        })
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.detail || "Не удалось создать аккаунт.");
+      }
+      registrationForm.reset();
+      await showDashboard();
+      document.getElementById("dashboard-note").textContent =
+        "Аккаунт создан. Следующий шаг — создать семейное пространство или присоединиться по приглашению.";
+    } catch (error) {
+      registrationMessage.textContent = error.message || "Не удалось создать аккаунт.";
+    } finally { button.disabled = false; }
+  });
 
   loginForm?.addEventListener("submit", async (event) => {
     event.preventDefault();
