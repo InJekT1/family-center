@@ -18,6 +18,10 @@
     const next = root.dataset.theme === "dark" ? "light" : "dark";
     root.dataset.theme = next;
     try { window.localStorage.setItem("fc-v2-theme", next); } catch (_) {}
+    if (csrfToken) apiRequest("/api/v2/profile", {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ theme: next })
+    }).catch(() => {});
   });
 
   let csrfToken = "";
@@ -516,6 +520,185 @@
     });
   };
 
+  const loadSettings = async () => {
+    const profile = await apiRequest("/api/v2/profile");
+    const profileForm = document.getElementById("profile-form");
+    ["display_name", "birth_date", "gender", "theme"].forEach((key) => {
+      if (profileForm.elements[key]) profileForm.elements[key].value = profile[key] || "";
+    });
+    Object.entries(profile.module_visibility || {}).forEach(([key, value]) => {
+      if (profileForm.elements[key]) profileForm.elements[key].checked = Boolean(value);
+    });
+    root.dataset.theme = profile.theme || "dark";
+    try { window.localStorage.setItem("fc-v2-theme", root.dataset.theme); } catch (_) {}
+
+    const notificationForm = document.getElementById("notification-form");
+    notificationForm.elements.push_enabled.checked = Boolean(profile.notifications?.push_enabled);
+    let muteMinutes = 0;
+    if (profile.notifications?.mute_until) {
+      const remaining = Math.ceil((Date.parse(profile.notifications.mute_until) - Date.now()) / 60000);
+      if (remaining > 0) {
+        muteMinutes = [30, 60, 180, 480, 1440].find((item) => item >= remaining) || 1440;
+      }
+    }
+    notificationForm.elements.mute_minutes.value = String(muteMinutes);
+
+    const familyForm = document.getElementById("family-form");
+    const joinForm = document.getElementById("family-join-form");
+    const inviteAdmin = document.getElementById("family-invite-admin");
+    const membersList = document.getElementById("family-members");
+    try {
+      const family = await apiRequest("/api/v2/family");
+      familyForm.hidden = false;
+      familyForm.elements.name.value = family.name || "";
+      familyForm.elements.name.disabled = !family.is_admin;
+      document.getElementById("family-save-button").hidden = !family.is_admin;
+      inviteAdmin.hidden = !family.is_admin;
+      document.getElementById("family-invite-code").textContent = family.invite_code || "";
+      joinForm.hidden = true;
+      membersList.replaceChildren();
+      (family.members || []).forEach((member) => {
+        const row = document.createElement("div");
+        row.className = "fc-finance-row";
+        const name = document.createElement("span");
+        name.textContent = member.display_name || "Участник";
+        const role = document.createElement("small");
+        role.textContent = member.role || "";
+        row.append(name, role);
+        membersList.append(row);
+      });
+      if (!(family.members || []).length) {
+        const empty = document.createElement("p");
+        empty.className = "fc-list-empty";
+        empty.textContent = "Пока нет участников.";
+        membersList.append(empty);
+      }
+    } catch (_) {
+      familyForm.hidden = true;
+      inviteAdmin.hidden = true;
+      membersList.replaceChildren();
+      joinForm.hidden = false;
+    }
+  };
+
+  document.getElementById("profile-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const payload = {
+      display_name: values.get("display_name"),
+      birth_date: values.get("birth_date") || "",
+      gender: values.get("gender"),
+      theme: values.get("theme")
+    };
+    ["show_budget", "show_shopping", "show_tasks", "show_auto", "show_english",
+      "show_chat", "show_health", "show_recipes", "show_bdays", "show_storage",
+      "show_statuses"].forEach((key) => { payload[key] = values.get(key) === "on"; });
+    const button = form.querySelector("button");
+    button.disabled = true;
+    try {
+      const updated = await apiRequest("/api/v2/profile", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      root.dataset.theme = updated.theme;
+      try { window.localStorage.setItem("fc-v2-theme", updated.theme); } catch (_) {}
+      document.getElementById("dashboard-note").textContent = "Профиль сохранён.";
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+    } finally { button.disabled = false; }
+  });
+
+  document.getElementById("notification-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const button = form.querySelector("button");
+    button.disabled = true;
+    try {
+      await apiRequest("/api/v2/profile/notifications", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          push_enabled: values.get("push_enabled") === "on",
+          mute_minutes: Number(values.get("mute_minutes") || 0)
+        })
+      });
+      document.getElementById("dashboard-note").textContent = "Настройки уведомлений сохранены.";
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+    } finally { button.disabled = false; }
+  });
+
+  document.getElementById("password-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const button = form.querySelector("button");
+    button.disabled = true;
+    try {
+      await apiRequest("/api/v2/profile/password", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          current_password: values.get("current_password"),
+          new_password: values.get("new_password")
+        })
+      });
+      form.reset();
+      document.getElementById("dashboard-note").textContent =
+        "Пароль изменён. Остальные активные сеансы завершены.";
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+    } finally { button.disabled = false; }
+  });
+
+  document.getElementById("family-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector("button");
+    button.disabled = true;
+    try {
+      await apiRequest("/api/v2/family", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: form.elements.name.value })
+      });
+      await loadSettings();
+      document.getElementById("dashboard-note").textContent = "Название семьи сохранено.";
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+    } finally { button.disabled = false; }
+  });
+
+  document.getElementById("family-invite-rotate")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      const family = await apiRequest("/api/v2/family/invite/rotate", { method: "POST" });
+      document.getElementById("family-invite-code").textContent = family.invite_code || "";
+      document.getElementById("dashboard-note").textContent =
+        "Код обновлён. Старый код больше не действует.";
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+    } finally { button.disabled = false; }
+  });
+
+  document.getElementById("family-join-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector("button");
+    button.disabled = true;
+    try {
+      await apiRequest("/api/v2/family/join", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ invite_code: form.elements.invite_code.value })
+      });
+      form.reset();
+      await showDashboard();
+      document.getElementById("dashboard-note").textContent = "Вы присоединились к семье.";
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+    } finally { button.disabled = false; }
+  });
+
   const showDashboard = async () => {
     const response = await fetch("/api/v2/dashboard/snapshot", { credentials: "same-origin" });
     if (!response.ok) throw new Error("Сессия завершена. Войдите снова.");
@@ -531,6 +714,9 @@
     const title = document.getElementById("today-title");
     if (snapshot.family?.name) title.textContent = "Сегодня · " + snapshot.family.name;
     renderDashboard(snapshot);
+    await loadSettings().catch((error) => {
+      document.getElementById("dashboard-note").textContent = error.message;
+    });
     setView(true);
   };
 
