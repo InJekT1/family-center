@@ -572,6 +572,71 @@
     }
   });
 
+  document.getElementById("quick-finance-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const button = form.querySelector("button");
+    button.disabled = true;
+    try {
+      await apiRequest("/api/v2/finance/transactions", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          entry_type: values.get("entry_type"), category: values.get("category"),
+          amount: Number(values.get("amount")), comment: values.get("comment") || "",
+          is_personal: values.get("is_personal") === "on"
+        })
+      });
+      form.reset();
+      await showDashboard();
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+    } finally { button.disabled = false; }
+  });
+
+  document.getElementById("quick-finance-account-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const button = form.querySelector("button");
+    button.disabled = true;
+    try {
+      await apiRequest("/api/v2/finance/accounts", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: values.get("name"), target_amount: Number(values.get("target_amount") || 0),
+          is_shared: values.get("is_shared") === "on"
+        })
+      });
+      form.reset();
+      await showDashboard();
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+    } finally { button.disabled = false; }
+  });
+
+  document.getElementById("quick-finance-mandatory-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const button = form.querySelector("button");
+    button.disabled = true;
+    try {
+      await apiRequest("/api/v2/finance/mandatory", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: values.get("title"), expected_amount: Number(values.get("expected_amount")),
+          due_day: Number(values.get("due_day") || 1), category: values.get("category") || "Обязательные платежи",
+          is_shared: values.get("is_shared") === "on"
+        })
+      });
+      form.reset();
+      await showDashboard();
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+    } finally { button.disabled = false; }
+  });
+
   document.getElementById("quick-task-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
