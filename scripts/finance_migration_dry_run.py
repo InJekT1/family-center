@@ -11,7 +11,6 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import json
 from pathlib import Path
 from typing import Any
 
@@ -199,11 +198,13 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         except (TypeError, ValueError, json.JSONDecodeError) as exc:
             report["blocking_reasons"].append(f"period snapshot {snapshot_id}: invalid JSON payload ({exc})")
             parsed = {}
+        report["source_counts"]["period_close_snapshots"] += 1
         report["period_close_snapshots"].append({
             "id": snapshot_id,
             "previous_period": snapshot.get("previous_period") or "",
             "next_period": snapshot.get("next_period") or "",
             "is_active": snapshot.get("is_active") in (True, 1, "1"),
+            "created_at": str(snapshot.get("created_at") or ""),
             "created_at_present": bool(snapshot.get("created_at")),
             "payload_top_level_keys": sorted(str(key) for key in parsed),
         })
@@ -220,7 +221,7 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         active_snapshots = [item for item in report["period_close_snapshots"] if item["is_active"]]
         if len(active_snapshots) > 1:
             report["blocking_reasons"].append("multiple active period-close snapshots require manual selection")
-        report["period_close_snapshots"].sort(key=lambda item: (str(item["created_at_present"]), str(item["id"])))
+        report["period_close_snapshots"].sort(key=lambda item: (item["created_at"], str(item["id"])))
         report["warnings"] = sorted(set(report["warnings"]))
         report["blocking_reasons"] = sorted(set(report["blocking_reasons"]))
         report["status"] = (
