@@ -16,9 +16,9 @@ snapshots. No legacy records are migrated by this change.
 - `POST /api/v2/finance/categories` — adds a family category.
 - `GET /api/v2/finance/accounts` — lists shared accounts and the caller's private accounts.
 - `POST /api/v2/finance/accounts` — creates a savings account/envelope.
-- `POST /api/v2/finance/accounts/{id}/adjust` — adds to or withdraws from an account, with a balance floor of zero.
+- `POST /api/v2/finance/accounts/{id}/adjust` — adds to or withdraws from an account, with a balance floor of zero and an auditable entry.\n- `GET /api/v2/finance/accounts/{id}/history` — account change history with resulting balance and note.
 - `GET /api/v2/finance/mandatory` — lists shared definitions and the caller's private definitions.
-- `POST /api/v2/finance/mandatory` — creates a recurring mandatory-payment definition.
+- `POST /api/v2/finance/mandatory` — creates a recurring mandatory-payment definition with due day and category.\n- `POST /api/v2/finance/mandatory/{id}/pay` — records payment as an expense transaction and creates a per-period run record; duplicate payment is rejected.\n- `GET /api/v2/finance/mandatory/runs` — lists payment executions for the current period.
 - `POST /api/v2/finance/period/close` and `/reopen` — changes the current cycle's
   open/closed state. Closed periods reject new transactions.
 
@@ -38,6 +38,6 @@ This is a new v2 ledger foundation, not a cutover of legacy finance. Savings-acc
 auditable ledger entries. Mandatory-payment execution, fund/envelope transfers,
 salary-arrival reconciliation, receipts, budgets, debt schedules, and a reversible
 close snapshot are not yet implemented. Period close currently changes period status only; it does not
-archive or move transactions or reset balances. Do not apply finance migrations 0004–0005 to production
+archive or move transactions or reset balances. Do not apply finance migrations 0004–0006 to production
 or expose v2 finance as the household's source of truth until the full data mapping,
 accounting workflows, migration dry-run, and restore/rollback tests are complete.
