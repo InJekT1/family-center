@@ -176,6 +176,7 @@ jobs:
       - name: Check standalone JavaScript syntax
         run: |
           node --check static/english_course.js
+          node --check static/v2/settings.js
           node --check static/v2/today.js
 
       - name: Check inline JavaScript syntax
