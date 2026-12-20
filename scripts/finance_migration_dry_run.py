@@ -126,6 +126,10 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
                 report["warnings"].append(f"transaction {row_id}: non-positive amount")
         if entry_type not in {"income", "expense"}:
             report["blocking_reasons"].append(f"transaction {row_id}: unknown type {entry_type!r}")
+        elif (family_id, entry_type, row.get("category")) not in category_keys:
+            report["blocking_reasons"].append(
+                f"transaction {row_id}: category/type does not match a legacy category definition"
+            )
         if not row.get("created_at"):
             report["warnings"].append(f"transaction {row_id}: missing timestamp")
         if not row.get("category"):
@@ -189,7 +193,6 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
 
 
 def extract(engine: Engine) -> dict[str, Any]:
-    inspector = engine.dialect.get_inspector(engine) if hasattr(engine.dialect, "get_inspector") else None
     # SQLAlchemy Inspector API is used explicitly to avoid assuming all tables exist.
     from sqlalchemy import inspect
     available = set(inspect(engine).get_table_names())
