@@ -41,6 +41,8 @@ class FinanceAccountCreate(BaseModel):
 class FinanceMandatoryCreate(BaseModel):
     title: str = Field(min_length=1, max_length=120)
     expected_amount: float = Field(default=0, ge=0, allow_inf_nan=False)
+    due_day: int = Field(default=1, ge=1, le=31)
+    category: str = Field(default="Обязательные платежи", min_length=1, max_length=80)
     is_shared: bool = True
 
 
@@ -68,6 +70,7 @@ class FinancePeriodClose(BaseModel):
 class FinanceAccountAdjust(BaseModel):
     action: str
     amount: float = Field(gt=0, allow_inf_nan=False)
+    comment: str = Field(default="", max_length=300)
 
     @model_validator(mode="after")
     def validate_adjustment(self):
