@@ -152,7 +152,7 @@ class V2ProfileFamilyApiTests(unittest.TestCase):
                                   headers={"x-csrf-token": csrf}).json()
         outsider_csrf = self.outsider.cookies.get("fc_v2_csrf")
         joined = self.outsider.post(
-            "/api/v2/family/join", json={"invite_code": rotated["invite_code"]},
+            "/api/v2/family/join", json={"invite_code": rotated["invite_code"].lower()},
             headers={"x-csrf-token": outsider_csrf},
         )
         self.assertEqual(joined.status_code, 200)
