@@ -1,0 +1,249 @@
+"""Read-only legacy finance inventory and reconciliation dry-run.
+
+Usage:
+  python scripts/finance_migration_dry_run.py /path/to/family.db [--json report.json]
+
+The source SQLite database is opened with mode=ro. This tool never creates
+destination rows and does not import the application database engine.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from collections import defaultdict
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import MetaData, Table, create_engine, select
+from sqlalchemy.engine import Engine
+
+FINANCE_TABLES = (
+    "categories",
+    "transactions",
+    "piggy_banks",
+    "mandatory_payments",
+)
+REQUIRED_TABLES = ("families", "users", *FINANCE_TABLES)
+
+
+def _records(engine: Engine, table_name: str) -> list[dict[str, Any]]:
+    metadata = MetaData()
+    table = Table(table_name, metadata, autoload_with=engine)
+    with engine.connect() as connection:
+        return [dict(row._mapping) for row in connection.execute(select(table))]
+
+
+def _number(value: Any) -> float | None:
+    if value is None:
+        return None
+    try:
+        result = float(value)
+    except (TypeError, ValueError):
+        return None
+    return result if math.isfinite(result) else None
+
+
+def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
+    """Build deterministic report from table records; no DB writes occur."""
+    families = {row.get("id"): row for row in source.get("families", [])}
+    users = {row.get("id"): row for row in source.get("users", [])}
+    categories = source.get("categories", [])
+    transactions = source.get("transactions", [])
+    piggy_banks = source.get("piggy_banks", [])
+    mandatory = source.get("mandatory_payments", [])
+
+    by_family: dict[Any, dict[str, Any]] = {}
+    for family_id, family in sorted(families.items(), key=lambda pair: str(pair[0])):
+        by_family[family_id] = {
+            "family_id": family_id,
+            "source_counts": {table: 0 for table in FINANCE_TABLES},
+            "transaction_totals": {},
+            "piggy_bank_balance_total": 0.0,
+            "mandatory_payment_definitions": 0,
+            "warnings": [],
+            "blocking_reasons": [],
+            "status": "ready",
+        }
+
+    def report_for(family_id: Any) -> dict[str, Any] | None:
+        return by_family.get(family_id)
+
+    for table_name, rows in (
+        ("categories", categories),
+        ("transactions", transactions),
+        ("piggy_banks", piggy_banks),
+        ("mandatory_payments", mandatory),
+    ):
+        for row in rows:
+            family_id = row.get("family_id")
+            report = report_for(family_id)
+            if report is None:
+                # Orphaned family refs are represented in a global exception list.
+                continue
+            report["source_counts"][table_name] += 1
+
+    global_exceptions: list[dict[str, Any]] = []
+    category_keys = {
+        (row.get("family_id"), row.get("t_type"), row.get("name"))
+        for row in categories
+    }
+    duplicate_category_keys = {
+        key for key in category_keys
+        if sum(1 for row in categories if (row.get("family_id"), row.get("t_type"), row.get("name")) == key) > 1
+    }
+    for key in sorted(duplicate_category_keys, key=str):
+        report = report_for(key[0])
+        if report:
+            report["blocking_reasons"].append("duplicate legacy category identity: " + repr(key[1:]))
+
+    seen_transaction_ids: set[tuple[Any, Any]] = set()
+    for row in transactions:
+        family_id, row_id = row.get("family_id"), row.get("id")
+        report = report_for(family_id)
+        if report is None:
+            global_exceptions.append({"table": "transactions", "id": row_id, "reason": "missing family"})
+            continue
+        owner = users.get(row.get("user_id"))
+        if owner is None or owner.get("family_id") != family_id:
+            report["blocking_reasons"].append(f"transaction {row_id}: user missing or belongs to another family")
+        identity = (family_id, row_id)
+        if identity in seen_transaction_ids:
+            report["blocking_reasons"].append(f"duplicate transaction source identity {row_id}")
+        seen_transaction_ids.add(identity)
+
+        entry_type = str(row.get("type") or "").strip().lower()
+        amount = _number(row.get("amount"))
+        grouping = f"{entry_type or 'unknown'}:{'personal' if row.get('is_personal') is True else 'shared'}"
+        totals = report["transaction_totals"]
+        bucket = totals.setdefault(grouping, {"count": 0, "amount_sum": 0.0})
+        bucket["count"] += 1
+        if amount is None:
+            report["blocking_reasons"].append(f"transaction {row_id}: amount is missing or non-finite")
+        else:
+            bucket["amount_sum"] = round(bucket["amount_sum"] + amount, 2)
+            if amount <= 0:
+                report["warnings"].append(f"transaction {row_id}: non-positive amount")
+        if entry_type not in {"income", "expense"}:
+            report["blocking_reasons"].append(f"transaction {row_id}: unknown type {entry_type!r}")
+        if not row.get("created_at"):
+            report["warnings"].append(f"transaction {row_id}: missing timestamp")
+        if not row.get("category"):
+            report["warnings"].append(f"transaction {row_id}: empty category")
+
+    for row in piggy_banks:
+        report = report_for(row.get("family_id"))
+        if report is None:
+            global_exceptions.append({"table": "piggy_banks", "id": row.get("id"), "reason": "missing family"})
+            continue
+        owner = users.get(row.get("owner_id"))
+        if owner is None or owner.get("family_id") != row.get("family_id"):
+            report["blocking_reasons"].append(f"piggy bank {row.get('id')}: owner missing or belongs to another family")
+        if row.get("is_shared") not in (True, False, 0, 1):
+            report["blocking_reasons"].append(f"piggy bank {row.get('id')}: malformed privacy flag")
+        amount = _number(row.get("current_amount"))
+        if amount is None:
+            report["blocking_reasons"].append(f"piggy bank {row.get('id')}: invalid current balance")
+        else:
+            report["piggy_bank_balance_total"] = round(report["piggy_bank_balance_total"] + amount, 2)
+
+    for row in mandatory:
+        report = report_for(row.get("family_id"))
+        if report is None:
+            global_exceptions.append({"table": "mandatory_payments", "id": row.get("id"), "reason": "missing family"})
+            continue
+        report["mandatory_payment_definitions"] += 1
+        owner_id = row.get("owner_id")
+        if owner_id is not None:
+            owner = users.get(owner_id)
+            if owner is None or owner.get("family_id") != row.get("family_id"):
+                report["blocking_reasons"].append(f"mandatory payment {row.get('id')}: owner missing or belongs to another family")
+        if row.get("is_shared") not in (True, False, 0, 1):
+            report["blocking_reasons"].append(f"mandatory payment {row.get('id')}: malformed privacy flag")
+        if row.get("is_paid_this_month"):
+            report["warnings"].append(f"mandatory payment {row.get('id')}: legacy paid flag is a snapshot; period mapping required")
+
+    for table_name in FINANCE_TABLES:
+        for row in source.get(table_name, []):
+            if row.get("family_id") not in families:
+                global_exceptions.append({"table": table_name, "id": row.get("id"), "reason": "missing family"})
+
+    for report in by_family.values():
+        report["warnings"] = sorted(set(report["warnings"]))
+        report["blocking_reasons"] = sorted(set(report["blocking_reasons"]))
+        report["status"] = (
+            "blocked" if report["blocking_reasons"]
+            else "ready_with_warnings" if report["warnings"]
+            else "ready"
+        )
+
+    return {
+        "report_version": 1,
+        "mode": "read_only_dry_run",
+        "source_tables": {name: len(source.get(name, [])) for name in REQUIRED_TABLES},
+        "families": list(by_family.values()),
+        "global_exceptions": sorted(global_exceptions, key=lambda item: (item["table"], str(item["id"]))),
+        "migration_performed": False,
+        "database_mutated": False,
+    }
+
+
+def extract(engine: Engine) -> dict[str, Any]:
+    inspector = engine.dialect.get_inspector(engine) if hasattr(engine.dialect, "get_inspector") else None
+    # SQLAlchemy Inspector API is used explicitly to avoid assuming all tables exist.
+    from sqlalchemy import inspect
+    available = set(inspect(engine).get_table_names())
+    missing = [name for name in REQUIRED_TABLES if name not in available]
+    if missing:
+        raise RuntimeError("Legacy DB is missing required tables: " + ", ".join(missing))
+    source = {name: _records(engine, name) for name in REQUIRED_TABLES}
+    return build_report(source)
+
+
+def human_summary(report: dict[str, Any]) -> str:
+    lines = [
+        "Family Center — finance migration dry-run",
+        "Mode: READ ONLY (no migration, no database writes)",
+        "Source row counts: " + ", ".join(f"{name}={count}" for name, count in report["source_tables"].items()),
+        "",
+    ]
+    for family in report["families"]:
+        lines.append(
+            f"Family {family['family_id']}: {family['status']} | "
+            f"tx={family['source_counts']['transactions']} | "
+            f"transaction groups={len(family['transaction_totals'])} | "
+            f"piggy-bank balance sum={family['piggy_bank_balance_total']:.2f} | "
+            f"mandatory definitions={family['mandatory_payment_definitions']}"
+        )
+        lines.extend("  BLOCK: " + reason for reason in family["blocking_reasons"])
+        lines.extend("  WARN: " + reason for reason in family["warnings"])
+    if report["global_exceptions"]:
+        lines.append("")
+        lines.append(f"Global exceptions: {len(report['global_exceptions'])}")
+        lines.extend(f"  {item['table']}#{item['id']}: {item['reason']}" for item in report["global_exceptions"])
+    return "\n".join(lines)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("database", help="Path to legacy SQLite DB (opened read-only)")
+    parser.add_argument("--json", dest="json_path", help="Optional output JSON path")
+    args = parser.parse_args()
+    db_path = Path(args.database).expanduser().resolve()
+    if not db_path.is_file():
+        parser.error(f"database file does not exist: {db_path}")
+    url = f"sqlite:///file:{db_path.as_posix()}?mode=ro&uri=true"
+    engine = create_engine(url, connect_args={"uri": True}, pool_pre_ping=True)
+    try:
+        report = extract(engine)
+    finally:
+        engine.dispose()
+    print(human_summary(report))
+    serialized = json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True)
+    if args.json_path:
+        Path(args.json_path).expanduser().write_text(serialized + "\n", encoding="utf-8")
+    return 2 if any(family["status"] == "blocked" for family in report["families"]) else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
