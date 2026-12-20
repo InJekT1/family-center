@@ -518,10 +518,48 @@
         day: "numeric", month: "long"
       });
       copy.append(name, date);
+      if (item.gift_ideas) {
+        const gifts = document.createElement("small");
+        gifts.textContent = "Идеи подарков: " + item.gift_ideas;
+        copy.append(gifts);
+      }
+      const actions = document.createElement("div");
+      actions.className = "fc-birthday-actions";
+      if (item.is_owner || snapshot.family?.is_admin) {
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.className = "fc-small-button";
+        edit.textContent = "Изменить";
+        edit.addEventListener("click", () => {
+          const form = document.getElementById("birthday-form");
+          form.elements.birthday_id.value = item.id;
+          form.elements.person_name.value = item.person_name;
+          form.elements.birth_date.value = item.birth_date;
+          form.elements.gift_ideas.value = item.gift_ideas || "";
+          form.elements.is_shared.checked = Boolean(item.is_shared);
+          form.closest("details").open = true;
+          form.querySelector("button[type=submit]").textContent = "Сохранить изменения";
+        });
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "fc-small-button";
+        remove.textContent = "Удалить";
+        remove.addEventListener("click", async () => {
+          remove.disabled = true;
+          try {
+            await apiRequest("/api/v2/birthdays/" + item.id, { method: "DELETE" });
+            await showDashboard();
+          } catch (error) {
+            document.getElementById("dashboard-note").textContent = error.message;
+            remove.disabled = false;
+          }
+        });
+        actions.append(edit, remove);
+      }
       const countdown = document.createElement("span");
       countdown.className = "fc-birthday-count";
       countdown.textContent = item.days_until === 0 ? "Сегодня" : "через " + item.days_until + " дн.";
-      row.append(copy, countdown);
+      row.append(copy, countdown, actions);
       birthdaysList.append(row);
     });
 
@@ -854,10 +892,11 @@
     const form = event.currentTarget;
     const values = new FormData(form);
     const button = form.querySelector("button");
+    const id = values.get("birthday_id");
     button.disabled = true;
     try {
-      await apiRequest("/api/v2/birthdays", {
-        method: "POST",
+      await apiRequest(id ? "/api/v2/birthdays/" + id : "/api/v2/birthdays", {
+        method: id ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           person_name: values.get("person_name"),
@@ -867,7 +906,9 @@
         })
       });
       form.reset();
+      form.elements.birthday_id.value = "";
       form.elements.is_shared.checked = true;
+      button.textContent = "Сохранить";
       await showDashboard();
     } catch (error) {
       document.getElementById("dashboard-note").textContent = error.message;
