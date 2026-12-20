@@ -216,3 +216,11 @@ button { color: inherit; }
 }
 
 [hidden] { display: none !important; }
+
+.fc-text-button { display: inline-flex; margin-top: 12px; padding: 8px 0; border: 0; background: transparent; color: var(--fc-accent); font-size: 13px; font-weight: 650; cursor: pointer; }
+.fc-login-form h2 { margin: 4px 0; font-size: 20px; }
+.fc-birthday-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--fc-border); }
+.fc-birthday-row:last-child { border-bottom: 0; }
+.fc-birthday-copy { min-width: 0; display: grid; gap: 3px; }
+.fc-birthday-copy small { color: var(--fc-muted); font-size: 11px; }
+.fc-birthday-count { flex: 0 0 auto; color: var(--fc-accent); font-size: 11px; white-space: nowrap; }
