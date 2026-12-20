@@ -11,7 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
-from collections import defaultdict
+import json
 from pathlib import Path
 from typing import Any
 
@@ -23,8 +23,10 @@ FINANCE_TABLES = (
     "transactions",
     "piggy_banks",
     "mandatory_payments",
+    "period_close_snapshots",
 )
-REQUIRED_TABLES = ("families", "users", *FINANCE_TABLES)
+REQUIRED_TABLES = ("families", "users", *FINANCE_TABLES[:-1])
+OPTIONAL_TABLES = ("period_close_snapshots",)
 
 
 def _records(engine: Engine, table_name: str) -> list[dict[str, Any]]:
@@ -61,6 +63,11 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             "transaction_totals": {},
             "piggy_bank_balance_total": 0.0,
             "mandatory_payment_definitions": 0,
+            "period_close_snapshots": [],
+            "archived_transaction_count": 0,
+            "active_transaction_count": 0,
+            "salary_contribution_count": 0,
+            "period_label_counts": {},
             "warnings": [],
             "blocking_reasons": [],
             "status": "ready",
@@ -114,7 +121,18 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
 
         entry_type = str(row.get("type") or "").strip().lower()
         amount = _number(row.get("amount"))
-        grouping = f"{entry_type or 'unknown'}:{'personal' if row.get('is_personal') is True else 'shared'}"
+        is_personal = row.get("is_personal") in (True, 1, "1")
+        grouping = f"{entry_type or 'unknown'}:{'personal' if is_personal else 'shared'}"
+        if row.get("is_archived") in (True, 1, "1"):
+            report["archived_transaction_count"] += 1
+        else:
+            report["active_transaction_count"] += 1
+        if row.get("is_salary_contribution") in (True, 1, "1"):
+            report["salary_contribution_count"] += 1
+        period_label = str(row.get("period_label") or "").strip() or "<empty>"
+        report["period_label_counts"][period_label] = report["period_label_counts"].get(period_label, 0) + 1
+        if period_label == "<empty>":
+            report["warnings"].append(f"transaction {row_id}: missing legacy period label; period assignment requires review")
         totals = report["transaction_totals"]
         bucket = totals.setdefault(grouping, {"count": 0, "amount_sum": 0.0})
         bucket["count"] += 1
@@ -167,12 +185,42 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         if row.get("is_paid_this_month"):
             report["warnings"].append(f"mandatory payment {row.get('id')}: legacy paid flag is a snapshot; period mapping required")
 
-    for table_name in FINANCE_TABLES:
+    for snapshot in source.get("period_close_snapshots", []):
+        family_id, snapshot_id = snapshot.get("family_id"), snapshot.get("id")
+        report = report_for(family_id)
+        if report is None:
+            global_exceptions.append({"table": "period_close_snapshots", "id": snapshot_id, "reason": "missing family"})
+            continue
+        payload = snapshot.get("snapshot_json")
+        try:
+            parsed = json.loads(payload or "{}")
+            if not isinstance(parsed, dict):
+                raise ValueError("snapshot payload must be a JSON object")
+        except (TypeError, ValueError, json.JSONDecodeError) as exc:
+            report["blocking_reasons"].append(f"period snapshot {snapshot_id}: invalid JSON payload ({exc})")
+            parsed = {}
+        report["period_close_snapshots"].append({
+            "id": snapshot_id,
+            "previous_period": snapshot.get("previous_period") or "",
+            "next_period": snapshot.get("next_period") or "",
+            "is_active": snapshot.get("is_active") in (True, 1, "1"),
+            "created_at_present": bool(snapshot.get("created_at")),
+            "payload_top_level_keys": sorted(str(key) for key in parsed),
+        })
+        report["warnings"].append(
+            f"period snapshot {snapshot_id}: undo snapshot requires semantic review; not mapped to v2 period history"
+        )
+
+    for table_name in FINANCE_TABLES[:-1]:
         for row in source.get(table_name, []):
             if row.get("family_id") not in families:
                 global_exceptions.append({"table": table_name, "id": row.get("id"), "reason": "missing family"})
 
     for report in by_family.values():
+        active_snapshots = [item for item in report["period_close_snapshots"] if item["is_active"]]
+        if len(active_snapshots) > 1:
+            report["blocking_reasons"].append("multiple active period-close snapshots require manual selection")
+        report["period_close_snapshots"].sort(key=lambda item: (str(item["created_at_present"]), str(item["id"])))
         report["warnings"] = sorted(set(report["warnings"]))
         report["blocking_reasons"] = sorted(set(report["blocking_reasons"]))
         report["status"] = (
@@ -184,7 +232,7 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
     return {
         "report_version": 1,
         "mode": "read_only_dry_run",
-        "source_tables": {name: len(source.get(name, [])) for name in REQUIRED_TABLES},
+        "source_tables": {name: len(source.get(name, [])) for name in (*REQUIRED_TABLES, *OPTIONAL_TABLES)},
         "families": list(by_family.values()),
         "global_exceptions": sorted(global_exceptions, key=lambda item: (item["table"], str(item["id"]))),
         "migration_performed": False,
@@ -200,6 +248,7 @@ def extract(engine: Engine) -> dict[str, Any]:
     if missing:
         raise RuntimeError("Legacy DB is missing required tables: " + ", ".join(missing))
     source = {name: _records(engine, name) for name in REQUIRED_TABLES}
+    source.update({name: _records(engine, name) for name in OPTIONAL_TABLES if name in available})
     return build_report(source)
 
 
@@ -216,7 +265,11 @@ def human_summary(report: dict[str, Any]) -> str:
             f"tx={family['source_counts']['transactions']} | "
             f"transaction groups={len(family['transaction_totals'])} | "
             f"piggy-bank balance sum={family['piggy_bank_balance_total']:.2f} | "
-            f"mandatory definitions={family['mandatory_payment_definitions']}"
+            f"mandatory definitions={family['mandatory_payment_definitions']} | "
+            f"archived tx={family['archived_transaction_count']} | "
+            f"active tx={family['active_transaction_count']} | "
+            f"salary contributions={family['salary_contribution_count']} | "
+            f"period snapshots={len(family['period_close_snapshots'])}"
         )
         lines.extend("  BLOCK: " + reason for reason in family["blocking_reasons"])
         lines.extend("  WARN: " + reason for reason in family["warnings"])
