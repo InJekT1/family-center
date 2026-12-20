@@ -98,6 +98,7 @@ class V2ProfileFamilyApiTests(unittest.TestCase):
         self.assertTrue(member_profile["notifications"]["push_enabled"])
 
     def test_password_change_requires_current_password_and_revokes_other_sessions(self):
+        secondary = self._login("admin", "current secure password")
         csrf = self.admin.cookies.get("fc_v2_csrf")
         wrong = self.admin.post(
             "/api/v2/profile/password",
@@ -112,6 +113,8 @@ class V2ProfileFamilyApiTests(unittest.TestCase):
         )
         self.assertEqual(changed.status_code, 200)
         self.assertEqual(self.admin.get("/api/v2/auth/me").status_code, 200)
+        self.assertEqual(secondary.get("/api/v2/auth/me").status_code, 401)
+        secondary.close()
         self.admin.cookies.clear()
         token = self.admin.get("/api/v2/auth/csrf").json()["csrf_token"]
         old_login = self.admin.post("/api/v2/auth/login",
