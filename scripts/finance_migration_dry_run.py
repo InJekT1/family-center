@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -90,13 +91,13 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             report["source_counts"][table_name] += 1
 
     global_exceptions: list[dict[str, Any]] = []
-    category_keys = {
+    category_counts = Counter(
         (row.get("family_id"), row.get("t_type"), row.get("name"))
         for row in categories
-    }
+    )
+    category_keys = set(category_counts)
     duplicate_category_keys = {
-        key for key in category_keys
-        if sum(1 for row in categories if (row.get("family_id"), row.get("t_type"), row.get("name")) == key) > 1
+        key for key, count in category_counts.items() if count > 1
     }
     for key in sorted(duplicate_category_keys, key=str):
         report = report_for(key[0])
