@@ -3,10 +3,12 @@ from datetime import datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ...core.passwords import verify_password_and_update
+from ...core.passwords import hash_password, verify_password_and_update
 from ...core.rate_limit import blocked_until, clear_failures, login_key, record_failure
 from ...core.security import create_session_token, verify_session_token
 from . import repository
@@ -17,6 +19,27 @@ router = APIRouter(prefix="/api/v2/auth", tags=["authentication"])
 class LoginPayload(BaseModel):
     username: str = Field(min_length=1, max_length=120)
     password: str = Field(min_length=1, max_length=1024)
+
+
+class RegistrationPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    username: str = Field(min_length=3, max_length=32, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{2,31}$")
+    display_name: str = Field(min_length=1, max_length=60)
+    password: str = Field(min_length=12, max_length=1024)
+
+    @field_validator("username")
+    @classmethod
+    def normalize_username(cls, value: str) -> str:
+        return value.strip().lower()
+
+    @field_validator("display_name")
+    @classmethod
+    def validate_display_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Укажите имя")
+        return value
 
 
 def _csrf_valid(request: Request) -> bool:
@@ -84,6 +107,48 @@ def build_auth_router(session_dependency):
         if replacement:
             user.hashed_password = replacement
             db.commit()
+        now = datetime.utcnow()
+        token = create_session_token(user.id, settings.session_secret, settings.session_ttl_seconds,
+                                     now=int(now.timestamp()))
+        session_id = token.split(".")[4]
+        repository.add_auth_session(
+            db, session_id, user.id, now,
+            now + timedelta(seconds=settings.session_ttl_seconds),
+        )
+        response.set_cookie(
+            settings.session_cookie_name, token, httponly=True,
+            secure=settings.cookie_secure, samesite="lax", path="/",
+            max_age=settings.session_ttl_seconds,
+        )
+        return {"authenticated": True, "user": {"id": user.id, "username": user.username,
+                "display_name": user.display_name, "family_id": user.family_id}}
+
+    @scoped.post("/register", status_code=status.HTTP_201_CREATED)
+    def register(payload: RegistrationPayload, request: Request, response: Response,
+                 _csrf: Annotated[None, Depends(require_csrf)],
+                 db: Session = Depends(session_dependency)):
+        settings = request.app.state.settings
+        if len(settings.session_secret.encode("utf-8")) < 32:
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                                detail="Сервис авторизации не настроен")
+        from .models import User
+        existing = db.scalar(select(User).where(func.lower(User.username) == payload.username))
+        if existing is not None:
+            raise HTTPException(status_code=409, detail="Такой логин уже занят")
+        user = User(
+            username=payload.username,
+            display_name=payload.display_name,
+            hashed_password=hash_password(payload.password),
+            family_id=None,
+            is_admin=False,
+        )
+        db.add(user)
+        try:
+            db.commit()
+        except IntegrityError as exc:
+            db.rollback()
+            raise HTTPException(status_code=409, detail="Такой логин уже занят") from exc
+        db.refresh(user)
         now = datetime.utcnow()
         token = create_session_token(user.id, settings.session_secret, settings.session_ttl_seconds,
                                      now=int(now.timestamp()))
