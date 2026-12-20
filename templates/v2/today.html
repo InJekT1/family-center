@@ -228,6 +228,75 @@
         </div>
       </article>
     </section>
+      <article class="fc-card fc-card-wide fc-settings-card">
+        <div class="fc-card-head">
+          <div class="fc-card-title"><span class="fc-card-icon">⚙</span> Профиль и настройки</div>
+          <span class="fc-card-link">Личное и семейное</span>
+        </div>
+        <details class="fc-meal-tools">
+          <summary>Мой профиль</summary>
+          <form class="fc-meal-form" id="profile-form">
+            <input name="display_name" maxlength="60" placeholder="Как к вам обращаться" aria-label="Имя" required>
+            <div class="fc-meal-form-row">
+              <input name="birth_date" type="date" aria-label="Дата рождения">
+              <select name="gender" aria-label="Пол">
+                <option value="M">Мужской</option><option value="F">Женский</option>
+              </select>
+            </div>
+            <select name="theme" aria-label="Тема оформления">
+              <option value="dark">Тёмная тема</option><option value="light">Светлая тема</option>
+            </select>
+            <div class="fc-settings-checks">
+              <label class="fc-check-line"><input name="show_budget" type="checkbox"> Финансы</label>
+              <label class="fc-check-line"><input name="show_shopping" type="checkbox"> Покупки</label>
+              <label class="fc-check-line"><input name="show_tasks" type="checkbox"> Задачи</label>
+              <label class="fc-check-line"><input name="show_health" type="checkbox"> Здоровье</label>
+              <label class="fc-check-line"><input name="show_english" type="checkbox"> Английский</label>
+              <label class="fc-check-line"><input name="show_auto" type="checkbox"> Автомобиль</label>
+              <label class="fc-check-line"><input name="show_chat" type="checkbox"> Чат</label>
+              <label class="fc-check-line"><input name="show_recipes" type="checkbox"> Рецепты</label>
+              <label class="fc-check-line"><input name="show_bdays" type="checkbox"> Дни рождения</label>
+              <label class="fc-check-line"><input name="show_storage" type="checkbox"> Дом и вещи</label>
+              <label class="fc-check-line"><input name="show_statuses" type="checkbox"> Семейные статусы</label>
+            </div>
+            <button type="submit" class="fc-small-button">Сохранить профиль</button>
+          </form>
+        </details>
+        <details class="fc-meal-tools">
+          <summary>Настройки семьи и приглашения</summary>
+          <form class="fc-meal-form" id="family-form" hidden>
+            <input name="name" maxlength="160" placeholder="Название семьи" aria-label="Название семьи" required>
+            <button type="submit" class="fc-small-button" id="family-save-button">Сохранить название</button>
+          </form>
+          <div id="family-invite-admin" hidden>
+            <p class="fc-list-empty">Код приглашения доступен администратору семьи.</p>
+            <code id="family-invite-code"></code>
+            <button type="button" class="fc-small-button" id="family-invite-rotate">Обновить код приглашения</button>
+          </div>
+          <div class="fc-data-list" id="family-members"><p class="fc-list-empty">Состав семьи загружается…</p></div>
+          <form class="fc-meal-form" id="family-join-form" hidden>
+            <input name="invite_code" maxlength="80" placeholder="Код приглашения" aria-label="Код приглашения" required>
+            <button type="submit" class="fc-small-button">Присоединиться к семье</button>
+          </form>
+        </details>
+        <details class="fc-meal-tools">
+          <summary>Уведомления и безопасность</summary>
+          <form class="fc-meal-form" id="notification-form">
+            <label class="fc-check-line"><input name="push_enabled" type="checkbox"> Разрешить уведомления</label>
+            <select name="mute_minutes" aria-label="Приостановка уведомлений">
+              <option value="0">Без паузы</option><option value="30">На 30 минут</option>
+              <option value="60">На 1 час</option><option value="180">На 3 часа</option>
+              <option value="480">На 8 часов</option><option value="1440">На 24 часа</option>
+            </select>
+            <button type="submit" class="fc-small-button">Сохранить уведомления</button>
+          </form>
+          <form class="fc-meal-form" id="password-form">
+            <input name="current_password" type="password" maxlength="1024" placeholder="Текущий пароль" autocomplete="current-password" required>
+            <input name="new_password" type="password" minlength="12" maxlength="1024" placeholder="Новый пароль (от 12 символов)" autocomplete="new-password" required>
+            <button type="submit" class="fc-small-button">Изменить пароль</button>
+          </form>
+        </details>
+      </article>
     <p class="fc-footer-note" id="dashboard-note">Панель подключена к защищённому API. Разделы будут наполняться по мере переноса данных.</p>
     </div>
   </main>
