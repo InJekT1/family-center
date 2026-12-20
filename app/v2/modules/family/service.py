@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from ...core.permissions import belongs_to_family
 from ..identity.models import User
 from . import repository
+from .models import Family
 
 
 def get_family_overview(db: Session, user: User) -> dict | None:
@@ -29,6 +30,19 @@ def get_family_overview(db: Session, user: User) -> dict | None:
     if user.is_admin:
         result["invite_code"] = family.invite_code
     return result
+
+
+def create_family(db: Session, user: User, name: str) -> dict:
+    if user.family_id:
+        raise HTTPException(status_code=409, detail="Вы уже состоите в семье")
+    family = Family(name=name.strip(), invite_code=secrets.token_hex(16).upper())
+    db.add(family)
+    db.flush()
+    user.family_id = family.id
+    user.is_admin = True
+    db.commit()
+    db.refresh(user)
+    return get_family_overview(db, user)
 
 
 def update_family_name(db: Session, user: User, name: str) -> dict:
