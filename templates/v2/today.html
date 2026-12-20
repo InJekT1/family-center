@@ -96,6 +96,24 @@
         </form>
       </article>
 
+      <article class="fc-card fc-card-half" id="birthdays-card">
+        <div class="fc-card-head">
+          <div class="fc-card-title"><span class="fc-card-icon">♡</span> Дни рождения</div>
+          <span class="fc-card-link">Семья</span>
+        </div>
+        <div class="fc-data-list" id="birthdays-list"><p class="fc-list-empty">Пока нет записей.</p></div>
+        <details class="fc-meal-tools">
+          <summary>Добавить день рождения</summary>
+          <form class="fc-meal-form" id="birthday-form">
+            <input name="person_name" maxlength="120" placeholder="Имя человека" required>
+            <input name="birth_date" type="date" required aria-label="Дата рождения">
+            <textarea name="gift_ideas" rows="2" maxlength="4000" placeholder="Идеи подарков (необязательно)"></textarea>
+            <label class="fc-check-line"><input name="is_shared" type="checkbox" checked> Видно всей семье</label>
+            <button type="submit" class="fc-small-button">Сохранить</button>
+          </form>
+        </details>
+      </article>
+
       <article class="fc-card fc-card-half">
         <div class="fc-card-head">
           <div class="fc-card-title"><span class="fc-card-icon">⌁</span> Семейный календарь</div>
