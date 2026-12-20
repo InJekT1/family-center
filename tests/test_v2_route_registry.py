@@ -26,6 +26,7 @@ class V2RouteRegistryTests(unittest.TestCase):
         expected = {
             ("GET", "/api/v2/auth/csrf"),
             ("POST", "/api/v2/auth/login"),
+            ("POST", "/api/v2/auth/register"),
             ("GET", "/api/v2/auth/me"),
             ("POST", "/api/v2/auth/logout"),
             ("GET", "/api/v2/profile"),
@@ -38,6 +39,10 @@ class V2RouteRegistryTests(unittest.TestCase):
             ("POST", "/api/v2/family/invite/rotate"),
             ("POST", "/api/v2/family/join"),
             ("GET", "/api/v2/dashboard/snapshot"),
+            ("GET", "/api/v2/birthdays"),
+            ("POST", "/api/v2/birthdays"),
+            ("PATCH", "/api/v2/birthdays/{birthday_id}"),
+            ("DELETE", "/api/v2/birthdays/{birthday_id}"),
             ("GET", "/api/v2/tasks"),
             ("POST", "/api/v2/tasks"),
             ("PATCH", "/api/v2/tasks/{task_id}"),
