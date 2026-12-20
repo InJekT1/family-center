@@ -126,7 +126,8 @@ def serialize_event(event: CalendarEvent) -> dict:
         "starts_at": event.starts_at.isoformat(),
         "ends_at": event.ends_at.isoformat() if event.ends_at else None,
         "all_day": event.all_day, "repeat_interval": event.repeat_interval,
-        "is_shared": event.is_shared,\n        "custom_next_at": event.custom_next_at.isoformat() if event.custom_next_at else None,
+        "is_shared": event.is_shared,
+        "custom_next_at": event.custom_next_at.isoformat() if event.custom_next_at else None,
         "allowed_user_ids": sorted(_allowed_ids(event)),
         "is_completed": event.is_completed, "created_by": event.created_by,
     }

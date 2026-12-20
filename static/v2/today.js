@@ -576,12 +576,47 @@
       const row = document.createElement("div");
       row.className = "fc-event-row";
       const title = document.createElement("strong");
-      title.textContent = item.title;
+      title.textContent = item.title + (item.is_completed ? " · выполнено" : "");
       const date = document.createElement("span");
       date.textContent = new Date(item.starts_at).toLocaleString("ru-RU", {
         day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"
-      });
+      }) + (item.repeat_interval !== "once" ? " · повторяется" : "");
       row.append(title, date);
+      if (!item.is_completed) {
+        const done = document.createElement("button");
+        done.type = "button";
+        done.className = "fc-text-button";
+        done.textContent = "Готово";
+        done.addEventListener("click", async () => {
+          done.disabled = true;
+          try {
+            await apiRequest("/api/v2/calendar/events/" + item.id + "/complete", { method: "POST" });
+            await showDashboard();
+          } catch (error) {
+            document.getElementById("dashboard-note").textContent = error.message;
+            done.disabled = false;
+          }
+        });
+        row.append(done);
+      }
+      if (item.created_by === snapshot.current_user_id) {
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "fc-text-button";
+        remove.textContent = "Удалить";
+        remove.addEventListener("click", async () => {
+          if (!window.confirm("Удалить событие «" + item.title + "»?")) return;
+          remove.disabled = true;
+          try {
+            await apiRequest("/api/v2/calendar/events/" + item.id, { method: "DELETE" });
+            await showDashboard();
+          } catch (error) {
+            document.getElementById("dashboard-note").textContent = error.message;
+            remove.disabled = false;
+          }
+        });
+        row.append(remove);
+      }
       calendarList.append(row);
     });
   };
@@ -927,7 +962,10 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: values.get("title"),
-          starts_at: values.get("starts_at")
+          starts_at: values.get("starts_at"),
+          repeat_interval: values.get("repeat_interval") || "once",
+          custom_next_at: values.get("custom_next_at") || null,
+          is_shared: values.get("is_shared") === "on"
         })
       });
       form.reset();

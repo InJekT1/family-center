@@ -118,5 +118,53 @@ class V2TaskCalendarApiTests(unittest.TestCase):
         )
 
 
+    def test_calendar_recurrence_advances_month_end_and_custom_becomes_one_time(self):
+        created = self.client.post(
+            "/api/v2/calendar/events",
+            json={"title": "Плановый осмотр", "starts_at": "2026-01-31T09:00:00",
+                  "repeat_interval": "monthly"},
+            headers=self.headers(),
+        )
+        self.assertEqual(created.status_code, 201)
+        event_id = created.json()["id"]
+        completed = self.client.post(
+            f"/api/v2/calendar/events/{event_id}/complete", headers=self.headers()
+        )
+        self.assertEqual(completed.status_code, 200)
+        self.assertEqual(completed.json()["starts_at"], "2026-02-28T09:00:00")
+        self.assertFalse(completed.json()["is_completed"])
+
+        custom = self.client.post(
+            "/api/v2/calendar/events",
+            json={"title": "Повтор по дате", "starts_at": "2026-01-01T10:00:00",
+                  "repeat_interval": "custom", "custom_next_at": "2026-01-17T10:00:00"},
+            headers=self.headers(),
+        )
+        self.assertEqual(custom.status_code, 201)
+        next_item = self.client.post(
+            f"/api/v2/calendar/events/{custom.json()['id']}/complete",
+            headers=self.headers(),
+        )
+        self.assertEqual(next_item.json()["starts_at"], "2026-01-17T10:00:00")
+        self.assertEqual(next_item.json()["repeat_interval"], "once")
+        self.assertIsNone(next_item.json()["custom_next_at"])
+
+    def test_calendar_rejects_invalid_custom_repeat_and_unknown_member(self):
+        invalid = self.client.post(
+            "/api/v2/calendar/events",
+            json={"title": "Без даты", "starts_at": "2026-01-01T10:00:00",
+                  "repeat_interval": "custom"},
+            headers=self.headers(),
+        )
+        self.assertEqual(invalid.status_code, 422)
+        outsider = self.client.post(
+            "/api/v2/calendar/events",
+            json={"title": "Чужой участник", "starts_at": "2026-01-01T10:00:00",
+                  "allowed_user_ids": [99999]},
+            headers=self.headers(),
+        )
+        self.assertEqual(outsider.status_code, 409)
+
+
 if __name__ == "__main__":
     unittest.main()

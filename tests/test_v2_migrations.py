@@ -76,6 +76,8 @@ class V2MigrationTests(unittest.TestCase):
             }
             self.assertTrue({"family_id", "owner_id", "person_name", "birth_date",
                              "gift_ideas", "is_shared"} <= birthday_columns)
+            calendar_columns = {column["name"] for column in inspect(engine).get_columns("calendar_events")}
+            self.assertTrue({"repeat_interval", "custom_next_at", "is_shared", "allowed_users", "is_completed"} <= calendar_columns)
             command.downgrade(config, "base")
             remaining = set(inspect(engine).get_table_names())
             self.assertEqual(remaining, {"families", "users", "alembic_version"})
