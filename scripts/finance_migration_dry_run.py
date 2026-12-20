@@ -282,16 +282,25 @@ def human_summary(report: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def build_read_only_engine(database_path: Path) -> Engine:
+    """Open an existing SQLite file with URI mode=ro; writes are rejected by SQLite."""
+    resolved = database_path.expanduser().resolve()
+    if not resolved.is_file():
+        raise FileNotFoundError(f"database file does not exist: {resolved}")
+    url = f"sqlite:///file:{resolved.as_posix()}?mode=ro&uri=true"
+    return create_engine(url, connect_args={"uri": True}, pool_pre_ping=True)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("database", help="Path to legacy SQLite DB (opened read-only)")
     parser.add_argument("--json", dest="json_path", help="Optional output JSON path")
     args = parser.parse_args()
     db_path = Path(args.database).expanduser().resolve()
-    if not db_path.is_file():
-        parser.error(f"database file does not exist: {db_path}")
-    url = f"sqlite:///file:{db_path.as_posix()}?mode=ro&uri=true"
-    engine = create_engine(url, connect_args={"uri": True}, pool_pre_ping=True)
+    try:
+        engine = build_read_only_engine(db_path)
+    except FileNotFoundError as exc:
+        parser.error(str(exc))
     try:
         report = extract(engine)
     finally:
