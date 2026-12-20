@@ -7,7 +7,7 @@ from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
 from .schemas import FamilyPatch, JoinFamilyPayload
-from .service import get_family_overview, join_family, rotate_invite_code, update_family_name
+from .service import create_family, get_family_overview, join_family, rotate_invite_code, update_family_name
 
 
 def build_family_router(session_dependency):
@@ -20,6 +20,15 @@ def build_family_router(session_dependency):
         if result is None:
             raise HTTPException(status_code=404, detail="Вы пока не состоите в семье")
         return result
+
+    @router.post("")
+    def post_family(
+        payload: FamilyPatch,
+        _csrf: Annotated[None, Depends(require_csrf)],
+        user: User = Depends(current_user),
+        db: Session = Depends(session_dependency),
+    ):
+        return create_family(db, user, payload.name)
 
     @router.patch("")
     def patch_family(
