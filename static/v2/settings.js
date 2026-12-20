@@ -38,6 +38,7 @@
 
     const familyForm = document.getElementById("family-form");
     const joinForm = document.getElementById("family-join-form");
+    const createForm = document.getElementById("family-create-form");
     const inviteAdmin = document.getElementById("family-invite-admin");
     const membersList = document.getElementById("family-members");
     try {
@@ -49,6 +50,7 @@
       inviteAdmin.hidden = !family.is_admin;
       document.getElementById("family-invite-code").textContent = family.invite_code || "";
       joinForm.hidden = true;
+      createForm.hidden = true;
       membersList.replaceChildren();
       (family.members || []).forEach((member) => {
         const row = document.createElement("div");
@@ -71,6 +73,7 @@
       inviteAdmin.hidden = true;
       membersList.replaceChildren();
       joinForm.hidden = false;
+      createForm.hidden = false;
     }
   };
 
@@ -169,6 +172,24 @@
       document.getElementById("family-invite-code").textContent = family.invite_code || "";
       document.getElementById("dashboard-note").textContent =
         "Код обновлён. Старый код больше не действует.";
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+    } finally { button.disabled = false; }
+  });
+
+  document.getElementById("family-create-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector("button");
+    button.disabled = true;
+    try {
+      await apiRequest("/api/v2/family", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: form.elements.name.value })
+      });
+      form.reset();
+      await refreshDashboard();
+      document.getElementById("dashboard-note").textContent = "Семья создана. Теперь можно приглашать участников.";
     } catch (error) {
       document.getElementById("dashboard-note").textContent = error.message;
     } finally { button.disabled = false; }
