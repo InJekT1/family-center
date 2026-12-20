@@ -12,6 +12,7 @@ from ...modules.calendar.service import list_family_events, serialize_event
 from ...modules.shopping.service import list_items, serialize_item
 from ...modules.meals.service import list_week, list_dated_slots
 from ...modules.recipes.service import list_recipes, serialize_recipe
+from ...modules.birthdays.service import list_birthdays
 
 
 def build_dashboard_router(session_dependency):
@@ -64,6 +65,7 @@ def build_dashboard_router(session_dependency):
                 "dated": dated_meals,
                 "recipes": [serialize_recipe(recipe) for recipe in recipes[:100]],
             },
+            "birthdays": {"items": list_birthdays(db, user)[:8]},
             "health_reminders": [],
             "family": family,
             "empty_state": not bool(open_tasks or events or family),
