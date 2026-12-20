@@ -224,3 +224,6 @@ button { color: inherit; }
 .fc-birthday-copy { min-width: 0; display: grid; gap: 3px; }
 .fc-birthday-copy small { color: var(--fc-muted); font-size: 11px; }
 .fc-birthday-count { flex: 0 0 auto; color: var(--fc-accent); font-size: 11px; white-space: nowrap; }
+
+.fc-birthday-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.fc-birthday-actions .fc-small-button { padding: 6px 8px; font-size: 10px; }
