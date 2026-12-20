@@ -84,6 +84,14 @@ class V2ProfileFamilyApiTests(unittest.TestCase):
         self.assertEqual(self.admin.patch("/api/v2/profile", json={"is_admin": True},
                                           headers={"x-csrf-token": csrf}).status_code, 422)
 
+    def test_profile_and_family_mutations_require_csrf(self):
+        profile = self.admin.patch("/api/v2/profile", json={"display_name": "Без CSRF"})
+        family = self.admin.patch("/api/v2/family", json={"name": "Без CSRF"})
+        invite = self.admin.post("/api/v2/family/invite/rotate")
+        self.assertEqual(profile.status_code, 403)
+        self.assertEqual(family.status_code, 403)
+        self.assertEqual(invite.status_code, 403)
+
     def test_notification_settings_are_user_scoped(self):
         csrf = self.admin.cookies.get("fc_v2_csrf")
         response = self.admin.patch(
