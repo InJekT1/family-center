@@ -36,7 +36,10 @@ def list_birthdays(db: Session, user: User, today: date | None = None) -> list[d
     result = []
     for item in items:
         next_date = _next_occurrence(item.birth_date, reference)
-        result.append(serialize_birthday(item, next_date))
+        row = serialize_birthday(item, next_date)
+        row["is_owner"] = item.owner_id == user.id
+        row["days_until"] = (next_date - reference).days
+        result.append(row)
     return sorted(result, key=lambda row: (row["next_date"], row["person_name"].casefold(), row["id"]))
 
 
@@ -75,7 +78,6 @@ def serialize_birthday(item: Birthday, next_date: date | None = None) -> dict:
     }
     if next_date is not None:
         result["next_date"] = next_date.isoformat()
-        result["days_until"] = (next_date - date.today()).days
     return result
 
 
