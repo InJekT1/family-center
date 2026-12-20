@@ -1,13 +1,12 @@
-from calendar import monthrange
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 from sqlalchemy.orm import Session
 from ..identity.models import User
 from .models import FinanceCategory, FinancePeriod, FinanceTransaction, FinanceAccount, FinanceMandatoryPayment, FinanceIncomeSchedule, FinanceAccountEntry, FinanceMandatoryPaymentRun
 from .schemas import FinanceTransactionCreate, FinanceCategoryCreate, FinanceAccountCreate, FinanceMandatoryCreate, FinanceCycleUpdate
 
-
 from .period_rules import month_day as _month_day, period_bounds, configured_close_day
+
 
 def get_or_create_current_period(db: Session, family_id: int, today: date | None = None,
                                 timezone_name: str = "Europe/Moscow") -> FinancePeriod:
