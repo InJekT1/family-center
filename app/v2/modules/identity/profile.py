@@ -97,6 +97,8 @@ def build_profile_router(session_dependency):
             if not changes["display_name"]:
                 raise HTTPException(status_code=422, detail="Имя не может быть пустым")
         for field, value in changes.items():
+            if value is None and field != "birth_date":
+                raise HTTPException(status_code=422, detail=f"Поле {field} не может быть пустым")
             setattr(user, field, value)
         db.commit()
         db.refresh(user)
@@ -110,6 +112,8 @@ def build_profile_router(session_dependency):
         db: Session = Depends(session_dependency),
     ):
         changes = payload.model_dump(exclude_unset=True)
+        if any(value is None for value in changes.values()):
+            raise HTTPException(status_code=422, detail="Параметры уведомлений не могут быть пустыми")
         if "push_enabled" in changes:
             user.push_enabled = changes["push_enabled"]
         if "mute_minutes" in changes:
