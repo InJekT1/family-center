@@ -35,6 +35,19 @@
         <button type="submit" class="fc-primary-button" id="login-submit">Войти</button>
         <p id="login-message" class="fc-login-message" role="status" aria-live="polite"></p>
       </form>
+      <button type="button" class="fc-text-button" id="show-registration">Создать аккаунт</button>
+      <form id="registration-form" class="fc-login-form" autocomplete="on" hidden>
+        <h2>Новый аккаунт</h2>
+        <label for="register-name">Ваше имя</label>
+        <input id="register-name" name="display_name" maxlength="60" autocomplete="name" required>
+        <label for="register-username">Логин</label>
+        <input id="register-username" name="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_.-]{2,31}" autocomplete="username" required>
+        <label for="register-password">Пароль</label>
+        <input id="register-password" name="password" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required>
+        <button type="submit" class="fc-primary-button" id="register-submit">Создать аккаунт</button>
+        <button type="button" class="fc-text-button" id="show-login">У меня уже есть аккаунт</button>
+        <p id="registration-message" class="fc-login-message" role="status" aria-live="polite"></p>
+      </form>
     </section>
 
     <div id="dashboard-content" hidden>
