@@ -1,0 +1,75 @@
+# V2 finance legacy migration — dry-run specification
+
+Status: planning only. This document defines a non-mutating migration audit; it is
+not authorization to migrate production data.
+
+## Safety invariants
+
+- Never write into legacy finance tables during V2 rollout.
+- Do not copy records between families; every source row must resolve to its
+  original `family_id` and an existing destination family.
+- Do not silently drop, reinterpret, or deduplicate source rows.
+- A dry run must not create destination records or advance Alembic revisions.
+- Any unresolved mapping makes the affected family report **blocked**.
+- Migration must be repeatable: source identity is retained as a unique
+  provenance key in the destination or in a dedicated mapping table.
+- Personal records remain private to their owner; shared records are family
+  visible. A missing owner or malformed privacy flag is an exception, not a
+  default-to-shared case.
+
+## Source-to-destination mapping candidates
+
+| Legacy source | V2 destination | Mapping rule / unresolved concerns |
+|---|---|---|
+| `Category` | `FinanceCategory` | Map family, transaction type and name. Verify source type vocabulary and uniqueness. |
+| `Transaction` | `FinanceTransaction` | Preserve family/user, type, category, amount, comment, personal flag and timestamp. Resolve a V2 period by the actual occurrence date, not by the legacy label. |
+| `PiggyBank` | `FinanceAccount` | Preserve owner, family, name, target/current amount and shared/private visibility. Legacy allocation percentages and allowed-users semantics need explicit policy; never infer access. |
+| `MandatoryPayment` | `FinanceMandatoryPayment` | Preserve owner, title, expected amount, sharing. Legacy monthly paid flag is a snapshot; do not convert it to an ongoing V2 run without a matching period and source evidence. |
+| legacy salary days / family budget close day | `FinanceIncomeSchedule` / period rules | Normalize only valid day-of-month values. Preserve source values in audit output; conflicting values require visible policy. |
+| `PeriodCloseSnapshot` | V2 period state / audit archive | Snapshot JSON may encode multiple sections and is not equivalent to a V2 period close. Archive and inspect before attempting reconstruction. |
+| legacy finance transfer/receipt data | not yet mapped | Keep blocked until source model fields and relation semantics are inspected; do not coerce into income/expense rows. |
+
+## Dry-run report per family
+
+Report these values without changing data:
+
+1. Source row counts per table and destination counts already present.
+2. Sum of transaction amounts grouped by source transaction type and personal/shared.
+3. Invalid or orphaned family/user/category/account references.
+4. Unknown transaction types, non-positive amounts, missing timestamps, and
+   category mismatches.
+5. Duplicate source identities and conflicts against previously migrated
+   provenance keys.
+6. Source and projected balances per PiggyBank, with differences shown (not
+   auto-adjusted).
+7. Mandatory-payment definitions and paid-state records, separated by period
+   availability.
+8. Period labels and snapshots that cannot be deterministically mapped to
+   salary-aligned inclusive boundaries.
+9. Per-family status: `ready`, `ready_with_warnings`, or `blocked`, with
+   explicit reasons.
+
+## Reconciliation gates
+
+- Transaction source count equals projected destination count, excluding only
+  explicitly approved exceptions listed by source primary key.
+- Amount totals reconcile at the same precision and grouping; rounding
+  differences are reported, never hidden.
+- Account opening/current balance differences are reported and signed off.
+- Every migrated row retains source table + source primary key provenance.
+- A second dry run against unchanged input produces an identical report.
+- Tests exercise malformed references, duplicate provenance, privacy mapping,
+  closed periods, and month-end boundaries.
+
+## Execution phases (not yet implemented)
+
+1. Read-only extractor and typed source inventory.
+2. Deterministic projection into V2-shaped objects with no database writes.
+3. Machine-readable JSON report plus human-readable summary.
+4. Review exceptions and approve explicit per-family decisions.
+5. Only after separate authorization: transactional migration in staging,
+   reconciliation, backup verification, and rollback rehearsal.
+6. Production migration requires explicit user approval and a deployment window.
+
+This spec deliberately leaves unclear historical semantics unmapped. It is safer
+to block and ask than to produce plausible but incorrect family-finance history.
