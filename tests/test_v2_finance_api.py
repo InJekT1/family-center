@@ -109,6 +109,10 @@ class V2FinanceApiTests(unittest.TestCase):
                                   json={"action": "add", "amount": 1200}, headers=self.headers())
         self.assertEqual(adjust.status_code, 200)
         self.assertEqual(adjust.json()["balance"], 1200)
+        history = self.client.get(f"/api/v2/finance/accounts/{account.json()['id']}/history")
+        self.assertEqual(history.status_code, 200)
+        self.assertEqual(len(history.json()["items"]), 1)
+        self.assertEqual(history.json()["items"][0]["comment"], "")
         denied = self.client.post(f"/api/v2/finance/accounts/{account.json()['id']}/adjust",
                                   json={"action": "subtract", "amount": 1500}, headers=self.headers())
         self.assertEqual(denied.status_code, 409)
@@ -117,7 +121,20 @@ class V2FinanceApiTests(unittest.TestCase):
             "title": "Ипотека", "expected_amount": 40000, "is_shared": True,
         }, headers=self.headers())
         self.assertEqual(mandatory.status_code, 201)
-        self.assertEqual(len(self.client.get("/api/v2/finance/mandatory").json()["items"]), 1)
+        items = self.client.get("/api/v2/finance/mandatory").json()["items"]
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["due_day"], 1)
+        paid = self.client.post(f"/api/v2/finance/mandatory/{mandatory.json()['id']}/pay",
+                                headers=self.headers())
+        self.assertEqual(paid.status_code, 200)
+        self.assertEqual(paid.json()["mandatory_payment_id"], mandatory.json()["id"])
+        duplicate = self.client.post(f"/api/v2/finance/mandatory/{mandatory.json()['id']}/pay",
+                                     headers=self.headers())
+        self.assertEqual(duplicate.status_code, 409)
+        runs = self.client.get("/api/v2/finance/mandatory/runs").json()["items"]
+        self.assertEqual(len(runs), 1)
+        summary = self.client.get("/api/v2/finance/summary").json()
+        self.assertEqual(summary["expense"], 40000)
 
         outsider = TestClient(self.app)
         try:
