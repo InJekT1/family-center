@@ -31,7 +31,8 @@ class V2MigrationTests(unittest.TestCase):
                 "tasks", "calendar_events", "shopping_items_v2", "recipes_v2",
                 "weekly_meal_plans_v2", "dated_meal_plans_v2", "finance_categories_v2",
                 "finance_periods_v2", "finance_transactions_v2", "finance_accounts_v2",
-                "finance_mandatory_payments_v2", "finance_income_schedules_v2", "finance_account_entries_v2",\n                "finance_mandatory_payment_runs_v2", "alembic_version",
+                "finance_mandatory_payments_v2", "finance_income_schedules_v2", "finance_account_entries_v2",
+                "finance_mandatory_payment_runs_v2", "alembic_version",
             }.issubset(created))
             shopping_columns = {
                 column["name"] for column in inspect(engine).get_columns("shopping_items_v2")
@@ -51,7 +52,17 @@ class V2MigrationTests(unittest.TestCase):
             self.assertTrue({"family_id", "owner_id", "ingredients", "is_shared"} <= recipe_columns)
             self.assertTrue({"family_id", "day_index", "meal_type", "recipe_id"} <= weekly_columns)
             self.assertTrue({"family_id", "plan_date", "meal_type", "recipe_id"} <= dated_columns)
-            account_entry_columns = {\n                column["name"] for column in inspect(engine).get_columns("finance_account_entries_v2")\n            }\n            self.assertTrue({"family_id", "account_id", "user_id", "action", "amount",\n                             "balance_after", "comment"} <= account_entry_columns)\n            mandatory_run_columns = {\n                column["name"] for column in inspect(engine).get_columns("finance_mandatory_payment_runs_v2")\n            }\n            self.assertTrue({"family_id", "mandatory_payment_id", "period_id", "transaction_id",\n                             "paid_by", "paid_at"} <= mandatory_run_columns)\n            income_schedule_columns = {
+            account_entry_columns = {
+                column["name"] for column in inspect(engine).get_columns("finance_account_entries_v2")
+            }
+            self.assertTrue({"family_id", "account_id", "user_id", "action", "amount",
+                             "balance_after", "comment"} <= account_entry_columns)
+            mandatory_run_columns = {
+                column["name"] for column in inspect(engine).get_columns("finance_mandatory_payment_runs_v2")
+            }
+            self.assertTrue({"family_id", "mandatory_payment_id", "period_id", "transaction_id",
+                             "paid_by", "paid_at"} <= mandatory_run_columns)
+            income_schedule_columns = {
                 column["name"] for column in inspect(engine).get_columns("finance_income_schedules_v2")
             }
             self.assertTrue({"family_id", "user_id", "day_of_month", "title"} <= income_schedule_columns)
