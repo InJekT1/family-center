@@ -33,6 +33,7 @@ class V2RouteRegistryTests(unittest.TestCase):
             ("PATCH", "/api/v2/profile/notifications"),
             ("POST", "/api/v2/profile/password"),
             ("GET", "/api/v2/family"),
+            ("POST", "/api/v2/family"),
             ("PATCH", "/api/v2/family"),
             ("POST", "/api/v2/family/invite/rotate"),
             ("POST", "/api/v2/family/join"),
