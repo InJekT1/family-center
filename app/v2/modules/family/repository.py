@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .models import Family
@@ -10,7 +10,7 @@ def get_family(db: Session, family_id: int) -> Family | None:
 
 
 def get_family_by_invite_code(db: Session, invite_code: str) -> Family | None:
-    return db.scalar(select(Family).where(Family.invite_code == invite_code))
+    return db.scalar(select(Family).where(func.upper(Family.invite_code) == invite_code.strip().upper()))
 
 
 def get_member(db: Session, family_id: int, user_id: int) -> User | None:
