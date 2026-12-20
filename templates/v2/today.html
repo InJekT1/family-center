@@ -274,6 +274,10 @@
             <button type="button" class="fc-small-button" id="family-invite-rotate">Обновить код приглашения</button>
           </div>
           <div class="fc-data-list" id="family-members"><p class="fc-list-empty">Состав семьи загружается…</p></div>
+          <form class="fc-meal-form" id="family-create-form" hidden>
+            <input name="name" maxlength="160" placeholder="Название новой семьи" aria-label="Название новой семьи" required>
+            <button type="submit" class="fc-small-button">Создать семью</button>
+          </form>
           <form class="fc-meal-form" id="family-join-form" hidden>
             <input name="invite_code" maxlength="80" placeholder="Код приглашения" aria-label="Код приглашения" required>
             <button type="submit" class="fc-small-button">Присоединиться к семье</button>
