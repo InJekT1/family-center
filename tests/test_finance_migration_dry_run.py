@@ -1,0 +1,82 @@
+import unittest
+
+from scripts.finance_migration_dry_run import build_report, human_summary
+
+
+def fixture():
+    return {
+        "families": [{"id": 1, "name": "Sample family"}],
+        "users": [{"id": 10, "family_id": 1}],
+        "categories": [{"id": 2, "family_id": 1, "t_type": "expense", "name": "Food"}],
+        "transactions": [{
+            "id": 3, "family_id": 1, "user_id": 10, "type": "expense",
+            "category": "Food", "amount": 12.5, "is_personal": False,
+            "created_at": "2026-01-10 12:00:00",
+        }],
+        "piggy_banks": [{
+            "id": 4, "family_id": 1, "owner_id": 10, "current_amount": 40.0,
+            "is_shared": True,
+        }],
+        "mandatory_payments": [{
+            "id": 5, "family_id": 1, "owner_id": 10, "is_shared": True,
+            "is_paid_this_month": False,
+        }],
+    }
+
+
+class FinanceMigrationDryRunTests(unittest.TestCase):
+    def test_clean_fixture_is_ready_and_never_mutates(self):
+        report = build_report(fixture())
+        family = report["families"][0]
+        self.assertEqual(family["status"], "ready")
+        self.assertEqual(family["source_counts"]["transactions"], 1)
+        self.assertEqual(family["transaction_totals"]["expense:shared"]["amount_sum"], 12.5)
+        self.assertEqual(family["piggy_bank_balance_total"], 40.0)
+        self.assertFalse(report["migration_performed"])
+        self.assertFalse(report["database_mutated"])
+
+    def test_wrong_family_owner_blocks_transaction(self):
+        data = fixture()
+        data["users"][0]["family_id"] = 99
+        report = build_report(data)
+        family = report["families"][0]
+        self.assertEqual(family["status"], "blocked")
+        self.assertTrue(any("user missing or belongs" in reason for reason in family["blocking_reasons"]))
+
+    def test_unknown_type_and_non_finite_amount_are_blocking(self):
+        data = fixture()
+        data["transactions"][0]["type"] = "transfer"
+        data["transactions"][0]["amount"] = float("nan")
+        report = build_report(data)
+        reasons = report["families"][0]["blocking_reasons"]
+        self.assertTrue(any("unknown type" in reason for reason in reasons))
+        self.assertTrue(any("amount is missing or non-finite" in reason for reason in reasons))
+
+    def test_malformed_privacy_and_paid_snapshot_are_reported(self):
+        data = fixture()
+        data["piggy_banks"][0]["is_shared"] = "maybe"
+        data["mandatory_payments"][0]["is_paid_this_month"] = True
+        report = build_report(data)
+        family = report["families"][0]
+        self.assertEqual(family["status"], "blocked")
+        self.assertTrue(any("malformed privacy flag" in reason for reason in family["blocking_reasons"]))
+        self.assertTrue(any("snapshot" in warning for warning in family["warnings"]))
+
+    def test_orphaned_family_records_are_global_exceptions(self):
+        data = fixture()
+        data["transactions"].append({
+            "id": 99, "family_id": 404, "user_id": 10, "type": "income",
+            "category": "Salary", "amount": 100, "created_at": "2026-01-10",
+        })
+        report = build_report(data)
+        self.assertIn({"table": "transactions", "id": 99, "reason": "missing family"},
+                      report["global_exceptions"])
+
+    def test_human_summary_is_clear_about_read_only_mode(self):
+        summary = human_summary(build_report(fixture()))
+        self.assertIn("READ ONLY", summary)
+        self.assertIn("Family 1: ready", summary)
+
+
+if __name__ == "__main__":
+    unittest.main()
