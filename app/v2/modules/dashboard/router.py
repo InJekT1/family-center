@@ -65,7 +65,7 @@ def build_dashboard_router(session_dependency):
                 "dated": dated_meals,
                 "recipes": [serialize_recipe(recipe) for recipe in recipes[:100]],
             },
-            "birthdays": {"items": list_birthdays(db, user)[:8]},
+            "birthdays": {"items": list_birthdays(db, user, today)[:8]},
             "health_reminders": [],
             "family": family,
             "empty_state": not bool(open_tasks or events or family),
