@@ -1,6 +1,13 @@
 import unittest
+import tempfile
+from pathlib import Path
 
-from scripts.finance_migration_dry_run import build_report, human_summary
+from sqlalchemy import create_engine, text
+from sqlalchemy.exc import OperationalError
+
+from scripts.finance_migration_dry_run import (
+    build_read_only_engine, build_report, extract, human_summary,
+)
 
 
 def fixture():
@@ -80,6 +87,31 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         self.assertEqual(family["active_transaction_count"], 0)
         self.assertEqual(family["salary_contribution_count"], 1)
         self.assertEqual(family["period_label_counts"]["2026-01"], 1)
+
+    def test_sqlite_extractor_opens_source_read_only(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "legacy.db"
+            writable = create_engine(f"sqlite:///{database_path}")
+            with writable.begin() as connection:
+                connection.execute(text("CREATE TABLE families (id INTEGER PRIMARY KEY)"))
+                connection.execute(text("CREATE TABLE users (id INTEGER PRIMARY KEY, family_id INTEGER)"))
+                connection.execute(text("CREATE TABLE categories (id INTEGER PRIMARY KEY, family_id INTEGER, t_type TEXT, name TEXT)"))
+                connection.execute(text("CREATE TABLE transactions (id INTEGER PRIMARY KEY, family_id INTEGER, user_id INTEGER, type TEXT, category TEXT, amount FLOAT, is_personal BOOLEAN, is_salary_contribution BOOLEAN, period_label TEXT, is_archived BOOLEAN, created_at TEXT)"))
+                connection.execute(text("CREATE TABLE piggy_banks (id INTEGER PRIMARY KEY, family_id INTEGER, owner_id INTEGER, current_amount FLOAT, is_shared BOOLEAN)"))
+                connection.execute(text("CREATE TABLE mandatory_payments (id INTEGER PRIMARY KEY, family_id INTEGER, owner_id INTEGER, is_shared BOOLEAN, is_paid_this_month BOOLEAN)"))
+                connection.execute(text("INSERT INTO families (id) VALUES (1)"))
+                connection.execute(text("INSERT INTO users (id, family_id) VALUES (10, 1)"))
+            writable.dispose()
+
+            readonly = build_read_only_engine(database_path)
+            try:
+                report = extract(readonly)
+                self.assertEqual(report["families"][0]["family_id"], 1)
+                with self.assertRaises(OperationalError):
+                    with readonly.begin() as connection:
+                        connection.execute(text("INSERT INTO families (id) VALUES (2)"))
+            finally:
+                readonly.dispose()
 
     def test_category_type_mismatch_blocks_transaction(self):
         data = fixture()
