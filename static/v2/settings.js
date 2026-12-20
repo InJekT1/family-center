@@ -16,6 +16,7 @@
       show_shopping: "shopping-card",
       show_recipes: "meals-card",
       show_health: "health-card",
+      show_bdays: "birthdays-card",
       show_storage: "storage-card"
     };
     Object.entries(sectionVisibility).forEach(([flag, id]) => {
@@ -74,6 +75,10 @@
       membersList.replaceChildren();
       joinForm.hidden = false;
       createForm.hidden = false;
+      const familyDetails = document.getElementById("family-settings-details");
+      if (familyDetails) familyDetails.open = true;
+      const note = document.getElementById("dashboard-note");
+      if (note) note.textContent = "Для начала работы создайте семейное пространство или присоединитесь к семье по коду приглашения.";
     }
   };
 
