@@ -50,7 +50,9 @@ def create_birthday(db: Session, user: User, payload: BirthdayCreate) -> dict:
         person_name=payload.person_name, birth_date=payload.birth_date,
         gift_ideas=payload.gift_ideas.strip(), is_shared=payload.is_shared,
     )
-    return serialize_birthday(repository.save(db, item))
+    result = serialize_birthday(repository.save(db, item))
+    result["is_owner"] = True
+    return result
 
 
 def update_birthday(db: Session, user: User, birthday_id: int, payload: BirthdayUpdate) -> dict:
@@ -59,7 +61,9 @@ def update_birthday(db: Session, user: User, birthday_id: int, payload: Birthday
     item.birth_date = payload.birth_date
     item.gift_ideas = payload.gift_ideas.strip()
     item.is_shared = payload.is_shared
-    return serialize_birthday(repository.save(db, item))
+    result = serialize_birthday(repository.save(db, item))
+    result["is_owner"] = True
+    return result
 
 
 def delete_birthday(db: Session, user: User, birthday_id: int) -> None:
