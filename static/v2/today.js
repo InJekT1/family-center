@@ -529,6 +529,18 @@
     Object.entries(profile.module_visibility || {}).forEach(([key, value]) => {
       if (profileForm.elements[key]) profileForm.elements[key].checked = Boolean(value);
     });
+    const sectionVisibility = {
+      show_tasks: "tasks-card",
+      show_budget: "finance-card",
+      show_shopping: "shopping-card",
+      show_recipes: "meals-card",
+      show_health: "health-card",
+      show_storage: "storage-card"
+    };
+    Object.entries(sectionVisibility).forEach(([flag, id]) => {
+      const section = document.getElementById(id);
+      if (section) section.hidden = !Boolean(profile.module_visibility?.[flag]);
+    });
     root.dataset.theme = profile.theme || "dark";
     try { window.localStorage.setItem("fc-v2-theme", root.dataset.theme); } catch (_) {}
 
