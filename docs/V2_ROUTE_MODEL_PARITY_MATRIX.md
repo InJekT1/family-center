@@ -126,7 +126,7 @@ Status meanings:
 | Legacy method + path | V2 counterpart | Status / unresolved parity |
 |---|---|---|
 | POST `/task/create_smart`, `/tasklist/edit/{list_id}`, `/taskitem/add/{list_id}`, `/taskitem/edit/{item_id}`, `/taskitem/toggle/{item_id}`, `/tasks/complete_batch` | V2 tasks GET/POST/PATCH/DELETE | Covered (partial): task lists, recurring reminders, batch completion, allowed-users, archive and schedule semantics |
-| POST `/cal/add`, `/cal/edit/{rem_id}`, `/cal/delete/{rem_id}`, `/cal/done/{rem_id}` | V2 calendar events GET/POST/PATCH/DELETE | Covered (partial): reminder completion, recurrence, notification and legacy reminder fields |
+| POST `/cal/add`, `/cal/edit/{rem_id}`, `/cal/delete/{rem_id}`, `/cal/done/{rem_id}` | V2 calendar events GET/POST/PATCH/DELETE/POST complete | Covered (partial): recurrence intervals, custom next date, private/family visibility and completion are implemented; push delivery and exact legacy allowed-user semantics still require parity review |
 | POST `/bday/add`, `/bday/edit/{bday_id}`, `/bday/delete/{bday_id}`, `/bday/update_gifts/{bday_id}` | — | Missing: birthdays and gift ideas |
 
 ### Chat, status and realtime
@@ -162,7 +162,7 @@ Status meanings:
 | PiggyBank / `piggy_banks` | FinanceAccount + FinanceAccountEntry | Partial: opening balance and allocation metadata |
 | MandatoryPayment / `mandatory_payments` | FinanceMandatoryPayment + FinanceMandatoryPaymentRun | Partial: mutable paid flag vs immutable period payment history |
 | TaskList / `task_lists`, TaskItem / `tasks` | Task | Partial: list hierarchy and reminder semantics |
-| CalendarReminder / `calendar_reminders` | CalendarEvent | Partial: reminder-specific fields and completion |
+| CalendarReminder / `calendar_reminders` | CalendarEvent | Partial: recurrence, custom date, visibility and completion fields exist in V2; existing rows are not migrated and notification delivery is not ported |
 | ShoppingItem / `shopping_items` | ShoppingItem | Partial: inspect field compatibility |
 | Store / `stores`, ProductCatalog / `product_catalog`, PurchaseReceipt / `purchase_receipts` | — | Missing |
 | Recipe / `recipes` | Recipe | Partial: inspect field compatibility |

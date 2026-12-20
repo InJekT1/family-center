@@ -49,6 +49,7 @@ class V2RouteRegistryTests(unittest.TestCase):
             ("DELETE", "/api/v2/tasks/{task_id}"),
             ("GET", "/api/v2/calendar/events"),
             ("POST", "/api/v2/calendar/events"),
+            ("POST", "/api/v2/calendar/events/{event_id}/complete"),
             ("PATCH", "/api/v2/calendar/events/{event_id}"),
             ("DELETE", "/api/v2/calendar/events/{event_id}"),
             ("GET", "/api/v2/shopping/items"),

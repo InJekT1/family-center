@@ -22,6 +22,15 @@ def get_event(db: Session, family_id: int, event_id: int) -> CalendarEvent | Non
     ))
 
 
+def family_member_ids(db: Session, family_id: int, user_ids: list[int]) -> set[int]:
+    if not user_ids:
+        return set()
+    from ..identity.models import User
+    return set(db.scalars(select(User.id).where(
+        User.family_id == family_id, User.id.in_(user_ids)
+    )).all())
+
+
 def save_event(db: Session, event: CalendarEvent) -> CalendarEvent:
     db.add(event)
     db.commit()

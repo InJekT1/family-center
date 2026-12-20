@@ -39,8 +39,18 @@ def build_calendar_router(session_dependency):
                     user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         try:
             event = service.update_event(db, user, event_id, payload)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if event is None:
+            raise HTTPException(status_code=404, detail="Событие не найдено")
+        return service.serialize_event(event)
+
+    @router.post("/{event_id}/complete")
+    def post_complete(event_id: int, _csrf=Depends(require_csrf),
+                      user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        event = service.complete_event(db, user, event_id)
         if event is None:
             raise HTTPException(status_code=404, detail="Событие не найдено")
         return service.serialize_event(event)
@@ -48,7 +58,11 @@ def build_calendar_router(session_dependency):
     @router.delete("/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
     def delete_event(event_id: int, _csrf=Depends(require_csrf),
                      user: User = Depends(current_user), db: Session = Depends(session_dependency)):
-        if not service.remove_event(db, user, event_id):
+        try:
+            removed = service.remove_event(db, user, event_id)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        if not removed:
             raise HTTPException(status_code=404, detail="Событие не найдено")
         return None
 

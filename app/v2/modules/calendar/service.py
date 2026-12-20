@@ -5,23 +5,45 @@ from sqlalchemy.orm import Session
 from ..identity.models import User
 from . import repository
 from .models import CalendarEvent
+from .recurrence import next_occurrence
 from .schemas import EventCreate, EventUpdate
+
+
+def _allowed_ids(event: CalendarEvent) -> set[int]:
+    return {int(value) for value in (event.allowed_users or "").split(",") if value.strip().isdigit()}
+
+
+def can_view_event(event: CalendarEvent, user: User) -> bool:
+    return bool(user.family_id == event.family_id and (
+        event.created_by == user.id or user.is_admin or (user.id in _allowed_ids(event) if _allowed_ids(event) else event.is_shared)
+    ))
+
+
+def _validate_members(db: Session, family_id: int, user_ids: list[int]) -> None:
+    if repository.family_member_ids(db, family_id, user_ids) != set(user_ids):
+        raise ValueError("В списке доступа есть участник не из вашей семьи")
 
 
 def list_family_events(db: Session, user: User, from_at: datetime | None = None,
                        to_at: datetime | None = None) -> list[CalendarEvent]:
     if not user.family_id:
         return []
-    return repository.list_events(db, user.family_id, from_at, to_at)
+    return [
+        event for event in repository.list_events(db, user.family_id, from_at, to_at)
+        if can_view_event(event, user)
+    ]
 
 
 def create_event(db: Session, user: User, payload: EventCreate) -> CalendarEvent:
     if not user.family_id:
         raise ValueError("Пользователь не состоит в семье")
+    _validate_members(db, user.family_id, payload.allowed_user_ids)
     event = CalendarEvent(
         family_id=user.family_id, created_by=user.id, title=payload.title.strip(),
         notes=payload.notes.strip(), starts_at=payload.starts_at, ends_at=payload.ends_at,
-        all_day=payload.all_day,
+        all_day=payload.all_day, repeat_interval=payload.repeat_interval,
+        custom_next_at=payload.custom_next_at, is_shared=payload.is_shared,
+        allowed_users=",".join(str(uid) for uid in payload.allowed_user_ids),
     )
     return repository.save_event(db, event)
 
@@ -30,18 +52,30 @@ def update_event(db: Session, user: User, event_id: int, payload: EventUpdate) -
     if not user.family_id:
         return None
     event = repository.get_event(db, user.family_id, event_id)
-    if event is None:
+    if event is None or not can_view_event(event, user):
         return None
+    if event.created_by != user.id and not user.is_admin:
+        raise PermissionError("Изменять событие может его автор или администратор семьи")
     changes = payload.model_dump(exclude_unset=True)
+    if "allowed_user_ids" in changes:
+        _validate_members(db, user.family_id, changes["allowed_user_ids"])
+        changes["allowed_users"] = ",".join(str(uid) for uid in changes.pop("allowed_user_ids"))
     start = changes.get("starts_at", event.starts_at)
     end = changes.get("ends_at", event.ends_at)
     if start is not None and end is not None:
         try:
-            invalid_range = end < start
+            if end < start:
+                raise ValueError("Окончание события не может быть раньше начала")
         except TypeError as exc:
             raise ValueError("Даты события должны использовать совместимые часовые пояса") from exc
-        if invalid_range:
-            raise ValueError("Окончание события не может быть раньше начала")
+    interval = changes.get("repeat_interval", event.repeat_interval)
+    custom = changes.get("custom_next_at", event.custom_next_at)
+    if interval == "custom" and custom is None:
+        raise ValueError("Для произвольного повтора укажите следующую дату")
+    if interval != "custom" and custom is not None:
+        changes.setdefault("custom_next_at", None)
+    if custom is not None and custom <= start:
+        raise ValueError("Следующее напоминание должно быть позже текущего")
     for field, value in changes.items():
         if field in {"title", "notes"} and value is not None:
             value = value.strip()
@@ -50,12 +84,38 @@ def update_event(db: Session, user: User, event_id: int, payload: EventUpdate) -
     return repository.save_event(db, event)
 
 
+def complete_event(db: Session, user: User, event_id: int) -> CalendarEvent | None:
+    if not user.family_id:
+        return None
+    event = repository.get_event(db, user.family_id, event_id)
+    if event is None or not can_view_event(event, user):
+        return None
+    if event.repeat_interval == "once":
+        event.is_completed = True
+    else:
+        following = next_occurrence(event.starts_at, event.repeat_interval, event.custom_next_at)
+        if following is None:
+            event.is_completed = True
+        else:
+            duration = event.ends_at - event.starts_at if event.ends_at else None
+            event.starts_at = following
+            event.ends_at = following + duration if duration else None
+            event.is_completed = False
+            if event.repeat_interval == "custom":
+                event.repeat_interval = "once"
+                event.custom_next_at = None
+    event.updated_at = datetime.utcnow()
+    return repository.save_event(db, event)
+
+
 def remove_event(db: Session, user: User, event_id: int) -> bool:
     if not user.family_id:
         return False
     event = repository.get_event(db, user.family_id, event_id)
-    if event is None:
+    if event is None or not can_view_event(event, user):
         return False
+    if event.created_by != user.id and not user.is_admin:
+        raise PermissionError("Удалить событие может его автор или администратор семьи")
     repository.delete_event(db, event)
     return True
 
@@ -65,5 +125,8 @@ def serialize_event(event: CalendarEvent) -> dict:
         "id": event.id, "title": event.title, "notes": event.notes,
         "starts_at": event.starts_at.isoformat(),
         "ends_at": event.ends_at.isoformat() if event.ends_at else None,
-        "all_day": event.all_day,
+        "all_day": event.all_day, "repeat_interval": event.repeat_interval,
+        "is_shared": event.is_shared,\n        "custom_next_at": event.custom_next_at.isoformat() if event.custom_next_at else None,
+        "allowed_user_ids": sorted(_allowed_ids(event)),
+        "is_completed": event.is_completed, "created_by": event.created_by,
     }

@@ -17,6 +17,11 @@ class CalendarEvent(Base):
     starts_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
     ends_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     all_day: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    repeat_interval: Mapped[str] = mapped_column(String(12), nullable=False, default="once")
+    custom_next_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    allowed_users: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    is_completed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow,
                                                  onupdate=datetime.utcnow)

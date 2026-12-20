@@ -16,7 +16,7 @@ Status: inventory only; no legacy files deleted and no runtime entrypoint change
 8. V2 Alembic migrations are scoped through `MIGRATED_TABLES` in `migrations/env.py`; legacy tables are not currently part of that V2 migration allowlist.
 9. V2 dashboard is a partial aggregation contract: finance is currently `None`, health reminders and priority items are empty arrays. These are explicit migration gaps, not completed feature parity.
 10. V2 family, profile, registration and birthday routers are now registered. The profile endpoints update only the authenticated user; family rename and invitation rotation require family admin rights.
-11. The English course, health, chat/realtime, vehicle, storage, calendar reminders, stores/receipts, push and several legacy workflows have no corresponding V2 module visible in the current V2 module tree. They must be inventoried and ported or consciously retired before legacy deletion.
+11. The English course, health, chat/realtime, vehicle, storage, stores/receipts, push and several legacy workflows have no corresponding V2 module visible in the current V2 module tree. V2 calendar events now include recurrence, private/family visibility and completion behavior, but legacy calendar rows and push delivery are not migrated. They must be inventoried and ported or consciously retired before legacy deletion.
 
 ## 2. Runtime and migration boundaries
 
@@ -40,7 +40,7 @@ Status: inventory only; no legacy files deleted and no runtime entrypoint change
 | family | models, repository, schemas, service, router | Family creation, overview, admin rename, invite rotation and safe join flow registered |
 | dashboard | router | Registered; partial snapshot with documented empty/None sections |
 | tasks | models, repository, router, schemas, service | Router registered |
-| calendar | models, repository, router, schemas, service | Router registered |
+| calendar | models, repository, router, schemas, service, recurrence | Router registered; recurring reminders, custom next date, scoped visibility and completion endpoint implemented; migration 0008 pending CI verification |
 | shopping | models, router, schemas, service | Router registered |
 | recipes | models, router, schemas, service | Router registered |
 | meals | models, router, schemas, service | Router registered |
@@ -55,7 +55,7 @@ The legacy application is concentrated in `app/main.py`, `app/models.py`, `app/r
 | Family, User, login/session | V2 family + identity models and auth | Reconcile fields, permissions, sessions, invitation/onboarding and profile settings |
 | Transactions, categories, piggy banks, mandatory payments, period snapshots | V2 finance models/service | Complete mapping and dry-run reconciliation; resolve privacy, historical period, opening-balance and payment-history gaps |
 | Tasks/task lists | V2 tasks | Compare recurring reminders, allowed-users visibility, archive and completion semantics |
-| Calendar reminders, birthdays | V2 calendar events only | Map reminders and birthdays separately; verify recurrence, ownership and notifications |
+| Calendar reminders, birthdays | V2 calendar events + birthdays_v2 | Calendar recurrence/visibility/completion are implemented in V2; legacy data migration, push delivery and full field reconciliation remain open |
 | Stores, product catalog, shopping items, receipts | V2 shopping items | Verify stores, product catalog, receipts, purchased history, actual/last price, quantities, assigned user and batch semantics |
 | Recipes | V2 recipes | Compare ingredients format, visibility, categories, sharing and shopping conversion |
 | Weekly and dated meal plans | V2 meals | Verify picker flow, recipe references, dated plans and ingredient aggregation |
@@ -106,7 +106,7 @@ A symbol-level call-site scan is still required before deciding that any helper 
 ### Phase B — Feature parity
 - [ ] Complete V2 finance dashboard integration and legacy finance reconciliation.
 - [ ] Complete shopping/recipes/meals behavior parity.
-- [ ] Port tasks/calendar reminders/birthdays where required.
+- [ ] Port task-list hierarchy and batch workflows; calendar recurrence, scoped visibility and completion are now implemented in V2, but legacy reminder data and push notifications remain unmigrated.
 - [ ] Decide and implement English, health, chat/realtime, vehicle, storage and push modules.
 - [ ] Add tests for authorization, privacy, ownership, data conversion and mobile-facing API contracts.
 
