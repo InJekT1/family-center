@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 from sqlalchemy.orm import Session
 from ..identity.models import User
-from .models import FinanceCategory, FinancePeriod, FinanceTransaction, FinanceAccount, FinanceMandatoryPayment, FinanceIncomeSchedule
+from .models import FinanceCategory, FinancePeriod, FinanceTransaction, FinanceAccount, FinanceMandatoryPayment, FinanceIncomeSchedule, FinanceAccountEntry, FinanceMandatoryPaymentRun
 from .schemas import FinanceTransactionCreate, FinanceCategoryCreate, FinanceAccountCreate, FinanceMandatoryCreate, FinanceCycleUpdate
 
 
@@ -124,7 +124,7 @@ def create_mandatory(db: Session, user: User, payload: FinanceMandatoryCreate):
     if not user.family_id:
         raise ValueError("Пользователь не состоит в семье")
     item = FinanceMandatoryPayment(family_id=user.family_id, owner_id=user.id, title=payload.title.strip(),
-                                   expected_amount=payload.expected_amount, is_shared=payload.is_shared)
+                                   expected_amount=payload.expected_amount, due_day=payload.due_day,\n                                   category=payload.category.strip(), is_shared=payload.is_shared)
     db.add(item)
     db.commit()
     db.refresh(item)
@@ -226,7 +226,7 @@ def list_accounts(db: Session, user: User):
     ).order_by(FinanceAccount.id).all()
 
 
-def adjust_account(db: Session, user: User, account_id: int, action: str, amount: float):
+def adjust_account(db: Session, user: User, account_id: int, action: str, amount: float, comment: str = ""):
     if not user.family_id:
         return None
     account = db.query(FinanceAccount).filter(
@@ -243,9 +243,30 @@ def adjust_account(db: Session, user: User, account_id: int, action: str, amount
         account.balance = round(account.balance - amount, 2)
     else:
         raise ValueError("Недопустимое действие")
+    db.add(FinanceAccountEntry(
+        family_id=user.family_id, account_id=account.id, user_id=user.id,
+        action=action, amount=round(amount, 2), balance_after=account.balance,
+        comment=comment.strip(),
+    ))
     db.commit()
     db.refresh(account)
     return account
+
+
+def list_account_entries(db: Session, user: User, account_id: int):
+    if not user.family_id:
+        return []
+    account = db.query(FinanceAccount).filter(
+        FinanceAccount.id == account_id, FinanceAccount.family_id == user.family_id,
+        FinanceAccount.is_active.is_(True),
+        ((FinanceAccount.is_shared.is_(True)) | (FinanceAccount.owner_id == user.id)),
+    ).first()
+    if account is None:
+        return None
+    return db.query(FinanceAccountEntry).filter(
+        FinanceAccountEntry.family_id == user.family_id,
+        FinanceAccountEntry.account_id == account_id,
+    ).order_by(FinanceAccountEntry.created_at.desc(), FinanceAccountEntry.id.desc()).all()
 
 
 def list_mandatory(db: Session, user: User):
@@ -257,3 +278,59 @@ def list_mandatory(db: Session, user: User):
         ((FinanceMandatoryPayment.is_shared.is_(True)) |
          (FinanceMandatoryPayment.owner_id == user.id)),
     ).order_by(FinanceMandatoryPayment.id).all()
+
+
+def list_mandatory_runs(db: Session, user: User, period_id: int | None = None):
+    if not user.family_id:
+        return []
+    query = db.query(FinanceMandatoryPaymentRun).filter(
+        FinanceMandatoryPaymentRun.family_id == user.family_id
+    )
+    if period_id is not None:
+        query = query.filter(FinanceMandatoryPaymentRun.period_id == period_id)
+    return query.order_by(FinanceMandatoryPaymentRun.paid_at.desc()).all()
+
+
+def pay_mandatory(db: Session, user: User, payment_id: int, timezone_name: str = "Europe/Moscow"):
+    if not user.family_id:
+        return None
+    payment = db.query(FinanceMandatoryPayment).filter(
+        FinanceMandatoryPayment.id == payment_id,
+        FinanceMandatoryPayment.family_id == user.family_id,
+        FinanceMandatoryPayment.is_active.is_(True),
+        ((FinanceMandatoryPayment.is_shared.is_(True)) |
+         (FinanceMandatoryPayment.owner_id == user.id)),
+    ).with_for_update().first()
+    if payment is None:
+        return None
+    period = get_or_create_current_period(db, user.family_id, timezone_name=timezone_name)
+    if period.status != "open":
+        raise ValueError("Финансовый период закрыт")
+    existing = db.query(FinanceMandatoryPaymentRun).filter(
+        FinanceMandatoryPaymentRun.family_id == user.family_id,
+        FinanceMandatoryPaymentRun.mandatory_payment_id == payment.id,
+        FinanceMandatoryPaymentRun.period_id == period.id,
+    ).first()
+    if existing is not None:
+        raise ValueError("Этот обязательный платёж уже отмечен оплаченным в текущем периоде")
+    transaction = FinanceTransaction(
+        family_id=user.family_id, period_id=period.id, user_id=user.id,
+        entry_type="expense", category=payment.category,
+        amount=round(payment.expected_amount, 2),
+        comment=f"Оплата: {payment.title}", is_personal=not payment.is_shared,
+        is_salary_contribution=False,
+    )
+    db.add(transaction)
+    db.flush()
+    run = FinanceMandatoryPaymentRun(
+        family_id=user.family_id, mandatory_payment_id=payment.id,
+        period_id=period.id, transaction_id=transaction.id, paid_by=user.id,
+    )
+    db.add(run)
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise ValueError("Не удалось записать оплату; проверьте, не была ли она уже проведена")
+    db.refresh(run)
+    return run
