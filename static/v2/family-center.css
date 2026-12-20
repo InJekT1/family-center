@@ -214,3 +214,5 @@ button { color: inherit; }
 @media (max-width: 420px) {
   .fc-settings-checks { grid-template-columns: 1fr 1fr; gap: 6px 8px; }
 }
+
+[hidden] { display: none !important; }
