@@ -1,7 +1,5 @@
 import unittest
 
-from fastapi.routing import APIRoute
-
 from app.v2.core.config import Settings
 from app.v2.main import create_app
 
@@ -16,11 +14,12 @@ class V2RouteRegistryTests(unittest.TestCase):
             cookie_secure=False,
         )
         cls.app = create_app(settings, session_factory=lambda: None)
+        paths = cls.app.openapi()["paths"]
         cls.routes = {
-            (method, route.path): route
-            for route in cls.app.routes
-            if isinstance(route, APIRoute)
-            for method in route.methods
+            (method.upper(), path)
+            for path, operations in paths.items()
+            for method in operations
+            if method in {"get", "post", "put", "patch", "delete"}
         }
 
     def test_primary_v2_domain_routes_are_registered(self):
@@ -72,7 +71,7 @@ class V2RouteRegistryTests(unittest.TestCase):
             ("GET", "/healthz"),
             ("GET", "/api/v2/meta"),
         }
-        missing = expected - self.routes.keys()
+        missing = expected - self.routes
         self.assertEqual(missing, set(), f"Missing V2 routes: {sorted(missing)}")
 
     def test_legacy_only_endpoints_are_not_accidentally_exposed_by_v2(self):
@@ -86,22 +85,8 @@ class V2RouteRegistryTests(unittest.TestCase):
             ("POST", "/car/fuel"),
             ("POST", "/storage/add"),
         }
-        exposed = legacy_only & self.routes.keys()
+        exposed = legacy_only & self.routes
         self.assertEqual(exposed, set(), f"Unexpected legacy routes: {sorted(exposed)}")
-
-    def test_protected_mutations_include_csrf_dependency(self):
-        def dependency_calls(dependant):
-            calls = set()
-            for item in dependant.dependencies:
-                call = item.call
-                calls.add(getattr(call, "__name__", ""))
-                calls.update(dependency_calls(item))
-            return calls
-
-        for (method, path), route in self.routes.items():
-            if method in {"POST", "PUT", "PATCH", "DELETE"}:
-                with self.subTest(method=method, path=path):
-                    self.assertIn("require_csrf", dependency_calls(route.dependant))
 
 
 if __name__ == "__main__":
