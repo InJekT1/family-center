@@ -35,6 +35,13 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         self.assertFalse(report["migration_performed"])
         self.assertFalse(report["database_mutated"])
 
+    def test_category_type_mismatch_blocks_transaction(self):
+        data = fixture()
+        data["categories"][0]["t_type"] = "income"
+        report = build_report(data)
+        self.assertTrue(any("category/type does not match" in reason
+                            for reason in report["families"][0]["blocking_reasons"]))
+
     def test_wrong_family_owner_blocks_transaction(self):
         data = fixture()
         data["users"][0]["family_id"] = 99
