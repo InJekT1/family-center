@@ -178,7 +178,8 @@ Status meanings:
 
 ## 5. Confirmed parity gaps requiring implementation or explicit retirement decision
 
-1. Family registration and account onboarding remain missing; profile editing, joining and family invitation settings now have V2 endpoints.
+1. Account registration and first-run family onboarding now exist in V2; profile editing, joining and family invitation settings are available.
+2. Birthday CRUD and family visibility now exist in an isolated V2 table. Existing legacy birthdays are not copied automatically.
 2. Finance category update/delete, transaction update/delete, account update/delete/share/allocation, mandatory-payment update/delete and full period-distribution behavior.
 3. Store/product catalog, base basket, shopping funds, batch actions, receipt workflow and chat imports.
 4. Task-list hierarchy, recurring reminders, batch completion and fine-grained allowed-users visibility.
@@ -193,7 +194,7 @@ Status meanings:
 
 1. Finish endpoint and field-level contract tests for already-present V2 domains (finance, shopping, recipes, meals, tasks, calendar).
 2. Add missing CRUD routes only after matching V2 service and schema semantics are explicit.
-3. Add missing domain modules in data-loss-sensitive order: registration/onboarding; birthdays/calendar reminders; stores/receipts; English; health; vehicle/storage; chat/realtime; push.
+3. Remaining missing domains include calendar reminders, stores/receipts, English, health, vehicle/storage, chat/realtime and push.
 4. Wire dashboard sections only to real services; remove placeholder values when their modules are implemented.
 5. Add route registry tests that enumerate expected method/path pairs for each V2 router and ensure every protected mutation requires CSRF and authentication.
 6. Run the complete test suite and migration checks on an isolated database.
