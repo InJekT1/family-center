@@ -35,7 +35,7 @@ Status: inventory only; no legacy files deleted and no runtime entrypoint change
 |---|---|---|
 | core | config, database, passwords, permissions, rate_limit, security | Shared V2 infrastructure |
 | identity | auth, dependencies, models, repository, profile | Auth/session, personal profile, module visibility, notifications and password change routers registered |
-| family | models, repository, schemas, service, router | Family overview, admin rename, invite rotation and safe join flow registered |
+| family | models, repository, schemas, service, router | Family creation, overview, admin rename, invite rotation and safe join flow registered |
 | dashboard | router | Registered; partial snapshot with documented empty/None sections |
 | tasks | models, repository, router, schemas, service | Router registered |
 | calendar | models, repository, router, schemas, service | Router registered |
