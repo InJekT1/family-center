@@ -21,6 +21,12 @@ This is a route/model inventory, not permission to delete or migrate anything.
 | Identity | POST `/api/v2/auth/login` | Login / create session |
 | Identity | GET `/api/v2/auth/me` | Current authenticated identity |
 | Identity | POST `/api/v2/auth/logout` | Revoke session |
+| Profile | GET/PATCH `/api/v2/profile` | Read/update own profile and module visibility |
+| Profile | PATCH `/api/v2/profile/notifications` | Update own push and mute settings |
+| Profile | POST `/api/v2/profile/password` | Change password and revoke other sessions |
+| Family | GET/PATCH `/api/v2/family` | Read family / admin-only rename |
+| Family | POST `/api/v2/family/invite/rotate` | Admin-only invitation rotation |
+| Family | POST `/api/v2/family/join` | Join by invitation code; prevents silent family transfer |
 | Dashboard | GET `/api/v2/dashboard/snapshot` | Aggregated dashboard (some placeholders remain) |
 | Tasks | GET `/api/v2/tasks` | List tasks |
 | Tasks | POST `/api/v2/tasks` | Create task |
@@ -78,9 +84,10 @@ Status meanings:
 | POST `/register` | — | Missing: onboarding/invitation flow |
 | POST `/login` | POST `/api/v2/auth/login` | Covered (partial): compare legacy password hashes, cookie/session migration and throttling |
 | POST `/logout` | POST `/api/v2/auth/logout` | Covered (partial): verify CSRF, cookie clearing and revocation semantics |
-| POST `/profile/update` | — | Missing: profile editing |
-| POST `/profile/notifications` | — | Missing: notification preferences |
-| POST `/profile/join_family` | — | Missing: family join/invitation |
+| POST `/profile/update` | PATCH `/api/v2/profile` | Covered (partial): password change separated; legacy multi-theme options narrowed to V2 dark/light |
+| POST `/profile/notifications` | PATCH `/api/v2/profile/notifications` | Covered (partial): browser push subscription lifecycle still missing |
+| POST `/profile/join_family` | POST `/api/v2/family/join` | Covered (partial): existing family membership cannot be silently replaced |
+| Family name / invite code | GET/PATCH `/api/v2/family`, POST `/invite/rotate` | Covered: admin-only rename and invite rotation |
 | POST `/settings/modules` | — | Missing: per-user module visibility/preferences |
 | GET `/sw.js`, GET `/static/voice/{filename}`, GET `/media/voice/{filename}` | V2 static mount only | Infrastructure / missing voice endpoint parity |
 
@@ -171,7 +178,7 @@ Status meanings:
 
 ## 5. Confirmed parity gaps requiring implementation or explicit retirement decision
 
-1. Family registration, joining/invitation, profile editing and notification preferences.
+1. Family registration and account onboarding remain missing; profile editing, joining and family invitation settings now have V2 endpoints.
 2. Finance category update/delete, transaction update/delete, account update/delete/share/allocation, mandatory-payment update/delete and full period-distribution behavior.
 3. Store/product catalog, base basket, shopping funds, batch actions, receipt workflow and chat imports.
 4. Task-list hierarchy, recurring reminders, batch completion and fine-grained allowed-users visibility.
@@ -186,7 +193,7 @@ Status meanings:
 
 1. Finish endpoint and field-level contract tests for already-present V2 domains (finance, shopping, recipes, meals, tasks, calendar).
 2. Add missing CRUD routes only after matching V2 service and schema semantics are explicit.
-3. Add missing domain modules in data-loss-sensitive order: family/profile; birthdays/calendar reminders; stores/receipts; English; health; vehicle/storage; chat/realtime; push.
+3. Add missing domain modules in data-loss-sensitive order: registration/onboarding; birthdays/calendar reminders; stores/receipts; English; health; vehicle/storage; chat/realtime; push.
 4. Wire dashboard sections only to real services; remove placeholder values when their modules are implemented.
 5. Add route registry tests that enumerate expected method/path pairs for each V2 router and ensure every protected mutation requires CSRF and authentication.
 6. Run the complete test suite and migration checks on an isolated database.
