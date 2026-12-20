@@ -100,6 +100,37 @@ class V2FinanceApiTests(unittest.TestCase):
         }, headers=self.headers())
         self.assertEqual(accepted.status_code, 201)
 
+    def test_private_accounts_and_mandatory_payments_are_hidden_from_spouse(self):
+        account = self.client.post("/api/v2/finance/accounts", json={
+            "name": "Личный резерв", "target_amount": 20000, "is_shared": False,
+        }, headers=self.headers())
+        payment = self.client.post("/api/v2/finance/mandatory", json={
+            "title": "Личный платеж", "expected_amount": 900, "due_day": 12,
+            "category": "Личное", "is_shared": False,
+        }, headers=self.headers())
+        self.assertEqual(account.status_code, 201)
+        self.assertEqual(payment.status_code, 201)
+
+        spouse = TestClient(self.app)
+        try:
+            spouse_csrf = self.login(spouse, "spouse")
+            account_list = spouse.get("/api/v2/finance/accounts").json()["items"]
+            mandatory_list = spouse.get("/api/v2/finance/mandatory").json()["items"]
+            self.assertNotIn(account.json()["id"], {item["id"] for item in account_list})
+            self.assertNotIn(payment.json()["id"], {item["id"] for item in mandatory_list})
+            adjust = spouse.post(
+                f"/api/v2/finance/accounts/{account.json()['id']}/adjust",
+                json={"action": "add", "amount": 100}, headers={"x-csrf-token": spouse_csrf},
+            )
+            pay = spouse.post(
+                f"/api/v2/finance/mandatory/{payment.json()['id']}/pay",
+                headers={"x-csrf-token": spouse_csrf},
+            )
+            self.assertEqual(adjust.status_code, 404)
+            self.assertEqual(pay.status_code, 404)
+        finally:
+            spouse.close()
+
     def test_accounts_and_mandatory_payments_are_family_scoped(self):
         account = self.client.post("/api/v2/finance/accounts", json={
             "name": "Подушка", "target_amount": 50000, "is_shared": False,
