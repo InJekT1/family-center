@@ -847,6 +847,31 @@
     }
   });
 
+  document.getElementById("birthday-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const button = form.querySelector("button");
+    button.disabled = true;
+    try {
+      await apiRequest("/api/v2/birthdays", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          person_name: values.get("person_name"),
+          birth_date: values.get("birth_date"),
+          gift_ideas: values.get("gift_ideas") || "",
+          is_shared: values.get("is_shared") === "on"
+        })
+      });
+      form.reset();
+      form.elements.is_shared.checked = true;
+      await showDashboard();
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+    } finally { button.disabled = false; }
+  });
+
   document.getElementById("quick-event-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
