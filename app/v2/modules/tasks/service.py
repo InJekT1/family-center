@@ -5,13 +5,14 @@ from sqlalchemy.orm import Session
 from ..identity.models import User
 from . import repository
 from .models import Task
-from .schemas import TaskCreate, TaskUpdate
+from .schemas import TaskBatchComplete, TaskCreate, TaskUpdate
 
 
-def list_family_tasks(db: Session, user: User, include_completed: bool = True) -> list[Task]:
+def list_family_tasks(db: Session, user: User, include_completed: bool = True,
+                      include_archived: bool = False) -> list[Task]:
     if not user.family_id:
         return []
-    return repository.list_tasks(db, user.family_id, user.id, include_completed)
+    return repository.list_tasks(db, user.family_id, user.id, include_completed, include_archived)
 
 
 def create_task(db: Session, user: User, payload: TaskCreate) -> Task:
@@ -25,8 +26,12 @@ def create_task(db: Session, user: User, payload: TaskCreate) -> Task:
 def can_mutate_task(user: User, task: Task) -> bool:
     if task.created_by == user.id:
         return True
-    # Admin can manage shared household tasks, but never a member's private task.
     return bool(task.is_shared and user.is_admin)
+
+
+def can_complete_task(user: User, task: Task) -> bool:
+    # Any member may complete a shared household task; private tasks remain owner-only.
+    return task.created_by == user.id or task.is_shared
 
 
 def update_task(db: Session, user: User, task_id: int, payload: TaskUpdate) -> Task | None:
@@ -43,6 +48,20 @@ def update_task(db: Session, user: User, task_id: int, payload: TaskUpdate) -> T
     return repository.save_task(db, task)
 
 
+def complete_batch(db: Session, user: User, payload: TaskBatchComplete) -> int | None:
+    if not user.family_id:
+        return None
+    tasks = repository.get_tasks_by_ids(db, user.family_id, payload.task_ids)
+    if len(tasks) != len(payload.task_ids) or any(not can_complete_task(user, task) for task in tasks):
+        return None
+    now = datetime.utcnow()
+    for task in tasks:
+        task.is_completed = payload.completed
+        task.updated_at = now
+    repository.save_tasks(db, tasks)
+    return len(tasks)
+
+
 def remove_task(db: Session, user: User, task_id: int) -> bool:
     if not user.family_id:
         return False
@@ -57,6 +76,6 @@ def serialize_task(task: Task) -> dict:
     return {
         "id": task.id, "title": task.title, "notes": task.notes,
         "due_at": task.due_at.isoformat() if task.due_at else None,
-        "is_shared": task.is_shared,
-        "is_completed": task.is_completed,
+        "is_shared": task.is_shared, "is_completed": task.is_completed,
+        "is_archived": task.is_archived,
     }

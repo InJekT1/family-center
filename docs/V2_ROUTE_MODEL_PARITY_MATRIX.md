@@ -28,9 +28,9 @@ This is a route/model inventory, not permission to delete or migrate anything.
 | Family | POST `/api/v2/family/invite/rotate` | Admin-only invitation rotation |
 | Family | POST `/api/v2/family/join` | Join by invitation code; prevents silent family transfer |
 | Dashboard | GET `/api/v2/dashboard/snapshot` | Aggregated dashboard (some placeholders remain) |
-| Tasks | GET `/api/v2/tasks` | List tasks |
+| Tasks | GET `/api/v2/tasks` | List shared and own private tasks; filters for completed and archived |
 | Tasks | POST `/api/v2/tasks` | Create task |
-| Tasks | PATCH `/api/v2/tasks/{task_id}` | Update task |
+| Tasks | POST `/api/v2/tasks/complete-batch` | Atomically complete/reopen up to 100 shared or owned tasks |\n| Tasks | PATCH `/api/v2/tasks/{task_id}` | Update task including archive/restore; owner mutation and admin for shared |
 | Tasks | DELETE `/api/v2/tasks/{task_id}` | Delete task |
 | Calendar | GET `/api/v2/calendar/events` | List events with optional date range |
 | Calendar | POST `/api/v2/calendar/events` | Create event |

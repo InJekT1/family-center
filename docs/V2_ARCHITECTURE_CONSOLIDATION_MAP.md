@@ -12,7 +12,7 @@ Status: inventory only; no legacy files deleted and no runtime entrypoint change
 4. V2 dashboard integration still has documented placeholders, and legacy-only English, health, chat, vehicle, storage, voice and push workflows remain.
 5. Finance and calendar read-only migration dry-run tooling exists. Neither tool writes target rows; reports identify semantic/identity gaps. No production import is authorized.
 6. Calendar V2 supports recurrence, scoped visibility, custom next date, completion and edit; legacy reminders still require reconciliation, timezone policy, allow-list precedence review and delivery/push parity.
-7. Task V2 now has shared/private visibility, owner mutation control, admin management of shared tasks, and a completed-task filter. Legacy task hierarchy, schedule/repeat semantics, archive, allow-lists and batch workflows remain parity gaps.
+7. Task V2 now has shared/private visibility, owner/admin mutation control, shared-task batch completion/reopen (atomic up to 100), archive/restore and completed/archive filters. Legacy hierarchy, schedule/repeat semantics and allowed-user lists remain parity gaps.
 8. Do not treat successful isolated V2 tests as evidence that Amvera is running V2.
 
 ## 2. Runtime and migration boundaries
@@ -83,7 +83,7 @@ Status: inventory only; no legacy files deleted and no runtime entrypoint change
 ### Phase B — Feature parity
 - [ ] Complete V2 finance dashboard integration and reconciliation.
 - [ ] Complete shopping/recipes/meals behavior parity.
-- [ ] Port task-list hierarchy, repeat/schedule semantics, archive and batch workflows.
+- [ ] Port task-list hierarchy and repeat/schedule semantics; reconcile legacy allowed-user rules. V2 archive and batch completion groundwork exists.
 - [ ] Decide and implement English, health, chat/realtime, vehicle, storage and push.
 - [ ] Test authorization, privacy, ownership, conversion and mobile API contracts.
 
