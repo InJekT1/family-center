@@ -25,6 +25,17 @@ def build_calendar_router(session_dependency):
         events = service.list_family_events(db, user, from_at, to_at)
         return {"items": [service.serialize_event(event) for event in events]}
 
+    @router.get("/agenda")
+    def get_agenda(
+        from_at: datetime | None = Query(default=None),
+        to_at: datetime | None = Query(default=None),
+        include_completed: bool = Query(default=True),
+        user: User = Depends(current_user), db: Session = Depends(session_dependency),
+    ):
+        if from_at and to_at and to_at < from_at:
+            raise HTTPException(status_code=422, detail="Некорректный диапазон дат")
+        return service.list_agenda(db, user, from_at, to_at, include_completed)
+
     @router.post("", status_code=status.HTTP_201_CREATED)
     def post_event(payload: EventCreate, _csrf=Depends(require_csrf),
                    user: User = Depends(current_user), db: Session = Depends(session_dependency)):

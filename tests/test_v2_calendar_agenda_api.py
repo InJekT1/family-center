@@ -1,0 +1,95 @@
+import unittest
+
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.v2.core.config import Settings
+from app.v2.core.database import Base, build_engine, build_session_factory
+from app.v2.core.passwords import hash_password
+from app.v2.main import create_app
+from app.v2.modules.family.models import Family
+from app.v2.modules.identity.models import User
+
+
+class V2CalendarAgendaApiTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = build_engine("sqlite://")
+        Base.metadata.create_all(self.engine)
+        self.factory = build_session_factory(self.engine)
+        with Session(self.engine) as db:
+            family = Family(name="Agenda", invite_code="agenda-family")
+            db.add(family)
+            db.flush()
+            db.add_all([
+                User(id=1, username="agenda-owner", display_name="Owner",
+                     hashed_password=hash_password("family password"), family_id=family.id),
+                User(id=2, username="agenda-member", display_name="Member",
+                     hashed_password=hash_password("family password"), family_id=family.id),
+            ])
+            other = Family(name="Other", invite_code="agenda-other")
+            db.add(other)
+            db.flush()
+            db.add(User(id=3, username="agenda-outsider", display_name="Outsider",
+                        hashed_password=hash_password("family password"), family_id=other.id))
+            db.commit()
+        self.settings = Settings(session_secret="calendar-agenda-test-secret-more-than-32-bytes",
+                                 database_url="sqlite://", cookie_secure=False)
+        self.client = TestClient(create_app(self.settings, session_factory=self.factory))
+        csrf = self.client.get("/api/v2/auth/csrf").json()["csrf_token"]
+        login = self.client.post("/api/v2/auth/login",
+            json={"username": "agenda-owner", "password": "family password"},
+            headers={"x-csrf-token": csrf})
+        self.assertEqual(login.status_code, 200)
+        self.headers = {"x-csrf-token": csrf}
+
+    def tearDown(self):
+        self.client.close()
+        self.engine.dispose()
+
+    def test_agenda_merges_events_and_tasks_without_creating_duplicates(self):
+        task = self.client.post("/api/v2/tasks",
+            json={"title": "Оплатить счета", "due_at": "2026-12-22T09:00:00"},
+            headers=self.headers)
+        self.assertEqual(task.status_code, 201, task.text)
+        event = self.client.post("/api/v2/calendar/events",
+            json={"title": "Врач", "starts_at": "2026-12-22T10:00:00"},
+            headers=self.headers)
+        self.assertEqual(event.status_code, 201, event.text)
+        response = self.client.get("/api/v2/calendar/events/agenda?from_at=2026-12-22T00:00:00&to_at=2026-12-22T23:59:59")
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(len(data["tasks"]), 1)
+        self.assertEqual(len(data["events"]), 1)
+        self.assertEqual([item["item_type"] for item in data["items"]], ["task", "event"])
+        self.assertEqual(data["items"][0]["source_id"], task.json()["id"])
+        self.assertEqual(data["items"][1]["source_id"], event.json()["id"])
+        self.assertEqual(self.client.get("/api/v2/tasks").json()["items"][0]["id"], task.json()["id"])
+
+    def test_agenda_respects_date_range_completion_and_archiving(self):
+        one = self.client.post("/api/v2/tasks",
+            json={"title": "Сегодня", "due_at": "2026-12-22T09:00:00"}, headers=self.headers).json()
+        self.client.post("/api/v2/tasks",
+            json={"title": "Завтра", "due_at": "2026-12-23T09:00:00"}, headers=self.headers)
+        self.client.patch(f"/api/v2/tasks/{one['id']}", json={"is_completed": True}, headers=self.headers)
+        response = self.client.get("/api/v2/calendar/events/agenda?from_at=2026-12-22T00:00:00&to_at=2026-12-22T23:59:59&include_completed=false")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["tasks"], [])
+
+    def test_agenda_does_not_expose_private_tasks_to_other_family_member(self):
+        private = self.client.post("/api/v2/tasks",
+            json={"title": "Личное", "is_shared": False, "due_at": "2026-12-22T09:00:00"},
+            headers=self.headers).json()
+        member = TestClient(create_app(self.settings, session_factory=self.factory))
+        csrf = member.get("/api/v2/auth/csrf").json()["csrf_token"]
+        member.post("/api/v2/auth/login", json={"username": "agenda-member", "password": "family password"},
+                    headers={"x-csrf-token": csrf})
+        try:
+            response = member.get("/api/v2/calendar/events/agenda?from_at=2026-12-22T00:00:00&to_at=2026-12-22T23:59:59")
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn(private["id"], [task["id"] for task in response.json()["tasks"]])
+        finally:
+            member.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -3,6 +3,8 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 
 from ..identity.models import User
+from ..tasks import repository as task_repository
+from ..tasks.service import serialize_task
 from . import repository
 from .models import CalendarEvent
 from .recurrence import next_occurrence
@@ -32,6 +34,29 @@ def list_family_events(db: Session, user: User, from_at: datetime | None = None,
         event for event in repository.list_events(db, user.family_id, from_at, to_at)
         if can_view_event(event, user)
     ]
+
+
+def list_agenda(db: Session, user: User, from_at: datetime | None = None,
+                to_at: datetime | None = None, include_completed: bool = True) -> dict:
+    if not user.family_id:
+        return {"events": [], "tasks": [], "items": []}
+    events = [serialize_event(event) for event in list_family_events(db, user, from_at, to_at)]
+    tasks = [
+        serialize_task(task, db)
+        for task in task_repository.list_calendar_tasks(
+            db, user.family_id, user.id, from_at, to_at, include_completed
+        )
+    ]
+    event_items = [{
+        **event, "item_type": "event", "source_id": event["id"],
+        "starts_at": event["starts_at"],
+    } for event in events]
+    task_items = [{
+        **task, "item_type": "task", "source_id": task["id"],
+        "starts_at": task["due_at"], "ends_at": None, "all_day": False,
+    } for task in tasks]
+    items = sorted(event_items + task_items, key=lambda item: (item["starts_at"], item["item_type"], item["source_id"]))
+    return {"events": events, "tasks": tasks, "items": items}
 
 
 def create_event(db: Session, user: User, payload: EventCreate) -> CalendarEvent:

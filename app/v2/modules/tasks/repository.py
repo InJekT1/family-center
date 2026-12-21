@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
@@ -15,6 +17,24 @@ def list_tasks(db: Session, family_id: int, user_id: int, include_completed: boo
         query = query.where(Task.is_archived.is_(False))
     return list(db.scalars(query.order_by(Task.parent_task_id.asc(), Task.is_archived.asc(),
                                           Task.is_completed.asc(), Task.due_at.asc(), Task.id.desc())).all())
+
+
+def list_calendar_tasks(db: Session, family_id: int, user_id: int,
+                        from_at: datetime | None = None, to_at: datetime | None = None,
+                        include_completed: bool = True) -> list[Task]:
+    query = select(Task).where(
+        Task.family_id == family_id,
+        or_(Task.is_shared.is_(True), Task.created_by == user_id),
+        Task.due_at.is_not(None),
+        Task.is_archived.is_(False),
+    )
+    if from_at is not None:
+        query = query.where(Task.due_at >= from_at)
+    if to_at is not None:
+        query = query.where(Task.due_at <= to_at)
+    if not include_completed:
+        query = query.where(Task.is_completed.is_(False))
+    return list(db.scalars(query.order_by(Task.due_at.asc(), Task.id.asc())).all())
 
 
 def get_task(db: Session, family_id: int, task_id: int) -> Task | None:
