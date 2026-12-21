@@ -87,6 +87,7 @@
     visibleItems.forEach((item) => {
       const row = document.createElement("div");
       row.className = "fc-event-row" + (item.item_type === "task" ? " fc-agenda-task" : "");
+      if (item.item_type === "task" && item.parent_task_id) row.classList.add("fc-agenda-subtask");
       const title = document.createElement("strong");
       const date = document.createElement("span");
       if (item.item_type === "task") {
@@ -133,6 +134,73 @@
             }
           });
           row.append(done);
+        }
+
+        if (item.parent_task_id) {
+          const parentLabel = document.createElement("span");
+          parentLabel.className = "fc-subtask-parent-label";
+          parentLabel.textContent = "Подзадача";
+          row.append(parentLabel);
+        }
+        if (!item.parent_task_id && (item.is_shared || item.created_by === snapshot.current_user_id)) {
+          const addChild = document.createElement("button");
+          addChild.type = "button";
+          addChild.className = "fc-text-button";
+          addChild.textContent = "＋ Подзадача";
+          addChild.addEventListener("click", () => {
+            const form = document.createElement("form");
+            form.className = "fc-meal-form fc-subtask-form";
+            const titleInput = document.createElement("input");
+            titleInput.type = "text";
+            titleInput.name = "title";
+            titleInput.maxLength = 200;
+            titleInput.required = true;
+            titleInput.placeholder = "Название подзадачи";
+            titleInput.setAttribute("aria-label", "Название подзадачи");
+            const notesInput = document.createElement("textarea");
+            notesInput.name = "notes";
+            notesInput.rows = 2;
+            notesInput.maxLength = 4000;
+            notesInput.placeholder = "Описание (необязательно)";
+            notesInput.setAttribute("aria-label", "Описание подзадачи");
+            const dueInput = document.createElement("input");
+            dueInput.type = "datetime-local";
+            dueInput.name = "due_at";
+            dueInput.setAttribute("aria-label", "Срок подзадачи");
+            const saveChild = document.createElement("button");
+            saveChild.type = "submit";
+            saveChild.className = "fc-small-button";
+            saveChild.textContent = "Добавить";
+            form.append(titleInput, notesInput, dueInput, saveChild);
+            addChild.replaceWith(form);
+            titleInput.focus();
+            form.addEventListener("submit", async (event) => {
+              event.preventDefault();
+              if (!titleInput.value.trim()) {
+                titleInput.focus();
+                return;
+              }
+              saveChild.disabled = true;
+              try {
+                await apiRequest("/api/v2/tasks", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    title: titleInput.value.trim(),
+                    notes: notesInput.value,
+                    due_at: dueInput.value || null,
+                    is_shared: Boolean(item.is_shared),
+                    parent_task_id: item.id
+                  })
+                });
+                await refreshDashboard();
+              } catch (error) {
+                document.getElementById("dashboard-note").textContent = error.message;
+                saveChild.disabled = false;
+              }
+            });
+          });
+          row.append(addChild);
         }
 
         if (item.created_by === snapshot.current_user_id || (item.is_shared && snapshot.family?.is_admin)) {

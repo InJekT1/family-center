@@ -43,6 +43,14 @@ class V2CalendarTaskEditorAssetTests(unittest.TestCase):
         self.assertIn("input.disabled = !shared.checked && Number(input.value) !== Number(snapshot.current_user_id)", script)
         self.assertIn('shared.addEventListener("change", syncAssigneeAvailability)', script)
 
+    def test_calendar_supports_creating_and_identifying_one_level_subtasks(self):
+        script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
+        self.assertIn('addChild.textContent = "＋ Подзадача"', script)
+        self.assertIn('parent_task_id: item.id', script)
+        self.assertIn('"/api/v2/tasks"', script)
+        self.assertIn('item.parent_task_id', script)
+        self.assertIn("fc-agenda-subtask", script)
+
     def test_task_serialization_exposes_creator_for_ui_permissions(self):
         service = (self.root / "app/v2/modules/tasks/service.py").read_text(encoding="utf-8")
         self.assertIn('"created_by": task.created_by', service)
