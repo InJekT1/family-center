@@ -26,6 +26,11 @@
         title.textContent = item.title + (item.is_completed ? " · выполнено" : " · задача");
         date.textContent = formatDate(item.starts_at) +
           (item.repeat_interval !== "once" ? " · повторяется" : "");
+        const memberNames = new Map((snapshot.family?.members || []).map((member) =>
+          [Number(member.id), member.display_name]));
+        const assignedNames = (item.assigned_user_ids || [])
+          .map((id) => memberNames.get(Number(id))).filter(Boolean);
+        if (assignedNames.length) date.textContent += " · Исполнители: " + assignedNames.join(", ");
         row.append(title, date);
 
         if (!item.is_completed) {
@@ -50,7 +55,7 @@
           row.append(done);
         }
 
-        if (item.created_by === snapshot.current_user_id) {
+        if (item.created_by === snapshot.current_user_id || (item.is_shared && snapshot.family?.is_admin)) {
           const editor = document.createElement("details");
           editor.className = "fc-task-editor";
           const summary = document.createElement("summary");
@@ -98,6 +103,23 @@
           shared.name = "is_shared";
           shared.checked = Boolean(item.is_shared);
           sharedLabel.append(shared, document.createTextNode(" Видно всей семье"));
+          const assignees = document.createElement("fieldset");
+          assignees.className = "fc-task-assignees";
+          const assigneesLegend = document.createElement("legend");
+          assigneesLegend.textContent = "Исполнители";
+          assignees.append(assigneesLegend);
+          const selectedAssignees = new Set((item.assigned_user_ids || []).map(Number));
+          (snapshot.family?.members || []).forEach((member) => {
+            const memberLabel = document.createElement("label");
+            memberLabel.className = "fc-check-line";
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.name = "assigned_user_ids";
+            checkbox.value = String(member.id);
+            checkbox.checked = selectedAssignees.has(Number(member.id));
+            memberLabel.append(checkbox, document.createTextNode(" " + member.display_name));
+            assignees.append(memberLabel);
+          });
           const save = document.createElement("button");
           save.type = "submit";
           save.className = "fc-small-button";
@@ -136,7 +158,7 @@
               series.disabled = false;
             }
           });
-          form.append(titleInput, notesInput, dueInput, repeat, custom, sharedLabel, save, archive, series);
+          form.append(titleInput, notesInput, dueInput, repeat, custom, sharedLabel, assignees, save, archive, series);
           form.addEventListener("submit", async (event) => {
             event.preventDefault();
             if (!titleInput.value.trim()) {
@@ -161,7 +183,9 @@
                 due_at: dueInput.value || null,
                 repeat_interval: repeat.value,
                 custom_next_at: repeat.value === "custom" ? custom.value : null,
-                is_shared: shared.checked
+                is_shared: shared.checked,
+                assigned_user_ids: Array.from(form.querySelectorAll('input[name="assigned_user_ids"]:checked'))
+                  .map((input) => Number(input.value))
               };
               await apiRequest("/api/v2/tasks/" + item.id, {
                 method: "PATCH", headers: { "Content-Type": "application/json" },

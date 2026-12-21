@@ -241,3 +241,8 @@ button { color: inherit; }
 
 .fc-birthday-actions { display: flex; flex-wrap: wrap; gap: 5px; }
 .fc-birthday-actions .fc-small-button { padding: 6px 8px; font-size: 10px; }
+
+.fc-task-assignees { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 9px; margin: 0; padding: 8px; border: 1px solid var(--fc-border); border-radius: 10px; }
+.fc-task-assignees legend { padding: 0 4px; color: var(--fc-muted); font-size: 10px; }
+.fc-task-assignees .fc-check-line { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 360px) { .fc-task-assignees { grid-template-columns: 1fr; } }
