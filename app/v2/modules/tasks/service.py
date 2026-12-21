@@ -242,6 +242,7 @@ def serialize_task(task: Task, db: Session | None = None) -> dict:
         "custom_next_at": task.custom_next_at.isoformat() if task.custom_next_at else None,
         "recurrence_root_id": task.recurrence_root_id,
         "is_shared": task.is_shared, "is_completed": task.is_completed,
-        "is_archived": task.is_archived, "parent_task_id": task.parent_task_id,
+        "is_archived": task.is_archived, "created_by": task.created_by,
+        "parent_task_id": task.parent_task_id,
         "assigned_user_ids": repository.get_assignee_ids(db, task.id) if db is not None else [],
     }

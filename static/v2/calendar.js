@@ -24,8 +24,10 @@
       const date = document.createElement("span");
       if (item.item_type === "task") {
         title.textContent = item.title + (item.is_completed ? " · выполнено" : " · задача");
-        date.textContent = formatDate(item.starts_at);
+        date.textContent = formatDate(item.starts_at) +
+          (item.repeat_interval !== "once" ? " · повторяется" : "");
         row.append(title, date);
+
         if (!item.is_completed) {
           const done = document.createElement("button");
           done.type = "button";
@@ -46,6 +48,133 @@
             }
           });
           row.append(done);
+        }
+
+        if (item.created_by === snapshot.current_user_id) {
+          const editor = document.createElement("details");
+          editor.className = "fc-task-editor";
+          const summary = document.createElement("summary");
+          summary.textContent = "Изменить";
+          const form = document.createElement("form");
+          form.className = "fc-meal-form";
+          const makeInput = (name, type, value, labelText) => {
+            const input = document.createElement("input");
+            input.name = name;
+            input.type = type;
+            input.value = value || "";
+            input.setAttribute("aria-label", labelText);
+            if (type === "text") input.maxLength = name === "title" ? 200 : 4000;
+            return input;
+          };
+          const titleInput = makeInput("title", "text", item.title, "Название задачи");
+          const notesInput = document.createElement("textarea");
+          notesInput.name = "notes";
+          notesInput.rows = 2;
+          notesInput.maxLength = 4000;
+          notesInput.value = item.notes || "";
+          notesInput.placeholder = "Описание (необязательно)";
+          const due = item.due_at ? new Date(item.due_at) : null;
+          const dueValue = due ? new Date(due.getTime() - due.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
+          const dueInput = makeInput("due_at", "datetime-local", dueValue, "Срок задачи");
+          const repeat = document.createElement("select");
+          repeat.name = "repeat_interval";
+          repeat.setAttribute("aria-label", "Повторение задачи");
+          [["once","Без повтора"],["daily","Каждый день"],["weekly","Каждую неделю"],
+           ["monthly","Каждый месяц"],["3months","Раз в 3 месяца"],["6months","Раз в 6 месяцев"],
+           ["yearly","Каждый год"],["custom","В свою дату"]].forEach(([value,label]) => {
+            const option = document.createElement("option");
+            option.value = value;
+            option.textContent = label;
+            repeat.append(option);
+          });
+          repeat.value = item.repeat_interval || "once";
+          const custom = makeInput("custom_next_at", "datetime-local", item.custom_next_at ?
+            new Date(new Date(item.custom_next_at).getTime() - new Date(item.custom_next_at).getTimezoneOffset() * 60000).toISOString().slice(0,16) : "",
+            "Следующая дата произвольного повтора");
+          const sharedLabel = document.createElement("label");
+          sharedLabel.className = "fc-check-line";
+          const shared = document.createElement("input");
+          shared.type = "checkbox";
+          shared.name = "is_shared";
+          shared.checked = Boolean(item.is_shared);
+          sharedLabel.append(shared, document.createTextNode(" Видно всей семье"));
+          const save = document.createElement("button");
+          save.type = "submit";
+          save.className = "fc-small-button";
+          save.textContent = "Сохранить задачу";
+          const archive = document.createElement("button");
+          archive.type = "button";
+          archive.className = "fc-small-button";
+          archive.textContent = "В архив";
+          archive.addEventListener("click", async () => {
+            if (!window.confirm("Переместить задачу в архив?")) return;
+            archive.disabled = true;
+            try {
+              await apiRequest("/api/v2/tasks/" + item.id, {
+                method: "PATCH", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ is_archived: true })
+              });
+              await refreshDashboard();
+            } catch (error) {
+              document.getElementById("dashboard-note").textContent = error.message;
+              archive.disabled = false;
+            }
+          });
+          const series = document.createElement("button");
+          series.type = "button";
+          series.className = "fc-small-button";
+          series.textContent = "Архивировать открытые повторы";
+          series.hidden = !item.recurrence_root_id && item.repeat_interval === "once";
+          series.addEventListener("click", async () => {
+            if (!window.confirm("Архивировать все незавершённые задачи этой серии? История выполнения сохранится.")) return;
+            series.disabled = true;
+            try {
+              await apiRequest("/api/v2/tasks/" + item.id + "/series/archive", { method: "POST" });
+              await refreshDashboard();
+            } catch (error) {
+              document.getElementById("dashboard-note").textContent = error.message;
+              series.disabled = false;
+            }
+          });
+          form.append(titleInput, notesInput, dueInput, repeat, custom, sharedLabel, save, archive, series);
+          form.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            if (!titleInput.value.trim()) {
+              titleInput.focus();
+              return;
+            }
+            if (repeat.value !== "once" && !dueInput.value) {
+              dueInput.focus();
+              document.getElementById("dashboard-note").textContent = "Для повторяющейся задачи укажите срок.";
+              return;
+            }
+            if (repeat.value === "custom" && !custom.value) {
+              custom.focus();
+              document.getElementById("dashboard-note").textContent = "Укажите следующую дату повтора.";
+              return;
+            }
+            save.disabled = true;
+            try {
+              const payload = {
+                title: titleInput.value.trim(),
+                notes: notesInput.value,
+                due_at: dueInput.value || null,
+                repeat_interval: repeat.value,
+                custom_next_at: repeat.value === "custom" ? custom.value : null,
+                is_shared: shared.checked
+              };
+              await apiRequest("/api/v2/tasks/" + item.id, {
+                method: "PATCH", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+              });
+              await refreshDashboard();
+            } catch (error) {
+              document.getElementById("dashboard-note").textContent = error.message;
+              save.disabled = false;
+            }
+          });
+          editor.append(summary, form);
+          row.append(editor);
         }
         list.append(row);
         return;

@@ -133,6 +133,11 @@ button { color: inherit; }
 .fc-event-form input:first-child { grid-column: 1 / -1; }
 .fc-event-row { display: flex; flex-direction: column; gap: 3px; padding: 8px 2px; border-bottom: 1px solid var(--fc-border); }
 .fc-event-row:last-child { border-bottom: 0; }
+.fc-task-editor { margin-top: 5px; }
+.fc-task-editor summary { color: var(--fc-accent); font-size: 11px; cursor: pointer; }
+.fc-task-editor .fc-meal-form { padding: 8px; border: 1px solid var(--fc-border); border-radius: 11px; background: var(--fc-surface-raised); }
+.fc-task-editor .fc-small-button { padding: 0 9px; }
+
 .fc-event-row strong { font-size: 12px; font-weight: 650; }
 .fc-event-row span { color: var(--fc-muted); font-size: 10px; }
 
