@@ -12,12 +12,12 @@
     if (!items.length) {
       const empty = document.createElement("p");
       empty.className = "fc-list-empty";
-      empty.textContent = "Ближайших событий и задач пока нет.";
+      empty.textContent = "На выбранную дату событий и задач нет.";
       list.append(empty);
       return;
     }
 
-    items.slice(0, 8).forEach((item) => {
+    items.forEach((item) => {
       const row = document.createElement("div");
       row.className = "fc-event-row" + (item.item_type === "task" ? " fc-agenda-task" : "");
       const title = document.createElement("strong");

@@ -120,6 +120,15 @@ button { color: inherit; }
 .fc-quick-form input:focus { border-color: var(--fc-accent); }
 .fc-quick-form button { flex: 0 0 39px; width: 39px; height: 39px; border: 0; border-radius: 11px; background: var(--fc-accent-strong); color: white; font-size: 21px; cursor: pointer; }
 .fc-quick-form button:disabled { opacity: .6; }
+.fc-calendar-head { align-items: flex-start; }
+.fc-calendar-controls { display: flex; align-items: center; gap: 5px; }
+.fc-calendar-controls button { min-height: 32px; padding: 0 8px; border: 1px solid var(--fc-border); border-radius: 9px; background: var(--fc-surface-soft); color: var(--fc-text); font-size: 12px; cursor: pointer; }
+.fc-calendar-controls input { width: 132px; min-width: 0; min-height: 32px; padding: 0 6px; border: 1px solid var(--fc-border); border-radius: 9px; background: var(--fc-surface-soft); color: var(--fc-text); font: inherit; font-size: 11px; }
+@media (max-width: 420px) {
+  .fc-calendar-head { flex-direction: column; }
+  .fc-calendar-controls { width: 100%; }
+  .fc-calendar-controls input { flex: 1; width: auto; }
+}
 .fc-event-form { display: grid; grid-template-columns: minmax(0, 1fr) 39px; }
 .fc-event-form input:first-child { grid-column: 1 / -1; }
 .fc-event-row { display: flex; flex-direction: column; gap: 3px; padding: 8px 2px; border-bottom: 1px solid var(--fc-border); }

@@ -116,9 +116,14 @@
       </article>
 
       <article class="fc-card fc-card-half">
-        <div class="fc-card-head">
+        <div class="fc-card-head fc-calendar-head">
           <div class="fc-card-title"><span class="fc-card-icon">⌁</span> Семейный календарь</div>
-          <span class="fc-card-link">Открыть</span>
+          <div class="fc-calendar-controls">
+            <button type="button" id="calendar-prev" aria-label="Предыдущий день">‹</button>
+            <input id="calendar-date" type="date" aria-label="Выбрать дату календаря">
+            <button type="button" id="calendar-next" aria-label="Следующий день">›</button>
+            <button type="button" id="calendar-today">Сегодня</button>
+          </div>
         </div>
         <div class="fc-data-list" id="calendar-list"><p class="fc-list-empty">Ближайших событий пока нет.</p></div>
         <form class="fc-quick-form fc-event-form" id="quick-event-form">

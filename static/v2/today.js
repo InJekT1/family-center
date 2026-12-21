@@ -566,15 +566,35 @@
     window.FamilyCenterCalendar?.render({ snapshot, apiRequest, refreshDashboard: showDashboard });
   };
 
+  let selectedCalendarDate = "";
+  const localDateString = (value) => {
+    const pad = (part) => String(part).padStart(2, "0");
+    return value.getFullYear() + "-" + pad(value.getMonth() + 1) + "-" + pad(value.getDate());
+  };
+  const shiftCalendarDate = (days) => {
+    if (!selectedCalendarDate) selectedCalendarDate = localDateString(new Date());
+    const next = new Date(selectedCalendarDate + "T12:00:00");
+    next.setDate(next.getDate() + days);
+    selectedCalendarDate = localDateString(next);
+    showDashboard().catch((error) => {
+      document.getElementById("dashboard-note").textContent = error.message;
+    });
+  };
+
   let settingsController = null;
 
   const showDashboard = async () => {
     const response = await fetch("/api/v2/dashboard/snapshot", { credentials: "same-origin" });
     if (!response.ok) throw new Error("Сессия завершена. Войдите снова.");
     const snapshot = await response.json();
-    const agendaStart = new Date((snapshot.date || new Date().toISOString().slice(0, 10)) + "T00:00:00");
-    const agendaEnd = new Date(agendaStart);
-    agendaEnd.setDate(agendaEnd.getDate() + 30);
+    const currentDate = snapshot.date || localDateString(new Date());
+    if (!selectedCalendarDate) selectedCalendarDate = currentDate;
+    const agendaStart = new Date(selectedCalendarDate + "T00:00:00");
+    const agendaEnd = new Date(selectedCalendarDate + "T23:59:59");
+    const calendarDateInput = document.getElementById("calendar-date");
+    if (calendarDateInput && calendarDateInput.value !== selectedCalendarDate) {
+      calendarDateInput.value = selectedCalendarDate;
+    }
     const formatLocalDateTime = (value) => {
       const pad = (part) => String(part).padStart(2, "0");
       return value.getFullYear() + "-" + pad(value.getMonth() + 1) + "-" +
@@ -603,6 +623,22 @@
     }
     setView(true);
   };
+
+  document.getElementById("calendar-date")?.addEventListener("change", (event) => {
+    if (!event.target.value) return;
+    selectedCalendarDate = event.target.value;
+    showDashboard().catch((error) => {
+      document.getElementById("dashboard-note").textContent = error.message;
+    });
+  });
+  document.getElementById("calendar-prev")?.addEventListener("click", () => shiftCalendarDate(-1));
+  document.getElementById("calendar-next")?.addEventListener("click", () => shiftCalendarDate(1));
+  document.getElementById("calendar-today")?.addEventListener("click", () => {
+    selectedCalendarDate = "";
+    showDashboard().catch((error) => {
+      document.getElementById("dashboard-note").textContent = error.message;
+    });
+  });
 
   settingsController = window.FamilyCenterSettings?.init({
     apiRequest, refreshDashboard: showDashboard, root
