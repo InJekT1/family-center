@@ -14,12 +14,19 @@ depends_on = None
 
 def upgrade():
     op.add_column("tasks", sa.Column("parent_task_id", sa.Integer(), nullable=True))
-    op.create_foreign_key("fk_tasks_parent_task_id_tasks", "tasks", "tasks",
-                          ["parent_task_id"], ["id"], ondelete="SET NULL")
+    with op.batch_alter_table("tasks") as batch_op:
+        batch_op.create_foreign_key(
+            "fk_tasks_parent_task_id_tasks",
+            "tasks",
+            ["parent_task_id"],
+            ["id"],
+            ondelete="SET NULL",
+        )
     op.create_index("ix_tasks_parent_task_id", "tasks", ["parent_task_id"])
 
 
 def downgrade():
     op.drop_index("ix_tasks_parent_task_id", table_name="tasks")
-    op.drop_constraint("fk_tasks_parent_task_id_tasks", "tasks", type_="foreignkey")
-    op.drop_column("tasks", "parent_task_id")
+    with op.batch_alter_table("tasks") as batch_op:
+        batch_op.drop_constraint("fk_tasks_parent_task_id_tasks", type_="foreignkey")
+        batch_op.drop_column("parent_task_id")

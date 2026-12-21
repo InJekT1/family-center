@@ -17,14 +17,21 @@ def upgrade():
                                      nullable=False, server_default="once"))
     op.add_column("tasks", sa.Column("custom_next_at", sa.DateTime(), nullable=True))
     op.add_column("tasks", sa.Column("recurrence_root_id", sa.Integer(), nullable=True))
-    op.create_foreign_key("fk_tasks_recurrence_root_id_tasks", "tasks", "tasks",
-                          ["recurrence_root_id"], ["id"], ondelete="SET NULL")
+    with op.batch_alter_table("tasks") as batch_op:
+        batch_op.create_foreign_key(
+            "fk_tasks_recurrence_root_id_tasks",
+            "tasks",
+            ["recurrence_root_id"],
+            ["id"],
+            ondelete="SET NULL",
+        )
     op.create_index("ix_tasks_recurrence_root_id", "tasks", ["recurrence_root_id"])
 
 
 def downgrade():
     op.drop_index("ix_tasks_recurrence_root_id", table_name="tasks")
-    op.drop_constraint("fk_tasks_recurrence_root_id_tasks", "tasks", type_="foreignkey")
-    op.drop_column("tasks", "recurrence_root_id")
-    op.drop_column("tasks", "custom_next_at")
-    op.drop_column("tasks", "repeat_interval")
+    with op.batch_alter_table("tasks") as batch_op:
+        batch_op.drop_constraint("fk_tasks_recurrence_root_id_tasks", type_="foreignkey")
+        batch_op.drop_column("recurrence_root_id")
+        batch_op.drop_column("custom_next_at")
+        batch_op.drop_column("repeat_interval")
