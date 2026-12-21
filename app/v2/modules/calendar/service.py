@@ -74,8 +74,12 @@ def update_event(db: Session, user: User, event_id: int, payload: EventUpdate) -
         raise ValueError("Для произвольного повтора укажите следующую дату")
     if interval != "custom" and custom is not None:
         changes.setdefault("custom_next_at", None)
-    if custom is not None and custom <= start:
-        raise ValueError("Следующее напоминание должно быть позже текущего")
+    if custom is not None:
+        try:
+            if custom <= start:
+                raise ValueError("Следующее напоминание должно быть позже текущего")
+        except TypeError as exc:
+            raise ValueError("Даты события должны использовать совместимые часовые пояса") from exc
     for field, value in changes.items():
         if field in {"title", "notes"} and value is not None:
             value = value.strip()

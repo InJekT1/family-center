@@ -1,11 +1,12 @@
 from datetime import datetime
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .recurrence import REPEAT_INTERVALS
 
 
 class EventFields(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     title: str = Field(min_length=1, max_length=200)
     notes: str = Field(default="", max_length=4000)
     starts_at: datetime
@@ -48,6 +49,7 @@ class EventCreate(EventFields):
 
 
 class EventUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     title: str | None = Field(default=None, min_length=1, max_length=200)
     notes: str | None = Field(default=None, max_length=4000)
     starts_at: datetime | None = None

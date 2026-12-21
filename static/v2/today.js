@@ -600,6 +600,34 @@
         row.append(done);
       }
       if (item.created_by === snapshot.current_user_id) {
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.className = "fc-text-button";
+        edit.textContent = "Изменить";
+        edit.addEventListener("click", async () => {
+          const nextTitle = window.prompt("Название события", item.title);
+          if (nextTitle === null) return;
+          const currentLocal = new Date(item.starts_at);
+          const localValue = new Date(currentLocal.getTime() - currentLocal.getTimezoneOffset() * 60000)
+            .toISOString().slice(0, 16);
+          const nextDate = window.prompt("Дата и время (ГГГГ-ММ-ДДTчч:мм)", localValue);
+          if (nextDate === null) return;
+          edit.disabled = true;
+          try {
+            await apiRequest("/api/v2/calendar/events/" + item.id, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ title: nextTitle, starts_at: nextDate })
+            });
+            await showDashboard();
+          } catch (error) {
+            document.getElementById("dashboard-note").textContent = error.message;
+            edit.disabled = false;
+          }
+        });
+        row.append(edit);
+      }
+      if (item.created_by === snapshot.current_user_id) {
         const remove = document.createElement("button");
         remove.type = "button";
         remove.className = "fc-text-button";

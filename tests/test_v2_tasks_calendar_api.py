@@ -24,8 +24,12 @@ class V2TaskCalendarApiTests(unittest.TestCase):
             db.flush()
             self.family_id = family.id
             foreign_task = Task(family_id=other.id, created_by=1, title="Чужая задача")
-            db.add(User(id=1, username="member-a", display_name="Участник",
-                        hashed_password=hash_password("family password"), family_id=family.id))
+            db.add_all([
+                User(id=1, username="member-a", display_name="Участник",
+                     hashed_password=hash_password("family password"), family_id=family.id),
+                User(id=2, username="member-b", display_name="Второй участник",
+                     hashed_password=hash_password("family password"), family_id=family.id),
+            ])
             db.flush()
             foreign_task.created_by = 1
             db.add(foreign_task)
@@ -164,6 +168,59 @@ class V2TaskCalendarApiTests(unittest.TestCase):
             headers=self.headers(),
         )
         self.assertEqual(outsider.status_code, 409)
+
+
+    def test_calendar_visibility_and_author_permissions(self):
+        shared = self.client.post(
+            "/api/v2/calendar/events",
+            json={"title": "Семейное событие", "starts_at": "2026-12-22T12:00:00",
+                  "is_shared": True},
+            headers=self.headers(),
+        )
+        private = self.client.post(
+            "/api/v2/calendar/events",
+            json={"title": "Личное событие", "starts_at": "2026-12-22T13:00:00",
+                  "is_shared": False},
+            headers=self.headers(),
+        )
+        self.assertEqual(shared.status_code, 201)
+        self.assertEqual(private.status_code, 201)
+        second = TestClient(create_app(
+            Settings(session_secret="task-calendar-test-secret-more-than-32-bytes",
+                    database_url="sqlite://", cookie_secure=False),
+            session_factory=self.factory,
+        ))
+        try:
+            csrf = second.get("/api/v2/auth/csrf").json()["csrf_token"]
+            login = second.post(
+                "/api/v2/auth/login",
+                json={"username": "member-b", "password": "family password"},
+                headers={"x-csrf-token": csrf},
+            )
+            self.assertEqual(login.status_code, 200)
+            visible = second.get("/api/v2/calendar/events").json()["items"]
+            visible_ids = {item["id"] for item in visible}
+            self.assertIn(shared.json()["id"], visible_ids)
+            self.assertNotIn(private.json()["id"], visible_ids)
+            self.assertEqual(second.patch(
+                f"/api/v2/calendar/events/{shared.json()['id']}",
+                json={"title": "Подмена"}, headers={"x-csrf-token": csrf},
+            ).status_code, 403)
+            self.assertEqual(second.delete(
+                f"/api/v2/calendar/events/{shared.json()['id']}",
+                headers={"x-csrf-token": csrf},
+            ).status_code, 403)
+        finally:
+            second.close()
+
+    def test_calendar_rejects_unknown_payload_fields(self):
+        response = self.client.post(
+            "/api/v2/calendar/events",
+            json={"title": "Событие", "starts_at": "2026-12-22T12:00:00",
+                  "unexpected_field": "ignored data"},
+            headers=self.headers(),
+        )
+        self.assertEqual(response.status_code, 422)
 
 
 if __name__ == "__main__":

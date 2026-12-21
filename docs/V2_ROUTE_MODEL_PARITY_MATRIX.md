@@ -167,7 +167,7 @@ Status meanings:
 | Store / `stores`, ProductCatalog / `product_catalog`, PurchaseReceipt / `purchase_receipts` | — | Missing |
 | Recipe / `recipes` | Recipe | Partial: inspect field compatibility |
 | WeeklyMealPlan / `weekly_meal_plan`, DatedMealPlan / `dated_meal_plans` | WeeklyMealPlan, DatedMealPlan | Partial: inspect field compatibility |
-| Birthday / `birthdays` | — | Missing |
+| Birthday / `birthdays` | Birthday (`birthdays_v2`) | Partial: V2 CRUD/privacy exists; legacy rows are not migrated yet |
 | ChatRoom / `chat_rooms`, ChatMessage / `chat_messages` | — | Missing |
 | CarProfile / `car_profiles`, CarLog / `car_logs` | — | Missing |
 | EnglishWord / `english_words`, UserEnglishProgress / `user_english_progress`, UserEnglishLevel / `user_english_levels`, EnglishCourseSnapshot / `english_course_snapshots` | — | Missing |
@@ -183,7 +183,7 @@ Status meanings:
 2. Finance category update/delete, transaction update/delete, account update/delete/share/allocation, mandatory-payment update/delete and full period-distribution behavior.
 3. Store/product catalog, base basket, shopping funds, batch actions, receipt workflow and chat imports.
 4. Task-list hierarchy, recurring reminders, batch completion and fine-grained allowed-users visibility.
-5. Birthday management and birthday dashboard content.
+5. Legacy birthday data reconciliation; V2 birthday management and dashboard content are implemented.
 6. Chat rooms/messages/voice/realtime and forwarding.
 7. English progress/lesson API and the cumulative vocabulary learning experience.
 8. Health treatment, medication, doctor appointments and checkup history.
@@ -194,7 +194,7 @@ Status meanings:
 
 1. Finish endpoint and field-level contract tests for already-present V2 domains (finance, shopping, recipes, meals, tasks, calendar).
 2. Add missing CRUD routes only after matching V2 service and schema semantics are explicit.
-3. Remaining missing domains include calendar reminders, stores/receipts, English, health, vehicle/storage, chat/realtime and push.
+3. Remaining missing domains include legacy calendar data/push delivery, stores/receipts, English, health, vehicle/storage, chat/realtime and push.
 4. Wire dashboard sections only to real services; remove placeholder values when their modules are implemented.
 5. Add route registry tests that enumerate expected method/path pairs for each V2 router and ensure every protected mutation requires CSRF and authentication.
 6. Run the complete test suite and migration checks on an isolated database.

@@ -40,7 +40,7 @@ Status: inventory only; no legacy files deleted and no runtime entrypoint change
 | family | models, repository, schemas, service, router | Family creation, overview, admin rename, invite rotation and safe join flow registered |
 | dashboard | router | Registered; partial snapshot with documented empty/None sections |
 | tasks | models, repository, router, schemas, service | Router registered |
-| calendar | models, repository, router, schemas, service, recurrence | Router registered; recurring reminders, custom next date, scoped visibility and completion endpoint implemented; migration 0008 pending CI verification |
+| calendar | models, repository, router, schemas, service, recurrence | Router registered; recurring reminders, custom next date, scoped visibility and completion endpoint implemented; migration 0008 added; schema/API CI verification completed on the latest green run |
 | shopping | models, router, schemas, service | Router registered |
 | recipes | models, router, schemas, service | Router registered |
 | meals | models, router, schemas, service | Router registered |
