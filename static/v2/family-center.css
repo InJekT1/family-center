@@ -246,3 +246,12 @@ button { color: inherit; }
 .fc-task-assignees legend { padding: 0 4px; color: var(--fc-muted); font-size: 10px; }
 .fc-task-assignees .fc-check-line { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 360px) { .fc-task-assignees { grid-template-columns: 1fr; } }
+
+.fc-calendar-task-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 8px 0; color: var(--fc-muted); font-size: 11px; }
+.fc-calendar-task-tools select { min-width: 0; max-width: 100%; min-height: 34px; padding: 0 8px; border: 1px solid var(--fc-border); border-radius: 9px; background: var(--fc-surface-soft); color: var(--fc-text); font: inherit; }
+.fc-calendar-task-tools .fc-small-button { min-height: 34px; margin: 0; }
+.fc-calendar-task-tools .fc-small-button:disabled { opacity: .45; cursor: not-allowed; }
+.fc-task-select { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; color: var(--fc-muted); font-size: 10px; }
+.fc-task-select input { accent-color: var(--fc-accent); }
+.fc-task-assignees input:disabled { opacity: .4; }
+@media (max-width: 420px) { .fc-calendar-task-tools { gap: 6px; } .fc-calendar-task-tools select { flex: 1 1 130px; } }

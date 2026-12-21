@@ -3,21 +3,88 @@
     day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"
   });
 
+  let activeTaskFilter = "all";
+  const selectedBatchTaskIds = new Set();
+
   const render = ({ snapshot, apiRequest, refreshDashboard }) => {
     const list = document.getElementById("calendar-list");
     if (!list) return;
     list.replaceChildren();
-    const items = snapshot.calendar_agenda?.items ||
+    const allItems = snapshot.calendar_agenda?.items ||
       (snapshot.calendar_events || []).map((event) => ({ ...event, item_type: "event" }));
-    if (!items.length) {
+    const filter = document.getElementById("calendar-task-filter");
+    if (filter) {
+      if (!filter.dataset.initialized) {
+        filter.value = activeTaskFilter;
+        filter.addEventListener("change", () => {
+          activeTaskFilter = filter.value;
+          render({ snapshot, apiRequest, refreshDashboard });
+        });
+        filter.dataset.initialized = "true";
+      }
+      const known = new Set(Array.from(filter.options, (option) => option.value));
+      (snapshot.family?.members || []).forEach((member) => {
+        const value = "member:" + member.id;
+        if (!known.has(value)) {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = "Исполнитель: " + member.display_name;
+          filter.append(option);
+        }
+      });
+      filter.value = activeTaskFilter;
+    }
+    const visibleItems = allItems.filter((item) => {
+      if (item.item_type !== "task" || activeTaskFilter === "all") return true;
+      if (activeTaskFilter === "mine") return Number(item.created_by) === Number(snapshot.current_user_id);
+      if (activeTaskFilter === "assigned") return (item.assigned_user_ids || []).some(
+        (id) => Number(id) === Number(snapshot.current_user_id));
+      if (activeTaskFilter.startsWith("member:")) {
+        const memberId = Number(activeTaskFilter.slice(7));
+        return (item.assigned_user_ids || []).some((id) => Number(id) === memberId);
+      }
+      return true;
+    });
+    const completeSelected = document.getElementById("calendar-task-complete-selected");
+    const selectedCount = document.getElementById("calendar-task-selected-count");
+    const updateBatchControls = () => {
+      const available = Array.from(selectedBatchTaskIds).filter((id) =>
+        visibleItems.some((item) => item.item_type === "task" && Number(item.id) === id && !item.is_completed));
+      selectedBatchTaskIds.clear();
+      available.forEach((id) => selectedBatchTaskIds.add(id));
+      if (completeSelected) completeSelected.disabled = available.length === 0;
+      if (selectedCount) selectedCount.textContent = available.length ? "Выбрано: " + available.length : "";
+    };
+    if (completeSelected && !completeSelected.dataset.initialized) {
+      completeSelected.addEventListener("click", async () => {
+        const ids = Array.from(selectedBatchTaskIds);
+        if (!ids.length) return;
+        completeSelected.disabled = true;
+        try {
+          await apiRequest("/api/v2/tasks/complete-batch", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ task_ids: ids, completed: true })
+          });
+          selectedBatchTaskIds.clear();
+          await refreshDashboard();
+        } catch (error) {
+          document.getElementById("dashboard-note").textContent = error.message;
+          completeSelected.disabled = false;
+        }
+      });
+      completeSelected.dataset.initialized = "true";
+    }
+    if (!visibleItems.length) {
       const empty = document.createElement("p");
       empty.className = "fc-list-empty";
-      empty.textContent = "На выбранную дату событий и задач нет.";
+      empty.textContent = "По этому фильтру задач нет.";
       list.append(empty);
+      updateBatchControls();
       return;
     }
 
-    items.forEach((item) => {
+    visibleItems.forEach((item) => {
       const row = document.createElement("div");
       row.className = "fc-event-row" + (item.item_type === "task" ? " fc-agenda-task" : "");
       const title = document.createElement("strong");
@@ -34,6 +101,19 @@
         row.append(title, date);
 
         if (!item.is_completed) {
+          const selectLabel = document.createElement("label");
+          selectLabel.className = "fc-task-select";
+          const selectTask = document.createElement("input");
+          selectTask.type = "checkbox";
+          selectTask.checked = selectedBatchTaskIds.has(Number(item.id));
+          selectTask.setAttribute("aria-label", "Выбрать задачу " + item.title);
+          selectTask.addEventListener("change", () => {
+            if (selectTask.checked) selectedBatchTaskIds.add(Number(item.id));
+            else selectedBatchTaskIds.delete(Number(item.id));
+            updateBatchControls();
+          });
+          selectLabel.append(selectTask, document.createTextNode(" Выбрать"));
+          row.append(selectLabel);
           const done = document.createElement("button");
           done.type = "button";
           done.className = "fc-text-button";
@@ -109,6 +189,12 @@
           assigneesLegend.textContent = "Исполнители";
           assignees.append(assigneesLegend);
           const selectedAssignees = new Set((item.assigned_user_ids || []).map(Number));
+          const syncAssigneeAvailability = () => {
+            assignees.querySelectorAll('input[name="assigned_user_ids"]').forEach((input) => {
+              input.disabled = !shared.checked && Number(input.value) !== Number(snapshot.current_user_id);
+              if (input.disabled) input.checked = false;
+            });
+          };
           (snapshot.family?.members || []).forEach((member) => {
             const memberLabel = document.createElement("label");
             memberLabel.className = "fc-check-line";
@@ -158,6 +244,8 @@
               series.disabled = false;
             }
           });
+          shared.addEventListener("change", syncAssigneeAvailability);
+          syncAssigneeAvailability();
           form.append(titleInput, notesInput, dueInput, repeat, custom, sharedLabel, assignees, save, archive, series);
           form.addEventListener("submit", async (event) => {
             event.preventDefault();
@@ -272,6 +360,7 @@
       }
       list.append(row);
     });
+    updateBatchControls();
   };
 
   window.FamilyCenterCalendar = { render };

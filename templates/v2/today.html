@@ -125,6 +125,16 @@
             <button type="button" id="calendar-today">Сегодня</button>
           </div>
         </div>
+        <div class="fc-calendar-task-tools" id="calendar-task-tools">
+          <label for="calendar-task-filter">Показать</label>
+          <select id="calendar-task-filter" aria-label="Фильтр задач">
+            <option value="all">Все задачи</option>
+            <option value="mine">Созданные мной</option>
+            <option value="assigned">Назначенные мне</option>
+          </select>
+          <button type="button" class="fc-small-button" id="calendar-task-complete-selected" disabled>Завершить выбранные</button>
+          <span id="calendar-task-selected-count" aria-live="polite"></span>
+        </div>
         <div class="fc-data-list" id="calendar-list"><p class="fc-list-empty">Ближайших событий пока нет.</p></div>
         <form class="fc-quick-form fc-event-form" id="quick-event-form">
           <input name="title" maxlength="200" placeholder="Название события" aria-label="Название события" required>

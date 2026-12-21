@@ -27,6 +27,22 @@ class V2CalendarTaskEditorAssetTests(unittest.TestCase):
         self.assertIn('" · Исполнители: " + assignedNames.join(", ")', script)
         self.assertIn("fc-task-assignees", script)
 
+    def test_calendar_has_task_filters_and_batch_completion_controls(self):
+        template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
+        for value in ("calendar-task-filter", "calendar-task-complete-selected", "calendar-task-selected-count"):
+            self.assertIn(value, template)
+        self.assertIn('activeTaskFilter === "mine"', script)
+        self.assertIn('activeTaskFilter === "assigned"', script)
+        self.assertIn('activeTaskFilter.startsWith("member:")', script)
+        self.assertIn('"/api/v2/tasks/complete-batch"', script)
+        self.assertIn("selectedBatchTaskIds", script)
+
+    def test_private_task_editor_does_not_allow_assigning_other_family_members(self):
+        script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
+        self.assertIn("input.disabled = !shared.checked && Number(input.value) !== Number(snapshot.current_user_id)", script)
+        self.assertIn('shared.addEventListener("change", syncAssigneeAvailability)', script)
+
     def test_task_serialization_exposes_creator_for_ui_permissions(self):
         service = (self.root / "app/v2/modules/tasks/service.py").read_text(encoding="utf-8")
         self.assertIn('"created_by": task.created_by', service)
