@@ -14,12 +14,17 @@ def list_tasks(db: Session, family_id: int, user_id: int, include_completed: boo
         query = query.where(Task.is_completed.is_(False))
     if not include_archived:
         query = query.where(Task.is_archived.is_(False))
-    return list(db.scalars(query.order_by(Task.is_archived.asc(), Task.is_completed.asc(),
-                                          Task.due_at.asc(), Task.id.desc())).all())
+    return list(db.scalars(query.order_by(Task.parent_task_id.asc(), Task.is_archived.asc(),
+                                          Task.is_completed.asc(), Task.due_at.asc(), Task.id.desc())).all())
 
 
 def get_task(db: Session, family_id: int, task_id: int) -> Task | None:
     return db.scalar(select(Task).where(Task.id == task_id, Task.family_id == family_id))
+
+
+def get_children(db: Session, family_id: int, parent_task_id: int) -> list[Task]:
+    return list(db.scalars(select(Task).where(Task.family_id == family_id,
+                                               Task.parent_task_id == parent_task_id)).all())
 
 
 def get_tasks_by_ids(db: Session, family_id: int, task_ids: list[int]) -> list[Task]:

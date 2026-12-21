@@ -10,6 +10,7 @@ class TaskCreate(BaseModel):
     notes: str = Field(default="", max_length=4000)
     due_at: datetime | None = None
     is_shared: bool = True
+    parent_task_id: int | None = Field(default=None, gt=0)
 
     @model_validator(mode="after")
     def validate_title(self):
@@ -27,6 +28,7 @@ class TaskUpdate(BaseModel):
     is_shared: bool | None = None
     is_completed: bool | None = None
     is_archived: bool | None = None
+    parent_task_id: int | None = Field(default=None, gt=0)
 
     @model_validator(mode="after")
     def validate_patch(self):
