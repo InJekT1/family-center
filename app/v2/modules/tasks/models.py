@@ -15,6 +15,8 @@ class Task(Base):
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
     due_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
+    # Legacy V2 tasks remain family-visible after migration; newly created tasks may be private.
+    is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, index=True)
     is_completed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow,

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from ..identity.auth import require_csrf
@@ -13,8 +13,12 @@ def build_tasks_router(session_dependency):
     current_user = build_current_user_dependency(session_dependency)
 
     @router.get("")
-    def get_tasks(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
-        tasks = service.list_family_tasks(db, user)
+    def get_tasks(
+        include_completed: bool = Query(default=True),
+        user: User = Depends(current_user),
+        db: Session = Depends(session_dependency),
+    ):
+        tasks = service.list_family_tasks(db, user, include_completed=include_completed)
         return {"items": [service.serialize_task(task) for task in tasks]}
 
     @router.post("", status_code=status.HTTP_201_CREATED)

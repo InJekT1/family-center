@@ -11,8 +11,9 @@ Status: inventory only; no legacy files deleted and no runtime entrypoint change
 3. Legacy `app/main.py` has import/startup side effects (legacy create_all, realtime migrations, voice storage setup, English vocabulary seed); these must be deliberately replaced before production cutover.
 4. V2 dashboard integration still has documented placeholders, and legacy-only English, health, chat, vehicle, storage, voice and push workflows remain.
 5. Finance and calendar read-only migration dry-run tooling exists. Neither tool writes target rows; reports identify semantic/identity gaps. No production import is authorized.
-6. Calendar V2 now supports recurrence, scoped visibility, custom next date, completion and edit; legacy reminders still require reconciliation, timezone policy, allow-list precedence review and delivery/push parity.
-7. Do not treat successful isolated V2 tests as evidence that Amvera is running V2.
+6. Calendar V2 supports recurrence, scoped visibility, custom next date, completion and edit; legacy reminders still require reconciliation, timezone policy, allow-list precedence review and delivery/push parity.
+7. Task V2 now has shared/private visibility, owner mutation control, admin management of shared tasks, and a completed-task filter. Legacy task hierarchy, schedule/repeat semantics, archive, allow-lists and batch workflows remain parity gaps.
+8. Do not treat successful isolated V2 tests as evidence that Amvera is running V2.
 
 ## 2. Runtime and migration boundaries
 
@@ -32,7 +33,7 @@ Status: inventory only; no legacy files deleted and no runtime entrypoint change
 |---|---|---|
 | core / identity / family | Auth, sessions, profile, family membership | Routers registered, security tests present |
 | dashboard | Today aggregation | Partial; finance/health/priority placeholders remain |
-| tasks | Tasks and access rules | Registered; parity still under review |
+| tasks | Task CRUD and access controls | Shared/private visibility, owner-only private mutations, admin on shared, completed filter; legacy parity incomplete |
 | calendar | Event recurrence, visibility, completion | Implemented; migration 0008 and API tests; legacy import dry-run tooling added |
 | birthdays | Family/private birthday records | V2 storage and privacy CRUD; legacy birthday migration not done |
 | shopping / recipes / meals | Household planning | Registered; detailed parity incomplete |
@@ -44,7 +45,7 @@ Status: inventory only; no legacy files deleted and no runtime entrypoint change
 |---|---|---|
 | Family/User/auth | V2 identity/family | Reconcile sessions, profile fields, invitation and authorization |
 | Finance tables | V2 finance | Finish semantic mapping and dry-run reconciliation, including privacy and period history |
-| Task lists/items | V2 tasks | Compare recurring reminders, hierarchy, archive and batch completion |
+| Task lists/items | V2 tasks | Compare recurring reminders, hierarchy, archive, allowed-user rules and batch completion |
 | Calendar reminders | V2 calendar events | Run read-only dry-run; reconcile timezone, visibility/allow-lists, recurrence, identity and push |
 | Birthdays | birthdays_v2 | Map legacy records and gift fields, validate privacy |
 | Shopping/stores/receipts | V2 shopping | Map store/catalog/receipt, price, quantity, batch and history semantics |
@@ -76,12 +77,13 @@ Status: inventory only; no legacy files deleted and no runtime entrypoint change
 - [x] Record V2 module/migration inventory and legacy/V2 route matrix.
 - [x] Add read-only finance migration audit.
 - [x] Add read-only calendar reminders migration audit and privacy-conscious report.
+- [x] Add task visibility boundaries and API authorization tests.
 - [ ] Build model-field and permission-semantic matrix for every domain.
 
 ### Phase B — Feature parity
 - [ ] Complete V2 finance dashboard integration and reconciliation.
 - [ ] Complete shopping/recipes/meals behavior parity.
-- [ ] Port task-list hierarchy and batch workflows.
+- [ ] Port task-list hierarchy, repeat/schedule semantics, archive and batch workflows.
 - [ ] Decide and implement English, health, chat/realtime, vehicle, storage and push.
 - [ ] Test authorization, privacy, ownership, conversion and mobile API contracts.
 
