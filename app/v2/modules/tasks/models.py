@@ -15,9 +15,14 @@ class Task(Base):
     parent_task_id: Mapped[int | None] = mapped_column(
         ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    recurrence_root_id: Mapped[int | None] = mapped_column(
+        ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
     due_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
+    repeat_interval: Mapped[str] = mapped_column(String(12), nullable=False, default="once")
+    custom_next_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, index=True)
     is_completed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
     is_archived: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
