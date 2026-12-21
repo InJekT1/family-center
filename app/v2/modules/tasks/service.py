@@ -160,7 +160,8 @@ def update_task(db: Session, user: User, task_id: int, payload: TaskUpdate) -> T
     if assignee_ids is not None:
         if next_task is not None:
             db.flush()
-            repository.replace_assignees(db, next_task.id, repository.get_assignee_ids(db, task.id))
+            inherited_assignees = assignee_ids if assignee_ids is not None else repository.get_assignee_ids(db, task.id)
+            repository.replace_assignees(db, next_task.id, inherited_assignees)
         repository.replace_assignees(db, task.id, assignee_ids)
     db.commit()
     db.refresh(task)

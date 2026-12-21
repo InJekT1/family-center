@@ -96,7 +96,7 @@ class V2TaskAssigneesSeriesApiTests(unittest.TestCase):
         history = self.owner.get(f"/api/v2/tasks/{first['id']}/series").json()["items"]
         original = next(item for item in history if item["id"] == first["id"])
         self.assertTrue(original["is_completed"])
-        self.assertFalse(next(item for item in history if item["id"] != first["id"])["is_archived"] is False)
+        self.assertTrue(next(item for item in history if item["id"] != first["id"])["is_archived"])
 
 
 if __name__ == "__main__":
