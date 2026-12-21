@@ -16,6 +16,24 @@ def list_family_tasks(db: Session, user: User, include_completed: bool = True,
     return repository.list_tasks(db, user.family_id, user.id, include_completed, include_archived)
 
 
+def list_family_members(db: Session, user: User) -> list[dict]:
+    if not user.family_id:
+        return []
+    return [{"id": member.id, "display_name": member.display_name, "role": member.role}
+            for member in repository.get_family_users(db, user.family_id)]
+
+
+def _validate_assignees(db: Session, user: User, is_shared: bool, user_ids: list[int]) -> None:
+    if not user_ids:
+        return
+    if not is_shared and any(user_id != user.id for user_id in user_ids):
+        raise ValueError("Личную задачу можно назначить только себе")
+    members = repository.get_family_users(db, user.family_id)
+    valid_ids = {member.id for member in members}
+    if any(user_id not in valid_ids for user_id in user_ids):
+        raise ValueError("Исполнители должны состоять в вашей семье")
+
+
 def _validate_parent(db: Session, user: User, parent_task_id: int | None,
                      shared: bool, current_task_id: int | None = None) -> Task | None:
     if parent_task_id is None:
@@ -60,11 +78,17 @@ def create_task(db: Session, user: User, payload: TaskCreate) -> Task:
     _validate_recurrence(payload.parent_task_id, payload.due_at,
                          payload.repeat_interval, payload.custom_next_at)
     _validate_parent(db, user, payload.parent_task_id, payload.is_shared)
+    _validate_assignees(db, user, payload.is_shared, payload.assigned_user_ids)
     task = Task(family_id=user.family_id, created_by=user.id, title=payload.title.strip(),
                 notes=payload.notes.strip(), due_at=payload.due_at, is_shared=payload.is_shared,
                 parent_task_id=payload.parent_task_id, repeat_interval=payload.repeat_interval,
                 custom_next_at=payload.custom_next_at)
-    return repository.save_task(db, task)
+    db.add(task)
+    db.flush()
+    repository.replace_assignees(db, task.id, payload.assigned_user_ids)
+    db.commit()
+    db.refresh(task)
+    return task
 
 
 def can_mutate_task(user: User, task: Task) -> bool:
@@ -84,12 +108,10 @@ def _next_task(task: Task) -> Task | None:
     if following is None:
         return None
     interval = "once" if task.repeat_interval == "custom" else task.repeat_interval
-    return Task(
-        family_id=task.family_id, created_by=task.created_by, title=task.title, notes=task.notes,
-        due_at=following, repeat_interval=interval, custom_next_at=None,
-        is_shared=task.is_shared, parent_task_id=None, recurrence_root_id=task.recurrence_root_id or task.id,
-        is_completed=False, is_archived=False,
-    )
+    return Task(family_id=task.family_id, created_by=task.created_by, title=task.title, notes=task.notes,
+        due_at=following, repeat_interval=interval, custom_next_at=None, is_shared=task.is_shared,
+        parent_task_id=None, recurrence_root_id=task.recurrence_root_id or task.id,
+        is_completed=False, is_archived=False)
 
 
 def update_task(db: Session, user: User, task_id: int, payload: TaskUpdate) -> Task | None:
@@ -102,7 +124,7 @@ def update_task(db: Session, user: User, task_id: int, payload: TaskUpdate) -> T
     if "parent_task_id" in values:
         try:
             _validate_parent(db, user, values["parent_task_id"], values.get("is_shared", task.is_shared),
-                            current_task_id=task.id)
+                             current_task_id=task.id)
         except ValueError:
             return None
     if "is_shared" in values and values["is_shared"] != task.is_shared:
@@ -117,22 +139,32 @@ def update_task(db: Session, user: User, task_id: int, payload: TaskUpdate) -> T
     due_at = values.get("due_at", task.due_at)
     custom_next_at = values.get("custom_next_at", task.custom_next_at)
     parent_id = values.get("parent_task_id", task.parent_task_id)
+    shared = values.get("is_shared", task.is_shared)
     try:
         _validate_recurrence(parent_id, due_at, interval, custom_next_at)
+        if "assigned_user_ids" in values:
+            _validate_assignees(db, user, shared, values["assigned_user_ids"])
     except ValueError:
         return None
     was_completed = task.is_completed
+    assignee_ids = values.pop("assigned_user_ids", None)
     for field, value in values.items():
         if field in {"title", "notes"} and value is not None:
             value = value.strip()
         setattr(task, field, value)
     task.updated_at = datetime.utcnow()
     next_task = _next_task(task) if values.get("is_completed") is True and not was_completed else None
+    db.add(task)
     if next_task is not None:
-        repository.save_tasks(db, [task, next_task])
-        db.refresh(task)
-        return task
-    return repository.save_task(db, task)
+        db.add(next_task)
+    if assignee_ids is not None:
+        if next_task is not None:
+            db.flush()
+            repository.replace_assignees(db, next_task.id, repository.get_assignee_ids(db, task.id))
+        repository.replace_assignees(db, task.id, assignee_ids)
+    db.commit()
+    db.refresh(task)
+    return task
 
 
 def complete_batch(db: Session, user: User, payload: TaskBatchComplete) -> int | None:
@@ -143,17 +175,52 @@ def complete_batch(db: Session, user: User, payload: TaskBatchComplete) -> int |
         return None
     now = datetime.utcnow()
     changed = list(tasks)
+    new_pairs = []
     if payload.completed:
         for task in tasks:
             if not task.is_completed:
                 following = _next_task(task)
                 if following is not None:
                     changed.append(following)
+                    new_pairs.append((task, following))
     for task in tasks:
         task.is_completed = payload.completed
         task.updated_at = now
-    repository.save_tasks(db, changed)
+    db.add_all(changed)
+    db.flush()
+    for original, following in new_pairs:
+        repository.replace_assignees(db, following.id, repository.get_assignee_ids(db, original.id))
+    db.commit()
     return len(tasks)
+
+
+def get_task_series(db: Session, user: User, task_id: int) -> list[dict] | None:
+    if not user.family_id:
+        return None
+    task = repository.get_task(db, user.family_id, task_id)
+    if task is None or not (task.is_shared or task.created_by == user.id):
+        return None
+    root_id = task.recurrence_root_id or task.id
+    series = repository.list_series(db, user.family_id, root_id)
+    return [serialize_task(item, db) for item in series]
+
+
+def archive_open_series(db: Session, user: User, task_id: int) -> int | None:
+    if not user.family_id:
+        return None
+    task = repository.get_task(db, user.family_id, task_id)
+    if task is None or not can_mutate_task(user, task):
+        return None
+    root_id = task.recurrence_root_id or task.id
+    series = repository.list_series(db, user.family_id, root_id)
+    open_tasks = [item for item in series if not item.is_completed and not item.is_archived]
+    now = datetime.utcnow()
+    for item in open_tasks:
+        item.is_archived = True
+        item.updated_at = now
+    db.add_all(open_tasks)
+    db.commit()
+    return len(open_tasks)
 
 
 def remove_task(db: Session, user: User, task_id: int) -> bool:
@@ -166,7 +233,7 @@ def remove_task(db: Session, user: User, task_id: int) -> bool:
     return True
 
 
-def serialize_task(task: Task) -> dict:
+def serialize_task(task: Task, db: Session | None = None) -> dict:
     return {
         "id": task.id, "title": task.title, "notes": task.notes,
         "due_at": task.due_at.isoformat() if task.due_at else None,
@@ -175,4 +242,5 @@ def serialize_task(task: Task) -> dict:
         "recurrence_root_id": task.recurrence_root_id,
         "is_shared": task.is_shared, "is_completed": task.is_completed,
         "is_archived": task.is_archived, "parent_task_id": task.parent_task_id,
+        "assigned_user_ids": repository.get_assignee_ids(db, task.id) if db is not None else [],
     }

@@ -1,15 +1,14 @@
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from .models import Task
+from ..identity.models import User
+from .models import Task, TaskAssignee
 
 
 def list_tasks(db: Session, family_id: int, user_id: int, include_completed: bool = True,
                include_archived: bool = False) -> list[Task]:
-    query = select(Task).where(
-        Task.family_id == family_id,
-        or_(Task.is_shared.is_(True), Task.created_by == user_id),
-    )
+    query = select(Task).where(Task.family_id == family_id,
+                               or_(Task.is_shared.is_(True), Task.created_by == user_id))
     if not include_completed:
         query = query.where(Task.is_completed.is_(False))
     if not include_archived:
@@ -29,6 +28,26 @@ def get_children(db: Session, family_id: int, parent_task_id: int) -> list[Task]
 
 def get_tasks_by_ids(db: Session, family_id: int, task_ids: list[int]) -> list[Task]:
     return list(db.scalars(select(Task).where(Task.family_id == family_id, Task.id.in_(task_ids))).all())
+
+
+def list_series(db: Session, family_id: int, root_id: int) -> list[Task]:
+    return list(db.scalars(select(Task).where(Task.family_id == family_id,
+        or_(Task.id == root_id, Task.recurrence_root_id == root_id)
+    ).order_by(Task.due_at.asc(), Task.id.asc())).all())
+
+
+def get_family_users(db: Session, family_id: int) -> list[User]:
+    return list(db.scalars(select(User).where(User.family_id == family_id).order_by(User.id.asc())).all())
+
+
+def get_assignee_ids(db: Session, task_id: int) -> list[int]:
+    return list(db.scalars(select(TaskAssignee.user_id).where(TaskAssignee.task_id == task_id)
+                           .order_by(TaskAssignee.user_id.asc())).all())
+
+
+def replace_assignees(db: Session, task_id: int, user_ids: list[int]) -> None:
+    db.query(TaskAssignee).filter(TaskAssignee.task_id == task_id).delete(synchronize_session=False)
+    db.add_all([TaskAssignee(task_id=task_id, user_id=user_id) for user_id in sorted(set(user_ids))])
 
 
 def save_task(db: Session, task: Task) -> Task:

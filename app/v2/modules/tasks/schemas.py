@@ -7,7 +7,6 @@ from ..calendar.recurrence import REPEAT_INTERVALS
 
 class TaskCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
-
     title: str = Field(min_length=1, max_length=200)
     notes: str = Field(default="", max_length=4000)
     due_at: datetime | None = None
@@ -15,6 +14,7 @@ class TaskCreate(BaseModel):
     custom_next_at: datetime | None = None
     is_shared: bool = True
     parent_task_id: int | None = Field(default=None, gt=0)
+    assigned_user_ids: list[int] = Field(default_factory=list, max_length=50)
 
     @model_validator(mode="after")
     def validate_task(self):
@@ -36,12 +36,13 @@ class TaskCreate(BaseModel):
             raise ValueError("Произвольная дата допустима только для своего интервала")
         if self.parent_task_id is not None and self.repeat_interval != "once":
             raise ValueError("Повторение можно настроить только для родительской задачи")
+        if len(set(self.assigned_user_ids)) != len(self.assigned_user_ids) or any(uid <= 0 for uid in self.assigned_user_ids):
+            raise ValueError("Список исполнителей содержит некорректные идентификаторы")
         return self
 
 
 class TaskUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
-
     title: str | None = Field(default=None, min_length=1, max_length=200)
     notes: str | None = Field(default=None, max_length=4000)
     due_at: datetime | None = None
@@ -51,10 +52,11 @@ class TaskUpdate(BaseModel):
     is_completed: bool | None = None
     is_archived: bool | None = None
     parent_task_id: int | None = Field(default=None, gt=0)
+    assigned_user_ids: list[int] | None = Field(default=None, max_length=50)
 
     @model_validator(mode="after")
     def validate_patch(self):
-        for field in ("title", "notes", "is_shared", "is_completed", "is_archived", "repeat_interval"):
+        for field in ("title", "notes", "is_shared", "is_completed", "is_archived", "repeat_interval", "assigned_user_ids"):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f"Поле {field} не может быть пустым")
         if self.title is not None and not self.title.strip():
@@ -74,12 +76,16 @@ class TaskUpdate(BaseModel):
                 raise ValueError("Даты задачи должны использовать совместимые часовые пояса") from exc
         if self.parent_task_id is not None and interval not in (None, "once"):
             raise ValueError("Повторение можно настроить только для родительской задачи")
+        if self.assigned_user_ids is not None and (
+            len(set(self.assigned_user_ids)) != len(self.assigned_user_ids)
+            or any(uid <= 0 for uid in self.assigned_user_ids)
+        ):
+            raise ValueError("Список исполнителей содержит некорректные идентификаторы")
         return self
 
 
 class TaskBatchComplete(BaseModel):
     model_config = ConfigDict(extra="forbid")
-
     task_ids: list[int] = Field(min_length=1, max_length=100)
     completed: bool = True
 
