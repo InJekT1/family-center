@@ -116,21 +116,34 @@
   let context = null;
   let searchTimer = null;
   let searchSequence = 0;
-  search.addEventListener("input", () => {
+  const applyHomeFilters = async () => {
     if (!window.FCV2HomeContext) return;
+    const params = new URLSearchParams();
+    if (search.value.trim()) params.set("q", search.value.trim());
+    const category = document.getElementById("home-category-filter")?.value.trim();
+    const room = document.getElementById("home-room-filter")?.value.trim();
+    const shared = document.getElementById("home-shared-filter")?.value;
+    if (category) params.set("category", category);
+    if (room) params.set("room", room);
+    if (shared !== "") params.set("shared", shared);
     const sequence = ++searchSequence;
-    const term = search.value;
+    try {
+      const data = await window.FCV2HomeContext.apiRequest("/api/v2/home/items" +
+        (params.size ? "?" + params.toString() : ""));
+      if (sequence !== searchSequence) return;
+      render(data.items || [], { isAdmin: Boolean(context?.isAdmin), ...window.FCV2HomeContext });
+    } catch (error) {
+      if (sequence === searchSequence) document.getElementById("dashboard-note").textContent = error.message;
+    }
+  };
+  const scheduleHomeFilter = () => {
     clearTimeout(searchTimer);
-    searchTimer = setTimeout(async () => {
-      try {
-        const data = await window.FCV2HomeContext.apiRequest("/api/v2/home/items?q=" + encodeURIComponent(term));
-        if (sequence !== searchSequence) return;
-        render(data.items || [], { isAdmin: Boolean(context?.isAdmin), ...window.FCV2HomeContext });
-      } catch (error) {
-        if (sequence === searchSequence) document.getElementById("dashboard-note").textContent = error.message;
-      }
-    }, 250);
-  });
+    searchTimer = setTimeout(applyHomeFilters, 250);
+  };
+  [search, document.getElementById("home-category-filter"),
+    document.getElementById("home-room-filter")].forEach((control) =>
+      control?.addEventListener("input", scheduleHomeFilter));
+  document.getElementById("home-shared-filter")?.addEventListener("change", applyHomeFilters);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const button = form.querySelector("button[type=submit]");
