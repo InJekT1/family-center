@@ -23,6 +23,10 @@ def build_shopping_router(session_dependency):
         items = service.list_items(db, user, include_purchased, q, store)
         return {"items": [service.serialize_item(item) for item in items]}
 
+    @router.get("/stores/summary")
+    def get_store_summary(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        return {"items": service.store_summary(db, user)}
+
     @router.post("", status_code=status.HTTP_201_CREATED)
     def post_item(
         payload: ShoppingItemCreate,
