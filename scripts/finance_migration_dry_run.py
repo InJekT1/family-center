@@ -46,6 +46,21 @@ def _number(value: Any) -> float | None:
     return result if math.isfinite(result) else None
 
 
+def _boolean(value: Any) -> bool | None:
+    """Parse legacy boolean values without silently defaulting malformed data."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int) and value in (0, 1):
+        return bool(value)
+    if isinstance(value, str):
+        normalized = value.strip().casefold()
+        if normalized in {"1", "true"}:
+            return True
+        if normalized in {"0", "false"}:
+            return False
+    return None
+
+
 def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
     """Build deterministic report from table records; no DB writes occur."""
     families = {row.get("id"): row for row in source.get("families", [])}
@@ -121,13 +136,18 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
 
         entry_type = str(row.get("type") or "").strip().lower()
         amount = _number(row.get("amount"))
-        is_personal = row.get("is_personal") in (True, 1, "1")
-        grouping = f"{entry_type or 'unknown'}:{'personal' if is_personal else 'shared'}"
+        is_personal = _boolean(row.get("is_personal"))
+        is_salary_contribution = _boolean(row.get("is_salary_contribution"))
+        if is_personal is None:
+            report["blocking_reasons"].append(f"transaction {row_id}: malformed or missing personal-privacy flag")
+        if is_salary_contribution is None:
+            report["blocking_reasons"].append(f"transaction {row_id}: malformed or missing salary-contribution flag")
+        grouping = f"{entry_type or 'unknown'}:{'personal' if is_personal is True else 'shared'}"
         if row.get("is_archived") in (True, 1, "1"):
             report["archived_transaction_count"] += 1
         else:
             report["active_transaction_count"] += 1
-        if row.get("is_salary_contribution") in (True, 1, "1"):
+        if is_salary_contribution is True:
             report["salary_contribution_count"] += 1
         period_label = str(row.get("period_label") or "").strip() or "<empty>"
         report["period_label_counts"][period_label] = report["period_label_counts"].get(period_label, 0) + 1
@@ -141,7 +161,7 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         else:
             bucket["amount_sum"] = round(bucket["amount_sum"] + amount, 2)
             if amount <= 0:
-                report["warnings"].append(f"transaction {row_id}: non-positive amount")
+                report["blocking_reasons"].append(f"transaction {row_id}: amount must be greater than zero")
         if entry_type not in {"income", "expense"}:
             report["blocking_reasons"].append(f"transaction {row_id}: unknown type {entry_type!r}")
         elif (family_id, entry_type, row.get("category")) not in category_keys:
@@ -149,9 +169,9 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
                 f"transaction {row_id}: category/type does not match a legacy category definition"
             )
         if not row.get("created_at"):
-            report["warnings"].append(f"transaction {row_id}: missing timestamp")
-        if not row.get("category"):
-            report["warnings"].append(f"transaction {row_id}: empty category")
+            report["blocking_reasons"].append(f"transaction {row_id}: missing timestamp prevents deterministic historical period mapping")
+        if not str(row.get("category") or "").strip():
+            report["blocking_reasons"].append(f"transaction {row_id}: category is empty")
 
     for row in piggy_banks:
         report = report_for(row.get("family_id"))
@@ -161,8 +181,8 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         owner = users.get(row.get("owner_id"))
         if owner is None or owner.get("family_id") != row.get("family_id"):
             report["blocking_reasons"].append(f"piggy bank {row.get('id')}: owner missing or belongs to another family")
-        if row.get("is_shared") not in (True, False, 0, 1):
-            report["blocking_reasons"].append(f"piggy bank {row.get('id')}: malformed privacy flag")
+        if _boolean(row.get("is_shared")) is None:
+            report["blocking_reasons"].append(f"piggy bank {row.get('id')}: malformed or missing privacy flag")
         amount = _number(row.get("current_amount"))
         if amount is None:
             report["blocking_reasons"].append(f"piggy bank {row.get('id')}: invalid current balance")
@@ -180,8 +200,8 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             owner = users.get(owner_id)
             if owner is None or owner.get("family_id") != row.get("family_id"):
                 report["blocking_reasons"].append(f"mandatory payment {row.get('id')}: owner missing or belongs to another family")
-        if row.get("is_shared") not in (True, False, 0, 1):
-            report["blocking_reasons"].append(f"mandatory payment {row.get('id')}: malformed privacy flag")
+        if _boolean(row.get("is_shared")) is None:
+            report["blocking_reasons"].append(f"mandatory payment {row.get('id')}: malformed or missing privacy flag")
         if row.get("is_paid_this_month"):
             report["warnings"].append(f"mandatory payment {row.get('id')}: legacy paid flag is a snapshot; period mapping required")
 

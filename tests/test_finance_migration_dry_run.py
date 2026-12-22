@@ -147,6 +147,31 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         self.assertTrue(any("malformed privacy flag" in reason for reason in family["blocking_reasons"]))
         self.assertTrue(any("snapshot" in warning for warning in family["warnings"]))
 
+    def test_malformed_transaction_privacy_flags_block_instead_of_defaulting_to_shared(self):
+        data = fixture()
+        data["transactions"][0]["is_personal"] = "maybe"
+        data["transactions"][0]["is_salary_contribution"] = None
+        report = build_report(data)
+        reasons = report["families"][0]["blocking_reasons"]
+        self.assertTrue(any("personal-privacy flag" in reason for reason in reasons))
+        self.assertTrue(any("salary-contribution flag" in reason for reason in reasons))
+
+    def test_non_positive_amount_and_missing_timestamp_block_historical_mapping(self):
+        data = fixture()
+        data["transactions"][0]["amount"] = 0
+        data["transactions"][0]["created_at"] = None
+        report = build_report(data)
+        reasons = report["families"][0]["blocking_reasons"]
+        self.assertTrue(any("greater than zero" in reason for reason in reasons))
+        self.assertTrue(any("missing timestamp" in reason for reason in reasons))
+
+    def test_string_boolean_values_are_parsed_explicitly(self):
+        data = fixture()
+        data["transactions"][0]["is_personal"] = "false"
+        data["transactions"][0]["is_salary_contribution"] = "0"
+        report = build_report(data)
+        self.assertEqual(report["families"][0]["status"], "ready")
+
     def test_orphaned_family_records_are_global_exceptions(self):
         data = fixture()
         data["transactions"].append({
