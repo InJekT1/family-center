@@ -13,7 +13,7 @@ class LegacyMealplanRouteRegistrationTests(unittest.TestCase):
             @staticmethod
             def get_db(): return None
         def dependency(value=None): return value
-        exports = register_legacy_mealplan_routes(App(), Database(), Mock(), Mock, Mock, dependency, dependency, Mock, Mock)
+        exports = register_legacy_mealplan_routes(App(), Database(), Mock(), Mock, Mock, dependency, dependency, Mock, Mock, Mock)
         expected = {"/recipe/delete/{recipe_id}", "/mealplan/set", "/mealplan/date/set"}
         self.assertEqual(set(routes), expected)
         self.assertEqual(set(exports), {"delete_recipe", "set_mealplan_cell", "set_dated_mealplan"})

@@ -226,7 +226,7 @@ def register_legacy_chat_routes(
             members = {int(x) for x in room.member_ids.split(",") if x.strip().isdigit()}
             if user.id not in members:
                 return Response(status_code=404)
-        path = os.path.join(VOICE_UPLOAD_DIR, filename)
+        path = os.path.join(voice_upload_dir, filename)
         if not os.path.isfile(path):
             legacy_path = os.path.join("static", "voice", filename)
             path = legacy_path if os.path.isfile(legacy_path) else path
@@ -253,7 +253,7 @@ def register_legacy_chat_routes(
                 return {"status": "error", "message": "Поддерживаются голосовые файлы WebM или MP4"}
             ext = "webm" if content_type.startswith("audio/webm") else "mp4"
             fname = f"voice_{user.family_id}_{secrets.token_hex(6)}.{ext}"
-            fpath = os.path.join(VOICE_UPLOAD_DIR, fname)
+            fpath = os.path.join(voice_upload_dir, fname)
             content = await audio.read(15 * 1024 * 1024 + 1)
             if not content or len(content) > 15 * 1024 * 1024:
                 return {"status": "error", "message": "Голосовое сообщение должно быть не больше 15 МБ"}
