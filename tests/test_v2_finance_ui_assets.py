@@ -19,6 +19,16 @@ class V2FinanceUiAssetTests(unittest.TestCase):
         self.assertIn("source_account_id: Number(source)", today)
         self.assertIn("destination_account_id: Number(destination)", today)
 
+    def test_mandatory_payment_forecast_is_loaded_and_rendered(self):
+        root = Path(__file__).resolve().parents[1]
+        finance = (root / "static/v2/finance.js").read_text(encoding="utf-8")
+        today = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn('"/api/v2/finance/mandatory/overview"', today)
+        self.assertIn("mandatoryOverview: financeMandatoryOverview", today)
+        self.assertIn("overview.remaining_total", finance)
+        self.assertIn('payment.status === "overdue"', finance)
+        self.assertIn("payment.due_date", finance)
+
     def test_account_history_labels_transfer_ledger_entries(self):
         root = Path(__file__).resolve().parents[1]
         finance = (root / "static/v2/finance.js").read_text(encoding="utf-8")
