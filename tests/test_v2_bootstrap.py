@@ -49,6 +49,8 @@ class V2BootstrapTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("Сегодня", response.text)
         self.assertIn("Войти в Family Center", response.text)
+        self.assertIn('id="today-priority-list"', response.text)
+        self.assertIn('id="today-priority-count"', response.text)
         css = self.client.get("/assets/v2/family-center.css")
         self.assertEqual(css.status_code, 200)
         self.assertIn("--fc-bg", css.text)

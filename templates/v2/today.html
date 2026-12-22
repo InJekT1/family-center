@@ -65,11 +65,13 @@
       <article class="fc-card fc-card-wide">
         <div class="fc-card-head">
           <div class="fc-card-title"><span class="fc-card-icon">✦</span> Важное сегодня</div>
-          <span class="fc-status">Общая сводка</span>
+          <span class="fc-status" id="today-priority-count">На сегодня</span>
         </div>
-        <div class="fc-empty">
-          <span class="fc-empty-symbol">✓</span>
-          <span>Когда появятся события и срочные дела, они будут собраны здесь по времени и важности.</span>
+        <div class="fc-priority-list" id="today-priority-list" aria-live="polite">
+          <div class="fc-empty">
+            <span class="fc-empty-symbol">✓</span>
+            <span>Здесь появятся задачи, события и дни рождения на сегодня.</span>
+          </div>
         </div>
       </article>
 

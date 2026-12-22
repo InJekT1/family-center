@@ -242,7 +242,77 @@
     });
   };
 
+  const renderTodayPriorities = (snapshot) => {
+    const list = document.getElementById("today-priority-list");
+    const count = document.getElementById("today-priority-count");
+    if (!list || !count) return;
+    list.replaceChildren();
+    const today = snapshot.date || "";
+    const items = [];
+    (snapshot.tasks?.items || []).forEach((task) => {
+      if (!task.is_completed && String(task.starts_at || "").slice(0, 10) === today) {
+        items.push({ kind: "task", title: task.title, detail: "Задача", time: task.starts_at || "" });
+      }
+    });
+    (snapshot.calendar_events || []).forEach((event) => {
+      if (String(event.starts_at || "").slice(0, 10) === today) {
+        items.push({ kind: "event", title: event.title, detail: "Событие", time: event.starts_at || "" });
+      }
+    });
+    (snapshot.birthdays?.items || []).forEach((birthday) => {
+      if (Number(birthday.days_until) === 0) {
+        items.push({ kind: "birthday", title: birthday.person_name, detail: "День рождения", time: "" });
+      }
+    });
+    items.sort((a, b) => {
+      if (!a.time) return b.time ? -1 : 0;
+      if (!b.time) return 1;
+      return a.time.localeCompare(b.time);
+    });
+    count.textContent = items.length ? items.length + " сегодня" : "На сегодня";
+    if (!items.length) {
+      const empty = document.createElement("div");
+      empty.className = "fc-empty";
+      const symbol = document.createElement("span");
+      symbol.className = "fc-empty-symbol";
+      symbol.textContent = "✓";
+      const message = document.createElement("span");
+      message.textContent = "На сегодня важных дел нет. Можно спокойно заниматься своими планами.";
+      empty.append(symbol, message);
+      list.append(empty);
+      return;
+    }
+    items.slice(0, 6).forEach((item) => {
+      const row = document.createElement("div");
+      row.className = "fc-priority";
+      const dot = document.createElement("span");
+      dot.className = "fc-priority-dot";
+      dot.setAttribute("aria-hidden", "true");
+      const copy = document.createElement("div");
+      copy.className = "fc-priority-copy";
+      const title = document.createElement("div");
+      title.className = "fc-priority-title";
+      title.textContent = item.title;
+      const meta = document.createElement("div");
+      meta.className = "fc-priority-meta";
+      const time = item.time ? new Date(item.time).toLocaleTimeString("ru-RU", {
+        hour: "2-digit", minute: "2-digit"
+      }) : "";
+      meta.textContent = item.detail + (time ? " · " + time : "");
+      copy.append(title, meta);
+      row.append(dot, copy);
+      list.append(row);
+    });
+    if (items.length > 6) {
+      const more = document.createElement("p");
+      more.className = "fc-list-empty";
+      more.textContent = "И ещё " + (items.length - 6) + " событий в расписании.";
+      list.append(more);
+    }
+  };
+
   const renderDashboard = (snapshot) => {
+    renderTodayPriorities(snapshot);
     renderFinance(snapshot.finance || {}, Boolean(snapshot.family?.is_admin));
     document.getElementById("task-open-count").textContent = snapshot.tasks?.open ?? 0;
     document.getElementById("task-done-count").textContent = snapshot.tasks?.completed ?? 0;

@@ -249,3 +249,11 @@ input, select, textarea { color-scheme: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .fc-card:hover, .fc-icon-button:hover { transform: none; }
 }
+
+/* Today's priority feed: real agenda items, not a decorative placeholder. */
+.fc-priority-list { display: grid; gap: 2px; min-height: 58px; }
+.fc-priority-list .fc-empty { min-height: 72px; }
+.fc-priority-list .fc-priority { padding: 12px 2px; }
+.fc-priority-list .fc-priority-title { font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.fc-priority-list .fc-priority-meta { font-size: 12px; }
+.fc-priority-list .fc-priority-dot { background: var(--fc-accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--fc-accent) 12%, transparent); }
