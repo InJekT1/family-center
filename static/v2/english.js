@@ -231,7 +231,7 @@
     $("#english-stat-note").textContent = baseNote + "Дополнительная практика A2–C2: " + extraPractice.attempts + " попыток, " + extraPractice.correct + " верных. Прогресс хранится отдельно для каждого профиля на этом устройстве.";
     const skillLabels = { reading: "Чтение", listening: "Аудирование", speaking: "Речь", writing: "Письмо" };
     const skillSummary = Object.entries(extraPractice.skills).map(([skill, item]) => {
-      const accuracy = item.attempts ? " · " + Math.round(item.correct / item.attempts * 100) + "% верно" : "";
+      const accuracy = skill !== "writing" && item.attempts ? " · " + Math.round(item.correct / item.attempts * 100) + "% верно" : "";
       const unit = skill === "writing" ? "черновиков" : "ответов";
       return skillLabels[skill] + ": " + item.attempts + " " + unit + accuracy;
     }).join(" · ");
