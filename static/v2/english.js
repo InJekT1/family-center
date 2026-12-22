@@ -142,9 +142,7 @@
     app.querySelectorAll("[data-english-view]").forEach((view) => {
       view.hidden = view.dataset.englishView !== name;
     });
-    $("#english-grammar-topic").addEventListener("change", () => { grammarIndex = Number($("#english-grammar-topic").value) || 0; renderGrammar(); });
-  $("#english-grammar-next").addEventListener("click", () => { grammarIndex = (grammarIndex + 1) % grammarCatalog().length; renderGrammar(); });
-  app.querySelectorAll("[data-english-tab]").forEach((button) => {
+    app.querySelectorAll("[data-english-tab]").forEach((button) => {
       if (button.dataset.englishTab === name) button.setAttribute("aria-current", "page");
       else button.removeAttribute("aria-current");
     });
@@ -455,6 +453,8 @@
       }
     });
   });
+  $("#english-grammar-topic").addEventListener("change", () => { grammarIndex = Number($("#english-grammar-topic").value) || 0; renderGrammar(); });
+  $("#english-grammar-next").addEventListener("click", () => { grammarIndex = (grammarIndex + 1) % grammarCatalog().length; renderGrammar(); });
   app.querySelectorAll("[data-english-tab]").forEach((button) => {
     button.addEventListener("click", () => {
       showView(button.dataset.englishTab);
