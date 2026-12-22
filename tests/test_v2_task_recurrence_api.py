@@ -117,5 +117,26 @@ class V2TaskRecurrenceApiTests(unittest.TestCase):
         self.assertEqual(len(self.client.get("/api/v2/tasks").json()["items"]), 2)
 
 
+    def test_batch_completion_carries_subtasks_under_generated_parent(self):
+        parent = self.create(due_at="2026-12-21T09:00:00", repeat_interval="weekly")
+        child_response = self.client.post(
+            "/api/v2/tasks",
+            json={"title": "Проверить документы", "parent_task_id": parent["id"],
+                  "due_at": "2026-12-22T09:00:00"},
+            headers=self.headers,
+        )
+        self.assertEqual(child_response.status_code, 201, child_response.text)
+        response = self.client.post("/api/v2/tasks/complete-batch",
+                                    json={"task_ids": [parent["id"]]}, headers=self.headers)
+        self.assertEqual(response.status_code, 200, response.text)
+        rows = self.client.get("/api/v2/tasks").json()["items"]
+        following = next(row for row in rows if row["recurrence_root_id"] == parent["id"])
+        carried = next(row for row in rows if row["parent_task_id"] == following["id"])
+        self.assertEqual(carried["title"], "Проверить документы")
+        self.assertEqual(carried["due_at"], "2026-12-29T09:00:00")
+        self.assertFalse(carried["is_completed"])
+
+
+
 if __name__ == "__main__":
     unittest.main()
