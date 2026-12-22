@@ -25,9 +25,11 @@
   });
 
   let csrfToken = "";
+  let activeSection = "today";
   const setSection = (section) => {
     const targets = new Set(["today", "family", "shopping", "finance", "development"]);
     if (!targets.has(section)) return;
+    activeSection = section;
     document.querySelectorAll("[data-section]").forEach((panel) => {
       panel.hidden = panel.dataset.section !== section;
     });
@@ -43,7 +45,7 @@
     loginPanel.hidden = authenticated;
     dashboard.hidden = !authenticated;
     logoutButton.hidden = !authenticated;
-    if (authenticated) setSection("today");
+    if (authenticated) setSection(activeSection);
   };
   const getCsrf = async () => {
     const response = await fetch("/api/v2/auth/csrf", { credentials: "same-origin" });
