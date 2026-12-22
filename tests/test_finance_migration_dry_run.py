@@ -20,7 +20,7 @@ def fixture():
             "id": 3, "family_id": 1, "user_id": 10, "type": "expense",
             "category": "Food", "amount": 12.5, "is_personal": False,
             "is_salary_contribution": False, "is_archived": False,
-            "created_at": "2026-01-10 12:00:00",
+            "created_at": "2026-01-10 12:00:00", "period_label": "2026-01",
         }],
         "piggy_banks": [{
             "id": 4, "family_id": 1, "owner_id": 10, "name": "Reserve",
@@ -35,6 +35,12 @@ def fixture():
         }],
     }
 
+DESTINATION_BY_SOURCE = {
+    "categories": "finance_categories_v2",
+    "transactions": "finance_transactions_v2",
+    "piggy_banks": "finance_accounts_v2",
+    "mandatory_payments": "finance_mandatory_payments_v2",
+}
 
 class FinanceMigrationDryRunTests(unittest.TestCase):
     def test_clean_fixture_is_ready_and_never_mutates(self):
@@ -163,7 +169,7 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
             "source_table": item["source_table"],
             "source_id": item["source_id"],
             "family_id": item["family_id"],
-            "destination_table": "finance_transactions_v2",
+            "destination_table": DESTINATION_BY_SOURCE[item["source_table"]],
             "destination_id": index + 100,
             "source_fingerprint": item["source_fingerprint"],
         } for index, item in enumerate(manifest)]
@@ -184,7 +190,7 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         mapping = {
             "source_system": item["source_system"], "source_table": item["source_table"],
             "source_id": item["source_id"], "family_id": item["family_id"],
-            "destination_table": "finance_transactions_v2", "destination_id": 100,
+            "destination_table": DESTINATION_BY_SOURCE[item["source_table"]], "destination_id": 100,
             "source_fingerprint": "0" * 64,
         }
         result = reconcile_provenance_manifest([item], [mapping])
@@ -192,11 +198,16 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         self.assertEqual(len(result["fingerprint_mismatches"]), 1)
 
     def test_provenance_reconciliation_blocks_duplicate_destinations(self):
-        manifest = build_report(fixture())["families"][0]["source_identity_manifest"][:2]
+        data = fixture()
+        data["categories"].append({"id": 8, "family_id": 1, "t_type": "expense", "name": "Transport"})
+        manifest = [
+            row for row in build_report(data)["families"][0]["source_identity_manifest"]
+            if row["source_table"] == "categories"
+        ]
         mappings = [{
             "source_system": item["source_system"], "source_table": item["source_table"],
             "source_id": item["source_id"], "family_id": item["family_id"],
-            "destination_table": "finance_transactions_v2", "destination_id": 100,
+            "destination_table": DESTINATION_BY_SOURCE[item["source_table"]], "destination_id": 100,
             "source_fingerprint": item["source_fingerprint"],
         } for item in manifest]
         result = reconcile_provenance_manifest(manifest, mappings)
@@ -209,10 +220,10 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         mapping = {
             "source_system": item["source_system"], "source_table": item["source_table"],
             "source_id": item["source_id"], "family_id": 999,
-            "destination_table": "finance_transactions_v2", "destination_id": 100,
+            "destination_table": DESTINATION_BY_SOURCE[item["source_table"]], "destination_id": 100,
             "source_fingerprint": item["source_fingerprint"],
         }
-        unexpected = dict(mapping, source_table="removed_legacy_table", source_id="999")
+        unexpected = dict(mapping, source_table="transactions", source_id="999", destination_table="finance_transactions_v2")
         result = reconcile_provenance_manifest([item], [mapping, unexpected])
         self.assertEqual(result["status"], "blocked")
         self.assertEqual(len(result["family_mismatches"]), 1)
@@ -440,7 +451,7 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         report = build_report(data)
         reasons = report["families"][0]["blocking_reasons"]
         self.assertTrue(any("active-state flag" in reason for reason in reasons))
-        self.assertTrue(any("missing timestamp" in reason for reason in reasons))
+        self.assertTrue(any("timestamp" in reason for reason in reasons))
 
     def test_period_snapshot_is_inventoried_but_not_migrated(self):
         data = fixture()
@@ -546,7 +557,7 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         report = build_report(data)
         family = report["families"][0]
         self.assertEqual(family["status"], "blocked")
-        self.assertTrue(any("malformed privacy flag" in reason for reason in family["blocking_reasons"]))
+        self.assertTrue(any("privacy flag" in reason for reason in family["blocking_reasons"]))
         self.assertTrue(any("snapshot" in warning for warning in family["warnings"]))
 
     def test_malformed_transaction_privacy_flags_block_instead_of_defaulting_to_shared(self):

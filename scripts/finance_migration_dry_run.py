@@ -598,7 +598,11 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         if len(active_snapshots) > 1:
             report["blocking_reasons"].append("multiple active period-close snapshots require manual selection")
         report["period_close_snapshots"].sort(key=lambda item: (item["created_at"], str(item["id"])))
-        report["piggy_banks"].sort(key=lambda item: str(item["source_id"]))
+        report["piggy_banks"].sort(
+            key=lambda item: (0, int(item["source_id"]))
+            if str(item["source_id"]).lstrip("-").isdigit()
+            else (1, str(item["source_id"]))
+        )
         report["source_identity_manifest"].sort(
             key=lambda item: (item["source_table"], item["source_id"])
         )
