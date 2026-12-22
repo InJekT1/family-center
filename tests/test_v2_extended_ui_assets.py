@@ -26,6 +26,7 @@ class V2ExtendedUiAssetTests(unittest.TestCase):
             self.assertIn(f'id="{element_id}"', self.template)
         self.assertIn('"/api/v2/chat/rooms"', self.script)
         self.assertIn('"/api/v2/chat/rooms/"+roomId+"/messages"', self.script)
+        self.assertIn('data.room_type==="direct"&&data.member_ids.length!==1', self.script)
         self.assertIn("textContent=msg.body", self.script)
 
     def test_medication_courses_and_dose_history_are_connected(self):
