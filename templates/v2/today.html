@@ -391,10 +391,18 @@
           </div>
         </div>
         <div class="fc-english-view" data-english-view="words" hidden>
-          <div class="fc-english-view-head"><div><h2>Мои слова</h2><p id="english-words-count">0 изучено</p></div><button type="button" class="fc-small-button" id="english-words-next">Повторить</button></div>
-          <div class="fc-english-word-card"><div class="fc-english-letter" id="english-word-term">apple</div><div id="english-word-translation">яблоко</div><div class="fc-english-pronunciation" id="english-word-pronunciation">эпл</div><button type="button" class="fc-small-button" id="english-word-speak">Прослушать</button></div>
-          <div class="fc-english-lesson-actions"><button type="button" class="fc-small-button" id="english-word-favorite">☆ В избранное</button><button type="button" class="fc-primary-button" id="english-word-known">Хорошо · повторить завтра</button><button type="button" class="fc-small-button" id="english-word-hard">Сложно · через 10 мин</button></div>
-          <p id="english-word-feedback" role="status"></p>
+          <div class="fc-english-view-head"><div><h2>Мои слова</h2><p id="english-words-count">0 изучено</p></div><button type="button" class="fc-small-button" id="english-words-next">Следующая карточка</button></div>
+          <div class="fc-english-game-modes" role="group" aria-label="Список слов для повторения">
+            <button type="button" class="fc-small-button" data-english-review-filter="all" aria-pressed="true">Все</button>
+            <button type="button" class="fc-small-button" data-english-review-filter="due" aria-pressed="false">Пора повторить</button>
+            <button type="button" class="fc-small-button" data-english-review-filter="mistakes" aria-pressed="false">Ошибки</button>
+            <button type="button" class="fc-small-button" data-english-review-filter="favorites" aria-pressed="false">Избранное</button>
+          </div>
+          <p id="english-word-queue-status" class="fc-form-hint"></p>
+          <div class="fc-english-word-card"><div class="fc-english-letter" id="english-word-term">apple</div><div id="english-word-translation" hidden>яблоко</div><div class="fc-english-pronunciation" id="english-word-pronunciation">эпл</div><button type="button" class="fc-small-button" id="english-word-speak">Прослушать</button><button type="button" class="fc-small-button" id="english-word-reveal">Показать перевод</button></div>
+          <div class="fc-english-lesson-actions"><button type="button" class="fc-small-button" id="english-word-favorite">☆ В избранное</button></div>
+          <div class="fc-english-lesson-actions" id="english-word-rating" hidden><button type="button" class="fc-small-button" id="english-word-again">Не помню · 10 мин</button><button type="button" class="fc-small-button" id="english-word-hard">Трудно · 1 день</button><button type="button" class="fc-primary-button" id="english-word-known">Хорошо · 2 дня</button><button type="button" class="fc-small-button" id="english-word-easy">Легко · 3 дня</button></div>
+          <p id="english-word-feedback" role="status" aria-live="polite"></p>
         </div>
         <div class="fc-english-view" data-english-view="games" hidden>
           <h2>Игры</h2><p>Короткая тренировка слов — без оценок и спешки.</p><div class="fc-english-game-modes"><button type="button" class="fc-small-button" data-english-game-mode="translate" aria-pressed="true">Перевод</button><button type="button" class="fc-small-button" data-english-game-mode="listen" aria-pressed="false">На слух</button></div>
@@ -412,6 +420,9 @@
             <div><strong id="english-stat-minutes">0</strong><span>Минут обучения</span></div>
             <div><strong id="english-stat-days">0</strong><span>Завершено дней</span></div>
             <div><strong id="english-stat-grammar">0/10</strong><span id="english-stat-grammar-label">Темы грамматики</span></div>
+            <div><strong id="english-stat-due">0</strong><span>Слов к повторению</span></div>
+            <div><strong id="english-stat-mistakes">0</strong><span>Слов в работе над ошибками</span></div>
+            <div><strong id="english-stat-streak">0</strong><span>Дней подряд</span></div>
           </div>
           <p id="english-a1-count" class="fc-form-hint">Словарь A1: 100 из 700 уникальных слов</p><p id="english-stat-note" class="fc-form-hint">Статистика начнёт собираться после первых занятий.</p>
           <button type="button" class="fc-text-button" id="english-change-level">Изменить уровень обучения</button>

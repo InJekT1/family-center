@@ -225,6 +225,27 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
             self.assertIn('"turns"', source)
             self.assertIn('"criteria"', source)
 
+
+    def test_spaced_repetition_queue_tracks_due_words_and_mistakes(self):
+        for marker in ("state.mistakes", "state.reviewStats", "quality === \"again\"",
+                       "intervalDays * multiplier", "correctStreak >= 2",
+                       "rateCurrentWord", "getReviewCounts", "dailyStreak"):
+            self.assertIn(marker, self.script)
+        for marker in ("data-english-review-filter=\"due\"",
+                       "data-english-review-filter=\"mistakes\"",
+                       "english-word-reveal", "english-word-rating",
+                       "english-word-again", "english-word-easy"):
+            self.assertIn(marker, self.template)
+        self.assertIn("Слов к повторению", self.template)
+        self.assertIn("Слов в работе над ошибками", self.template)
+
+    def test_practice_statistics_include_a2_and_advanced_skill_modules(self):
+        self.assertIn("supplementaryPracticeStats", self.script)
+        self.assertIn("fc-v2-english-practice-v1:", self.script)
+        self.assertIn("fc-v2-english-practice-skills:", self.script)
+        self.assertIn("extraPractice.attempts", self.script)
+        self.assertIn("extraPractice.correct", self.script)
+
     def test_mobile_styles_and_reduced_motion_are_present(self):
         self.assertIn(".fc-english-tabs", self.styles)
         self.assertIn("@media(max-width:520px)", self.styles)

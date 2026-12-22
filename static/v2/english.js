@@ -87,7 +87,8 @@
   ];
   const emptyState = () => ({
     level: null, mode: "level", known: [], favorites: [], lessons: 0,
-    correct: 0, answered: 0, placement: null, lessonCursor: 0, review: {},
+    correct: 0, answered: 0, placement: null, lessonCursor: 0, review: {}, mistakes: {},
+    reviewStats: { attempts: 0, correct: 0, lapses: 0 },
     grammarCompleted: [], grammarAnswered: 0, grammarCorrect: 0,
     daily: { date: "", step: 0, completedDates: [], totalMinutes: 0, sessions: 0 }
   });
@@ -129,6 +130,19 @@
         state.answered = Number.isSafeInteger(state.answered) && state.answered >= 0 ? state.answered : 0;
         state.lessonCursor = Number.isSafeInteger(state.lessonCursor) && state.lessonCursor >= 0 ? state.lessonCursor : 0;
         state.review = state.review && typeof state.review === "object" && !Array.isArray(state.review) ? state.review : {};
+        state.mistakes = state.mistakes && typeof state.mistakes === "object" && !Array.isArray(state.mistakes) ? state.mistakes : {};
+        state.reviewStats = state.reviewStats && typeof state.reviewStats === "object" && !Array.isArray(state.reviewStats)
+          ? state.reviewStats : { attempts: 0, correct: 0, lapses: 0 };
+        ["attempts", "correct", "lapses"].forEach((key) => {
+          state.reviewStats[key] = Number.isSafeInteger(state.reviewStats[key]) && state.reviewStats[key] >= 0 ? state.reviewStats[key] : 0;
+        });
+        Object.keys(state.review).forEach((id) => {
+          if (!validIds.has(Number(id)) || !state.review[id] || !Number.isFinite(Number(state.review[id].dueAt))) delete state.review[id];
+        });
+        Object.keys(state.mistakes).forEach((id) => {
+          const item = state.mistakes[id];
+          if (!validIds.has(Number(id)) || !item || !Number.isSafeInteger(item.count) || item.count < 1) delete state.mistakes[id];
+        });
         const availableGrammarIds = new Set([
           ...(window.FC_ENGLISH_GRAMMAR_A1 || []).map((unit) => unit.id),
           ...levels.flatMap((level) => (((window.FC_ENGLISH_CONTENT || {})[level] || {}).grammar || []).map((_, index) => level.toLowerCase() + "-" + index))
@@ -183,12 +197,18 @@
     $("#english-stat-lessons").textContent = state.lessons;
     $("#english-stat-level").textContent = state.level || "—";
     $("#english-words-count").textContent = state.known.length + " изучено · " + state.favorites.length + " в избранном";
+    const reviewCounts = getReviewCounts();
+    $("#english-stat-due").textContent = reviewCounts.due;
+    $("#english-stat-mistakes").textContent = reviewCounts.mistakes;
+    $("#english-stat-streak").textContent = dailyStreak();
     const registry = window.FamilyEnglishWordRegistry;
     const cumulative = registry ? registry.cumulativeCount((state.level || "A1").toLowerCase()) : a1UniqueWordCount();
     $("#english-a1-count").textContent = "Словарь A1: " + a1UniqueWordCount() + " из " + A1_WORD_TARGET + " · накопительно до " + (state.level || "A1") + ": " + cumulative + " уникальных единиц";
-    $("#english-stat-note").textContent = state.placement
-      ? "Входной тест: " + state.placement.score + " из 24, ориентир " + state.placement.level + ". Прогресс хранится отдельно для каждого профиля на этом устройстве."
-      : "Уровень можно определить тестом или выбрать вручную. Прогресс хранится отдельно для каждого профиля на этом устройстве.";
+    const extraPractice = supplementaryPracticeStats();
+    const baseNote = state.placement
+      ? "Входной тест: " + state.placement.score + " из 24, ориентир " + state.placement.level + ". "
+      : "Уровень можно определить тестом или выбрать вручную. ";
+    $("#english-stat-note").textContent = baseNote + "Дополнительная практика A2–C2: " + extraPractice.attempts + " попыток, " + extraPractice.correct + " верных. Прогресс хранится отдельно для каждого профиля на этом устройстве.";
     updateLevel();
     renderDailyPlan();
     $("#english-stat-minutes").textContent = state.daily.totalMinutes;
@@ -230,9 +250,19 @@
     { title: "Повторение", duration: 5, description: "Открой карточки слов и повтори те, которые уже пора освежить.", view: "words" },
     { title: "Проверка", duration: 3, description: "Переключи игру на режим «На слух» и проверь, узнаёшь ли слова без текста.", view: "games" }
   ];
-  const localDayKey = () => {
-    const now = new Date();
-    return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+  const localDayKey = (date = new Date()) => {
+    return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
+  };
+  const dailyStreak = () => {
+    const completed = new Set(state.daily.completedDates || []);
+    const cursor = new Date();
+    if (!completed.has(localDayKey(cursor))) cursor.setDate(cursor.getDate() - 1);
+    let streak = 0;
+    while (completed.has(localDayKey(cursor)) && streak < 365) {
+      streak += 1;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+    return streak;
   };
   const ensureDailyDate = () => {
     const today = localDayKey();
@@ -269,6 +299,32 @@
     const catalog = uniqueCatalog(words.filter((word) => levels.indexOf(word.level) <= levels.indexOf(state.level || "A1")));
     return uniqueCatalog(state.level === "A1" && state.mode === "zero" ? alphabet.concat(catalog) : catalog);
   };
+  let reviewFilter = "all", wordRevealed = false;
+  const getReviewCounts = () => {
+    const catalog = wordCatalog();
+    const now = Date.now();
+    return {
+      due: catalog.filter((word) => state.review[word.id] && Number(state.review[word.id].dueAt) <= now).length,
+      mistakes: catalog.filter((word) => state.mistakes[word.id]).length,
+      favorites: catalog.filter((word) => state.favorites.includes(word.id)).length
+    };
+  };
+  const supplementaryPracticeStats = () => {
+    if (!loadedUserId) return { attempts: 0, correct: 0 };
+    let attempts = 0, correct = 0;
+    try {
+      const a2 = JSON.parse(localStorage.getItem("fc-v2-english-practice-v1:" + loadedUserId) || "null");
+      if (a2) { attempts += Number(a2.completed) || 0; correct += Number(a2.correct) || 0; }
+    } catch (_) {}
+    try {
+      const advanced = JSON.parse(localStorage.getItem("fc-v2-english-practice-skills:" + loadedUserId) || "{}") || {};
+      Object.entries(advanced).forEach(([key, value]) => {
+        if (key.endsWith(":attempts")) attempts += Number(value) || 0;
+        else if (key.endsWith(":correct")) correct += Number(value) || 0;
+      });
+    } catch (_) {}
+    return { attempts, correct };
+  };
   const setLevel = (level, mode = "level") => {
     state.level = levels.includes(level) ? level : "A1";
     state.mode = mode;
@@ -302,40 +358,83 @@
     $("#english-lesson-speak").textContent = "Прослушать";
   };
   const scheduleReview = (wordId, quality) => {
-    const previous = state.review[wordId] || { intervalDays: 0, repetitions: 0 };
+    const previous = state.review[wordId] || { intervalDays: 0, repetitions: 0, lapses: 0, correctStreak: 0 };
+    const now = Date.now();
+    let intervalDays = Number(previous.intervalDays) || 0;
+    let repetitions = Number(previous.repetitions) || 0;
+    let lapses = Number(previous.lapses) || 0;
+    let correctStreak = Number(previous.correctStreak) || 0;
     let intervalMs;
-    let repetitions = previous.repetitions || 0;
-    let intervalDays = previous.intervalDays || 0;
-    if (quality === "hard") {
+    if (quality === "again") {
       intervalMs = 10 * 60 * 1000;
-    } else if (quality === "easy") {
-      intervalDays = repetitions === 0 ? 3 : Math.min(90, Math.max(3, intervalDays * 2.5));
-      repetitions += 1;
-      intervalMs = intervalDays * 24 * 60 * 60 * 1000;
+      intervalDays = 0;
+      repetitions = 0;
+      lapses += 1;
+      correctStreak = 0;
+      const mistake = state.mistakes[wordId] || { count: 0, correctStreak: 0 };
+      state.mistakes[wordId] = { count: mistake.count + 1, correctStreak: 0, lastAt: now };
+      state.reviewStats.lapses += 1;
     } else {
-      intervalDays = repetitions === 0 ? 1 : Math.min(60, Math.max(1, intervalDays * 2));
+      const multiplier = quality === "easy" ? 2.5 : quality === "hard" ? 1.2 : 2;
+      const firstInterval = quality === "easy" ? 3 : 1;
+      intervalDays = repetitions === 0 ? firstInterval : Math.min(180, Math.max(firstInterval, intervalDays * multiplier));
       repetitions += 1;
+      correctStreak += 1;
       intervalMs = intervalDays * 24 * 60 * 60 * 1000;
+      state.reviewStats.correct += 1;
+      if (!state.known.includes(wordId)) state.known.push(wordId);
+      if (state.mistakes[wordId]) {
+        state.mistakes[wordId].correctStreak = (state.mistakes[wordId].correctStreak || 0) + 1;
+        if (state.mistakes[wordId].correctStreak >= 2) delete state.mistakes[wordId];
+      }
     }
-    state.review[wordId] = { dueAt: Date.now() + intervalMs, intervalDays, repetitions, quality };
-    if (quality !== "hard" && !state.known.includes(wordId)) state.known.push(wordId);
+    state.review[wordId] = { dueAt: now + intervalMs, intervalDays, repetitions, lapses, correctStreak, quality, lastReviewedAt: now };
   };
   const renderWord = () => {
     const catalog = wordCatalog();
     if (!catalog.length) return;
     const now = Date.now();
-    const due = catalog
-      .filter((word) => state.review[word.id] && Number(state.review[word.id].dueAt) <= now)
+    const due = catalog.filter((word) => state.review[word.id] && Number(state.review[word.id].dueAt) <= now)
       .sort((a, b) => Number(state.review[a.id].dueAt) - Number(state.review[b.id].dueAt));
-    const word = due[0] || catalog[wordIndex % catalog.length];
+    const mistakes = catalog.filter((word) => state.mistakes[word.id])
+      .sort((a, b) => Number(state.mistakes[b.id].lastAt || 0) - Number(state.mistakes[a.id].lastAt || 0));
+    const favorites = catalog.filter((word) => state.favorites.includes(word.id));
+    const queue = reviewFilter === "due" ? due : reviewFilter === "mistakes" ? mistakes : reviewFilter === "favorites" ? favorites : (due.length ? due : catalog);
+    const word = queue.length ? queue[wordIndex % queue.length] : null;
+    wordRevealed = false;
+    $("#english-word-translation").hidden = true;
+    $("#english-word-rating").hidden = true;
+    $("#english-word-reveal").hidden = !word;
+    if (!word) {
+      currentWordId = null;
+      $("#english-word-term").textContent = reviewFilter === "due" ? "Повторение завершено" : reviewFilter === "mistakes" ? "Ошибок пока нет" : "Нет карточек";
+      $("#english-word-translation").textContent = "";
+      $("#english-word-pronunciation").textContent = "";
+      $("#english-word-queue-status").textContent = "Выбери другой список или продолжи обучение.";
+      $("#english-word-feedback").textContent = "";
+      return;
+    }
     currentWordId = word.id;
     $("#english-word-term").textContent = word.en;
     $("#english-word-translation").textContent = word.ru;
-    $("#english-word-pronunciation").textContent = word.pronunciation;
+    $("#english-word-pronunciation").textContent = word.pronunciation || "";
     $("#english-word-favorite").textContent = state.favorites.includes(word.id) ? "★ В избранном" : "☆ В избранное";
-    $("#english-word-feedback").textContent = due.length
-      ? "К повторению сейчас: " + due.length + " слов."
-      : "Пока нет слов к повторению. Можно изучать новые карточки.";
+    $("#english-word-queue-status").textContent = "К повторению: " + due.length + " · В работе над ошибками: " + mistakes.length + " · В избранном: " + favorites.length;
+    const interval = state.review[word.id];
+    $("#english-word-feedback").textContent = interval && interval.dueAt > now
+      ? "Следующее повторение: " + new Date(interval.dueAt).toLocaleString()
+      : state.mistakes[word.id] ? "Это слово было сложным. Повтори его внимательно." : "Сначала вспомни перевод, затем открой ответ.";
+    app.querySelectorAll("[data-english-review-filter]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.englishReviewFilter === reviewFilter));
+    });
+  };
+  const rateCurrentWord = (quality) => {
+    if (currentWordId === null || !wordRevealed) return;
+    state.reviewStats.attempts += 1;
+    scheduleReview(currentWordId, quality);
+    persist();
+    wordIndex += 1;
+    renderWord();
   };
   const renderGame = () => {
     const catalog = wordCatalog();
@@ -360,12 +459,14 @@
       button.addEventListener("click", () => {
         area.querySelectorAll("button").forEach((item) => { item.disabled = true; });
         state.answered += 1;
+        state.reviewStats.attempts += 1;
         if (choice.id === word.id) {
           state.correct += 1;
           scheduleReview(word.id, "good");
           $("#english-game-feedback").textContent = "Верно! Отличная работа.";
         } else {
-          $("#english-game-feedback").textContent = "Почти. Правильный ответ: " + word.ru + ".";
+          scheduleReview(word.id, "again");
+          $("#english-game-feedback").textContent = "Почти. Правильный ответ: " + word.ru + ". Слово добавлено в работу над ошибками.";
         }
         persist();
       });
@@ -605,23 +706,28 @@
     $("#english-lesson-feedback").textContent = "Сохранено. Следующая карточка готова.";
   });
   $("#english-lesson-again").addEventListener("click", () => speak(lessonCatalog()[lessonIndex].en));
+  app.querySelectorAll("[data-english-review-filter]").forEach((button) => {
+    button.addEventListener("click", () => {
+      reviewFilter = button.dataset.englishReviewFilter;
+      wordIndex = 0;
+      renderWord();
+    });
+  });
   $("#english-words-next").addEventListener("click", () => { wordIndex += 1; renderWord(); });
+  $("#english-word-reveal").addEventListener("click", () => {
+    if (currentWordId === null) return;
+    wordRevealed = true;
+    $("#english-word-translation").hidden = false;
+    $("#english-word-rating").hidden = false;
+    $("#english-word-reveal").hidden = true;
+  });
+  $("#english-word-again").addEventListener("click", () => rateCurrentWord("again"));
+  $("#english-word-hard").addEventListener("click", () => rateCurrentWord("hard"));
+  $("#english-word-known").addEventListener("click", () => rateCurrentWord("good"));
+  $("#english-word-easy").addEventListener("click", () => rateCurrentWord("easy"));
   $("#english-word-speak").addEventListener("click", () => {
     const word = wordCatalog().find((item) => item.id === currentWordId);
     if (word) speak(word.en);
-  });
-  $("#english-word-known").addEventListener("click", () => {
-    if (currentWordId !== null) scheduleReview(currentWordId, "good");
-    wordIndex += 1;
-    persist();
-    renderWord();
-  });
-  $("#english-word-hard").addEventListener("click", () => {
-    if (currentWordId !== null) scheduleReview(currentWordId, "hard");
-    wordIndex += 1;
-    persist();
-    renderWord();
-    $("#english-word-feedback").textContent = "Добавлено в повторение через 10 минут.";
   });
   $("#english-word-favorite").addEventListener("click", () => {
     if (currentWordId === null) return;
