@@ -173,6 +173,18 @@ jobs:
           VOICE_UPLOAD_DIR: /tmp/family-center-voice
         run: python -m unittest tests.test_v2_bootstrap -v
 
+      - name: Install Chromium for V2 browser smoke tests
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Run V2 desktop and mobile browser smoke tests
+        env:
+          FC_ENV: test
+          FC_SESSION_SECRET: v2-browser-ci-session-secret-at-least-32-bytes
+          FC_COOKIE_SECURE: "0"
+        run: python scripts/v2_browser_e2e.py
+
       - name: Run extracted legacy helper tests
         env:
           SESSION_SECRET: ci-only-session-secret
