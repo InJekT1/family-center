@@ -77,6 +77,11 @@
     const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
     const anchor = dates.includes(todayKey) ? today : yesterday;
     const set = new Set(dates);
+    const weekStart = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6);
+    const weekDays = dates.filter((value) => {
+      const parsed = new Date(value + "T00:00:00");
+      return parsed >= weekStart && parsed <= today;
+    }).length;
     let current = 0;
     for (let cursor = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate());
       set.has(dayKey(cursor)); cursor.setDate(cursor.getDate() - 1)) current += 1;
@@ -90,7 +95,7 @@
       best = Math.max(best, run);
       previous = parsed;
     });
-    return { current, best };
+    return { current, best, weekDays };
   };
   const refresh = async () => {
     const level = currentLevel(); panel.hidden = !level; if (!level) return;
