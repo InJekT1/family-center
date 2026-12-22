@@ -91,6 +91,22 @@ class V2TaskCalendarApiTests(unittest.TestCase):
             204,
         )
 
+    def test_task_list_serializes_assignees_consistently_for_multiple_tasks(self):
+        first = self.client.post(
+            "/api/v2/tasks", json={"title": "Первая", "assigned_user_ids": [1, 2]},
+            headers=self.headers(),
+        )
+        second = self.client.post(
+            "/api/v2/tasks", json={"title": "Вторая", "assigned_user_ids": [2]},
+            headers=self.headers(),
+        )
+        self.assertEqual(first.status_code, 201, first.text)
+        self.assertEqual(second.status_code, 201, second.text)
+        listing = self.client.get("/api/v2/tasks").json()["items"]
+        by_id = {item["id"]: item["assigned_user_ids"] for item in listing}
+        self.assertEqual(by_id[first.json()["id"]], [1, 2])
+        self.assertEqual(by_id[second.json()["id"]], [2])
+
     def test_calendar_crud_and_invalid_time_range(self):
         invalid = self.client.post(
             "/api/v2/calendar/events",

@@ -214,7 +214,7 @@ def get_task_series(db: Session, user: User, task_id: int) -> list[dict] | None:
         return None
     root_id = task.recurrence_root_id or task.id
     series = repository.list_series(db, user.family_id, root_id)
-    return [serialize_task(item, db) for item in series]
+    return serialize_tasks(series, db)
 
 
 def archive_open_series(db: Session, user: User, task_id: int) -> int | None:
@@ -245,7 +245,16 @@ def remove_task(db: Session, user: User, task_id: int) -> bool:
     return True
 
 
-def serialize_task(task: Task, db: Session | None = None) -> dict:
+def serialize_tasks(tasks: list[Task], db: Session) -> list[dict]:
+    assignees = repository.get_assignees_by_task_ids(db, [task.id for task in tasks])
+    return [serialize_task(task, assigned_user_ids=assignees.get(task.id, [])) for task in tasks]
+
+
+def serialize_task(task: Task, db: Session | None = None,
+                   assigned_user_ids: list[int] | None = None) -> dict:
+    resolved_assignees = assigned_user_ids
+    if resolved_assignees is None:
+        resolved_assignees = repository.get_assignee_ids(db, task.id) if db is not None else []
     return {
         "id": task.id, "title": task.title, "notes": task.notes,
         "due_at": task.due_at.isoformat() if task.due_at else None,
@@ -255,5 +264,5 @@ def serialize_task(task: Task, db: Session | None = None) -> dict:
         "is_shared": task.is_shared, "is_completed": task.is_completed,
         "is_archived": task.is_archived, "created_by": task.created_by,
         "parent_task_id": task.parent_task_id,
-        "assigned_user_ids": repository.get_assignee_ids(db, task.id) if db is not None else [],
+        "assigned_user_ids": resolved_assignees,
     }

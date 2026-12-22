@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from ..identity.models import User
 from ..tasks import repository as task_repository
-from ..tasks.service import serialize_task
+from ..tasks.service import serialize_tasks
 from . import repository
 from .models import CalendarEvent
 from .recurrence import next_occurrence
@@ -41,12 +41,9 @@ def list_agenda(db: Session, user: User, from_at: datetime | None = None,
     if not user.family_id:
         return {"events": [], "tasks": [], "items": []}
     events = [serialize_event(event) for event in list_family_events(db, user, from_at, to_at)]
-    tasks = [
-        serialize_task(task, db)
-        for task in task_repository.list_calendar_tasks(
-            db, user.family_id, user.id, from_at, to_at, include_completed
-        )
-    ]
+    tasks = serialize_tasks(
+        task_repository.list_calendar_tasks(db, user.family_id, user.id, from_at, to_at, include_completed), db
+    )
     progress = task_repository.get_subtask_progress(
         db, user.family_id, user.id, [task["id"] for task in tasks if task["parent_task_id"] is None]
     )

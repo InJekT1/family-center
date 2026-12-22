@@ -83,6 +83,18 @@ def get_assignee_ids(db: Session, task_id: int) -> list[int]:
                            .order_by(TaskAssignee.user_id.asc())).all())
 
 
+def get_assignees_by_task_ids(db: Session, task_ids: list[int]) -> dict[int, list[int]]:
+    if not task_ids:
+        return {}
+    rows = db.execute(select(TaskAssignee.task_id, TaskAssignee.user_id).where(
+        TaskAssignee.task_id.in_(task_ids)
+    ).order_by(TaskAssignee.task_id.asc(), TaskAssignee.user_id.asc())).all()
+    result: dict[int, list[int]] = {}
+    for task_id, user_id in rows:
+        result.setdefault(task_id, []).append(user_id)
+    return result
+
+
 def replace_assignees(db: Session, task_id: int, user_ids: list[int]) -> None:
     db.query(TaskAssignee).filter(TaskAssignee.task_id == task_id).delete(synchronize_session=False)
     db.add_all([TaskAssignee(task_id=task_id, user_id=user_id) for user_id in sorted(set(user_ids))])

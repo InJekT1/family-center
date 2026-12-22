@@ -18,7 +18,7 @@ def build_tasks_router(session_dependency):
                   user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         tasks = service.list_family_tasks(db, user, include_completed=include_completed,
                                           include_archived=include_archived)
-        return {"items": [service.serialize_task(task, db) for task in tasks]}
+        return {"items": service.serialize_tasks(tasks, db)}
 
     @router.get("/assignees")
     def get_assignees(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
