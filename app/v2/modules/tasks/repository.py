@@ -42,8 +42,9 @@ def get_task(db: Session, family_id: int, task_id: int) -> Task | None:
 
 
 def get_children(db: Session, family_id: int, parent_task_id: int) -> list[Task]:
-    return list(db.scalars(select(Task).where(Task.family_id == family_id,
-                                               Task.parent_task_id == parent_task_id)).all())
+    return list(db.scalars(select(Task).where(
+        Task.family_id == family_id, Task.parent_task_id == parent_task_id
+    ).order_by(Task.id.asc())).all())
 
 
 def get_subtask_progress(db: Session, family_id: int, user_id: int,

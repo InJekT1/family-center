@@ -80,6 +80,35 @@ class V2TaskAssigneesSeriesApiTests(unittest.TestCase):
         self.assertEqual(updated.status_code, 200)
         self.assertEqual(updated.json()["assigned_user_ids"], [2])
 
+    def test_recurring_completion_carries_subtask_assignees_forward(self):
+        parent = self.create(
+            due_at="2026-12-21T09:00:00", repeat_interval="weekly",
+            assigned_user_ids=[1, 2],
+        )
+        child = self.create(parent_task_id=parent["id"], assigned_user_ids=[2])
+        completed = self.owner.patch(
+            f"/api/v2/tasks/{parent['id']}", json={"is_completed": True},
+            headers=self.headers(),
+        )
+        self.assertEqual(completed.status_code, 200, completed.text)
+        series = self.owner.get(f"/api/v2/tasks/{parent['id']}/series").json()["items"]
+        following = next(row for row in series if row["id"] != parent["id"])
+        rows = self.owner.get("/api/v2/tasks").json()["items"]
+        next_child = next(row for row in rows if row["parent_task_id"] == following["id"])
+        self.assertEqual(next_child["assigned_user_ids"], [2])
+        self.assertEqual(next_child["title"], child["title"])
+
+    def test_invalid_assignee_update_is_atomic(self):
+        task = self.create(assigned_user_ids=[1])
+        rejected = self.owner.patch(
+            f"/api/v2/tasks/{task['id']}", json={"assigned_user_ids": [3]},
+            headers=self.headers(),
+        )
+        self.assertEqual(rejected.status_code, 404)
+        current = self.owner.get("/api/v2/tasks").json()["items"]
+        saved = next(row for row in current if row["id"] == task["id"])
+        self.assertEqual(saved["assigned_user_ids"], [1])
+
     def test_series_history_and_archive_open_future_only(self):
         first = self.create(due_at="2026-12-21T09:00:00", repeat_interval="weekly",
                             assigned_user_ids=[1, 2])
