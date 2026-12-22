@@ -82,6 +82,18 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn('$("#english-lesson-example-ru").textContent = word.exampleRu || "";', self.script)
         self.assertNotIn("english_a1_extra.js", self.template)
         self.assertNotIn("english_a1_stage2.js", self.template)
+        by_term = {item[1].strip().casefold(): item[0] for item in entries}
+        base_terms = ("hello", "goodbye", "please", "thank you", "yes", "no", "water", "food",
+                      "home", "family", "mother", "father", "child", "book", "friend", "work",
+                      "school", "house", "car", "today", "tomorrow", "beautiful")
+        for index, term in enumerate(base_terms):
+            self.assertEqual(by_term[term], index)
+        extra = json.loads((ROOT / "static/v2/english_a1_extra.js").read_text(encoding="utf-8").split("=", 1)[1].rstrip(";"))
+        stage2 = json.loads((ROOT / "static/v2/english_a1_stage2.js").read_text(encoding="utf-8").split("=", 1)[1].rstrip(";"))
+        for index, item in enumerate(extra):
+            self.assertEqual(by_term[item[0].strip().casefold()], 1000 + index)
+        for index, item in enumerate(stage2):
+            self.assertEqual(by_term[item[0].strip().casefold()], 2000 + index)
 
     def test_a1_grammar_has_ten_explained_topics_and_answer_feedback(self):
         grammar = (ROOT / "static/v2/english_grammar_a1.js").read_text(encoding="utf-8")
