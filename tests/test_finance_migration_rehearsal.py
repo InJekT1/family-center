@@ -71,7 +71,9 @@ def create_staging_engine():
     return engine
 
 
-_active_fixture_engine = None\n\ndef make_candidates(manifest):
+_active_fixture_engine = None
+
+def make_candidates(manifest):
     destination_by_source = {
         "categories": "finance_categories_v2",
         "transactions": "finance_transactions_v2",
@@ -98,10 +100,14 @@ _active_fixture_engine = None\n\ndef make_candidates(manifest):
 class FinanceMigrationRehearsalTests(unittest.TestCase):
     def setUp(self):
         self.engine = create_staging_engine()
-        global _active_fixture_engine\n        _active_fixture_engine = self.engine\n        self.manifest = build_report(fixture())["families"][0]["source_identity_manifest"]
+        global _active_fixture_engine
+        _active_fixture_engine = self.engine
+        self.manifest = build_report(fixture())["families"][0]["source_identity_manifest"]
 
     def tearDown(self):
-        global _active_fixture_engine\n        _active_fixture_engine = None\n        self.engine.dispose()
+        global _active_fixture_engine
+        _active_fixture_engine = None
+        self.engine.dispose()
 
     def test_complete_batch_is_committed_to_explicit_staging_database(self):
         result = persist_rehearsal_provenance_mappings(
@@ -213,7 +219,8 @@ class FinanceMigrationRehearsalTests(unittest.TestCase):
             connection.execute(text("UPDATE finance_categories_v2 SET entry_type='expense', name='Food', is_active=1 WHERE id=:id"), {"id": category["destination_id"]})
             connection.execute(text("UPDATE finance_transactions_v2 SET user_id=10, entry_type='expense', category='Food', amount=12.5, comment='', is_personal=0, is_salary_contribution=0, occurred_at='2026-01-10 12:00:00' WHERE id=:id"), {"id": transaction["destination_id"]})
         category["expected_destination_values"] = {"entry_type": "expense", "name": "Food", "is_active": 1}
-        transaction["expected_destination_values"] = {"user_id": 10, "entry_type": "expense", "category": "Food", "amount": 12.5, "comment": "", "is_personal": 0, "is_salary_contribution": 0, "occurred_at": "2026-01-10 12:00:00"}
+        from datetime import datetime
+        transaction["expected_destination_values"] = {"user_id": 10, "entry_type": "expense", "category": "Food", "amount": 12.5, "comment": "", "is_personal": 0, "is_salary_contribution": 0, "occurred_at": datetime(2026, 1, 10, 12, 0, 0)}
         result = persist_rehearsal_provenance_mappings(self.engine, self.manifest, candidates)
         self.assertEqual(result["status"], "complete")
         self.assertEqual(result["verified_destination_field_count"], 11)
