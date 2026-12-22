@@ -396,15 +396,13 @@
     grammarIndex = Math.min(grammarIndex, catalog.length - 1);
     const unit = catalog[grammarIndex];
     const select = $("#english-grammar-topic");
-    if (select.options.length !== catalog.length) {
-      select.replaceChildren();
-      catalog.forEach((item, index) => {
-        const option = document.createElement("option");
-        option.value = String(index);
-        option.textContent = (index + 1) + ". " + item.title;
-        select.append(option);
-      });
-    }
+    select.replaceChildren();
+    catalog.forEach((item, index) => {
+      const option = document.createElement("option");
+      option.value = String(index);
+      option.textContent = (index + 1) + ". " + item.title;
+      select.append(option);
+    });
     select.value = String(grammarIndex);
     $("#english-grammar-title").textContent = unit.title;
     $("#english-grammar-explanation").textContent = unit.explanation;

@@ -76,6 +76,13 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn("const availableGrammarIds", self.script)
         self.assertIn("state.level.toLowerCase() + \"-\" + index", self.script)
 
+    def test_grammar_topics_refresh_when_switching_levels_with_equal_topic_counts(self):
+        self.assertIn("select.replaceChildren();", self.script)
+        self.assertIn("catalog.forEach((item, index) =>", self.script)
+        self.assertNotIn("if (select.options.length !== catalog.length)", self.script)
+        self.assertIn("const grammarCatalog = () =>", self.script)
+        self.assertIn('if (!state.level || state.level === "A1")', self.script)
+
     def test_cumulative_vocabulary_registry_is_loaded_and_populated(self):
         registry = (ROOT / "static/v2/imported/english_vocabulary_registry.js").read_text(encoding="utf-8")
         self.assertIn("window.FamilyEnglishWordRegistry", registry)
