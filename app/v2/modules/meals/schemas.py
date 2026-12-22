@@ -6,6 +6,23 @@ from pydantic import BaseModel, Field, model_validator
 MEAL_TYPES = {"breakfast", "lunch", "dinner"}
 
 
+class DatedMealShoppingRequest(BaseModel):
+    from_date: date
+    to_date: date
+    store_name: str = Field(default="", max_length=100)
+
+    @field_validator("store_name")
+    @classmethod
+    def trim_store_name(cls, value: str) -> str:
+        return value.strip()
+
+    @model_validator(mode="after")
+    def validate_range(self):
+        if self.to_date < self.from_date or (self.to_date - self.from_date).days > 366:
+            raise ValueError("Некорректный диапазон дат")
+        return self
+
+
 class MealSlotUpdate(BaseModel):
     recipe_id: int | None = Field(default=None, ge=1)
     custom_title: str = Field(default="", max_length=200)

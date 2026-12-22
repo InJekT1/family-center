@@ -7,7 +7,7 @@ from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
 from . import service
-from .schemas import MEAL_TYPES, MealSlotUpdate
+from .schemas import DatedMealShoppingRequest, MEAL_TYPES, MealSlotUpdate
 
 
 def build_meals_router(session_dependency):
@@ -45,6 +45,17 @@ def build_meals_router(session_dependency):
         if to_date < from_date or (to_date - from_date).days > 366:
             raise HTTPException(status_code=422, detail="Некорректный диапазон дат")
         return {"items": service.dated_ingredients(db, user, from_date, to_date)}
+
+    @router.post("/dated/add-to-shopping")
+    def add_dated_ingredients(
+        payload: DatedMealShoppingRequest,
+        _csrf=Depends(require_csrf),
+        user: User = Depends(current_user),
+        db: Session = Depends(session_dependency),
+    ):
+        return service.add_dated_ingredients_to_shopping(
+            db, user, payload.from_date, payload.to_date, payload.store_name
+        )
 
     @router.put("/dated/{plan_date}/{meal_type}")
     def put_dated_slot(plan_date: date, meal_type: str, payload: MealSlotUpdate,

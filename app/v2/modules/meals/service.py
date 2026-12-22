@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from ...modules.identity.models import User
 from ..recipes.service import _ingredient_parts, get_recipe
+from ..shopping.models import ShoppingItem
 from .models import DatedMealPlan, WeeklyMealPlan
 from .schemas import MEAL_TYPES, MealSlotUpdate
 
@@ -159,6 +160,45 @@ def dated_ingredients(
                 ingredients.append(ingredient)
                 seen.add(key)
     return ingredients
+
+
+def add_dated_ingredients_to_shopping(
+    db: Session, user: User, from_date: date, to_date: date, store_name: str = ""
+) -> dict:
+    if user.family_id is None:
+        raise ValueError("Пользователь не состоит в семье")
+    ingredients = dated_ingredients(db, user, from_date, to_date)
+    existing = db.scalars(select(ShoppingItem).where(
+        ShoppingItem.family_id == user.family_id,
+        ShoppingItem.is_purchased.is_(False),
+    )).all()
+    existing_keys = {" ".join(item.title.split()).casefold() for item in existing}
+    created: list[str] = []
+    skipped: list[str] = []
+    for ingredient in ingredients:
+        key = " ".join(ingredient.split()).casefold()
+        if key in existing_keys:
+            skipped.append(ingredient)
+            continue
+        db.add(ShoppingItem(
+            family_id=user.family_id,
+            created_by=user.id,
+            title=ingredient,
+            quantity="",
+            store_name=store_name,
+            notes=f"Из меню за {from_date.isoformat()} — {to_date.isoformat()}",
+        ))
+        created.append(ingredient)
+        existing_keys.add(key)
+    db.commit()
+    return {
+        "from_date": from_date.isoformat(),
+        "to_date": to_date.isoformat(),
+        "created": created,
+        "skipped_duplicates": skipped,
+        "created_count": len(created),
+        "skipped_count": len(skipped),
+    }
 
 
 def next_seven_days(today: date) -> tuple[date, date]:
