@@ -45,6 +45,11 @@ class V2BootstrapTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "ok", "version": "2.0.0"})
 
+    def test_readiness_check_confirms_database_connectivity(self):
+        response = self.client.get("/readyz")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "ready", "checks": {"database": "ok"}})
+
     def test_today_page_renders_dashboard_and_theme_assets(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)

@@ -45,7 +45,22 @@ Configure these in the Preview service's environment settings. Generate a unique
 
 HTTPS must be enabled for the Preview hostname because secure session cookies are required in staging. If HTTPS is not active, do not weaken the cookie setting to make the app start.
 
-## 4. Apply V2 migrations
+## 4. Run the Preview preflight
+
+After the environment variables and persistent volume are configured, run:
+
+```bash
+python scripts/v2_preview_preflight.py
+```
+
+The check must pass before starting the service. It verifies staging mode, secret length without displaying the secret, secure cookies, a database path under `/data`, and writable persistent storage.
+
+The V2 service exposes two distinct probes:
+
+- `/healthz` — process liveness.
+- `/readyz` — readiness; returns HTTP 200 only when a database query succeeds, otherwise HTTP 503.
+
+## 5. Apply V2 migrations
 
 Run from the repository root, against the Preview environment only:
 
@@ -57,7 +72,7 @@ The migration environment reads `FC_DATABASE_URL`. Confirm that it resolves to t
 
 Do not run `Base.metadata.create_all()` in a hosted environment. Do not run migrations against the production database.
 
-## 5. Verify the service before sharing the link
+## 6. Verify the service before sharing the link
 
 Check these endpoints on the Preview hostname:
 
@@ -76,8 +91,24 @@ Then verify in a private browser session:
 
 Use synthetic Preview data only. Do not enter real family, financial, health, or child information until privacy and data handling have been reviewed.
 
-## 6. Scope and rollback
+## 7. Backup, restore and rollback
 
 This is a limited functional preview, not a full replacement for the legacy Family Center. Health, English learning, chat/realtime, vehicle, home inventory, and other not-yet-ported areas are not available as complete V2 modules.
+
+Before any Preview database migration, create a backup on the Preview volume (choose a new destination path; existing files are never overwritten):
+
+```bash
+python scripts/v2_sqlite_backup.py backup /data/family-center-v2-preview.db /data/backups/preview-before-migration.db
+python scripts/v2_sqlite_backup.py verify /data/backups/preview-before-migration.db
+```
+
+A restore rehearsal must target a new file, never the active database:
+
+```bash
+python scripts/v2_sqlite_backup.py restore /data/backups/preview-before-migration.db /data/restore-check/preview-restored.db
+python scripts/v2_sqlite_backup.py verify /data/restore-check/preview-restored.db
+```
+
+This is a SQLite file backup utility, not a backup scheduler. Keep backup copies on storage with an independent failure domain before relying on them.
 
 Keep the production service, database, and branch untouched. If Preview fails, stop or roll back the Preview service only. Do not switch production traffic. Production cutover requires separate migration mapping, import dry-run, reconciliation, verified backup/restore, full mobile checks, and explicit owner approval.

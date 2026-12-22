@@ -13,13 +13,16 @@ This branch is an isolated rewrite preview. It is not a production replacement.
 - [x] Sign-in UI wired to the v2 auth and dashboard endpoints.
 - [x] Persistent login throttling / abuse protection (`login_attempts`, HMAC-keyed counters, 15-minute lockout).
 - [x] V2 Alembic chain is present; CI tests upgrade to head and downgrade to base on a disposable SQLite database.
-- [ ] Staging backup/restore rehearsal against the actual Amvera staging storage/database.
+- [ ] Staging backup/restore rehearsal against the actual Amvera staging storage/database. Local SQLite backup/verify/restore tooling and CI tests are available in `scripts/v2_sqlite_backup.py`.
 - [ ] Explicit legacy-to-v2 data mapping and dry-run import.
-- [ ] Complete legacy parity: finance/tasks/shopping remain partial; health, English, chat/realtime, vehicle, home inventory and family status modules are not yet implemented in V2.
+- [ ] Complete legacy parity: finance/tasks/shopping remain partial. V2 has health-record/reminder, home-inventory and English-progress modules, but their complete legacy parity and full real-data migration are not yet accepted. Chat/realtime and vehicle workflows remain unported.
 - [x] Core V2 task, calendar, finance, shopping, recipes and meals APIs have automated API/domain coverage (this is not full feature parity).
 - [x] Dedicated V2 browser-level mobile and desktop end-to-end tests (`scripts/v2_browser_e2e.py`): Chromium login, theme, dashboard, task creation, section navigation, selected-section persistence after reload, mobile viewport, logout and session revocation. Passed in CI run [51097278321](https://github.com/InJekT1/family-center/actions/runs/51097278321) on commit `f71d3980210af5a11c7e987f4783096349b19bce`.
 - [x] Amvera staging secrets, HTTPS cookie configuration, dedicated database and persistent storage plan documented in `docs/V2_AMVERA_PREVIEW_SETUP.md` (actual Amvera service creation and configuration remain pending).
 - [x] Staging/production startup now fails closed if the session secret is weak/missing, secure cookies are disabled, or the default local database URL is used.
+- [x] `/healthz` provides liveness and `/readyz` performs a real database round-trip for readiness.
+- [x] `scripts/v2_preview_preflight.py` checks staging-only environment, HTTPS cookies, secret length and writable preview storage without printing secrets.
+- [x] `scripts/v2_sqlite_backup.py` supports non-overwriting SQLite backup, integrity verification and restore to a new path; CI tests verify data preservation.
 - [ ] Backup restore rehearsal and production cutover/rollback plan.
 
 ## Required environment configuration

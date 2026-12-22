@@ -188,6 +188,9 @@ jobs:
           VOICE_UPLOAD_DIR: /tmp/family-center-voice
         run: python -m unittest tests.test_v2_premium_assets -v
 
+      - name: Run V2 Preview preflight and SQLite backup tests
+        run: python -m unittest tests.test_v2_preview_operations -v
+
       - name: Run v2 bootstrap tests
         env:
           SESSION_SECRET: ci-only-session-secret

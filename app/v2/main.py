@@ -3,7 +3,8 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
+from sqlalchemy import text
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -79,6 +80,19 @@ def create_app(settings: Settings | None = None, session_factory=None) -> FastAP
     @application.get("/healthz", tags=["system"])
     def healthcheck():
         return {"status": "ok", "version": "2.0.0"}
+
+    @application.get("/readyz", tags=["system"])
+    def readiness():
+        """Readiness check includes a real database round-trip; healthz stays a liveness check."""
+        try:
+            with session_factory() as db:
+                db.execute(text("SELECT 1"))
+        except Exception:
+            return JSONResponse(
+                status_code=503,
+                content={"status": "not_ready", "checks": {"database": "unavailable"}},
+            )
+        return {"status": "ready", "checks": {"database": "ok"}}
 
     @application.get("/api/v2/meta", tags=["system"])
     def metadata():
