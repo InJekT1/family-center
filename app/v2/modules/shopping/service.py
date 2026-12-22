@@ -50,6 +50,25 @@ def list_history(
     return list(rows), total
 
 
+def store_summary(db: Session, user: User) -> list[dict]:
+    if user.family_id is None:
+        return []
+    items = list(db.scalars(select(ShoppingItem).where(
+        ShoppingItem.family_id == user.family_id
+    )).all())
+    grouped: dict[str, dict] = {}
+    for item in items:
+        name = item.store_name.strip() or "Без магазина"
+        key = name.casefold()
+        row = grouped.setdefault(key, {
+            "store_name": name, "active_count": 0, "purchased_count": 0,
+            "total_count": 0,
+        })
+        row["total_count"] += 1
+        row["purchased_count" if item.is_purchased else "active_count"] += 1
+    return sorted(grouped.values(), key=lambda row: row["store_name"].casefold())
+
+
 def create_item(db: Session, user: User, payload: ShoppingItemCreate) -> ShoppingItem:
     if user.family_id is None:
         raise ValueError("Пользователь не состоит в семье")
