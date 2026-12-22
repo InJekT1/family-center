@@ -15,6 +15,17 @@ class Settings:
     session_ttl_seconds: int = 60 * 60 * 24 * 14
     cookie_secure: bool = False
 
+    def validate_runtime(self) -> None:
+        """Reject unsafe staging/production settings before opening the database."""
+        if self.environment not in {"staging", "production"}:
+            return
+        if len(self.session_secret.encode("utf-8")) < 32:
+            raise ValueError("FC_SESSION_SECRET must contain at least 32 bytes in staging/production")
+        if not self.cookie_secure:
+            raise ValueError("FC_COOKIE_SECURE must be enabled in staging/production")
+        if not self.database_url or self.database_url == "sqlite:///./family-center-v2.db":
+            raise ValueError("FC_DATABASE_URL must explicitly point to the isolated persistent database")
+
     @classmethod
     def from_env(cls) -> "Settings":
         environment = os.getenv("FC_ENV", "development").strip().lower()

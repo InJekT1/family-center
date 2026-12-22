@@ -155,6 +155,12 @@ jobs:
           VOICE_UPLOAD_DIR: /tmp/family-center-voice
         run: python -m unittest tests.test_v2_migrations -v
 
+      - name: Run v2 deployment configuration tests
+        env:
+          SESSION_SECRET: ci-only-session-secret
+          VOICE_UPLOAD_DIR: /tmp/family-center-voice
+        run: python -m unittest tests.test_v2_deployment_config -v
+
       - name: Run v2 bootstrap tests
         env:
           SESSION_SECRET: ci-only-session-secret

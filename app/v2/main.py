@@ -28,6 +28,7 @@ templates = Jinja2Templates(directory=str(PROJECT_ROOT / "templates" / "v2"))
 def create_app(settings: Settings | None = None, session_factory=None) -> FastAPI:
     """Create the v2 application. It never creates or migrates database tables."""
     runtime_settings = settings or Settings.from_env()
+    runtime_settings.validate_runtime()
     application = FastAPI(title=runtime_settings.app_name, version="2.0.0")
     application.state.settings = runtime_settings
     engine = None
