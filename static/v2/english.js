@@ -307,7 +307,7 @@
   };
 
   document.getElementById("english-open").addEventListener("click", async () => {
-    const openButton = $("#english-open");
+    const openButton = document.getElementById("english-open");
     openButton.disabled = true;
     try {
       await loadProgressForCurrentUser();

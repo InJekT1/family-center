@@ -47,6 +47,7 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn("state.answered", self.script)
         self.assertIn("state.known", self.script)
         self.assertIn('document.getElementById("english-open").addEventListener', self.script)
+        self.assertNotIn('$("#english-open")', self.script)
         self.assertIn('document.getElementById("english-level-badge").textContent', self.script)
 
     def test_a1_vocabulary_has_one_hundred_unique_thematic_entries(self):
