@@ -2,6 +2,14 @@
   const formatDate = (value) => new Date(value).toLocaleString("ru-RU", {
     day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"
   });
+  const formatDay = (value) => new Date(value).toLocaleDateString("ru-RU", {
+    day: "numeric", month: "long", year: "numeric"
+  });
+  const isOverdue = (item) => {
+    if (item.item_type !== "task" || item.is_completed || !item.starts_at) return false;
+    const due = new Date(item.starts_at).getTime();
+    return Number.isFinite(due) && due < Date.now();
+  };
 
   let activeTaskFilter = "all";
   const selectedBatchTaskIds = new Set();
@@ -39,6 +47,8 @@
     }
     const visibleItems = allItems.filter((item) => {
       if (item.item_type !== "task" || activeTaskFilter === "all") return true;
+      if (activeTaskFilter === "open") return !item.is_completed;
+      if (activeTaskFilter === "completed") return Boolean(item.is_completed);
       if (activeTaskFilter === "mine") return Number(item.created_by) === Number(snapshot.current_user_id);
       if (activeTaskFilter === "assigned") return (item.assigned_user_ids || []).some(
         (id) => Number(id) === Number(snapshot.current_user_id));
@@ -94,11 +104,13 @@
       const title = document.createElement("strong");
       const date = document.createElement("span");
       if (item.item_type === "task") {
-        title.textContent = item.title + (item.is_completed ? " · выполнено" : " · задача");
+        const overdue = isOverdue(item);
+        if (overdue) row.classList.add("fc-agenda-overdue");
+        title.textContent = item.title + (item.is_completed ? " · выполнено" : overdue ? " · просрочено" : " · задача");
         if (item.subtask_count) {
           title.textContent += " · Подзадачи " + item.completed_subtask_count + "/" + item.subtask_count;
         }
-        date.textContent = formatDate(item.starts_at) +
+        date.textContent = (item.starts_at ? formatDate(item.starts_at) : "Без срока") +
           (item.repeat_interval !== "once" ? " · повторяется" : "");
         const memberNames = new Map((snapshot.family?.members || []).map((member) =>
           [Number(member.id), member.display_name]));
@@ -367,8 +379,10 @@
       }
 
       title.textContent = item.title + (item.is_completed ? " · выполнено" : "");
-      date.textContent = formatDate(item.starts_at) +
-        (item.repeat_interval !== "once" ? " · повторяется" : "");
+      date.textContent = item.all_day
+        ? formatDay(item.starts_at) + (item.ends_at ? " — " + formatDay(item.ends_at) : " · весь день")
+        : formatDate(item.starts_at) + (item.ends_at ? " — " + formatDate(item.ends_at) : "");
+      if (item.repeat_interval !== "once") date.textContent += " · повторяется";
       row.append(title, date);
       if (!item.is_completed) {
         const done = document.createElement("button");

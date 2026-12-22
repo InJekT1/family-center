@@ -36,6 +36,12 @@ class EnglishStudyPlanTests(unittest.TestCase):
         self.assertIn("byMode", self.planner)
         self.assertIn("fc-v2-english-practice-v1:", self.planner)
 
+    def test_recommendations_refresh_after_word_review_and_lesson_progress_changes(self):
+        for marker in ("#english-lesson-known", "#english-word-again", "#english-word-hard",
+                       "#english-word-known", "#english-word-easy", "#english-daily-complete",
+                       "#english-set-level"):
+            self.assertIn(marker, self.planner)
+
     def test_actions_open_existing_learning_modes(self):
         for marker in ("[data-english-tab=", 'clickTab("learn")', 'clickTab("words")',
                        "data-practice-mode", "data-lp-mode", "data-english-review-filter",

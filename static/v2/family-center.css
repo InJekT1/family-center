@@ -143,7 +143,9 @@ button { color: inherit; }
 
  .fc-shopping-count { margin: -5px 0 5px; color: var(--fc-muted); font-size: 10px; }
 .fc-shopping-clear { margin: 4px 0 8px; color: var(--fc-red); }
-.fc-finance-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+ .fc-finance-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fc-agenda-overdue { border-left: 3px solid var(--fc-red); padding-left: 9px; }
+.fc-agenda-overdue strong { color: var(--fc-red); }
 .fc-shopping-form input[name="title"] { flex: 1.4; }
 .fc-shopping-form input[name="store_name"] { flex: 1; }
 .fc-shopping-row { align-items: flex-start; }

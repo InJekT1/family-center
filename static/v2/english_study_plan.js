@@ -114,7 +114,12 @@
   };
   $("[data-smart-plan-open]").addEventListener("click", openRecommendation);
   app.addEventListener("click", (event) => {
-    if (event.target.closest(".fc-english-practice, #english-assessment-next, #english-assessment-retry, [data-english-review-filter]")) window.setTimeout(refresh, 120);
+    if (event.target.closest(
+      ".fc-english-practice, #english-assessment-next, #english-assessment-retry, " +
+      "[data-english-review-filter], #english-lesson-known, #english-word-again, " +
+      "#english-word-hard, #english-word-known, #english-word-easy, #english-daily-complete, " +
+      "#english-start-zero, #english-start-test, #english-result-start, #english-set-level"
+    )) window.setTimeout(refresh, 120);
   }, true);
   const observer = new MutationObserver(() => { const level = currentLevel(); if (level !== activeLevel) refresh(); });
   observer.observe(levelNode, { childList: true, characterData: true, subtree: true });
