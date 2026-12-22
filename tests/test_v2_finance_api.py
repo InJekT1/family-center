@@ -131,6 +131,42 @@ class V2FinanceApiTests(unittest.TestCase):
         finally:
             spouse.close()
 
+    def test_finance_api_rejects_sub_kopeck_and_overprecision_amounts(self):
+        for amount in (0.001, 12.345):
+            response = self.client.post(
+                "/api/v2/finance/transactions",
+                json={"entry_type": "expense", "category": "Тест", "amount": amount},
+                headers=self.headers(),
+            )
+            self.assertEqual(response.status_code, 422, response.text)
+
+        account = self.client.post(
+            "/api/v2/finance/accounts",
+            json={"name": "Копилка", "target_amount": 100.001},
+            headers=self.headers(),
+        )
+        self.assertEqual(account.status_code, 422, account.text)
+
+        mandatory = self.client.post(
+            "/api/v2/finance/mandatory",
+            json={"title": "Платёж", "expected_amount": 0.009},
+            headers=self.headers(),
+        )
+        self.assertEqual(mandatory.status_code, 422, mandatory.text)
+
+        created = self.client.post(
+            "/api/v2/finance/accounts",
+            json={"name": "Копилка", "target_amount": 100.25},
+            headers=self.headers(),
+        )
+        self.assertEqual(created.status_code, 201, created.text)
+        adjustment = self.client.post(
+            f"/api/v2/finance/accounts/{created.json()['id']}/adjust",
+            json={"action": "add", "amount": 0.001},
+            headers=self.headers(),
+        )
+        self.assertEqual(adjustment.status_code, 422, adjustment.text)
+
     def test_accounts_and_mandatory_payments_are_family_scoped(self):
         account = self.client.post("/api/v2/finance/accounts", json={
             "name": "Подушка", "target_amount": 50000, "is_shared": False,

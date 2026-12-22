@@ -1,7 +1,7 @@
 import unittest
 from datetime import date
 
-from app.v2.modules.finance.schemas import FinanceTransactionCreate, FinanceCycleUpdate
+from app.v2.modules.finance.schemas import (FinanceTransactionCreate, FinanceCycleUpdate, FinanceAccountAdjust, FinanceAccountCreate, FinanceMandatoryCreate)
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
@@ -61,6 +61,30 @@ class FinancePeriodTests(unittest.TestCase):
             db.commit()
             self.assertEqual(configured_close_day(db, 1), 25)
         engine.dispose()
+
+    def test_finance_money_values_must_have_at_most_two_decimal_places(self):
+        with self.assertRaises(ValueError):
+            FinanceTransactionCreate(entry_type="expense", category="Food", amount=0.001)
+        with self.assertRaises(ValueError):
+            FinanceAccountAdjust(action="add", amount=10.001)
+        with self.assertRaises(ValueError):
+            FinanceAccountCreate(name="Reserve", target_amount=100.005)
+        with self.assertRaises(ValueError):
+            FinanceMandatoryCreate(title="Rent", expected_amount=0.009)
+
+    def test_finance_money_values_accept_whole_and_kopeck_amounts(self):
+        self.assertEqual(
+            FinanceTransactionCreate(entry_type="expense", category="Food", amount=10).amount,
+            10,
+        )
+        self.assertEqual(
+            FinanceAccountAdjust(action="add", amount=10.25).amount,
+            10.25,
+        )
+        self.assertEqual(
+            FinanceAccountCreate(name="Reserve", target_amount=100.5).target_amount,
+            100.5,
+        )
 
     def test_invalid_transaction_type_is_rejected(self):
         with self.assertRaises(ValueError):

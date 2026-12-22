@@ -1,5 +1,15 @@
-from datetime import date
-from pydantic import BaseModel, Field, model_validator
+from decimal import Decimal, InvalidOperation
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+
+def _validate_money_precision(value: float) -> float:
+    try:
+        amount = Decimal(str(value))
+        if not amount.is_finite() or amount != amount.quantize(Decimal("0.01")):
+            raise ValueError("Сумма должна быть указана с точностью до копеек")
+    except (InvalidOperation, ValueError) as exc:
+        raise ValueError("Сумма должна быть указана с точностью до копеек") from exc
+    return float(amount)
 
 
 class FinanceTransactionCreate(BaseModel):
@@ -9,6 +19,11 @@ class FinanceTransactionCreate(BaseModel):
     comment: str = Field(default="", max_length=500)
     is_personal: bool = False
     is_salary_contribution: bool = False
+
+    @field_validator("amount")
+    @classmethod
+    def validate_amount_precision(cls, value: float) -> float:
+        return _validate_money_precision(value)
 
     @model_validator(mode="after")
     def validate_entry(self):
@@ -37,6 +52,11 @@ class FinanceAccountCreate(BaseModel):
     target_amount: float = Field(default=0, ge=0, allow_inf_nan=False)
     is_shared: bool = True
 
+    @field_validator("target_amount")
+    @classmethod
+    def validate_target_precision(cls, value: float) -> float:
+        return _validate_money_precision(value)
+
 
 class FinanceMandatoryCreate(BaseModel):
     title: str = Field(min_length=1, max_length=120)
@@ -44,6 +64,11 @@ class FinanceMandatoryCreate(BaseModel):
     due_day: int = Field(default=1, ge=1, le=31)
     category: str = Field(default="Обязательные платежи", min_length=1, max_length=80)
     is_shared: bool = True
+
+    @field_validator("expected_amount")
+    @classmethod
+    def validate_expected_precision(cls, value: float) -> float:
+        return _validate_money_precision(value)
 
 
 class IncomeDateSetting(BaseModel):
@@ -71,6 +96,11 @@ class FinanceAccountAdjust(BaseModel):
     action: str
     amount: float = Field(gt=0, allow_inf_nan=False)
     comment: str = Field(default="", max_length=300)
+
+    @field_validator("amount")
+    @classmethod
+    def validate_amount_precision(cls, value: float) -> float:
+        return _validate_money_precision(value)
 
     @model_validator(mode="after")
     def validate_adjustment(self):
