@@ -226,6 +226,18 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         )
         self.assertEqual(removed.status_code, 204)
 
+    def test_weekly_ingredients_support_semicolon_and_case_insensitive_deduplication(self):
+        first = self.create_recipe(title="Первое блюдо", ingredients="Молоко; Соль, сахар")
+        second = self.create_recipe(title="Второе блюдо", ingredients="молоко\\nПерец; САХАР")
+        for day, recipe in ((0, first), (1, second)):
+            response = self.client.put(
+                f"/api/v2/meals/week/{day}/breakfast",
+                json={"recipe_id": recipe["id"]}, headers=self.headers(),
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+        ingredients = self.client.get("/api/v2/meals/week").json()["ingredients"]
+        self.assertEqual(ingredients, ["Молоко", "Соль", "сахар", "Перец"])
+
     def test_rejects_foreign_recipe_and_invalid_slots(self):
         foreign_recipe = self.client.post(
             "/api/v2/recipes",
