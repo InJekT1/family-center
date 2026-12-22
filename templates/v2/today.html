@@ -154,8 +154,11 @@
             <option value="mine">Созданные мной</option>
             <option value="assigned">Назначенные мне</option>
           </select>
-          <button type="button" class="fc-small-button" id="calendar-task-complete-selected" disabled>Завершить выбранные</button>
+          <button type="button" class="fc-small-button" id="calendar-task-complete-selected" disabled>Завершить задачи</button>
+          <button type="button" class="fc-small-button" id="calendar-task-archive-selected" disabled>В архив</button>
           <span id="calendar-task-selected-count" aria-live="polite"></span>
+          <button type="button" class="fc-small-button" id="calendar-event-complete-selected" disabled>Завершить события</button>
+          <span id="calendar-event-selected-count" aria-live="polite"></span>
           <input id="calendar-search" type="search" maxlength="120" placeholder="Поиск по событиям и задачам" aria-label="Поиск по календарю">
         </div>
         <div class="fc-data-list" id="calendar-list"><p class="fc-list-empty">Ближайших событий пока нет.</p></div>
@@ -259,6 +262,7 @@
         <div class="fc-shopping-count" id="shopping-count">0 товаров</div>
         <div class="fc-data-list" id="shopping-store-summary" aria-live="polite"><p class="fc-list-empty">Сводка по магазинам появится здесь.</p></div>
         <div class="fc-data-list" id="shopping-list"><p class="fc-list-empty">Список пока пуст.</p></div>
+        <button type="button" class="fc-small-button" id="shopping-purchase-all" hidden>Отметить список купленным</button>
         <button type="button" class="fc-text-button" id="shopping-history-toggle" aria-expanded="false">История покупок</button>
         <div class="fc-data-list" id="shopping-history-list" hidden></div>
         <button type="button" class="fc-small-button fc-shopping-clear" id="shopping-history-clear" hidden>Очистить купленное</button>

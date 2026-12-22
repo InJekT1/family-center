@@ -15,6 +15,7 @@
   let activeItemTypeFilter = "all";
   let activeCalendarSearch = "";
   const selectedBatchTaskIds = new Set();
+  const selectedBatchEventIds = new Set();
   let latestRenderArgs = null;
 
   const render = (args) => {
@@ -91,14 +92,24 @@
       return true;
     });
     const completeSelected = document.getElementById("calendar-task-complete-selected");
+    const archiveSelected = document.getElementById("calendar-task-archive-selected");
     const selectedCount = document.getElementById("calendar-task-selected-count");
+    const completeEventsSelected = document.getElementById("calendar-event-complete-selected");
+    const selectedEventCount = document.getElementById("calendar-event-selected-count");
     const updateBatchControls = () => {
       const available = Array.from(selectedBatchTaskIds).filter((id) =>
         visibleItems.some((item) => item.item_type === "task" && Number(item.id) === id && !item.is_completed));
       selectedBatchTaskIds.clear();
       available.forEach((id) => selectedBatchTaskIds.add(id));
+      const availableEvents = Array.from(selectedBatchEventIds).filter((id) =>
+        visibleItems.some((item) => item.item_type === "event" && Number(item.id) === id && !item.is_completed));
+      selectedBatchEventIds.clear();
+      availableEvents.forEach((id) => selectedBatchEventIds.add(id));
       if (completeSelected) completeSelected.disabled = available.length === 0;
-      if (selectedCount) selectedCount.textContent = available.length ? "Выбрано: " + available.length : "";
+      if (archiveSelected) archiveSelected.disabled = available.length === 0;
+      if (selectedCount) selectedCount.textContent = available.length ? "Задачи: " + available.length : "";
+      if (completeEventsSelected) completeEventsSelected.disabled = availableEvents.length === 0;
+      if (selectedEventCount) selectedEventCount.textContent = availableEvents.length ? "События: " + availableEvents.length : "";
     };
     if (completeSelected && !completeSelected.dataset.initialized) {
       completeSelected.addEventListener("click", async () => {
@@ -119,6 +130,44 @@
         }
       });
       completeSelected.dataset.initialized = "true";
+    }
+    if (archiveSelected && !archiveSelected.dataset.initialized) {
+      archiveSelected.addEventListener("click", async () => {
+        const ids = Array.from(selectedBatchTaskIds);
+        if (!ids.length) return;
+        archiveSelected.disabled = true;
+        try {
+          await latestRenderArgs.apiRequest("/api/v2/tasks/archive-batch", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ task_ids: ids })
+          });
+          selectedBatchTaskIds.clear();
+          await latestRenderArgs.refreshDashboard();
+        } catch (error) {
+          document.getElementById("dashboard-note").textContent = error.message;
+          archiveSelected.disabled = false;
+        }
+      });
+      archiveSelected.dataset.initialized = "true";
+    }
+    if (completeEventsSelected && !completeEventsSelected.dataset.initialized) {
+      completeEventsSelected.addEventListener("click", async () => {
+        const ids = Array.from(selectedBatchEventIds);
+        if (!ids.length) return;
+        completeEventsSelected.disabled = true;
+        try {
+          await latestRenderArgs.apiRequest("/api/v2/calendar/events/complete-batch", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ event_ids: ids })
+          });
+          selectedBatchEventIds.clear();
+          await latestRenderArgs.refreshDashboard();
+        } catch (error) {
+          document.getElementById("dashboard-note").textContent = error.message;
+          completeEventsSelected.disabled = false;
+        }
+      });
+      completeEventsSelected.dataset.initialized = "true";
     }
     if (!visibleItems.length) {
       const empty = document.createElement("p");
@@ -438,6 +487,19 @@
       if (item.repeat_interval !== "once") date.textContent += " · повторяется";
       row.append(title, date);
       if (!item.is_completed) {
+        const selectLabel = document.createElement("label");
+        selectLabel.className = "fc-task-select";
+        const selectEvent = document.createElement("input");
+        selectEvent.type = "checkbox";
+        selectEvent.checked = selectedBatchEventIds.has(Number(item.id));
+        selectEvent.setAttribute("aria-label", "Выбрать событие " + item.title);
+        selectEvent.addEventListener("change", () => {
+          if (selectEvent.checked) selectedBatchEventIds.add(Number(item.id));
+          else selectedBatchEventIds.delete(Number(item.id));
+          updateBatchControls();
+        });
+        selectLabel.append(selectEvent, document.createTextNode(" Выбрать"));
+        row.append(selectLabel);
         const done = document.createElement("button");
         done.type = "button";
         done.className = "fc-text-button";

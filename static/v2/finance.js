@@ -6,6 +6,8 @@
   let financeCycleForEditor = null;
   let financeBreakdownSequence = 0;
   let financeTransactionsRows = [];
+  let financeApiRequest = null;
+  let financeRefreshDashboard = null;
 
   const renderTransactionList = () => {
     const node = document.getElementById("finance-transactions");
@@ -32,6 +34,37 @@
       amount.textContent = (item.entry_type === "income" ? "+" : "−") + money(item.amount);
       amount.className = item.entry_type === "income" ? "is-income" : "is-expense";
       row.append(label, amount);
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "fc-text-button";
+      edit.textContent = "Изменить";
+      edit.setAttribute("aria-label", "Изменить операцию: " + item.category);
+      edit.addEventListener("click", async () => {
+        if (!financeApiRequest) return;
+        const category = window.prompt("Категория операции", item.category);
+        if (category === null) return;
+        const rawAmount = window.prompt("Сумма операции", String(item.amount));
+        if (rawAmount === null) return;
+        const nextAmount = Number(rawAmount.replace(",", "."));
+        if (!Number.isFinite(nextAmount) || nextAmount <= 0 || Math.round(nextAmount * 100) !== nextAmount * 100) {
+          window.alert("Укажите положительную сумму с точностью до копеек.");
+          return;
+        }
+        const comment = window.prompt("Комментарий", item.comment || "");
+        if (comment === null) return;
+        edit.disabled = true;
+        try {
+          await financeApiRequest("/api/v2/finance/transactions/" + item.id, {
+            method: "PATCH", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ category, amount: nextAmount, comment })
+          });
+          await financeRefreshDashboard?.();
+        } catch (error) {
+          document.getElementById("dashboard-note").textContent = error.message;
+          edit.disabled = false;
+        }
+      });
+      row.append(edit);
       node.append(row);
     });
   };
@@ -137,6 +170,8 @@
 
   const renderFinance = (finance, isAdmin = false, context = {}) => {
     const { apiRequest, showDashboard } = context;
+    financeApiRequest = apiRequest;
+    financeRefreshDashboard = showDashboard;
     const summary = finance?.summary || {};
     document.getElementById("finance-income").textContent = money(summary.income);
     document.getElementById("finance-expense").textContent = money(summary.expense);

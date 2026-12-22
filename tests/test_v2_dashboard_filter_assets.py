@@ -39,5 +39,34 @@ class V2DashboardFilterAssetTests(unittest.TestCase):
         self.assertIn("rows.forEach((item)", script)
 
 
+    def test_finance_transactions_can_be_edited_from_the_list(self):
+        script = (self.root / "static/v2/finance.js").read_text(encoding="utf-8")
+        self.assertIn('textContent = "Изменить"', script)
+        self.assertIn('"/api/v2/finance/transactions/" + item.id', script)
+        self.assertIn('method: "PATCH"', script)
+
+    def test_shopping_list_supports_batch_purchase(self):
+        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn('id="shopping-purchase-all"', self.template)
+        self.assertIn('/api/v2/shopping/items/purchase-batch', script)
+        self.assertIn('is_purchased: true', script)
+
+    def test_weekly_meal_slots_can_be_removed_from_the_week_view(self):
+        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn('Убрать блюдо:', script)
+        self.assertIn('"/api/v2/meals/week/" + day + "/" + mealType', script)
+        self.assertIn('method: "DELETE"', script)
+
+    def test_selected_tasks_can_be_archived_from_calendar(self):
+        script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
+        self.assertIn('id="calendar-task-archive-selected"', self.template)
+        self.assertIn('/api/v2/tasks/archive-batch', script)
+
+    def test_selected_calendar_events_can_be_completed_in_a_batch(self):
+        script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
+        self.assertIn('id="calendar-event-complete-selected"', self.template)
+        self.assertIn('/api/v2/calendar/events/complete-batch', script)
+        self.assertIn('selectedBatchEventIds', script)
+
 if __name__ == "__main__":
     unittest.main()

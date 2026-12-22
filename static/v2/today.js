@@ -211,6 +211,28 @@
     const shoppingList = document.getElementById("shopping-list");
     shoppingList.replaceChildren();
     const shoppingItems = snapshot.shopping?.items || [];
+    const purchaseAllButton = document.getElementById("shopping-purchase-all");
+    if (purchaseAllButton) {
+      purchaseAllButton.hidden = shoppingItems.length === 0;
+      if (!purchaseAllButton.dataset.initialized) {
+        purchaseAllButton.addEventListener("click", async () => {
+          const ids = (latestDashboardSnapshot?.shopping?.items || []).map((item) => Number(item.id));
+          if (!ids.length) return;
+          purchaseAllButton.disabled = true;
+          try {
+            await apiRequest("/api/v2/shopping/items/purchase-batch", {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ item_ids: ids, is_purchased: true })
+            });
+            await showDashboard();
+          } catch (error) {
+            document.getElementById("dashboard-note").textContent = error.message;
+            purchaseAllButton.disabled = false;
+          }
+        });
+        purchaseAllButton.dataset.initialized = "true";
+      }
+    }
     const shoppingCount = document.getElementById("shopping-count");
     shoppingCount.textContent = (snapshot.shopping?.active_count ?? 0) + " товаров";
     const storeSummary = document.getElementById("shopping-store-summary");
@@ -316,6 +338,24 @@
           }
         });
         slots.append(item);
+        if (slot && value) {
+          const clear = document.createElement("button");
+          clear.type = "button";
+          clear.className = "fc-text-button";
+          clear.textContent = "Убрать";
+          clear.setAttribute("aria-label", "Убрать блюдо: " + dayNames[day] + ", " + mealNames[mealType]);
+          clear.addEventListener("click", async () => {
+            clear.disabled = true;
+            try {
+              await apiRequest("/api/v2/meals/week/" + day + "/" + mealType, { method: "DELETE" });
+              await showDashboard();
+            } catch (error) {
+              document.getElementById("dashboard-note").textContent = error.message;
+              clear.disabled = false;
+            }
+          });
+          slots.append(clear);
+        }
       });
       row.append(dayTitle, slots);
       weekList.append(row);
