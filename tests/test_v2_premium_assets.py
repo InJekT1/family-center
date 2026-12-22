@@ -34,6 +34,13 @@ class PremiumDashboardAssetTests(unittest.TestCase):
             with self.subTest(element_id=element_id):
                 self.assertIn(f'id="{element_id}"', self.template)
 
+    def test_bottom_navigation_has_real_accessible_destinations(self):
+        for section in ("today", "family", "shopping", "finance", "development"):
+            with self.subTest(section=section):
+                self.assertIn(f'data-section-target="{section}"', self.template)
+                self.assertIn(f'data-section="{section}"', self.template)
+        self.assertIn('type="button" data-section-target="today"', self.template)
+
 
 if __name__ == "__main__":
     unittest.main()
