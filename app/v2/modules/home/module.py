@@ -120,23 +120,31 @@ def _serialize(item: HomeItem, user_id: int) -> dict:
     }
 
 
-def list_home_items(db: Session, user: User, search: str = "") -> list[dict]:
+def list_home_items(db: Session, user: User, search: str = "", category: str = "",\n                    room: str = "", shared: bool | None = None) -> list[dict]:
     if not user.family_id:
         return []
     query = select(HomeItem).where(
         HomeItem.family_id == user.family_id,
         or_(HomeItem.is_shared.is_(True), HomeItem.owner_id == user.id),
     )
-    term = search.strip()
-    if term:
-        pattern = f"%{term}%"
-        query = query.where(or_(
-            HomeItem.item_name.ilike(pattern), HomeItem.category.ilike(pattern),
-            HomeItem.room.ilike(pattern), HomeItem.storage_location.ilike(pattern),
-            HomeItem.brand_model.ilike(pattern),
-        ))
     query = query.order_by(HomeItem.room.asc(), HomeItem.item_name.asc(), HomeItem.id.asc())
-    return [_serialize(item, user.id) for item in db.scalars(query).all()]
+    term, category_term, room_term = search.strip().casefold(), category.strip().casefold(), room.strip().casefold()
+    rows = db.scalars(query).all()
+    result = []
+    for item in rows:
+        if shared is not None and item.is_shared is not shared:
+            continue
+        if category_term and category_term not in item.category.casefold():
+            continue
+        if room_term and room_term not in item.room.casefold():
+            continue
+        searchable = " ".join((item.item_name, item.category, item.room,
+                               item.storage_location, item.brand_model,
+                               item.serial_number, item.notes)).casefold()
+        if term and term not in searchable:
+            continue
+        result.append(_serialize(item, user.id))
+    return result
 
 
 def list_home_reminders(
@@ -187,9 +195,14 @@ def build_home_router(session_dependency):
     current_user = build_current_user_dependency(session_dependency)
 
     @router.get("")
-    def get_items(q: str = Query(default="", max_length=120),
-                  user: User = Depends(current_user), db: Session = Depends(session_dependency)):
-        return {"items": list_home_items(db, user, q)}
+    def get_items(
+        q: str = Query(default="", max_length=120),
+        category: str = Query(default="", max_length=80),
+        room: str = Query(default="", max_length=80),
+        shared: bool | None = None,
+        user: User = Depends(current_user), db: Session = Depends(session_dependency),
+    ):
+        return {"items": list_home_items(db, user, q, category, room, shared)}
 
     @router.get("/reminders")
     def get_reminders(
