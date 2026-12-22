@@ -412,6 +412,15 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         self.assertEqual(invalid_range.status_code, 422)
 
 
+    def test_weekly_menu_copy_rejects_invalid_day_ranges(self):
+        for days in (0, 32, -1):
+            response = self.client.post(
+                "/api/v2/meals/week/copy-to-dated",
+                json={"from_date": "2026-12-21", "days": days},
+                headers=self.headers(),
+            )
+            self.assertEqual(response.status_code, 422, str(days))
+
     def test_weekly_template_applies_to_dates_without_overwriting_existing_meals(self):
         recipe = self.create_recipe(title="Овсянка")
         weekly = self.client.put(
