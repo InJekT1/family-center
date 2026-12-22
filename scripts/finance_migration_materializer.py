@@ -24,7 +24,7 @@ REQUIRED_TABLES = {
     "migration_rehearsal_guard", "legacy_record_maps_v2",
     "finance_categories_v2", "finance_periods_v2", "finance_transactions_v2",
     "finance_accounts_v2", "finance_account_entries_v2",
-    "finance_mandatory_payments_v2", "families", "users",
+    "finance_mandatory_payments_v2", "finance_income_schedules_v2", "families", "users",
 }
 
 
@@ -88,6 +88,7 @@ def materialize_finance_report(engine: Engine, report: dict[str, Any]) -> dict[s
             for row in manifest
         }
         counts = {name: 0 for name in DESTINATION_TABLES}
+        income_schedule_count = 0
         period_count = 0
         opening_entry_count = 0
         skipped_count = 0
@@ -148,6 +149,29 @@ def materialize_finance_report(engine: Engine, report: dict[str, Any]) -> dict[s
                 select(tables["families"].c.id).where(tables["families"].c.id == family_id)
             ).first() is None:
                 raise ValueError(f"staging family {family_id} does not exist")
+
+            # Carry legacy salary dates forward; otherwise V2 would silently
+            # fall back to day 9 and future periods could diverge from migrated ones.
+            schedule_table = tables["finance_income_schedules_v2"]
+            for schedule in family.get("projected_v2_income_schedules", []):
+                if not family_user_exists("users", schedule["user_id"], family_id):
+                    raise ValueError(f"income schedule user {schedule['user_id']} is not in family {family_id}")
+                existing_schedule = connection.execute(
+                    select(schedule_table).where(
+                        schedule_table.c.family_id == family_id,
+                        schedule_table.c.user_id == schedule["user_id"],
+                        schedule_table.c.day_of_month == schedule["day_of_month"],
+                    )
+                ).mappings().one_or_none()
+                if existing_schedule is not None:
+                    if existing_schedule["title"] != schedule["title"]:
+                        raise ValueError("existing staging income schedule conflicts with legacy projection")
+                    continue
+                connection.execute(schedule_table.insert().values(
+                    family_id=family_id, user_id=schedule["user_id"],
+                    day_of_month=schedule["day_of_month"], title=schedule["title"],
+                ))
+                income_schedule_count += 1
 
             for projection in family.get("projected_v2_categories", []):
                 key = ("legacy_family_center", "categories", str(projection["source_id"]))
@@ -258,6 +282,7 @@ def materialize_finance_report(engine: Engine, report: dict[str, Any]) -> dict[s
         "status": "complete",
         "inserted_counts": counts,
         "new_period_count": period_count,
+        "income_schedules_created": income_schedule_count,
         "opening_ledger_entries": opening_entry_count,
         "inserted_provenance_count": len(new_mappings),
         "skipped_existing_count": skipped_count,

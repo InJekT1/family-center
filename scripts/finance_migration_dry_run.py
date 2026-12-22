@@ -163,6 +163,7 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             "source_counts": {table: 0 for table in FINANCE_TABLES},
             "source_identity_manifest": [],
             "projected_v2_categories": [],
+            "projected_v2_income_schedules": [],
             "projected_v2_transactions": [],
             "transaction_totals": {},
             "piggy_bank_balance_total": 0.0,
@@ -194,6 +195,15 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         close_day, close_day_source = _projected_close_day(family, members)
         report["projected_close_day"] = close_day
         report["projected_close_day_source"] = close_day_source
+        report["projected_v2_income_schedules"] = [
+            {
+                "user_id": member["id"],
+                "day_of_month": member["salary_day"],
+                "title": "Основное поступление",
+            }
+            for member in members
+            if member.get("salary_day") is not None and _valid_day(member.get("salary_day"))
+        ]
         legacy_close_day = family.get("budget_close_day")
         if legacy_close_day is not None and not _valid_day(legacy_close_day):
             report["blocking_reasons"].append("family: invalid legacy budget_close_day")

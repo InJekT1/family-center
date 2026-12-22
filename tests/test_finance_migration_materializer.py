@@ -17,7 +17,7 @@ from scripts.finance_migration_materializer import materialize_finance_report
 def source_fixture():
     return {
         "families": [{"id": 1, "name": "Synthetic staging family", "budget_close_day": 9}],
-        "users": [{"id": 10, "family_id": 1}],
+        "users": [{"id": 10, "family_id": 1, "salary_day": 25}],
         "categories": [{"id": 2, "family_id": 1, "t_type": "expense", "name": "Food"}],
         "transactions": [{
             "id": 3, "family_id": 1, "user_id": 10, "type": "expense",
@@ -80,7 +80,11 @@ class FinanceMigrationMaterializerTests(unittest.TestCase):
             "mandatory_payments": 1,
         })
         self.assertEqual(result["new_period_count"], 1)
+        self.assertEqual(result["income_schedules_created"], 1)
         self.assertEqual(result["opening_ledger_entries"], 1)
+        with self.engine.connect() as connection:
+            schedule = connection.execute(select(FinanceIncomeSchedule.__table__)).mappings().one()
+            self.assertEqual(schedule["day_of_month"], 25)
         with self.engine.connect() as connection:
             tx = connection.execute(select(FinanceTransaction.__table__)).mappings().one()
             account = connection.execute(select(FinanceAccount.__table__)).mappings().one()
