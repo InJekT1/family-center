@@ -195,6 +195,7 @@ def run_browser_checks(base_url: str) -> None:
         page.locator("#english-app").wait_for(state="visible")
         page.locator("#english-current-level").wait_for()
         assert "A1" in page.locator("#english-current-level").inner_text()
+        page.locator('[data-english-tab="stats"]').click()
         restored_exam = page.evaluate(
             "(key) => JSON.parse(localStorage.getItem(key) || '{}')", assessment_key
         )
