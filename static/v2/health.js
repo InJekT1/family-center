@@ -99,6 +99,33 @@
             remove.disabled = false;
           }
         });
+        if (item.status === "planned" || item.status === "active") {
+          const complete = document.createElement("button");
+          complete.type = "button";
+          complete.className = "fc-small-button";
+          complete.textContent = "Завершить";
+          complete.addEventListener("click", async () => {
+            complete.disabled = true;
+            try {
+              await context.apiRequest("/api/v2/health/records/" + item.id, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  member_name: item.member_name, record_type: item.record_type,
+                  title: item.title, details: item.details || "",
+                  event_date: item.event_date || "", reminder_date: item.reminder_date || "",
+                  status: "completed", is_shared: Boolean(item.is_shared)
+                })
+              });
+              await context.refresh();
+              document.getElementById("dashboard-note").textContent = "Запись отмечена завершённой.";
+            } catch (error) {
+              document.getElementById("dashboard-note").textContent = error.message;
+              complete.disabled = false;
+            }
+          });
+          actions.append(complete);
+        }
         actions.append(edit, remove);
       }
       row.append(copy, actions);

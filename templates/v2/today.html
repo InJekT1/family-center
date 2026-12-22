@@ -100,6 +100,12 @@
         <form class="fc-quick-form" id="quick-task-form">
           <input name="title" maxlength="200" placeholder="Новая задача" aria-label="Новая задача" required>
           <input name="due_at" type="datetime-local" aria-label="Срок задачи (необязательно)" title="Срок задачи (необязательно)">
+          <details class="fc-task-create-assignees">
+            <summary>Назначить исполнителей</summary>
+            <div id="quick-task-assignees" class="fc-task-assignees" aria-label="Исполнители задачи">
+              <span class="fc-form-hint">Участники семьи загрузятся после входа.</span>
+            </div>
+          </details>
           <button type="submit" aria-label="Добавить задачу">＋</button>
         </form>
       </article>
@@ -222,6 +228,11 @@
         </details>
         <details class="fc-meal-tools">
           <summary>Обязательные платежи</summary>
+          <label class="fc-form-hint" for="finance-mandatory-filter">Показать платежи</label>
+          <select id="finance-mandatory-filter" aria-label="Фильтр обязательных платежей">
+            <option value="all">Все платежи</option><option value="unpaid">Не оплачено</option>
+            <option value="overdue">Просрочено</option><option value="paid">Оплачено</option>
+          </select>
           <div class="fc-data-list" id="finance-mandatory"><p class="fc-list-empty">Платежей пока нет.</p></div>
           <form class="fc-meal-form" id="quick-finance-mandatory-form">
             <input name="title" maxlength="120" placeholder="Название платежа" required>
@@ -557,6 +568,11 @@
           <div class="fc-card-title"><span class="fc-card-icon">⌂</span> Дом и вещи</div>
           <span class="fc-card-link">Каталог и гарантии</span>
         </div>
+        <label class="fc-form-hint" for="home-reminder-filter">Сроки и обслуживание</label>
+        <select id="home-reminder-filter" aria-label="Фильтр сроков дома">
+          <option value="all">Все сроки</option><option value="overdue">Просроченные</option>
+          <option value="upcoming">Предстоящие</option>
+        </select>
         <div class="fc-home-reminders" id="home-reminders" aria-live="polite"><p class="fc-list-empty">Загрузка сроков…</p></div>
         <input id="home-search" class="fc-home-search" type="search" maxlength="120" placeholder="Поиск по вещи, комнате или месту хранения" aria-label="Поиск вещей">
         <div class="fc-calendar-task-tools fc-home-filters">

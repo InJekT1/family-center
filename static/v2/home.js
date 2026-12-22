@@ -68,21 +68,28 @@
     });
   };
   const reminders = document.getElementById("home-reminders");
+  const reminderFilter = document.getElementById("home-reminder-filter");
   let reminderSequence = 0;
+  let latestHomeReminders = [];
   const renderReminders = (items) => {
     if (!reminders) return;
+    const mode = reminderFilter?.value || "all";
+    const visibleItems = items.filter((item) => mode === "all" ||
+      (mode === "overdue" ? item.is_overdue : !item.is_overdue));
     reminders.replaceChildren();
     const heading = document.createElement("strong");
     heading.textContent = "Сроки и обслуживание";
     reminders.append(heading);
-    if (!items.length) {
+    if (!visibleItems.length) {
       const empty = document.createElement("p");
       empty.className = "fc-list-empty";
-      empty.textContent = "На ближайшие 30 дней нет сроков гарантии или обслуживания.";
+      empty.textContent = items.length
+        ? "По выбранному фильтру сроков нет."
+        : "На ближайшие 30 дней нет сроков гарантии или обслуживания.";
       reminders.append(empty);
       return;
     }
-    items.forEach((item) => {
+    visibleItems.forEach((item) => {
       const row = document.createElement("div");
       row.className = "fc-home-reminder" + (item.is_overdue ? " is-overdue" : "");
       const title = document.createElement("span");
@@ -97,12 +104,16 @@
       reminders.append(row);
     });
   };
+  reminderFilter?.addEventListener("change", () => renderReminders(latestHomeReminders));
   const loadReminders = async (options) => {
     if (!reminders || !options?.apiRequest) return;
     const sequence = ++reminderSequence;
     try {
       const data = await options.apiRequest("/api/v2/home/items/reminders");
-      if (sequence === reminderSequence) renderReminders(data.items || []);
+      if (sequence === reminderSequence) {
+        latestHomeReminders = data.items || [];
+        renderReminders(latestHomeReminders);
+      }
     } catch (_) {
       if (sequence === reminderSequence) {
         reminders.replaceChildren();

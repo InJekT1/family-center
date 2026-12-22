@@ -327,6 +327,11 @@
 
     const mandatory = document.getElementById("finance-mandatory");
     mandatory.replaceChildren();
+    const mandatoryFilter = document.getElementById("finance-mandatory-filter");
+    if (mandatoryFilter && !mandatoryFilter.dataset.initialized) {
+      mandatoryFilter.addEventListener("change", () => showDashboard?.());
+      mandatoryFilter.dataset.initialized = "true";
+    }
     const overview = finance?.mandatoryOverview || {};
     const mandatoryItems = overview.items || finance?.mandatory?.items || [];
     const paidIds = new Set((finance?.mandatoryRuns?.items || []).map((run) => run.mandatory_payment_id));
@@ -338,13 +343,25 @@
         (overview.overdue_count ? " · просрочено: " + overview.overdue_count : "");
       mandatory.append(totals);
     }
-    if (!mandatoryItems.length) {
+    const mandatoryMode = mandatoryFilter?.value || "all";
+    const visibleMandatoryItems = mandatoryItems.filter((payment) => {
+      const isPaid = payment.status === "paid" || paidIds.has(payment.id);
+      const isOverdue = !isPaid && (payment.status === "overdue" ||
+        (Number.isInteger(payment.days_until_due) && payment.days_until_due < 0));
+      if (mandatoryMode === "paid") return isPaid;
+      if (mandatoryMode === "overdue") return isOverdue;
+      if (mandatoryMode === "unpaid") return !isPaid;
+      return true;
+    });
+    if (!visibleMandatoryItems.length) {
       const empty = document.createElement("p");
       empty.className = "fc-list-empty";
-      empty.textContent = "Обязательных платежей пока нет.";
+      empty.textContent = mandatoryItems.length
+        ? "По выбранному фильтру платежей нет."
+        : "Обязательных платежей пока нет.";
       mandatory.append(empty);
     }
-    mandatoryItems.forEach((payment) => {
+    visibleMandatoryItems.forEach((payment) => {
       const row = document.createElement("div");
       row.className = "fc-finance-row";
       const label = document.createElement("span");

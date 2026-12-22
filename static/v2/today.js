@@ -175,6 +175,32 @@
         taskFilter.dataset.initialized = "true";
       }
     }
+    const taskAssigneeEditor = document.getElementById("quick-task-assignees");
+    if (taskAssigneeEditor) {
+      const selectedIds = new Set(Array.from(
+        taskAssigneeEditor.querySelectorAll('input[name="assigned_user_ids"]:checked'),
+        (input) => input.value
+      ));
+      taskAssigneeEditor.replaceChildren();
+      const members = snapshot.family?.members || [];
+      if (!members.length) {
+        const empty = document.createElement("span");
+        empty.className = "fc-form-hint";
+        empty.textContent = "Сначала добавьте участников в семейное пространство.";
+        taskAssigneeEditor.append(empty);
+      }
+      members.forEach((member) => {
+        const label = document.createElement("label");
+        label.className = "fc-check-line";
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.name = "assigned_user_ids";
+        checkbox.value = String(member.id);
+        checkbox.checked = selectedIds.has(String(member.id));
+        label.append(checkbox, document.createTextNode(member.display_name || "Участник"));
+        taskAssigneeEditor.append(label);
+      });
+    }
     if (taskFilter?.value) {
       const sequence = (Number(taskFilter.dataset.sequence) || 0) + 1;
       taskFilter.dataset.sequence = String(sequence);
@@ -285,7 +311,11 @@
           const picker = form.elements.recipe_id;
           if (picker.options.length > 1) {
             picker.focus({ preventScroll: true });
-            picker.click();
+            if (typeof picker.showPicker === "function") {
+              try { picker.showPicker(); } catch (_) { picker.click(); }
+            } else {
+              picker.click();
+            }
           } else {
             form.elements.custom_title.focus({ preventScroll: true });
           }
@@ -897,7 +927,11 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: input.value,
-          due_at: form.elements.due_at.value || null
+          due_at: form.elements.due_at.value || null,
+          assigned_user_ids: Array.from(
+            form.querySelectorAll('input[name="assigned_user_ids"]:checked'),
+            (checkbox) => Number(checkbox.value)
+          )
         })
       });
       form.reset();
