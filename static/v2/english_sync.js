@@ -42,11 +42,13 @@
     try { return JSON.parse(value); } catch (_) { return value; }
   };
   const serialize = (value, wasJson) => typeof value === "string" && !wasJson ? value : JSON.stringify(value);
-  let ready = false, revision = 0, pending = false, timer = null, userId = null;
+  let ready = false, revision = 0, pending = false, dirty = false, timer = null, userId = null;
   const nativeSetItem = Storage.prototype.setItem;
   const push = async () => {
-    if (!ready || pending) return;
+    if (!ready) return;
+    if (pending) { dirty = true; return; }
     pending = true;
+    dirty = false;
     try {
       const csrfResponse = await fetch("/api/v2/auth/csrf", { credentials: "same-origin" });
       if (!csrfResponse.ok) throw new Error("csrf");
@@ -62,10 +64,17 @@
       statusNode.textContent = "Синхронизировано между устройствами · обновлено " + new Date(data.updated_at).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
     } catch (_) {
       statusNode.textContent = "Нет связи с синхронизацией. Прогресс пока сохранён на этом устройстве.";
-    } finally { pending = false; }
+    } finally {
+      pending = false;
+      if (dirty) {
+        clearTimeout(timer);
+        timer = setTimeout(push, 250);
+      }
+    }
   };
   const schedulePush = () => {
     if (!ready) return;
+    dirty = true;
     clearTimeout(timer);
     timer = setTimeout(push, 900);
   };
@@ -73,6 +82,10 @@
     nativeSetItem.call(this, key, value);
     if (this === localStorage && userId && allowedKey(String(key), userId)) schedulePush();
   };
+  window.addEventListener("online", schedulePush);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") schedulePush();
+  });
   const start = async () => {
     try {
       const me = await fetch("/api/v2/auth/me", { credentials: "same-origin" });

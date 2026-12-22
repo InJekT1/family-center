@@ -18,6 +18,9 @@ class V2EnglishSyncAssetTests(unittest.TestCase):
         self.assertIn("require_csrf", module)
         self.assertIn("user.id", module)
         self.assertIn("250000", module)
+        self.assertIn("if (pending) { dirty = true; return; }", sync)
+        self.assertIn("if (dirty) {", sync)
+        self.assertIn('window.addEventListener("online", schedulePush)', sync)
 
 
 if __name__ == "__main__":
