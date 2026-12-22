@@ -1,0 +1,125 @@
+import unittest
+from datetime import date
+
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.v2.core.config import Settings
+from app.v2.core.database import Base, build_engine, build_session_factory
+from app.v2.core.passwords import hash_password
+from app.v2.main import create_app
+from app.v2.modules.family.models import Family
+from app.v2.modules.identity.models import User
+
+
+class V2ExtendedWorkflowTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = build_engine("sqlite://")
+        Base.metadata.create_all(self.engine)
+        self.factory = build_session_factory(self.engine)
+        with Session(self.engine) as db:
+            family = Family(name="Synthetic family", invite_code="extended-family")
+            db.add(family)
+            db.flush()
+            db.add_all([
+                User(username="extended-owner", display_name="Owner", hashed_password=hash_password("owner password long enough"), family_id=family.id, is_admin=True),
+                User(username="extended-member", display_name="Member", hashed_password=hash_password("member password long enough"), family_id=family.id),
+                User(username="extended-outsider", display_name="Outsider", hashed_password=hash_password("outsider password long enough")),
+            ])
+            db.commit()
+        self.app = create_app(
+            Settings(session_secret="extended-test-secret-with-at-least-32-bytes", database_url="sqlite://", cookie_secure=False),
+            session_factory=self.factory,
+        )
+        self.owner = self._login("extended-owner", "owner password long enough")
+        self.member = self._login("extended-member", "member password long enough")
+        self.outsider = self._login("extended-outsider", "outsider password long enough")
+
+    def _login(self, username, password):
+        client = TestClient(self.app)
+        csrf = client.get("/api/v2/auth/csrf").json()["csrf_token"]
+        response = client.post("/api/v2/auth/login", json={"username": username, "password": password}, headers={"x-csrf-token": csrf})
+        self.assertEqual(response.status_code, 200, response.text)
+        return client
+
+    def _headers(self, client):
+        return {"x-csrf-token": client.cookies.get("fc_v2_csrf")}
+
+    def tearDown(self):
+        for client in (self.owner, self.member, self.outsider):
+            client.close()
+        self.engine.dispose()
+
+    def test_vehicle_profile_and_service_log_update_mileage(self):
+        created = self.owner.put("/api/v2/vehicle", json={
+            "name": "Family car", "make_model": "Synthetic model", "current_mileage": 50000,
+            "oil_interval": 10000, "last_oil_mileage": 45000,
+        }, headers=self._headers(self.owner))
+        self.assertEqual(created.status_code, 200, created.text)
+        log = self.member.post("/api/v2/vehicle/logs", json={
+            "log_type": "service", "title": "Scheduled service", "mileage": 51000,
+            "amount": 12500.5, "event_date": "2026-12-01",
+        }, headers=self._headers(self.member))
+        self.assertEqual(log.status_code, 201, log.text)
+        snapshot = self.owner.get("/api/v2/vehicle").json()
+        self.assertEqual(snapshot["vehicle"]["current_mileage"], 51000)
+        self.assertEqual(snapshot["logs"][0]["amount"], 12500.5)
+        self.assertEqual(self.outsider.get("/api/v2/vehicle").status_code, 409)
+
+    def test_family_statuses_expire_and_are_visible_to_members(self):
+        response = self.owner.post("/api/v2/family/status", json={
+            "status": "driving", "note": "On the way", "duration_hours": 2,
+        }, headers=self._headers(self.owner))
+        self.assertEqual(response.status_code, 200, response.text)
+        items = self.member.get("/api/v2/family/status").json()["items"]
+        self.assertEqual(items[0]["status"], "driving")
+        self.assertEqual(items[0]["display_name"], "Owner")
+
+    def test_chat_room_membership_and_message_history_are_family_scoped(self):
+        room = self.owner.post("/api/v2/chat/rooms", json={
+            "title": "Family room", "room_type": "family",
+        }, headers=self._headers(self.owner))
+        self.assertEqual(room.status_code, 201, room.text)
+        room_id = room.json()["id"]
+        sent = self.member.post(f"/api/v2/chat/rooms/{room_id}/messages", json={"body": "Hello family"}, headers=self._headers(self.member))
+        self.assertEqual(sent.status_code, 201, sent.text)
+        messages = self.owner.get(f"/api/v2/chat/rooms/{room_id}/messages").json()["items"]
+        self.assertEqual(messages[0]["body"], "Hello family")
+        self.assertEqual(self.outsider.get(f"/api/v2/chat/rooms/{room_id}/messages").status_code, 409)
+
+    def test_notification_categories_are_validated_and_persisted_per_user(self):
+        response = self.owner.patch("/api/v2/profile/notification-preferences", json={
+            "categories": {"tasks": False, "health": True},
+        }, headers=self._headers(self.owner))
+        self.assertEqual(response.status_code, 200, response.text)
+        preferences = self.owner.get("/api/v2/profile/notification-preferences").json()
+        self.assertFalse(preferences["categories"]["tasks"])
+        self.assertTrue(preferences["categories"]["health"])
+        invalid = self.owner.patch("/api/v2/profile/notification-preferences", json={
+            "categories": {"unknown": False},
+        }, headers=self._headers(self.owner))
+        self.assertEqual(invalid.status_code, 422)
+        self.assertTrue(self.member.get("/api/v2/profile/notification-preferences").json()["categories"]["tasks"])
+
+    def test_medication_course_dose_history_and_private_visibility(self):
+        created = self.owner.post("/api/v2/health/medication-courses", json={
+            "member_name": "Synthetic member", "medicine_name": "Example medicine",
+            "instructions": "Follow clinician instructions", "start_date": "2026-12-20",
+            "end_date": "2026-12-25", "schedule": ["08:00", "20:00"], "is_shared": False,
+        }, headers=self._headers(self.owner))
+        self.assertEqual(created.status_code, 201, created.text)
+        course_id = created.json()["id"]
+        self.assertEqual(self.member.get("/api/v2/health/medication-courses").json()["items"], [])
+        dose = self.owner.post(f"/api/v2/health/medication-courses/{course_id}/doses", json={
+            "scheduled_at": "2026-12-23T08:00", "state": "taken", "note": "",
+        }, headers=self._headers(self.owner))
+        self.assertEqual(dose.status_code, 201, dose.text)
+        duplicate = self.owner.post(f"/api/v2/health/medication-courses/{course_id}/doses", json={
+            "scheduled_at": "2026-12-23T08:00", "state": "taken",
+        }, headers=self._headers(self.owner))
+        self.assertEqual(duplicate.status_code, 409)
+        self.assertEqual(len(self.owner.get(f"/api/v2/health/medication-courses/{course_id}/doses").json()["items"]), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

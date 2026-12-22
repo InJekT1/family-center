@@ -1,0 +1,391 @@
+"""Additional V2 family workflows: vehicle, statuses, chat, notification preferences and medication courses."""
+import json
+from datetime import date, datetime, timedelta
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, select
+from sqlalchemy.orm import Mapped, Session, mapped_column
+
+from ...core.database import Base
+from ..identity.auth import require_csrf
+from ..identity.dependencies import build_current_user_dependency
+from ..identity.models import User
+
+
+class VehicleProfile(Base):
+    __tablename__ = "vehicle_profiles_v2"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), unique=True, nullable=False)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    make_model: Mapped[str] = mapped_column(String(160), nullable=False, default="")
+    plate: Mapped[str] = mapped_column(String(24), nullable=False, default="")
+    current_mileage: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    oil_interval: Mapped[int] = mapped_column(Integer, nullable=False, default=10000)
+    last_oil_mileage: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class VehicleLog(Base):
+    __tablename__ = "vehicle_logs_v2"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    log_type: Mapped[str] = mapped_column(String(24), nullable=False)
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    mileage: Mapped[int] = mapped_column(Integer, nullable=False)
+    amount: Mapped[float] = mapped_column(Float, nullable=False, default=0)
+    event_date: Mapped[str] = mapped_column(String(10), nullable=False)
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+
+class FamilyStatus(Base):
+    __tablename__ = "family_statuses_v2"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(24), nullable=False)
+    note: Mapped[str] = mapped_column(String(240), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
+
+
+class ChatRoomV2(Base):
+    __tablename__ = "chat_rooms_v2"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    room_type: Mapped[str] = mapped_column(String(16), nullable=False, default="family")
+    member_ids_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class ChatMessageV2(Base):
+    __tablename__ = "chat_messages_v2"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    room_id: Mapped[int] = mapped_column(ForeignKey("chat_rooms_v2.id", ondelete="CASCADE"), nullable=False, index=True)
+    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    sender_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    body: Mapped[str] = mapped_column(String(10000), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class NotificationPreference(Base):
+    __tablename__ = "notification_preferences_v2"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    preferences_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class MedicationCourse(Base):
+    __tablename__ = "medication_courses_v2"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    member_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    medicine_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    instructions: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    start_date: Mapped[str] = mapped_column(String(10), nullable=False)
+    end_date: Mapped[str] = mapped_column(String(10), nullable=False, default="")
+    schedule_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class MedicationDose(Base):
+    __tablename__ = "medication_doses_v2"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    course_id: Mapped[int] = mapped_column(ForeignKey("medication_courses_v2.id", ondelete="CASCADE"), nullable=False, index=True)
+    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    scheduled_at: Mapped[str] = mapped_column(String(32), nullable=False)
+    state: Mapped[str] = mapped_column(String(16), nullable=False)
+    note: Mapped[str] = mapped_column(String(240), nullable=False, default="")
+    recorded_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class VehiclePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=120)
+    make_model: str = Field(default="", max_length=160)
+    plate: str = Field(default="", max_length=24)
+    current_mileage: int = Field(ge=0, le=2_000_000)
+    oil_interval: int = Field(default=10000, ge=1000, le=50000)
+    last_oil_mileage: int = Field(default=0, ge=0, le=2_000_000)
+
+
+class VehicleLogPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    log_type: str = Field(pattern="^(fuel|service|repair|insurance|other)$")
+    title: str = Field(min_length=1, max_length=180)
+    mileage: int = Field(ge=0, le=2_000_000)
+    amount: float = Field(default=0, ge=0, le=100_000_000)
+    event_date: date
+    notes: str = Field(default="", max_length=4000)
+
+
+class StatusPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: str = Field(pattern="^(available|busy|away|driving|home|sleeping)$")
+    note: str = Field(default="", max_length=240)
+    duration_hours: int = Field(default=8, ge=1, le=72)
+
+
+class RoomPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    title: str = Field(min_length=1, max_length=120)
+    room_type: str = Field(default="family", pattern="^(family|group|direct)$")
+    member_ids: list[int] = Field(default_factory=list, max_length=50)
+
+
+class MessagePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    body: str = Field(min_length=1, max_length=10000)
+
+    @field_validator("body")
+    @classmethod
+    def clean_body(cls, value):
+        value = value.strip()
+        if not value:
+            raise ValueError("Сообщение не может быть пустым")
+        return value
+
+
+class NotificationPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    categories: dict[str, bool] = Field(default_factory=dict)
+
+    @field_validator("categories")
+    @classmethod
+    def validate_categories(cls, value):
+        allowed = {"tasks", "calendar", "birthdays", "shopping", "health", "chat", "finance"}
+        if set(value) - allowed:
+            raise ValueError("Неизвестная категория уведомлений")
+        return value
+
+
+class MedicationPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    member_name: str = Field(min_length=1, max_length=120)
+    medicine_name: str = Field(min_length=1, max_length=160)
+    instructions: str = Field(default="", max_length=500)
+    start_date: date
+    end_date: date | None = None
+    schedule: list[str] = Field(default_factory=list, max_length=12)
+    is_shared: bool = False
+
+    @field_validator("schedule")
+    @classmethod
+    def validate_schedule(cls, value):
+        import re
+        if any(not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", item) for item in value):
+            raise ValueError("Время приёма должно быть в формате ЧЧ:ММ")
+        if len(set(value)) != len(value):
+            raise ValueError("В расписании есть повторяющееся время")
+        return sorted(value)
+
+
+class DosePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    scheduled_at: str = Field(min_length=10, max_length=32)
+    state: str = Field(pattern="^(taken|skipped)$")
+    note: str = Field(default="", max_length=240)
+
+
+def _family(user):
+    if not user.family_id:
+        raise HTTPException(status_code=409, detail="Сначала создайте семью или присоединитесь к ней")
+
+
+def _room_access(db, user, room_id):
+    room = db.scalar(select(ChatRoomV2).where(ChatRoomV2.id == room_id, ChatRoomV2.family_id == user.family_id))
+    if room is None:
+        raise HTTPException(status_code=404, detail="Чат не найден")
+    member_ids = set(json.loads(room.member_ids_json or "[]"))
+    if room.room_type in {"direct", "group"} and member_ids and user.id not in member_ids:
+        raise HTTPException(status_code=403, detail="Нет доступа к этому чату")
+    return room
+
+
+def build_extended_router(session_dependency):
+    router = APIRouter(tags=["family-extended"])
+    current_user = build_current_user_dependency(session_dependency)
+
+    @router.get("/api/v2/vehicle")
+    def get_vehicle(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        _family(user)
+        item = db.scalar(select(VehicleProfile).where(VehicleProfile.family_id == user.family_id))
+        if item is None:
+            return {"vehicle": None, "logs": []}
+        logs = db.scalars(select(VehicleLog).where(VehicleLog.family_id == user.family_id).order_by(VehicleLog.event_date.desc(), VehicleLog.id.desc()).limit(100)).all()
+        return {"vehicle": {k: getattr(item, k) for k in ("id", "name", "make_model", "plate", "current_mileage", "oil_interval", "last_oil_mileage")}, "logs": [{"id": x.id, "log_type": x.log_type, "title": x.title, "mileage": x.mileage, "amount": x.amount, "event_date": x.event_date, "notes": x.notes} for x in logs]}
+
+    @router.put("/api/v2/vehicle")
+    def put_vehicle(payload: VehiclePayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        _family(user)
+        if payload.last_oil_mileage > payload.current_mileage:
+            raise HTTPException(status_code=422, detail="Пробег после замены масла не может быть больше текущего")
+        item = db.scalar(select(VehicleProfile).where(VehicleProfile.family_id == user.family_id))
+        if item is None:
+            item = VehicleProfile(family_id=user.family_id, owner_id=user.id, **payload.model_dump())
+            db.add(item)
+        else:
+            for key, value in payload.model_dump().items():
+                setattr(item, key, value)
+            item.updated_at = datetime.utcnow()
+        db.commit()
+        db.refresh(item)
+        return {"id": item.id, "name": item.name, "current_mileage": item.current_mileage, "oil_due_at": item.last_oil_mileage + item.oil_interval}
+
+    @router.post("/api/v2/vehicle/logs", status_code=201)
+    def post_vehicle_log(payload: VehicleLogPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        _family(user)
+        vehicle = db.scalar(select(VehicleProfile).where(VehicleProfile.family_id == user.family_id))
+        if vehicle is None:
+            raise HTTPException(status_code=409, detail="Сначала добавьте автомобиль")
+        if payload.mileage < vehicle.current_mileage and payload.log_type != "fuel":
+            raise HTTPException(status_code=422, detail="Пробег записи не может быть меньше текущего")
+        item = VehicleLog(family_id=user.family_id, owner_id=user.id, **{**payload.model_dump(), "event_date": payload.event_date.isoformat()})
+        db.add(item)
+        if payload.mileage > vehicle.current_mileage:
+            vehicle.current_mileage = payload.mileage
+        db.commit()
+        db.refresh(item)
+        return {"id": item.id, "title": item.title, "mileage": item.mileage, "amount": item.amount, "event_date": item.event_date}
+
+    @router.post("/api/v2/family/status")
+    def set_status(payload: StatusPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        _family(user)
+        now = datetime.utcnow()
+        item = FamilyStatus(family_id=user.family_id, user_id=user.id, status=payload.status, note=payload.note.strip(), created_at=now, expires_at=now + timedelta(hours=payload.duration_hours))
+        db.add(item)
+        db.commit()
+        db.refresh(item)
+        return {"id": item.id, "status": item.status, "note": item.note, "expires_at": item.expires_at.isoformat()}
+
+    @router.get("/api/v2/family/status")
+    def get_statuses(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        _family(user)
+        now = datetime.utcnow()
+        rows = db.scalars(select(FamilyStatus).where(FamilyStatus.family_id == user.family_id, FamilyStatus.expires_at > now).order_by(FamilyStatus.created_at.desc())).all()
+        latest = {}
+        for row in rows:
+            if row.user_id not in latest:
+                member = db.get(User, row.user_id)
+                latest[row.user_id] = {"user_id": row.user_id, "display_name": member.display_name if member else "", "status": row.status, "note": row.note, "created_at": row.created_at.isoformat(), "expires_at": row.expires_at.isoformat()}
+        return {"items": list(latest.values())}
+
+    @router.post("/api/v2/chat/rooms", status_code=201)
+    def create_room(payload: RoomPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        _family(user)
+        member_ids = sorted(set(payload.member_ids + [user.id]))
+        family_ids = {row[0] for row in db.execute(select(User.id).where(User.family_id == user.family_id)).all()}
+        if not set(member_ids).issubset(family_ids):
+            raise HTTPException(status_code=422, detail="В чате могут быть только участники вашей семьи")
+        if payload.room_type == "direct" and len(member_ids) != 2:
+            raise HTTPException(status_code=422, detail="Для личного чата нужны ровно два участника")
+        item = ChatRoomV2(family_id=user.family_id, owner_id=user.id, title=payload.title.strip(), room_type=payload.room_type, member_ids_json=json.dumps(member_ids), created_at=datetime.utcnow(), updated_at=datetime.utcnow())
+        db.add(item)
+        db.commit()
+        db.refresh(item)
+        return {"id": item.id, "title": item.title, "room_type": item.room_type, "member_ids": member_ids}
+
+    @router.get("/api/v2/chat/rooms")
+    def list_rooms(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        _family(user)
+        rows = db.scalars(select(ChatRoomV2).where(ChatRoomV2.family_id == user.family_id).order_by(ChatRoomV2.updated_at.desc())).all()
+        visible = [x for x in rows if x.room_type == "family" or user.id in set(json.loads(x.member_ids_json or "[]"))]
+        return {"items": [{"id": x.id, "title": x.title, "room_type": x.room_type, "updated_at": x.updated_at.isoformat()} for x in visible]}
+
+    @router.get("/api/v2/chat/rooms/{room_id}/messages")
+    def list_messages(room_id: int, before_id: int | None = Query(default=None, ge=1), limit: int = Query(default=50, ge=1, le=100), user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        _family(user)
+        _room_access(db, user, room_id)
+        query = select(ChatMessageV2).where(ChatMessageV2.room_id == room_id, ChatMessageV2.family_id == user.family_id)
+        if before_id:
+            query = query.where(ChatMessageV2.id < before_id)
+        rows = db.scalars(query.order_by(ChatMessageV2.id.desc()).limit(limit)).all()
+        return {"items": [{"id": x.id, "sender_id": x.sender_id, "body": x.body, "created_at": x.created_at.isoformat(), "edited_at": x.edited_at.isoformat() if x.edited_at else None} for x in reversed(rows)]}
+
+    @router.post("/api/v2/chat/rooms/{room_id}/messages", status_code=201)
+    def send_message(room_id: int, payload: MessagePayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        _family(user)
+        room = _room_access(db, user, room_id)
+        now = datetime.utcnow()
+        item = ChatMessageV2(room_id=room.id, family_id=user.family_id, sender_id=user.id, body=payload.body, created_at=now)
+        room.updated_at = now
+        db.add(item)
+        db.commit()
+        db.refresh(item)
+        return {"id": item.id, "room_id": room.id, "sender_id": user.id, "body": item.body, "created_at": now.isoformat()}
+
+    @router.get("/api/v2/profile/notification-preferences")
+    def get_notification_preferences(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        item = db.get(NotificationPreference, user.id)
+        defaults = {key: True for key in ("tasks", "calendar", "birthdays", "shopping", "health", "chat", "finance")}
+        if item:
+            defaults.update(json.loads(item.preferences_json or "{}"))
+        return {"push_enabled": bool(user.push_enabled), "mute_until": user.mute_until.isoformat() if user.mute_until else None, "categories": defaults}
+
+    @router.patch("/api/v2/profile/notification-preferences")
+    def patch_notification_preferences(payload: NotificationPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        item = db.get(NotificationPreference, user.id)
+        values = json.loads(item.preferences_json or "{}") if item else {}
+        values.update(payload.categories)
+        if item is None:
+            item = NotificationPreference(user_id=user.id, preferences_json=json.dumps(values), updated_at=datetime.utcnow())
+            db.add(item)
+        else:
+            item.preferences_json = json.dumps(values)
+            item.updated_at = datetime.utcnow()
+        db.commit()
+        return {"categories": values}
+
+    @router.post("/api/v2/health/medication-courses", status_code=201)
+    def create_medication_course(payload: MedicationPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        _family(user)
+        if payload.end_date and payload.end_date < payload.start_date:
+            raise HTTPException(status_code=422, detail="Дата окончания раньше даты начала")
+        item = MedicationCourse(family_id=user.family_id, owner_id=user.id, member_name=payload.member_name.strip(), medicine_name=payload.medicine_name.strip(), instructions=payload.instructions.strip(), start_date=payload.start_date.isoformat(), end_date=payload.end_date.isoformat() if payload.end_date else "", schedule_json=json.dumps(payload.schedule), is_shared=payload.is_shared, is_active=True)
+        db.add(item)
+        db.commit()
+        db.refresh(item)
+        return {"id": item.id, "member_name": item.member_name, "medicine_name": item.medicine_name, "start_date": item.start_date, "end_date": item.end_date, "schedule": payload.schedule, "is_shared": item.is_shared, "is_active": item.is_active}
+
+    @router.get("/api/v2/health/medication-courses")
+    def list_medication_courses(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        _family(user)
+        rows = db.scalars(select(MedicationCourse).where(MedicationCourse.family_id == user.family_id, (MedicationCourse.is_shared.is_(True) | (MedicationCourse.owner_id == user.id))).order_by(MedicationCourse.start_date.desc())).all()
+        return {"items": [{"id": x.id, "member_name": x.member_name, "medicine_name": x.medicine_name, "instructions": x.instructions, "start_date": x.start_date, "end_date": x.end_date, "schedule": json.loads(x.schedule_json or "[]"), "is_shared": x.is_shared, "is_active": x.is_active} for x in rows]}
+
+    @router.post("/api/v2/health/medication-courses/{course_id}/doses", status_code=201)
+    def record_dose(course_id: int, payload: DosePayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        _family(user)
+        course = db.scalar(select(MedicationCourse).where(MedicationCourse.id == course_id, MedicationCourse.family_id == user.family_id))
+        if course is None or (course.owner_id != user.id and not course.is_shared):
+            raise HTTPException(status_code=404, detail="Курс лечения не найден")
+        if not course.is_active:
+            raise HTTPException(status_code=409, detail="Курс лечения неактивен")
+        if db.scalar(select(MedicationDose).where(MedicationDose.course_id == course.id, MedicationDose.scheduled_at == payload.scheduled_at)):
+            raise HTTPException(status_code=409, detail="Для этого времени отметка уже существует")
+        item = MedicationDose(course_id=course.id, family_id=user.family_id, user_id=user.id, scheduled_at=payload.scheduled_at, state=payload.state, note=payload.note.strip())
+        db.add(item)
+        db.commit()
+        db.refresh(item)
+        return {"id": item.id, "course_id": course.id, "scheduled_at": item.scheduled_at, "state": item.state, "note": item.note}
+
+    @router.get("/api/v2/health/medication-courses/{course_id}/doses")
+    def list_doses(course_id: int, user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        _family(user)
+        course = db.scalar(select(MedicationCourse).where(MedicationCourse.id == course_id, MedicationCourse.family_id == user.family_id, (MedicationCourse.is_shared.is_(True) | (MedicationCourse.owner_id == user.id))))
+        if course is None:
+            raise HTTPException(status_code=404, detail="Курс лечения не найден")
+        rows = db.scalars(select(MedicationDose).where(MedicationDose.course_id == course_id).order_by(MedicationDose.scheduled_at.desc()).limit(200)).all()
+        return {"items": [{"id": x.id, "scheduled_at": x.scheduled_at, "state": x.state, "note": x.note, "user_id": x.user_id, "recorded_at": x.recorded_at.isoformat()} for x in rows]}
+
+    return router
