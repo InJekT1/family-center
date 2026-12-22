@@ -172,6 +172,20 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         report = build_report(data)
         self.assertEqual(report["families"][0]["status"], "ready")
 
+    def test_invalid_unused_category_definition_blocks_family(self):
+        data = fixture()
+        data["categories"].append({"id": 8, "family_id": 1, "t_type": "transfer", "name": ""})
+        report = build_report(data)
+        self.assertTrue(any("category 8: invalid transaction type" in reason
+                            for reason in report["families"][0]["blocking_reasons"]))
+
+    def test_malformed_mandatory_paid_flag_blocks_instead_of_being_truthy(self):
+        data = fixture()
+        data["mandatory_payments"][0]["is_paid_this_month"] = "maybe"
+        report = build_report(data)
+        self.assertTrue(any("paid-state flag" in reason
+                            for reason in report["families"][0]["blocking_reasons"]))
+
     def test_orphaned_family_records_are_global_exceptions(self):
         data = fixture()
         data["transactions"].append({

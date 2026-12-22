@@ -106,6 +106,18 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             report["source_counts"][table_name] += 1
 
     global_exceptions: list[dict[str, Any]] = []
+    for category in categories:
+        report = report_for(category.get("family_id"))
+        if report is None:
+            global_exceptions.append({"table": "categories", "id": category.get("id"), "reason": "missing family"})
+            continue
+        category_type = str(category.get("t_type") or "").strip().lower()
+        category_name = str(category.get("name") or "").strip()
+        if category_type not in {"income", "expense"} or not category_name:
+            report["blocking_reasons"].append(
+                f"category {category.get('id')}: invalid transaction type or empty name"
+            )
+
     category_counts = Counter(
         (row.get("family_id"), row.get("t_type"), row.get("name"))
         for row in categories
@@ -202,7 +214,10 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
                 report["blocking_reasons"].append(f"mandatory payment {row.get('id')}: owner missing or belongs to another family")
         if _boolean(row.get("is_shared")) is None:
             report["blocking_reasons"].append(f"mandatory payment {row.get('id')}: malformed or missing privacy flag")
-        if row.get("is_paid_this_month"):
+        paid_flag = _boolean(row.get("is_paid_this_month"))
+        if paid_flag is None:
+            report["blocking_reasons"].append(f"mandatory payment {row.get('id')}: malformed or missing paid-state flag")
+        elif paid_flag:
             report["warnings"].append(f"mandatory payment {row.get('id')}: legacy paid flag is a snapshot; period mapping required")
 
     for snapshot in source.get("period_close_snapshots", []):
