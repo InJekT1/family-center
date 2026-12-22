@@ -109,3 +109,15 @@ A fingerprint mismatch is never auto-repaired. A missing mapping is not
 automatically inserted. The helper is deliberately read-only and reports
 `database_mutated: false`; actual staging writes and transaction/rollback
 rehearsal remain a separate, explicitly authorized phase.
+
+
+### Strict destination validation
+
+Provenance reconciliation now validates destination type against the source
+record kind: categories → `finance_categories_v2`, transactions →
+`finance_transactions_v2`, piggy banks → `finance_accounts_v2`, and
+mandatory payments → `finance_mandatory_payments_v2`. Period-close snapshots
+remain intentionally unmapped because there is no approved archive destination.
+Destination IDs must be positive integers, family IDs must be positive integers,
+and SHA-256 fingerprints must be 64 hexadecimal characters. Invalid mappings
+block reconciliation rather than being counted as missing or matched.

@@ -199,6 +199,51 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         self.assertEqual(result["status"], "blocked")
         self.assertEqual(len(result["duplicate_mapped_source_keys"]), 1)
 
+
+    def test_provenance_reconciliation_rejects_wrong_destination_table_for_source_type(self):
+        manifest = build_report(fixture())["families"][0]["source_identity_manifest"]
+        item = next(row for row in manifest if row["source_table"] == "transactions")
+        mapping = {
+            "source_system": item["source_system"], "source_table": item["source_table"],
+            "source_id": item["source_id"], "family_id": item["family_id"],
+            "destination_table": "finance_accounts_v2", "destination_id": 100,
+            "source_fingerprint": item["source_fingerprint"],
+        }
+        result = reconcile_provenance_manifest([item], [mapping])
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(len(result["invalid_destination_tables"]), 1)
+
+    def test_provenance_reconciliation_rejects_non_positive_or_non_integer_destination_ids(self):
+        manifest = build_report(fixture())["families"][0]["source_identity_manifest"]
+        item = manifest[0]
+        base = {
+            "source_system": item["source_system"], "source_table": item["source_table"],
+            "source_id": item["source_id"], "family_id": item["family_id"],
+            "destination_table": "finance_categories_v2",
+            "source_fingerprint": item["source_fingerprint"],
+        }
+        for destination_id in (0, -1, True, "100"):
+            result = reconcile_provenance_manifest([item], [dict(base, destination_id=destination_id)])
+            self.assertEqual(result["status"], "blocked")
+            self.assertEqual(len(result["invalid_destination_ids"]), 1)
+
+    def test_provenance_reconciliation_requires_hex_sha256_and_valid_family_ids(self):
+        manifest = build_report(fixture())["families"][0]["source_identity_manifest"]
+        item = manifest[0]
+        invalid_manifest = [dict(item, source_fingerprint="z" * 64)]
+        result = reconcile_provenance_manifest(invalid_manifest, [])
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(result["malformed_expected_rows"], [0])
+        mapping = {
+            "source_system": item["source_system"], "source_table": item["source_table"],
+            "source_id": item["source_id"], "family_id": 0,
+            "destination_table": "finance_categories_v2", "destination_id": 100,
+            "source_fingerprint": item["source_fingerprint"],
+        }
+        result = reconcile_provenance_manifest([item], [mapping])
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(result["malformed_mapping_rows"], [0])
+
     def test_optional_period_snapshots_are_counted_once_and_have_provenance(self):
         data = fixture()
         data["period_close_snapshots"] = [{

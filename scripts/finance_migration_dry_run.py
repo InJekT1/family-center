@@ -583,11 +583,32 @@ def reconcile_provenance_manifest(
     destination_sources: dict[tuple[str, str], list[tuple[str, str, str]]] = {}
     malformed_expected: list[int] = []
     malformed_mappings: list[int] = []
+    invalid_destination_tables: list[dict[str, str]] = []
+    invalid_destination_ids: list[int] = []
+    destination_by_source = {
+        "categories": "finance_categories_v2",
+        "transactions": "finance_transactions_v2",
+        "piggy_banks": "finance_accounts_v2",
+        "mandatory_payments": "finance_mandatory_payments_v2",
+    }
+
+    def valid_fingerprint(value: Any) -> bool:
+        if not isinstance(value, str) or len(value) != 64:
+            return False
+        try:
+            int(value, 16)
+            return True
+        except ValueError:
+            return False
 
     for index, row in enumerate(expected_manifest):
         key = source_key(row)
         fingerprint = row.get("source_fingerprint")
-        if key is None or not isinstance(fingerprint, str) or len(fingerprint) != 64:
+        family_id = row.get("family_id")
+        if (
+            key is None or not valid_fingerprint(fingerprint)
+            or not isinstance(family_id, int) or isinstance(family_id, bool) or family_id <= 0
+        ):
             malformed_expected.append(index)
             continue
         if key in expected_by_key:
@@ -601,10 +622,23 @@ def reconcile_provenance_manifest(
         destination_id = row.get("destination_id")
         fingerprint = row.get("source_fingerprint")
         if (
-            key is None or not destination_table or destination_id is None
-            or not isinstance(fingerprint, str) or len(fingerprint) != 64
+            key is None or not destination_table
+            or not valid_fingerprint(fingerprint)
+            or not isinstance(row.get("family_id"), int)
+            or isinstance(row.get("family_id"), bool) or row["family_id"] <= 0
         ):
             malformed_mappings.append(index)
+            continue
+        if not isinstance(destination_id, int) or isinstance(destination_id, bool) or destination_id <= 0:
+            invalid_destination_ids.append(index)
+            continue
+        expected_destination = destination_by_source.get(key[1])
+        if expected_destination is None or destination_table != expected_destination:
+            invalid_destination_tables.append({
+                "source_table": key[1],
+                "source_id": key[2],
+                "destination_table": str(destination_table),
+            })
             continue
         mapping_by_key.setdefault(key, []).append(row)
         destination_key = (str(destination_table), str(destination_id))
@@ -650,7 +684,8 @@ def reconcile_provenance_manifest(
     blockers = bool(
         malformed_expected or malformed_mappings or duplicate_expected
         or duplicate_mappings or duplicate_destinations or changed
-        or family_mismatches or unexpected
+        or family_mismatches or unexpected or invalid_destination_tables
+        or invalid_destination_ids
     )
     status = "blocked" if blockers else "incomplete" if missing else "complete"
     return {
@@ -675,6 +710,8 @@ def reconcile_provenance_manifest(
         ],
         "malformed_expected_rows": malformed_expected,
         "malformed_mapping_rows": malformed_mappings,
+        "invalid_destination_tables": invalid_destination_tables,
+        "invalid_destination_ids": invalid_destination_ids,
         "matched_mappings": matched,
         "database_mutated": False,
     }
