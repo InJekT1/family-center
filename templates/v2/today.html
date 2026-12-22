@@ -459,12 +459,33 @@
       <article class="fc-card fc-card-half" id="health-card" data-section="development">
         <div class="fc-card-head">
           <div class="fc-card-title"><span class="fc-card-icon">♡</span> Здоровье семьи</div>
-          <span class="fc-card-link">Открыть</span>
+          <span class="fc-card-link">Записи и напоминания</span>
         </div>
-        <div class="fc-empty">
-          <span class="fc-empty-symbol">＋</span>
-          <span>Важные медицинские напоминания, назначения и ближайшие визиты.</span>
-        </div>
+        <div class="fc-health-list" id="health-list"><p class="fc-list-empty">Загрузка медицинских записей…</p></div>
+        <details class="fc-meal-tools">
+          <summary>Добавить запись</summary>
+          <form class="fc-meal-form" id="health-form">
+            <input name="record_id" type="hidden" value="">
+            <input name="member_name" maxlength="120" placeholder="Кого касается запись" required>
+            <select name="record_type" aria-label="Тип записи">
+              <option value="appointment">Приём врача</option><option value="medication">Лекарства / курс</option>
+              <option value="vaccination">Прививка</option><option value="measurement">Измерение</option><option value="note">Заметка</option>
+            </select>
+            <input name="title" maxlength="180" placeholder="Название или назначение" required>
+            <textarea name="details" rows="2" maxlength="5000" placeholder="Детали, дозировка или результат (необязательно)"></textarea>
+            <div class="fc-meal-form-row">
+              <label>Дата события<input name="event_date" type="date"></label>
+              <label>Напомнить<input name="reminder_date" type="date"></label>
+            </div>
+            <select name="status" aria-label="Статус">
+              <option value="planned">Запланировано</option><option value="active">Активно</option>
+              <option value="completed">Завершено</option><option value="cancelled">Отменено</option>
+            </select>
+            <label class="fc-check-line"><input name="is_shared" type="checkbox"> Видно всей семье</label>
+            <button type="submit" class="fc-small-button">Сохранить запись</button>
+            <p class="fc-form-hint">Новые записи по умолчанию личные. Не заменяет рекомендации врача.</p>
+          </form>
+        </details>
       </article>
 
       <article class="fc-card fc-card-half" id="storage-card" data-section="development">
@@ -567,6 +588,7 @@
   <script src="/assets/v2/finance.js" defer></script>
   <script src="/assets/v2/priorities.js" defer></script>
   <script src="/assets/v2/birthdays.js" defer></script>
+  <script src="/assets/v2/health.js" defer></script>
   <script src="/assets/v2/english_a1_full.js" defer></script>
   <script src="/assets/v2/english_grammar_a1.js" defer></script>
   <script src="/assets/v2/imported/english_vocabulary_registry.js" defer></script>

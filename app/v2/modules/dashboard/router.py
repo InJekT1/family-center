@@ -13,6 +13,7 @@ from ...modules.shopping.service import list_items, serialize_item
 from ...modules.meals.service import list_week, list_dated_slots
 from ...modules.recipes.service import list_recipes, serialize_recipe
 from ...modules.birthdays.service import list_birthdays
+from ...modules.health.module import list_health_records, list_upcoming_reminders
 
 
 def build_dashboard_router(session_dependency):
@@ -47,6 +48,8 @@ def build_dashboard_router(session_dependency):
         serialized_events = [serialize_event(event) for event in events]
         serialized_tasks = [serialize_task(task) for task in open_tasks[:8]]
         birthday_items = list_birthdays(db, user, today)
+        health_items = list_health_records(db, user)
+        health_reminders = list_upcoming_reminders(db, user, today)
         priorities = []
         for task in open_tasks:
             if task.due_at is not None and task.due_at.date() == today:
@@ -89,7 +92,8 @@ def build_dashboard_router(session_dependency):
                 "recipes": [serialize_recipe(recipe) for recipe in recipes[:100]],
             },
             "birthdays": {"items": birthday_items[:8]},
-            "health_reminders": [],
+            "health": {"items": health_items[:20]},
+            "health_reminders": health_reminders[:8],
             "family": family,
             "empty_state": not bool(open_tasks or events or family),
         }

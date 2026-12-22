@@ -1,0 +1,106 @@
+import unittest
+
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.v2.core.config import Settings
+from app.v2.core.database import Base, build_engine, build_session_factory
+from app.v2.core.passwords import hash_password
+from app.v2.main import create_app
+from app.v2.modules.family.models import Family
+from app.v2.modules.identity.models import User
+
+
+class V2HealthApiTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = build_engine("sqlite://")
+        Base.metadata.create_all(self.engine)
+        self.factory = build_session_factory(self.engine)
+        with Session(self.engine) as db:
+            family = Family(name="Тестовая семья", invite_code="health-family")
+            db.add(family)
+            db.flush()
+            db.add_all([
+                User(username="health-owner", display_name="Parent", hashed_password=hash_password("parent password long enough"), family_id=family.id, is_admin=True),
+                User(username="health-member", display_name="Member", hashed_password=hash_password("member password long enough"), family_id=family.id),
+                User(username="health-outsider", display_name="Outsider", hashed_password=hash_password("outsider password long enough")),
+            ])
+            db.commit()
+        self.app = create_app(
+            Settings(session_secret="health-test-secret-with-at-least-32-bytes", database_url="sqlite://", cookie_secure=False),
+            session_factory=self.factory,
+        )
+        self.owner = self._login("health-owner", "parent password long enough")
+        self.member = self._login("health-member", "member password long enough")
+        self.outsider = self._login("health-outsider", "outsider password long enough")
+
+    def _login(self, username, password):
+        client = TestClient(self.app)
+        csrf = client.get("/api/v2/auth/csrf").json()["csrf_token"]
+        response = client.post("/api/v2/auth/login", json={"username": username, "password": password}, headers={"x-csrf-token": csrf})
+        self.assertEqual(response.status_code, 200)
+        return client
+
+    def _csrf(self, client):
+        return client.cookies.get("fc_v2_csrf")
+
+    def tearDown(self):
+        for client in (self.owner, self.member, self.outsider):
+            client.close()
+        self.engine.dispose()
+
+    def test_private_and_shared_records_are_isolated_by_family(self):
+        headers = {"x-csrf-token": self._csrf(self.owner)}
+        shared = self.owner.post("/api/v2/health/records", json={
+            "member_name": "Дочь", "record_type": "vaccination", "title": "Плановая прививка",
+            "event_date": "2027-01-20", "reminder_date": "2027-01-15", "is_shared": True,
+        }, headers=headers)
+        private = self.owner.post("/api/v2/health/records", json={
+            "member_name": "Взрослый", "record_type": "note", "title": "Личная заметка",
+        }, headers=headers)
+        self.assertEqual(shared.status_code, 201)
+        self.assertEqual(private.status_code, 201)
+        member_items = self.member.get("/api/v2/health/records").json()["items"]
+        self.assertEqual([item["title"] for item in member_items], ["Плановая прививка"])
+        self.assertEqual(self.outsider.get("/api/v2/health/records").json()["items"], [])
+        forbidden = self.member.patch(
+            f"/api/v2/health/records/{shared.json()['id']}",
+            json={"member_name": "Изменено", "record_type": "vaccination", "title": "Плановая прививка",
+                  "event_date": "2027-01-20", "reminder_date": "2027-01-15", "is_shared": True},
+            headers={"x-csrf-token": self._csrf(self.member)},
+        )
+        self.assertEqual(forbidden.status_code, 403)
+
+    def test_create_update_delete_and_validation(self):
+        headers = {"x-csrf-token": self._csrf(self.owner)}
+        created = self.owner.post("/api/v2/health/records", json={
+            "member_name": "Папа", "record_type": "medication", "title": "Курс лечения",
+            "details": "Принимать по назначению врача", "status": "active",
+        }, headers=headers)
+        self.assertEqual(created.status_code, 201)
+        updated = self.owner.patch(f"/api/v2/health/records/{created.json()['id']}", json={
+            "member_name": "Папа", "record_type": "medication", "title": "Курс завершён",
+            "details": "", "status": "completed", "is_shared": False,
+        }, headers=headers)
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(updated.json()["status"], "completed")
+        deleted = self.owner.delete(f"/api/v2/health/records/{created.json()['id']}", headers=headers)
+        self.assertEqual(deleted.status_code, 204)
+        invalid = self.owner.post("/api/v2/health/records", json={
+            "member_name": "Дочь", "record_type": "unknown", "title": "Тест",
+        }, headers=headers)
+        self.assertEqual(invalid.status_code, 422)
+
+    def test_csrf_and_no_family_guard(self):
+        response = self.owner.post("/api/v2/health/records", json={
+            "member_name": "Дочь", "title": "Визит",
+        })
+        self.assertEqual(response.status_code, 403)
+        outsider = self.outsider.post("/api/v2/health/records", json={
+            "member_name": "Кто-то", "title": "Визит",
+        }, headers={"x-csrf-token": self._csrf(self.outsider)})
+        self.assertEqual(outsider.status_code, 409)
+
+
+if __name__ == "__main__":
+    unittest.main()

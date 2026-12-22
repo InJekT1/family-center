@@ -1,0 +1,171 @@
+from datetime import date, timedelta
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy import Boolean, ForeignKey, Integer, String, Text, or_, select
+from sqlalchemy.orm import Mapped, Session, mapped_column
+
+from ...core.database import Base
+from ..identity.auth import require_csrf
+from ..identity.dependencies import build_current_user_dependency
+from ..identity.models import User
+
+
+class HealthRecord(Base):
+    __tablename__ = "health_records_v2"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    member_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    record_type: Mapped[str] = mapped_column(String(24), nullable=False, default="note")
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    details: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    event_date: Mapped[str] = mapped_column(String(10), nullable=False, default="")
+    reminder_date: Mapped[str] = mapped_column(String(10), nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="planned")
+    is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
+_TYPES = {"appointment", "medication", "vaccination", "measurement", "note"}
+_STATUSES = {"planned", "active", "completed", "cancelled"}
+
+
+class HealthRecordPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    member_name: str = Field(min_length=1, max_length=120)
+    record_type: str = "note"
+    title: str = Field(min_length=1, max_length=180)
+    details: str = Field(default="", max_length=5000)
+    event_date: str = Field(default="", max_length=10)
+    reminder_date: str = Field(default="", max_length=10)
+    status: str = "planned"
+    is_shared: bool = False
+
+    @field_validator("member_name", "title")
+    @classmethod
+    def clean_required(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Это поле обязательно")
+        return value
+
+    @field_validator("record_type")
+    @classmethod
+    def validate_type(cls, value: str) -> str:
+        if value not in _TYPES:
+            raise ValueError("Неизвестный тип медицинской записи")
+        return value
+
+    @field_validator("status")
+    @classmethod
+    def validate_status(cls, value: str) -> str:
+        if value not in _STATUSES:
+            raise ValueError("Неизвестный статус записи")
+        return value
+
+    @field_validator("event_date", "reminder_date")
+    @classmethod
+    def validate_date(cls, value: str) -> str:
+        if value:
+            try:
+                date.fromisoformat(value)
+            except ValueError as exc:
+                raise ValueError("Дата должна быть в формате ГГГГ-ММ-ДД") from exc
+        return value
+
+
+def _serialize(item: HealthRecord, user_id: int) -> dict:
+    return {
+        "id": item.id, "member_name": item.member_name, "record_type": item.record_type,
+        "title": item.title, "details": item.details, "event_date": item.event_date,
+        "reminder_date": item.reminder_date, "status": item.status,
+        "is_shared": item.is_shared, "is_owner": item.owner_id == user_id,
+    }
+
+
+def list_health_records(db: Session, user: User) -> list[dict]:
+    if not user.family_id:
+        return []
+    query = select(HealthRecord).where(
+        HealthRecord.family_id == user.family_id,
+        or_(HealthRecord.is_shared.is_(True), HealthRecord.owner_id == user.id),
+    ).order_by(HealthRecord.reminder_date.asc(), HealthRecord.event_date.asc(), HealthRecord.id.desc())
+    return [_serialize(item, user.id) for item in db.scalars(query).all()]
+
+
+def list_upcoming_reminders(db: Session, user: User, today: date | None = None) -> list[dict]:
+    reference = today or date.today()
+    limit = (reference + timedelta(days=30)).isoformat()
+    return [
+        item for item in list_health_records(db, user)
+        if item["reminder_date"] and reference.isoformat() <= item["reminder_date"] <= limit
+        and item["status"] in {"planned", "active"}
+    ]
+
+
+def _require_family(user: User) -> None:
+    if not user.family_id:
+        raise HTTPException(status_code=409, detail="Сначала создайте семью или присоединитесь к ней")
+
+
+def _editable(db: Session, user: User, record_id: int) -> HealthRecord:
+    _require_family(user)
+    item = db.scalar(select(HealthRecord).where(
+        HealthRecord.id == record_id, HealthRecord.family_id == user.family_id
+    ))
+    if item is None:
+        raise HTTPException(status_code=404, detail="Медицинская запись не найдена")
+    if item.owner_id != user.id and not user.is_admin:
+        raise HTTPException(status_code=403, detail="Изменять запись может её автор или администратор семьи")
+    return item
+
+
+def _save(db: Session, item: HealthRecord, user: User) -> dict:
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return _serialize(item, user.id)
+
+
+def build_health_router(session_dependency):
+    router = APIRouter(prefix="/api/v2/health/records", tags=["health"])
+    current_user = build_current_user_dependency(session_dependency)
+
+    @router.get("")
+    def get_records(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        return {"items": list_health_records(db, user)}
+
+    @router.post("", status_code=status.HTTP_201_CREATED)
+    def post_record(payload: HealthRecordPayload, _csrf: Annotated[None, Depends(require_csrf)],
+                    user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        _require_family(user)
+        item = HealthRecord(
+            family_id=user.family_id, owner_id=user.id, member_name=payload.member_name,
+            record_type=payload.record_type, title=payload.title, details=payload.details.strip(),
+            event_date=payload.event_date, reminder_date=payload.reminder_date,
+            status=payload.status, is_shared=payload.is_shared,
+        )
+        return _save(db, item, user)
+
+    @router.patch("/{record_id}")
+    def patch_record(record_id: int, payload: HealthRecordPayload,
+                     _csrf: Annotated[None, Depends(require_csrf)],
+                     user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        item = _editable(db, user, record_id)
+        for field in ("member_name", "record_type", "title", "details", "event_date",
+                      "reminder_date", "status", "is_shared"):
+            value = getattr(payload, field)
+            setattr(item, field, value.strip() if field == "details" else value)
+        return _save(db, item, user)
+
+    @router.delete("/{record_id}", status_code=status.HTTP_204_NO_CONTENT)
+    def remove_record(record_id: int, _csrf: Annotated[None, Depends(require_csrf)],
+                      user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        item = _editable(db, user, record_id)
+        db.delete(item)
+        db.commit()
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    return router

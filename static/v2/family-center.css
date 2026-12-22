@@ -280,3 +280,16 @@ button { color: inherit; }
   .fc-finance-income-row input[name="title"] { grid-column: 1 / 2; }
   .fc-finance-income-row button { grid-column: 2 / 3; grid-row: 2 / 3; }
 }
+
+.fc-health-list { display: grid; gap: 9px; }
+.fc-health-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--fc-border); }
+.fc-health-row:last-child { border-bottom: 0; }
+.fc-health-copy { min-width: 0; flex: 1; display: grid; gap: 4px; }
+.fc-health-copy strong { font-size: 12px; font-weight: 700; }
+.fc-health-copy small { color: var(--fc-muted); font-size: 10px; line-height: 1.5; }
+.fc-health-copy p { margin: 2px 0 0; color: var(--fc-muted); font-size: 11px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fc-health-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.fc-health-actions .fc-small-button { min-height: 30px; padding: 5px 8px; font-size: 10px; }
+#health-form .fc-meal-form-row label { display: grid; gap: 5px; color: var(--fc-muted); font-size: 11px; }
+#health-form .fc-meal-form-row input { min-width: 0; width: 100%; }
+@media (max-width: 420px) { .fc-health-row { gap: 6px; } .fc-health-actions { flex-direction: column; } }
