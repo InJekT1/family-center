@@ -140,6 +140,126 @@ def run_browser_checks(base_url: str) -> None:
         assert page.locator("#english-game-term").inner_text() == "Прослушай слово"
         page.locator('[data-english-tab="stats"]').click()
         assert page.locator("#english-stat-words").inner_text() == "1"
+
+        # Full assessment lifecycle: answer all 20 questions, persist errors, retry one correctly.
+        assessment = page.locator("#english-level-assessment")
+        assessment.evaluate("(node) => { node.open = true }")
+        page.locator("#english-assessment-start").click()
+        page.locator("#english-assessment-session").wait_for(state="visible")
+        for question_number in range(20):
+            answers = page.locator("#english-assessment-answers button")
+            assert answers.count() >= 2, f"Assessment question {question_number + 1} has no answer choices"
+            answers.nth(0).click()
+            page.locator("#english-assessment-feedback").wait_for()
+            page.locator("#english-assessment-next").click()
+        page.locator("#english-assessment-result").wait_for(state="visible")
+        profile_id = page.evaluate(
+            "() => fetch('/api/v2/auth/me', {credentials: 'same-origin'}).then(r => r.json()).then(d => d.user.id)"
+        )
+        assessment_key = f"fc-v2-english-assessments:{profile_id}"
+        exam_state = page.evaluate(
+            "(key) => JSON.parse(localStorage.getItem(key) || '{}')", assessment_key
+        )
+        assert exam_state.get("attempts") == 1, f"Assessment attempt was not persisted: {exam_state}"
+        assert exam_state.get("history") and exam_state["history"][-1]["total"] == 20
+        assert exam_state.get("mistakes"), "The assessment did not retain any incorrect answers"
+
+        page.locator("#english-assessment-retry").click()
+        page.locator("#english-assessment-session").wait_for(state="visible")
+        retry_prompt = page.locator("#english-assessment-question").inner_text()
+        correct_index = page.evaluate(
+            """({key, prompt}) => {
+                const state = JSON.parse(localStorage.getItem(key) || '{}');
+                const mistake = (state.mistakes || []).find(item => item.prompt === prompt);
+                return mistake ? mistake.correctIndex : null;
+            }""",
+            {"key": assessment_key, "prompt": retry_prompt},
+        )
+        assert isinstance(correct_index, int), f"Retry question was not linked to its saved error: {retry_prompt}"
+        page.locator("#english-assessment-answers button").nth(correct_index).click()
+        assert page.locator("#english-assessment-feedback").inner_text().startswith("Верно.")
+        page.locator("#english-assessment-next").click()
+        page.wait_for_function(
+            """({key, prompt}) => {
+                const state = JSON.parse(localStorage.getItem(key) || '{}');
+                return !(state.mistakes || []).some(item => item.prompt === prompt);
+            }""",
+            {"key": assessment_key, "prompt": retry_prompt},
+        )
+
+        # A reload must preserve the course level and exam history for the same profile.
+        page.reload(wait_until="domcontentloaded")
+        page.locator("#dashboard-content").wait_for(state="visible", timeout=15000)
+        page.locator('[data-section-target="development"]').click()
+        page.locator("#english-open").click()
+        page.locator("#english-app").wait_for(state="visible")
+        page.locator("#english-current-level").wait_for()
+        assert "A1" in page.locator("#english-current-level").inner_text()
+        restored_exam = page.evaluate(
+            "(key) => JSON.parse(localStorage.getItem(key) || '{}')", assessment_key
+        )
+        assert restored_exam.get("attempts") == 1 and restored_exam.get("history"), (
+            "Exam history did not survive a full page reload"
+        )
+
+        # A2: verify listening content is present and writing drafts are saved per profile.
+        page.locator("#english-change-level").click()
+        page.locator("#english-manual-level").select_option("A2")
+        page.locator("#english-set-level").click()
+        page.locator("#english-current-level").wait_for()
+        assert "A2" in page.locator("#english-current-level").inner_text()
+        a2_panel = page.locator(".fc-english-practice").first
+        a2_panel.wait_for(state="visible", timeout=5000)
+        a2_panel.locator('[data-practice-mode="listening"]').click()
+        a2_panel.locator("[data-practice-play]").wait_for(state="visible")
+        assert a2_panel.locator("[data-practice-title]").inner_text().strip()
+        a2_panel.locator('[data-practice-mode="writing"]').click()
+        page.locator("#english-a2-writing-draft").fill(
+            "Today I want to describe my family. We live in a comfortable home. "
+            "I usually prepare breakfast and help my children. In the evening we read books together."
+        )
+        a2_panel.locator("[data-practice-save]").click()
+        a2_panel.locator("[data-practice-feedback]").get_by_text("Черновик сохранён").wait_for()
+        a2_drafts = page.evaluate(
+            """(prefix) => Object.keys(localStorage).filter(key => key.startsWith(prefix))""",
+            f"fc-v2-english-writing-a2:{profile_id}:",
+        )
+        assert a2_drafts, "A2 writing draft was not saved for the active profile"
+
+        # B1: exercise reading, listening, speaking and writing entry points.
+        page.locator("#english-change-level").click()
+        page.locator("#english-manual-level").select_option("B1")
+        page.locator("#english-set-level").click()
+        assert "B1" in page.locator("#english-current-level").inner_text()
+        advanced_panel = page.locator(".fc-english-practice").last
+        advanced_panel.wait_for(state="visible", timeout=5000)
+        advanced_panel.locator('[data-lp-mode="reading"]').click()
+        advanced_panel.locator("[data-lp-content]").wait_for(state="visible")
+        assert advanced_panel.locator("[data-lp-content]").inner_text().strip()
+        assert advanced_panel.locator("[data-lp-answers] button").count() > 0
+        advanced_panel.locator("[data-lp-answers] button").first.click()
+        assert advanced_panel.locator("[data-lp-feedback]").inner_text().strip()
+        advanced_panel.locator('[data-lp-mode="listening"]').click()
+        advanced_panel.locator("[data-lp-play]").wait_for(state="visible")
+        advanced_panel.locator('[data-lp-mode="speaking"]').click()
+        advanced_panel.locator("[data-lp-content]").wait_for(state="visible")
+        advanced_panel.locator('[data-lp-mode="writing"]').click()
+        page.locator("#english-practice-draft").fill(
+            "I would like to improve my English because it helps me communicate with people. "
+            "I plan to study every day and practise listening, reading and speaking."
+        )
+        advanced_panel.locator("[data-lp-save]").click()
+        advanced_panel.locator("[data-lp-feedback]").get_by_text("Черновик сохранён").wait_for()
+        advanced_drafts = page.evaluate(
+            """(prefix) => Object.keys(localStorage).filter(key => key.startsWith(prefix))""",
+            f"fc-v2-english-practice-skills:{profile_id}:B1:",
+        )
+        assert advanced_drafts, "B1 writing draft was not saved for the active profile"
+
+        # The adaptive plan is present and usable after the learning level is established.
+        page.locator("#english-smart-plan-title").wait_for(state="visible", timeout=5000)
+        assert page.locator("[data-smart-plan-open]").is_enabled()
+        print("English browser checks passed: 20-question exam, error recovery, persistence, A2 listening/writing, B1 four skills.")
         page.locator('[data-section-target="today"]').click()
         assert page.locator("#english-app").is_hidden()
         assert page.locator("#english-card").is_hidden()
