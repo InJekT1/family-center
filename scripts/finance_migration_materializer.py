@@ -363,6 +363,12 @@ def materialize_finance_report(engine: Engine, report: dict[str, Any]) -> dict[s
                 add_mapping(manifest_by_key[key], table.name, destination_id)
                 counts["mandatory_payments"] += 1
 
+        # Persist provenance in the same transaction as destination rows.
+        # Without this insert the report could look complete while every retry
+        # would have to rediscover untracked destination records.
+        if new_mappings:
+            connection.execute(mapping_table.insert(), new_mappings)
+
         # Reconcile the entire manifest inside the same transaction. A mismatch
         # rolls back periods, finance rows, opening ledger entries and provenance.
         final_rows = existing + new_mappings
