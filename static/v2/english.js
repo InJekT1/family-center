@@ -181,7 +181,9 @@
     $("#english-stat-lessons").textContent = state.lessons;
     $("#english-stat-level").textContent = state.level || "—";
     $("#english-words-count").textContent = state.known.length + " изучено · " + state.favorites.length + " в избранном";
-    $("#english-a1-count").textContent = "Словарь A1: " + a1UniqueWordCount() + " из " + A1_WORD_TARGET + " уникальных слов";
+    const registry = window.FamilyEnglishWordRegistry;
+    const cumulative = registry ? registry.cumulativeCount((state.level || "A1").toLowerCase()) : a1UniqueWordCount();
+    $("#english-a1-count").textContent = "Словарь A1: " + a1UniqueWordCount() + " из " + A1_WORD_TARGET + " · накопительно до " + (state.level || "A1") + ": " + cumulative + " уникальных единиц";
     $("#english-stat-note").textContent = state.placement
       ? "Входной тест: " + state.placement.score + " из 24, ориентир " + state.placement.level + ". Прогресс хранится отдельно для каждого профиля на этом устройстве."
       : "Уровень можно определить тестом или выбрать вручную. Прогресс хранится отдельно для каждого профиля на этом устройстве.";
@@ -207,6 +209,18 @@
       return true;
     });
   };
+  const registerVocabularyLevels = () => {
+    const registry = window.FamilyEnglishWordRegistry;
+    if (!registry) return;
+    levels.forEach((level) => {
+      const items = uniqueCatalog(words.filter((word) => word.level === level)).map((word) => ({
+        word: word.en, translation: word.ru, example: word.example || "",
+        exampleRu: word.exampleRu || "", canonicalId: registry.identity(word.en, word.ru)
+      }));
+      registry.registerLevel(level.toLowerCase(), items);
+    });
+  };
+  registerVocabularyLevels();
   const A1_WORD_TARGET = 700;
   const dailySteps = [
     { title: "Новые слова", duration: 5, description: "Пройди несколько карточек, послушай произношение и прочитай примеры.", view: "learn" },

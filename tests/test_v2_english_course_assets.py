@@ -76,6 +76,18 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn("const availableGrammarIds", self.script)
         self.assertIn("state.level.toLowerCase() + \"-\" + index", self.script)
 
+    def test_cumulative_vocabulary_registry_is_loaded_and_populated(self):
+        registry = (ROOT / "static/v2/imported/english_vocabulary_registry.js").read_text(encoding="utf-8")
+        self.assertIn("window.FamilyEnglishWordRegistry", registry)
+        self.assertIn("cumulativeCount", registry)
+        self.assertIn("registerLevel", registry)
+        self.assertIn("english_vocabulary_registry.js", self.template)
+        self.assertLess(self.template.index("english_vocabulary_registry.js"), self.template.index("english_content_a2.js"))
+        self.assertIn("registerVocabularyLevels", self.script)
+        self.assertIn("registry.registerLevel(level.toLowerCase(), items)", self.script)
+        self.assertIn('registry.cumulativeCount((state.level || "A1").toLowerCase())', self.script)
+        self.assertIn("canonicalId: registry.identity(word.en, word.ru)", self.script)
+
     def test_imported_vocabulary_is_level_scoped_and_deduplicated_in_priority_order(self):
         self.assertIn('const words = (window.FC_ENGLISH_A1_FULL || [])', self.script)
         self.assertIn('concat(legacyLevelWords, importedVocabulary())', self.script)
