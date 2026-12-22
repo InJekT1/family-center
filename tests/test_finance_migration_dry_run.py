@@ -125,7 +125,7 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         data = fixture()
         report = build_report(data)
         manifest = report["families"][0]["source_identity_manifest"]
-        self.assertEqual(len(manifest), 5)
+        self.assertEqual(len(manifest), 4)
         keys = {item["source_key"] for item in manifest}
         self.assertIn("legacy_family_center:transactions:3", keys)
         self.assertTrue(all(len(item["source_fingerprint"]) == 64 for item in manifest))

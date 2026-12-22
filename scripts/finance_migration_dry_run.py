@@ -202,6 +202,7 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         ("transactions", transactions),
         ("piggy_banks", piggy_banks),
         ("mandatory_payments", mandatory),
+        ("period_close_snapshots", source.get("period_close_snapshots", [])),
     ):
         for row in rows:
             family_id = row.get("family_id")
