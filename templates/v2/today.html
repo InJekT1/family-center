@@ -291,6 +291,41 @@
         </details>
       </article>
 
+      <article class="fc-card fc-card-wide" id="english-card" data-section="development">
+        <div class="fc-card-head">
+          <div class="fc-card-title"><span class="fc-card-icon">A</span> Английский с нуля</div>
+          <span class="fc-status" data-english-count>0 из 26 букв</span>
+        </div>
+        <p class="fc-form-hint">Первый урок: алфавит. Занимайтесь небольшими шагами — слушайте, повторяйте и проверяйте себя.</p>
+        <div class="fc-english-progress" aria-label="Прогресс изучения алфавита"><span data-english-progress></span></div>
+        <section id="english-course" aria-label="Урок английского алфавита">
+          <div class="fc-english-card" data-english-card>
+            <div class="fc-english-letter" data-letter>A</div>
+            <div class="fc-eyebrow" data-letter-status>Новая буква</div>
+            <h3 data-letter-hint>Название буквы: эй</h3>
+            <div class="fc-english-word"><strong data-letter-word>apple</strong><span data-letter-translation>яблоко</span></div>
+            <div class="fc-english-actions">
+              <button type="button" class="fc-small-button" data-english-listen-letter>Слушать букву</button>
+              <button type="button" class="fc-small-button" data-english-listen-word>Слушать слово</button>
+              <button type="button" class="fc-small-button" data-english-reveal>Показать карточку</button>
+            </div>
+            <div data-english-answer hidden>
+              <p>Повторите вслух название буквы и слово. Подсказка произношения дана русскими буквами — она приблизительная.</p>
+              <button type="button" class="fc-small-button" data-english-learned>Я выучил(а) эту букву</button>
+            </div>
+          </div>
+          <div class="fc-english-controls">
+            <button type="button" class="fc-small-button" data-english-prev>← Назад</button>
+            <span data-english-index>1 / 26</span>
+            <button type="button" class="fc-small-button" data-english-next>Дальше →</button>
+          </div>
+          <p id="english-feedback" data-english-feedback role="status" aria-live="polite"></p>
+          <p id="english-status" data-english-status class="fc-form-hint">Прогресс этого первого урока сохраняется на этом устройстве.</p>
+          <button type="button" class="fc-primary-button" data-english-quiz>Проверить себя</button>
+          <div data-english-quiz-area hidden aria-live="polite"></div>
+        </section>
+      </article>
+
       <article class="fc-card fc-card-half" id="health-card" data-section="development">
         <div class="fc-card-head">
           <div class="fc-card-title"><span class="fc-card-icon">♡</span> Здоровье семьи</div>
@@ -402,6 +437,7 @@
   <script src="/assets/v2/finance.js" defer></script>
   <script src="/assets/v2/priorities.js" defer></script>
   <script src="/assets/v2/birthdays.js" defer></script>
+  <script src="/assets/v2/english.js" defer></script>
   <script src="/assets/v2/today.js" defer></script>
 </body>
 </html>
