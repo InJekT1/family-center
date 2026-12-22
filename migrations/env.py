@@ -13,7 +13,7 @@ from app.v2.modules.birthdays.models import Birthday
 from app.v2.modules.shopping.models import ShoppingItem
 from app.v2.modules.recipes.models import Recipe
 from app.v2.modules.meals.models import WeeklyMealPlan, DatedMealPlan
-from app.v2.modules.finance.models import FinanceCategory, FinancePeriod, FinanceTransaction, FinanceAccount, FinanceMandatoryPayment, FinanceIncomeSchedule, FinanceAccountEntry, FinanceMandatoryPaymentRun, LegacyRecordMap
+from app.v2.modules.finance.models import FinanceCategory, FinancePeriod, FinanceTransaction, FinanceAccount, FinanceMandatoryPayment, FinanceIncomeSchedule, FinanceAccountEntry, FinanceMandatoryPaymentRun, FinanceAccountTransfer, LegacyRecordMap
 
 config = context.config
 if config.config_file_name is not None:

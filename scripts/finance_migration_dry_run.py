@@ -511,7 +511,6 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         except (TypeError, ValueError, json.JSONDecodeError) as exc:
             report["blocking_reasons"].append(f"period snapshot {snapshot_id}: invalid JSON payload ({exc})")
             parsed = {}
-        report["source_counts"]["period_close_snapshots"] += 1
         report["period_close_snapshots"].append({
             "id": snapshot_id,
             "previous_period": snapshot.get("previous_period") or "",

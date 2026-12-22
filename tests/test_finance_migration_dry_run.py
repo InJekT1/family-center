@@ -121,6 +121,25 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         )
 
 
+
+    def test_optional_period_snapshots_are_counted_once_and_have_provenance(self):
+        data = fixture()
+        data["period_close_snapshots"] = [{
+            "id": 8, "family_id": 1, "previous_period": "2026-01",
+            "next_period": "2026-02", "is_active": False,
+            "created_at": "2026-02-10 12:00:00", "snapshot_json": "{}",
+        }]
+        report = build_report(data)
+        family = report["families"][0]
+        self.assertEqual(family["source_counts"]["period_close_snapshots"], 1)
+        self.assertEqual(len(family["period_close_snapshots"]), 1)
+        manifest_item = next(
+            item for item in family["source_identity_manifest"]
+            if item["source_table"] == "period_close_snapshots"
+        )
+        self.assertEqual(manifest_item["source_id"], "8")
+        self.assertEqual(len(manifest_item["source_fingerprint"]), 64)
+
     def test_source_identity_manifest_is_complete_stable_and_fingerprinted(self):
         data = fixture()
         report = build_report(data)
