@@ -1,6 +1,7 @@
 import sqlite3
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 
 from sqlalchemy import Boolean, Column, DateTime, Float, Integer, MetaData, String, Table, create_engine, insert, select
@@ -50,7 +51,7 @@ def create_legacy_source(path: Path) -> None:
             id=3, family_id=1, user_id=10, type="expense", category="Food",
             amount=12.5, comment="synthetic", is_personal=False,
             is_salary_contribution=False, is_archived=False,
-            created_at="2026-01-10 12:34:56", period_label="2026-01",
+            created_at=datetime(2026, 1, 10, 12, 34, 56), period_label="2026-01",
         ))
         connection.execute(insert(piggy_banks).values(
             id=4, family_id=1, owner_id=10, name="Reserve", current_amount=40.0,
