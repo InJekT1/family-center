@@ -213,11 +213,14 @@ def add_dated_ingredients_to_shopping(
 
 
 def apply_weekly_template(
-    db: Session, user: User, start_date: date, overwrite: bool = False
+    db: Session, user: User, from_date: date, days: int = 7,
+    replace_existing: bool = False
 ) -> dict:
-    """Copy the reusable seven-day template into dated slots without accidental overwrites."""
+    """Repeat the weekly template over a bounded date range without accidental overwrites."""
     if user.family_id is None:
         raise ValueError("Пользователь не состоит в семье")
+    if not 1 <= days <= 31:
+        raise ValueError("Количество дней должно быть от 1 до 31")
     template = list_week(db, user)
     source_by_slot = {
         (item["day_index"], item["meal_type"]): item
@@ -226,10 +229,11 @@ def apply_weekly_template(
     }
     created, skipped = [], []
     try:
-        for offset in range(7):
-            plan_date = start_date + timedelta(days=offset)
+        for offset in range(days):
+            plan_date = from_date + timedelta(days=offset)
+            template_day = plan_date.weekday()
             for meal_type in sorted(MEAL_TYPES):
-                source = source_by_slot.get((plan_date.weekday(), meal_type))
+                source = source_by_slot.get((template_day, meal_type))
                 if source is None:
                     continue
                 existing = db.scalar(select(DatedMealPlan).where(
@@ -237,7 +241,7 @@ def apply_weekly_template(
                     DatedMealPlan.plan_date == plan_date,
                     DatedMealPlan.meal_type == meal_type,
                 ))
-                if existing is not None and not overwrite:
+                if existing is not None and not replace_existing:
                     skipped.append({"date": plan_date.isoformat(), "meal_type": meal_type})
                     continue
                 recipe = _validated_recipe(db, user, source["recipe_id"])
@@ -256,9 +260,10 @@ def apply_weekly_template(
         db.rollback()
         raise
     return {
-        "start_date": start_date.isoformat(),
-        "end_date": (start_date + timedelta(days=6)).isoformat(),
-        "overwrite": overwrite,
+        "from_date": from_date.isoformat(),
+        "to_date": (from_date + timedelta(days=days - 1)).isoformat(),
+        "days": days,
+        "replace_existing": replace_existing,
         "created": created,
         "skipped": skipped,
         "created_count": len(created),
