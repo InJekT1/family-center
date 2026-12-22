@@ -12,6 +12,7 @@
   };
 
   let activeTaskFilter = "all";
+  let activeItemTypeFilter = "all";
   const selectedBatchTaskIds = new Set();
   let latestRenderArgs = null;
 
@@ -45,7 +46,21 @@
       });
       filter.value = activeTaskFilter;
     }
+    const itemTypeFilter = document.getElementById("calendar-item-type-filter");
+    if (itemTypeFilter) {
+      if (!itemTypeFilter.dataset.initialized) {
+        itemTypeFilter.value = activeItemTypeFilter;
+        itemTypeFilter.addEventListener("change", () => {
+          activeItemTypeFilter = itemTypeFilter.value;
+          render(latestRenderArgs);
+        });
+        itemTypeFilter.dataset.initialized = "true";
+      }
+      itemTypeFilter.value = activeItemTypeFilter;
+    }
     const visibleItems = allItems.filter((item) => {
+      if (activeItemTypeFilter === "events" && item.item_type !== "event") return false;
+      if (activeItemTypeFilter === "tasks" && item.item_type !== "task") return false;
       if (item.item_type !== "task" || activeTaskFilter === "all") return true;
       if (activeTaskFilter === "open") return !item.is_completed;
       if (activeTaskFilter === "overdue") return !item.is_completed && isOverdue(item);
