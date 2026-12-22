@@ -65,6 +65,33 @@
         "Продолжим последовательное обучение с базового материала.",
       detail: "План учитывает выбранный уровень и историю занятий текущего профиля. Рекомендуемая продолжительность — около 20 минут.", level };
   };
+  const studyStreak = (values) => {
+    const dates = [...new Set((Array.isArray(values) ? values : []).filter((value) =>
+      typeof value === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(value)
+    ))].sort();
+    const dayKey = (date) => date.getFullYear() + "-" +
+      String(date.getMonth() + 1).padStart(2, "0") + "-" +
+      String(date.getDate()).padStart(2, "0");
+    const today = new Date();
+    const todayKey = dayKey(today);
+    const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+    const anchor = dates.includes(todayKey) ? today : yesterday;
+    const set = new Set(dates);
+    let current = 0;
+    for (let cursor = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate());
+      set.has(dayKey(cursor)); cursor.setDate(cursor.getDate() - 1)) current += 1;
+    let best = 0, run = 0, previous = null;
+    dates.forEach((value) => {
+      const parsed = new Date(value + "T00:00:00");
+      if (previous) {
+        const gap = Math.round((parsed - previous) / 86400000);
+        run = gap === 1 ? run + 1 : 1;
+      } else run = 1;
+      best = Math.max(best, run);
+      previous = parsed;
+    });
+    return { current, best };
+  };
   const refresh = async () => {
     const level = currentLevel(); panel.hidden = !level; if (!level) return;
     activeLevel = level; const token = ++requestToken; const id = await getProfileId();
@@ -81,7 +108,7 @@
     const skills = read("fc-v2-english-practice-skills:" + id, {});
     const a2Progress = read("fc-v2-english-practice-v1:" + id, {});
     recommendation = buildRecommendation(level, base, exams, skills, a2Progress);
-    $("[data-smart-plan-status]").textContent = "Уровень " + level + " · персональный план на 20 минут";
+    const streak = studyStreak(base.daily && base.daily.completedDates);\n    $("[data-smart-plan-status]").textContent = "Уровень " + level + " · план на 20 минут · серия " + streak.current + " дн. · рекорд " + streak.best + " дн.";
     $("[data-smart-plan-reason]").textContent = recommendation.title + ". " + recommendation.reason;
     $("[data-smart-plan-details]").textContent = recommendation.detail;
     $("[data-smart-plan-open]").disabled = false;
