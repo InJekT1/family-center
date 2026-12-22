@@ -69,13 +69,16 @@
   };
   const reminders = document.getElementById("home-reminders");
   const reminderFilter = document.getElementById("home-reminder-filter");
+  const reminderKindFilter = document.getElementById("home-reminder-kind-filter");
   let reminderSequence = 0;
   let latestHomeReminders = [];
   const renderReminders = (items) => {
     if (!reminders) return;
     const mode = reminderFilter?.value || "all";
-    const visibleItems = items.filter((item) => mode === "overdue" ? item.is_overdue
-      : mode === "upcoming" ? !item.is_overdue : true);
+    const kind = reminderKindFilter?.value || "all";
+    const visibleItems = items.filter((item) =>
+      (mode === "overdue" ? item.is_overdue : mode === "upcoming" ? !item.is_overdue : true) &&
+      (kind === "all" || (kind === "warranty" ? item.kind === "Гарантия" : item.kind === "Обслуживание")));
     reminders.replaceChildren();
     const heading = document.createElement("strong");
     heading.textContent = "Сроки и обслуживание";
@@ -105,6 +108,7 @@
     });
   };
   reminderFilter?.addEventListener("change", () => renderReminders(latestHomeReminders));
+  reminderKindFilter?.addEventListener("change", () => renderReminders(latestHomeReminders));
   const loadReminders = async (options) => {
     if (!reminders || !options?.apiRequest) return;
     const sequence = ++reminderSequence;

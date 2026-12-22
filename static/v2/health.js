@@ -8,6 +8,8 @@
   let activeContext = null;
   let filterSequence = 0;
   let filterTimer = null;
+  let latestHealthItems = [];
+  let activeHealthSearch = "";
   const applyHealthFilters = async () => {
     if (!activeContext?.apiRequest) return;
     const params = new URLSearchParams();
@@ -30,6 +32,19 @@
   };
   const render = (items, context) => {
     activeContext = context || activeContext;
+    latestHealthItems = items;
+    const searchInput = document.getElementById("health-filter-search");
+    if (searchInput && !searchInput.dataset.initialized) {
+      searchInput.addEventListener("input", () => {
+        activeHealthSearch = searchInput.value.trim().toLocaleLowerCase("ru");
+        render(latestHealthItems, activeContext);
+      });
+      searchInput.dataset.initialized = "true";
+    }
+    if (searchInput) searchInput.value = activeHealthSearch;
+    const searchTerm = activeHealthSearch;
+    const visibleItems = items.filter((item) => !searchTerm ||
+      [item.title, item.details, item.member_name].join(" ").toLocaleLowerCase("ru").includes(searchTerm));
     const memberFilter = document.getElementById("health-filter-member");
     const typeFilter = document.getElementById("health-filter-type");
     const statusFilter = document.getElementById("health-filter-status");
@@ -43,18 +58,20 @@
         memberFilter.value = "";
         typeFilter.value = "";
         statusFilter.value = "";
+        activeHealthSearch = "";
+        if (searchInput) searchInput.value = "";
         applyHealthFilters();
       });
       memberFilter.dataset.initialized = "true";
     }
     list.replaceChildren();
-    if (!items.length) {
+    if (!visibleItems.length) {
       const empty = document.createElement("p");
       empty.className = "fc-list-empty";
       empty.textContent = "Пока нет записей. Добавьте визит, курс или напоминание.";
       list.append(empty);
     }
-    items.forEach((item) => {
+    visibleItems.forEach((item) => {
       const row = document.createElement("article");
       row.className = "fc-health-row";
       const copy = document.createElement("div");

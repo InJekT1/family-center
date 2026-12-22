@@ -13,6 +13,7 @@
 
   let activeTaskFilter = "all";
   let activeItemTypeFilter = "all";
+  let activeCalendarSearch = "";
   const selectedBatchTaskIds = new Set();
   let latestRenderArgs = null;
 
@@ -58,7 +59,22 @@
       }
       itemTypeFilter.value = activeItemTypeFilter;
     }
+    const searchInput = document.getElementById("calendar-search");
+    if (searchInput && !searchInput.dataset.initialized) {
+      searchInput.addEventListener("input", () => {
+        activeCalendarSearch = searchInput.value.trim().toLocaleLowerCase("ru");
+        render(latestRenderArgs);
+      });
+      searchInput.dataset.initialized = "true";
+    }
+    if (searchInput) searchInput.value = activeCalendarSearch;
+    const searchTerm = activeCalendarSearch;
     const visibleItems = allItems.filter((item) => {
+      const memberNames = (item.assigned_user_ids || []).map((id) =>
+        (snapshot.family?.members || []).find((member) => Number(member.id) === Number(id))?.display_name || ""
+      ).join(" ");
+      const searchable = [item.title, item.notes, item.item_type, memberNames].join(" ").toLocaleLowerCase("ru");
+      if (searchTerm && !searchable.includes(searchTerm)) return false;
       if (activeItemTypeFilter === "events" && item.item_type !== "event") return false;
       if (activeItemTypeFilter === "tasks" && item.item_type !== "task") return false;
       if (item.item_type !== "task" || activeTaskFilter === "all") return true;

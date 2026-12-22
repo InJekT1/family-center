@@ -1,5 +1,10 @@
 (() => {
+  let showAllBirthdays = false;
+  let lastSnapshot = null;
+  let lastContext = null;
   const renderBirthdays = (snapshot, context = {}) => {
+    lastSnapshot = snapshot;
+    lastContext = context;
     const { apiRequest, showDashboard } = context;
     const birthdaysList = document.getElementById("birthdays-list");
     birthdaysList.replaceChildren();
@@ -10,7 +15,19 @@
       empty.textContent = "Пока нет дней рождения.";
       birthdaysList.append(empty);
     }
-    birthdays.slice(0, 8).forEach((item) => {
+    const toggle = document.getElementById("birthdays-toggle");
+    if (toggle) {
+      toggle.hidden = birthdays.length <= 8;
+      toggle.textContent = showAllBirthdays ? "Свернуть список" : "Показать все (" + birthdays.length + ")";
+      if (!toggle.dataset.initialized) {
+        toggle.addEventListener("click", () => {
+          showAllBirthdays = !showAllBirthdays;
+          renderBirthdays(lastSnapshot, lastContext);
+        });
+        toggle.dataset.initialized = "true";
+      }
+    }
+    (showAllBirthdays ? birthdays : birthdays.slice(0, 8)).forEach((item) => {
       const row = document.createElement("div");
       row.className = "fc-birthday-row";
       const copy = document.createElement("div");

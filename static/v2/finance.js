@@ -5,6 +5,36 @@
 
   let financeCycleForEditor = null;
   let financeBreakdownSequence = 0;
+  let financeTransactionsRows = [];
+
+  const renderTransactionList = () => {
+    const node = document.getElementById("finance-transactions");
+    if (!node) return;
+    const search = document.getElementById("finance-transaction-search")?.value.trim().toLocaleLowerCase("ru") || "";
+    const type = document.getElementById("finance-transaction-type")?.value || "all";
+    const rows = financeTransactionsRows.filter((item) => {
+      const text = [item.category, item.comment].join(" ").toLocaleLowerCase("ru");
+      return (!search || text.includes(search)) && (type === "all" || item.entry_type === type);
+    });
+    node.replaceChildren();
+    if (!rows.length) {
+      const empty = document.createElement("p");
+      empty.className = "fc-list-empty";
+      empty.textContent = financeTransactionsRows.length ? "По фильтру операций нет." : "Операций пока нет.";
+      node.append(empty);
+    }
+    rows.forEach((item) => {
+      const row = document.createElement("div");
+      row.className = "fc-finance-row";
+      const label = document.createElement("span");
+      label.textContent = item.category + (item.comment ? " · " + item.comment : "");
+      const amount = document.createElement("strong");
+      amount.textContent = (item.entry_type === "income" ? "+" : "−") + money(item.amount);
+      amount.className = item.entry_type === "income" ? "is-income" : "is-expense";
+      row.append(label, amount);
+      node.append(row);
+    });
+  };
 
   const loadFinanceBreakdown = async (periodId, apiRequest) => {
     const node = document.getElementById("finance-breakdown");
@@ -185,26 +215,15 @@
     }
     cycleNote.textContent = "";
 
-    const transactions = document.getElementById("finance-transactions");
-    transactions.replaceChildren();
-    const rows = summary.transactions || [];
-    if (!rows.length) {
-      const empty = document.createElement("p");
-      empty.className = "fc-list-empty";
-      empty.textContent = "Операций пока нет.";
-      transactions.append(empty);
+    financeTransactionsRows = summary.transactions || [];
+    const transactionSearch = document.getElementById("finance-transaction-search");
+    const transactionType = document.getElementById("finance-transaction-type");
+    if (transactionSearch && !transactionSearch.dataset.initialized) {
+      transactionSearch.addEventListener("input", renderTransactionList);
+      transactionType?.addEventListener("change", renderTransactionList);
+      transactionSearch.dataset.initialized = "true";
     }
-    rows.slice(0, 5).forEach((item) => {
-      const row = document.createElement("div");
-      row.className = "fc-finance-row";
-      const label = document.createElement("span");
-      label.textContent = item.category + (item.comment ? " · " + item.comment : "");
-      const amount = document.createElement("strong");
-      amount.textContent = (item.entry_type === "income" ? "+" : "−") + money(item.amount);
-      amount.className = item.entry_type === "income" ? "is-income" : "is-expense";
-      row.append(label, amount);
-      transactions.append(row);
-    });
+    renderTransactionList();
 
     const accounts = document.getElementById("finance-accounts");
     accounts.replaceChildren();
