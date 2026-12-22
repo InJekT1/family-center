@@ -93,6 +93,19 @@ class V2TaskHierarchyApiTests(unittest.TestCase):
         root_row = next(row for row in rows if row["id"] == root["id"])
         self.assertIsNone(root_row["parent_task_id"])
 
+    def test_deleting_parent_preserves_child_as_standalone_task(self):
+        parent = self.create("Родительская задача")
+        child = self.create("Сохранить документы", parent_task_id=parent["id"])
+        response = self.owner.delete(
+            f"/api/v2/tasks/{parent['id']}", headers=self.headers(self.owner)
+        )
+        self.assertEqual(response.status_code, 204)
+        rows = self.owner.get("/api/v2/tasks").json()["items"]
+        preserved = next((row for row in rows if row["id"] == child["id"]), None)
+        self.assertIsNotNone(preserved)
+        self.assertIsNone(preserved["parent_task_id"])
+        self.assertEqual(preserved["title"], "Сохранить документы")
+
     def test_member_can_add_child_to_shared_parent_but_not_private_parent(self):
         shared_parent = self.create("Shared root")
         child = self.member.post("/api/v2/tasks",
