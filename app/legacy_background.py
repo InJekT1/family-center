@@ -44,7 +44,7 @@ def register_legacy_background_jobs(
                                 user.id for user in members
                                 if user.show_tasks and can_user_see(reminder, user.id)
                             ]
-                            active_push_service.send_push_to_users(
+                            active_active_push_service.send_push_to_users(
                                 targets, "⏰ Напоминание", reminder.title, "/?tab=tasks", db
                             )
 
@@ -65,7 +65,7 @@ def register_legacy_background_jobs(
                                 user.id for user in members
                                 if user.show_tasks and can_user_see(task_list, user.id)
                             ]
-                            push_service.send_push_to_users(
+                            active_push_service.send_push_to_users(
                                 targets, "📋 Список задач", task_list.title, "/?tab=tasks", db
                             )
 
@@ -81,7 +81,7 @@ def register_legacy_background_jobs(
                         if key not in _SENT_PUSH_KEYS:
                             _SENT_PUSH_KEYS.add(key)
                             targets = [user.id for user in members if user.show_health]
-                            push_service.send_push_to_users(
+                            active_push_service.send_push_to_users(
                                 targets,
                                 f"💊 Приём лекарства: {treatment.patient_name}",
                                 f"{treatment.medicine_name} ({treatment.dosage})",
@@ -105,7 +105,7 @@ def register_legacy_background_jobs(
                                 else "Время приёма у врача"
                             )
                             targets = [user.id for user in members if user.show_health]
-                            push_service.send_push_to_users(
+                            active_push_service.send_push_to_users(
                                 targets,
                                 f"🩺 {prefix}",
                                 f"{appointment.patient_name} — {appointment.specialty}",
@@ -126,7 +126,7 @@ def register_legacy_background_jobs(
                                     user.id for user in members
                                     if user.show_bdays and can_user_see(birthday, user.id)
                                 ]
-                                push_service.send_push_to_users(
+                                active_push_service.send_push_to_users(
                                     targets,
                                     "🎂 День рождения сегодня!",
                                     birthday.person_name,
