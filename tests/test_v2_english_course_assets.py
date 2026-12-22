@@ -94,6 +94,10 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn('id="english-stat-grammar"', self.template)
         self.assertIn("renderGrammar", self.script)
         self.assertIn("state.grammarCompleted", self.script)
+        self.assertIn("state.grammarAnswered += 1", self.script)
+        self.assertIn("state.grammarCorrect += 1", self.script)
+        self.assertEqual(self.script.count('$("#english-grammar-topic").addEventListener'), 1)
+        self.assertNotIn('$("#english-grammar-topic").addEventListener', self.script.split("const showView =", 1)[1].split("const updateLevel =", 1)[0])
         self.assertIn("english_grammar_a1.js", self.template)
 
     def test_mobile_styles_and_reduced_motion_are_present(self):
