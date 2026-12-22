@@ -161,6 +161,8 @@
     } catch (_) {
       familyForm.hidden = true;
       inviteAdmin.hidden = true;
+      const leaveButton = document.getElementById("family-leave-button");
+      if (leaveButton) leaveButton.hidden = true;
       membersList.replaceChildren();
       joinForm.hidden = false;
       createForm.hidden = false;
