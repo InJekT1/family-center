@@ -140,6 +140,8 @@ def main() -> int:
                 "FC_COOKIE_SECURE": "0",
             }
         )
+        # Ensure module-level app configuration also points only at the temporary database.
+        os.environ.update(environment)
         prepare_database(database_url)
         port = free_port()
         base_url = f"http://127.0.0.1:{port}"
