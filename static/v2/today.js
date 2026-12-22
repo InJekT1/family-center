@@ -95,40 +95,84 @@
     document.getElementById("task-done-count").textContent = snapshot.tasks?.completed ?? 0;
 
     const tasksList = document.getElementById("tasks-list");
-    tasksList.replaceChildren();
-    const tasks = snapshot.tasks?.items || [];
-    if (!tasks.length) {
-      const empty = document.createElement("p");
-      empty.className = "fc-list-empty";
-      empty.textContent = "Открытых задач пока нет.";
-      tasksList.append(empty);
-    }
-    tasks.slice(0, 8).forEach((task) => {
-      const row = document.createElement("label");
-      row.className = "fc-data-row";
-      const checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.checked = Boolean(task.is_completed);
-      checkbox.addEventListener("change", async () => {
-        checkbox.disabled = true;
-        try {
-          await apiRequest("/api/v2/tasks/" + task.id, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ is_completed: checkbox.checked })
-          });
-          await showDashboard();
-        } catch (error) {
-          checkbox.checked = !checkbox.checked;
-          document.getElementById("dashboard-note").textContent = error.message;
-          checkbox.disabled = false;
-        }
+    const renderTaskRows = (items) => {
+      tasksList.replaceChildren();
+      if (!items.length) {
+        const empty = document.createElement("p");
+        empty.className = "fc-list-empty";
+        empty.textContent = "Для выбранного исполнителя открытых задач нет.";
+        tasksList.append(empty);
+      }
+      items.slice(0, 8).forEach((task) => {
+        const row = document.createElement("label");
+        row.className = "fc-data-row";
+      const recipeSearchText = [recipe.title, recipe.category, recipe.ingredients, recipe.instructions]
+        .filter(Boolean).join(" ").toLocaleLowerCase("ru-RU");
+      const recipeCategoryText = String(recipe.category || "").toLocaleLowerCase("ru-RU");
+      row.dataset.recipeSearchText = recipeSearchText;
+      row.dataset.recipeCategory = recipeCategoryText;
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = Boolean(task.is_completed);
+        checkbox.addEventListener("change", async () => {
+          checkbox.disabled = true;
+          try {
+            await apiRequest("/api/v2/tasks/" + task.id, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ is_completed: checkbox.checked })
+            });
+            await showDashboard();
+          } catch (error) {
+            checkbox.checked = !checkbox.checked;
+            document.getElementById("dashboard-note").textContent = error.message;
+            checkbox.disabled = false;
+          }
+        });
+        const title = document.createElement("span");
+        title.textContent = task.title;
+        row.append(checkbox, title);
+        tasksList.append(row);
       });
-      const title = document.createElement("span");
-      title.textContent = task.title;
-      row.append(checkbox, title);
-      tasksList.append(row);
-    });
+    };
+    const taskFilter = document.getElementById("task-assignee-filter");
+    if (taskFilter) {
+      const selectedAssignee = taskFilter.value;
+      taskFilter.replaceChildren();
+      const allOption = document.createElement("option");
+      allOption.value = "";
+      allOption.textContent = "Все исполнители";
+      taskFilter.append(allOption);
+      (snapshot.family?.members || []).forEach((member) => {
+        const option = document.createElement("option");
+        option.value = String(member.id);
+        option.textContent = member.display_name || "Участник";
+        taskFilter.append(option);
+      });
+      taskFilter.value = selectedAssignee;
+      if (!taskFilter.dataset.initialized) {
+        taskFilter.addEventListener("change", async () => {
+          const sequence = (Number(taskFilter.dataset.sequence) || 0) + 1;
+          taskFilter.dataset.sequence = String(sequence);
+          if (!taskFilter.value) {
+            renderTaskRows(snapshot.tasks?.items || []);
+            return;
+          }
+          taskFilter.disabled = true;
+          try {
+            const result = await apiRequest("/api/v2/tasks?include_completed=false&assignee_id=" +
+              encodeURIComponent(taskFilter.value));
+            if (taskFilter.dataset.sequence === String(sequence)) renderTaskRows(result.items || []);
+          } catch (error) {
+            document.getElementById("dashboard-note").textContent = error.message;
+          } finally {
+            taskFilter.disabled = false;
+          }
+        });
+        taskFilter.dataset.initialized = "true";
+      }
+    }
+    renderTaskRows(snapshot.tasks?.items || []);
 
     const shoppingList = document.getElementById("shopping-list");
     shoppingList.replaceChildren();
@@ -258,6 +302,35 @@
     fillRecipeSelect("dated-recipe-select");
     const recipeList = document.getElementById("recipe-list");
     recipeList.replaceChildren();
+    const recipeSearch = document.getElementById("recipe-search");
+    const recipeCategoryFilter = document.getElementById("recipe-category-filter");
+    const applyRecipeFilters = () => {
+      const term = (recipeSearch?.value || "").trim().toLocaleLowerCase("ru-RU");
+      const category = (recipeCategoryFilter?.value || "").trim().toLocaleLowerCase("ru-RU");
+      let visible = 0;
+      Array.from(recipeList.children).forEach((node) => {
+        const searchText = node.dataset.recipeSearchText || "";
+        const categoryText = node.dataset.recipeCategory || "";
+        const matches = (!term || searchText.includes(term)) && (!category || categoryText.includes(category));
+        node.hidden = !matches;
+        if (matches && node.dataset.recipeSearchText) visible += 1;
+      });
+      const existing = recipeList.querySelector("[data-recipe-filter-empty]");
+      if (existing) existing.remove();
+      if ((term || category) && visible === 0) {
+        const empty = document.createElement("p");
+        empty.className = "fc-list-empty";
+        empty.dataset.recipeFilterEmpty = "true";
+        empty.textContent = "По заданным условиям рецепты не найдены.";
+        recipeList.append(empty);
+      }
+    };
+    [recipeSearch, recipeCategoryFilter].forEach((control) => {
+      if (control && !control.dataset.initialized) {
+        control.addEventListener("input", applyRecipeFilters);
+        control.dataset.initialized = "true";
+      }
+    });
     const recipes = mealData.recipes || [];
     if (!recipes.length) {
       const empty = document.createElement("p");
@@ -303,6 +376,8 @@
 
       const ingredientTools = document.createElement("details");
       ingredientTools.className = "fc-recipe-select";
+      ingredientTools.dataset.recipeSearchText = recipeSearchText;
+      ingredientTools.dataset.recipeCategory = recipeCategoryText;
       const ingredientSummary = document.createElement("summary");
       ingredientSummary.textContent = "Выбрать ингредиенты";
       const ingredientForm = document.createElement("form");
@@ -359,6 +434,8 @@
       if (recipe.owner_id === snapshot.current_user_id) {
         const tools = document.createElement("details");
         tools.className = "fc-recipe-edit";
+        tools.dataset.recipeSearchText = recipeSearchText;
+        tools.dataset.recipeCategory = recipeCategoryText;
         const summary = document.createElement("summary");
         summary.textContent = "Изменить рецепт";
         const editForm = document.createElement("form");
@@ -435,6 +512,7 @@
         recipeList.append(tools);
       }
     });
+    applyRecipeFilters();
     const datedList = document.getElementById("dated-meals-list");
     datedList.replaceChildren();
     (mealData.dated || []).slice(0, 8).forEach((item) => {
