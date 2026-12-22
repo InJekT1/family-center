@@ -4,7 +4,7 @@
 def register_legacy_account_routes(
     app, database, models, Request, Session, Depends, Form, RedirectResponse,
     get_current_user, realtime, templates, pwd_context, check_password_errors,
-    make_session_cookie, get_current_period_label, period_dates, month_day,
+    make_session_cookie, get_current_period_label, _period_dates, _month_day,
     datetime, timedelta, quote, re, secrets,
 ):
     """Register account lifecycle and profile endpoints."""
