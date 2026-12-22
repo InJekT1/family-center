@@ -143,6 +143,12 @@ jobs:
           python -m unittest tests.test_finance_migration_materializer -v
           python -m unittest tests.test_finance_migration_runner -v
 
+      - name: Run read-only legacy domain inventory tests
+        env:
+          SESSION_SECRET: ci-only-session-secret
+          VOICE_UPLOAD_DIR: /tmp/family-center-voice
+        run: python -m unittest tests.test_legacy_domain_inventory -v
+
       - name: Run v2 migration tests
         env:
           SESSION_SECRET: ci-only-session-secret
