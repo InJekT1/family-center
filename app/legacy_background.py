@@ -156,3 +156,4 @@ def register_legacy_background_jobs(
         asyncio.create_task(daily_database_backup_loop())
 
     app.router.on_startup.append(start_background_jobs)
+    return run_scheduled_push_tick

@@ -2903,6 +2903,6 @@ def edit_status_button(
 
 from .legacy_background import register_legacy_background_jobs
 
-register_legacy_background_jobs(
+_run_scheduled_push_tick = register_legacy_background_jobs(
     app, database, models, realtime, push_service, can_user_see
 )
