@@ -25,10 +25,25 @@
   });
 
   let csrfToken = "";
+  const setSection = (section) => {
+    const targets = new Set(["today", "family", "shopping", "finance", "development"]);
+    if (!targets.has(section)) return;
+    document.querySelectorAll("[data-section]").forEach((panel) => {
+      panel.hidden = panel.dataset.section !== section;
+    });
+    document.querySelectorAll("[data-section-target]").forEach((button) => {
+      if (button.dataset.sectionTarget === section) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    });
+  };
+  document.querySelectorAll("[data-section-target]").forEach((button) => {
+    button.addEventListener("click", () => setSection(button.dataset.sectionTarget));
+  });
   const setView = (authenticated) => {
     loginPanel.hidden = authenticated;
     dashboard.hidden = !authenticated;
     logoutButton.hidden = !authenticated;
+    if (authenticated) setSection("today");
   };
   const getCsrf = async () => {
     const response = await fetch("/api/v2/auth/csrf", { credentials: "same-origin" });
