@@ -7,7 +7,7 @@ from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
 from .schemas import FamilyAdminTransfer, FamilyPatch, JoinFamilyPayload
-from .service import (create_family, get_family_overview, join_family, remove_member,
+from .service import (create_family, get_family_overview, join_family, leave_family, remove_member,
                       rotate_invite_code, transfer_admin, update_family_name)
 
 
@@ -65,6 +65,14 @@ def build_family_router(session_dependency):
         db: Session = Depends(session_dependency),
     ):
         return rotate_invite_code(db, user)
+
+    @router.post("/leave")
+    def post_leave(
+        _csrf: Annotated[None, Depends(require_csrf)],
+        user: User = Depends(current_user),
+        db: Session = Depends(session_dependency),
+    ):
+        return leave_family(db, user)
 
     @router.post("/join")
     def join(
