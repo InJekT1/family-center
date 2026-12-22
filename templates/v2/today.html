@@ -254,6 +254,18 @@
           </form>
         </details>
         <div class="fc-dated-meals" id="dated-meals-list"></div>
+        <details class="fc-meal-tools">
+          <summary>Добавить ингредиенты меню в покупки</summary>
+          <form class="fc-meal-form" id="dated-menu-shopping-form">
+            <div class="fc-meal-form-row">
+              <label>С даты <input name="from_date" type="date" required></label>
+              <label>По дату <input name="to_date" type="date" required></label>
+            </div>
+            <input name="store_name" maxlength="100" placeholder="Магазин для этих покупок">
+            <button type="submit" class="fc-small-button">Добавить в список покупок</button>
+            <p class="fc-form-hint">Повторяющиеся ингредиенты и товары, уже находящиеся в активном списке, будут пропущены.</p>
+          </form>
+        </details>
       </article>
 
       <article class="fc-card fc-card-half" id="health-card">

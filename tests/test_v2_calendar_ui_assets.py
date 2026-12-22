@@ -22,6 +22,17 @@ class V2CalendarUiAssetTests(unittest.TestCase):
         self.assertIn("calendarDateInput.value = selectedCalendarDate", script)
         self.assertNotIn("agendaEnd.setDate(agendaEnd.getDate() + 30)", script)
 
+    def test_dated_menu_shopping_form_calls_bulk_add_api(self):
+        template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn('id="dated-menu-shopping-form"', template)
+        self.assertIn('name="from_date" type="date"', template)
+        self.assertIn('name="to_date" type="date"', template)
+        self.assertIn('getElementById("dated-menu-shopping-form")', script)
+        self.assertIn('"/api/v2/meals/dated/add-to-shopping"', script)
+        self.assertIn("result.created_count", script)
+        self.assertIn("result.skipped_count", script)
+
     def test_agenda_renders_all_items_for_selected_day(self):
         script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
         self.assertIn("items.forEach((item) => {", script)
