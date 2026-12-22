@@ -275,6 +275,12 @@ def run_browser_checks(base_url: str) -> None:
             arg=assessment_key,
             timeout=20000,
         )
+        # Server merge can reload the second page once it pulls remote progress.
+        # Re-open the course after that reload before switching to statistics.
+        if second_page.locator("#english-app").is_hidden():
+            second_page.locator('[data-section-target="development"]').click()
+            second_page.locator("#english-open").click()
+            second_page.locator("#english-app").wait_for(state="visible", timeout=10000)
         second_page.locator('[data-english-tab="stats"]').click()
         assert second_page.locator("#english-stat-words").is_visible()
         second_context.close()
