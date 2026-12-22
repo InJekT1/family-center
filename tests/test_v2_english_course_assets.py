@@ -245,6 +245,12 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn("fc-v2-english-practice-skills:", self.script)
         self.assertIn("extraPractice.attempts", self.script)
         self.assertIn("extraPractice.correct", self.script)
+        self.assertIn('$("#english-stat-skills").textContent', self.script)
+        self.assertIn('if (name === "stats") updateStats();', self.script)
+        self.assertIn('id="english-stat-skills"', self.template)
+        for skill in ("reading", "listening", "speaking", "writing"):
+            self.assertIn('"' + skill + '"', self.script)
+        self.assertIn('byMode.dialogue', self.script)
 
 
     def test_existing_progress_is_canonicalized_across_duplicate_level_words(self):

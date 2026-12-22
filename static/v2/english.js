@@ -204,6 +204,7 @@
       if (button.dataset.englishTab === name) button.setAttribute("aria-current", "page");
       else button.removeAttribute("aria-current");
     });
+    if (name === "stats") updateStats();
   };
   const updateLevel = () => {
     $("#english-current-level").textContent = state.level ? "Уровень " + state.level : "Английский";
@@ -228,6 +229,13 @@
       ? "Входной тест: " + state.placement.score + " из 24, ориентир " + state.placement.level + ". "
       : "Уровень можно определить тестом или выбрать вручную. ";
     $("#english-stat-note").textContent = baseNote + "Дополнительная практика A2–C2: " + extraPractice.attempts + " попыток, " + extraPractice.correct + " верных. Прогресс хранится отдельно для каждого профиля на этом устройстве.";
+    const skillLabels = { reading: "Чтение", listening: "Аудирование", speaking: "Речь", writing: "Письмо" };
+    const skillSummary = Object.entries(extraPractice.skills).map(([skill, item]) => {
+      const accuracy = item.attempts ? " · " + Math.round(item.correct / item.attempts * 100) + "% верно" : "";
+      const unit = skill === "writing" ? "черновиков" : "ответов";
+      return skillLabels[skill] + ": " + item.attempts + " " + unit + accuracy;
+    }).join(" · ");
+    $("#english-stat-skills").textContent = "Навыки: " + skillSummary;
     updateLevel();
     renderDailyPlan();
     $("#english-stat-minutes").textContent = state.daily.totalMinutes;
@@ -347,20 +355,42 @@
     };
   };
   const supplementaryPracticeStats = () => {
-    if (!loadedUserId) return { attempts: 0, correct: 0 };
+    const skills = {
+      reading: { attempts: 0, correct: 0 },
+      listening: { attempts: 0, correct: 0 },
+      speaking: { attempts: 0, correct: 0 },
+      writing: { attempts: 0, correct: 0 }
+    };
+    if (!loadedUserId) return { attempts: 0, correct: 0, skills };
     let attempts = 0, correct = 0;
+    const add = (skill, count, hits) => {
+      skills[skill].attempts += Math.max(0, Number(count) || 0);
+      skills[skill].correct += Math.max(0, Number(hits) || 0);
+    };
     try {
       const a2 = JSON.parse(localStorage.getItem("fc-v2-english-practice-v1:" + loadedUserId) || "null");
-      if (a2) { attempts += Number(a2.completed) || 0; correct += Number(a2.correct) || 0; }
+      if (a2) {
+        attempts += Number(a2.completed) || 0;
+        correct += Number(a2.correct) || 0;
+        const byMode = a2.byMode || {};
+        ["reading", "listening", "writing"].forEach((skill) => {
+          add(skill, byMode[skill] && byMode[skill].attempts, byMode[skill] && byMode[skill].correct);
+        });
+        add("speaking", byMode.dialogue && byMode.dialogue.attempts, byMode.dialogue && byMode.dialogue.correct);
+      }
     } catch (_) {}
     try {
       const advanced = JSON.parse(localStorage.getItem("fc-v2-english-practice-skills:" + loadedUserId) || "{}") || {};
       Object.entries(advanced).forEach(([key, value]) => {
-        if (key.endsWith(":attempts")) attempts += Number(value) || 0;
-        else if (key.endsWith(":correct")) correct += Number(value) || 0;
+        const match = key.match(/^(?:B1|B2|C1|C2):(reading|listening|speaking|writing):(attempts|correct)$/);
+        if (!match) return;
+        const skill = match[1], kind = match[2], amount = Math.max(0, Number(value) || 0);
+        skills[skill][kind] += amount;
+        if (kind === "attempts") attempts += amount;
+        else correct += amount;
       });
     } catch (_) {}
-    return { attempts, correct };
+    return { attempts, correct, skills };
   };
   const setLevel = (level, mode = "level") => {
     state.level = levels.includes(level) ? level : "A1";
