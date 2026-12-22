@@ -95,8 +95,7 @@ def run_browser_checks(base_url: str) -> None:
         page.locator("#dashboard-content").wait_for(state="visible", timeout=15000)
         page.locator("#logout-button").wait_for(state="visible")
         page.locator("#today-priority-list").wait_for(state="visible")
-        page.locator("#shopping-list").wait_for(state="visible")
-        page.locator("#meal-week-list").wait_for(state="visible")
+        page.locator("#tasks-card").wait_for(state="visible")
 
         # Exercise a real write through the browser UI, then verify the refreshed snapshot.
         task_title = "V2 browser smoke task"
@@ -105,7 +104,7 @@ def run_browser_checks(base_url: str) -> None:
         task_form.locator('button[type="submit"]').click()
         page.locator("#tasks-list").get_by_text(task_title, exact=True).wait_for(timeout=10000)
 
-        # Every bottom-navigation destination must reveal its own cards and hide others.
+        # A section is intentionally visible only after its navigation destination is selected.
         page.locator('[data-section-target="shopping"]').click()
         page.locator("#shopping-list").wait_for(state="visible")
         page.locator("#meal-week-list").wait_for(state="visible")
