@@ -125,16 +125,21 @@
     }
     $("[data-lp-next]").textContent = mode === "writing" ? "Следующая тема" : "Следующий вопрос";
   };
-  const syncLevel = () => {
+  const syncLevel = async () => {
     const match = levelNode.textContent.match(/Уровень (B1|B2|C1|C2)/);
     const next = match ? match[1] : "";
     panel.hidden = !next;
     if (!next || next === level) return;
     level = next;
     index = 0; qIndex = 0;
+    userKey = "fc-v2-english-practice-skills";
     try {
-      const response = localStorage.getItem("fc-v2-english-progress-v3-user");
-      if (response) userKey = "fc-v2-english-practice-skills:" + (JSON.parse(response).userId || "profile");
+      const response = await fetch("/api/v2/auth/me", { credentials: "same-origin" });
+      if (response.ok) {
+        const data = await response.json();
+        const userId = Number(data.user && data.user.id);
+        if (Number.isInteger(userId) && userId > 0) userKey += ":" + userId;
+      }
     } catch (_) {}
     try { progress = JSON.parse(localStorage.getItem(userKey) || "{}") || {}; } catch (_) { progress = {}; }
     render(); saveProgress();
