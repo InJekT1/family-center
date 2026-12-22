@@ -129,3 +129,25 @@ def _require_admin_family(db: Session, user: User):
     if family is None:
         raise HTTPException(status_code=404, detail="Семья не найдена")
     return family
+
+
+def leave_family(db: Session, user: User) -> dict:
+    """Allow a regular member to leave; admins must transfer ownership first."""
+    if not user.family_id:
+        raise HTTPException(status_code=409, detail="Вы не состоите в семье")
+    if user.is_admin:
+        raise HTTPException(
+            status_code=409,
+            detail="Перед выходом передайте права администратора другому участнику",
+        )
+    family_id = user.family_id
+    from ..finance.models import FinanceIncomeSchedule
+    db.query(FinanceIncomeSchedule).filter(
+        FinanceIncomeSchedule.family_id == family_id,
+        FinanceIncomeSchedule.user_id == user.id,
+    ).delete(synchronize_session=False)
+    user.family_id = None
+    user.salary_day = None
+    db.commit()
+    return {"left": True, "family_id": family_id}
+
