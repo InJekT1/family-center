@@ -116,6 +116,16 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         )
         self.assertEqual(deleted.status_code, 204)
 
+    def test_recipe_list_searches_title_ingredients_and_category(self):
+        self.create_recipe(title="Сырники", category="Завтраки", ingredients="Творог, яйцо")
+        self.create_recipe(title="Овощной суп", category="Обеды", ingredients="Морковь, картофель")
+        title_match = self.client.get("/api/v2/recipes?q=СЫРНИКИ")
+        self.assertEqual([item["title"] for item in title_match.json()["recipes"]], ["Сырники"])
+        ingredient_match = self.client.get("/api/v2/recipes?q=КАРТОФЕЛЬ")
+        self.assertEqual([item["title"] for item in ingredient_match.json()["recipes"]], ["Овощной суп"])
+        category_match = self.client.get("/api/v2/recipes?category=завтраки")
+        self.assertEqual([item["title"] for item in category_match.json()["recipes"]], ["Сырники"])
+
     def test_recipe_patch_rejects_null_and_blank_required_fields(self):
         recipe = self.create_recipe()
         for field in ("category", "title", "ingredients", "instructions", "is_shared"):
