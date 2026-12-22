@@ -476,5 +476,29 @@ class V2FinanceApiTests(unittest.TestCase):
             outsider.close()
 
 
+    def test_mandatory_overview_reports_paid_and_overdue_items(self):
+        paid = self.client.post("/api/v2/finance/mandatory", json={
+            "title": "Интернет", "expected_amount": 900, "due_day": 1,
+        }, headers=self.headers())
+        overdue = self.client.post("/api/v2/finance/mandatory", json={
+            "title": "Страховка", "expected_amount": 2500, "due_day": 10,
+        }, headers=self.headers())
+        self.assertEqual(paid.status_code, 201)
+        self.assertEqual(overdue.status_code, 201)
+        self.client.post(
+            f"/api/v2/finance/mandatory/{paid.json()['id']}/pay",
+            headers=self.headers(),
+        )
+        overview = self.client.get("/api/v2/finance/mandatory/overview")
+        self.assertEqual(overview.status_code, 200, overview.text)
+        data = overview.json()
+        by_id = {item["id"]: item for item in data["items"]}
+        self.assertEqual(by_id[paid.json()["id"]]["status"], "paid")
+        self.assertEqual(by_id[overdue.json()["id"]]["status"], "overdue")
+        self.assertEqual(data["paid_total"], 900)
+        self.assertEqual(data["remaining_total"], 2500)
+        self.assertEqual(data["overdue_count"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
