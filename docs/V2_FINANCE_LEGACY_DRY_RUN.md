@@ -45,8 +45,13 @@ Report these values without changing data:
    before projecting definitions into V2.
 6. Duplicate source identities and conflicts against previously migrated
    provenance keys.
-7. Source and projected balances per PiggyBank, with differences shown (not
-   auto-adjusted).
+7. Each PiggyBank is projected to a V2 account with an explicit opening
+   balance and, when positive, a corresponding opening ledger entry. The
+   destination balance remains unverified until a destination database is
+   supplied; no reconciliation delta is fabricated.
+8. Each transaction's occurrence date is projected to inclusive V2 period
+   boundaries using the V2 close-day rule, including short-month clamping.
+   Legacy labels remain visible and are not treated as authoritative dates.
 8. Mandatory-payment definitions and paid-state records, separated by period
    availability.
 9. Period labels and snapshots that cannot be deterministically mapped to

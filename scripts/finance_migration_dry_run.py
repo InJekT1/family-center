@@ -11,6 +11,8 @@ from __future__ import annotations
 import argparse
 import json
 import math
+from calendar import monthrange
+from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from collections import Counter
 from pathlib import Path
@@ -75,6 +77,50 @@ def _valid_day(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 31
 
 
+def _parse_legacy_date(value: Any) -> date | None:
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    if not isinstance(value, str) or not value.strip():
+        return None
+    raw = value.strip()
+    try:
+        return datetime.fromisoformat(raw.replace("Z", "+00:00")).date()
+    except ValueError:
+        try:
+            return date.fromisoformat(raw)
+        except ValueError:
+            return None
+
+
+def _period_bounds(day: date, close_day: int) -> tuple[date, date]:
+    """Mirror V2's inclusive salary-aligned cycle boundaries."""
+    close_this_month = date(day.year, day.month, min(close_day, monthrange(day.year, day.month)[1]))
+    if day <= close_this_month:
+        previous_month = day.month - 1 or 12
+        previous_year = day.year - (1 if day.month == 1 else 0)
+        previous_close = date(
+            previous_year, previous_month,
+            min(close_day, monthrange(previous_year, previous_month)[1]),
+        )
+        return previous_close + timedelta(days=1), close_this_month
+    next_month = day.month % 12 + 1
+    next_year = day.year + (1 if day.month == 12 else 0)
+    next_close = date(next_year, next_month, min(close_day, monthrange(next_year, next_month)[1]))
+    return close_this_month + timedelta(days=1), next_close
+
+
+def _projected_close_day(family: dict[str, Any], family_users: list[dict[str, Any]]) -> tuple[int, str]:
+    salary_days = [
+        row.get("salary_day") for row in family_users
+        if row.get("salary_day") is not None and _valid_day(row.get("salary_day"))
+    ]
+    if salary_days:
+        return max(salary_days), "users.salary_day"
+    return 9, "v2_default"
+
+
 def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
     """Build deterministic report from table records; no DB writes occur."""
     families = {row.get("id"): row for row in source.get("families", [])}
@@ -98,6 +144,10 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             "active_transaction_count": 0,
             "salary_contribution_count": 0,
             "period_label_counts": {},
+            "transaction_period_mapping": [],
+            "projected_close_day": None,
+            "projected_close_day_source": "",
+            "legacy_close_day": family.get("budget_close_day"),
             "warnings": [],
             "blocking_reasons": [],
             "status": "ready",
@@ -105,6 +155,30 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
 
     def report_for(family_id: Any) -> dict[str, Any] | None:
         return by_family.get(family_id)
+
+    for family_id, family in families.items():
+        report = report_for(family_id)
+        if report is None:
+            continue
+        members = [user for user in users.values() if user.get("family_id") == family_id]
+        close_day, close_day_source = _projected_close_day(family, members)
+        report["projected_close_day"] = close_day
+        report["projected_close_day_source"] = close_day_source
+        legacy_close_day = family.get("budget_close_day")
+        if legacy_close_day is not None and not _valid_day(legacy_close_day):
+            report["blocking_reasons"].append("family: invalid legacy budget_close_day")
+        invalid_salary_days = [
+            user.get("id") for user in members
+            if user.get("salary_day") is not None and not _valid_day(user.get("salary_day"))
+        ]
+        if invalid_salary_days:
+            report["blocking_reasons"].append(
+                "users with invalid salary_day: " + ", ".join(map(str, sorted(invalid_salary_days)))
+            )
+        if legacy_close_day is not None and _valid_day(legacy_close_day) and legacy_close_day != close_day:
+            report["warnings"].append(
+                f"legacy budget_close_day {legacy_close_day} differs from V2 projected close day {close_day}"
+            )
 
     for table_name, rows in (
         ("categories", categories),
@@ -204,8 +278,20 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             report["blocking_reasons"].append(
                 f"transaction {row_id}: category/type does not match a legacy category definition"
             )
-        if not row.get("created_at"):
-            report["blocking_reasons"].append(f"transaction {row_id}: missing timestamp prevents deterministic historical period mapping")
+        occurred_on = _parse_legacy_date(row.get("created_at"))
+        if occurred_on is None:
+            report["blocking_reasons"].append(
+                f"transaction {row_id}: missing or invalid timestamp prevents deterministic historical period mapping"
+            )
+        else:
+            period_start, period_end = _period_bounds(occurred_on, report["projected_close_day"])
+            report["transaction_period_mapping"].append({
+                "source_id": row_id,
+                "source_period_label": period_label,
+                "occurred_on": occurred_on.isoformat(),
+                "projected_start_date": period_start.isoformat(),
+                "projected_end_date": period_end.isoformat(),
+            })
         if not str(row.get("category") or "").strip():
             report["blocking_reasons"].append(f"transaction {row_id}: category is empty")
 
@@ -252,6 +338,18 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             "current_amount": amount,
             "target_amount": target,
             "is_shared": _boolean(row.get("is_shared")),
+            "projected_v2_account": {
+                "name": str(row.get("name") or "").strip(),
+                "owner_id": row.get("owner_id"),
+                "is_shared": _boolean(row.get("is_shared")),
+                "target_amount": target,
+                "opening_balance": amount,
+                "opening_entry": (
+                    {"action": "add", "amount": amount, "balance_after": amount}
+                    if amount is not None and amount > 0 else None
+                ),
+                "destination_balance_verified": False,
+            },
             "legacy_metadata": {
                 "sub_tag": row.get("sub_tag"),
                 "is_main": row.get("is_main"),
@@ -371,6 +469,9 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         if len(active_snapshots) > 1:
             report["blocking_reasons"].append("multiple active period-close snapshots require manual selection")
         report["period_close_snapshots"].sort(key=lambda item: (item["created_at"], str(item["id"])))
+        report["transaction_period_mapping"].sort(
+            key=lambda item: (item["occurred_on"], str(item["source_id"]))
+        )
         report["warnings"] = sorted(set(report["warnings"]))
         report["blocking_reasons"] = sorted(set(report["blocking_reasons"]))
         report["status"] = (

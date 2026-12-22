@@ -86,6 +86,54 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         self.assertTrue(any("archived-state flag" in reason for reason in reasons))
         self.assertTrue(any("remember-amount flag" in reason for reason in reasons))
 
+    def test_projects_each_legacy_account_to_v2_opening_balance_entry(self):
+        data = fixture()
+        data["piggy_banks"][0]["current_amount"] = 125.25
+        report = build_report(data)
+        projected = report["families"][0]["piggy_banks"][0]["projected_v2_account"]
+        self.assertEqual(projected["opening_balance"], 125.25)
+        self.assertEqual(projected["opening_entry"], {
+            "action": "add", "amount": 125.25, "balance_after": 125.25,
+        })
+        self.assertFalse(projected["destination_balance_verified"])
+
+    def test_zero_balance_does_not_create_zero_value_opening_entry(self):
+        data = fixture()
+        data["piggy_banks"][0]["current_amount"] = 0
+        report = build_report(data)
+        projected = report["families"][0]["piggy_banks"][0]["projected_v2_account"]
+        self.assertIsNone(projected["opening_entry"])
+        self.assertEqual(projected["opening_balance"], 0)
+
+    def test_transactions_are_projected_to_salary_aligned_period_boundaries(self):
+        data = fixture()
+        data["families"][0]["budget_close_day"] = 25
+        data["users"][0]["salary_day"] = 25
+        data["transactions"][0]["created_at"] = "2026-02-25 12:00:00"
+        report = build_report(data)
+        family = report["families"][0]
+        self.assertEqual(family["projected_close_day"], 25)
+        self.assertEqual(family["projected_close_day_source"], "users.salary_day")
+        self.assertEqual(family["transaction_period_mapping"][0]["projected_start_date"], "2026-01-26")
+        self.assertEqual(family["transaction_period_mapping"][0]["projected_end_date"], "2026-02-25")
+
+    def test_transaction_period_projection_clamps_short_months(self):
+        data = fixture()
+        data["users"][0]["salary_day"] = 31
+        data["transactions"][0]["created_at"] = "2026-02-28 09:00:00"
+        report = build_report(data)
+        mapping = report["families"][0]["transaction_period_mapping"][0]
+        self.assertEqual(mapping["projected_end_date"], "2026-02-28")
+        self.assertEqual(mapping["projected_start_date"], "2026-02-01")
+
+    def test_invalid_transaction_timestamp_blocks_projection(self):
+        data = fixture()
+        data["transactions"][0]["created_at"] = "not-a-date"
+        report = build_report(data)
+        self.assertTrue(any("invalid timestamp" in reason
+                            for reason in report["families"][0]["blocking_reasons"]))
+        self.assertEqual(report["families"][0]["transaction_period_mapping"], [])
+
     def test_invalid_legacy_account_money_precision_and_negative_balance_block(self):
         data = fixture()
         data["piggy_banks"][0]["current_amount"] = -1.001
