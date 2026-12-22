@@ -101,6 +101,30 @@ class V2FinanceApiTests(unittest.TestCase):
         finally:
             spouse.close()
 
+    def test_close_snapshot_counts_shared_transactions_and_excludes_personal(self):
+        for payload in [
+            {"entry_type": "income", "category": "Зарплата", "amount": 100000},
+            {"entry_type": "expense", "category": "Продукты", "amount": 12000},
+            {"entry_type": "expense", "category": "Личное", "amount": 3500, "is_personal": True},
+        ]:
+            response = self.client.post(
+                "/api/v2/finance/transactions", json=payload, headers=self.headers()
+            )
+            self.assertEqual(response.status_code, 201, response.text)
+
+        closed = self.client.post("/api/v2/finance/period/close", headers=self.headers())
+        self.assertEqual(closed.status_code, 200, closed.text)
+        snapshot = closed.json()["close_snapshot"]
+        self.assertEqual(snapshot["income"], 100000)
+        self.assertEqual(snapshot["expense"], 12000)
+        self.assertEqual(snapshot["balance"], 88000)
+        self.assertEqual(snapshot["transaction_count"], 2)
+        self.assertEqual(snapshot["category_totals"]["Зарплата"]["income"], 100000)
+        self.assertEqual(snapshot["category_totals"]["Продукты"]["expense"], 12000)
+        self.assertNotIn("Личное", snapshot["category_totals"])
+        self.assertEqual(snapshot["income_by_member"][0]["display_name"], "Основной")
+        self.assertEqual(snapshot["income_by_member"][0]["amount"], 100000)
+
     def test_period_close_blocks_entries_until_reopened(self):
         closed = self.client.post("/api/v2/finance/period/close", headers=self.headers())
         self.assertEqual(closed.status_code, 200)
