@@ -35,6 +35,8 @@
     id: i, en, ru, pronunciation, example, level: i < 22 ? "A1" : i < 24 ? "A2" : "B1"
   })).concat((window.FC_ENGLISH_A1_EXTRA || []).map(([en, ru, pronunciation, example, topic], i) => ({
     id: 1000 + i, en, ru, pronunciation, example, topic, level: "A1"
+  }))).concat((window.FC_ENGLISH_A1_STAGE2 || []).map(([en, ru, pronunciation, example, topic], i) => ({
+    id: 2000 + i, en, ru, pronunciation, example, topic, level: "A1"
   })));
   const questions = [
     ["A1","Choose the correct word: «яблоко»",["apple","apply","April"],0],

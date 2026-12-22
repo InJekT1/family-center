@@ -50,7 +50,7 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertNotIn('$("#english-open")', self.script)
         self.assertIn('document.getElementById("english-level-badge").textContent', self.script)
 
-    def test_a1_vocabulary_has_one_hundred_unique_thematic_entries(self):
+    def test_a1_vocabulary_has_two_hundred_unique_thematic_entries(self):
         vocabulary = (ROOT / "static/v2/english_a1_extra.js").read_text(encoding="utf-8")
         entries = re.findall(r'\["([^"]+)","[^"]*","[^"]*","[^"]*","([^"]+)"\]', vocabulary)
         words = [word.strip().casefold() for word, _topic in entries]
@@ -61,7 +61,15 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn("uniqueCatalog", self.script)
         self.assertIn('item.id >= 100 && item.id < 126 ? "letter:" : "word:"', self.script)
         self.assertIn('id="english-a1-count"', self.template)
+        stage2 = (ROOT / "static/v2/english_a1_stage2.js").read_text(encoding="utf-8")
+        stage2_entries = re.findall(r'\["([^"]+)","[^"]*","[^"]*","[^"]*","([^"]+)"\]', stage2)
+        stage2_words = [word.strip().casefold() for word, _topic in stage2_entries]
+        self.assertEqual(len(stage2_words), 100)
+        self.assertEqual(len(set(stage2_words)), 100)
+        self.assertEqual(len(set(words + stage2_words)), 178)
         self.assertIn("FC_ENGLISH_A1_EXTRA", self.script)
+        self.assertIn("FC_ENGLISH_A1_STAGE2", self.script)
+        self.assertIn('english_a1_stage2.js', self.template)
 
     def test_mobile_styles_and_reduced_motion_are_present(self):
         self.assertIn(".fc-english-tabs", self.styles)
