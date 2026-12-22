@@ -117,8 +117,8 @@ def _editable(db: Session, user: User, record_id: int) -> HealthRecord:
     ))
     if item is None:
         raise HTTPException(status_code=404, detail="Медицинская запись не найдена")
-    if item.owner_id != user.id and not user.is_admin:
-        raise HTTPException(status_code=403, detail="Изменять запись может её автор или администратор семьи")
+    if item.owner_id != user.id and (not user.is_admin or not item.is_shared):
+        raise HTTPException(status_code=403, detail="Изменять запись может её автор или администратор общей записи")
     return item
 
 

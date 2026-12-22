@@ -75,6 +75,13 @@
   const renderDashboard = (snapshot) => {
     window.FCV2Priorities.render(snapshot);
     window.FCV2HealthContext = { apiRequest, refresh: showDashboard };
+    if (window.FCV2Health) {
+      window.FCV2Health.render(snapshot.health?.items || [], {
+        isAdmin: Boolean(snapshot.family?.is_admin),
+        apiRequest,
+        refresh: showDashboard
+      });
+    }
     window.FCV2Finance.render(snapshot.finance || {}, Boolean(snapshot.family?.is_admin), { apiRequest, showDashboard });
     document.getElementById("task-open-count").textContent = snapshot.tasks?.open ?? 0;
     document.getElementById("task-done-count").textContent = snapshot.tasks?.completed ?? 0;

@@ -125,6 +125,21 @@ def run_browser_checks(base_url: str) -> None:
         page.locator('[data-section-target="development"]').click()
         page.locator("#health-card").wait_for(state="visible")
 
+        # Health records are editable through the compact family dashboard card.
+        health_form = page.locator("#health-form")
+        health_form.locator('input[name="member_name"]').fill("Тестовый ребёнок")
+        health_form.locator('select[name="record_type"]').select_option("vaccination")
+        health_form.locator('input[name="title"]').fill("Тестовая прививка")
+        health_form.locator('input[name="event_date"]').fill("2027-01-20")
+        health_form.locator('input[name="reminder_date"]').fill("2027-01-15")
+        health_form.locator('input[name="is_shared"]').check()
+        health_form.locator("button[type=submit]").click()
+        page.locator("#health-list").get_by_text("Тестовая прививка", exact=True).wait_for(timeout=10000)
+        health_records = page.evaluate(
+            "() => fetch('/api/v2/health/records').then(response => response.json())"
+        )
+        assert any(item["title"] == "Тестовая прививка" for item in health_records["items"])
+
         # Compact English course: zero-level path, saved progress, vocabulary, and listening game.
         page.locator("#english-open").click()
         page.locator("#english-app").wait_for(state="visible")
