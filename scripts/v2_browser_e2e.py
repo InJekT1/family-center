@@ -105,6 +105,22 @@ def run_browser_checks(base_url: str) -> None:
         task_form.locator('button[type="submit"]').click()
         page.locator("#tasks-list").get_by_text(task_title, exact=True).wait_for(timeout=10000)
 
+        # Every bottom-navigation destination must reveal its own cards and hide others.
+        page.locator('[data-section-target="shopping"]').click()
+        page.locator("#shopping-list").wait_for(state="visible")
+        page.locator("#meal-week-list").wait_for(state="visible")
+        assert page.locator("#finance-card").is_hidden()
+        page.locator('[data-section-target="finance"]').click()
+        page.locator("#finance-card").wait_for(state="visible")
+        assert page.locator("#shopping-card").is_hidden()
+        page.locator('[data-section-target="family"]').click()
+        page.locator("#birthdays-card").wait_for(state="visible")
+        assert page.locator("#finance-card").is_hidden()
+        page.locator('[data-section-target="development"]').click()
+        page.locator("#health-card").wait_for(state="visible")
+        page.locator('[data-section-target="today"]').click()
+        page.locator("#tasks-card").wait_for(state="visible")
+
         # Verify the same authenticated UI remains usable at a narrow iPhone-like width.
         page.set_viewport_size({"width": 390, "height": 844})
         page.wait_for_timeout(150)
