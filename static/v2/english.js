@@ -43,6 +43,8 @@
       append("A2", 20000 + a2Index, [row], "Расширенная лексика");
       a2Index += 1;
     });
+    append("A2", 20000 + a2Index, a2.expansion || [], "Дополнительная лексика");
+    a2Index += (a2.expansion || []).length;
     [["B1", 30000], ["B2", 40000], ["C1", 50000], ["C2", 60000]].forEach(([level, idBase]) => {
       let index = 0;
       ((content[level] || {}).themes || []).forEach((theme) => {

@@ -76,6 +76,14 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn("const availableGrammarIds", self.script)
         self.assertIn("state.level.toLowerCase() + \"-\" + index", self.script)
 
+    def test_a2_extension_and_pronunciation_practice_are_migrated_as_data(self):
+        source = (ROOT / "static/v2/english_content_a2.js").read_text(encoding="utf-8")
+        for marker in ("const expansion =", "const pronunciationDrills =", "const soundPairs =", "const branchingScenarios ="):
+            self.assertIn(marker, source)
+        self.assertIn("append(\"A2\", 20000 + a2Index, a2.expansion || []", self.script)
+        self.assertIn("a2VocabularyExtension", source)
+        self.assertIn("FamilyEnglishA2Expansion", (ROOT / "static/v2/imported/english_a2_expansion.js").read_text(encoding="utf-8"))
+
     def test_grammar_topics_refresh_when_switching_levels_with_equal_topic_counts(self):
         self.assertIn("select.replaceChildren();", self.script)
         self.assertIn("catalog.forEach((item, index) =>", self.script)
