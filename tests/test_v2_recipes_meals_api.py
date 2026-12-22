@@ -282,6 +282,40 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         )
         self.assertEqual(invalid.status_code, 422)
 
+    def test_weekly_menu_can_add_unique_ingredients_to_shopping(self):
+        first = self.create_recipe(title="Завтрак", ingredients="Молоко; Соль, сахар")
+        second = self.create_recipe(title="Ужин", ingredients="молоко\\nПерец; САХАР")
+        for day, recipe in ((0, first), (1, second)):
+            response = self.client.put(
+                f"/api/v2/meals/week/{day}/dinner",
+                json={"recipe_id": recipe["id"]}, headers=self.headers(),
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+        existing = self.client.post(
+            "/api/v2/shopping/items", json={"title": "соль", "store_name": "Старый магазин"},
+            headers=self.headers(),
+        )
+        self.assertEqual(existing.status_code, 201)
+        added = self.client.post(
+            "/api/v2/meals/week/add-to-shopping",
+            json={"store_name": "Лента"}, headers=self.headers(),
+        )
+        self.assertEqual(added.status_code, 200)
+        self.assertEqual(added.json()["created"], ["Молоко", "сахар", "Перец"])
+        self.assertEqual(added.json()["skipped_duplicates"], ["Соль"])
+        items = self.client.get("/api/v2/shopping/items?include_purchased=false").json()["items"]
+        self.assertEqual(len(items), 4)
+        self.assertEqual(
+            {item["store_name"] for item in items if item["title"].casefold() != "соль"},
+            {"Лента"},
+        )
+        repeated = self.client.post(
+            "/api/v2/meals/week/add-to-shopping", json={}, headers=self.headers(),
+        )
+        self.assertEqual(repeated.status_code, 200)
+        self.assertEqual(repeated.json()["created_count"], 0)
+        self.assertEqual(repeated.json()["skipped_count"], 4)
+
     def test_weekly_ingredients_support_semicolon_and_case_insensitive_deduplication(self):
         first = self.create_recipe(title="Первое блюдо", ingredients="Молоко; Соль, сахар")
         second = self.create_recipe(title="Второе блюдо", ingredients="молоко\\nПерец; САХАР")

@@ -916,6 +916,29 @@
     }
   });
 
+  document.getElementById("weekly-menu-shopping-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const result = await apiRequest("/api/v2/meals/week/add-to-shopping", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ store_name: values.get("store_name") || "" })
+      });
+      document.getElementById("dashboard-note").textContent =
+        "Из недельного меню добавлено: " + result.created_count
+        + ". Уже было в списке: " + result.skipped_count + ".";
+      await showDashboard();
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
   document.getElementById("dated-menu-shopping-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = event.currentTarget;

@@ -162,12 +162,11 @@ def dated_ingredients(
     return ingredients
 
 
-def add_dated_ingredients_to_shopping(
-    db: Session, user: User, from_date: date, to_date: date, store_name: str = ""
+def _add_ingredients_to_shopping(
+    db: Session, user: User, ingredients: list[str], store_name: str, notes: str
 ) -> dict:
     if user.family_id is None:
         raise ValueError("Пользователь не состоит в семье")
-    ingredients = dated_ingredients(db, user, from_date, to_date)
     existing = db.scalars(select(ShoppingItem).where(
         ShoppingItem.family_id == user.family_id,
         ShoppingItem.is_purchased.is_(False),
@@ -181,24 +180,35 @@ def add_dated_ingredients_to_shopping(
             skipped.append(ingredient)
             continue
         db.add(ShoppingItem(
-            family_id=user.family_id,
-            created_by=user.id,
-            title=ingredient,
-            quantity="",
-            store_name=store_name,
-            notes=f"Из меню за {from_date.isoformat()} — {to_date.isoformat()}",
+            family_id=user.family_id, created_by=user.id, title=ingredient,
+            quantity="", store_name=store_name, notes=notes,
         ))
         created.append(ingredient)
         existing_keys.add(key)
     db.commit()
     return {
-        "from_date": from_date.isoformat(),
-        "to_date": to_date.isoformat(),
-        "created": created,
-        "skipped_duplicates": skipped,
-        "created_count": len(created),
-        "skipped_count": len(skipped),
+        "created": created, "skipped_duplicates": skipped,
+        "created_count": len(created), "skipped_count": len(skipped),
     }
+
+
+def add_weekly_ingredients_to_shopping(
+    db: Session, user: User, store_name: str = ""
+) -> dict:
+    result = _add_ingredients_to_shopping(
+        db, user, weekly_ingredients(db, user), store_name, "Из недельного меню"
+    )
+    return {"source": "weekly_menu", **result}
+
+
+def add_dated_ingredients_to_shopping(
+    db: Session, user: User, from_date: date, to_date: date, store_name: str = ""
+) -> dict:
+    result = _add_ingredients_to_shopping(
+        db, user, dated_ingredients(db, user, from_date, to_date), store_name,
+        f"Из меню за {from_date.isoformat()} — {to_date.isoformat()}",
+    )
+    return {"from_date": from_date.isoformat(), "to_date": to_date.isoformat(), **result}
 
 
 def next_seven_days(today: date) -> tuple[date, date]:

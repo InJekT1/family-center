@@ -6,6 +6,15 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 MEAL_TYPES = {"breakfast", "lunch", "dinner"}
 
 
+class WeeklyMealShoppingRequest(BaseModel):
+    store_name: str = Field(default="", max_length=100)
+
+    @field_validator("store_name")
+    @classmethod
+    def trim_store_name(cls, value: str) -> str:
+        return value.strip()
+
+
 class DatedMealShoppingRequest(BaseModel):
     from_date: date
     to_date: date

@@ -242,6 +242,14 @@
           <button type="submit" class="fc-small-button">Сохранить в меню</button>
         </form>
         <details class="fc-meal-tools">
+          <summary>Добавить ингредиенты недельного меню в покупки</summary>
+          <form class="fc-meal-form" id="weekly-menu-shopping-form">
+            <input name="store_name" maxlength="100" placeholder="Магазин для этих покупок">
+            <button type="submit" class="fc-small-button">Собрать список на неделю</button>
+            <p class="fc-form-hint">Повторы и товары, уже находящиеся в активном списке, будут пропущены.</p>
+          </form>
+        </details>
+        <details class="fc-meal-tools">
           <summary>Добавить блюдо на конкретную дату</summary>
           <form class="fc-meal-form" id="quick-dated-meal-form">
             <input name="plan_date" type="date" required>
