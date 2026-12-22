@@ -412,5 +412,44 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         self.assertEqual(invalid_range.status_code, 422)
 
 
+    def test_weekly_template_applies_to_dates_without_overwriting_existing_meals(self):
+        recipe = self.create_recipe(title="Овсянка")
+        weekly = self.client.put(
+            f"/api/v2/meals/week/0/breakfast",
+            json={"recipe_id": recipe["id"]}, headers=self.headers(),
+        )
+        self.assertEqual(weekly.status_code, 200)
+        existing = self.client.put(
+            "/api/v2/meals/dated/2026-12-21/breakfast",
+            json={"custom_title": "Уже запланировано"}, headers=self.headers(),
+        )
+        self.assertEqual(existing.status_code, 200)
+
+        applied = self.client.post(
+            "/api/v2/meals/week/apply-to-dates",
+            json={"start_date": "2026-12-21"},
+            headers=self.headers(),
+        )
+        self.assertEqual(applied.status_code, 200, applied.text)
+        self.assertEqual(applied.json()["created_count"], 0)
+        self.assertEqual(applied.json()["skipped_count"], 1)
+        saved = self.client.get(
+            "/api/v2/meals/dated?from_date=2026-12-21&to_date=2026-12-21"
+        ).json()["items"]
+        self.assertEqual(saved[0]["custom_title"], "Уже запланировано")
+
+        replaced = self.client.post(
+            "/api/v2/meals/week/apply-to-dates",
+            json={"start_date": "2026-12-21", "overwrite": True},
+            headers=self.headers(),
+        )
+        self.assertEqual(replaced.status_code, 200, replaced.text)
+        self.assertEqual(replaced.json()["created_count"], 1)
+        saved = self.client.get(
+            "/api/v2/meals/dated?from_date=2026-12-21&to_date=2026-12-21"
+        ).json()["items"]
+        self.assertEqual(saved[0]["recipe_title"], "Овсянка")
+
+
 if __name__ == "__main__":
     unittest.main()
