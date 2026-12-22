@@ -33,8 +33,9 @@ class DatedMealShoppingRequest(BaseModel):
 
 
 class WeeklyMealApplyRequest(BaseModel):
-    start_date: date
-    overwrite: bool = False
+    from_date: date
+    days: int = Field(default=7, ge=1, le=31)
+    replace_existing: bool = False
 
 
 class MealSlotUpdate(BaseModel):
