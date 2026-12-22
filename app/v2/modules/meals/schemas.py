@@ -32,6 +32,11 @@ class DatedMealShoppingRequest(BaseModel):
         return self
 
 
+class WeeklyMealApplyRequest(BaseModel):
+    start_date: date
+    overwrite: bool = False
+
+
 class MealSlotUpdate(BaseModel):
     recipe_id: int | None = Field(default=None, ge=1)
     custom_title: str = Field(default="", max_length=200)
