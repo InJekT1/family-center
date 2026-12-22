@@ -5,7 +5,29 @@ from sqlalchemy import create_engine, text
 from scripts.finance_migration_dry_run import build_report
 from scripts.finance_migration_rehearsal import persist_rehearsal_provenance_mappings
 
-from tests.test_finance_migration_dry_run import fixture
+def fixture():
+    return {
+        "families": [{"id": 1, "name": "Staging test family"}],
+        "users": [{"id": 10, "family_id": 1}],
+        "categories": [{"id": 2, "family_id": 1, "t_type": "expense", "name": "Food"}],
+        "transactions": [{
+            "id": 3, "family_id": 1, "user_id": 10, "type": "expense",
+            "category": "Food", "amount": 12.5, "comment": "",
+            "is_personal": False, "is_salary_contribution": False,
+            "is_archived": False, "created_at": "2026-01-10 12:00:00",
+        }],
+        "piggy_banks": [{
+            "id": 4, "family_id": 1, "owner_id": 10, "name": "Reserve",
+            "current_amount": 40.0, "target_amount": 100.0, "is_shared": True,
+            "sub_tag": None, "is_main": False, "months_to_goal": 1,
+            "allocation_percent": 0, "is_manual_percent": False, "allowed_users": "",
+        }],
+        "mandatory_payments": [{
+            "id": 5, "family_id": 1, "owner_id": 10, "title": "Rent",
+            "default_amount": 1000.0, "due_day": 10, "remember_amount": False,
+            "is_shared": True, "is_paid_this_month": False,
+        }],
+    }
 
 
 def create_staging_engine():
