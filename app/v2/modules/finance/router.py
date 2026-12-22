@@ -126,6 +126,19 @@ def build_finance_router(session_dependency):
             for x in service.list_mandatory(db, user)
         ]}
 
+
+    @router.get("/mandatory/overview")
+    def get_mandatory_overview(
+        request: Request,
+        user: User = Depends(current_user),
+        db: Session = Depends(session_dependency),
+    ):
+        if not user.family_id:
+            raise HTTPException(status_code=403, detail="Пользователь не состоит в семье")
+        return service.mandatory_overview(
+            db, user, request.app.state.settings.timezone_name
+        )
+
     @router.get("/mandatory/runs")
     def get_mandatory_runs(request: Request, user: User = Depends(current_user),
                            db: Session = Depends(session_dependency)):
