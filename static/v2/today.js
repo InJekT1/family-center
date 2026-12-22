@@ -109,11 +109,6 @@
       items.slice(0, 8).forEach((task) => {
         const row = document.createElement("label");
         row.className = "fc-data-row";
-      const recipeSearchText = [recipe.title, recipe.category, recipe.ingredients, recipe.instructions]
-        .filter(Boolean).join(" ").toLocaleLowerCase("ru-RU");
-      const recipeCategoryText = String(recipe.category || "").toLocaleLowerCase("ru-RU");
-      row.dataset.recipeSearchText = recipeSearchText;
-      row.dataset.recipeCategory = recipeCategoryText;
         const checkbox = document.createElement("input");
         checkbox.type = "checkbox";
         checkbox.checked = Boolean(task.is_completed);
@@ -385,8 +380,13 @@
       recipeList.append(empty);
     }
     recipes.forEach((recipe) => {
+      const recipeSearchText = [recipe.title, recipe.category, recipe.ingredients, recipe.instructions]
+        .filter(Boolean).join(" ").toLocaleLowerCase("ru-RU");
+      const recipeCategoryText = String(recipe.category || "").toLocaleLowerCase("ru-RU");
       const row = document.createElement("div");
       row.className = "fc-data-row";
+      row.dataset.recipeSearchText = recipeSearchText;
+      row.dataset.recipeCategory = recipeCategoryText;
       const copy = document.createElement("span");
       copy.className = "fc-shopping-copy";
       const title = document.createElement("strong");
