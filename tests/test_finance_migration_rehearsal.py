@@ -98,6 +98,30 @@ class FinanceMigrationRehearsalTests(unittest.TestCase):
             )).scalar_one()
         self.assertEqual(count, len(self.manifest))
 
+
+    def test_second_run_is_idempotent_and_skips_exact_existing_mappings(self):
+        candidates = make_candidates(self.manifest)
+        first = persist_rehearsal_provenance_mappings(self.engine, self.manifest, candidates)
+        second = persist_rehearsal_provenance_mappings(self.engine, self.manifest, candidates)
+        self.assertEqual(first["inserted_count"], len(self.manifest))
+        self.assertEqual(second["inserted_count"], 0)
+        self.assertEqual(second["skipped_existing_count"], len(self.manifest))
+        self.assertFalse(second["staging_database_mutated"])
+        with self.engine.connect() as connection:
+            count = connection.execute(text("SELECT COUNT(*) FROM legacy_record_maps_v2")).scalar_one()
+        self.assertEqual(count, len(self.manifest))
+
+    def test_changed_candidate_cannot_overwrite_existing_mapping(self):
+        candidates = make_candidates(self.manifest)
+        persist_rehearsal_provenance_mappings(self.engine, self.manifest, candidates)
+        conflicting = [dict(row) for row in candidates]
+        conflicting[0]["destination_id"] += 500
+        with self.assertRaisesRegex(ValueError, "conflicts with an existing"):
+            persist_rehearsal_provenance_mappings(self.engine, self.manifest, conflicting)
+        with self.engine.connect() as connection:
+            count = connection.execute(text("SELECT COUNT(*) FROM legacy_record_maps_v2")).scalar_one()
+        self.assertEqual(count, len(self.manifest))
+
     def test_incomplete_candidate_batch_writes_nothing(self):
         candidates = make_candidates(self.manifest)[:-1]
         with self.assertRaisesRegex(ValueError, "preflight failed"):

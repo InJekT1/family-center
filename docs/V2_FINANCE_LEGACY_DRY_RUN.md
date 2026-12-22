@@ -148,3 +148,13 @@ guard, and a database marked as production.
 This exercises the provenance ledger transaction boundary only. It does not
 copy finance categories, transactions, accounts, or mandatory payments and is
 not a production migration tool.
+
+
+### Idempotent reruns
+
+A repeated staging rehearsal now recognizes exact pre-existing provenance
+mappings and skips them without inserting duplicates. Existing mappings with a
+different family, destination, or source fingerprint are treated as conflicts
+and block the run. The test suite executes the same batch twice and confirms
+that the second run inserts zero rows, then attempts a conflicting destination
+and confirms the existing ledger remains unchanged.

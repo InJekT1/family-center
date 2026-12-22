@@ -63,9 +63,33 @@ def persist_rehearsal_provenance_mappings(
             dict(row)
             for row in connection.execute(select(mapping_table)).mappings().all()
         ]
+        existing_check = reconcile_provenance_manifest(expected_manifest, existing)
+        if existing_check["status"] == "blocked":
+            raise ValueError("existing staging provenance is blocked")
+
+        existing_by_key = {
+            (row["source_system"], row["source_table"], row["source_id"]): row
+            for row in existing
+        }
         candidate_rows = []
+        skipped_existing = 0
+        seen_candidates = set()
         for item in candidate_mappings:
             row = dict(item)
+            key = (row.get("source_system"), row.get("source_table"), row.get("source_id"))
+            if key in seen_candidates:
+                raise ValueError("candidate batch contains duplicate source keys")
+            seen_candidates.add(key)
+            current = existing_by_key.get(key)
+            if current is not None:
+                comparable = (
+                    "family_id", "destination_table", "destination_id",
+                    "source_fingerprint",
+                )
+                if any(current.get(field) != row.get(field) for field in comparable):
+                    raise ValueError("candidate conflicts with an existing provenance mapping")
+                skipped_existing += 1
+                continue
             row.setdefault("mapped_at", datetime.utcnow())
             candidate_rows.append(row)
 
@@ -94,6 +118,7 @@ def persist_rehearsal_provenance_mappings(
         "status": "complete",
         "expected_count": len(expected_manifest),
         "inserted_count": len(candidate_rows),
+        "skipped_existing_count": skipped_existing,
         "mapped_count": verification["mapped_count"],
         "staging_database_mutated": bool(candidate_rows),
         "production_database_mutated": False,
