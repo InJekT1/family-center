@@ -39,7 +39,10 @@ Report these values without changing data:
 4. Unknown transaction types, non-positive amounts, missing timestamps, and
    category mismatches.
 5. Every PiggyBank's source ID, owner, visibility, current balance and target;
-   unsupported per-user allow-lists and allocation metadata block migration.
+   negative balances, sub-kopeck precision, invalid targets/names, unsupported
+   per-user allow-lists and allocation metadata block migration.
+6. Mandatory-payment titles, amounts, due days and boolean flags are validated
+   before projecting definitions into V2.
 6. Duplicate source identities and conflicts against previously migrated
    provenance keys.
 7. Source and projected balances per PiggyBank, with differences shown (not

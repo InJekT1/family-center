@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+from decimal import Decimal, InvalidOperation
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -59,6 +60,19 @@ def _boolean(value: Any) -> bool | None:
         if normalized in {"0", "false"}:
             return False
     return None
+
+
+def _has_kopeck_precision(value: Any) -> bool:
+    """Return whether a finite legacy amount can be represented to cents."""
+    try:
+        amount = Decimal(str(value))
+        return amount.is_finite() and amount == amount.quantize(Decimal("0.01"))
+    except (InvalidOperation, TypeError, ValueError):
+        return False
+
+
+def _valid_day(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 31
 
 
 def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
@@ -212,8 +226,22 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             report["blocking_reasons"].append(f"piggy bank {bank_id}: invalid current balance")
         else:
             report["piggy_bank_balance_total"] = round(report["piggy_bank_balance_total"] + amount, 2)
+            if amount < 0:
+                report["blocking_reasons"].append(f"piggy bank {bank_id}: negative current balance")
+            if not _has_kopeck_precision(row.get("current_amount")):
+                report["blocking_reasons"].append(f"piggy bank {bank_id}: current balance has more than two decimal places")
         if target is None or target < 0:
             report["blocking_reasons"].append(f"piggy bank {bank_id}: invalid target amount")
+        elif not _has_kopeck_precision(row.get("target_amount", 0)):
+            report["blocking_reasons"].append(f"piggy bank {bank_id}: target amount has more than two decimal places")
+        if not str(row.get("name") or "").strip():
+            report["blocking_reasons"].append(f"piggy bank {bank_id}: empty account name")
+        months = row.get("months_to_goal", 1)
+        if months is not None and (not isinstance(months, int) or isinstance(months, bool) or months < 1):
+            report["blocking_reasons"].append(f"piggy bank {bank_id}: invalid months_to_goal")
+        allocation = _number(row.get("allocation_percent", 0))
+        if allocation is None or not 0 <= allocation <= 100:
+            report["blocking_reasons"].append(f"piggy bank {bank_id}: allocation_percent must be between 0 and 100")
 
         # Keep every legacy account's identity and balance visible in the report;
         # never reduce account reconciliation to a family-wide sum.
@@ -268,6 +296,17 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             global_exceptions.append({"table": "mandatory_payments", "id": row.get("id"), "reason": "missing family"})
             continue
         report["mandatory_payment_definitions"] += 1
+        payment_id = row.get("id")
+        if not str(row.get("title") or "").strip():
+            report["blocking_reasons"].append(f"mandatory payment {payment_id}: empty title")
+        expected_amount = _number(row.get("default_amount", 0))
+        if expected_amount is None or expected_amount < 0:
+            report["blocking_reasons"].append(f"mandatory payment {payment_id}: invalid expected amount")
+        elif not _has_kopeck_precision(row.get("default_amount", 0)):
+            report["blocking_reasons"].append(f"mandatory payment {payment_id}: expected amount has more than two decimal places")
+        due_day = row.get("due_day", 1)
+        if not _valid_day(due_day):
+            report["blocking_reasons"].append(f"mandatory payment {payment_id}: due day must be between 1 and 31")
         owner_id = row.get("owner_id")
         if owner_id is not None:
             owner = users.get(owner_id)
@@ -291,6 +330,15 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         if report is None:
             global_exceptions.append({"table": "period_close_snapshots", "id": snapshot_id, "reason": "missing family"})
             continue
+        snapshot_active = _boolean(snapshot.get("is_active"))
+        if snapshot_active is None:
+            report["blocking_reasons"].append(
+                f"period snapshot {snapshot_id}: malformed or missing active-state flag"
+            )
+        if not snapshot.get("created_at"):
+            report["blocking_reasons"].append(
+                f"period snapshot {snapshot_id}: missing timestamp prevents deterministic ordering"
+            )
         payload = snapshot.get("snapshot_json")
         try:
             parsed = json.loads(payload or "{}")
@@ -304,7 +352,7 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             "id": snapshot_id,
             "previous_period": snapshot.get("previous_period") or "",
             "next_period": snapshot.get("next_period") or "",
-            "is_active": snapshot.get("is_active") in (True, 1, "1"),
+            "is_active": snapshot_active,
             "created_at": str(snapshot.get("created_at") or ""),
             "created_at_present": bool(snapshot.get("created_at")),
             "payload_top_level_keys": sorted(str(key) for key in parsed),

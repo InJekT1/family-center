@@ -22,12 +22,15 @@ def fixture():
             "created_at": "2026-01-10 12:00:00",
         }],
         "piggy_banks": [{
-            "id": 4, "family_id": 1, "owner_id": 10, "current_amount": 40.0,
-            "is_shared": True,
+            "id": 4, "family_id": 1, "owner_id": 10, "name": "Reserve",
+            "current_amount": 40.0, "target_amount": 100.0, "is_shared": True,
+            "sub_tag": None, "is_main": False, "months_to_goal": 1,
+            "allocation_percent": 0, "is_manual_percent": False, "allowed_users": "",
         }],
         "mandatory_payments": [{
-            "id": 5, "family_id": 1, "owner_id": 10, "is_shared": True,
-            "is_paid_this_month": False,
+            "id": 5, "family_id": 1, "owner_id": 10, "title": "Rent",
+            "default_amount": 1000.0, "due_day": 10, "remember_amount": False,
+            "is_shared": True, "is_paid_this_month": False,
         }],
     }
 
@@ -82,6 +85,37 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         reasons = report["families"][0]["blocking_reasons"]
         self.assertTrue(any("archived-state flag" in reason for reason in reasons))
         self.assertTrue(any("remember-amount flag" in reason for reason in reasons))
+
+    def test_invalid_legacy_account_money_precision_and_negative_balance_block(self):
+        data = fixture()
+        data["piggy_banks"][0]["current_amount"] = -1.001
+        data["piggy_banks"][0]["target_amount"] = 2.555
+        report = build_report(data)
+        reasons = report["families"][0]["blocking_reasons"]
+        self.assertTrue(any("negative current balance" in reason for reason in reasons))
+        self.assertTrue(any("more than two decimal places" in reason for reason in reasons))
+
+    def test_mandatory_payment_amount_title_and_due_day_are_validated(self):
+        data = fixture()
+        data["mandatory_payments"][0].update({
+            "title": " ", "default_amount": 1.005, "due_day": 32,
+        })
+        report = build_report(data)
+        reasons = report["families"][0]["blocking_reasons"]
+        self.assertTrue(any("empty title" in reason for reason in reasons))
+        self.assertTrue(any("more than two decimal places" in reason for reason in reasons))
+        self.assertTrue(any("due day" in reason for reason in reasons))
+
+    def test_snapshot_active_flag_and_timestamp_are_strictly_validated(self):
+        data = fixture()
+        data["period_close_snapshots"] = [{
+            "id": 12, "family_id": 1, "snapshot_json": "{}",
+            "is_active": "maybe", "created_at": None,
+        }]
+        report = build_report(data)
+        reasons = report["families"][0]["blocking_reasons"]
+        self.assertTrue(any("active-state flag" in reason for reason in reasons))
+        self.assertTrue(any("missing timestamp" in reason for reason in reasons))
 
     def test_period_snapshot_is_inventoried_but_not_migrated(self):
         data = fixture()
