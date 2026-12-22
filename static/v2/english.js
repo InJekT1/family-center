@@ -88,7 +88,7 @@
   $("#english-test-next").addEventListener("click",()=>{placementIndex++;if(placementIndex>=questions.length)finishPlacement();else renderQuestion();});
   $("#english-result-start").addEventListener("click",()=>setLevel(state.level||"A1","placement"));
   $("#english-set-level").addEventListener("click",()=>setLevel($("#english-manual-level").value));
-  $("#english-change-level").addEventListener("click",()=>{showView("learn");$("#english-lesson").hidden=true;$("#english-onboarding").hidden=false;});
+  $("#english-change-level").addEventListener("click",()=>{state.level=null;state.mode="level";persist();showView("learn");$("#english-lesson").hidden=true;$("#english-onboarding").hidden=false;});
   $("#english-lesson-speak").addEventListener("click",()=>speak(lessonWords()[lessonIndex%lessonWords().length].en));
   $("#english-lesson-known").addEventListener("click",()=>{const w=lessonWords()[lessonIndex%lessonWords().length];if(!state.known.includes(w.id))state.known.push(w.id);state.lessons++;persist();lessonIndex++;renderLesson();$("#english-lesson-feedback").textContent="Сохранено в изученные слова.";});
   $("#english-lesson-again").addEventListener("click",()=>speak(lessonWords()[lessonIndex%lessonWords().length].en));
