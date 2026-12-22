@@ -46,6 +46,8 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn("Точность ответов", self.template)
         self.assertIn("state.answered", self.script)
         self.assertIn("state.known", self.script)
+        self.assertIn('document.getElementById("english-open").addEventListener', self.script)
+        self.assertIn('document.getElementById("english-level-badge").textContent', self.script)
 
     def test_mobile_styles_and_reduced_motion_are_present(self):
         self.assertIn(".fc-english-tabs", self.styles)

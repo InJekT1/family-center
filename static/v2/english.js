@@ -130,7 +130,7 @@
   };
   const updateLevel = () => {
     $("#english-current-level").textContent = state.level ? "Уровень " + state.level : "Английский";
-    $("#english-level-badge").textContent = state.level || "Не начат";
+    document.getElementById("english-level-badge").textContent = state.level || "Не начат";
   };
   const updateStats = () => {
     const accuracy = state.answered ? Math.round((state.correct / state.answered) * 100) + "%" : "—";
@@ -299,7 +299,7 @@
     });
   };
 
-  $("#english-open").addEventListener("click", async () => {
+  document.getElementById("english-open").addEventListener("click", async () => {
     const openButton = $("#english-open");
     openButton.disabled = true;
     try {
@@ -314,7 +314,7 @@
       updateStats();
       if (state.level) renderLesson();
     } catch (error) {
-      $("#english-level-badge").textContent = "Ошибка профиля";
+      document.getElementById("english-level-badge").textContent = "Ошибка профиля";
       openButton.title = error.message;
     } finally {
       openButton.disabled = false;
