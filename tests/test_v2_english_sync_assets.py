@@ -26,6 +26,18 @@ class V2EnglishSyncAssetTests(unittest.TestCase):
         self.assertIn("retryTimer = setTimeout(start, 1500);", sync)
         self.assertIn('window.addEventListener("online", start)', sync)
 
+    def test_completed_study_dates_merge_as_valid_sorted_unique_history(self):
+        root = Path(__file__).resolve().parents[1]
+        sync = (root / "static" / "v2" / "english_sync.js").read_text(encoding="utf-8")
+        course = (root / "static" / "v2" / "english.js").read_text(encoding="utf-8")
+        self.assertIn('if (path === "completedDates") return normalizeCompletedDates([...left, ...right]);', sync)
+        self.assertIn('daily.completedDates = normalizeCompletedDates(daily.completedDates);', sync)
+        self.assertIn("return [...valid].sort().slice(-365);", sync)
+        self.assertIn("completedDates: normalizeCompletedDates(savedDaily.completedDates)", course)
+        self.assertIn("state.daily.completedDates = normalizeCompletedDates([...state.daily.completedDates, state.daily.date]);", course)
+        self.assertIn("parsed.toISOString().slice(0, 10) === day", course)
+        self.assertIn("return [...valid].sort().slice(-365);", course)
+
 
 if __name__ == "__main__":
     unittest.main()

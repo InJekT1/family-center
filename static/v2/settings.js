@@ -50,6 +50,8 @@
       document.getElementById("family-save-button").hidden = !family.is_admin;
       inviteAdmin.hidden = !family.is_admin;
       document.getElementById("family-invite-code").textContent = family.invite_code || "";
+      const copyInvite = document.getElementById("family-invite-copy");
+      if (copyInvite) copyInvite.hidden = !family.is_admin || !family.invite_code;
       joinForm.hidden = true;
       createForm.hidden = true;
       membersList.replaceChildren();
@@ -214,12 +216,28 @@
     } finally { button.disabled = false; }
   });
 
+  document.getElementById("family-invite-copy")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    const code = document.getElementById("family-invite-code")?.textContent?.trim();
+    if (!code) return;
+    button.disabled = true;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Копирование недоступно в этом браузере.");
+      await navigator.clipboard.writeText(code);
+      document.getElementById("dashboard-note").textContent = "Код приглашения скопирован.";
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message || "Не удалось скопировать код. Выделите его вручную.";
+    } finally { button.disabled = false; }
+  });
+
   document.getElementById("family-invite-rotate")?.addEventListener("click", async (event) => {
     const button = event.currentTarget;
     button.disabled = true;
     try {
       const family = await apiRequest("/api/v2/family/invite/rotate", { method: "POST" });
       document.getElementById("family-invite-code").textContent = family.invite_code || "";
+      const copyInvite = document.getElementById("family-invite-copy");
+      if (copyInvite) copyInvite.hidden = !family.invite_code;
       document.getElementById("dashboard-note").textContent =
         "Код обновлён. Старый код больше не действует.";
     } catch (error) {

@@ -142,6 +142,11 @@ body {
 .fc-finance-period { font-size: 12px; }
 .fc-finance-row { padding: 10px 0; font-size: 13px; }
 .fc-finance-row strong { font-size: 13px; }
+ .fc-finance-account-block { padding: 8px 0; border-bottom: 1px solid var(--fc-border); }
+.fc-finance-account-block:last-child { border-bottom: 0; }
+.fc-finance-account-history { padding: 4px 8px 8px; }
+.fc-finance-history-row { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; font-size: 12px; }
+.fc-finance-history-row strong { white-space: nowrap; }
 .fc-finance-account-row { min-height: 44px; font-size: 12px; }
 .fc-finance-account-row input { padding: 7px; font-size: 12px; }
 .fc-finance-account-row button { min-width: 34px; min-height: 34px; border-radius: 10px; }

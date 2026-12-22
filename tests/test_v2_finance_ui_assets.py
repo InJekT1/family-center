@@ -1,0 +1,31 @@
+import unittest
+from pathlib import Path
+
+
+class V2FinanceUiAssetTests(unittest.TestCase):
+    def test_account_transfer_and_history_are_available_in_the_funds_panel(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        finance = (root / "static/v2/finance.js").read_text(encoding="utf-8")
+        today = (root / "static/v2/today.js").read_text(encoding="utf-8")
+
+        self.assertIn('id="finance-account-transfer-form"', template)
+        self.assertIn('name="source_account_id"', template)
+        self.assertIn('name="destination_account_id"', template)
+        self.assertIn('name="amount" type="number"', template)
+        self.assertIn('transferForm.hidden = accountItems.length < 2;', finance)
+        self.assertIn('"/api/v2/finance/accounts/" + account.id + "/history"', finance)
+        self.assertIn('"/api/v2/finance/accounts/transfer"', today)
+        self.assertIn("source_account_id: Number(source)", today)
+        self.assertIn("destination_account_id: Number(destination)", today)
+
+    def test_account_history_labels_transfer_ledger_entries(self):
+        root = Path(__file__).resolve().parents[1]
+        finance = (root / "static/v2/finance.js").read_text(encoding="utf-8")
+        self.assertIn("Перевод · зачисление", finance)
+        self.assertIn("Перевод · списание", finance)
+        self.assertIn('historyButton.setAttribute("aria-expanded", "false")', finance)
+
+
+if __name__ == "__main__":
+    unittest.main()

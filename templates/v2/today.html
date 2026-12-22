@@ -193,6 +193,14 @@
         <details class="fc-meal-tools">
           <summary>Накопления и фонды</summary>
           <div class="fc-data-list" id="finance-accounts"><p class="fc-list-empty">Счетов пока нет.</p></div>
+          <form class="fc-meal-form" id="finance-account-transfer-form" hidden>
+            <strong>Перевод между фондами</strong>
+            <select name="source_account_id" aria-label="Счёт списания" required></select>
+            <select name="destination_account_id" aria-label="Счёт зачисления" required></select>
+            <input name="amount" type="number" min="0.01" step="0.01" placeholder="Сумма перевода ₽" required>
+            <input name="comment" maxlength="300" placeholder="Комментарий (необязательно)">
+            <button type="submit" class="fc-small-button">Перевести</button>
+          </form>
           <form class="fc-meal-form" id="quick-finance-account-form">
             <input name="name" maxlength="100" placeholder="Название фонда" required>
             <input name="target_amount" type="number" min="0" step="0.01" placeholder="Цель ₽">
@@ -590,7 +598,10 @@
           <div id="family-invite-admin" hidden>
             <p class="fc-list-empty">Код приглашения доступен администратору семьи.</p>
             <code id="family-invite-code"></code>
-            <button type="button" class="fc-small-button" id="family-invite-rotate">Обновить код приглашения</button>
+            <div class="fc-inline-actions">
+              <button type="button" class="fc-small-button" id="family-invite-copy">Скопировать код</button>
+              <button type="button" class="fc-small-button" id="family-invite-rotate">Обновить код приглашения</button>
+            </div>
           </div>
           <div class="fc-data-list" id="family-members"><p class="fc-list-empty">Состав семьи загружается…</p></div>
           <form class="fc-meal-form" id="family-create-form" hidden>

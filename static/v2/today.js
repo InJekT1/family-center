@@ -704,6 +704,40 @@
     } finally { button.disabled = false; }
   });
 
+  document.getElementById("finance-account-transfer-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const button = form.querySelector("button[type='submit']");
+    const source = values.get("source_account_id");
+    const destination = values.get("destination_account_id");
+    const amount = Number(values.get("amount"));
+    if (!source || !destination || source === destination) {
+      document.getElementById("dashboard-note").textContent = "Выберите два разных счёта.";
+      return;
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      form.elements.amount.focus();
+      return;
+    }
+    button.disabled = true;
+    try {
+      await apiRequest("/api/v2/finance/accounts/transfer", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          source_account_id: Number(source), destination_account_id: Number(destination),
+          amount, comment: values.get("comment") || ""
+        })
+      });
+      form.elements.amount.value = "";
+      form.elements.comment.value = "";
+      await showDashboard();
+      document.getElementById("dashboard-note").textContent = "Перевод между счетами выполнен.";
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+    } finally { button.disabled = false; }
+  });
+
   document.getElementById("quick-finance-mandatory-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = event.currentTarget;

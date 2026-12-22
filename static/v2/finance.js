@@ -156,6 +156,8 @@
       accounts.append(empty);
     }
     accountItems.forEach((account) => {
+      const block = document.createElement("div");
+      block.className = "fc-finance-account-block";
       const row = document.createElement("div");
       row.className = "fc-finance-account-row";
       const name = document.createElement("strong");
@@ -185,8 +187,83 @@
       add.addEventListener("click", () => adjust("add", add));
       subtract.addEventListener("click", () => adjust("subtract", subtract));
       row.append(name, balance, amount, add, subtract);
-      accounts.append(row);
+      const historyButton = document.createElement("button");
+      historyButton.type = "button";
+      historyButton.className = "fc-text-button";
+      historyButton.textContent = "История операций";
+      historyButton.setAttribute("aria-expanded", "false");
+      const history = document.createElement("div");
+      history.className = "fc-finance-account-history";
+      history.hidden = true;
+      historyButton.addEventListener("click", async () => {
+        const opening = history.hidden;
+        history.hidden = !opening;
+        historyButton.setAttribute("aria-expanded", String(opening));
+        historyButton.textContent = opening ? "Скрыть историю" : "История операций";
+        if (!opening) return;
+        history.replaceChildren();
+        const loading = document.createElement("p");
+        loading.className = "fc-list-empty";
+        loading.textContent = "Загружаем историю…";
+        history.append(loading);
+        historyButton.disabled = true;
+        try {
+          const result = await apiRequest("/api/v2/finance/accounts/" + account.id + "/history");
+          history.replaceChildren();
+          if (!(result.items || []).length) {
+            const empty = document.createElement("p");
+            empty.className = "fc-list-empty";
+            empty.textContent = "Операций по счёту пока нет.";
+            history.append(empty);
+          }
+          (result.items || []).slice(0, 10).forEach((entry) => {
+            const line = document.createElement("div");
+            line.className = "fc-finance-history-row";
+            const detail = document.createElement("span");
+            const actionLabel = entry.transfer_id
+              ? (entry.action === "add" ? "Перевод · зачисление" : "Перевод · списание")
+              : (entry.action === "add" ? "Пополнение" : "Списание");
+            detail.textContent = actionLabel + (entry.comment ? " · " + entry.comment : "");
+            const value = document.createElement("strong");
+            value.textContent = (entry.action === "add" ? "+" : "−") + money(entry.amount);
+            line.append(detail, value);
+            history.append(line);
+          });
+        } catch (error) {
+          history.replaceChildren();
+          const note = document.createElement("p");
+          note.className = "fc-list-empty";
+          note.textContent = error.message || "Не удалось загрузить историю.";
+          history.append(note);
+        } finally {
+          historyButton.disabled = false;
+        }
+      });
+      block.append(row, historyButton, history);
+      accounts.append(block);
     });
+
+    const transferForm = document.getElementById("finance-account-transfer-form");
+    if (transferForm) {
+      const sourceSelect = transferForm.elements.source_account_id;
+      const destinationSelect = transferForm.elements.destination_account_id;
+      const previousSource = sourceSelect.value;
+      const previousDestination = destinationSelect.value;
+      [sourceSelect, destinationSelect].forEach((select) => select.replaceChildren());
+      accountItems.forEach((account) => {
+        [sourceSelect, destinationSelect].forEach((select) => {
+          const option = document.createElement("option");
+          option.value = String(account.id);
+          option.textContent = account.name + " · " + money(account.balance);
+          select.append(option);
+        });
+      });
+      const ids = accountItems.map((account) => String(account.id));
+      sourceSelect.value = ids.includes(previousSource) ? previousSource : (ids[0] || "");
+      destinationSelect.value = ids.includes(previousDestination) && previousDestination !== sourceSelect.value
+        ? previousDestination : (ids.find((id) => id !== sourceSelect.value) || "");
+      transferForm.hidden = accountItems.length < 2;
+    }
 
     const mandatory = document.getElementById("finance-mandatory");
     mandatory.replaceChildren();

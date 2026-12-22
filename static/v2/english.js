@@ -107,6 +107,15 @@
     }
     updateStats();
   };
+  const normalizeCompletedDates = (values) => {
+    const valid = new Set();
+    (Array.isArray(values) ? values : []).forEach((day) => {
+      if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+      const parsed = new Date(day + "T00:00:00.000Z");
+      if (Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === day) valid.add(day);
+    });
+    return [...valid].sort().slice(-365);
+  };
   const loadProgressForCurrentUser = async () => {
     const response = await fetch("/api/v2/auth/me", { credentials: "same-origin" });
     if (!response.ok) throw new Error("Не удалось определить пользователя. Войдите в аккаунт ещё раз.");
@@ -173,7 +182,7 @@
         state.daily = {
           date: typeof savedDaily.date === "string" ? savedDaily.date : "",
           step: Number.isInteger(savedDaily.step) ? Math.min(4, Math.max(0, savedDaily.step)) : 0,
-          completedDates: Array.isArray(savedDaily.completedDates) ? [...new Set(savedDaily.completedDates.filter((day) => /^\d{4}-\d{2}-\d{2}$/.test(day)))].slice(-365) : [],
+          completedDates: normalizeCompletedDates(savedDaily.completedDates),
           totalMinutes: Number.isSafeInteger(savedDaily.totalMinutes) && savedDaily.totalMinutes >= 0 ? savedDaily.totalMinutes : 0,
           sessions: Number.isSafeInteger(savedDaily.sessions) && savedDaily.sessions >= 0 ? savedDaily.sessions : 0
         };
@@ -737,7 +746,7 @@
     if (state.daily.step >= 4) return;
     state.daily.step += 1;
     if (state.daily.step === 4 && !state.daily.completedDates.includes(state.daily.date)) {
-      state.daily.completedDates.push(state.daily.date);
+      state.daily.completedDates = normalizeCompletedDates([...state.daily.completedDates, state.daily.date]);
       state.daily.totalMinutes += 20;
       state.daily.sessions += 1;
     }

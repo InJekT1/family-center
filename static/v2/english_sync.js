@@ -10,9 +10,19 @@
       key.startsWith("fc-v2-english-practice-skills:" + id + ":") ||
       key.startsWith("fc-v2-english-writing-a2:" + id + ":");
   };
-  const merge = (left, right) => {
+  const normalizeCompletedDates = (values) => {
+    const valid = new Set();
+    (Array.isArray(values) ? values : []).forEach((day) => {
+      if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+      const parsed = new Date(day + "T00:00:00.000Z");
+      if (Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === day) valid.add(day);
+    });
+    return [...valid].sort().slice(-365);
+  };
+  const merge = (left, right, path = "") => {
     if (left && right && typeof left === "object" && typeof right === "object") {
       if (Array.isArray(left) && Array.isArray(right)) {
+        if (path === "completedDates") return normalizeCompletedDates([...left, ...right]);
         const values = [...left];
         const seen = new Set(values.map((item) => JSON.stringify(item)));
         right.forEach((item) => {
@@ -23,7 +33,7 @@
       }
       if (!Array.isArray(left) && !Array.isArray(right)) {
         const result = { ...left };
-        Object.keys(right).forEach((key) => { result[key] = key in result ? merge(result[key], right[key]) : right[key]; });
+        Object.keys(right).forEach((key) => { result[key] = key in result ? merge(result[key], right[key], key) : right[key]; });
         return result;
       }
     }
@@ -117,7 +127,18 @@
           if (encoded !== merged[key]) { merged[key] = encoded; changed = true; }
         }
       });
-      Object.entries(merged).forEach(([key, value]) => nativeSetItem.call(localStorage, key, value));
+      Object.entries(merged).forEach(([key, value]) => {
+        if (key === "fc-v2-english-progress-v3:" + userId) {
+          const record = parse(value);
+          if (record && typeof record === "object" && !Array.isArray(record)) {
+            const daily = record.daily && typeof record.daily === "object" ? record.daily : {};
+            daily.completedDates = normalizeCompletedDates(daily.completedDates);
+            record.daily = daily;
+            value = JSON.stringify(record);
+          }
+        }
+        nativeSetItem.call(localStorage, key, value);
+      });
       ready = true;
       starting = false;
       if (changed && sessionStorage.getItem("fc-english-sync-reload") !== "1") {
