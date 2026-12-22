@@ -214,6 +214,7 @@
     const purchaseAllButton = document.getElementById("shopping-purchase-all");
     if (purchaseAllButton) {
       purchaseAllButton.hidden = shoppingItems.length === 0;
+      purchaseAllButton.disabled = false;
       if (!purchaseAllButton.dataset.initialized) {
         purchaseAllButton.addEventListener("click", async () => {
           const ids = (latestDashboardSnapshot?.shopping?.items || []).map((item) => Number(item.id));
