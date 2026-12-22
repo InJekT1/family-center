@@ -1,5 +1,6 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Annotated
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -70,9 +71,11 @@ class HealthRecordPayload(BaseModel):
     def validate_date(cls, value: str) -> str:
         if value:
             try:
-                date.fromisoformat(value)
+                parsed = date.fromisoformat(value)
             except ValueError as exc:
                 raise ValueError("Дата должна быть в формате ГГГГ-ММ-ДД") from exc
+            if parsed.isoformat() != value:
+                raise ValueError("Дата должна быть в формате ГГГГ-ММ-ДД")
         return value
 
 
@@ -95,8 +98,13 @@ def list_health_records(db: Session, user: User) -> list[dict]:
     return [_serialize(item, user.id) for item in db.scalars(query).all()]
 
 
-def list_upcoming_reminders(db: Session, user: User, today: date | None = None) -> list[dict]:
-    reference = today or date.today()
+def list_upcoming_reminders(
+    db: Session,
+    user: User,
+    today: date | None = None,
+    timezone_name: str = "Europe/Moscow",
+) -> list[dict]:
+    reference = today or datetime.now(ZoneInfo(timezone_name)).date()
     limit = (reference + timedelta(days=30)).isoformat()
     return [
         item for item in list_health_records(db, user)

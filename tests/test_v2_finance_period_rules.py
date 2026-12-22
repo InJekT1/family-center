@@ -1,6 +1,6 @@
 """Edge-case tests for salary-cycle date rules (pure, deterministic cases)."""
 import unittest
-from datetime import date
+from datetime import date, timedelta
 
 from app.v2.modules.finance.period_rules import month_day, period_bounds
 
@@ -39,6 +39,18 @@ class FinancePeriodRuleEdgeTests(unittest.TestCase):
             period_bounds(date(2026, 5, 2), 1),
             (date(2026, 5, 2), date(2026, 6, 1)),
         )
+
+    def test_periods_are_contiguous_across_every_month_boundary(self):
+        for close_day in range(1, 32):
+            for year, month in ((2027, 2), (2028, 2), (2026, 4), (2026, 12)):
+                last_day = month_day(year, month, 31).day
+                for day in range(1, last_day + 1):
+                    current = date(year, month, day)
+                    start, end = period_bounds(current, close_day)
+                    self.assertLessEqual(start, current)
+                    self.assertLessEqual(current, end)
+                    _, previous_end = period_bounds(start - timedelta(days=1), close_day)
+                    self.assertEqual(previous_end + timedelta(days=1), start)
 
     def test_invalid_close_days_are_rejected(self):
         for day in (0, -1, 32, 99):

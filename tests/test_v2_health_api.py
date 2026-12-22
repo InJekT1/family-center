@@ -90,6 +90,11 @@ class V2HealthApiTests(unittest.TestCase):
             "member_name": "Дочь", "record_type": "unknown", "title": "Тест",
         }, headers=headers)
         self.assertEqual(invalid.status_code, 422)
+        compact_date = self.owner.post("/api/v2/health/records", json={
+            "member_name": "Дочь", "record_type": "appointment", "title": "Некорректный формат",
+            "event_date": "20270120",
+        }, headers=headers)
+        self.assertEqual(compact_date.status_code, 422)
 
     def test_csrf_and_no_family_guard(self):
         response = self.owner.post("/api/v2/health/records", json={

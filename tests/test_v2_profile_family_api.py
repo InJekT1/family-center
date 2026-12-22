@@ -183,6 +183,12 @@ class V2ProfileFamilyApiTests(unittest.TestCase):
         )
         self.assertEqual(joined.status_code, 200)
         self.assertEqual(joined.json()["id"], self.family_id)
+        repeated_join = self.outsider.post(
+            "/api/v2/family/join", json={"invite_code": "  " + rotated["invite_code"].lower() + "  "},
+            headers={"x-csrf-token": outsider_csrf},
+        )
+        self.assertEqual(repeated_join.status_code, 200)
+        self.assertEqual(repeated_join.json()["id"], self.family_id)
         other_csrf = self.other.cookies.get("fc_v2_csrf")
         refused = self.other.post(
             "/api/v2/family/join", json={"invite_code": rotated["invite_code"]},
