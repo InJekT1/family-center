@@ -385,3 +385,20 @@ input, select, textarea { color-scheme: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .fc-primary-button:active, .fc-small-button:active, .fc-icon-button:active { transform: none; }
 }
+
+
+/* English course — compact lesson card and accessible controls */
+.fc-english-progress{height:6px;overflow:hidden;border-radius:99px;background:var(--line,#303744);margin:12px 0 18px}
+.fc-english-progress span{display:block;width:0;height:100%;border-radius:inherit;background:var(--accent,#c7a978);transition:width .2s ease}
+.fc-english-card{display:grid;justify-items:center;gap:10px;padding:20px;border:1px solid var(--line,#303744);border-radius:18px;background:var(--surface-raised,rgba(255,255,255,.025));text-align:center}
+.fc-english-letter{font-size:clamp(3.5rem,15vw,5.5rem);line-height:1;font-weight:650;letter-spacing:-.06em;color:var(--accent,#c7a978)}
+.fc-english-card h3{margin:0;font-size:1rem}
+.fc-english-word{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;justify-content:center}
+.fc-english-word strong{font-size:1.35rem}
+.fc-english-word span{color:var(--muted,#9299a6)}
+.fc-english-actions,.fc-english-controls,.fc-english-choices{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+.fc-english-controls{margin:12px 0}
+.fc-english-controls span{font-variant-numeric:tabular-nums;color:var(--muted,#9299a6)}
+#english-course [data-english-quiz-area]{margin-top:12px;padding:14px;border:1px solid var(--line,#303744);border-radius:14px}
+#english-course [data-english-quiz-area] p{margin:0 0 10px}
+@media(prefers-reduced-motion:reduce){.fc-english-progress span{transition:none}}
