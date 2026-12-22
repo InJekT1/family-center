@@ -46,6 +46,18 @@ class V2CalendarAgendaApiTests(unittest.TestCase):
         self.client.close()
         self.engine.dispose()
 
+    def test_agenda_can_return_only_events_or_only_tasks(self):
+        task = self.client.post("/api/v2/tasks", json={"title": "Оплатить счета", "due_at": "2026-12-22T09:00:00"}, headers=self.headers)
+        event = self.client.post("/api/v2/calendar/events", json={"title": "Врач", "starts_at": "2026-12-22T10:00:00"}, headers=self.headers)
+        self.assertEqual(task.status_code, 201, task.text)
+        self.assertEqual(event.status_code, 201, event.text)
+        only_tasks = self.client.get("/api/v2/calendar/events/agenda?item_type=tasks").json()
+        only_events = self.client.get("/api/v2/calendar/events/agenda?item_type=events").json()
+        self.assertEqual([item["item_type"] for item in only_tasks["items"]], ["task"])
+        self.assertEqual([item["item_type"] for item in only_events["items"]], ["event"])
+        self.assertEqual(only_tasks["events"], [])
+        self.assertEqual(only_events["tasks"], [])
+
     def test_agenda_merges_events_and_tasks_without_creating_duplicates(self):
         task = self.client.post("/api/v2/tasks",
             json={"title": "Оплатить счета", "due_at": "2026-12-22T09:00:00"},
