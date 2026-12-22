@@ -163,6 +163,11 @@ def update_task(db: Session, user: User, task_id: int, payload: TaskUpdate) -> T
             return None
     interval = values.get("repeat_interval", task.repeat_interval)
     due_at = values.get("due_at", task.due_at)
+    # Leaving a custom recurrence must also clear its one-off next date.
+    # Otherwise switching to "once" or a fixed interval is rejected by
+    # _validate_recurrence because the stale custom_next_at is still present.
+    if "repeat_interval" in values and interval != "custom" and "custom_next_at" not in values:
+        values["custom_next_at"] = None
     custom_next_at = values.get("custom_next_at", task.custom_next_at)
     parent_id = values.get("parent_task_id", task.parent_task_id)
     shared = values.get("is_shared", task.is_shared)

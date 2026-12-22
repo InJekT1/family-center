@@ -103,6 +103,41 @@ class V2TaskRecurrenceApiTests(unittest.TestCase):
         self.assertEqual(following["repeat_interval"], "once")
         self.assertIsNone(following["custom_next_at"])
 
+    def test_switching_custom_recurrence_to_weekly_clears_custom_date(self):
+        first = self.create(due_at="2026-12-21T09:00:00", repeat_interval="custom",
+                            custom_next_at="2026-12-27T09:00:00")
+        response = self.client.patch(
+            f"/api/v2/tasks/{first['id']}",
+            json={"repeat_interval": "weekly"},
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["repeat_interval"], "weekly")
+        self.assertIsNone(response.json()["custom_next_at"])
+
+    def test_switching_custom_recurrence_to_once_clears_custom_date(self):
+        first = self.create(due_at="2026-12-21T09:00:00", repeat_interval="custom",
+                            custom_next_at="2026-12-27T09:00:00")
+        response = self.client.patch(
+            f"/api/v2/tasks/{first['id']}",
+            json={"repeat_interval": "once"},
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["repeat_interval"], "once")
+        self.assertIsNone(response.json()["custom_next_at"])
+
+    def test_switching_to_custom_recurrence_requires_and_saves_new_date(self):
+        first = self.create(due_at="2026-12-21T09:00:00", repeat_interval="weekly")
+        response = self.client.patch(
+            f"/api/v2/tasks/{first['id']}",
+            json={"repeat_interval": "custom", "custom_next_at": "2026-12-29T09:00:00"},
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["repeat_interval"], "custom")
+        self.assertEqual(response.json()["custom_next_at"], "2026-12-29T09:00:00")
+
     def test_recurring_task_requires_due_date(self):
         response = self.client.post("/api/v2/tasks",
                                     json={"title": "Без срока", "repeat_interval": "daily"},
