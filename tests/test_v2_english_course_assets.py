@@ -102,7 +102,7 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         for level, target in (("a1", 700), ("a2", 1200), ("b1", 2000),
                               ("b2", 4000), ("c1", 6000), ("c2", 8000)):
             self.assertIn(f"{level}:{target}", registry)
-        self.assertIn("const cumulativeCount", registry)
+        self.assertIn("function cumulativeCount(level)", registry)
         self.assertIn("new Set(order.slice(0,end+1).flatMap", registry)
         self.assertIn("return {level,count:items.length,unique:new Set(ids).size};", registry)
         self.assertIn("return lemma?'lex:'+encodeURIComponent(lemma):'';", registry)
