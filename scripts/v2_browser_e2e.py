@@ -142,6 +142,9 @@ def run_browser_checks(base_url: str) -> None:
         assert page.locator("#english-stat-words").inner_text() == "1"
 
         # Full assessment lifecycle: answer all 20 questions, persist errors, retry one correctly.
+        # The exam lives inside the Learn view; opening its details element is not enough
+        # while the parent tab is hidden.
+        page.locator('[data-english-tab="learn"]').click()
         assessment = page.locator("#english-level-assessment")
         assessment.evaluate("(node) => { node.open = true }")
         page.locator("#english-assessment-start").click()
@@ -227,6 +230,17 @@ def run_browser_checks(base_url: str) -> None:
         )
         assert a2_drafts, "A2 writing draft was not saved for the active profile"
 
+        # The A2 exam bank must also assemble the full vocabulary + grammar assessment.
+        page.locator('[data-english-tab="learn"]').click()
+        a2_assessment = page.locator("#english-level-assessment")
+        a2_assessment.evaluate("(node) => { node.open = true }")
+        page.locator("#english-assessment-start").click()
+        assert "20" in page.locator("#english-assessment-progress").inner_text(), (
+            "A2 exam bank did not produce the expected 20 questions"
+        )
+        assert page.locator("#english-assessment-answers button").count() >= 2
+        page.locator('[data-english-tab="stats"]').click()
+
         # B1: exercise reading, listening, speaking and writing entry points.
         page.locator("#english-change-level").click()
         page.locator("#english-manual-level").select_option("B1")
@@ -260,7 +274,26 @@ def run_browser_checks(base_url: str) -> None:
         # The adaptive plan is present and usable after the learning level is established.
         page.locator("#english-smart-plan-title").wait_for(state="visible", timeout=5000)
         assert page.locator("[data-smart-plan-open]").is_enabled()
-        print("English browser checks passed: 20-question exam, error recovery, persistence, A2 listening/writing, B1 four skills.")
+
+        # Verify that every advanced level builds a complete 20-question exam bank.
+        for level in ("B1", "B2", "C1", "C2"):
+            page.locator('[data-english-tab="stats"]').click()
+            if level != "B1":
+                page.locator("#english-change-level").click()
+                page.locator("#english-manual-level").select_option(level)
+                page.locator("#english-set-level").click()
+                assert level in page.locator("#english-current-level").inner_text()
+            page.locator('[data-english-tab="learn"]').click()
+            level_assessment = page.locator("#english-level-assessment")
+            level_assessment.evaluate("(node) => { node.open = true }")
+            page.locator("#english-assessment-start").click()
+            progress_label = page.locator("#english-assessment-progress").inner_text()
+            assert "20" in progress_label, f"{level} exam bank is incomplete: {progress_label}"
+            assert page.locator("#english-assessment-answers button").count() >= 2, (
+                f"{level} exam did not render answer choices"
+            )
+
+        print("English browser checks passed: A1-C2 20-question exams, error recovery, persistence, A2/B1 four skills.")
         page.locator('[data-section-target="today"]').click()
         assert page.locator("#english-app").is_hidden()
         assert page.locator("#english-card").is_hidden()
