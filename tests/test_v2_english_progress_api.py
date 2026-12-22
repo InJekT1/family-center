@@ -79,6 +79,19 @@ class V2EnglishProgressApiTests(unittest.TestCase):
         self.assertIn("11", record["review"])
         self.assertTrue(stale.json()["merged"])
 
+
+    def test_summary_counts_unique_vocabulary_ids_not_duplicates(self):
+        saved = self.client.put("/api/v2/english/progress", json={
+            "revision": 0,
+            "records": {"fc-v2-english-progress-v3:1": '{"level":"A2","known":[1,2,"2",3,1],"lessons":7}'},
+        }, headers={"x-csrf-token": self._csrf(self.client)})
+        self.assertEqual(saved.status_code, 200, saved.text)
+        summary = self.client.get("/api/v2/english/progress/summary")
+        self.assertEqual(summary.status_code, 200, summary.text)
+        self.assertEqual(summary.json()["level"], "A2")
+        self.assertEqual(summary.json()["unique_words_learned"], 3)
+        self.assertEqual(summary.json()["completed_lessons"], 7)
+
     def test_records_cannot_be_written_under_another_profile_key(self):
         with Session(self.engine) as db:
             other_id = db.scalar(select(User.id).where(User.username == "english-other"))
