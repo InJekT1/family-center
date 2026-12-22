@@ -495,6 +495,7 @@ class V2FinanceApiTests(unittest.TestCase):
         by_id = {item["id"]: item for item in data["items"]}
         self.assertEqual(by_id[paid.json()["id"]]["status"], "paid")
         self.assertEqual(by_id[overdue.json()["id"]]["status"], "overdue")
+        self.assertLess(by_id[overdue.json()["id"]]["days_until_due"], 0)
         self.assertEqual(data["paid_total"], 900)
         self.assertEqual(data["remaining_total"], 2500)
         self.assertEqual(data["overdue_count"], 1)
