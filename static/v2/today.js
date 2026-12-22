@@ -480,16 +480,18 @@
     };
     const agendaQuery = "?from_at=" + encodeURIComponent(formatLocalDateTime(agendaStart)) +
       "&to_at=" + encodeURIComponent(formatLocalDateTime(agendaEnd));
-    const [financeSummary, financeAccounts, financeMandatory, financeRuns, calendarAgenda, financeCycle] = await Promise.all([
+    const [financeSummary, financeAccounts, financeMandatory, financeRuns, calendarAgenda, financeCycle, financeMandatoryOverview] = await Promise.all([
       apiRequest("/api/v2/finance/summary").catch(() => ({})),
       apiRequest("/api/v2/finance/accounts").catch(() => ({ items: [] })),
       apiRequest("/api/v2/finance/mandatory").catch(() => ({ items: [] })),
       apiRequest("/api/v2/finance/mandatory/runs").catch(() => ({ items: [] })),
       apiRequest("/api/v2/calendar/events/agenda" + agendaQuery).catch(() => null),
-      apiRequest("/api/v2/finance/cycle").catch(() => ({}))
+      apiRequest("/api/v2/finance/cycle").catch(() => ({})),
+      apiRequest("/api/v2/finance/mandatory/overview").catch(() => ({}))
     ]);
     snapshot.finance = { summary: financeSummary, accounts: financeAccounts,
-      mandatory: financeMandatory, mandatoryRuns: financeRuns, cycle: financeCycle };
+      mandatory: financeMandatory, mandatoryRuns: financeRuns, cycle: financeCycle,
+      mandatoryOverview: financeMandatoryOverview };
     snapshot.calendar_agenda = calendarAgenda;
     const title = document.getElementById("today-title");
     if (snapshot.family?.name) title.textContent = "Сегодня · " + snapshot.family.name;
