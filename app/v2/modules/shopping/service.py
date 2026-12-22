@@ -15,19 +15,22 @@ def list_items(
     statement = select(ShoppingItem).where(ShoppingItem.family_id == user.family_id)
     if not include_purchased:
         statement = statement.where(ShoppingItem.is_purchased.is_(False))
-    term = search.strip()
-    if term:
-        pattern = f"%{term}%"
-        statement = statement.where(
-            ShoppingItem.title.ilike(pattern) | ShoppingItem.notes.ilike(pattern)
-        )
-    store = store_name.strip()
-    if store:
-        statement = statement.where(ShoppingItem.store_name.ilike(store))
     statement = statement.order_by(
         ShoppingItem.is_purchased.asc(), ShoppingItem.created_at.desc(), ShoppingItem.id.desc()
     )
-    return list(db.scalars(statement).all())
+    items = list(db.scalars(statement).all())
+    # SQLite's lower()/ILIKE handling is ASCII-only; filter text in Python so
+    # Cyrillic names and notes are matched case-insensitively as users expect.
+    term = search.strip().casefold()
+    if term:
+        items = [
+            item for item in items
+            if term in item.title.casefold() or term in item.notes.casefold()
+        ]
+    store = store_name.strip().casefold()
+    if store:
+        items = [item for item in items if item.store_name.strip().casefold() == store]
+    return items
 
 
 def list_history(
