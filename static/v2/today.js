@@ -815,6 +815,80 @@
     }
   });
 
+  const historyToggle = document.getElementById("shopping-history-toggle");
+  const historyList = document.getElementById("shopping-history-list");
+  historyToggle?.addEventListener("click", async () => {
+    const opening = historyList.hidden;
+    historyList.hidden = !opening;
+    historyToggle.setAttribute("aria-expanded", String(opening));
+    historyToggle.textContent = opening ? "Скрыть историю покупок" : "История покупок";
+    if (!opening) return;
+    historyList.replaceChildren();
+    const loading = document.createElement("p");
+    loading.className = "fc-list-empty";
+    loading.textContent = "Загружаем историю…";
+    historyList.append(loading);
+    try {
+      const result = await apiRequest("/api/v2/shopping/items/history?limit=30");
+      historyList.replaceChildren();
+      if (!result.items.length) {
+        const empty = document.createElement("p");
+        empty.className = "fc-list-empty";
+        empty.textContent = "Покупок пока нет.";
+        historyList.append(empty);
+        return;
+      }
+      result.items.forEach((entry) => {
+        const row = document.createElement("div");
+        row.className = "fc-data-row fc-shopping-history-row";
+        const copy = document.createElement("span");
+        copy.className = "fc-shopping-copy";
+        const title = document.createElement("strong");
+        title.textContent = entry.title;
+        const meta = document.createElement("small");
+        const purchasedDate = entry.purchased_at
+          ? new Date(entry.purchased_at).toLocaleDateString("ru-RU")
+          : "";
+        meta.textContent = [entry.quantity, entry.store_name, purchasedDate].filter(Boolean).join(" · ");
+        copy.append(title, meta);
+        const restore = document.createElement("button");
+        restore.type = "button";
+        restore.className = "fc-small-button";
+        restore.textContent = "Вернуть";
+        restore.addEventListener("click", async () => {
+          restore.disabled = true;
+          try {
+            await apiRequest("/api/v2/shopping/items/" + entry.id, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ is_purchased: false })
+            });
+            historyList.hidden = true;
+            historyToggle.click();
+            await showDashboard();
+          } catch (error) {
+            document.getElementById("dashboard-note").textContent = error.message;
+            restore.disabled = false;
+          }
+        });
+        row.append(copy, restore);
+        historyList.append(row);
+      });
+      if (result.total > result.items.length) {
+        const more = document.createElement("p");
+        more.className = "fc-list-empty";
+        more.textContent = "Показаны последние 30 из " + result.total + " покупок.";
+        historyList.append(more);
+      }
+    } catch (error) {
+      historyList.replaceChildren();
+      const failed = document.createElement("p");
+      failed.className = "fc-list-empty";
+      failed.textContent = error.message;
+      historyList.append(failed);
+    }
+  });
+
   document.getElementById("quick-shopping-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = event.currentTarget;

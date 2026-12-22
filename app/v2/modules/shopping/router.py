@@ -34,6 +34,21 @@ def build_shopping_router(session_dependency):
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         return service.serialize_item(item)
 
+    @router.get("/history")
+    def get_history(
+        limit: int = Query(default=30, ge=1, le=100),
+        offset: int = Query(default=0, ge=0),
+        user: User = Depends(current_user),
+        db: Session = Depends(session_dependency),
+    ):
+        items, total = service.list_history(db, user, limit, offset)
+        return {
+            "items": [service.serialize_item(item) for item in items],
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+        }
+
     @router.patch("/{item_id}")
     def patch_item(
         item_id: int,

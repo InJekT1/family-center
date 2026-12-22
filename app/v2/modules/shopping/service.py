@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ...modules.identity.models import User
@@ -16,6 +16,23 @@ def list_items(db: Session, user: User, include_purchased: bool = True) -> list[
         ShoppingItem.is_purchased.asc(), ShoppingItem.created_at.desc(), ShoppingItem.id.desc()
     )
     return list(db.scalars(statement).all())
+
+
+def list_history(
+    db: Session, user: User, limit: int = 30, offset: int = 0
+) -> tuple[list[ShoppingItem], int]:
+    if user.family_id is None:
+        return [], 0
+    base = select(ShoppingItem).where(
+        ShoppingItem.family_id == user.family_id,
+        ShoppingItem.is_purchased.is_(True),
+    )
+    total = db.scalar(select(func.count()).select_from(base.subquery())) or 0
+    rows = db.scalars(
+        base.order_by(ShoppingItem.purchased_at.desc(), ShoppingItem.id.desc())
+        .limit(limit).offset(offset)
+    ).all()
+    return list(rows), total
 
 
 def create_item(db: Session, user: User, payload: ShoppingItemCreate) -> ShoppingItem:

@@ -1,4 +1,5 @@
 import unittest
+from datetime import datetime
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -31,6 +32,7 @@ class V2ShoppingApiTests(unittest.TestCase):
             db.flush()
             foreign = ShoppingItem(
                 family_id=other.id, created_by=user.id, title="Чужой товар",
+                is_purchased=True, purchased_at=datetime.utcnow(),
             )
             db.add(foreign)
             db.commit()
@@ -94,6 +96,43 @@ class V2ShoppingApiTests(unittest.TestCase):
                 f"/api/v2/shopping/items/{item_id}", headers=self.headers()
             ).status_code,
             204,
+        )
+
+    def test_history_is_family_scoped_sorted_and_can_be_restored(self):
+        older = self.client.post(
+            "/api/v2/shopping/items", json={"title": "Сахар"}, headers=self.headers()
+        )
+        newer = self.client.post(
+            "/api/v2/shopping/items", json={"title": "Кофе"}, headers=self.headers()
+        )
+        self.assertEqual(older.status_code, 201)
+        self.assertEqual(newer.status_code, 201)
+        for response in (older, newer):
+            purchased = self.client.patch(
+                f"/api/v2/shopping/items/{response.json()['id']}",
+                json={"is_purchased": True}, headers=self.headers(),
+            )
+            self.assertEqual(purchased.status_code, 200)
+        history = self.client.get("/api/v2/shopping/items/history?limit=1")
+        self.assertEqual(history.status_code, 200)
+        self.assertEqual(history.json()["total"], 2)
+        self.assertEqual(len(history.json()["items"]), 1)
+        self.assertEqual(history.json()["items"][0]["title"], "Кофе")
+        self.assertEqual(
+            self.client.get("/api/v2/shopping/items/history?limit=100").json()["total"], 2
+        )
+        item_id = history.json()["items"][0]["id"]
+        restored = self.client.patch(
+            f"/api/v2/shopping/items/{item_id}",
+            json={"is_purchased": False}, headers=self.headers(),
+        )
+        self.assertFalse(restored.json()["is_purchased"])
+        self.assertIsNone(restored.json()["purchased_at"])
+        self.assertEqual(
+            self.client.get("/api/v2/shopping/items/history").json()["total"], 1
+        )
+        self.assertEqual(
+            self.client.get("/api/v2/shopping/items/history?limit=0").status_code, 422
         )
 
     def test_patch_rejects_null_for_required_columns(self):

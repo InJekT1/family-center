@@ -260,3 +260,7 @@ button { color: inherit; }
 .fc-subtask-parent-label { display: inline-block; margin-top: 5px; color: var(--fc-muted); font-size: 10px; }
 .fc-subtask-form { margin: 8px 0 4px; padding: 9px; border: 1px solid var(--fc-border); border-radius: 10px; }
 @media (max-width: 420px) { .fc-agenda-subtask { margin-left: 9px; padding-left: 7px; } }
+
+.fc-shopping-history-row { align-items: center; gap: 8px; }
+.fc-shopping-history-row .fc-small-button { flex: 0 0 auto; margin: 0; padding: 6px 9px; font-size: 11px; }
+.fc-shopping-history-row .fc-shopping-copy { min-width: 0; }
