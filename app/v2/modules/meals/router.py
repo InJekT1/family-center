@@ -43,6 +43,21 @@ def build_meals_router(session_dependency):
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+
+    @router.post("/week/copy-to-dated")
+    def copy_week_to_dated(
+        payload: WeeklyMealApplyRequest,
+        _csrf=Depends(require_csrf),
+        user: User = Depends(current_user),
+        db: Session = Depends(session_dependency),
+    ):
+        try:
+            return service.apply_weekly_template(
+                db, user, payload.from_date, payload.days, payload.replace_existing
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
     @router.post("/week/add-to-shopping")
     def add_weekly_ingredients(
         payload: WeeklyMealShoppingRequest,
