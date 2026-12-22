@@ -419,6 +419,56 @@ def list_mandatory(db: Session, user: User):
     ).order_by(FinanceMandatoryPayment.id).all()
 
 
+
+def mandatory_overview(
+    db: Session, user: User, timezone_name: str = "Europe/Moscow"
+) -> dict:
+    """Summarize due dates and unpaid mandatory payments for the active salary cycle."""
+    if not user.family_id:
+        return {"period": None, "items": [], "total": 0.0, "paid_total": 0.0, "remaining_total": 0.0}
+    today = datetime.now(ZoneInfo(timezone_name)).date()
+    period = get_or_create_current_period(db, user.family_id, today, timezone_name)
+    payments = list_mandatory(db, user)
+    runs = list_mandatory_runs(db, user, period.id)
+    paid_ids = {item.mandatory_payment_id for item in runs}
+    items = []
+    for payment in payments:
+        candidates = []
+        year, month = period.start_date.year, period.start_date.month
+        while (year, month) <= (period.end_date.year, period.end_date.month):
+            from calendar import monthrange
+            due = date(year, month, min(payment.due_day, monthrange(year, month)[1]))
+            if period.start_date <= due <= period.end_date:
+                candidates.append(due)
+            if month == 12:
+                year, month = year + 1, 1
+            else:
+                month += 1
+        due_date = min(candidates) if candidates else None
+        is_paid = payment.id in paid_ids
+        status = "paid" if is_paid else (
+            "overdue" if due_date is not None and due_date < today else "upcoming"
+        )
+        items.append({
+            "id": payment.id, "title": payment.title,
+            "expected_amount": round(payment.expected_amount, 2),
+            "due_day": payment.due_day,
+            "due_date": due_date.isoformat() if due_date else None,
+            "category": payment.category, "is_shared": payment.is_shared,
+            "status": status, "paid": is_paid,
+        })
+    total = round(sum(item["expected_amount"] for item in items), 2)
+    paid_total = round(sum(item["expected_amount"] for item in items if item["paid"]), 2)
+    return {
+        "period": serialize_period(period),
+        "items": sorted(items, key=lambda item: (
+            item["due_date"] or "9999-12-31", item["title"].casefold()
+        )),
+        "total": total, "paid_total": paid_total,
+        "remaining_total": round(total - paid_total, 2),
+        "overdue_count": sum(item["status"] == "overdue" for item in items),
+    }
+
 def list_mandatory_runs(db: Session, user: User, period_id: int | None = None):
     """Return payment runs only for mandatory definitions visible to this member."""
     if not user.family_id:
