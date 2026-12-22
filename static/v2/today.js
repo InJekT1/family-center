@@ -190,10 +190,22 @@
       ["breakfast", "lunch", "dinner"].forEach((mealType) => {
         const slot = weekItems.find((item) => item.day_index === day && item.meal_type === mealType);
         const value = slot?.recipe_title || slot?.custom_title || "";
-        const item = document.createElement("span");
+        const item = document.createElement("button");
+        item.type = "button";
         item.className = "fc-meal-slot" + (value ? " is-filled" : "");
         item.textContent = mealNames[mealType] + ": " + (value || "—");
-        item.title = (mealType === "breakfast" ? "Завтрак" : mealType === "lunch" ? "Обед" : "Ужин") + (value ? ": " + value : ": не заполнено");
+        item.title = (mealType === "breakfast" ? "Завтрак" : mealType === "lunch" ? "Обед" : "Ужин") + (value ? ": " + value : ": не заполнено") + " · Нажмите, чтобы изменить";
+        item.setAttribute("aria-label", dayNames[day] + ", " + item.title);
+        item.addEventListener("click", () => {
+          const form = document.getElementById("quick-meal-form");
+          if (!form) return;
+          form.elements.day_index.value = String(day);
+          form.elements.meal_type.value = mealType;
+          form.elements.recipe_id.value = slot?.recipe_id ? String(slot.recipe_id) : "";
+          form.elements.custom_title.value = slot?.custom_title || "";
+          form.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          form.elements.recipe_id.focus({ preventScroll: true });
+        });
         slots.append(item);
       });
       row.append(dayTitle, slots);
@@ -721,7 +733,10 @@
       await apiRequest("/api/v2/tasks", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: input.value })
+        body: JSON.stringify({
+          title: input.value,
+          due_at: form.elements.due_at.value || null
+        })
       });
       form.reset();
       await showDashboard();
@@ -818,6 +833,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: values.get("title"),
+          quantity: values.get("quantity") || "",
           store_name: values.get("store_name") || ""
         })
       });

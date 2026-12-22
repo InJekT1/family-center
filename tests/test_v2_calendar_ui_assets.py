@@ -33,6 +33,29 @@ class V2CalendarUiAssetTests(unittest.TestCase):
         self.assertIn("result.created_count", script)
         self.assertIn("result.skipped_count", script)
 
+    def test_weekly_menu_slots_are_directly_editable_from_the_day_view(self):
+        template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn('id="quick-meal-form"', template)
+        self.assertIn('item = document.createElement("button")', script)
+        self.assertIn('form.elements.day_index.value = String(day)', script)
+        self.assertIn('form.elements.meal_type.value = mealType', script)
+        self.assertIn('form.elements.recipe_id.value = slot?.recipe_id', script)
+        self.assertIn('form.scrollIntoView({ behavior: "smooth"', script)
+
+    def test_quick_task_can_be_created_with_a_calendar_deadline(self):
+        template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn('name="due_at" type="datetime-local"', template)
+        self.assertIn('due_at: form.elements.due_at.value || null', script)
+
+    def test_quick_shopping_item_accepts_quantity_and_store(self):
+        template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn('name="quantity" maxlength="60"', template)
+        self.assertIn('quantity: values.get("quantity") || ""', script)
+        self.assertIn('store_name: values.get("store_name") || ""', script)
+
     def test_agenda_renders_all_items_for_selected_day(self):
         script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
         self.assertIn("items.forEach((item) => {", script)

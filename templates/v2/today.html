@@ -95,6 +95,7 @@
         <div class="fc-data-list" id="tasks-list"><p class="fc-list-empty">Пока нет задач.</p></div>
         <form class="fc-quick-form" id="quick-task-form">
           <input name="title" maxlength="200" placeholder="Новая задача" aria-label="Новая задача" required>
+          <input name="due_at" type="datetime-local" aria-label="Срок задачи (необязательно)" title="Срок задачи (необязательно)">
           <button type="submit" aria-label="Добавить задачу">＋</button>
         </form>
       </article>
@@ -220,6 +221,7 @@
         <div class="fc-data-list" id="shopping-history-list" hidden></div>
         <form class="fc-quick-form fc-shopping-form" id="quick-shopping-form">
           <input name="title" maxlength="200" placeholder="Что купить?" aria-label="Что купить" required>
+          <input name="quantity" maxlength="60" placeholder="Количество (необязательно)" aria-label="Количество">
           <input name="store_name" maxlength="100" placeholder="Магазин" aria-label="Магазин">
           <button type="submit" aria-label="Добавить товар">＋</button>
         </form>
