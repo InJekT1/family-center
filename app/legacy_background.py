@@ -13,8 +13,11 @@ def register_legacy_background_jobs(
 ) -> None:
     """Register the legacy push scheduler and daily backup worker on app startup."""
 
-    def run_scheduled_push_tick():
-        if not push_service:
+    def run_scheduled_push_tick(push_service_override=None):
+        active_push_service = (
+            push_service_override if push_service_override is not None else push_service
+        )
+        if not active_push_service:
             return
         now_dt = realtime.now_msk()
         current_minute = now_dt.strftime("%Y-%m-%dT%H:%M")
@@ -41,7 +44,7 @@ def register_legacy_background_jobs(
                                 user.id for user in members
                                 if user.show_tasks and can_user_see(reminder, user.id)
                             ]
-                            push_service.send_push_to_users(
+                            active_push_service.send_push_to_users(
                                 targets, "⏰ Напоминание", reminder.title, "/?tab=tasks", db
                             )
 
