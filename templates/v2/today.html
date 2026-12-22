@@ -130,6 +130,10 @@
           </div>
         </div>
         <div class="fc-calendar-task-tools" id="calendar-task-tools">
+          <label for="calendar-item-type-filter">Тип</label>
+          <select id="calendar-item-type-filter" aria-label="Тип записей календаря">
+            <option value="all">События и задачи</option><option value="events">Только события</option><option value="tasks">Только задачи</option>
+          </select>
           <label for="calendar-task-filter">Показать</label>
           <select id="calendar-task-filter" aria-label="Фильтр задач">
             <option value="all">Все задачи</option>
@@ -181,6 +185,10 @@
           </form>
         </details>
         <div class="fc-data-list" id="finance-transactions"><p class="fc-list-empty">Операций пока нет.</p></div>
+        <details class="fc-meal-tools" id="finance-breakdown-tools">
+          <summary>Аналитика текущего периода</summary>
+          <div class="fc-data-list" id="finance-breakdown" aria-live="polite"><p class="fc-list-empty">Загрузка аналитики…</p></div>
+        </details>
         <form class="fc-quick-form fc-finance-form" id="quick-finance-form">
           <select name="entry_type" aria-label="Тип операции"><option value="expense">Расход</option><option value="income">Доход</option></select>
           <input name="category" maxlength="80" placeholder="Категория" aria-label="Категория" required>
@@ -228,6 +236,7 @@
           <span class="fc-card-link">Список</span>
         </div>
         <div class="fc-shopping-count" id="shopping-count">0 товаров</div>
+        <div class="fc-data-list" id="shopping-store-summary" aria-live="polite"><p class="fc-list-empty">Сводка по магазинам появится здесь.</p></div>
         <div class="fc-data-list" id="shopping-list"><p class="fc-list-empty">Список пока пуст.</p></div>
         <button type="button" class="fc-text-button" id="shopping-history-toggle" aria-expanded="false">История покупок</button>
         <div class="fc-data-list" id="shopping-history-list" hidden></div>
@@ -493,6 +502,20 @@
           <div class="fc-card-title"><span class="fc-card-icon">♡</span> Здоровье семьи</div>
           <span class="fc-card-link">Записи и напоминания</span>
         </div>
+        <div class="fc-calendar-task-tools fc-health-filters">
+          <input id="health-filter-member" type="search" maxlength="120" placeholder="Член семьи" aria-label="Фильтр по члену семьи">
+          <select id="health-filter-type" aria-label="Тип медицинской записи">
+            <option value="">Все типы</option><option value="appointment">Приёмы</option>
+            <option value="medication">Лекарства</option><option value="vaccination">Прививки</option>
+            <option value="measurement">Измерения</option><option value="note">Заметки</option>
+          </select>
+          <select id="health-filter-status" aria-label="Статус медицинской записи">
+            <option value="">Все статусы</option><option value="planned">Запланировано</option>
+            <option value="active">Активно</option><option value="completed">Завершено</option>
+            <option value="cancelled">Отменено</option>
+          </select>
+          <button type="button" class="fc-small-button" id="health-filter-reset">Сбросить</button>
+        </div>
         <div class="fc-health-list" id="health-list"><p class="fc-list-empty">Загрузка медицинских записей…</p></div>
         <details class="fc-meal-tools">
           <summary>Добавить запись</summary>
@@ -527,6 +550,13 @@
         </div>
         <div class="fc-home-reminders" id="home-reminders" aria-live="polite"><p class="fc-list-empty">Загрузка сроков…</p></div>
         <input id="home-search" class="fc-home-search" type="search" maxlength="120" placeholder="Поиск по вещи, комнате или месту хранения" aria-label="Поиск вещей">
+        <div class="fc-calendar-task-tools fc-home-filters">
+          <input id="home-category-filter" type="search" maxlength="80" placeholder="Категория" aria-label="Фильтр по категории">
+          <input id="home-room-filter" type="search" maxlength="80" placeholder="Комната" aria-label="Фильтр по комнате">
+          <select id="home-shared-filter" aria-label="Видимость вещи">
+            <option value="">Все вещи</option><option value="true">Общие</option><option value="false">Личные</option>
+          </select>
+        </div>
         <div class="fc-home-list" id="home-list"><p class="fc-list-empty">Загрузка каталога…</p></div>
         <details class="fc-meal-tools">
           <summary>Добавить вещь</summary>
