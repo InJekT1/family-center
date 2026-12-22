@@ -38,15 +38,17 @@ Report these values without changing data:
 3. Invalid or orphaned family/user/category/account references.
 4. Unknown transaction types, non-positive amounts, missing timestamps, and
    category mismatches.
-5. Duplicate source identities and conflicts against previously migrated
+5. Every PiggyBank's source ID, owner, visibility, current balance and target;
+   unsupported per-user allow-lists and allocation metadata block migration.
+6. Duplicate source identities and conflicts against previously migrated
    provenance keys.
-6. Source and projected balances per PiggyBank, with differences shown (not
+7. Source and projected balances per PiggyBank, with differences shown (not
    auto-adjusted).
-7. Mandatory-payment definitions and paid-state records, separated by period
+8. Mandatory-payment definitions and paid-state records, separated by period
    availability.
-8. Period labels and snapshots that cannot be deterministically mapped to
+9. Period labels and snapshots that cannot be deterministically mapped to
    salary-aligned inclusive boundaries.
-9. Per-family status: `ready`, `ready_with_warnings`, or `blocked`, with
+10. Per-family status: `ready`, `ready_with_warnings`, or `blocked`, with
    explicit reasons.
 
 ## Reconciliation gates

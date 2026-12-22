@@ -42,6 +42,46 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         self.assertFalse(report["migration_performed"])
         self.assertFalse(report["database_mutated"])
 
+    def test_piggy_bank_balances_are_reported_individually_with_source_identity(self):
+        data = fixture()
+        data["piggy_banks"].append({
+            "id": 14, "family_id": 1, "owner_id": 10, "name": "Reserve",
+            "current_amount": 125.25, "target_amount": 500, "is_shared": False,
+            "sub_tag": None, "is_main": False, "months_to_goal": 1,
+            "allocation_percent": 0, "is_manual_percent": False, "allowed_users": "",
+        })
+        report = build_report(data)
+        family = report["families"][0]
+        self.assertEqual(len(family["piggy_banks"]), 2)
+        self.assertEqual(
+            [(bank["source_id"], bank["current_amount"]) for bank in family["piggy_banks"]],
+            [(4, 40.0), (14, 125.25)],
+        )
+        self.assertEqual(family["piggy_bank_balance_total"], 165.25)
+
+    def test_unrepresentable_piggy_bank_visibility_and_allocation_metadata_block(self):
+        data = fixture()
+        data["piggy_banks"][0].update({
+            "allowed_users": "10,11",
+            "allocation_percent": 25,
+            "is_manual_percent": True,
+        })
+        report = build_report(data)
+        reasons = report["families"][0]["blocking_reasons"]
+        self.assertTrue(any("allowed_users" in reason for reason in reasons))
+        self.assertTrue(any("allocation_percent" in reason for reason in reasons))
+        self.assertTrue(any("is_manual_percent" in reason for reason in reasons))
+        self.assertEqual(report["families"][0]["piggy_banks"][0]["legacy_metadata"]["allowed_users"], "10,11")
+
+    def test_malformed_archived_and_remember_amount_flags_block(self):
+        data = fixture()
+        data["transactions"][0]["is_archived"] = "sometimes"
+        data["mandatory_payments"][0]["remember_amount"] = "sometimes"
+        report = build_report(data)
+        reasons = report["families"][0]["blocking_reasons"]
+        self.assertTrue(any("archived-state flag" in reason for reason in reasons))
+        self.assertTrue(any("remember-amount flag" in reason for reason in reasons))
+
     def test_period_snapshot_is_inventoried_but_not_migrated(self):
         data = fixture()
         data["period_close_snapshots"] = [{

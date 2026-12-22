@@ -77,6 +77,7 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             "source_counts": {table: 0 for table in FINANCE_TABLES},
             "transaction_totals": {},
             "piggy_bank_balance_total": 0.0,
+            "piggy_banks": [],
             "mandatory_payment_definitions": 0,
             "period_close_snapshots": [],
             "archived_transaction_count": 0,
@@ -154,10 +155,20 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         if is_salary_contribution is None:
             report["blocking_reasons"].append(f"transaction {row_id}: malformed or missing salary-contribution flag")
         grouping = f"{entry_type or 'unknown'}:{'personal' if is_personal is True else 'shared'}"
-        if row.get("is_archived") in (True, 1, "1"):
-            report["archived_transaction_count"] += 1
+        if "is_archived" in row:
+            archived = _boolean(row.get("is_archived"))
+            if archived is None:
+                report["blocking_reasons"].append(
+                    f"transaction {row_id}: malformed or missing archived-state flag"
+                )
+            elif archived:
+                report["archived_transaction_count"] += 1
+            else:
+                report["active_transaction_count"] += 1
         else:
-            report["active_transaction_count"] += 1
+            report["warnings"].append(
+                f"transaction {row_id}: archived-state field unavailable in source extract"
+            )
         if is_salary_contribution is True:
             report["salary_contribution_count"] += 1
         period_label = str(row.get("period_label") or "").strip() or "<empty>"
@@ -194,11 +205,62 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             report["blocking_reasons"].append(f"piggy bank {row.get('id')}: owner missing or belongs to another family")
         if _boolean(row.get("is_shared")) is None:
             report["blocking_reasons"].append(f"piggy bank {row.get('id')}: malformed or missing privacy flag")
+        bank_id = row.get("id")
         amount = _number(row.get("current_amount"))
+        target = _number(row.get("target_amount", 0))
         if amount is None:
-            report["blocking_reasons"].append(f"piggy bank {row.get('id')}: invalid current balance")
+            report["blocking_reasons"].append(f"piggy bank {bank_id}: invalid current balance")
         else:
             report["piggy_bank_balance_total"] = round(report["piggy_bank_balance_total"] + amount, 2)
+        if target is None or target < 0:
+            report["blocking_reasons"].append(f"piggy bank {bank_id}: invalid target amount")
+
+        # Keep every legacy account's identity and balance visible in the report;
+        # never reduce account reconciliation to a family-wide sum.
+        report["piggy_banks"].append({
+            "source_id": bank_id,
+            "name": str(row.get("name") or ""),
+            "owner_id": row.get("owner_id"),
+            "current_amount": amount,
+            "target_amount": target,
+            "is_shared": _boolean(row.get("is_shared")),
+            "legacy_metadata": {
+                "sub_tag": row.get("sub_tag"),
+                "is_main": row.get("is_main"),
+                "months_to_goal": row.get("months_to_goal"),
+                "allocation_percent": row.get("allocation_percent"),
+                "is_manual_percent": row.get("is_manual_percent"),
+                "allowed_users": row.get("allowed_users"),
+            },
+        })
+
+        # V2 currently has owner/shared visibility only and no equivalent
+        # fields for the legacy per-user allow-list or allocation metadata.
+        allowed_users = str(row.get("allowed_users") or "").strip()
+        if allowed_users:
+            report["blocking_reasons"].append(
+                f"piggy bank {bank_id}: non-empty allowed_users cannot be represented by V2 visibility"
+            )
+        for field in ("is_main", "is_manual_percent"):
+            if field in row and _boolean(row.get(field)) is None:
+                report["blocking_reasons"].append(
+                    f"piggy bank {bank_id}: malformed {field} flag"
+                )
+        metadata_defaults = {
+            "sub_tag": None,
+            "months_to_goal": 1,
+            "allocation_percent": 0,
+            "is_main": False,
+            "is_manual_percent": False,
+        }
+        for field, default in metadata_defaults.items():
+            value = row.get(field, default)
+            if field in {"is_main", "is_manual_percent"} and value is not None:
+                value = _boolean(value)
+            if value != default:
+                report["blocking_reasons"].append(
+                    f"piggy bank {bank_id}: legacy {field} metadata requires an explicit V2 mapping"
+                )
 
     for row in mandatory:
         report = report_for(row.get("family_id"))
@@ -213,6 +275,10 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
                 report["blocking_reasons"].append(f"mandatory payment {row.get('id')}: owner missing or belongs to another family")
         if _boolean(row.get("is_shared")) is None:
             report["blocking_reasons"].append(f"mandatory payment {row.get('id')}: malformed or missing privacy flag")
+        if "remember_amount" in row and _boolean(row.get("remember_amount")) is None:
+            report["blocking_reasons"].append(
+                f"mandatory payment {row.get('id')}: malformed remember-amount flag"
+            )
         paid_flag = _boolean(row.get("is_paid_this_month"))
         if paid_flag is None:
             report["blocking_reasons"].append(f"mandatory payment {row.get('id')}: malformed or missing paid-state flag")
@@ -301,6 +367,7 @@ def human_summary(report: dict[str, Any]) -> str:
             f"tx={family['source_counts']['transactions']} | "
             f"transaction groups={len(family['transaction_totals'])} | "
             f"piggy-bank balance sum={family['piggy_bank_balance_total']:.2f} | "
+            f"individual piggy banks={len(family['piggy_banks'])} | "
             f"mandatory definitions={family['mandatory_payment_definitions']} | "
             f"archived tx={family['archived_transaction_count']} | "
             f"active tx={family['active_transaction_count']} | "
