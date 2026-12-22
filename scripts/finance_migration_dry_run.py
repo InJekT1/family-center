@@ -109,7 +109,6 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
     for category in categories:
         report = report_for(category.get("family_id"))
         if report is None:
-            global_exceptions.append({"table": "categories", "id": category.get("id"), "reason": "missing family"})
             continue
         category_type = str(category.get("t_type") or "").strip().lower()
         category_name = str(category.get("name") or "").strip()
@@ -326,6 +325,12 @@ def build_read_only_engine(database_path: Path) -> Engine:
     return create_engine(url, connect_args={"uri": True}, pool_pre_ping=True)
 
 
+def has_blockers(report: dict[str, Any]) -> bool:
+    return bool(report["global_exceptions"]) or any(
+        family["status"] == "blocked" for family in report["families"]
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("database", help="Path to legacy SQLite DB (opened read-only)")
@@ -344,7 +349,7 @@ def main() -> int:
     serialized = json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True)
     if args.json_path:
         Path(args.json_path).expanduser().write_text(serialized + "\n", encoding="utf-8")
-    return 2 if any(family["status"] == "blocked" for family in report["families"]) else 0
+    return 2 if has_blockers(report) else 0
 
 
 if __name__ == "__main__":

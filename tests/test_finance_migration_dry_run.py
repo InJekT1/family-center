@@ -6,7 +6,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.exc import OperationalError
 
 from scripts.finance_migration_dry_run import (
-    build_read_only_engine, build_report, extract, human_summary,
+    build_read_only_engine, build_report, extract, has_blockers, human_summary,
 )
 
 
@@ -195,6 +195,13 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         report = build_report(data)
         self.assertIn({"table": "transactions", "id": 99, "reason": "missing family"},
                       report["global_exceptions"])
+
+    def test_global_orphan_exceptions_make_dry_run_blocked(self):
+        data = fixture()
+        data["categories"].append({"id": 99, "family_id": 404, "t_type": "expense", "name": "Orphan"})
+        report = build_report(data)
+        self.assertEqual(len(report["global_exceptions"]), 1)
+        self.assertTrue(has_blockers(report))
 
     def test_human_summary_is_clear_about_read_only_mode(self):
         summary = human_summary(build_report(fixture()))
