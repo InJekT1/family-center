@@ -66,7 +66,8 @@
   ];
   const emptyState = () => ({
     level: null, mode: "level", known: [], favorites: [], lessons: 0,
-    correct: 0, answered: 0, placement: null, lessonCursor: 0, review: {}
+    correct: 0, answered: 0, placement: null, lessonCursor: 0, review: {},
+    daily: { date: "", step: 0, completedDates: [], totalMinutes: 0, sessions: 0 }
   });
   let state = emptyState();
   let storageKey = null;
@@ -105,6 +106,15 @@
         state.answered = Number.isSafeInteger(state.answered) && state.answered >= 0 ? state.answered : 0;
         state.lessonCursor = Number.isSafeInteger(state.lessonCursor) && state.lessonCursor >= 0 ? state.lessonCursor : 0;
         state.review = state.review && typeof state.review === "object" && !Array.isArray(state.review) ? state.review : {};
+        const savedDaily = state.daily && typeof state.daily === "object" && !Array.isArray(state.daily) ? state.daily : {};
+        state.daily = {
+          date: typeof savedDaily.date === "string" ? savedDaily.date : "",
+          step: Number.isInteger(savedDaily.step) ? Math.min(4, Math.max(0, savedDaily.step)) : 0,
+          completedDates: Array.isArray(savedDaily.completedDates) ? [...new Set(savedDaily.completedDates.filter((day) => /^\\d{4}-\\d{2}-\\d{2}$/.test(day)))].slice(-365) : [],
+          totalMinutes: Number.isSafeInteger(savedDaily.totalMinutes) && savedDaily.totalMinutes >= 0 ? savedDaily.totalMinutes : 0,
+          sessions: Number.isSafeInteger(savedDaily.sessions) && savedDaily.sessions >= 0 ? savedDaily.sessions : 0
+        };
+        ensureDailyDate();
         if (state.placement && (!Number.isInteger(state.placement.score) || !levels.includes(state.placement.level))) state.placement = null;
       }
     } catch (_) {
@@ -148,10 +158,49 @@
       ? "Входной тест: " + state.placement.score + " из 24, ориентир " + state.placement.level + ". Прогресс хранится отдельно для каждого профиля на этом устройстве."
       : "Уровень можно определить тестом или выбрать вручную. Прогресс хранится отдельно для каждого профиля на этом устройстве.";
     updateLevel();
+    renderDailyPlan();
+    $("#english-stat-minutes").textContent = state.daily.totalMinutes;
+    $("#english-stat-days").textContent = state.daily.completedDates.length;
   };
   const normalizeTerm = (value) => String(value || "").trim().toLocaleLowerCase("en").replace(/\s+/g, " ");
   const uniqueCatalog = (items) => [...new Map(items.map((item) => [(item.id >= 100 && item.id < 126 ? "letter:" : "word:") + normalizeTerm(item.en), item])).values()];
   const A1_WORD_TARGET = 700;
+  const dailySteps = [
+    { title: "Новые слова", duration: 5, description: "Пройди несколько карточек, послушай произношение и прочитай примеры.", view: "learn" },
+    { title: "Практика", duration: 7, description: "Закрепи слова в игре «Перевод». Сначала попробуй ответить без подсказок.", view: "games" },
+    { title: "Повторение", duration: 5, description: "Открой карточки слов и повтори те, которые уже пора освежить.", view: "words" },
+    { title: "Проверка", duration: 3, description: "Переключи игру на режим «На слух» и проверь, узнаёшь ли слова без текста.", view: "games" }
+  ];
+  const localDayKey = () => {
+    const now = new Date();
+    return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+  };
+  const ensureDailyDate = () => {
+    const today = localDayKey();
+    if (state.daily.date !== today) {
+      state.daily.date = today;
+      state.daily.step = state.daily.completedDates.includes(today) ? 4 : 0;
+    }
+  };
+  const renderDailyPlan = () => {
+    const panel = $("#english-daily-plan");
+    if (!panel) return;
+    panel.hidden = !state.level;
+    if (!state.level) return;
+    ensureDailyDate();
+    const step = dailySteps[state.daily.step] || null;
+    $("#english-daily-progress").textContent = step
+      ? "Шаг " + (state.daily.step + 1) + " из 4 · 20 минут"
+      : "20 из 20 минут · план выполнен";
+    $("#english-daily-bar").style.width = (state.daily.step >= 4 ? 100 : state.daily.step * 25) + "%";
+    $("#english-daily-title").textContent = step ? step.title + " · " + step.duration + " мин" : "Отличная работа!";
+    $("#english-daily-description").textContent = step
+      ? step.description
+      : "Сегодняшнее занятие завершено. Завтра появится новый план, а прогресс сохранится.";
+    $("#english-daily-open").hidden = !step;
+    $("#english-daily-complete").hidden = !step;
+    $("#english-daily-complete").textContent = state.daily.step === 3 ? "Завершить занятие" : "Готово · следующий блок";
+  };
   const a1UniqueWordCount = () => uniqueCatalog(words.filter((word) => word.level === "A1")).length;
   const lessonCatalog = () => {
     const catalog = uniqueCatalog(words.filter((word) => levels.indexOf(word.level) <= levels.indexOf(state.level || "A1")));
@@ -165,8 +214,10 @@
     state.level = levels.includes(level) ? level : "A1";
     state.mode = mode;
     state.lessonCursor = 0;
+    ensureDailyDate();
     persist();
     $("#english-onboarding").hidden = true;
+    $("#english-daily-plan").hidden = false;
     $("#english-placement").hidden = true;
     $("#english-placement-result").hidden = true;
     $("#english-lesson").hidden = false;
@@ -317,6 +368,7 @@
       document.getElementById("english-card").hidden = true;
       showView("learn");
       $("#english-onboarding").hidden = !!state.level;
+      $("#english-daily-plan").hidden = !state.level;
       $("#english-lesson").hidden = !state.level;
       $("#english-placement").hidden = true;
       $("#english-placement-result").hidden = true;
@@ -349,6 +401,34 @@
       updateStats();
     });
   });
+  $("#english-daily-open").addEventListener("click", () => {
+    ensureDailyDate();
+    const step = dailySteps[state.daily.step];
+    if (!step) return;
+    showView(step.view);
+    if (step.view === "learn") {
+      $("#english-onboarding").hidden = true;
+      $("#english-lesson").hidden = false;
+      renderLesson();
+    } else if (step.view === "games") {
+      gameMode = state.daily.step === 3 ? "listen" : "translate";
+      renderGame();
+    } else if (step.view === "words") {
+      renderWord();
+    }
+  });
+  $("#english-daily-complete").addEventListener("click", () => {
+    ensureDailyDate();
+    if (state.daily.step >= 4) return;
+    state.daily.step += 1;
+    if (state.daily.step === 4 && !state.daily.completedDates.includes(state.daily.date)) {
+      state.daily.completedDates.push(state.daily.date);
+      state.daily.totalMinutes += 20;
+      state.daily.sessions += 1;
+    }
+    persist();
+    if (state.daily.step >= 4) showView("learn");
+  });
   $("#english-start-zero").addEventListener("click", () => setLevel("A1", "zero"));
   $("#english-start-test").addEventListener("click", () => {
     placementIndex = 0;
@@ -372,6 +452,7 @@
   $("#english-change-level").addEventListener("click", () => {
     state.level = null;
     state.mode = "level";
+    $("#english-daily-plan").hidden = true;
     persist();
     showView("learn");
     $("#english-lesson").hidden = true;

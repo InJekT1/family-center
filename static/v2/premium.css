@@ -440,3 +440,11 @@ input, select, textarea { color-scheme: inherit; }
 
 .fc-english-game-modes{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 .fc-english-game-modes button[aria-pressed=true]{border-color:var(--fc-accent);background:var(--fc-surface-soft);color:var(--fc-text);font-weight:700}
+
+/* Daily 20-minute English routine */
+.fc-english-daily{margin:0 0 18px;padding:15px;border:1px solid var(--fc-border);border-radius:15px;background:var(--fc-surface-soft)}
+.fc-english-daily-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px}
+.fc-english-daily-head span{color:var(--fc-muted);font-size:11px;font-variant-numeric:tabular-nums}
+.fc-english-daily h3{margin:10px 0 5px;font-size:16px}
+.fc-english-daily p{margin:0;color:var(--fc-muted);font-size:12px;line-height:1.5}
+.fc-english-daily .fc-english-progress{margin:10px 0}
