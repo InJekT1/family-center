@@ -169,3 +169,14 @@ belong to the same family as the source row. Missing or cross-family destination
 rows abort the transaction before any provenance record is written. This is
 still a provenance verification step; it does not itself create or copy finance
 records.
+
+
+### Deterministic V2-shaped projections
+
+The read-only report now includes explicit V2-shaped projections for finance
+categories and eligible transactions. Transaction projections preserve source
+ID, family/user, type, category, amount, comment, privacy and salary-contribution
+flags, occurrence timestamp, and the calculated inclusive period boundaries.
+They deliberately do not invent a destination period ID: period rows must be
+created and verified separately before a transaction writer can attach them.
+The projections are sorted deterministically and remain non-mutating.

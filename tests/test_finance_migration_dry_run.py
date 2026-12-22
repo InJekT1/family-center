@@ -47,6 +47,38 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         self.assertFalse(report["migration_performed"])
         self.assertFalse(report["database_mutated"])
 
+    def test_category_projection_preserves_identity_type_and_name(self):
+        family = build_report(fixture())["families"][0]
+        self.assertEqual(family["projected_v2_categories"], [{
+            "source_id": 2, "family_id": 1, "entry_type": "expense",
+            "name": "Food", "is_active": True,
+        }])
+
+    def test_transaction_projection_contains_period_bounds_and_all_v2_fields(self):
+        family = build_report(fixture())["families"][0]
+        projected = family["projected_v2_transactions"]
+        self.assertEqual(len(projected), 1)
+        row = projected[0]
+        self.assertEqual(row["source_id"], 3)
+        self.assertEqual(row["user_id"], 10)
+        self.assertEqual(row["entry_type"], "expense")
+        self.assertEqual(row["category"], "Food")
+        self.assertEqual(row["amount"], 12.5)
+        self.assertEqual(row["period_start_date"], "2026-01-10")
+        self.assertEqual(row["period_end_date"], "2026-02-09")
+        self.assertEqual(row["comment"], "")
+
+    def test_transaction_projection_order_is_deterministic(self):
+        data = fixture()
+        second = dict(data["transactions"][0], id=8, amount=20,
+                      created_at="2026-01-11 12:00:00")
+        data["transactions"].append(second)
+        family = build_report(data)["families"][0]
+        self.assertEqual(
+            [row["source_id"] for row in family["projected_v2_transactions"]],
+            [3, 8],
+        )
+
     def test_piggy_bank_balances_are_reported_individually_with_source_identity(self):
         data = fixture()
         data["piggy_banks"].append({

@@ -151,6 +151,8 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             "family_id": family_id,
             "source_counts": {table: 0 for table in FINANCE_TABLES},
             "source_identity_manifest": [],
+            "projected_v2_categories": [],
+            "projected_v2_transactions": [],
             "transaction_totals": {},
             "piggy_bank_balance_total": 0.0,
             "piggy_banks": [],
@@ -254,6 +256,13 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             report["blocking_reasons"].append(
                 f"category {category.get('id')}: name exceeds V2 limit of 80 characters"
             )
+        report["projected_v2_categories"].append({
+            "source_id": category.get("id"),
+            "family_id": category.get("family_id"),
+            "entry_type": category_type,
+            "name": category_name,
+            "is_active": True,
+        })
 
     category_counts = Counter(
         (row.get("family_id"), row.get("t_type"), row.get("name"))
@@ -364,6 +373,27 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             })
         if not str(row.get("category") or "").strip():
             report["blocking_reasons"].append(f"transaction {row_id}: category is empty")
+
+        # A V2 period row is created separately; keep its deterministic bounds
+        # in the projection rather than inventing a destination period_id here.
+        if amount is not None and occurred_on is not None:
+            period_start, period_end = _period_bounds(
+                occurred_on, report["projected_close_day"]
+            )
+            report["projected_v2_transactions"].append({
+                "source_id": row_id,
+                "family_id": family_id,
+                "user_id": row.get("user_id"),
+                "entry_type": entry_type,
+                "category": str(row.get("category") or "").strip(),
+                "amount": amount,
+                "comment": comment or "",
+                "is_personal": is_personal,
+                "is_salary_contribution": is_salary_contribution,
+                "occurred_at": occurred_on.isoformat(),
+                "period_start_date": period_start.isoformat(),
+                "period_end_date": period_end.isoformat(),
+            })
 
     for row in piggy_banks:
         report = report_for(row.get("family_id"))
@@ -571,6 +601,10 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         report["piggy_banks"].sort(key=lambda item: str(item["source_id"]))
         report["source_identity_manifest"].sort(
             key=lambda item: (item["source_table"], item["source_id"])
+        )
+        report["projected_v2_categories"].sort(key=lambda item: str(item["source_id"]))
+        report["projected_v2_transactions"].sort(
+            key=lambda item: (item["occurred_at"], str(item["source_id"]))
         )
         report["projected_v2_mandatory_payments"].sort(
             key=lambda item: str(item["source_id"])
