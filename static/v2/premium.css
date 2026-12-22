@@ -1,0 +1,200 @@
+/* Family Center premium interface layer.
+   Kept separate from feature styles so the visual system can evolve safely. */
+:root {
+  --fc-bg: #101318;
+  --fc-surface: #191e26;
+  --fc-surface-raised: #202733;
+  --fc-surface-soft: #252e3b;
+  --fc-text: #f4f1eb;
+  --fc-muted: #a4a9b2;
+  --fc-border: rgba(224, 214, 196, .13);
+  --fc-accent: #d3b98d;
+  --fc-accent-strong: #b99a69;
+  --fc-green: #8bc6a5;
+  --fc-amber: #dfbd83;
+  --fc-red: #e19a98;
+  --fc-shadow: 0 22px 60px rgba(0, 0, 0, .24);
+  --fc-radius-card: 24px;
+  --fc-radius-control: 14px;
+  --fc-content-width: 1180px;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+:root[data-theme="light"] {
+  --fc-bg: #f2f0eb;
+  --fc-surface: #fffefa;
+  --fc-surface-raised: #ffffff;
+  --fc-surface-soft: #f5f2ec;
+  --fc-text: #252a31;
+  --fc-muted: #747b84;
+  --fc-border: rgba(47, 53, 61, .11);
+  --fc-accent: #8b7049;
+  --fc-accent-strong: #725a38;
+  --fc-green: #287c56;
+  --fc-amber: #966b2d;
+  --fc-red: #ae5350;
+  --fc-shadow: 0 18px 48px rgba(39, 43, 48, .065);
+}
+html { min-height: 100%; scroll-behavior: smooth; }
+body {
+  min-height: 100vh;
+  background: radial-gradient(ellipse at 12% 0%, rgba(181, 151, 105, .09), transparent 34rem), var(--fc-bg);
+  letter-spacing: -.012em;
+}
+:root[data-theme="light"] body {
+  background: radial-gradient(ellipse at 12% 0%, rgba(181, 151, 105, .11), transparent 34rem), var(--fc-bg);
+}
+.fc-app { width: min(var(--fc-content-width), 100%); padding: 30px 34px calc(124px + env(safe-area-inset-bottom)); }
+.fc-topbar {
+  position: sticky; top: 10px; z-index: 20; margin: 0 0 38px; padding: 10px 12px;
+  border: 1px solid var(--fc-border); border-radius: 20px;
+  background: color-mix(in srgb, var(--fc-surface) 86%, transparent);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, .08);
+  backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+}
+.fc-brand { gap: 13px; }
+.fc-brand-mark {
+  width: 46px; height: 46px; border-radius: 16px;
+  border-color: rgba(211, 185, 141, .34);
+  background: linear-gradient(145deg, #34312c, #171b22 72%);
+  color: #e0c69a; box-shadow: inset 0 1px rgba(255,255,255,.12), 0 7px 18px rgba(0,0,0,.18);
+}
+:root[data-theme="light"] .fc-brand-mark { background: linear-gradient(145deg, #f3ead9, #ded1b9); color: #725a38; }
+.fc-brand-name { font-size: 13px; letter-spacing: .13em; }
+.fc-brand-caption { font-size: 12px; letter-spacing: .01em; }
+.fc-icon-button {
+  width: 44px; height: 44px; border-radius: 15px;
+  transition: border-color .18s ease, color .18s ease, background .18s ease, transform .18s ease;
+}
+.fc-icon-button:hover { transform: translateY(-1px); background: var(--fc-surface-soft); }
+.fc-heading { margin: 0 0 28px; align-items: end; }
+.fc-eyebrow { font-size: 11px; letter-spacing: .17em; }
+.fc-heading h1 { font-size: clamp(34px, 5vw, 48px); letter-spacing: -.055em; font-weight: 720; }
+.fc-heading p { font-size: 15px; line-height: 1.55; }
+.fc-date-chip { padding: 10px 14px; border-radius: 99px; font-size: 12px; }
+.fc-grid { gap: 16px; }
+.fc-card {
+  padding: 22px; border-radius: var(--fc-radius-card); box-shadow: var(--fc-shadow);
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+.fc-card:hover { border-color: color-mix(in srgb, var(--fc-accent) 32%, var(--fc-border)); }
+.fc-card-head { margin-bottom: 18px; }
+.fc-card-title { gap: 11px; font-size: 15px; letter-spacing: -.02em; }
+.fc-card-icon { width: 36px; height: 36px; flex-basis: 36px; border-radius: 13px; }
+.fc-card-link { font-size: 13px; }
+.fc-empty { min-height: 68px; padding: 15px; border-radius: 16px; font-size: 13px; line-height: 1.6; }
+.fc-empty-symbol { width: 34px; height: 34px; flex-basis: 34px; border-radius: 12px; }
+.fc-metric-row { gap: 12px; }
+.fc-metric { padding: 16px; border: 1px solid var(--fc-border); border-radius: 17px; }
+.fc-metric-label { font-size: 12px; }
+.fc-metric-value { font-size: 29px; }
+.fc-metric-note { font-size: 11px; }
+.fc-priority { padding: 13px 0; }
+.fc-priority-title { font-size: 13px; }
+.fc-priority-meta { font-size: 11px; }
+.fc-status { padding: 7px 11px; font-size: 11px; }
+.fc-login-card { margin-top: clamp(28px, 8vh, 84px); padding: 32px; border-radius: 28px; }
+.fc-login-card h1 { font-size: 30px; letter-spacing: -.05em; }
+.fc-login-card > p { font-size: 14px; line-height: 1.65; }
+.fc-login-form { gap: 10px; }
+.fc-login-form label { font-size: 13px; }
+.fc-login-form input,
+.fc-meal-form input, .fc-meal-form select, .fc-meal-form textarea,
+.fc-quick-form input, .fc-calendar-controls input, .fc-calendar-task-tools select,
+.fc-finance-form input, .fc-finance-form select, .fc-finance-account-row input {
+  min-height: 44px; border-radius: var(--fc-radius-control); font-size: 14px;
+}
+.fc-login-form input { padding: 0 14px; }
+.fc-login-form input:focus, .fc-meal-form input:focus, .fc-meal-form select:focus,
+.fc-meal-form textarea:focus, .fc-quick-form input:focus, .fc-calendar-controls input:focus,
+.fc-calendar-task-tools select:focus, .fc-finance-form input:focus, .fc-finance-form select:focus {
+  outline: 2px solid color-mix(in srgb, var(--fc-accent) 45%, transparent); outline-offset: 2px;
+}
+.fc-primary-button { min-height: 48px; border-radius: 15px; font-size: 14px; letter-spacing: .01em; }
+.fc-small-button { min-height: 40px; padding: 0 13px; border-radius: 12px; font-size: 12px; }
+.fc-data-list { gap: 4px; }
+.fc-data-row { min-height: 44px; gap: 12px; padding: 8px 4px; font-size: 14px; }
+.fc-data-row input { width: 19px; height: 19px; flex-basis: 19px; }
+.fc-list-empty { font-size: 13px; line-height: 1.5; }
+.fc-quick-form { gap: 9px; }
+.fc-quick-form input { min-height: 46px; padding: 0 14px; font-size: 14px; }
+.fc-quick-form button { width: 46px; height: 46px; flex-basis: 46px; border-radius: 14px; }
+.fc-event-row { gap: 5px; padding: 11px 3px; }
+.fc-event-row strong { font-size: 14px; }
+.fc-event-row span { font-size: 12px; }
+.fc-meal-tools { margin-top: 13px; padding-top: 11px; }
+.fc-meal-tools summary, .fc-task-editor summary, .fc-recipe-edit summary, .fc-recipe-select summary {
+  min-height: 40px; display: flex; align-items: center; font-size: 13px;
+}
+.fc-meal-form { gap: 9px; }
+.fc-meal-form input, .fc-meal-form select, .fc-meal-form textarea { padding: 10px 13px; }
+.fc-meal-form textarea { min-height: 82px; }
+.fc-check-line { min-height: 36px; gap: 9px; font-size: 12px; }
+.fc-finance-metrics { gap: 10px; }
+.fc-finance-metrics > div { padding: 13px; border-radius: 15px; }
+.fc-finance-metrics small { font-size: 12px; }
+.fc-finance-metrics strong { font-size: 16px; }
+.fc-finance-period { font-size: 12px; }
+.fc-finance-row { padding: 10px 0; font-size: 13px; }
+.fc-finance-row strong { font-size: 13px; }
+.fc-finance-account-row { min-height: 44px; font-size: 12px; }
+.fc-finance-account-row input { padding: 7px; font-size: 12px; }
+.fc-finance-account-row button { min-width: 34px; min-height: 34px; border-radius: 10px; }
+.fc-finance-cycle-summary p { font-size: 14px; line-height: 1.5; }
+.fc-birthday-copy small, .fc-birthday-count { font-size: 12px; }
+.fc-birthday-actions { gap: 8px; }
+.fc-birthday-actions .fc-small-button { min-height: 38px; padding: 7px 11px; font-size: 11px; }
+.fc-task-assignees { gap: 8px 12px; padding: 12px; border-radius: 14px; }
+.fc-task-assignees legend, .fc-task-select { font-size: 12px; }
+.fc-calendar-task-tools { gap: 9px; font-size: 12px; }
+.fc-calendar-task-tools select { min-height: 42px; border-radius: 12px; font-size: 13px; }
+.fc-shopping-count { font-size: 12px; }
+.fc-shopping-copy strong { font-size: 14px; }
+.fc-shopping-copy small { font-size: 12px; }
+.fc-meal-day { gap: 7px; padding: 11px 0; }
+.fc-meal-day > strong { font-size: 13px; }
+.fc-meal-slot { font-size: 12px; }
+.fc-dated-meal-row { min-height: 32px; font-size: 12px; }
+.fc-dated-meal-row > strong { font-size: 12px; }
+.fc-footer-note { margin: 24px 0 0; font-size: 12px; line-height: 1.5; }
+.fc-bottom-nav {
+  bottom: max(14px, env(safe-area-inset-bottom)); width: min(620px, calc(100% - 32px));
+  padding: 8px; border-radius: 22px;
+  background: color-mix(in srgb, var(--fc-surface) 88%, transparent);
+  box-shadow: 0 18px 55px rgba(0, 0, 0, .22);
+}
+.fc-nav-item { min-height: 58px; border-radius: 16px; gap: 5px; font-size: 11px; }
+.fc-nav-item span:first-child { font-size: 19px; }
+.fc-nav-item[aria-current="page"] { color: var(--fc-accent); }
+button, a, summary, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+button, a, summary { touch-action: manipulation; }
+button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--fc-accent); outline-offset: 3px; }
+button:disabled { opacity: .55; cursor: not-allowed; }
+@media (max-width: 720px) {
+  .fc-app { padding: 12px 14px calc(112px + env(safe-area-inset-bottom)); }
+  .fc-topbar { top: 6px; margin-bottom: 27px; padding: 8px 10px; border-radius: 18px; }
+  .fc-brand-mark { width: 42px; height: 42px; border-radius: 14px; }
+  .fc-heading { gap: 8px; margin-bottom: 20px; }
+  .fc-heading h1 { font-size: clamp(34px, 9vw, 42px); }
+  .fc-heading p { max-width: 270px; font-size: 13px; }
+  .fc-card { padding: 17px; border-radius: 21px; }
+  .fc-card-head { gap: 8px; }
+  .fc-card-title { font-size: 14px; }
+  .fc-bottom-nav { bottom: max(7px, env(safe-area-inset-bottom)); width: calc(100% - 20px); padding: 6px; border-radius: 19px; }
+  .fc-nav-item { min-height: 54px; font-size: 10px; }
+  .fc-login-card { margin-top: 5vh; padding: 24px 20px; border-radius: 24px; }
+  .fc-finance-account-row { grid-template-columns: minmax(0, 1fr) minmax(74px, auto) 58px 30px 30px; gap: 5px; }
+}
+@media (max-width: 360px) {
+  .fc-app { padding-left: 11px; padding-right: 11px; }
+  .fc-card { padding: 15px; }
+  .fc-nav-item { font-size: 9px; }
+}
+@media (hover: hover) and (pointer: fine) { .fc-card:hover { transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+}

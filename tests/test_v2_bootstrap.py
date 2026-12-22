@@ -52,6 +52,12 @@ class V2BootstrapTests(unittest.TestCase):
         css = self.client.get("/assets/v2/family-center.css")
         self.assertEqual(css.status_code, 200)
         self.assertIn("--fc-bg", css.text)
+        premium = self.client.get("/assets/v2/premium.css")
+        self.assertEqual(premium.status_code, 200)
+        self.assertIn("--fc-accent", premium.text)
+        self.assertIn("env(safe-area-inset-bottom)", premium.text)
+        self.assertIn("@media (prefers-reduced-motion: reduce)", premium.text)
+        self.assertIn("/assets/v2/premium.css", response.text)
 
     def test_dashboard_contract_has_all_primary_widgets(self):
         self.assertEqual(self.client.get("/api/v2/dashboard/snapshot").status_code, 401)
