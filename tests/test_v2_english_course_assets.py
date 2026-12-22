@@ -1,3 +1,4 @@
+import json
 import re
 import unittest
 from pathlib import Path
@@ -57,26 +58,30 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertNotIn('$("#english-open")', self.script)
         self.assertIn('document.getElementById("english-level-badge").textContent', self.script)
 
-    def test_a1_vocabulary_has_two_hundred_unique_thematic_entries(self):
-        vocabulary = (ROOT / "static/v2/english_a1_extra.js").read_text(encoding="utf-8")
-        entries = re.findall(r'\["([^"]+)","[^"]*","[^"]*","[^"]*","([^"]+)"\]', vocabulary)
-        words = [word.strip().casefold() for word, _topic in entries]
-        self.assertEqual(len(words), 78)
-        self.assertEqual(len(set(words)), 78)
-        self.assertGreaterEqual(len({topic for _word, topic in entries}), 8)
-        self.assertIn("A1_WORD_TARGET = 700", self.script)
-        self.assertIn("uniqueCatalog", self.script)
-        self.assertIn('item.id >= 100 && item.id < 126 ? "letter:" : "word:"', self.script)
+    def test_a1_vocabulary_has_seven_hundred_curated_unique_units(self):
+        source = (ROOT / "static/v2/english_a1_full.js").read_text(encoding="utf-8")
+        match = re.search(r"FC_ENGLISH_A1_FULL\\s*=\\s*(\\[[\\s\\S]*\\]);", source)
+        self.assertIsNotNone(match)
+        entries = json.loads(match.group(1))
+        self.assertEqual(len(entries), 700)
+        self.assertTrue(all(len(item) == 7 and all(str(value).strip() for value in item) for item in entries))
+        self.assertEqual(len({item[0] for item in entries}), 700)
+        self.assertEqual(len({item[1].strip().casefold() for item in entries}), 700)
+        self.assertGreaterEqual(len({item[6] for item in entries}), 8)
+        self.assertTrue(all(item[4] and item[5] for item in entries))
+        terms = {item[1].strip().casefold() for item in entries}
+        for required in ("he", "she", "it", "my", "your", "his", "her", "our", "their",
+                         "this", "that", "who", "what", "why", "how", "book", "doctor",
+                         "be", "do", "get", "see", "many", "much", "some", "any", "every"):
+            self.assertIn(required, terms)
+        self.assertIn("FC_ENGLISH_A1_FULL", self.script)
         self.assertIn('id="english-a1-count"', self.template)
-        stage2 = (ROOT / "static/v2/english_a1_stage2.js").read_text(encoding="utf-8")
-        stage2_entries = re.findall(r'\["([^"]+)","[^"]*","[^"]*","[^"]*","([^"]+)"\]', stage2)
-        stage2_words = [word.strip().casefold() for word, _topic in stage2_entries]
-        self.assertEqual(len(stage2_words), 100)
-        self.assertEqual(len(set(stage2_words)), 100)
-        self.assertEqual(len(set(words + stage2_words)), 178)
-        self.assertIn("FC_ENGLISH_A1_EXTRA", self.script)
-        self.assertIn("FC_ENGLISH_A1_STAGE2", self.script)
-        self.assertIn('english_a1_stage2.js', self.template)
+        self.assertIn("english_a1_full.js", self.template)
+        self.assertLess(self.template.index("english_a1_full.js"), self.template.index("/assets/v2/english.js"))
+        self.assertIn('id="english-lesson-example-ru"', self.template)
+        self.assertIn('$("#english-lesson-example-ru").textContent = word.exampleRu || "";', self.script)
+        self.assertNotIn("english_a1_extra.js", self.template)
+        self.assertNotIn("english_a1_stage2.js", self.template)
 
     def test_a1_grammar_has_ten_explained_topics_and_answer_feedback(self):
         grammar = (ROOT / "static/v2/english_grammar_a1.js").read_text(encoding="utf-8")

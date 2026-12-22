@@ -16,28 +16,12 @@
     id: 100 + i, en: letter, ru: "Буква " + letter, pronunciation,
     example: example + " — " + translation, level: "A1"
   }));
-  const words = [
-    ["hello","привет","хэлоу","Hello, Anna!"],["goodbye","до свидания","гудбай","Goodbye, see you!"],
-    ["please","пожалуйста","плиз","Please help me."],["thank you","спасибо","сэнк ю","Thank you very much."],
-    ["yes","да","йес","Yes, I understand."],["no","нет","ноу","No, thank you."],
-    ["water","вода","уотэр","I drink water."],["food","еда","фуд","The food is good."],
-    ["home","дом","хоум","This is my home."],["family","семья","фэмили","My family is here."],
-    ["mother","мама","мазэр","My mother is kind."],["father","папа","фазэр","My father is at home."],
-    ["child","ребёнок","чайлд","The child is happy."],["book","книга","бук","I read a book."],
-    ["friend","друг","фрэнд","She is my friend."],["work","работа","уорк","I go to work."],
-    ["school","школа","скул","The school is big."],["house","дом","хаус","Our house is warm."],
-    ["car","машина","кар","This is our car."],["today","сегодня","тудэй","Today is Monday."],
-    ["tomorrow","завтра","тумороу","See you tomorrow."],["beautiful","красивый","бьютифул","A beautiful day."],
-    ["because","потому что","бикоз","I smile because I am happy."],["usually","обычно","южуэли","I usually walk."],
-    ["although","хотя","олзоу","Although it rains, we go."],["environment","окружающая среда","инвайронмент","We protect the environment."],
-    ["achievement","достижение","эчивмент","It was a great achievement."],["reliable","надёжный","рилайэбл","This source is reliable."]
-  ].map(([en, ru, pronunciation, example], i) => ({
-    id: i, en, ru, pronunciation, example, level: i < 22 ? "A1" : i < 24 ? "A2" : "B1"
-  })).concat((window.FC_ENGLISH_A1_EXTRA || []).map(([en, ru, pronunciation, example, topic], i) => ({
-    id: 1000 + i, en, ru, pronunciation, example, topic, level: "A1"
-  }))).concat((window.FC_ENGLISH_A1_STAGE2 || []).map(([en, ru, pronunciation, example, topic], i) => ({
-    id: 2000 + i, en, ru, pronunciation, example, topic, level: "A1"
-  })));
+  const legacyLevelWords = [{"en":"because","ru":"потому что","pron":"бикоз","example":"I smile because I am happy."},{"en":"usually","ru":"обычно","pron":"южуэли","example":"I usually walk."},{"en":"although","ru":"хотя","pron":"олзоу","example":"Although it rains, we go."},{"en":"environment","ru":"окружающая среда","pron":"инвайронмент","example":"We protect the environment."},{"en":"achievement","ru":"достижение","pron":"эчивмент","example":"It was a great achievement."},{"en":"reliable","ru":"надёжный","pron":"рилайэбл","example":"This source is reliable."}].map(([en, ru, pronunciation, example], index) => ({
+    id: 22 + index, en, ru, pronunciation, example, level: index < 2 ? "A2" : "B1"
+  }));
+  const words = (window.FC_ENGLISH_A1_FULL || []).map(([id, en, ru, pronunciation, example, exampleRu, topic]) => ({
+    id, en, ru, pronunciation, example, exampleRu, topic, level: "A1"
+  })).concat(legacyLevelWords);
   const questions = [
     ["A1","Choose the correct word: «яблоко»",["apple","apply","April"],0],
     ["A1","Complete: I ___ a student.",["am","is","are"],0],
@@ -243,6 +227,8 @@
     $("#english-lesson-translation").textContent = word.ru;
     $("#english-lesson-pronunciation").textContent = word.pronunciation;
     $("#english-lesson-example").textContent = word.example;
+    $("#english-lesson-example-ru").textContent = word.exampleRu || "";
+    $("#english-lesson-example-ru").hidden = !word.exampleRu;
     $("#english-lesson-feedback").textContent = "";
     $("#english-lesson-speak").textContent = "Прослушать";
   };
