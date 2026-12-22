@@ -115,6 +115,18 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         )
         self.assertEqual(deleted.status_code, 204)
 
+    def test_recipe_patch_rejects_null_and_blank_required_fields(self):
+        recipe = self.create_recipe()
+        for field in ("category", "title", "ingredients", "instructions", "is_shared"):
+            response = self.client.patch(f"/api/v2/recipes/{recipe['id']}", json={field: None}, headers=self.headers())
+            self.assertEqual(response.status_code, 422, field)
+        for field in ("category", "title", "ingredients"):
+            response = self.client.patch(f"/api/v2/recipes/{recipe['id']}", json={field: "   "}, headers=self.headers())
+            self.assertEqual(response.status_code, 422, field)
+        saved = self.client.get("/api/v2/recipes").json()["recipes"][0]
+        self.assertEqual(saved["title"], "Сырники")
+        self.assertEqual(saved["ingredients"], "Творог, яйцо, мука")
+
     def test_recipe_ingredients_add_to_shopping_and_skip_duplicates(self):
         recipe = self.create_recipe(
             ingredients="Творог, яйцо\\nМука; Соль, яйцо"

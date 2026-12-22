@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class ShoppingItemCreate(BaseModel):
@@ -24,11 +24,20 @@ class ShoppingItemCreate(BaseModel):
 
 
 class ShoppingItemUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     title: str | None = Field(default=None, min_length=1, max_length=200)
     quantity: str | None = Field(default=None, max_length=60)
     store_name: str | None = Field(default=None, max_length=100)
     notes: str | None = Field(default=None, max_length=2000)
     is_purchased: bool | None = None
+
+    @model_validator(mode="after")
+    def reject_explicit_nulls(self):
+        for field in ("title", "quantity", "store_name", "notes", "is_purchased"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"Поле {field} не может быть пустым")
+        return self
 
     @field_validator("title")
     @classmethod

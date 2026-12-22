@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class RecipeCreate(BaseModel):
@@ -15,7 +15,7 @@ class RecipeCreate(BaseModel):
     def trim_text(cls, value: str) -> str:
         return value.strip()
 
-    @field_validator("title", "ingredients")
+    @field_validator("category", "title", "ingredients")
     @classmethod
     def require_content(cls, value: str) -> str:
         if not value:
@@ -24,16 +24,32 @@ class RecipeCreate(BaseModel):
 
 
 class RecipeUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     category: str | None = Field(default=None, max_length=80)
     title: str | None = Field(default=None, min_length=1, max_length=200)
     ingredients: str | None = Field(default=None, min_length=1, max_length=12000)
     instructions: str | None = Field(default=None, max_length=20000)
     is_shared: bool | None = None
 
+    @model_validator(mode="after")
+    def reject_explicit_nulls(self):
+        for field in ("category", "title", "ingredients", "instructions", "is_shared"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"Поле {field} не может быть пустым")
+        return self
+
     @field_validator("category", "title", "ingredients", "instructions")
     @classmethod
     def trim_text(cls, value: str | None) -> str | None:
         return value.strip() if value is not None else None
+
+    @field_validator("category", "title", "ingredients")
+    @classmethod
+    def require_content(cls, value: str | None) -> str | None:
+        if value is not None and not value:
+            raise ValueError("Поле не должно быть пустым")
+        return value
 
 
 class RecipeShoppingRequest(BaseModel):

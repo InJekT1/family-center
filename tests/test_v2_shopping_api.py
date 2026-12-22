@@ -96,6 +96,17 @@ class V2ShoppingApiTests(unittest.TestCase):
             204,
         )
 
+    def test_patch_rejects_null_for_required_columns(self):
+        created = self.client.post("/api/v2/shopping/items", json={"title": "Хлеб"}, headers=self.headers())
+        self.assertEqual(created.status_code, 201)
+        item_id = created.json()["id"]
+        for field in ("title", "quantity", "store_name", "notes", "is_purchased"):
+            response = self.client.patch(f"/api/v2/shopping/items/{item_id}", json={field: None}, headers=self.headers())
+            self.assertEqual(response.status_code, 422, field)
+        saved = self.client.get("/api/v2/shopping/items").json()["items"][0]
+        self.assertEqual(saved["title"], "Хлеб")
+        self.assertFalse(saved["is_purchased"])
+
     def test_family_isolation_and_validation(self):
         foreign = self.client.patch(
             f"/api/v2/shopping/items/{self.foreign_item_id}",
