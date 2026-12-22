@@ -11,11 +11,11 @@ from .schemas import TaskBatchComplete, TaskCreate, TaskUpdate
 
 def list_family_tasks(db: Session, user: User, include_completed: bool = True,
                       include_archived: bool = False, due_from: datetime | None = None,
-                      due_to: datetime | None = None) -> list[Task]:
+                      due_to: datetime | None = None, assignee_id: int | None = None) -> list[Task]:
     if not user.family_id:
         return []
     return repository.list_tasks(
-        db, user.family_id, user.id, include_completed, include_archived, due_from, due_to
+        db, user.family_id, user.id, include_completed, include_archived, due_from, due_to, assignee_id
     )
 
 
