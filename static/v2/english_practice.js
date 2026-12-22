@@ -24,7 +24,7 @@
   let stats = { completed: 0, correct: 0 };
   const setProgress = () => { $("[data-practice-progress]").textContent = "Выполнено заданий: " + stats.completed + " · Верных ответов: " + stats.correct; };
   const pool = () => mode === "reading" ? readings : mode === "dialogue" ? dialogues : exam;
-  const questionsFor = (item) => mode === "reading" || mode === "dialogue" ? (item.qs || []) : [item];
+  const questionsFor = (item) => mode === "reading" || mode === "dialogue" ? (item.qs || []) : [[item[1], item[2], item[3], item[4]]];
   const render = () => {
     const list = pool();
     if (!list.length) {
