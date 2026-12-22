@@ -326,7 +326,10 @@
   });
   document.querySelectorAll("[data-section-target]").forEach((button) => {
     button.addEventListener("click", () => {
-      if (button.dataset.sectionTarget !== "development") app.hidden = true;
+      if (button.dataset.sectionTarget !== "development") {
+        app.hidden = true;
+        document.getElementById("english-card").hidden = false;
+      }
     });
   });
   app.querySelectorAll("[data-english-tab]").forEach((button) => {
@@ -384,14 +387,16 @@
   });
   $("#english-word-known").addEventListener("click", () => {
     if (currentWordId !== null) scheduleReview(currentWordId, "good");
+    wordIndex += 1;
     persist();
     renderWord();
   });
   $("#english-word-hard").addEventListener("click", () => {
     if (currentWordId !== null) scheduleReview(currentWordId, "hard");
+    wordIndex += 1;
     persist();
-    $("#english-word-feedback").textContent = "Добавлено в повторение через 10 минут.";
     renderWord();
+    $("#english-word-feedback").textContent = "Добавлено в повторение через 10 минут.";
   });
   $("#english-word-favorite").addEventListener("click", () => {
     if (currentWordId === null) return;

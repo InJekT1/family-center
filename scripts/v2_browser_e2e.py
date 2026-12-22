@@ -142,7 +142,10 @@ def run_browser_checks(base_url: str) -> None:
         assert page.locator("#english-stat-words").inner_text() == "1"
         page.locator('[data-section-target="today"]').click()
         assert page.locator("#english-app").is_hidden()
+        assert page.locator("#english-card").is_hidden()
+        page.locator('[data-section-target="development"]').click()
         page.locator("#english-card").wait_for(state="visible")
+        page.locator('[data-section-target="today"]').click()
         page.locator("#tasks-card").wait_for(state="visible")
 
         # Verify the same authenticated UI remains usable at a narrow iPhone-like width.
