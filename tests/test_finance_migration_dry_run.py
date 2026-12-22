@@ -7,6 +7,7 @@ from sqlalchemy.exc import OperationalError
 
 from scripts.finance_migration_dry_run import (
     build_read_only_engine, build_report, extract, has_blockers, human_summary,
+    reconcile_provenance_manifest,
 )
 
 
@@ -121,6 +122,82 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         )
 
 
+
+
+    def test_provenance_reconciliation_reports_complete_exact_mapping(self):
+        manifest = build_report(fixture())["families"][0]["source_identity_manifest"]
+        mappings = [{
+            "source_system": item["source_system"],
+            "source_table": item["source_table"],
+            "source_id": item["source_id"],
+            "family_id": item["family_id"],
+            "destination_table": "finance_transactions_v2",
+            "destination_id": index + 100,
+            "source_fingerprint": item["source_fingerprint"],
+        } for index, item in enumerate(manifest)]
+        result = reconcile_provenance_manifest(manifest, mappings)
+        self.assertEqual(result["status"], "complete")
+        self.assertEqual(result["mapped_count"], len(manifest))
+        self.assertFalse(result["database_mutated"])
+
+    def test_provenance_reconciliation_reports_missing_rows_without_blocking(self):
+        manifest = build_report(fixture())["families"][0]["source_identity_manifest"]
+        result = reconcile_provenance_manifest(manifest, [])
+        self.assertEqual(result["status"], "incomplete")
+        self.assertEqual(len(result["missing_mappings"]), len(manifest))
+
+    def test_provenance_reconciliation_blocks_changed_source_fingerprint(self):
+        manifest = build_report(fixture())["families"][0]["source_identity_manifest"]
+        item = manifest[0]
+        mapping = {
+            "source_system": item["source_system"], "source_table": item["source_table"],
+            "source_id": item["source_id"], "family_id": item["family_id"],
+            "destination_table": "finance_transactions_v2", "destination_id": 100,
+            "source_fingerprint": "0" * 64,
+        }
+        result = reconcile_provenance_manifest([item], [mapping])
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(len(result["fingerprint_mismatches"]), 1)
+
+    def test_provenance_reconciliation_blocks_duplicate_destinations(self):
+        manifest = build_report(fixture())["families"][0]["source_identity_manifest"][:2]
+        mappings = [{
+            "source_system": item["source_system"], "source_table": item["source_table"],
+            "source_id": item["source_id"], "family_id": item["family_id"],
+            "destination_table": "finance_transactions_v2", "destination_id": 100,
+            "source_fingerprint": item["source_fingerprint"],
+        } for item in manifest]
+        result = reconcile_provenance_manifest(manifest, mappings)
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(len(result["duplicate_destination_keys"]), 1)
+
+    def test_provenance_reconciliation_blocks_unexpected_and_wrong_family_rows(self):
+        manifest = build_report(fixture())["families"][0]["source_identity_manifest"]
+        item = manifest[0]
+        mapping = {
+            "source_system": item["source_system"], "source_table": item["source_table"],
+            "source_id": item["source_id"], "family_id": 999,
+            "destination_table": "finance_transactions_v2", "destination_id": 100,
+            "source_fingerprint": item["source_fingerprint"],
+        }
+        unexpected = dict(mapping, source_table="removed_legacy_table", source_id="999")
+        result = reconcile_provenance_manifest([item], [mapping, unexpected])
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(len(result["family_mismatches"]), 1)
+        self.assertEqual(len(result["unexpected_mappings"]), 1)
+
+    def test_provenance_reconciliation_blocks_duplicate_source_mappings(self):
+        manifest = build_report(fixture())["families"][0]["source_identity_manifest"][:1]
+        item = manifest[0]
+        mapping = {
+            "source_system": item["source_system"], "source_table": item["source_table"],
+            "source_id": item["source_id"], "family_id": item["family_id"],
+            "destination_table": "finance_transactions_v2", "destination_id": 100,
+            "source_fingerprint": item["source_fingerprint"],
+        }
+        result = reconcile_provenance_manifest(manifest, [mapping, dict(mapping, destination_id=101)])
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(len(result["duplicate_mapped_source_keys"]), 1)
 
     def test_optional_period_snapshots_are_counted_once_and_have_provenance(self):
         data = fixture()

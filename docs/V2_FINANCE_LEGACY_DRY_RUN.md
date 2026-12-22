@@ -91,3 +91,21 @@ Report these values without changing data:
 
 This spec deliberately leaves unclear historical semantics unmapped. It is safer
 to block and ask than to produce plausible but incorrect family-finance history.
+
+
+## Destination provenance reconciliation
+
+The read-only helper `reconcile_provenance_manifest(expected, existing)` compares
+the source manifest with rows already present in `legacy_record_maps_v2`.
+It distinguishes:
+
+- `complete`: every source row has exactly one matching destination mapping;
+- `incomplete`: mappings are missing, with no detected identity conflict;
+- `blocked`: duplicate source/destination keys, changed source fingerprints,
+  family mismatch, malformed mapping rows, or mappings for source rows that no
+  longer exist.
+
+A fingerprint mismatch is never auto-repaired. A missing mapping is not
+automatically inserted. The helper is deliberately read-only and reports
+`database_mutated: false`; actual staging writes and transaction/rollback
+rehearsal remain a separate, explicitly authorized phase.

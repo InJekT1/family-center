@@ -235,6 +235,7 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
                 "source_system": "legacy_family_center",
                 "source_table": table_name,
                 "source_id": str(source_id),
+                "family_id": family_id,
                 "source_key": _source_identity(table_name, source_id),
                 "source_fingerprint": _source_fingerprint(row),
             })
@@ -559,6 +560,122 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         "families": list(by_family.values()),
         "global_exceptions": sorted(global_exceptions, key=lambda item: (item["table"], str(item["id"]))),
         "migration_performed": False,
+        "database_mutated": False,
+    }
+
+
+
+def reconcile_provenance_manifest(
+    expected_manifest: list[dict[str, Any]],
+    existing_mappings: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Compare a source manifest with destination provenance rows, read-only."""
+    def source_key(row: dict[str, Any]) -> tuple[str, str, str] | None:
+        values = (row.get("source_system"), row.get("source_table"), row.get("source_id"))
+        if any(value is None or not str(value).strip() for value in values):
+            return None
+        return tuple(str(value) for value in values)
+
+    expected_by_key: dict[tuple[str, str, str], dict[str, Any]] = {}
+    mapping_by_key: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+    duplicate_expected: set[tuple[str, str, str]] = set()
+    duplicate_mappings: set[tuple[str, str, str]] = set()
+    destination_sources: dict[tuple[str, str], list[tuple[str, str, str]]] = {}
+    malformed_expected: list[int] = []
+    malformed_mappings: list[int] = []
+
+    for index, row in enumerate(expected_manifest):
+        key = source_key(row)
+        fingerprint = row.get("source_fingerprint")
+        if key is None or not isinstance(fingerprint, str) or len(fingerprint) != 64:
+            malformed_expected.append(index)
+            continue
+        if key in expected_by_key:
+            duplicate_expected.add(key)
+        else:
+            expected_by_key[key] = row
+
+    for index, row in enumerate(existing_mappings):
+        key = source_key(row)
+        destination_table = row.get("destination_table")
+        destination_id = row.get("destination_id")
+        fingerprint = row.get("source_fingerprint")
+        if (
+            key is None or not destination_table or destination_id is None
+            or not isinstance(fingerprint, str) or len(fingerprint) != 64
+        ):
+            malformed_mappings.append(index)
+            continue
+        mapping_by_key.setdefault(key, []).append(row)
+        destination_key = (str(destination_table), str(destination_id))
+        destination_sources.setdefault(destination_key, []).append(key)
+        if len(mapping_by_key[key]) > 1:
+            duplicate_mappings.add(key)
+
+    duplicate_destinations = sorted(
+        (table, destination_id)
+        for (table, destination_id), keys in destination_sources.items()
+        if len(keys) > 1
+    )
+    missing: list[dict[str, str]] = []
+    changed: list[dict[str, str]] = []
+    family_mismatches: list[dict[str, str]] = []
+    matched: list[dict[str, str]] = []
+
+    for key, expected in sorted(expected_by_key.items()):
+        mappings = mapping_by_key.get(key, [])
+        label = {"source_system": key[0], "source_table": key[1], "source_id": key[2]}
+        if not mappings:
+            missing.append(label)
+            continue
+        if len(mappings) != 1:
+            continue
+        mapping = mappings[0]
+        if mapping["source_fingerprint"] != expected["source_fingerprint"]:
+            changed.append(label)
+            continue
+        if str(mapping.get("family_id")) != str(expected.get("family_id")):
+            family_mismatches.append(label)
+            continue
+        matched.append({
+            **label,
+            "destination_table": str(mapping["destination_table"]),
+            "destination_id": str(mapping["destination_id"]),
+        })
+
+    unexpected = [
+        {"source_system": key[0], "source_table": key[1], "source_id": key[2]}
+        for key in sorted(set(mapping_by_key) - set(expected_by_key))
+    ]
+    blockers = bool(
+        malformed_expected or malformed_mappings or duplicate_expected
+        or duplicate_mappings or duplicate_destinations or changed
+        or family_mismatches or unexpected
+    )
+    status = "blocked" if blockers else "incomplete" if missing else "complete"
+    return {
+        "status": status,
+        "expected_count": len(expected_manifest),
+        "mapped_count": len(matched),
+        "missing_mappings": missing,
+        "fingerprint_mismatches": changed,
+        "family_mismatches": family_mismatches,
+        "unexpected_mappings": unexpected,
+        "duplicate_expected_source_keys": [
+            {"source_system": key[0], "source_table": key[1], "source_id": key[2]}
+            for key in sorted(duplicate_expected)
+        ],
+        "duplicate_mapped_source_keys": [
+            {"source_system": key[0], "source_table": key[1], "source_id": key[2]}
+            for key in sorted(duplicate_mappings)
+        ],
+        "duplicate_destination_keys": [
+            {"destination_table": table, "destination_id": destination_id}
+            for table, destination_id in duplicate_destinations
+        ],
+        "malformed_expected_rows": malformed_expected,
+        "malformed_mapping_rows": malformed_mappings,
+        "matched_mappings": matched,
         "database_mutated": False,
     }
 
