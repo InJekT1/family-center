@@ -1523,6 +1523,13 @@ globals().update(register_legacy_car_routes(
     app, database, models, Request, Session, Depends, Form, RedirectResponse,
     get_current_user, realtime, get_current_period_label,
 ))
+
+from .legacy_english_routes import register_legacy_english_routes
+
+globals().update(register_legacy_english_routes(
+    app, database, models, Request, Session, Depends, Form, UploadFile, File,
+    JSONResponse, RedirectResponse, get_current_user, realtime, english_data,
+))
 @app.post("/settings/modules")
 def update_module_visibility(
     request: Request, target_user_id: int = Form(...), role: str = Form("close_circle"),
