@@ -292,3 +292,96 @@ input, select, textarea { color-scheme: inherit; }
 @media (prefers-reduced-motion: reduce) {
   #shopping-list .fc-shopping-row { transition: none; }
 }
+
+
+/* Premium dashboard refinement: depth, hierarchy, and tactile feedback. */
+.fc-heading {
+  position: relative;
+  padding: 2px 0 4px;
+}
+.fc-heading h1 {
+  margin: 7px 0 9px;
+  background: linear-gradient(112deg, var(--fc-text) 0%, color-mix(in srgb, var(--fc-text) 78%, var(--fc-accent)) 72%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.fc-date-chip {
+  border-color: color-mix(in srgb, var(--fc-accent) 24%, var(--fc-border));
+  background: color-mix(in srgb, var(--fc-surface) 78%, var(--fc-accent) 4%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.035);
+}
+.fc-card {
+  position: relative;
+  overflow: clip;
+  background: linear-gradient(145deg,
+    color-mix(in srgb, var(--fc-surface-raised) 82%, var(--fc-accent) 3%),
+    var(--fc-surface) 58%);
+}
+.fc-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 18% auto 18%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--fc-accent) 28%, transparent), transparent);
+  pointer-events: none;
+}
+.fc-card-head { position: relative; }
+.fc-card-icon {
+  border: 1px solid color-mix(in srgb, var(--fc-accent) 15%, var(--fc-border));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--fc-accent) 12%, var(--fc-surface-soft)), var(--fc-surface-soft));
+}
+.fc-status {
+  border: 1px solid color-mix(in srgb, var(--fc-accent) 13%, var(--fc-border));
+  background: color-mix(in srgb, var(--fc-surface-soft) 86%, var(--fc-accent) 3%);
+}
+.fc-metric {
+  border: 1px solid color-mix(in srgb, var(--fc-accent) 10%, var(--fc-border));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--fc-surface-soft) 94%, var(--fc-accent) 4%), var(--fc-surface-soft));
+}
+.fc-metric-value { font-variant-numeric: tabular-nums; }
+.fc-primary-button {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--fc-accent-strong) 90%, white 5%), var(--fc-accent-strong));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 7px 18px color-mix(in srgb, var(--fc-accent-strong) 17%, transparent);
+}
+.fc-primary-button:active, .fc-small-button:active, .fc-icon-button:active {
+  transform: translateY(1px) scale(.99);
+}
+.fc-quick-form input, .fc-login-form input, .fc-meal-form input,
+.fc-meal-form select, .fc-meal-form textarea, .fc-finance-form input,
+.fc-finance-form select, .fc-calendar-controls input, .fc-calendar-task-tools select {
+  border-color: color-mix(in srgb, var(--fc-border) 84%, var(--fc-accent) 8%);
+  background: color-mix(in srgb, var(--fc-surface) 94%, transparent);
+  transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+.fc-quick-form input:focus, .fc-login-form input:focus,
+.fc-meal-form input:focus, .fc-meal-form select:focus,
+.fc-meal-form textarea:focus, .fc-finance-form input:focus,
+.fc-finance-form select:focus, .fc-calendar-controls input:focus,
+.fc-calendar-task-tools select:focus {
+  background: var(--fc-surface-raised);
+}
+.fc-bottom-nav {
+  border-color: color-mix(in srgb, var(--fc-accent) 20%, var(--fc-border));
+  background: color-mix(in srgb, var(--fc-surface-raised) 82%, transparent);
+}
+.fc-nav-item[aria-current="page"] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fc-accent) 18%, transparent);
+}
+:root[data-theme="light"] .fc-card {
+  background: linear-gradient(145deg, #fffefa, color-mix(in srgb, var(--fc-surface) 96%, var(--fc-accent) 4%));
+}
+@media (min-width: 981px) {
+  .fc-grid { gap: 18px; }
+  .fc-card { padding: 24px; }
+  .fc-card-wide { min-height: 220px; }
+}
+@media (max-width: 720px) {
+  .fc-heading { padding-top: 1px; }
+  .fc-date-chip { align-self: flex-start; }
+  .fc-card::before { inset-inline: 12%; }
+  .fc-primary-button { min-height: 49px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fc-primary-button:active, .fc-small-button:active, .fc-icon-button:active { transform: none; }
+}
