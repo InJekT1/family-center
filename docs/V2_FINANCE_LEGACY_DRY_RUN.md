@@ -132,3 +132,19 @@ characters. It also blocks archived transactions and non-empty legacy
 `author_name`: the current V2 transaction schema has no equivalent fields.
 These values must not be truncated or silently discarded. Active transactions
 with representable fields remain eligible for a later staging rehearsal.
+
+
+## Transactional staging rehearsal (provenance layer only)
+
+`scripts/finance_migration_rehearsal.py` adds a guarded SQLite-only rehearsal
+for provenance rows. It refuses to write unless the target contains exactly one
+`migration_rehearsal_guard` row marked `staging`, checks that the proposed
+mapping set is complete and conflict-free before writes, inserts the batch in
+one transaction, and rechecks the full manifest before commit. An insert or
+verification failure rolls back the entire batch. Tests cover successful
+commit, incomplete preflight, a simulated mid-batch insert failure, absent
+guard, and a database marked as production.
+
+This exercises the provenance ledger transaction boundary only. It does not
+copy finance categories, transactions, accounts, or mandatory payments and is
+not a production migration tool.
