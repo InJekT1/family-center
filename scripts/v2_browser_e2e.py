@@ -254,6 +254,31 @@ def run_browser_checks(base_url: str) -> None:
         assert assessment_key in server_progress.get("records", {}), "Assessment progress did not reach the server"
         assert server_progress.get("revision", 0) >= 1
 
+        # A second isolated browser context must pull the same account's server progress.
+        second_context = browser.new_context(viewport={"width": 390, "height": 844})
+        second_page = second_context.new_page()
+        second_page.goto(base_url, wait_until="domcontentloaded")
+        second_page.locator("#login-panel").wait_for(state="visible")
+        second_page.locator("#login-username").fill(USERNAME)
+        second_page.locator("#login-password").fill(PASSWORD)
+        second_page.locator("#login-submit").click()
+        second_page.locator("#dashboard-content").wait_for(state="visible", timeout=15000)
+        second_page.locator('[data-section-target="development"]').click()
+        second_page.locator("#english-open").click()
+        second_page.locator("#english-app").wait_for(state="visible")
+        second_page.locator("#english-sync-status").wait_for(state="visible")
+        second_page.wait_for_function(
+            """(key) => {
+                const state = JSON.parse(localStorage.getItem(key) || '{}');
+                return state.attempts === 1 && Array.isArray(state.history) && state.history.length > 0;
+            }""",
+            arg=assessment_key,
+            timeout=20000,
+        )
+        second_page.locator('[data-english-tab="stats"]').click()
+        assert second_page.locator("#english-stat-words").is_visible()
+        second_context.close()
+
         # A2: verify listening content is present and writing drafts are saved per profile.
         page.locator("#english-change-level").click()
         manual_level = page.locator(".fc-english-manual")
