@@ -797,7 +797,7 @@ from .legacy_chat_routes import register_legacy_chat_routes
 globals().update(register_legacy_chat_routes(
     app, database, models, Request, Session, Depends, Form, UploadFile, File,
     RedirectResponse, Response, FileResponse, get_current_user, realtime,
-    health_ai, chat_room_recipient_ids, push_service, VOICE_UPLOAD_DIR,
+    health_ai, chat_room_recipient_ids, lambda: push_service, lambda: VOICE_UPLOAD_DIR,
 ))
 from .legacy_mealplan_routes import register_legacy_mealplan_routes
 

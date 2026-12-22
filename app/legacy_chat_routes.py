@@ -135,9 +135,10 @@ def register_legacy_chat_routes(
             }}
         recipient_ids = chat_room_recipient_ids(rm, user, db)
         await realtime.manager.broadcast_to_users(user.family_id, recipient_ids, payload)
-        if rm.chat_type == "group" and not rm.member_ids and push_service:
+        active_push_service = push_service() if callable(push_service) else push_service
+        if rm.chat_type == "group" and not rm.member_ids and active_push_service:
             push_targets = [uid for uid in recipient_ids if uid != user.id]
-            push_service.send_push_to_users(push_targets, f"💬 {user.display_name}", msg.text[:90], f"/?tab=chat&room_id={room_id}", db)
+            active_push_service.send_push_to_users(push_targets, f"💬 {user.display_name}", msg.text[:90], f"/?tab=chat&room_id={room_id}", db)
         return {"status": "ok", "message": payload}
 
     @app.post("/api/chat/edit/{msg_id}")
@@ -226,7 +227,8 @@ def register_legacy_chat_routes(
             members = {int(x) for x in room.member_ids.split(",") if x.strip().isdigit()}
             if user.id not in members:
                 return Response(status_code=404)
-        path = os.path.join(voice_upload_dir, filename)
+        active_voice_upload_dir = voice_upload_dir() if callable(voice_upload_dir) else voice_upload_dir
+        path = os.path.join(active_voice_upload_dir, filename)
         if not os.path.isfile(path):
             legacy_path = os.path.join("static", "voice", filename)
             path = legacy_path if os.path.isfile(legacy_path) else path
@@ -253,7 +255,9 @@ def register_legacy_chat_routes(
                 return {"status": "error", "message": "Поддерживаются голосовые файлы WebM или MP4"}
             ext = "webm" if content_type.startswith("audio/webm") else "mp4"
             fname = f"voice_{user.family_id}_{secrets.token_hex(6)}.{ext}"
-            fpath = os.path.join(voice_upload_dir, fname)
+            active_voice_upload_dir = voice_upload_dir() if callable(voice_upload_dir) else voice_upload_dir
+            os.makedirs(active_voice_upload_dir, exist_ok=True)
+            fpath = os.path.join(active_voice_upload_dir, fname)
             content = await audio.read(15 * 1024 * 1024 + 1)
             if not content or len(content) > 15 * 1024 * 1024:
                 return {"status": "error", "message": "Голосовое сообщение должно быть не больше 15 МБ"}
@@ -279,10 +283,11 @@ def register_legacy_chat_routes(
             }
             recipient_ids = chat_room_recipient_ids(rm, user, db)
             await realtime.manager.broadcast_to_users(user.family_id, recipient_ids, payload)
-            if rm.chat_type == "group" and not rm.member_ids and push_service:
+            active_push_service = push_service() if callable(push_service) else push_service
+            if rm.chat_type == "group" and not rm.member_ids and active_push_service:
                 # One notification per voice message; avoid duplicate generic + voice pushes.
                 push_targets = [uid for uid in recipient_ids if uid != user.id]
-                push_service.send_push_to_users(push_targets, f"🎤 {user.display_name}", f"Голосовое сообщение ({duration} сек.)", f"/?tab=chat&room_id={room_id}", db)
+                active_push_service.send_push_to_users(push_targets, f"🎤 {user.display_name}", f"Голосовое сообщение ({duration} сек.)", f"/?tab=chat&room_id={room_id}", db)
             return {"status": "ok", "message": payload}
         return {"status": "error"}
     return {
