@@ -88,7 +88,8 @@ def _serialize(item: HealthRecord, user_id: int) -> dict:
     }
 
 
-def list_health_records(db: Session, user: User, record_type: str = "",\n                        member_name: str = "", status_filter: str = "") -> list[dict]:
+def list_health_records(db: Session, user: User, record_type: str = "",
+                        member_name: str = "", status_filter: str = "") -> list[dict]:
     if not user.family_id:
         return []
     query = select(HealthRecord).where(
