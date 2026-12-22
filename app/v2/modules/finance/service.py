@@ -170,6 +170,47 @@ def cycle_summary(db: Session, user: User, timezone_name: str = "Europe/Moscow")
     }
 
 
+
+def period_breakdown(db: Session, user: User, period_id: int | None = None) -> dict:
+    """Aggregate visible transactions without mixing personal and family budgets."""
+    if not user.family_id:
+        raise ValueError("Пользователь не состоит в семье")
+    query = db.query(FinanceTransaction).filter(
+        FinanceTransaction.family_id == user.family_id
+    )
+    if period_id is not None:
+        query = query.filter(FinanceTransaction.period_id == period_id)
+    rows = query.order_by(FinanceTransaction.occurred_at.asc(), FinanceTransaction.id.asc()).all()
+    visible = [row for row in rows if not row.is_personal or row.user_id == user.id]
+    members = {
+        member.id: member.display_name
+        for member in db.query(User).filter(User.family_id == user.family_id).all()
+    }
+    result = {"shared": {"income": 0.0, "expense": 0.0, "by_category": {}},
+              "personal": {"income": 0.0, "expense": 0.0, "by_category": {}},
+              "by_member": {}}
+    for row in visible:
+        scope = "personal" if row.is_personal else "shared"
+        result[scope][row.entry_type] = round(result[scope][row.entry_type] + row.amount, 2)
+        bucket = result[scope]["by_category"].setdefault(
+            row.category, {"income": 0.0, "expense": 0.0}
+        )
+        bucket[row.entry_type] = round(bucket[row.entry_type] + row.amount, 2)
+        member = result["by_member"].setdefault(
+            str(row.user_id), {"display_name": members.get(row.user_id, "Участник"),
+                               "shared_income": 0.0, "shared_expense": 0.0,
+                               "personal_income": 0.0, "personal_expense": 0.0}
+        )
+        member[f"{scope}_{row.entry_type}"] = round(
+            member[f"{scope}_{row.entry_type}"] + row.amount, 2
+        )
+    for scope in ("shared", "personal"):
+        result[scope]["balance"] = round(
+            result[scope]["income"] - result[scope]["expense"], 2
+        )
+    return result
+
+
 def serialize_period(period: FinancePeriod):
     return {
         "id": period.id,
