@@ -7,7 +7,7 @@ from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
 from . import service
-from .schemas import DatedMealShoppingRequest, MEAL_TYPES, MealSlotUpdate, WeeklyMealShoppingRequest
+from .schemas import DatedMealShoppingRequest, MEAL_TYPES, MealSlotUpdate, WeeklyMealCopyRequest, WeeklyMealShoppingRequest
 
 
 def build_meals_router(session_dependency):
@@ -27,6 +27,20 @@ def build_meals_router(session_dependency):
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         return item
+
+    @router.post("/week/copy-to-dated")
+    def copy_week_to_dated(
+        payload: WeeklyMealCopyRequest,
+        _csrf=Depends(require_csrf),
+        user: User = Depends(current_user),
+        db: Session = Depends(session_dependency),
+    ):
+        try:
+            return service.copy_weekly_to_dated(
+                db, user, payload.from_date, payload.days, payload.replace_existing
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @router.post("/week/add-to-shopping")
     def add_weekly_ingredients(

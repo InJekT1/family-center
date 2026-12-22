@@ -73,6 +73,45 @@ def set_weekly_slot(
     return _serialize_weekly(db, row, user)
 
 
+def copy_weekly_to_dated(
+    db: Session, user: User, from_date: date, days: int, replace_existing: bool = False
+) -> dict:
+    """Copy weekly slots into a dated range, preserving existing entries by default."""
+    if user.family_id is None:
+        raise ValueError("Пользователь не состоит в семье")
+    if days < 1 or days > 31:
+        raise ValueError("Диапазон должен быть от 1 до 31 дня")
+    weekly = list_week(db, user)
+    by_slot = {(slot["day_index"], slot["meal_type"]): slot for slot in weekly}
+    copied = 0
+    skipped = 0
+    for offset in range(days):
+        target_date = from_date + timedelta(days=offset)
+        for meal_type in MEAL_TYPES:
+            source = by_slot.get((target_date.weekday(), meal_type))
+            if source is None:
+                continue
+            existing = db.scalar(select(DatedMealPlan).where(
+                DatedMealPlan.family_id == user.family_id,
+                DatedMealPlan.plan_date == target_date,
+                DatedMealPlan.meal_type == meal_type,
+            ))
+            if existing is not None and not replace_existing:
+                skipped += 1
+                continue
+            if existing is None:
+                existing = DatedMealPlan(
+                    family_id=user.family_id, plan_date=target_date, meal_type=meal_type
+                )
+                db.add(existing)
+            existing.recipe_id = source["recipe_id"]
+            existing.custom_title = source["custom_title"]
+            existing.updated_at = datetime.utcnow()
+            copied += 1
+    db.commit()
+    return {"copied_count": copied, "skipped_count": skipped}
+
+
 def list_dated_slots(
     db: Session, user: User, from_date: date, to_date: date
 ) -> list[dict]:

@@ -82,6 +82,23 @@ def join_family(db: Session, user: User, invite_code: str) -> dict:
     return get_family_overview(db, user)
 
 
+def remove_member(db: Session, user: User, member_id: int) -> dict:
+    """Allow a family administrator to remove a non-admin member."""
+    family = _require_admin_family(db, user)
+    if member_id == user.id:
+        raise HTTPException(status_code=409, detail="Нельзя удалить себя из семьи")
+    member = repository.get_member(db, family.id, member_id)
+    if member is None:
+        raise HTTPException(status_code=404, detail="Участник семьи не найден")
+    if member.is_admin:
+        raise HTTPException(status_code=409, detail="Нельзя удалить администратора семьи")
+    member.family_id = None
+    member.is_admin = False
+    db.commit()
+    db.refresh(user)
+    return get_family_overview(db, user)
+
+
 def _require_admin_family(db: Session, user: User):
     if not user.family_id or not belongs_to_family(user, user.family_id):
         raise HTTPException(status_code=409, detail="Вы пока не состоите в семье")

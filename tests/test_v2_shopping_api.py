@@ -135,6 +135,26 @@ class V2ShoppingApiTests(unittest.TestCase):
             self.client.get("/api/v2/shopping/items/history?limit=0").status_code, 422
         )
 
+    def test_clear_purchased_removes_only_current_family_history(self):
+        own = self.client.post(
+            "/api/v2/shopping/items", json={"title": "Старый товар"}, headers=self.headers()
+        )
+        self.assertEqual(own.status_code, 201)
+        item_id = own.json()["id"]
+        self.client.patch(
+            f"/api/v2/shopping/items/{item_id}", json={"is_purchased": True},
+            headers=self.headers(),
+        )
+        self.assertEqual(self.client.delete("/api/v2/shopping/items/purchased").status_code, 403)
+        cleared = self.client.delete("/api/v2/shopping/items/purchased", headers=self.headers())
+        self.assertEqual(cleared.status_code, 200)
+        self.assertEqual(cleared.json()["deleted_count"], 1)
+        self.assertEqual(self.client.get("/api/v2/shopping/items/history").json()["total"], 0)
+        with Session(self.engine) as db:
+            foreign = db.get(ShoppingItem, self.foreign_item_id)
+            self.assertIsNotNone(foreign)
+            self.assertTrue(foreign.is_purchased)
+
     def test_patch_rejects_null_for_required_columns(self):
         created = self.client.post("/api/v2/shopping/items", json={"title": "Хлеб"}, headers=self.headers())
         self.assertEqual(created.status_code, 201)

@@ -328,6 +328,53 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         ingredients = self.client.get("/api/v2/meals/week").json()["ingredients"]
         self.assertEqual(ingredients, ["Молоко", "Соль", "сахар", "Перец"])
 
+    def test_weekly_menu_can_be_copied_to_dated_range_without_overwriting_by_default(self):
+        breakfast = self.create_recipe(title="Каша", ingredients="Овсянка")
+        dinner = self.create_recipe(title="Рыба", ingredients="Рыба")
+        self.client.put("/api/v2/meals/week/0/breakfast",
+                        json={"recipe_id": breakfast["id"]}, headers=self.headers())
+        self.client.put("/api/v2/meals/week/0/dinner",
+                        json={"recipe_id": dinner["id"]}, headers=self.headers())
+        existing = self.client.put(
+            "/api/v2/meals/dated/2026-12-28/breakfast",
+            json={"custom_title": "Уже запланировано"}, headers=self.headers(),
+        )
+        self.assertEqual(existing.status_code, 200)
+        copied = self.client.post(
+            "/api/v2/meals/week/copy-to-dated",
+            json={"from_date": "2026-12-28", "days": 7},
+            headers=self.headers(),
+        )
+        self.assertEqual(copied.status_code, 200)
+        self.assertEqual(copied.json(), {"copied_count": 1, "skipped_count": 1})
+        slots = self.client.get(
+            "/api/v2/meals/dated?from_date=2026-12-28&to_date=2027-01-03"
+        ).json()["items"]
+        self.assertEqual(len(slots), 2)
+        self.assertEqual(
+            next(item for item in slots if item["meal_type"] == "breakfast")["custom_title"],
+            "Уже запланировано",
+        )
+        overwritten = self.client.post(
+            "/api/v2/meals/week/copy-to-dated",
+            json={"from_date": "2026-12-28", "days": 7, "replace_existing": True},
+            headers=self.headers(),
+        )
+        self.assertEqual(overwritten.json(), {"copied_count": 2, "skipped_count": 0})
+        slots = self.client.get(
+            "/api/v2/meals/dated?from_date=2026-12-28&to_date=2027-01-03"
+        ).json()["items"]
+        self.assertEqual(
+            next(item for item in slots if item["meal_type"] == "breakfast")["recipe_title"],
+            "Каша",
+        )
+        invalid = self.client.post(
+            "/api/v2/meals/week/copy-to-dated",
+            json={"from_date": "2026-12-28", "days": 32},
+            headers=self.headers(),
+        )
+        self.assertEqual(invalid.status_code, 422)
+
     def test_rejects_foreign_recipe_and_invalid_slots(self):
         foreign_recipe = self.client.post(
             "/api/v2/recipes",
