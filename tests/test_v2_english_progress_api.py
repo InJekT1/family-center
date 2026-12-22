@@ -78,6 +78,18 @@ class V2EnglishProgressApiTests(unittest.TestCase):
         self.assertIn("11", record["review"])
         self.assertTrue(stale.json()["merged"])
 
+    def test_records_cannot_be_written_under_another_profile_key(self):
+        with Session(self.engine) as db:
+            other_id = db.scalar(select(User.id).where(User.username == "english-other"))
+        headers = {"x-csrf-token": self._csrf(self.client)}
+        response = self.client.put("/api/v2/english/progress", json={
+            "revision": 0,
+            "records": {f"fc-v2-english-progress-v3:{other_id}": '{"level":"C2"}'},
+        }, headers=headers)
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(self.client.get("/api/v2/english/progress").json()["records"], {})
+        self.assertEqual(self.other.get("/api/v2/english/progress").json()["records"], {})
+
     def test_payload_limits_and_csrf(self):
         bad = self.client.put("/api/v2/english/progress", json={
             "revision": 0, "records": {"not-an-english-key": "x"},

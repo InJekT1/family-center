@@ -33,6 +33,21 @@ class EnglishProgressPayload(BaseModel):
         return value
 
 
+def _key_belongs_to_user(key: str, user_id: int) -> bool:
+    profile = str(user_id)
+    exact = {
+        f"fc-v2-english-progress-v3:{profile}",
+        f"fc-v2-english-assessments:{profile}",
+        f"fc-v2-english-practice-v1:{profile}",
+        f"fc-v2-english-practice-skills:{profile}",
+    }
+    return (
+        key in exact
+        or key.startswith(f"fc-v2-english-practice-skills:{profile}:")
+        or key.startswith(f"fc-v2-english-writing-a2:{profile}:")
+    )
+
+
 def build_english_progress_router(session_dependency):
     router = APIRouter(prefix="/api/v2/english/progress", tags=["english"])
     current_user = build_current_user_dependency(session_dependency)
@@ -49,6 +64,8 @@ def build_english_progress_router(session_dependency):
     @router.put("")
     def put_progress(payload: EnglishProgressPayload, _csrf=Depends(require_csrf),
                      user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        if any(not _key_belongs_to_user(key, user.id) for key in payload.records):
+            raise HTTPException(status_code=422, detail="Запись прогресса относится к другому профилю")
         row = db.scalar(select(EnglishProgress).where(EnglishProgress.user_id == user.id))
         if row is None:
             row = EnglishProgress(user_id=user.id, revision=0, records_json="{}")
