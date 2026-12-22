@@ -35,8 +35,9 @@ class EnglishStudyPlanTests(unittest.TestCase):
         self.assertIn("requestToken", self.planner)
 
     def test_actions_open_existing_learning_modes(self):
-        for marker in ('data-english-tab="learn"', 'data-english-tab="words"', "data-practice-mode",
-                       "data-lp-mode", "data-english-review-filter", "english-assessment-retry", "Начать занятие"):
+        for marker in ("[data-english-tab=", 'clickTab("learn")', 'clickTab("words")',
+                       "data-practice-mode", "data-lp-mode", "data-english-review-filter",
+                       "english-assessment-retry", "Начать занятие"):
             self.assertIn(marker, self.planner)
 
     def test_a2_and_advanced_practice_materials_exist_for_recommended_skills(self):
