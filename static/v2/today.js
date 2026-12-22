@@ -1035,7 +1035,7 @@
         })
       });
       document.getElementById("dashboard-note").textContent =
-        "Перенесено блюд: " + result.copied_count + ". Сохранено без изменений: " + result.skipped_count + ".";
+        "Перенесено блюд: " + result.created_count + ". Сохранено без изменений: " + result.skipped_count + ".";
       await showDashboard();
     } catch (error) {
       document.getElementById("dashboard-note").textContent = error.message;
