@@ -153,8 +153,14 @@ def cycle_summary(db: Session, user: User, timezone_name: str = "Europe/Moscow")
 
 
 def serialize_period(period: FinancePeriod):
-    return {"id": period.id, "start_date": period.start_date.isoformat(), "end_date": period.end_date.isoformat(),
-            "status": period.status, "closed_at": period.closed_at.isoformat() if period.closed_at else None}
+    return {
+        "id": period.id,
+        "start_date": period.start_date.isoformat(),
+        "end_date": period.end_date.isoformat(),
+        "status": period.status,
+        "closed_at": period.closed_at.isoformat() if period.closed_at else None,
+        "reopened_at": period.reopened_at.isoformat() if period.reopened_at else None,
+    }
 
 
 def close_period(db: Session, user: User, timezone_name: str = "Europe/Moscow"):
