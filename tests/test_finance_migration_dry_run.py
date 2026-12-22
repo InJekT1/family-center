@@ -120,6 +120,41 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
             [item["source_id"] for item in second["piggy_banks"]],
         )
 
+
+    def test_source_identity_manifest_is_complete_stable_and_fingerprinted(self):
+        data = fixture()
+        report = build_report(data)
+        manifest = report["families"][0]["source_identity_manifest"]
+        self.assertEqual(len(manifest), 5)
+        keys = {item["source_key"] for item in manifest}
+        self.assertIn("legacy_family_center:transactions:3", keys)
+        self.assertTrue(all(len(item["source_fingerprint"]) == 64 for item in manifest))
+        self.assertEqual(manifest, build_report(data)["families"][0]["source_identity_manifest"])
+
+    def test_source_fingerprint_changes_when_legacy_row_changes(self):
+        data = fixture()
+        first = build_report(data)["families"][0]["source_identity_manifest"]
+        data["transactions"][0]["comment"] = "changed"
+        second = build_report(data)["families"][0]["source_identity_manifest"]
+        before = next(item for item in first if item["source_table"] == "transactions")
+        after = next(item for item in second if item["source_table"] == "transactions")
+        self.assertEqual(before["source_key"], after["source_key"])
+        self.assertNotEqual(before["source_fingerprint"], after["source_fingerprint"])
+
+    def test_duplicate_primary_identity_blocks_any_finance_source_table(self):
+        data = fixture()
+        data["mandatory_payments"].append(dict(data["mandatory_payments"][0]))
+        report = build_report(data)
+        self.assertTrue(any("mandatory_payments: duplicate source identity 5" in reason
+                            for reason in report["families"][0]["blocking_reasons"]))
+
+    def test_missing_source_primary_key_blocks_provenance_manifest(self):
+        data = fixture()
+        data["piggy_banks"][0].pop("id")
+        report = build_report(data)
+        self.assertTrue(any("piggy_banks row has no source primary key" in reason
+                            for reason in report["families"][0]["blocking_reasons"]))
+
     def test_projects_each_legacy_account_to_v2_opening_balance_entry(self):
         data = fixture()
         data["piggy_banks"][0]["current_amount"] = 125.25

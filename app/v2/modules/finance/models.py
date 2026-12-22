@@ -119,3 +119,27 @@ class FinanceIncomeSchedule(Base):
     __table_args__ = (
         UniqueConstraint("family_id", "user_id", "day_of_month", name="uq_finance_income_schedule_v2_day"),
     )
+
+
+class LegacyRecordMap(Base):
+    """Idempotency and audit link between one legacy row and one V2 row."""
+    __tablename__ = "legacy_record_maps_v2"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source_system: Mapped[str] = mapped_column(String(80), nullable=False)
+    source_table: Mapped[str] = mapped_column(String(80), nullable=False)
+    source_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    destination_table: Mapped[str] = mapped_column(String(100), nullable=False)
+    destination_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    source_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    mapped_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    __table_args__ = (
+        UniqueConstraint(
+            "source_system", "source_table", "source_id",
+            name="uq_legacy_record_map_v2_source",
+        ),
+        UniqueConstraint(
+            "destination_table", "destination_id",
+            name="uq_legacy_record_map_v2_destination",
+        ),
+    )

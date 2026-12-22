@@ -12,7 +12,9 @@ not authorization to migrate production data.
 - A dry run must not create destination records or advance Alembic revisions.
 - Any unresolved mapping makes the affected family report **blocked**.
 - Migration must be repeatable: source identity is retained as a unique
-  provenance key in the destination or in a dedicated mapping table.
+  provenance key in the dedicated `legacy_record_maps_v2` table. The mapping
+  row also stores a source fingerprint to detect changed legacy data on a later
+  run; it is not permission to overwrite the destination.
 - Personal records remain private to their owner; shared records are family
   visible. A missing owner or malformed privacy flag is an exception, not a
   default-to-shared case.
@@ -45,9 +47,11 @@ Report these values without changing data:
 6. Mandatory-payment definitions are projected individually. The legacy schema
    has no due-day field, so the V2 default is explicitly marked for confirmation.
    A true `remember_amount` flag blocks until its behavior has an approved mapping.
-7. Duplicate source identities and conflicts against previously migrated
-   provenance keys (the latter requires a destination/provenance source and is
-   not yet checked by this source-only dry-run).
+7. A deterministic source identity manifest for every finance row, with a
+   SHA-256 fingerprint. Duplicate/missing source primary keys block the report.
+   The V2 `legacy_record_maps_v2` table enforces one destination per source key
+   and one source per destination row. Existing destination conflicts are not
+   checked by the source-only dry-run; that requires a destination database.
 8. Each PiggyBank is projected to a V2 account with an explicit opening
    balance and, when positive, a corresponding opening ledger entry. The
    destination balance remains unverified until a destination database is
@@ -74,13 +78,16 @@ Report these values without changing data:
 
 ## Execution phases (not yet implemented)
 
-1. Read-only extractor and typed source inventory.
+1. Read-only extractor, typed source inventory and deterministic source fingerprints.
 2. Deterministic projection into V2-shaped objects with no database writes.
 3. Machine-readable JSON report plus human-readable summary.
-4. Review exceptions and approve explicit per-family decisions.
-5. Only after separate authorization: transactional migration in staging,
-   reconciliation, backup verification, and rollback rehearsal.
-6. Production migration requires explicit user approval and a deployment window.
+4. Dedicated provenance schema is installed by V2 migration 0015; no legacy rows
+   are written by this migration.
+5. Review exceptions and approve explicit per-family decisions.
+6. Only after separate authorization: transactional migration in staging,
+   destination-side provenance conflict checks, reconciliation, backup
+   verification, and rollback rehearsal.
+7. Production migration requires explicit user approval and a deployment window.
 
 This spec deliberately leaves unclear historical semantics unmapped. It is safer
 to block and ask than to produce plausible but incorrect family-finance history.

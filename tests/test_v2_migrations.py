@@ -32,8 +32,20 @@ class V2MigrationTests(unittest.TestCase):
                 "weekly_meal_plans_v2", "dated_meal_plans_v2", "finance_categories_v2",
                 "finance_periods_v2", "finance_transactions_v2", "finance_accounts_v2",
                 "finance_mandatory_payments_v2", "finance_income_schedules_v2", "finance_account_entries_v2",
-                "finance_mandatory_payment_runs_v2", "finance_account_transfers_v2", "birthdays_v2", "alembic_version",
+                "finance_mandatory_payment_runs_v2", "finance_account_transfers_v2",
+                "legacy_record_maps_v2", "birthdays_v2", "alembic_version",
             }.issubset(created))
+            provenance_columns = {
+                column["name"] for column in inspect(engine).get_columns("legacy_record_maps_v2")
+            }
+            self.assertTrue({
+                "source_system", "source_table", "source_id", "family_id",
+                "destination_table", "destination_id", "source_fingerprint", "mapped_at",
+            } <= provenance_columns)
+            provenance_constraints = inspect(engine).get_unique_constraints("legacy_record_maps_v2")
+            unique_columns = {tuple(item["column_names"]) for item in provenance_constraints}
+            self.assertIn(("source_system", "source_table", "source_id"), unique_columns)
+            self.assertIn(("destination_table", "destination_id"), unique_columns)
             shopping_columns = {
                 column["name"] for column in inspect(engine).get_columns("shopping_items_v2")
             }

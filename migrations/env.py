@@ -13,7 +13,7 @@ from app.v2.modules.birthdays.models import Birthday
 from app.v2.modules.shopping.models import ShoppingItem
 from app.v2.modules.recipes.models import Recipe
 from app.v2.modules.meals.models import WeeklyMealPlan, DatedMealPlan
-from app.v2.modules.finance.models import FinanceCategory, FinancePeriod, FinanceTransaction, FinanceAccount, FinanceMandatoryPayment, FinanceIncomeSchedule, FinanceAccountEntry, FinanceMandatoryPaymentRun
+from app.v2.modules.finance.models import FinanceCategory, FinancePeriod, FinanceTransaction, FinanceAccount, FinanceMandatoryPayment, FinanceIncomeSchedule, FinanceAccountEntry, FinanceMandatoryPaymentRun, LegacyRecordMap
 
 config = context.config
 if config.config_file_name is not None:
@@ -30,6 +30,7 @@ MIGRATED_TABLES = {
     "finance_categories_v2", "finance_periods_v2", "finance_transactions_v2",
     "finance_accounts_v2", "finance_mandatory_payments_v2", "finance_income_schedules_v2",
     "finance_account_entries_v2", "finance_mandatory_payment_runs_v2",
+    "finance_account_transfers_v2", "legacy_record_maps_v2",
 }
 
 

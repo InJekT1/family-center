@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import hashlib
 import math
 from calendar import monthrange
 from datetime import date, datetime, timedelta
@@ -121,6 +122,20 @@ def _projected_close_day(family: dict[str, Any], family_users: list[dict[str, An
     return 9, "v2_default"
 
 
+
+def _source_fingerprint(row: dict[str, Any]) -> str:
+    """Stable SHA-256 over a source row, independent of dictionary key order."""
+    payload = json.dumps(
+        row, sort_keys=True, ensure_ascii=False, separators=(",", ":"),
+        default=lambda value: value.isoformat() if isinstance(value, (date, datetime)) else str(value),
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _source_identity(table_name: str, source_id: Any) -> str:
+    return f"legacy_family_center:{table_name}:{source_id}"
+
+
 def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
     """Build deterministic report from table records; no DB writes occur."""
     families = {row.get("id"): row for row in source.get("families", [])}
@@ -135,6 +150,7 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         by_family[family_id] = {
             "family_id": family_id,
             "source_counts": {table: 0 for table in FINANCE_TABLES},
+            "source_identity_manifest": [],
             "transaction_totals": {},
             "piggy_bank_balance_total": 0.0,
             "piggy_banks": [],
@@ -196,6 +212,32 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             report["source_counts"][table_name] += 1
 
     global_exceptions: list[dict[str, Any]] = []
+    for table_name in FINANCE_TABLES:
+        seen_ids: set[tuple[Any, Any]] = set()
+        for row in source.get(table_name, []):
+            family_id, source_id = row.get("family_id"), row.get("id")
+            report = report_for(family_id)
+            if report is None:
+                continue
+            identity = (family_id, source_id)
+            if source_id is None:
+                report["blocking_reasons"].append(
+                    f"{table_name} row has no source primary key"
+                )
+                continue
+            if identity in seen_ids:
+                report["blocking_reasons"].append(
+                    f"{table_name}: duplicate source identity {source_id}"
+                )
+            seen_ids.add(identity)
+            report["source_identity_manifest"].append({
+                "source_system": "legacy_family_center",
+                "source_table": table_name,
+                "source_id": str(source_id),
+                "source_key": _source_identity(table_name, source_id),
+                "source_fingerprint": _source_fingerprint(row),
+            })
+
     for category in categories:
         report = report_for(category.get("family_id"))
         if report is None:
@@ -493,6 +535,9 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             report["blocking_reasons"].append("multiple active period-close snapshots require manual selection")
         report["period_close_snapshots"].sort(key=lambda item: (item["created_at"], str(item["id"])))
         report["piggy_banks"].sort(key=lambda item: str(item["source_id"]))
+        report["source_identity_manifest"].sort(
+            key=lambda item: (item["source_table"], item["source_id"])
+        )
         report["projected_v2_mandatory_payments"].sort(
             key=lambda item: str(item["source_id"])
         )
