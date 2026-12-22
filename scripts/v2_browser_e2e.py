@@ -141,6 +141,21 @@ def run_browser_checks(base_url: str) -> None:
         )
         assert any(item["title"] == "Тестовая прививка" for item in health_records["items"])
 
+        # The home inventory supports a searchable shared item and warranty metadata.
+        home_form = page.locator("#home-form")
+        home_form.evaluate("(node) => { node.closest('details').open = true }")
+        home_form.locator('input[name="item_name"]').fill("Тестовый пылесос")
+        home_form.locator('input[name="category"]').fill("Техника")
+        home_form.locator('input[name="room"]').fill("Кладовая")
+        home_form.locator('input[name="storage_location"]').fill("Верхняя полка")
+        home_form.locator('input[name="warranty_until"]').fill("2027-01-20")
+        home_form.locator('input[name="is_shared"]').check()
+        home_form.locator("button[type=submit]").click()
+        page.locator("#home-list").get_by_text("Тестовый пылесос", exact=True).wait_for(timeout=10000)
+        page.locator("#home-search").fill("Кладовая")
+        page.locator("#home-list").get_by_text("Тестовый пылесос", exact=True).wait_for(timeout=10000)
+        assert page.locator("#home-list").get_by_text("Тестовый пылесос", exact=True).count() == 1
+
         # Compact English course: zero-level path, saved progress, vocabulary, and listening game.
         page.locator("#english-open").click()
         page.locator("#english-app").wait_for(state="visible")

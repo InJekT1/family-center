@@ -75,6 +75,14 @@
   const renderDashboard = (snapshot) => {
     window.FCV2Priorities.render(snapshot);
     window.FCV2HealthContext = { apiRequest, refresh: showDashboard };
+    window.FCV2HomeContext = { apiRequest, refresh: showDashboard };
+    if (window.FCV2Home) {
+      window.FCV2Home.render(snapshot.home?.items || [], {
+        isAdmin: Boolean(snapshot.family?.is_admin),
+        apiRequest,
+        refresh: showDashboard
+      });
+    }
     if (window.FCV2Health) {
       window.FCV2Health.render(snapshot.health?.items || [], {
         isAdmin: Boolean(snapshot.family?.is_admin),

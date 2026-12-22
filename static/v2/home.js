@@ -1,0 +1,108 @@
+(() => {
+  const form = document.getElementById("home-form");
+  const list = document.getElementById("home-list");
+  const search = document.getElementById("home-search");
+  if (!form || !list || !search) return;
+  const formatDate = (value) => value ? value.split("-").reverse().join(".") : "";
+  const render = (items, context) => {
+    list.replaceChildren();
+    if (!items.length) {
+      const empty = document.createElement("p");
+      empty.className = "fc-list-empty";
+      empty.textContent = search.value ? "Ничего не найдено." : "Каталог пока пуст. Добавьте первую вещь.";
+      list.append(empty);
+    }
+    items.forEach((item) => {
+      const row = document.createElement("article");
+      row.className = "fc-home-row";
+      const copy = document.createElement("div");
+      copy.className = "fc-home-copy";
+      const title = document.createElement("strong");
+      title.textContent = item.item_name;
+      const meta = document.createElement("small");
+      meta.textContent = [item.category, item.room, item.storage_location, item.brand_model].filter(Boolean).join(" · ");
+      copy.append(title, meta);
+      const dates = [item.warranty_until && "Гарантия до " + formatDate(item.warranty_until), item.maintenance_date && "Обслуживание " + formatDate(item.maintenance_date)].filter(Boolean);
+      if (dates.length || item.notes) {
+        const extra = document.createElement("p");
+        extra.textContent = [...dates, item.notes].filter(Boolean).join(" · ");
+        copy.append(extra);
+      }
+      const actions = document.createElement("div");
+      actions.className = "fc-home-actions";
+      if (item.is_owner || context.isAdmin) {
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.className = "fc-small-button";
+        edit.textContent = "Изменить";
+        edit.addEventListener("click", () => {
+          form.elements.item_id.value = item.id;
+          ["item_name", "category", "room", "storage_location", "brand_model", "serial_number", "purchase_date", "warranty_until", "maintenance_date", "notes", "is_shared"].forEach((key) => {
+            if (form.elements[key].type === "checkbox") form.elements[key].checked = Boolean(item[key]);
+            else form.elements[key].value = item[key] ?? "";
+          });
+          form.closest("details").open = true;
+          form.querySelector("button[type=submit]").textContent = "Сохранить";
+        });
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "fc-small-button";
+        remove.textContent = "Удалить";
+        remove.addEventListener("click", async () => {
+          remove.disabled = true;
+          try {
+            await context.apiRequest("/api/v2/home/items/" + item.id, { method: "DELETE" });
+            await context.refresh();
+          } catch (error) {
+            document.getElementById("dashboard-note").textContent = error.message;
+            remove.disabled = false;
+          }
+        });
+        actions.append(edit, remove);
+      }
+      row.append(copy, actions);
+      list.append(row);
+    });
+  };
+  let context = null;
+  search.addEventListener("input", async () => {
+    if (!window.FCV2HomeContext) return;
+    try {
+      const data = await window.FCV2HomeContext.apiRequest("/api/v2/home/items?q=" + encodeURIComponent(search.value));
+      render(data.items || [], { isAdmin: Boolean(context?.isAdmin), ...window.FCV2HomeContext });
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+    }
+  });
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = form.querySelector("button[type=submit]");
+    button.disabled = true;
+    const values = Object.fromEntries(new FormData(form).entries());
+    values.is_shared = form.elements.is_shared.checked;
+    const itemId = form.elements.item_id.value;
+    delete values.item_id;
+    try {
+      await window.FCV2HomeContext.apiRequest(
+        itemId ? "/api/v2/home/items/" + itemId : "/api/v2/home/items",
+        { method: itemId ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(values) }
+      );
+      form.reset();
+      form.elements.item_id.value = "";
+      button.textContent = "Сохранить вещь";
+      search.value = "";
+      await window.FCV2HomeContext.refresh();
+      document.getElementById("dashboard-note").textContent = "Вещь сохранена в каталоге.";
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+  window.FCV2Home = {
+    render(items, options) {
+      context = options;
+      render(items, options);
+    }
+  };
+})();

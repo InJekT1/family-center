@@ -21,6 +21,7 @@ from .modules.identity.profile import build_profile_router
 from .modules.family.router import build_family_router
 from .modules.birthdays.router import build_birthdays_router
 from .modules.health.module import build_health_router
+from .modules.home.module import build_home_router
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 templates = Jinja2Templates(directory=str(PROJECT_ROOT / "templates" / "v2"))
@@ -46,6 +47,7 @@ def create_app(settings: Settings | None = None, session_factory=None) -> FastAP
     application.include_router(build_family_router(session_dependency))
     application.include_router(build_birthdays_router(session_dependency))
     application.include_router(build_health_router(session_dependency))
+    application.include_router(build_home_router(session_dependency))
     application.include_router(build_dashboard_router(session_dependency))
     application.include_router(build_tasks_router(session_dependency))
     application.include_router(build_calendar_router(session_dependency))

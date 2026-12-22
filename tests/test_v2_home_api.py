@@ -1,0 +1,109 @@
+import unittest
+
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.v2.core.config import Settings
+from app.v2.core.database import Base, build_engine, build_session_factory
+from app.v2.core.passwords import hash_password
+from app.v2.main import create_app
+from app.v2.modules.family.models import Family
+from app.v2.modules.identity.models import User
+
+
+class V2HomeApiTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = build_engine("sqlite://")
+        Base.metadata.create_all(self.engine)
+        self.factory = build_session_factory(self.engine)
+        with Session(self.engine) as db:
+            family = Family(name="Тестовый дом", invite_code="home-items-family")
+            db.add(family)
+            db.flush()
+            db.add_all([
+                User(username="home-owner", display_name="Owner", hashed_password=hash_password("owner password long enough"), family_id=family.id, is_admin=True),
+                User(username="home-member", display_name="Member", hashed_password=hash_password("member password long enough"), family_id=family.id),
+                User(username="home-outsider", display_name="Outsider", hashed_password=hash_password("outsider password long enough")),
+            ])
+            db.commit()
+        self.app = create_app(
+            Settings(session_secret="home-items-test-secret-at-least-32-bytes", database_url="sqlite://", cookie_secure=False),
+            session_factory=self.factory,
+        )
+        self.owner = self._login("home-owner", "owner password long enough")
+        self.member = self._login("home-member", "member password long enough")
+        self.outsider = self._login("home-outsider", "outsider password long enough")
+
+    def _login(self, username, password):
+        client = TestClient(self.app)
+        csrf = client.get("/api/v2/auth/csrf").json()["csrf_token"]
+        response = client.post("/api/v2/auth/login", json={"username": username, "password": password}, headers={"x-csrf-token": csrf})
+        self.assertEqual(response.status_code, 200)
+        return client
+
+    def _csrf(self, client):
+        return client.cookies.get("fc_v2_csrf")
+
+    def tearDown(self):
+        for client in (self.owner, self.member, self.outsider):
+            client.close()
+        self.engine.dispose()
+
+    def test_private_and_shared_items_and_search(self):
+        headers = {"x-csrf-token": self._csrf(self.owner)}
+        shared = self.owner.post("/api/v2/home/items", json={
+            "item_name": "Пылесос", "category": "Техника", "room": "Кладовая",
+            "storage_location": "Верхняя полка", "brand_model": "Model X",
+            "serial_number": "SYNTHETIC-001", "warranty_until": "2027-01-20",
+            "maintenance_date": "2027-01-25", "is_shared": True,
+        }, headers=headers)
+        private = self.owner.post("/api/v2/home/items", json={
+            "item_name": "Личный чемодан", "room": "Спальня",
+        }, headers=headers)
+        self.assertEqual(shared.status_code, 201)
+        self.assertEqual(private.status_code, 201)
+        member_items = self.member.get("/api/v2/home/items").json()["items"]
+        self.assertEqual([item["item_name"] for item in member_items], ["Пылесос"])
+        search = self.member.get("/api/v2/home/items?q=кладовая").json()["items"]
+        self.assertEqual(len(search), 1)
+        self.assertEqual(self.outsider.get("/api/v2/home/items").json()["items"], [])
+        forbidden = self.member.patch(
+            f"/api/v2/home/items/{shared.json()['id']}",
+            json={"item_name": "Изменено", "category": "Техника", "room": "Кладовая",
+                  "storage_location": "Верхняя полка", "brand_model": "Model X",
+                  "serial_number": "SYNTHETIC-001", "warranty_until": "2027-01-20",
+                  "maintenance_date": "2027-01-25", "is_shared": True},
+            headers={"x-csrf-token": self._csrf(self.member)},
+        )
+        self.assertEqual(forbidden.status_code, 403)
+
+    def test_update_delete_validation_and_csrf(self):
+        headers = {"x-csrf-token": self._csrf(self.owner)}
+        created = self.owner.post("/api/v2/home/items", json={
+            "item_name": "Фильтр воды", "category": "Техника",
+            "maintenance_date": "2027-02-01",
+        }, headers=headers)
+        self.assertEqual(created.status_code, 201)
+        updated = self.owner.patch(f"/api/v2/home/items/{created.json()['id']}", json={
+            "item_name": "Фильтр воды", "category": "Техника", "room": "Кухня",
+            "maintenance_date": "2027-03-01",
+        }, headers=headers)
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(updated.json()["room"], "Кухня")
+        deleted = self.owner.delete(f"/api/v2/home/items/{created.json()['id']}", headers=headers)
+        self.assertEqual(deleted.status_code, 204)
+        invalid = self.owner.post("/api/v2/home/items", json={
+            "item_name": "Неверная дата", "purchase_date": "31.12.2026",
+        }, headers=headers)
+        self.assertEqual(invalid.status_code, 422)
+        no_csrf = self.owner.post("/api/v2/home/items", json={"item_name": "No CSRF"})
+        self.assertEqual(no_csrf.status_code, 403)
+
+    def test_user_without_family_cannot_create_item(self):
+        response = self.outsider.post("/api/v2/home/items", json={"item_name": "Item"},
+                                      headers={"x-csrf-token": self._csrf(self.outsider)})
+        self.assertEqual(response.status_code, 409)
+
+
+if __name__ == "__main__":
+    unittest.main()

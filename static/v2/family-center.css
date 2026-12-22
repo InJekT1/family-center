@@ -293,3 +293,18 @@ button { color: inherit; }
 #health-form .fc-meal-form-row label { display: grid; gap: 5px; color: var(--fc-muted); font-size: 11px; }
 #health-form .fc-meal-form-row input { min-width: 0; width: 100%; }
 @media (max-width: 420px) { .fc-health-row { gap: 6px; } .fc-health-actions { flex-direction: column; } }
+
+.fc-home-search { width: 100%; min-height: 40px; margin: 0 0 9px; padding: 0 11px; border: 1px solid var(--fc-border); border-radius: 11px; outline: none; background: var(--fc-surface-soft); color: var(--fc-text); font: inherit; font-size: 12px; }
+.fc-home-search:focus { border-color: var(--fc-accent); }
+.fc-home-list { display: grid; gap: 8px; }
+.fc-home-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 9px; padding: 9px 0; border-bottom: 1px solid var(--fc-border); }
+.fc-home-row:last-child { border-bottom: 0; }
+.fc-home-copy { min-width: 0; flex: 1; display: grid; gap: 4px; }
+.fc-home-copy strong { font-size: 12px; }
+.fc-home-copy small { color: var(--fc-muted); font-size: 10px; line-height: 1.5; overflow-wrap: anywhere; }
+.fc-home-copy p { margin: 0; color: var(--fc-muted); font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
+.fc-home-actions { display: flex; gap: 5px; }
+.fc-home-actions .fc-small-button { min-height: 30px; padding: 5px 8px; font-size: 10px; }
+#home-form .fc-meal-form-row label, #home-form > label:not(.fc-check-line) { display: grid; gap: 5px; color: var(--fc-muted); font-size: 11px; }
+#home-form .fc-meal-form-row input { min-width: 0; width: 100%; }
+@media (max-width: 420px) { .fc-home-row { gap: 6px; } .fc-home-actions { flex-direction: column; } }

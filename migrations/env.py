@@ -11,6 +11,7 @@ from app.v2.modules.tasks.models import Task
 from app.v2.modules.calendar.models import CalendarEvent
 from app.v2.modules.birthdays.models import Birthday
 from app.v2.modules.health.module import HealthRecord
+from app.v2.modules.home.module import HomeItem
 from app.v2.modules.shopping.models import ShoppingItem
 from app.v2.modules.recipes.models import Recipe
 from app.v2.modules.meals.models import WeeklyMealPlan, DatedMealPlan
@@ -26,7 +27,7 @@ if database_url:
 
 target_metadata = Base.metadata
 MIGRATED_TABLES = {
-    "auth_sessions", "login_attempts", "tasks", "calendar_events", "birthdays_v2", "health_records_v2",
+    "auth_sessions", "login_attempts", "tasks", "calendar_events", "birthdays_v2", "health_records_v2", "home_items_v2",
     "shopping_items_v2", "recipes_v2", "weekly_meal_plans_v2", "dated_meal_plans_v2",
     "finance_categories_v2", "finance_periods_v2", "finance_transactions_v2",
     "finance_accounts_v2", "finance_mandatory_payments_v2", "finance_income_schedules_v2",

@@ -491,12 +491,35 @@
       <article class="fc-card fc-card-half" id="storage-card" data-section="development">
         <div class="fc-card-head">
           <div class="fc-card-title"><span class="fc-card-icon">⌂</span> Дом и вещи</div>
-          <span class="fc-card-link">Открыть</span>
+          <span class="fc-card-link">Каталог и гарантии</span>
         </div>
-        <div class="fc-empty">
-          <span class="fc-empty-symbol">⌕</span>
-          <span>Домашние задачи и быстрый поиск сохранённых вещей.</span>
-        </div>
+        <input id="home-search" class="fc-home-search" type="search" maxlength="120" placeholder="Поиск по вещи, комнате или месту хранения" aria-label="Поиск вещей">
+        <div class="fc-home-list" id="home-list"><p class="fc-list-empty">Загрузка каталога…</p></div>
+        <details class="fc-meal-tools">
+          <summary>Добавить вещь</summary>
+          <form class="fc-meal-form" id="home-form">
+            <input name="item_id" type="hidden" value="">
+            <input name="item_name" maxlength="180" placeholder="Название вещи" required>
+            <div class="fc-meal-form-row">
+              <input name="category" maxlength="80" placeholder="Категория">
+              <input name="room" maxlength="80" placeholder="Комната">
+            </div>
+            <input name="storage_location" maxlength="120" placeholder="Где хранится">
+            <div class="fc-meal-form-row">
+              <input name="brand_model" maxlength="160" placeholder="Бренд / модель">
+              <input name="serial_number" maxlength="160" placeholder="Серийный номер">
+            </div>
+            <div class="fc-meal-form-row">
+              <label>Куплено<input name="purchase_date" type="date"></label>
+              <label>Гарантия до<input name="warranty_until" type="date"></label>
+            </div>
+            <label>Обслуживание до<input name="maintenance_date" type="date"></label>
+            <textarea name="notes" rows="2" maxlength="5000" placeholder="Заметки (необязательно)"></textarea>
+            <label class="fc-check-line"><input name="is_shared" type="checkbox"> Видно всей семье</label>
+            <button type="submit" class="fc-small-button">Сохранить вещь</button>
+            <p class="fc-form-hint">Новые записи личные. Серийные номера не публикуются семье без вашего согласия.</p>
+          </form>
+        </details>
       </article>
     </section>
       <article class="fc-card fc-card-wide fc-settings-card" data-section="family">
@@ -589,6 +612,7 @@
   <script src="/assets/v2/priorities.js" defer></script>
   <script src="/assets/v2/birthdays.js" defer></script>
   <script src="/assets/v2/health.js" defer></script>
+  <script src="/assets/v2/home.js" defer></script>
   <script src="/assets/v2/english_a1_full.js" defer></script>
   <script src="/assets/v2/english_grammar_a1.js" defer></script>
   <script src="/assets/v2/imported/english_vocabulary_registry.js" defer></script>

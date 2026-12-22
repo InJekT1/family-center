@@ -33,8 +33,10 @@ class V2MigrationTests(unittest.TestCase):
                 "finance_periods_v2", "finance_transactions_v2", "finance_accounts_v2",
                 "finance_mandatory_payments_v2", "finance_income_schedules_v2", "finance_account_entries_v2",
                 "finance_mandatory_payment_runs_v2", "finance_account_transfers_v2",
-                "legacy_record_maps_v2", "birthdays_v2", "health_records_v2", "alembic_version",
+                "legacy_record_maps_v2", "birthdays_v2", "health_records_v2", "home_items_v2", "alembic_version",
             }.issubset(created))
+            home_columns = {column["name"] for column in inspect(engine).get_columns("home_items_v2")}
+            self.assertTrue({"family_id", "owner_id", "item_name", "category", "room", "storage_location", "brand_model", "serial_number", "purchase_date", "warranty_until", "maintenance_date", "notes", "is_shared"} <= home_columns)
             health_columns = {column["name"] for column in inspect(engine).get_columns("health_records_v2")}
             self.assertTrue({"family_id", "owner_id", "member_name", "record_type", "title", "details", "event_date", "reminder_date", "status", "is_shared"} <= health_columns)
             provenance_columns = {
