@@ -1,5 +1,4 @@
 import os
-import logging
 import re
 import json
 import secrets
@@ -2902,93 +2901,8 @@ def edit_status_button(
         db.commit()
     return RedirectResponse(url="/?tab=settings", status_code=303)
 
-import asyncio as _asyncio
+from .legacy_background import register_legacy_background_jobs
 
-logger = logging.getLogger(__name__)
-_SENT_PUSH_KEYS = set()
-
-def _run_scheduled_push_tick():
-    if not push_service:
-        return
-    now_dt = realtime.now_msk()
-    cur_min = now_dt.strftime("%Y-%m-%dT%H:%M")
-    in_60m = (now_dt + timedelta(minutes=60)).strftime("%Y-%m-%dT%H:%M")
-    today_mmdd = now_dt.strftime("%m-%d")
-
-    with database.SessionLocal() as db:
-        for fam in db.query(models.Family).all():
-            members = db.query(models.User).filter(models.User.family_id == fam.id).all()
-            if not members:
-                continue
-
-            for c in db.query(models.CalendarReminder).filter(models.CalendarReminder.family_id == fam.id).all():
-                if (c.remind_at or "")[:16] == cur_min:
-                    key = f"cal_{c.id}_{cur_min}"
-                    if key not in _SENT_PUSH_KEYS:
-                        _SENT_PUSH_KEYS.add(key)
-                        targets = [u.id for u in members if u.show_tasks and can_user_see(c, u.id)]
-                        push_service.send_push_to_users(targets, "⏰ Напоминание", c.title, "/?tab=tasks", db)
-
-            for tl in db.query(models.TaskList).filter(models.TaskList.family_id == fam.id, models.TaskList.is_archived == False).all():
-                try:
-                    rems = json.loads(tl.reminders_json or "[]")
-                except Exception:
-                    rems = []
-                if any(str(r)[:16] == cur_min for r in rems):
-                    key = f"tl_{tl.id}_{cur_min}"
-                    if key not in _SENT_PUSH_KEYS:
-                        _SENT_PUSH_KEYS.add(key)
-                        targets = [u.id for u in members if u.show_tasks and can_user_see(tl, u.id)]
-                        push_service.send_push_to_users(targets, "📋 Список задач", tl.title, "/?tab=tasks", db)
-
-            for tr in db.query(models.ActiveTreatmentCourse).filter(models.ActiveTreatmentCourse.family_id == fam.id, models.ActiveTreatmentCourse.is_active == True).all():
-                if tr.next_dose_at and tr.next_dose_at.strftime("%Y-%m-%dT%H:%M") == cur_min:
-                    key = f"med_{tr.id}_{cur_min}"
-                    if key not in _SENT_PUSH_KEYS:
-                        _SENT_PUSH_KEYS.add(key)
-                        health_targets = [member.id for member in members if member.show_health]
-                        push_service.send_push_to_users(health_targets, f"💊 Приём лекарства: {tr.patient_name}", f"{tr.medicine_name} ({tr.dosage})", "/?tab=health", db)
-
-            for v in db.query(models.DoctorAppointment).filter(models.DoctorAppointment.family_id == fam.id, models.DoctorAppointment.is_completed == False).all():
-                v_str = (v.visit_at or "")[:16]
-                if v_str in (cur_min, in_60m):
-                    key = f"vis_{v.id}_{v_str}_{cur_min}"
-                    if key not in _SENT_PUSH_KEYS:
-                        _SENT_PUSH_KEYS.add(key)
-                        prefix = "Через 1 час врач" if v_str == in_60m else "Время приёма у врача"
-                        health_targets = [member.id for member in members if member.show_health]
-                        push_service.send_push_to_users(health_targets, f"🩺 {prefix}", f"{v.patient_name} — {v.specialty}", "/?tab=health", db)
-
-            if now_dt.strftime("%H:%M") == "09:00":
-                for b in db.query(models.Birthday).filter(models.Birthday.family_id == fam.id).all():
-                    if (b.birth_date or "")[5:10] == today_mmdd:
-                        key = f"bday_{b.id}_{now_dt.strftime('%Y-%m-%d')}"
-                        if key not in _SENT_PUSH_KEYS:
-                            _SENT_PUSH_KEYS.add(key)
-                            targets = [u.id for u in members if u.show_bdays and can_user_see(b, u.id)]
-                            push_service.send_push_to_users(targets, "🎂 День рождения сегодня!", b.person_name, "/?tab=tasks", db)
-
-async def _push_scheduler_loop():
-    while True:
-        try:
-            await _asyncio.to_thread(_run_scheduled_push_tick)
-        except Exception:
-            logger.exception("Scheduled push tick failed")
-        await _asyncio.sleep(30)
-
-
-async def _daily_database_backup_loop():
-    while True:
-        try:
-            backup_path = await _asyncio.to_thread(realtime.create_daily_database_backup, database.engine, 14)
-            if backup_path:
-                logger.info("Verified database backup created: %s", backup_path)
-        except Exception:
-            logger.exception("Daily database backup failed; existing backups were retained")
-        await _asyncio.sleep(24 * 60 * 60)
-
-
-@app.on_event("startup")
-async def _start_background_jobs():
-    _asyncio.create_task(_push_scheduler_loop())
-    _asyncio.create_task(_daily_database_backup_loop())
+register_legacy_background_jobs(
+    app, database, models, realtime, push_service, can_user_see
+)
