@@ -204,7 +204,13 @@
           form.elements.recipe_id.value = slot?.recipe_id ? String(slot.recipe_id) : "";
           form.elements.custom_title.value = slot?.custom_title || "";
           form.scrollIntoView({ behavior: "smooth", block: "nearest" });
-          form.elements.recipe_id.focus({ preventScroll: true });
+          const picker = form.elements.recipe_id;
+          if (picker.options.length > 1) {
+            picker.focus({ preventScroll: true });
+            picker.click();
+          } else {
+            form.elements.custom_title.focus({ preventScroll: true });
+          }
         });
         slots.append(item);
       });
