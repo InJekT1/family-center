@@ -173,7 +173,7 @@
     if (mode === "writing") {
       const value = $("#english-practice-draft").value.trim();
       if (!value) { $("[data-lp-feedback]").textContent = "Сначала напиши черновик."; return; }
-      const count = value.split(/\\s+/).length;
+      const count = value.split(/\s+/).length;
       if (currentItem.min && count < currentItem.min) { $("[data-lp-feedback]").textContent = "Пока " + count + " слов. Нужно не менее " + currentItem.min + "."; return; }
       if (currentItem.max && count > currentItem.max) { $("[data-lp-feedback]").textContent = "Сейчас " + count + " слов. Сократи текст до " + currentItem.max + "."; return; }
       try { localStorage.setItem(userKey + ":" + level + ":" + index, value); } catch (_) {}

@@ -173,7 +173,7 @@
         state.daily = {
           date: typeof savedDaily.date === "string" ? savedDaily.date : "",
           step: Number.isInteger(savedDaily.step) ? Math.min(4, Math.max(0, savedDaily.step)) : 0,
-          completedDates: Array.isArray(savedDaily.completedDates) ? [...new Set(savedDaily.completedDates.filter((day) => /^\\d{4}-\\d{2}-\\d{2}$/.test(day)))].slice(-365) : [],
+          completedDates: Array.isArray(savedDaily.completedDates) ? [...new Set(savedDaily.completedDates.filter((day) => /^\d{4}-\d{2}-\d{2}$/.test(day)))].slice(-365) : [],
           totalMinutes: Number.isSafeInteger(savedDaily.totalMinutes) && savedDaily.totalMinutes >= 0 ? savedDaily.totalMinutes : 0,
           sessions: Number.isSafeInteger(savedDaily.sessions) && savedDaily.sessions >= 0 ? savedDaily.sessions : 0
         };

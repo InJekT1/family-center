@@ -12,6 +12,7 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
     def setUpClass(cls):
         cls.template = (ROOT / "templates/v2/today.html").read_text(encoding="utf-8")
         cls.script = (ROOT / "static/v2/english.js").read_text(encoding="utf-8")
+        cls.level_practice = (ROOT / "static/v2/english_practice_levels.js").read_text(encoding="utf-8")
         cls.styles = (ROOT / "static/v2/premium.css").read_text(encoding="utf-8")
 
     def test_course_is_compact_and_has_four_primary_tabs(self):
@@ -150,6 +151,13 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
             self.assertEqual(by_term[item[0].strip().casefold()], 1000 + index)
         for index, item in enumerate(stage2):
             self.assertEqual(by_term[item[0].strip().casefold()], 2000 + index)
+
+
+    def test_daily_history_and_advanced_writing_word_count_use_whitespace_and_date_patterns(self):
+        self.assertIn(r"/^\d{4}-\d{2}-\d{2}$/", self.script)
+        self.assertNotIn(r"/^\\d{4}-", self.script)
+        self.assertIn(r"value.split(/\s+/)", self.level_practice)
+        self.assertNotIn(r"value.split(/\\s+/)", self.level_practice)
 
     def test_a1_grammar_has_ten_explained_topics_and_answer_feedback(self):
         grammar = (ROOT / "static/v2/english_grammar_a1.js").read_text(encoding="utf-8")
