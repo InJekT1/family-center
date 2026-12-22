@@ -208,7 +208,9 @@ def run_browser_checks(base_url: str) -> None:
 
         # A2: verify listening content is present and writing drafts are saved per profile.
         page.locator("#english-change-level").click()
-        page.locator(".fc-english-manual summary").click()
+        manual_level = page.locator(".fc-english-manual")
+        manual_level.evaluate("(node) => { node.open = true }")
+        page.locator("#english-manual-level").wait_for(state="visible")
         page.locator("#english-manual-level").select_option("A2")
         page.locator("#english-set-level").click()
         page.locator("#english-current-level").wait_for()
