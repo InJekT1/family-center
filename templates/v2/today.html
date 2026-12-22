@@ -291,40 +291,103 @@
         </details>
       </article>
 
-      <article class="fc-card fc-card-wide" id="english-card" data-section="development">
+      <article class="fc-card fc-card-wide fc-english-entry" id="english-card" data-section="development">
         <div class="fc-card-head">
-          <div class="fc-card-title"><span class="fc-card-icon">A</span> Английский с нуля</div>
-          <span class="fc-status" data-english-count>0 из 26 букв</span>
+          <div class="fc-card-title"><span class="fc-card-icon">A</span> Английский</div>
+          <span class="fc-status" id="english-level-badge">Ещё не начат</span>
         </div>
-        <p class="fc-form-hint">Первый урок: алфавит. Занимайтесь небольшими шагами — слушайте, повторяйте и проверяйте себя.</p>
-        <div class="fc-english-progress" aria-label="Прогресс изучения алфавита"><span data-english-progress></span></div>
-        <section id="english-course" aria-label="Урок английского алфавита">
-          <div class="fc-english-card" data-english-card>
-            <div class="fc-english-letter" data-letter>A</div>
-            <div class="fc-eyebrow" data-letter-status>Новая буква</div>
-            <h3 data-letter-hint>Название буквы: эй</h3>
-            <div class="fc-english-word"><strong data-letter-word>apple</strong><span data-letter-translation>яблоко</span></div>
-            <div class="fc-english-actions">
-              <button type="button" class="fc-small-button" data-english-listen-letter>Слушать букву</button>
-              <button type="button" class="fc-small-button" data-english-listen-word>Слушать слово</button>
-              <button type="button" class="fc-small-button" data-english-reveal>Показать карточку</button>
-            </div>
-            <div data-english-answer hidden>
-              <p>Повторите вслух название буквы и слово. Подсказка произношения дана русскими буквами — она приблизительная.</p>
-              <button type="button" class="fc-small-button" data-english-learned>Я выучил(а) эту букву</button>
-            </div>
-          </div>
-          <div class="fc-english-controls">
-            <button type="button" class="fc-small-button" data-english-prev>← Назад</button>
-            <span data-english-index>1 / 26</span>
-            <button type="button" class="fc-small-button" data-english-next>Дальше →</button>
-          </div>
-          <p id="english-feedback" data-english-feedback role="status" aria-live="polite"></p>
-          <p id="english-status" data-english-status class="fc-form-hint">Прогресс этого первого урока сохраняется на этом устройстве.</p>
-          <button type="button" class="fc-primary-button" data-english-quiz>Проверить себя</button>
-          <div data-english-quiz-area hidden aria-live="polite"></div>
-        </section>
+        <p class="fc-form-hint">Короткие занятия, слова, игры и понятная статистика. Начните с нуля или определите свой уровень.</p>
+        <button type="button" class="fc-primary-button" id="english-open">Открыть обучение</button>
       </article>
+      <section class="fc-english-app" id="english-app" data-section="development" hidden aria-label="Изучение английского">
+        <header class="fc-english-app-head">
+          <button type="button" class="fc-text-button" id="english-close">← Развитие</button>
+          <span id="english-current-level" class="fc-status">Английский</span>
+        </header>
+        <nav class="fc-english-tabs" aria-label="Разделы английского">
+          <button type="button" data-english-tab="learn" aria-current="page">Обучение</button>
+          <button type="button" data-english-tab="words">Слова</button>
+          <button type="button" data-english-tab="games">Игры</button>
+          <button type="button" data-english-tab="stats">Статистика</button>
+        </nav>
+        <div class="fc-english-view" data-english-view="learn">
+          <div id="english-onboarding">
+            <h2>С чего начнём?</h2>
+            <p>Выберите удобный путь. Уровень всегда можно изменить позже.</p>
+            <div class="fc-english-start-options">
+              <button type="button" class="fc-english-choice" id="english-start-zero">
+                <strong>С нуля</strong><span>Алфавит, звуки и самые первые слова.</span>
+              </button>
+              <button type="button" class="fc-english-choice" id="english-start-test">
+                <strong>Определить мой уровень</strong><span>Тест из 24 вопросов от A1 до C2.</span>
+              </button>
+            </div>
+            <details class="fc-english-manual">
+              <summary>Я знаю свой уровень — выбрать вручную</summary>
+              <div class="fc-english-manual-row">
+                <select id="english-manual-level" aria-label="Выбрать уровень">
+                  <option value="A1">A1 — начальный</option><option value="A2">A2 — ниже среднего</option>
+                  <option value="B1">B1 — средний</option><option value="B2">B2 — выше среднего</option>
+                  <option value="C1">C1 — продвинутый</option><option value="C2">C2 — почти свободное владение</option>
+                </select>
+                <button type="button" class="fc-small-button" id="english-set-level">Начать</button>
+              </div>
+            </details>
+          </div>
+          <div id="english-placement" hidden>
+            <div class="fc-english-test-head"><span id="english-test-progress">Вопрос 1 из 24</span><button type="button" class="fc-text-button" id="english-test-cancel">Отмена</button></div>
+            <div class="fc-english-progress"><span id="english-test-bar"></span></div>
+            <h2 id="english-question"></h2>
+            <div id="english-answers" class="fc-english-answer-list"></div>
+            <p id="english-test-feedback" role="status" aria-live="polite"></p>
+            <button type="button" class="fc-primary-button" id="english-test-next" hidden>Дальше</button>
+          </div>
+          <div id="english-lesson" hidden>
+            <div class="fc-english-lesson-meta"><span id="english-lesson-level">A1 · Урок 1</span><span id="english-lesson-progress">0 из 10</span></div>
+            <div class="fc-english-progress"><span id="english-lesson-bar"></span></div>
+            <div class="fc-english-word-card">
+              <div class="fc-english-letter" id="english-lesson-term">Hello</div>
+              <div id="english-lesson-translation">Привет</div>
+              <div class="fc-english-pronunciation" id="english-lesson-pronunciation">хэлоу</div>
+              <button type="button" class="fc-small-button" id="english-lesson-speak">Прослушать</button>
+            </div>
+            <p id="english-lesson-example"></p>
+            <div class="fc-english-lesson-actions">
+              <button type="button" class="fc-small-button" id="english-lesson-again">Повторить</button>
+              <button type="button" class="fc-primary-button" id="english-lesson-known">Знаю это</button>
+            </div>
+            <p id="english-lesson-feedback" role="status" aria-live="polite"></p>
+          </div>
+          <div id="english-placement-result" hidden>
+            <h2 id="english-result-title">Ваш уровень</h2>
+            <p id="english-result-description"></p>
+            <button type="button" class="fc-primary-button" id="english-result-start">Начать обучение</button>
+          </div>
+        </div>
+        <div class="fc-english-view" data-english-view="words" hidden>
+          <div class="fc-english-view-head"><div><h2>Мои слова</h2><p id="english-words-count">0 изучено</p></div><button type="button" class="fc-small-button" id="english-words-next">Повторить</button></div>
+          <div class="fc-english-word-card"><div class="fc-english-letter" id="english-word-term">apple</div><div id="english-word-translation">яблоко</div><div class="fc-english-pronunciation" id="english-word-pronunciation">эпл</div><button type="button" class="fc-small-button" id="english-word-speak">Прослушать</button></div>
+          <div class="fc-english-lesson-actions"><button type="button" class="fc-small-button" id="english-word-favorite">☆ В избранное</button><button type="button" class="fc-primary-button" id="english-word-known">Знаю слово</button></div>
+          <p id="english-word-feedback" role="status"></p>
+        </div>
+        <div class="fc-english-view" data-english-view="games" hidden>
+          <h2>Игра: выбери перевод</h2><p>Короткая тренировка слов — без оценок и спешки.</p>
+          <div class="fc-english-word-card"><div class="fc-english-letter" id="english-game-term">water</div><button type="button" class="fc-small-button" id="english-game-speak">Прослушать</button></div>
+          <div class="fc-english-answer-list" id="english-game-answers"></div><p id="english-game-feedback" role="status" aria-live="polite"></p>
+          <button type="button" class="fc-small-button" id="english-game-next">Следующее слово</button>
+        </div>
+        <div class="fc-english-view" data-english-view="stats" hidden>
+          <h2>Мой прогресс</h2>
+          <div class="fc-english-stats-grid">
+            <div><strong id="english-stat-words">0</strong><span>Слов изучено</span></div>
+            <div><strong id="english-stat-accuracy">—</strong><span>Точность тестов</span></div>
+            <div><strong id="english-stat-lessons">0</strong><span>Занятий</span></div>
+            <div><strong id="english-stat-level">—</strong><span>Текущий уровень</span></div>
+          </div>
+          <p id="english-stat-note" class="fc-form-hint">Статистика начнёт собираться после первых занятий.</p>
+          <button type="button" class="fc-text-button" id="english-change-level">Изменить уровень обучения</button>
+        </div>
+      </section>
 
       <article class="fc-card fc-card-half" id="health-card" data-section="development">
         <div class="fc-card-head">
