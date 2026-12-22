@@ -9,7 +9,7 @@
     ["please","пожалуйста","плиз","Please help me."],["thank you","спасибо","сэнк ю","Thank you very much."],
     ["yes","да","йес","Yes, I understand."],["no","нет","ноу","No, thank you."],
     ["water","вода","уотэр","I drink water."],["food","еда","фуд","The food is good."],
-    ["家","дом","хаус","This is my house."],["family","семья","фэмили","My family is here."],
+    ["home","дом","хоум","This is my home."],["family","семья","фэмили","My family is here."],
     ["mother","мама","мазэр","My mother is kind."],["father","папа","фазэр","My father is at home."],
     ["child","ребёнок","чайлд","The child is happy."],["book","книга","бук","I read a book."],
     ["friend","друг","фрэнд","She is my friend."],["work","работа","уорк","I go to work."],
