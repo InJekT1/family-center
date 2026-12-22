@@ -33,7 +33,9 @@
     ["achievement","достижение","эчивмент","It was a great achievement."],["reliable","надёжный","рилайэбл","This source is reliable."]
   ].map(([en, ru, pronunciation, example], i) => ({
     id: i, en, ru, pronunciation, example, level: i < 22 ? "A1" : i < 24 ? "A2" : "B1"
-  }));
+  })).concat((window.FC_ENGLISH_A1_EXTRA || []).map(([en, ru, pronunciation, example, topic], i) => ({
+    id: 1000 + i, en, ru, pronunciation, example, topic, level: "A1"
+  })));
   const questions = [
     ["A1","Choose the correct word: «яблоко»",["apple","apply","April"],0],
     ["A1","Complete: I ___ a student.",["am","is","are"],0],
@@ -139,18 +141,23 @@
     $("#english-stat-lessons").textContent = state.lessons;
     $("#english-stat-level").textContent = state.level || "—";
     $("#english-words-count").textContent = state.known.length + " изучено · " + state.favorites.length + " в избранном";
+    $("#english-a1-count").textContent = "Словарь A1: " + a1UniqueWordCount() + " из " + A1_WORD_TARGET + " уникальных слов";
     $("#english-stat-note").textContent = state.placement
       ? "Входной тест: " + state.placement.score + " из 24, ориентир " + state.placement.level + ". Прогресс хранится отдельно для каждого профиля на этом устройстве."
       : "Уровень можно определить тестом или выбрать вручную. Прогресс хранится отдельно для каждого профиля на этом устройстве.";
     updateLevel();
   };
+  const normalizeTerm = (value) => String(value || "").trim().toLocaleLowerCase("en").replace(/\s+/g, " ");
+  const uniqueCatalog = (items) => [...new Map(items.map((item) => [normalizeTerm(item.en), item])).values()];
+  const A1_WORD_TARGET = 700;
+  const a1UniqueWordCount = () => uniqueCatalog(words.filter((word) => word.level === "A1")).length;
   const lessonCatalog = () => {
-    const catalog = words.filter((word) => levels.indexOf(word.level) <= levels.indexOf(state.level || "A1"));
-    return state.level === "A1" && state.mode === "zero" ? alphabet.concat(catalog) : catalog;
+    const catalog = uniqueCatalog(words.filter((word) => levels.indexOf(word.level) <= levels.indexOf(state.level || "A1")));
+    return uniqueCatalog(state.level === "A1" && state.mode === "zero" ? alphabet.concat(catalog) : catalog);
   };
   const wordCatalog = () => {
-    const catalog = words.filter((word) => levels.indexOf(word.level) <= levels.indexOf(state.level || "A1"));
-    return state.level === "A1" && state.mode === "zero" ? alphabet.concat(catalog) : catalog;
+    const catalog = uniqueCatalog(words.filter((word) => levels.indexOf(word.level) <= levels.indexOf(state.level || "A1")));
+    return uniqueCatalog(state.level === "A1" && state.mode === "zero" ? alphabet.concat(catalog) : catalog);
   };
   const setLevel = (level, mode = "level") => {
     state.level = levels.includes(level) ? level : "A1";
@@ -169,7 +176,7 @@
     lessonIndex = state.lessonCursor % catalog.length;
     const word = catalog[lessonIndex];
     const completed = catalog.filter((item) => state.known.includes(item.id)).length;
-    $("#english-lesson-level").textContent = (state.level || "A1") + " · Урок " + (Math.floor(lessonIndex / 10) + 1);
+    $("#english-lesson-level").textContent = (state.level || "A1") + (word.topic ? " · " + word.topic : "") + " · Урок " + (Math.floor(lessonIndex / 10) + 1);
     $("#english-lesson-progress").textContent = completed + " из " + catalog.length;
     $("#english-lesson-bar").style.width = Math.min(100, (completed / catalog.length) * 100) + "%";
     $("#english-lesson-term").textContent = word.en;

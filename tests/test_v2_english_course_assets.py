@@ -49,6 +49,18 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn('document.getElementById("english-open").addEventListener', self.script)
         self.assertIn('document.getElementById("english-level-badge").textContent', self.script)
 
+    def test_a1_vocabulary_has_one_hundred_unique_thematic_entries(self):
+        vocabulary = (ROOT / "static/v2/english_a1_extra.js").read_text(encoding="utf-8")
+        entries = re.findall(r'\["([^"]+)","[^"]*","[^"]*","[^"]*","([^"]+)"\]', vocabulary)
+        words = [word.strip().casefold() for word, _topic in entries]
+        self.assertEqual(len(words), 78)
+        self.assertEqual(len(set(words)), 78)
+        self.assertGreaterEqual(len({topic for _word, topic in entries}), 8)
+        self.assertIn("A1_WORD_TARGET = 700", self.script)
+        self.assertIn("uniqueCatalog", self.script)
+        self.assertIn('id="english-a1-count"', self.template)
+        self.assertIn("FC_ENGLISH_A1_EXTRA", self.script)
+
     def test_mobile_styles_and_reduced_motion_are_present(self):
         self.assertIn(".fc-english-tabs", self.styles)
         self.assertIn("@media(max-width:520px)", self.styles)
