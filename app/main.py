@@ -1523,7 +1523,12 @@ globals().update(register_legacy_car_routes(
     app, database, models, Request, Session, Depends, Form, RedirectResponse,
     get_current_user, realtime, get_current_period_label,
 ))
- show_health: str = Form(None), show_recipes: str = Form(None), show_bdays: str = Form(None),
+@app.post("/settings/modules")
+def update_module_visibility(
+    request: Request, target_user_id: int = Form(...), role: str = Form("close_circle"),
+    show_budget: str = Form(None), show_shopping: str = Form(None), show_tasks: str = Form(None),
+    show_auto: str = Form(None), show_english: str = Form(None), show_chat: str = Form(None),
+    show_health: str = Form(None), show_recipes: str = Form(None), show_bdays: str = Form(None),
     show_storage: str = Form(None), db: Session = Depends(database.get_db)
 ):
     current_user = get_current_user(request, db)
