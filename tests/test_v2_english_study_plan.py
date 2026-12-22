@@ -46,7 +46,7 @@ class EnglishStudyPlanTests(unittest.TestCase):
         for marker in ("listeningPractice", "writingProjects", "extendedListeningDialogues"):
             self.assertIn(marker, self.a2)
         for source in self.levels.values():
-            for marker in ('"readings"', '"listening"', '"speaking"', '"writing"'):
+            for marker in ('const readings', 'const listening', 'const speaking', 'const writing'):
                 self.assertIn(marker, source)
 
     def test_a2_practice_tracks_attempts_per_skill_and_migrates_old_stats(self):
