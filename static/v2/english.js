@@ -219,6 +219,22 @@
     $("#english-current-level").textContent = state.level ? "Уровень " + state.level : "Английский";
     document.getElementById("english-level-badge").textContent = state.level || "Не начат";
   };
+  const loadServerProgressSummary = async () => {
+    const node = document.getElementById("english-server-progress");
+    if (!node) return;
+    try {
+      const response = await fetch("/api/v2/english/progress/summary", { credentials: "same-origin" });
+      if (!response.ok) throw new Error("summary");
+      const summary = await response.json();
+      const updated = summary.updated_at ? new Date(summary.updated_at).toLocaleString("ru-RU") : "ещё не синхронизирован";
+      node.textContent = "На сервере: " + summary.unique_words_learned +
+        " уникальных слов · " + summary.completed_lessons + " уроков · уровень " +
+        (summary.level || "A1") + " · обновлено: " + updated + ".";
+    } catch (_) {
+      node.textContent = "Серверная сводка временно недоступна. Локальный прогресс продолжает сохраняться.";
+    }
+  };
+
   const updateStats = () => {
     const accuracy = state.answered ? Math.round((state.correct / state.answered) * 100) + "%" : "—";
     $("#english-stat-words").textContent = state.known.length;
@@ -685,6 +701,7 @@
     openButton.disabled = true;
     try {
       await loadProgressForCurrentUser();
+      await loadServerProgressSummary();
       app.hidden = false;
       document.getElementById("english-card").hidden = true;
       showView("learn");
