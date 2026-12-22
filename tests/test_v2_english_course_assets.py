@@ -185,6 +185,22 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn('data-english-view="learn"', self.template)
         self.assertEqual(len(re.findall(r'data-english-tab="(learn|words|games|stats)"', self.template)), 4)
 
+    def test_b1_to_c2_skill_practice_is_wired_for_all_four_skills(self):
+        practice = (ROOT / "static/v2/english_practice_levels.js").read_text(encoding="utf-8")
+        for marker in ("c.readings", "c.listening", "c.speaking", "c.writing",
+                       "data-lp-mode", "data-lp-play", "speechSynthesis",
+                       "english-practice-draft", "data-lp-criteria",
+                       "fc-v2-english-practice-skills", "/api/v2/auth/me"):
+            self.assertIn(marker, practice)
+        self.assertIn("english_practice_levels.js", self.template)
+        self.assertLess(self.template.index("english_content_c2.js"), self.template.index("english_practice_levels.js"))
+        self.assertLess(self.template.index("english_practice_levels.js"), self.template.index("/assets/v2/english.js"))
+        self.assertIn("B1|B2|C1|C2", practice)
+        for level in ("B1", "B2", "C1", "C2"):
+            source = (ROOT / f"static/v2/english_content_{level.lower()}.js").read_text(encoding="utf-8")
+            for field in ("readings", "listening", "speaking", "writing"):
+                self.assertIn(field, source)
+
     def test_mobile_styles_and_reduced_motion_are_present(self):
         self.assertIn(".fc-english-tabs", self.styles)
         self.assertIn("@media(max-width:520px)", self.styles)
