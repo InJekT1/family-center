@@ -254,6 +254,23 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn("const canonicalMistakes", self.script)
         self.assertIn("const dueRemain = getReviewCounts().due", self.script)
 
+    def test_level_exams_cover_vocabulary_grammar_and_error_recovery(self):
+        assessment = (ROOT / "static/v2/english_assessment.js").read_text(encoding="utf-8")
+        for marker in ("buildQuestionBank", "FC_ENGLISH_A1_FULL", "FC_ENGLISH_CONTENT",
+                       "FC_ENGLISH_GRAMMAR_A1", "weakTopics", "retryWeakAreas",
+                       "score >= 80", "history.slice(-30)", "fc-v2-english-assessments:",
+                       "english-assessment-result", "profilePromise"):
+            self.assertIn(marker, assessment)
+        for marker in ("english-assessment-start", "english-assessment-retry",
+                       "english-assessment-question", "english-assessment-next",
+                       "english-assessment-review", "english-stat-exams",
+                       "english-stat-best-exam", "english-stat-weak-topics"):
+            self.assertIn(marker, self.template)
+        self.assertIn("english_assessment.js", self.template)
+        self.assertLess(self.template.index("/assets/v2/english.js"),
+                        self.template.index("/assets/v2/english_assessment.js"))
+        self.assertEqual(len(re.findall(r'data-english-tab="(learn|words|games|stats)"', self.template)), 4)
+
     def test_mobile_styles_and_reduced_motion_are_present(self):
         self.assertIn(".fc-english-tabs", self.styles)
         self.assertIn("@media(max-width:520px)", self.styles)

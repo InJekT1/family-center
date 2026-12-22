@@ -384,6 +384,29 @@
               <button type="button" class="fc-small-button" id="english-grammar-next">Следующая тема</button>
             </div>
           </details>
+          <details class="fc-english-grammar" id="english-level-assessment">
+            <summary><span><strong>Экзамен уровня</strong><small>Проверка слов и грамматики с разбором ошибок</small></span><span aria-hidden="true">⌄</span></summary>
+            <div class="fc-english-grammar-body">
+              <p id="english-assessment-intro" class="fc-form-hint">20 заданий по текущему уровню. Для зачёта нужно набрать не менее 80%.</p>
+              <div class="fc-english-lesson-actions">
+                <button type="button" class="fc-primary-button" id="english-assessment-start">Начать экзамен</button>
+                <button type="button" class="fc-small-button" id="english-assessment-retry" disabled>Работа над ошибками</button>
+              </div>
+              <div id="english-assessment-session" hidden>
+                <div class="fc-english-view-head"><strong id="english-assessment-progress">Вопрос 1 из 20</strong><span id="english-assessment-kind"></span></div>
+                <h3 id="english-assessment-question"></h3>
+                <div id="english-assessment-answers" class="fc-english-answer-list"></div>
+                <p id="english-assessment-feedback" role="status" aria-live="polite"></p>
+                <button type="button" class="fc-primary-button" id="english-assessment-next" disabled>Следующий вопрос</button>
+              </div>
+              <div id="english-assessment-result" hidden>
+                <h3 id="english-assessment-result-title"></h3>
+                <p id="english-assessment-result-summary"></p>
+                <div id="english-assessment-review"></div>
+                <button type="button" class="fc-small-button" id="english-assessment-again">Повторить экзамен</button>
+              </div>
+            </div>
+          </details>
           <div id="english-placement-result" hidden>
             <h2 id="english-result-title">Ваш уровень</h2>
             <p id="english-result-description"></p>
@@ -423,7 +446,10 @@
             <div><strong id="english-stat-due">0</strong><span>Слов к повторению</span></div>
             <div><strong id="english-stat-mistakes">0</strong><span>Слов в работе над ошибками</span></div>
             <div><strong id="english-stat-streak">0</strong><span>Дней подряд</span></div>
+            <div><strong id="english-stat-exams">0</strong><span>Экзаменов пройдено</span></div>
+            <div><strong id="english-stat-best-exam">—</strong><span>Лучший результат</span></div>
           </div>
+          <p id="english-stat-weak-topics" class="fc-form-hint">Слабые темы появятся после экзамена.</p>
           <p id="english-a1-count" class="fc-form-hint">Словарь A1: 100 из 700 уникальных слов</p><p id="english-stat-note" class="fc-form-hint">Статистика начнёт собираться после первых занятий.</p>
           <button type="button" class="fc-text-button" id="english-change-level">Изменить уровень обучения</button>
         </div>
