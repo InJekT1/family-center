@@ -47,6 +47,14 @@ def list_agenda(db: Session, user: User, from_at: datetime | None = None,
             db, user.family_id, user.id, from_at, to_at, include_completed
         )
     ]
+    progress = task_repository.get_subtask_progress(
+        db, user.family_id, user.id, [task["id"] for task in tasks if task["parent_task_id"] is None]
+    )
+    for task in tasks:
+        if task["parent_task_id"] is None:
+            total, completed = progress.get(task["id"], (0, 0))
+            task["subtask_count"] = total
+            task["completed_subtask_count"] = completed
     event_items = [{
         **event, "item_type": "event", "source_id": event["id"],
         "starts_at": event["starts_at"],

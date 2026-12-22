@@ -92,6 +92,9 @@
       const date = document.createElement("span");
       if (item.item_type === "task") {
         title.textContent = item.title + (item.is_completed ? " · выполнено" : " · задача");
+        if (item.subtask_count) {
+          title.textContent += " · Подзадачи " + item.completed_subtask_count + "/" + item.subtask_count;
+        }
         date.textContent = formatDate(item.starts_at) +
           (item.repeat_interval !== "once" ? " · повторяется" : "");
         const memberNames = new Map((snapshot.family?.members || []).map((member) =>

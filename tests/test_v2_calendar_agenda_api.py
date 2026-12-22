@@ -75,6 +75,37 @@ class V2CalendarAgendaApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["tasks"], [])
 
+    def test_agenda_reports_subtask_progress_including_tasks_without_due_date(self):
+        parent = self.client.post(
+            "/api/v2/tasks",
+            json={"title": "План поездки", "due_at": "2026-12-22T09:00:00"},
+            headers=self.headers,
+        )
+        self.assertEqual(parent.status_code, 201, parent.text)
+        done_child = self.client.post(
+            "/api/v2/tasks",
+            json={"title": "Документы", "parent_task_id": parent.json()["id"]},
+            headers=self.headers,
+        )
+        open_child = self.client.post(
+            "/api/v2/tasks",
+            json={"title": "Чемоданы", "parent_task_id": parent.json()["id"],
+                  "due_at": "2026-12-22T11:00:00"},
+            headers=self.headers,
+        )
+        self.assertEqual(done_child.status_code, 201, done_child.text)
+        self.assertEqual(open_child.status_code, 201, open_child.text)
+        self.client.patch(
+            f"/api/v2/tasks/{done_child.json()['id']}",
+            json={"is_completed": True}, headers=self.headers,
+        )
+        agenda = self.client.get(
+            "/api/v2/calendar/events/agenda?from_at=2026-12-22T00:00:00&to_at=2026-12-22T23:59:59"
+        ).json()
+        parent_item = next(item for item in agenda["items"] if item["id"] == parent.json()["id"])
+        self.assertEqual(parent_item["subtask_count"], 2)
+        self.assertEqual(parent_item["completed_subtask_count"], 1)
+
     def test_agenda_does_not_expose_private_tasks_to_other_family_member(self):
         private = self.client.post("/api/v2/tasks",
             json={"title": "Личное", "is_shared": False, "due_at": "2026-12-22T09:00:00"},

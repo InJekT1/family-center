@@ -46,6 +46,24 @@ def get_children(db: Session, family_id: int, parent_task_id: int) -> list[Task]
                                                Task.parent_task_id == parent_task_id)).all())
 
 
+def get_subtask_progress(db: Session, family_id: int, user_id: int,
+                         parent_ids: list[int]) -> dict[int, tuple[int, int]]:
+    if not parent_ids:
+        return {}
+    rows = db.execute(select(Task.parent_task_id, Task.is_completed).where(
+        Task.family_id == family_id,
+        Task.parent_task_id.in_(parent_ids),
+        Task.is_archived.is_(False),
+        or_(Task.is_shared.is_(True), Task.created_by == user_id),
+    )).all()
+    progress: dict[int, list[int]] = {}
+    for parent_id, completed in rows:
+        counts = progress.setdefault(parent_id, [0, 0])
+        counts[0] += 1
+        counts[1] += int(completed)
+    return {parent_id: (counts[0], counts[1]) for parent_id, counts in progress.items()}
+
+
 def get_tasks_by_ids(db: Session, family_id: int, task_ids: list[int]) -> list[Task]:
     return list(db.scalars(select(Task).where(Task.family_id == family_id, Task.id.in_(task_ids))).all())
 
