@@ -4,6 +4,65 @@
   }).format(Number(amount || 0));
 
   let financeCycleForEditor = null;
+  let financeBreakdownSequence = 0;
+
+  const loadFinanceBreakdown = async (periodId, apiRequest) => {
+    const node = document.getElementById("finance-breakdown");
+    if (!node || !apiRequest || !periodId) return;
+    const sequence = ++financeBreakdownSequence;
+    node.replaceChildren();
+    const loading = document.createElement("p");
+    loading.className = "fc-list-empty";
+    loading.textContent = "Загружаем аналитику периода…";
+    node.append(loading);
+    try {
+      const data = await apiRequest("/api/v2/finance/breakdown?period_id=" + encodeURIComponent(periodId));
+      if (sequence !== financeBreakdownSequence) return;
+      node.replaceChildren();
+      [["shared", "Общий бюджет"], ["personal", "Личные операции"]].forEach(([key, title]) => {
+        const scope = data[key] || {};
+        const heading = document.createElement("strong");
+        heading.textContent = title;
+        const totals = document.createElement("p");
+        totals.textContent = "Доходы " + money(scope.income) + " · расходы " +
+          money(scope.expense) + " · остаток " + money(scope.balance);
+        node.append(heading, totals);
+        Object.entries(scope.by_category || {})
+          .sort((a, b) => b[1].expense - a[1].expense)
+          .forEach(([category, values]) => {
+            const line = document.createElement("p");
+            line.textContent = category + ": доход " + money(values.income) +
+              " · расход " + money(values.expense);
+            node.append(line);
+          });
+      });
+      const members = Object.values(data.by_member || {});
+      if (members.length) {
+        const heading = document.createElement("strong");
+        heading.textContent = "По участникам";
+        node.append(heading);
+        members.forEach((member) => {
+          const line = document.createElement("p");
+          line.textContent = member.display_name + ": общий расход " +
+            money(member.shared_expense) + " · личный расход " + money(member.personal_expense);
+          node.append(line);
+        });
+      }
+      if (!node.childElementCount) {
+        const empty = document.createElement("p");
+        empty.className = "fc-list-empty";
+        empty.textContent = "За период пока нет операций.";
+        node.append(empty);
+      }
+    } catch (error) {
+      if (sequence !== financeBreakdownSequence) return;
+      node.replaceChildren();
+      const note = document.createElement("p");
+      note.className = "fc-list-empty";
+      note.textContent = "Не удалось загрузить аналитику: " + error.message;
+      node.append(note);
+    }
+  };
 
   const appendFinanceIncomeRow = (container, contributors, entry = {}) => {
     if (!contributors.length) return;
@@ -54,6 +113,7 @@
     document.getElementById("finance-balance").textContent = money(summary.balance);
     document.getElementById("finance-personal").textContent = money(summary.personal_expense);
     const period = summary.period || {};
+    loadFinanceBreakdown(period.id, apiRequest);
     document.getElementById("finance-period").textContent =
       (period.start_date || "—") + " — " + (period.end_date || "—") +
       (period.status === "closed" ? " · закрыт" : " · открыт");
