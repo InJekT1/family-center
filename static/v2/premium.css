@@ -402,3 +402,38 @@ input, select, textarea { color-scheme: inherit; }
 #english-course [data-english-quiz-area]{margin-top:12px;padding:14px;border:1px solid var(--line,#303744);border-radius:14px}
 #english-course [data-english-quiz-area] p{margin:0 0 10px}
 @media(prefers-reduced-motion:reduce){.fc-english-progress span{transition:none}}
+
+
+/* Compact English learning workspace */
+.fc-english-entry .fc-primary-button{width:100%;max-width:260px}
+.fc-english-app{grid-column:1/-1;min-width:0;padding:clamp(16px,3vw,26px);border:1px solid var(--fc-border);border-radius:20px;background:var(--fc-surface);box-shadow:var(--fc-shadow)}
+.fc-english-app-head,.fc-english-view-head,.fc-english-test-head,.fc-english-lesson-meta,.fc-english-manual-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.fc-english-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:5px;margin:12px 0 20px;border:1px solid var(--fc-border);border-radius:14px;background:var(--fc-surface-soft)}
+.fc-english-tabs button{min-width:0;padding:10px 4px;border:0;border-radius:10px;background:transparent;color:var(--fc-muted);font-size:12px;font-weight:650;cursor:pointer}
+.fc-english-tabs button[aria-current=page]{background:var(--fc-surface);color:var(--fc-text);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.fc-english-view h2{margin:0 0 7px;font-size:clamp(19px,4vw,24px);letter-spacing:-.03em}
+.fc-english-view>p,.fc-english-view-head p{margin:0 0 15px;color:var(--fc-muted);font-size:13px;line-height:1.5}
+.fc-english-start-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px 0}
+.fc-english-choice{display:grid;gap:7px;min-height:112px;padding:16px;text-align:left;border:1px solid var(--fc-border);border-radius:15px;background:var(--fc-surface-soft);cursor:pointer}
+.fc-english-choice strong{font-size:15px;color:var(--fc-text)}
+.fc-english-choice span{font-size:12px;line-height:1.45;color:var(--fc-muted)}
+.fc-english-choice:focus-visible,.fc-english-answer:focus-visible{outline:2px solid var(--fc-accent);outline-offset:2px}
+.fc-english-manual{padding:12px 0;border-top:1px solid var(--fc-border);color:var(--fc-muted);font-size:13px}
+.fc-english-manual summary{cursor:pointer}
+.fc-english-manual-row{justify-content:flex-start;margin-top:12px}
+.fc-english-manual select{min-width:0;flex:1;padding:11px;border:1px solid var(--fc-border);border-radius:11px;background:var(--fc-surface-soft);color:var(--fc-text)}
+.fc-english-progress{height:6px;overflow:hidden;border-radius:99px;background:var(--fc-surface-soft);margin:12px 0 18px}
+.fc-english-progress span{display:block;width:0;height:100%;border-radius:inherit;background:var(--fc-accent);transition:width .2s ease}
+.fc-english-answer-list{display:grid;gap:8px;margin:15px 0}
+.fc-english-answer{width:100%;padding:13px 15px;text-align:left;border:1px solid var(--fc-border);border-radius:12px;background:var(--fc-surface-soft);color:var(--fc-text);cursor:pointer}
+.fc-english-answer:disabled{opacity:.65}
+.fc-english-word-card{display:grid;justify-items:center;gap:8px;margin:15px 0;padding:24px 16px;border:1px solid var(--fc-border);border-radius:17px;background:var(--fc-surface-soft);text-align:center}
+.fc-english-letter{font-size:clamp(32px,8vw,48px);font-weight:750;letter-spacing:-.045em;color:var(--fc-accent);overflow-wrap:anywhere}
+.fc-english-pronunciation{font-size:13px;color:var(--fc-muted)}
+.fc-english-lesson-actions{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin-top:14px}
+.fc-english-stats-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:16px 0}
+.fc-english-stats-grid>div{display:grid;gap:4px;padding:15px;border:1px solid var(--fc-border);border-radius:13px;background:var(--fc-surface-soft)}
+.fc-english-stats-grid strong{font-size:25px;font-variant-numeric:tabular-nums}
+.fc-english-stats-grid span{font-size:11px;color:var(--fc-muted)}
+@media(max-width:520px){.fc-english-start-options{grid-template-columns:1fr}.fc-english-choice{min-height:82px}.fc-english-tabs button{font-size:11px;padding:10px 2px}.fc-english-app{padding:14px}.fc-english-manual-row{align-items:stretch;flex-direction:column}.fc-english-manual-row button{width:100%}}
+@media(prefers-reduced-motion:reduce){.fc-english-progress span{transition:none}}
