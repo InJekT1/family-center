@@ -148,7 +148,7 @@
     updateLevel();
   };
   const normalizeTerm = (value) => String(value || "").trim().toLocaleLowerCase("en").replace(/\s+/g, " ");
-  const uniqueCatalog = (items) => [...new Map(items.map((item) => [normalizeTerm(item.en), item])).values()];
+  const uniqueCatalog = (items) => [...new Map(items.map((item) => [(item.id >= 100 && item.id < 126 ? "letter:" : "word:") + normalizeTerm(item.en), item])).values()];
   const A1_WORD_TARGET = 700;
   const a1UniqueWordCount = () => uniqueCatalog(words.filter((word) => word.level === "A1")).length;
   const lessonCatalog = () => {

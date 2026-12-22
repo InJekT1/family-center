@@ -59,6 +59,7 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertGreaterEqual(len({topic for _word, topic in entries}), 8)
         self.assertIn("A1_WORD_TARGET = 700", self.script)
         self.assertIn("uniqueCatalog", self.script)
+        self.assertIn('item.id >= 100 && item.id < 126 ? "letter:" : "word:"', self.script)
         self.assertIn('id="english-a1-count"', self.template)
         self.assertIn("FC_ENGLISH_A1_EXTRA", self.script)
 
