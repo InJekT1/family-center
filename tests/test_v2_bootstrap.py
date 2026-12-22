@@ -1,4 +1,5 @@
 import unittest
+from datetime import date, timedelta
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -77,6 +78,43 @@ class V2BootstrapTests(unittest.TestCase):
         ):
             self.assertIn(key, payload)
         self.assertEqual(payload["family"]["name"], "Тестовая семья")
+
+    def test_dashboard_priorities_use_due_dates_and_include_today_events_and_birthdays(self):
+        today = date.today()
+        tomorrow = today + timedelta(days=1)
+        headers = {"x-csrf-token": self.client.cookies.get("fc_v2_csrf")}
+        for title, due_date in (("Задача сегодня", today), ("Задача завтра", tomorrow)):
+            created = self.client.post(
+                "/api/v2/tasks",
+                json={"title": title, "due_at": due_date.isoformat() + "T09:30:00"},
+                headers=headers,
+            )
+            self.assertEqual(created.status_code, 201, created.text)
+        event = self.client.post(
+            "/api/v2/calendar/events",
+            json={"title": "Событие сегодня", "starts_at": today.isoformat() + "T11:00:00"},
+            headers=headers,
+        )
+        self.assertEqual(event.status_code, 201, event.text)
+        birthday = self.client.post(
+            "/api/v2/birthdays",
+            json={"person_name": "День рождения сегодня",
+                  "birth_date": today.replace(year=today.year - 20).isoformat()},
+            headers=headers,
+        )
+        self.assertEqual(birthday.status_code, 201, birthday.text)
+        snapshot = self.client.get("/api/v2/dashboard/snapshot")
+        self.assertEqual(snapshot.status_code, 200)
+        priorities = snapshot.json()["priority_items"]
+        titles = [item["title"] for item in priorities]
+        self.assertIn("Задача сегодня", titles)
+        self.assertIn("Событие сегодня", titles)
+        self.assertIn("День рождения сегодня", titles)
+        self.assertNotIn("Задача завтра", titles)
+        self.assertEqual(
+            next(item for item in priorities if item["title"] == "Задача сегодня")["kind"],
+            "task",
+        )
 
     def test_factory_does_not_change_legacy_entrypoint(self):
         self.assertEqual(self.app.version, "2.0.0")

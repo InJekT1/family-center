@@ -1,0 +1,71 @@
+(() => {
+  const renderBirthdays = (snapshot, context = {}) => {
+    const { apiRequest, showDashboard } = context;
+    const birthdaysList = document.getElementById("birthdays-list");
+    birthdaysList.replaceChildren();
+    const birthdays = snapshot.birthdays?.items || [];
+    if (!birthdays.length) {
+      const empty = document.createElement("p");
+      empty.className = "fc-list-empty";
+      empty.textContent = "Пока нет дней рождения.";
+      birthdaysList.append(empty);
+    }
+    birthdays.slice(0, 8).forEach((item) => {
+      const row = document.createElement("div");
+      row.className = "fc-birthday-row";
+      const copy = document.createElement("div");
+      copy.className = "fc-birthday-copy";
+      const name = document.createElement("strong");
+      name.textContent = item.person_name;
+      const date = document.createElement("small");
+      date.textContent = new Date(item.next_date + "T12:00:00").toLocaleDateString("ru-RU", {
+        day: "numeric", month: "long"
+      });
+      copy.append(name, date);
+      if (item.gift_ideas) {
+        const gifts = document.createElement("small");
+        gifts.textContent = "Идеи подарков: " + item.gift_ideas;
+        copy.append(gifts);
+      }
+      const actions = document.createElement("div");
+      actions.className = "fc-birthday-actions";
+      if (item.is_owner || snapshot.family?.is_admin) {
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.className = "fc-small-button";
+        edit.textContent = "Изменить";
+        edit.addEventListener("click", () => {
+          const form = document.getElementById("birthday-form");
+          form.elements.birthday_id.value = item.id;
+          form.elements.person_name.value = item.person_name;
+          form.elements.birth_date.value = item.birth_date;
+          form.elements.gift_ideas.value = item.gift_ideas || "";
+          form.elements.is_shared.checked = Boolean(item.is_shared);
+          form.closest("details").open = true;
+          form.querySelector("button[type=submit]").textContent = "Сохранить изменения";
+        });
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "fc-small-button";
+        remove.textContent = "Удалить";
+        remove.addEventListener("click", async () => {
+          remove.disabled = true;
+          try {
+            await apiRequest("/api/v2/birthdays/" + item.id, { method: "DELETE" });
+            await showDashboard();
+          } catch (error) {
+            document.getElementById("dashboard-note").textContent = error.message;
+            remove.disabled = false;
+          }
+        });
+        actions.append(edit, remove);
+      }
+      const countdown = document.createElement("span");
+      countdown.className = "fc-birthday-count";
+      countdown.textContent = item.days_until === 0 ? "Сегодня" : "через " + item.days_until + " дн.";
+      row.append(copy, countdown, actions);
+      birthdaysList.append(row);
+    });
+  };
+  window.FCV2Birthdays = { render: renderBirthdays };
+})();

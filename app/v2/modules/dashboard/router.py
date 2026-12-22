@@ -44,15 +44,38 @@ def build_dashboard_router(session_dependency):
         dated_meals = list_dated_slots(db, user, today, today + timedelta(days=30))
         recipes = list_recipes(db, user)
         family = get_family_overview(db, user)
+        serialized_events = [serialize_event(event) for event in events]
+        serialized_tasks = [serialize_task(task) for task in open_tasks[:8]]
+        birthday_items = list_birthdays(db, user, today)
+        priorities = []
+        for task in open_tasks:
+            if task.due_at is not None and task.due_at.date() == today:
+                priorities.append({
+                    "kind": "task", "title": task.title, "detail": "Задача",
+                    "starts_at": task.due_at.isoformat(),
+                })
+        for event in events:
+            if event.starts_at.date() == today:
+                priorities.append({
+                    "kind": "event", "title": event.title, "detail": "Событие",
+                    "starts_at": event.starts_at.isoformat(),
+                })
+        for birthday in birthday_items:
+            if birthday["days_until"] == 0:
+                priorities.append({
+                    "kind": "birthday", "title": birthday["person_name"],
+                    "detail": "День рождения", "starts_at": "",
+                })
+        priorities.sort(key=lambda item: (not bool(item["starts_at"]), item["starts_at"], item["title"].casefold()))
         return {
             "date": today.isoformat(),
             "current_user_id": user.id,
-            "priority_items": [],
-            "calendar_events": [serialize_event(event) for event in events],
+            "priority_items": priorities,
+            "calendar_events": serialized_events,
             "tasks": {
                 "open": len(open_tasks),
                 "completed": len(completed_tasks),
-                "items": [serialize_task(task) for task in open_tasks[:8]],
+                "items": serialized_tasks,
             },
             "finance": None,
             "shopping": {
@@ -65,7 +88,7 @@ def build_dashboard_router(session_dependency):
                 "dated": dated_meals,
                 "recipes": [serialize_recipe(recipe) for recipe in recipes[:100]],
             },
-            "birthdays": {"items": list_birthdays(db, user, today)[:8]},
+            "birthdays": {"items": birthday_items[:8]},
             "health_reminders": [],
             "family": family,
             "empty_state": not bool(open_tasks or events or family),
