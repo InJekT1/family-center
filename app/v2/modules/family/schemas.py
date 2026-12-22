@@ -1,6 +1,12 @@
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
+class FamilyAdminTransfer(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    member_id: int = Field(gt=0)
+
+
+
 class FamilyPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

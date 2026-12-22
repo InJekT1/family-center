@@ -672,6 +672,7 @@
         body: JSON.stringify({
           entry_type: values.get("entry_type"), category: values.get("category"),
           amount: Number(values.get("amount")), comment: values.get("comment") || "",
+          occurred_on: values.get("occurred_on") || null,
           is_personal: values.get("is_personal") === "on"
         })
       });

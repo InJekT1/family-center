@@ -15,6 +15,11 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         cls.level_practice = (ROOT / "static/v2/english_practice_levels.js").read_text(encoding="utf-8")
         cls.styles = (ROOT / "static/v2/premium.css").read_text(encoding="utf-8")
 
+    def test_statistics_include_a_rolling_seven_day_activity_count(self):
+        self.assertIn("const weeklyStudyDays", self.script)
+        self.assertIn("weeklyStudyDays()", self.script)
+        self.assertIn("За последние 7 дней:", self.script)
+
     def test_course_is_compact_and_has_four_primary_tabs(self):
         self.assertIn('id="english-app" hidden', self.template)
         tabs = re.findall(r'data-english-tab="(learn|words|games|stats)"', self.template)

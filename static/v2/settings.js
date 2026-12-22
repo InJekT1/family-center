@@ -59,9 +59,33 @@
         const name = document.createElement("span");
         name.textContent = member.display_name || "Участник";
         const role = document.createElement("small");
-        role.textContent = member.role || "";
+        role.textContent = member.is_admin ? "Администратор" : (member.role || "Участник");
         row.append(name, role);
-        if (family.is_admin && member.role !== "admin") {
+        if (family.is_admin && !member.is_admin) {
+          const transfer = document.createElement("button");
+          transfer.type = "button";
+          transfer.className = "fc-small-button";
+          transfer.textContent = "Передать права";
+          transfer.setAttribute("aria-label", "Передать права администратора: " + (member.display_name || "участнику"));
+          transfer.addEventListener("click", async () => {
+            if (!window.confirm("Передать права администратора участнику «" + (member.display_name || "участнику") + "»? Вы станете обычным участником семьи.")) return;
+            transfer.disabled = true;
+            try {
+              await apiRequest("/api/v2/family/admin/transfer", {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ member_id: member.id })
+              });
+              await loadSettings();
+              await refreshDashboard();
+              document.getElementById("dashboard-note").textContent = "Права администратора переданы.";
+            } catch (error) {
+              document.getElementById("dashboard-note").textContent = error.message;
+              transfer.disabled = false;
+            }
+          });
+          row.append(transfer);
+        }
+        if (family.is_admin && !member.is_admin) {
           const remove = document.createElement("button");
           remove.type = "button";
           remove.className = "fc-small-button";

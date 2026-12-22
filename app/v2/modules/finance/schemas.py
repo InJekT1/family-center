@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import Decimal, InvalidOperation
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -19,6 +20,7 @@ class FinanceTransactionCreate(BaseModel):
     comment: str = Field(default="", max_length=500)
     is_personal: bool = False
     is_salary_contribution: bool = False
+    occurred_on: date | None = None
 
     @field_validator("amount")
     @classmethod

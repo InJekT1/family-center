@@ -39,15 +39,32 @@ def create_transaction(db: Session, user: User, payload: FinanceTransactionCreat
                        timezone_name: str = "Europe/Moscow"):
     if not user.family_id:
         raise ValueError("Пользователь не состоит в семье")
-    period = get_or_create_current_period(db, user.family_id, timezone_name=timezone_name)
+    local_now = datetime.now(ZoneInfo(timezone_name))
+    period = get_or_create_current_period(
+        db, user.family_id, today=local_now.date(), timezone_name=timezone_name
+    )
+    occurred_on = payload.occurred_on
+    if occurred_on is not None:
+        if occurred_on > local_now.date():
+            raise ValueError("Нельзя добавить фактическую операцию будущей датой")
+        if not period.start_date <= occurred_on <= period.end_date:
+            raise ValueError(
+                f"Дата операции должна входить в текущий финансовый период "
+                f"({period.start_date.isoformat()} — {period.end_date.isoformat()})"
+            )
     if period.status != "open":
         raise ValueError("Финансовый период закрыт")
+    occurred_at = (
+        datetime.combine(occurred_on, local_now.time().replace(tzinfo=None))
+        if occurred_on is not None else datetime.utcnow()
+    )
     item = FinanceTransaction(
         family_id=user.family_id, period_id=period.id, user_id=user.id,
         entry_type=payload.entry_type, category=payload.category.strip(),
         amount=round(payload.amount, 2), comment=payload.comment.strip(),
         is_personal=payload.is_personal,
         is_salary_contribution=payload.is_salary_contribution,
+        occurred_at=occurred_at,
     )
     db.add(item)
     db.commit()

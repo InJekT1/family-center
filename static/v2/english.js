@@ -228,7 +228,8 @@
     const baseNote = state.placement
       ? "Входной тест: " + state.placement.score + " из 24, ориентир " + state.placement.level + ". "
       : "Уровень можно определить тестом или выбрать вручную. ";
-    $("#english-stat-note").textContent = baseNote + "Дополнительная практика A2–C2: " + extraPractice.attempts + " попыток, " + extraPractice.correct + " верных. Прогресс хранится отдельно для каждого профиля и синхронизируется с сервером между устройствами.";
+    const weeklyNote = "За последние 7 дней: " + weeklyStudyDays() + "/7 дней занятий. ";
+    $("#english-stat-note").textContent = baseNote + weeklyNote + "Дополнительная практика A2–C2: " + extraPractice.attempts + " попыток, " + extraPractice.correct + " верных. Прогресс хранится отдельно для каждого профиля и синхронизируется с сервером между устройствами.";
     const skillLabels = { reading: "Чтение", listening: "Аудирование", speaking: "Речь", writing: "Письмо" };
     const skillSummary = Object.entries(extraPractice.skills).map(([skill, item]) => {
       const accuracy = skill !== "writing" && item.attempts ? " · " + Math.round(item.correct / item.attempts * 100) + "% верно" : "";
@@ -297,6 +298,16 @@
   ];
   const localDayKey = (date = new Date()) => {
     return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
+  };
+  const weeklyStudyDays = () => {
+    const completed = new Set(state.daily.completedDates || []);
+    let count = 0;
+    for (let offset = 0; offset < 7; offset += 1) {
+      const day = new Date();
+      day.setDate(day.getDate() - offset);
+      if (completed.has(localDayKey(day))) count += 1;
+    }
+    return count;
   };
   const dailyStreak = () => {
     const completed = new Set(state.daily.completedDates || []);

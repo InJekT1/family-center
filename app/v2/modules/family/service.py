@@ -22,7 +22,8 @@ def get_family_overview(db: Session, user: User) -> dict | None:
         "id": family.id,
         "name": family.name,
         "members": [
-            {"id": member.id, "display_name": member.display_name, "role": member.role}
+            {"id": member.id, "display_name": member.display_name, "role": member.role,
+             "is_admin": bool(member.is_admin)}
             for member in members
         ],
         "is_admin": bool(user.is_admin),
@@ -80,6 +81,43 @@ def join_family(db: Session, user: User, invite_code: str) -> dict:
     db.commit()
     db.refresh(user)
     return get_family_overview(db, user)
+
+
+def transfer_admin(db: Session, user: User, member_id: int) -> dict:
+    _require_admin_family(db, user)
+    if member_id == user.id:
+        raise HTTPException(status_code=422, detail="Вы уже являетесь администратором")
+    target = repository.get_member(db, user.family_id, member_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Участник семьи не найден")
+    if target.is_admin:
+        raise HTTPException(status_code=409, detail="Этот участник уже администратор")
+    target.is_admin = True
+    user.is_admin = False
+    db.commit()
+    db.refresh(user)
+    return get_family_overview(db, user)
+
+
+def remove_member(db: Session, user: User, member_id: int) -> dict:
+    _require_admin_family(db, user)
+    if member_id == user.id:
+        raise HTTPException(status_code=409, detail="Нельзя исключить самого себя")
+    target = repository.get_member(db, user.family_id, member_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Участник семьи не найден")
+    if target.is_admin:
+        raise HTTPException(status_code=409, detail="Сначала передайте права администратора")
+    from ..finance.models import FinanceIncomeSchedule
+    db.query(FinanceIncomeSchedule).filter(
+        FinanceIncomeSchedule.family_id == user.family_id,
+        FinanceIncomeSchedule.user_id == target.id,
+    ).delete(synchronize_session=False)
+    target.family_id = None
+    target.salary_day = None
+    target.is_admin = False
+    db.commit()
+    return {"removed": True, "member_id": member_id}
 
 
 def _require_admin_family(db: Session, user: User):

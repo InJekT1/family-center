@@ -209,7 +209,9 @@ button { color: inherit; }
 .fc-finance-form { display: grid; grid-template-columns: minmax(70px, .7fr) minmax(0, 1fr) minmax(72px, .8fr) 36px; }
 .fc-finance-form select, .fc-finance-form input { min-width: 0; min-height: 36px; padding: 0 7px; border: 1px solid var(--fc-border); border-radius: 9px; background: var(--fc-surface-soft); color: var(--fc-text); font: inherit; font-size: 11px; }
 .fc-finance-form button { width: 36px; height: 36px; flex-basis: 36px; border-radius: 9px; font-size: 18px; }
-.fc-finance-form .fc-finance-comment { grid-column: 1 / -1; }
+ .fc-finance-form .fc-finance-comment { grid-column: 1 / -1; }
+.fc-finance-form .fc-finance-date { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; color: var(--fc-muted); font-size: 11px; }
+.fc-finance-form .fc-finance-date input { flex: 1; }
 .fc-finance-form .fc-check-line { grid-column: 1 / -1; }
 .fc-finance-account-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(80px, auto) 70px 28px 28px; align-items: center; gap: 5px; padding: 7px 0; border-bottom: 1px solid var(--fc-border); font-size: 10px; }
 .fc-finance-account-row strong { overflow-wrap: anywhere; }

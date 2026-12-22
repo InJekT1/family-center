@@ -6,8 +6,9 @@ from sqlalchemy.orm import Session
 from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
-from .schemas import FamilyPatch, JoinFamilyPayload
-from .service import create_family, get_family_overview, join_family, rotate_invite_code, update_family_name
+from .schemas import FamilyAdminTransfer, FamilyPatch, JoinFamilyPayload
+from .service import (create_family, get_family_overview, join_family, remove_member,
+                      rotate_invite_code, transfer_admin, update_family_name)
 
 
 def build_family_router(session_dependency):
@@ -38,6 +39,24 @@ def build_family_router(session_dependency):
         db: Session = Depends(session_dependency),
     ):
         return update_family_name(db, user, payload.name)
+
+    @router.post("/admin/transfer")
+    def post_admin_transfer(
+        payload: FamilyAdminTransfer,
+        _csrf: Annotated[None, Depends(require_csrf)],
+        user: User = Depends(current_user),
+        db: Session = Depends(session_dependency),
+    ):
+        return transfer_admin(db, user, payload.member_id)
+
+    @router.delete("/members/{member_id}")
+    def delete_member(
+        member_id: int,
+        _csrf: Annotated[None, Depends(require_csrf)],
+        user: User = Depends(current_user),
+        db: Session = Depends(session_dependency),
+    ):
+        return remove_member(db, user, member_id)
 
     @router.post("/invite/rotate")
     def rotate_invite(

@@ -154,6 +154,38 @@ class V2ProfileFamilyApiTests(unittest.TestCase):
         self.assertEqual(rotated.status_code, 200)
         self.assertNotEqual(rotated.json()["invite_code"], "family-invite-original")
 
+    def test_admin_can_transfer_family_administration_to_another_member(self):
+        csrf = self.admin.cookies.get("fc_v2_csrf")
+        response = self.admin.post(
+            "/api/v2/family/admin/transfer",
+            json={"member_id": 2},
+            headers={"x-csrf-token": csrf},
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertFalse(response.json()["is_admin"])
+        self.assertNotIn("invite_code", response.json())
+        former_admin = self.admin.get("/api/v2/family")
+        new_admin = self.member.get("/api/v2/family")
+        self.assertEqual(former_admin.status_code, 200)
+        self.assertFalse(former_admin.json()["is_admin"])
+        self.assertTrue(new_admin.json()["is_admin"])
+        self.assertTrue(new_admin.json()["invite_code"])
+        self.assertTrue(next(item for item in new_admin.json()["members"] if item["id"] == 2)["is_admin"])
+
+    def test_admin_can_remove_member_without_deleting_personal_account(self):
+        csrf = self.admin.cookies.get("fc_v2_csrf")
+        response = self.admin.delete(
+            "/api/v2/family/members/2", headers={"x-csrf-token": csrf}
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertTrue(response.json()["removed"])
+        self.assertEqual(self.member.get("/api/v2/family").status_code, 404)
+        with Session(self.engine) as db:
+            member = db.get(User, 2)
+            self.assertIsNone(member.family_id)
+            self.assertFalse(member.is_admin)
+            self.assertEqual(member.username, "member")
+
     def test_create_family_for_user_without_membership(self):
         csrf = self.outsider.cookies.get("fc_v2_csrf")
         response = self.outsider.post(

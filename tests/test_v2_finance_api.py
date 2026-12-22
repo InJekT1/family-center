@@ -1,4 +1,6 @@
 import unittest
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -104,6 +106,30 @@ class V2FinanceApiTests(unittest.TestCase):
             self.assertIn(shared.json()["id"], {item["id"] for item in summary["transactions"]})
         finally:
             spouse.close()
+
+    def test_transaction_date_can_be_backdated_inside_open_cycle_only(self):
+        period = self.client.get("/api/v2/finance/cycle").json()["period"]
+        start = date.fromisoformat(period["start_date"])
+        backdated = self.client.post("/api/v2/finance/transactions", json={
+            "entry_type": "expense", "category": "Продукты", "amount": 123.45,
+            "occurred_on": start.isoformat(),
+        }, headers=self.headers())
+        self.assertEqual(backdated.status_code, 201, backdated.text)
+        self.assertTrue(backdated.json()["occurred_at"].startswith(start.isoformat()))
+
+        future = datetime.now(ZoneInfo("Europe/Moscow")).date() + timedelta(days=1)
+        rejected_future = self.client.post("/api/v2/finance/transactions", json={
+            "entry_type": "expense", "category": "Будущее", "amount": 1,
+            "occurred_on": future.isoformat(),
+        }, headers=self.headers())
+        self.assertEqual(rejected_future.status_code, 409)
+
+        outside_cycle = start - timedelta(days=1)
+        rejected_old = self.client.post("/api/v2/finance/transactions", json={
+            "entry_type": "expense", "category": "Старый период", "amount": 1,
+            "occurred_on": outside_cycle.isoformat(),
+        }, headers=self.headers())
+        self.assertEqual(rejected_old.status_code, 409)
 
     def test_only_family_admin_can_close_or_reopen_period(self):
         spouse = TestClient(self.app)
