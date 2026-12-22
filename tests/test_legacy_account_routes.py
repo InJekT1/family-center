@@ -26,7 +26,7 @@ class LegacyAccountRouteRegistrationTests(unittest.TestCase):
         exports = register_legacy_account_routes(
             App(), Database(), Mock(), Mock, Mock, dependency, dependency,
             Mock, Mock, Mock, Mock, Mock, Mock, Mock, Mock, Mock,
-            Mock, Mock, Mock, Mock, Mock, Mock, Mock, Mock, Mock,
+            Mock, Mock, Mock, Mock, Mock, Mock,
         )
         expected = {
             "/register", "/login", "/logout", "/profile/update",
