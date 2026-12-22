@@ -37,6 +37,31 @@ def get_active_auth_session(db: Session, session_id: str, user_id: int,
     ))
 
 
+
+def list_user_sessions(db: Session, user_id: int, now: datetime | None = None) -> list[AuthSession]:
+    current = now or datetime.utcnow()
+    return list(db.scalars(select(AuthSession).where(
+        AuthSession.user_id == user_id,
+        AuthSession.revoked_at.is_(None),
+        AuthSession.expires_at > current,
+    ).order_by(AuthSession.created_at.desc())).all())
+
+
+def revoke_other_sessions(db: Session, user_id: int, current_session_id: str,
+                           now: datetime | None = None) -> int:
+    current = now or datetime.utcnow()
+    records = db.scalars(select(AuthSession).where(
+        AuthSession.user_id == user_id,
+        AuthSession.session_id != current_session_id,
+        AuthSession.revoked_at.is_(None),
+        AuthSession.expires_at > current,
+    )).all()
+    for record in records:
+        record.revoked_at = current
+    db.commit()
+    return len(records)
+
+
 def revoke_auth_session(db: Session, session_id: str,
                         now: datetime | None = None) -> bool:
     record = db.get(AuthSession, session_id)
