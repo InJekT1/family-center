@@ -18,7 +18,7 @@ def fixture():
         "transactions": [{
             "id": 3, "family_id": 1, "user_id": 10, "type": "expense",
             "category": "Food", "amount": 12.5, "is_personal": False,
-            "created_at": "2026-01-10 12:00:00",
+            "is_salary_contribution": False, "created_at": "2026-01-10 12:00:00",
         }],
         "piggy_banks": [{
             "id": 4, "family_id": 1, "owner_id": 10, "current_amount": 40.0,
