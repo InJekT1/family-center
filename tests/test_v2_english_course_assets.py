@@ -201,6 +201,30 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
             for field in ("readings", "listening", "speaking", "writing"):
                 self.assertIn(field, source)
 
+
+    def test_a2_practice_covers_all_four_skills_and_validates_writing(self):
+        practice = (ROOT / "static/v2/english_practice.js").read_text(encoding="utf-8")
+        for marker in ("content.listeningPractice", "content.extendedListeningDialogues",
+                       "content.writingProjects", "data-practice-play", "speechSynthesis",
+                       "data-practice-requirements", "data-practice-model",
+                       "fc-v2-english-writing-a2:", "item.min", "item.max"):
+            self.assertIn(marker, practice)
+        self.assertIn('data-practice-mode="listening"', practice)
+        self.assertIn('data-practice-mode="writing"', practice)
+        self.assertIn("english_practice.js", self.template)
+
+    def test_advanced_practice_uses_content_schemas_and_counts_attempts_separately(self):
+        practice = (ROOT / "static/v2/english_practice_levels.js").read_text(encoding="utf-8")
+        for marker in ("currentItem.lines", "turn[2]", "currentItem.criteria",
+                       "currentItem.phrases", "currentItem.sample", ":attempts",
+                       ":correct", "profilePromise", "requestedLevel"):
+            self.assertIn(marker, practice)
+        for level in ("b1", "b2", "c1", "c2"):
+            source = (ROOT / f"static/v2/english_content_{level}.js").read_text(encoding="utf-8")
+            self.assertIn('"lines"', source)
+            self.assertIn('"turns"', source)
+            self.assertIn('"criteria"', source)
+
     def test_mobile_styles_and_reduced_motion_are_present(self):
         self.assertIn(".fc-english-tabs", self.styles)
         self.assertIn("@media(max-width:520px)", self.styles)

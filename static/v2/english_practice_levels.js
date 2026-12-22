@@ -8,7 +8,7 @@
   const panel = document.createElement("details");
   panel.className = "fc-english-grammar fc-english-practice";
   panel.hidden = true;
-  panel.innerHTML = '<summary><span><strong>Практика уровня</strong><small>Чтение · аудирование · речь · письмо</small></span><span aria-hidden="true">⌄</span></summary><div class="fc-english-grammar-body"><p class="fc-form-hint" data-lp-progress></p><div class="fc-english-game-modes" role="group" aria-label="Навыки"><button type="button" class="fc-small-button" data-lp-mode="reading">Чтение</button><button type="button" class="fc-small-button" data-lp-mode="listening">Аудирование</button><button type="button" class="fc-small-button" data-lp-mode="speaking">Речь</button><button type="button" class="fc-small-button" data-lp-mode="writing">Письмо</button></div><h3 data-lp-title></h3><div class="fc-english-grammar-example" data-lp-content hidden></div><button type="button" class="fc-small-button" data-lp-play hidden>Прослушать</button><p data-lp-question></p><div class="fc-english-answer-list" data-lp-answers></div><p data-lp-feedback role="status" aria-live="polite"></p><div data-lp-writing hidden><label for="english-practice-draft">Мой ответ</label><textarea id="english-practice-draft" rows="6" maxlength="12000" placeholder="Напиши свой ответ на английском…"></textarea><p class="fc-form-hint" data-lp-word-count>0 слов</p><ul data-lp-criteria></ul><button type="button" class="fc-small-button" data-lp-save>Сохранить черновик</button></div><button type="button" class="fc-small-button" data-lp-next>Следующее задание</button></div>';
+  panel.innerHTML = '<summary><span><strong>Практика уровня</strong><small>Чтение · аудирование · речь · письмо</small></span><span aria-hidden="true">⌄</span></summary><div class="fc-english-grammar-body"><p class="fc-form-hint" data-lp-progress></p><div class="fc-english-game-modes" role="group" aria-label="Навыки"><button type="button" class="fc-small-button" data-lp-mode="reading">Чтение</button><button type="button" class="fc-small-button" data-lp-mode="listening">Аудирование</button><button type="button" class="fc-small-button" data-lp-mode="speaking">Речь</button><button type="button" class="fc-small-button" data-lp-mode="writing">Письмо</button></div><h3 data-lp-title></h3><div class="fc-english-grammar-example" data-lp-content hidden></div><button type="button" class="fc-small-button" data-lp-play hidden>Прослушать</button><p data-lp-question></p><div class="fc-english-answer-list" data-lp-answers></div><p data-lp-feedback role="status" aria-live="polite"></p><div data-lp-writing hidden><label for="english-practice-draft">Мой ответ</label><textarea id="english-practice-draft" rows="6" maxlength="12000" placeholder="Напиши свой ответ на английском…"></textarea><p class="fc-form-hint" data-lp-word-count>0 слов</p><ul data-lp-criteria></ul><div data-lp-support></div><button type="button" class="fc-small-button" data-lp-save>Сохранить черновик</button></div><button type="button" class="fc-small-button" data-lp-next>Следующее задание</button></div>';
   const oldA2 = learn.querySelector(".fc-english-practice");
   if (oldA2) oldA2.insertAdjacentElement("afterend", panel);
   else {
@@ -21,6 +21,7 @@
   let level = "", mode = "reading", index = 0, qIndex = 0, answered = false, currentItem = null;
   let progress = {};
   let userKey = "fc-v2-english-practice-skills";
+  let profilePromise = null;
   const getContent = () => (window.FC_ENGLISH_CONTENT || {})[level] || {};
   const pools = () => {
     const c = getContent();
@@ -33,8 +34,10 @@
   };
   const saveProgress = () => {
     try { localStorage.setItem(userKey, JSON.stringify(progress)); } catch (_) {}
-    const total = Object.values(progress).reduce((sum, item) => sum + (Number(item) || 0), 0);
-    $("[data-lp-progress]").textContent = "Выполнено заданий: " + total + " · уровень " + level;
+    const attempts = Object.keys(progress).filter((key) => key.endsWith(":attempts")).reduce((sum, key) => sum + (Number(progress[key]) || 0), 0);
+    const correct = Object.keys(progress).filter((key) => key.endsWith(":correct")).reduce((sum, key) => sum + (Number(progress[key]) || 0), 0);
+    const legacy = Object.keys(progress).filter((key) => /^(B1|B2|C1|C2):/.test(key) && !/:/.test(key.slice(3))).reduce((sum, key) => sum + (Number(progress[key]) || 0), 0);
+    $("[data-lp-progress]").textContent = "Попыток: " + (attempts + legacy) + " · Верных: " + correct + " · уровень " + level;
   };
   const readQuestion = (item) => (Array.isArray(item.qs) ? item.qs : []);
   const clearAnswers = () => $("[data-lp-answers]").replaceChildren();
@@ -46,7 +49,9 @@
     button.addEventListener("click", () => {
       if (answered) return;
       answered = true;
-      if (correct) progress[level + ":" + mode] = (progress[level + ":" + mode] || 0) + 1;
+      const key = level + ":" + mode;
+      progress[key + ":attempts"] = (progress[key + ":attempts"] || 0) + 1;
+      if (correct) progress[key + ":correct"] = (progress[key + ":correct"] || 0) + 1;
       $("[data-lp-answers]").querySelectorAll("button").forEach((el) => { el.disabled = true; });
       $("[data-lp-feedback]").textContent = (correct ? "Верно. " : "Попробуй ещё раз в следующем задании. ") + (explanation || "");
       saveProgress();
@@ -108,6 +113,19 @@
       (currentItem.criteria || []).forEach((criterion) => {
         const li = document.createElement("li"); li.textContent = criterion; criteria.append(li);
       });
+      const support = $("[data-lp-support]");
+      support.replaceChildren();
+      if (Array.isArray(currentItem.phrases) && currentItem.phrases.length) {
+        const phrases = document.createElement("p");
+        phrases.textContent = "Полезные фразы: " + currentItem.phrases.join(" · ");
+        support.append(phrases);
+      }
+      if (currentItem.sample) {
+        const sample = document.createElement("details");
+        const summary = document.createElement("summary"); summary.textContent = "Посмотреть пример ответа";
+        const example = document.createElement("p"); example.textContent = currentItem.sample;
+        sample.append(summary, example); support.append(sample);
+      }
       const draftKey = userKey + ":" + level + ":" + index;
       try { $("#english-practice-draft").value = localStorage.getItem(draftKey) || ""; } catch (_) {}
       updateWritingCount();
@@ -133,14 +151,16 @@
     level = next;
     index = 0; qIndex = 0;
     userKey = "fc-v2-english-practice-skills";
-    try {
-      const response = await fetch("/api/v2/auth/me", { credentials: "same-origin" });
-      if (response.ok) {
-        const data = await response.json();
-        const userId = Number(data.user && data.user.id);
-        if (Number.isInteger(userId) && userId > 0) userKey += ":" + userId;
-      }
-    } catch (_) {}
+    if (!profilePromise) {
+      profilePromise = fetch("/api/v2/auth/me", { credentials: "same-origin" }).then((response) => response.ok ? response.json() : null).then((data) => {
+        const userId = Number(data && data.user && data.user.id);
+        return Number.isInteger(userId) && userId > 0 ? userId : null;
+      }).catch(() => null);
+    }
+    const requestedLevel = next;
+    const userId = await profilePromise;
+    if (level !== requestedLevel) return;
+    if (userId) userKey += ":" + userId;
     try { progress = JSON.parse(localStorage.getItem(userKey) || "{}") || {}; } catch (_) { progress = {}; }
     render(); saveProgress();
   };
@@ -153,8 +173,11 @@
     if (mode === "writing") {
       const value = $("#english-practice-draft").value.trim();
       if (!value) { $("[data-lp-feedback]").textContent = "Сначала напиши черновик."; return; }
+      const count = value.split(/\\s+/).length;
+      if (currentItem.min && count < currentItem.min) { $("[data-lp-feedback]").textContent = "Пока " + count + " слов. Нужно не менее " + currentItem.min + "."; return; }
+      if (currentItem.max && count > currentItem.max) { $("[data-lp-feedback]").textContent = "Сейчас " + count + " слов. Сократи текст до " + currentItem.max + "."; return; }
       try { localStorage.setItem(userKey + ":" + level + ":" + index, value); } catch (_) {}
-      progress[level + ":writing"] = (progress[level + ":writing"] || 0) + 1;
+      progress[level + ":writing:attempts"] = (progress[level + ":writing:attempts"] || 0) + 1;
       saveProgress(); index += 1; render(); return;
     }
     const qs = currentItem ? questionsFor(currentItem) : [];
