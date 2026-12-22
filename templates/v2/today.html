@@ -368,6 +368,21 @@
             </div>
             <p id="english-lesson-feedback" role="status" aria-live="polite"></p>
           </div>
+          <details class="fc-english-grammar" id="english-grammar">
+            <summary><span><strong>Грамматика A1</strong><small id="english-grammar-progress">0 из 10 тем изучено</small></span><span aria-hidden="true">⌄</span></summary>
+            <div class="fc-english-grammar-body">
+              <label for="english-grammar-topic">Тема</label>
+              <select id="english-grammar-topic" aria-label="Выбрать тему грамматики"></select>
+              <h3 id="english-grammar-title">Местоимения</h3>
+              <p id="english-grammar-explanation"></p>
+              <div class="fc-english-grammar-rule"><strong>Схема</strong><span id="english-grammar-formula"></span></div>
+              <div class="fc-english-grammar-example"><strong>Примеры</strong><span id="english-grammar-example"></span></div>
+              <h4 id="english-grammar-question">Проверь себя</h4>
+              <div id="english-grammar-answers" class="fc-english-answer-list"></div>
+              <p id="english-grammar-feedback" role="status" aria-live="polite"></p>
+              <button type="button" class="fc-small-button" id="english-grammar-next">Следующая тема</button>
+            </div>
+          </details>
           <div id="english-placement-result" hidden>
             <h2 id="english-result-title">Ваш уровень</h2>
             <p id="english-result-description"></p>
@@ -395,6 +410,7 @@
             <div><strong id="english-stat-level">—</strong><span>Текущий уровень</span></div>
             <div><strong id="english-stat-minutes">0</strong><span>Минут обучения</span></div>
             <div><strong id="english-stat-days">0</strong><span>Завершено дней</span></div>
+            <div><strong id="english-stat-grammar">0/10</strong><span>Тем грамматики A1</span></div>
           </div>
           <p id="english-a1-count" class="fc-form-hint">Словарь A1: 100 из 700 уникальных слов</p><p id="english-stat-note" class="fc-form-hint">Статистика начнёт собираться после первых занятий.</p>
           <button type="button" class="fc-text-button" id="english-change-level">Изменить уровень обучения</button>
@@ -514,6 +530,7 @@
   <script src="/assets/v2/birthdays.js" defer></script>
   <script src="/assets/v2/english_a1_extra.js" defer></script>
   <script src="/assets/v2/english_a1_stage2.js" defer></script>
+  <script src="/assets/v2/english_grammar_a1.js" defer></script>
   <script src="/assets/v2/english.js" defer></script>
   <script src="/assets/v2/today.js" defer></script>
 </body>

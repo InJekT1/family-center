@@ -448,3 +448,22 @@ input, select, textarea { color-scheme: inherit; }
 .fc-english-daily h3{margin:10px 0 5px;font-size:16px}
 .fc-english-daily p{margin:0;color:var(--fc-muted);font-size:12px;line-height:1.5}
 .fc-english-daily .fc-english-progress{margin:10px 0}
+
+/* A1 grammar: compact explanation, example and answer flow */
+.fc-english-grammar{margin:18px 0 4px;border:1px solid var(--fc-border);border-radius:15px;background:var(--fc-surface-soft);overflow:hidden}
+.fc-english-grammar>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;cursor:pointer;list-style:none}
+.fc-english-grammar>summary::-webkit-details-marker{display:none}
+.fc-english-grammar>summary>span:first-child{display:grid;gap:4px}
+.fc-english-grammar>summary strong{font-size:14px}
+.fc-english-grammar>summary small{font-size:11px;color:var(--fc-muted)}
+.fc-english-grammar-body{padding:0 14px 15px}
+.fc-english-grammar-body>label{display:block;margin:4px 0 6px;font-size:12px;color:var(--fc-muted)}
+.fc-english-grammar-body>select{width:100%;min-height:42px;padding:9px 11px;border:1px solid var(--fc-border);border-radius:11px;background:var(--fc-surface);color:var(--fc-text)}
+.fc-english-grammar-body h3{margin:16px 0 7px;font-size:17px}
+.fc-english-grammar-body h4{margin:16px 0 8px;font-size:14px}
+.fc-english-grammar-body>p{font-size:13px;line-height:1.6;color:var(--fc-muted)}
+.fc-english-grammar-rule,.fc-english-grammar-example{display:grid;gap:5px;margin:9px 0;padding:11px;border:1px solid var(--fc-border);border-radius:11px;background:var(--fc-surface)}
+.fc-english-grammar-rule strong,.fc-english-grammar-example strong{font-size:11px;color:var(--fc-muted)}
+.fc-english-grammar-rule span,.fc-english-grammar-example span{font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.fc-english-answer[data-correct=true]{border-color:var(--fc-accent);background:color-mix(in srgb,var(--fc-accent) 12%,var(--fc-surface))}
+.fc-english-grammar-body>button{width:100%;margin-top:4px}

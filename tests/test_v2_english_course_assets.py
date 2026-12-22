@@ -78,6 +78,24 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn("FC_ENGLISH_A1_STAGE2", self.script)
         self.assertIn('english_a1_stage2.js', self.template)
 
+    def test_a1_grammar_has_ten_explained_topics_and_answer_feedback(self):
+        grammar = (ROOT / "static/v2/english_grammar_a1.js").read_text(encoding="utf-8")
+        ids = re.findall(r'id:"([a-z-]+)"', grammar)
+        self.assertEqual(len(ids), 10)
+        self.assertEqual(len(set(ids)), 10)
+        self.assertIn("window.FC_ENGLISH_GRAMMAR_A1", grammar)
+        self.assertIn("explanation:", grammar)
+        self.assertIn("formula:", grammar)
+        self.assertIn("options:", grammar)
+        self.assertIn("answer:", grammar)
+        self.assertIn("why:", grammar)
+        self.assertIn('id="english-grammar"', self.template)
+        self.assertIn('id="english-grammar-topic"', self.template)
+        self.assertIn('id="english-stat-grammar"', self.template)
+        self.assertIn("renderGrammar", self.script)
+        self.assertIn("state.grammarCompleted", self.script)
+        self.assertIn("english_grammar_a1.js", self.template)
+
     def test_mobile_styles_and_reduced_motion_are_present(self):
         self.assertIn(".fc-english-tabs", self.styles)
         self.assertIn("@media(max-width:520px)", self.styles)

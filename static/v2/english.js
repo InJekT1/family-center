@@ -67,6 +67,7 @@
   const emptyState = () => ({
     level: null, mode: "level", known: [], favorites: [], lessons: 0,
     correct: 0, answered: 0, placement: null, lessonCursor: 0, review: {},
+    grammarCompleted: [], grammarAnswered: 0, grammarCorrect: 0,
     daily: { date: "", step: 0, completedDates: [], totalMinutes: 0, sessions: 0 }
   });
   let state = emptyState();
@@ -75,6 +76,7 @@
   let lessonIndex = 0, wordIndex = 0, gameIndex = 0;
   let placementIndex = 0, placementScore = 0, placementCorrectByLevel = {};
   let selectedAnswer = null, currentWordId = null, gameMode = "translate";
+  let grammarIndex = 0, grammarAnsweredCurrent = false;
 
   const validIds = new Set([...alphabet, ...words].map((word) => word.id));
   const persist = () => {
@@ -106,6 +108,9 @@
         state.answered = Number.isSafeInteger(state.answered) && state.answered >= 0 ? state.answered : 0;
         state.lessonCursor = Number.isSafeInteger(state.lessonCursor) && state.lessonCursor >= 0 ? state.lessonCursor : 0;
         state.review = state.review && typeof state.review === "object" && !Array.isArray(state.review) ? state.review : {};
+        state.grammarCompleted = Array.isArray(state.grammarCompleted) ? [...new Set(state.grammarCompleted.filter((id) => (window.FC_ENGLISH_GRAMMAR_A1 || []).some((unit) => unit.id === id)))] : [];
+        state.grammarAnswered = Number.isSafeInteger(state.grammarAnswered) && state.grammarAnswered >= 0 ? state.grammarAnswered : 0;
+        state.grammarCorrect = Number.isSafeInteger(state.grammarCorrect) && state.grammarCorrect >= 0 ? state.grammarCorrect : 0;
         const savedDaily = state.daily && typeof state.daily === "object" && !Array.isArray(state.daily) ? state.daily : {};
         state.daily = {
           date: typeof savedDaily.date === "string" ? savedDaily.date : "",
@@ -137,7 +142,9 @@
     app.querySelectorAll("[data-english-view]").forEach((view) => {
       view.hidden = view.dataset.englishView !== name;
     });
-    app.querySelectorAll("[data-english-tab]").forEach((button) => {
+    $("#english-grammar-topic").addEventListener("change", () => { grammarIndex = Number($("#english-grammar-topic").value) || 0; renderGrammar(); });
+  $("#english-grammar-next").addEventListener("click", () => { grammarIndex = (grammarIndex + 1) % grammarCatalog().length; renderGrammar(); });
+  app.querySelectorAll("[data-english-tab]").forEach((button) => {
       if (button.dataset.englishTab === name) button.setAttribute("aria-current", "page");
       else button.removeAttribute("aria-current");
     });
@@ -161,6 +168,7 @@
     renderDailyPlan();
     $("#english-stat-minutes").textContent = state.daily.totalMinutes;
     $("#english-stat-days").textContent = state.daily.completedDates.length;
+    $("#english-stat-grammar").textContent = state.grammarCompleted.length + "/" + (window.FC_ENGLISH_GRAMMAR_A1 || []).length;
   };
   const normalizeTerm = (value) => String(value || "").trim().toLocaleLowerCase("en").replace(/\s+/g, " ");
   const uniqueCatalog = (items) => [...new Map(items.map((item) => [(item.id >= 100 && item.id < 126 ? "letter:" : "word:") + normalizeTerm(item.en), item])).values()];
@@ -222,6 +230,7 @@
     $("#english-placement-result").hidden = true;
     $("#english-lesson").hidden = false;
     renderLesson();
+    renderGrammar();
   };
   const renderLesson = () => {
     const catalog = lessonCatalog();
@@ -310,6 +319,59 @@
       area.append(button);
     });
   };
+  const grammarCatalog = () => Array.isArray(window.FC_ENGLISH_GRAMMAR_A1) ? window.FC_ENGLISH_GRAMMAR_A1 : [];
+  const renderGrammar = () => {
+    const catalog = grammarCatalog();
+    if (!catalog.length) return;
+    grammarIndex = Math.min(grammarIndex, catalog.length - 1);
+    const unit = catalog[grammarIndex];
+    const select = $("#english-grammar-topic");
+    if (select.options.length !== catalog.length) {
+      select.replaceChildren();
+      catalog.forEach((item, index) => {
+        const option = document.createElement("option");
+        option.value = String(index);
+        option.textContent = (index + 1) + ". " + item.title;
+        select.append(option);
+      });
+    }
+    select.value = String(grammarIndex);
+    $("#english-grammar-title").textContent = unit.title;
+    $("#english-grammar-explanation").textContent = unit.explanation;
+    $("#english-grammar-formula").textContent = unit.formula;
+    $("#english-grammar-example").textContent = unit.example;
+    $("#english-grammar-progress").textContent = state.grammarCompleted.length + " из " + catalog.length + " тем изучено";
+    $("#english-grammar-question").textContent = unit.question;
+    $("#english-grammar-feedback").textContent = "";
+    $("#english-grammar-next").textContent = grammarIndex === catalog.length - 1 ? "К первой теме" : "Следующая тема";
+    grammarAnsweredCurrent = false;
+    const answers = $("#english-grammar-answers");
+    answers.replaceChildren();
+    unit.options.forEach((answer, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "fc-english-answer";
+      button.textContent = answer;
+      button.addEventListener("click", () => {
+        if (grammarAnsweredCurrent) return;
+        grammarAnsweredCurrent = true;
+        answers.querySelectorAll("button").forEach((item) => { item.disabled = true; });
+        state.grammarAnswered += 1;
+        if (index === unit.answer) {
+          state.grammarCorrect += 1;
+          if (!state.grammarCompleted.includes(unit.id)) state.grammarCompleted.push(unit.id);
+          button.dataset.correct = "true";
+          $("#english-grammar-feedback").textContent = "Верно! " + unit.why;
+        } else {
+          answers.children[unit.answer].dataset.correct = "true";
+          $("#english-grammar-feedback").textContent = "Пока ошибка. " + unit.why;
+        }
+        persist();
+        $("#english-grammar-progress").textContent = state.grammarCompleted.length + " из " + catalog.length + " тем изучено";
+      });
+      answers.append(button);
+    });
+  };
   const finishPlacement = () => {
     let level = "A1";
     for (const candidate of levels) {
@@ -373,7 +435,7 @@
       $("#english-placement").hidden = true;
       $("#english-placement-result").hidden = true;
       updateStats();
-      if (state.level) renderLesson();
+      if (state.level) { renderLesson(); renderGrammar(); }
     } catch (error) {
       document.getElementById("english-level-badge").textContent = "Ошибка профиля";
       openButton.title = error.message;
@@ -398,6 +460,7 @@
       showView(button.dataset.englishTab);
       if (button.dataset.englishTab === "words") renderWord();
       if (button.dataset.englishTab === "games") renderGame();
+      if (button.dataset.englishTab === "learn" && state.level) renderGrammar();
       updateStats();
     });
   });
