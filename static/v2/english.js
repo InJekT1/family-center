@@ -24,8 +24,8 @@
   let current = 0;
   let questionIndex = 0;
   const card = root.querySelector("[data-english-card]");
-  const count = root.querySelector("[data-english-count]");
-  const progress = root.querySelector("[data-english-progress]");
+  const count = document.querySelector("[data-english-count]");
+  const progress = document.querySelector("[data-english-progress]");
   const answerArea = root.querySelector("[data-english-answer]");
   const speak = (text) => {
     if (!("speechSynthesis" in window)) {
