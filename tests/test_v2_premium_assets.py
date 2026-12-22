@@ -121,5 +121,32 @@ class PremiumDashboardAssetTests(unittest.TestCase):
         self.assertIn('type="button" data-section-target="today"', self.template)
 
 
+    def test_quick_task_creation_supports_family_assignees(self):
+        self.assertIn('id="quick-task-assignees"', self.template)
+        self.assertIn('name="assigned_user_ids"', self.script)
+        self.assertIn("assigned_user_ids:", self.script)
+
+    def test_weekly_menu_uses_native_picker_when_available(self):
+        self.assertIn("picker.showPicker()", self.script)
+        self.assertIn("picker.click()", self.script)
+
+    def test_mandatory_payments_can_be_filtered_by_status(self):
+        finance = (ROOT / "static/v2/finance.js").read_text(encoding="utf-8")
+        self.assertIn('id="finance-mandatory-filter"', self.template)
+        self.assertIn('mandatoryMode === "overdue"', finance)
+        self.assertIn('mandatoryMode === "paid"', finance)
+
+    def test_health_records_can_be_completed_from_the_list(self):
+        health = (ROOT / "static/v2/health.js").read_text(encoding="utf-8")
+        self.assertIn('textContent = "Завершить"', health)
+        self.assertIn('status: "completed"', health)
+
+    def test_home_reminders_can_be_filtered_by_due_state(self):
+        home = (ROOT / "static/v2/home.js").read_text(encoding="utf-8")
+        self.assertIn('id="home-reminder-filter"', self.template)
+        self.assertIn('mode === "overdue"', home)
+        self.assertIn('mode === "upcoming"', home)
+
+
 if __name__ == "__main__":
     unittest.main()
