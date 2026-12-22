@@ -16,7 +16,7 @@
     id: 100 + i, en: letter, ru: "Буква " + letter, pronunciation,
     example: example + " — " + translation, level: "A1"
   }));
-  const legacyLevelWords = [{"en":"because","ru":"потому что","pron":"бикоз","example":"I smile because I am happy."},{"en":"usually","ru":"обычно","pron":"южуэли","example":"I usually walk."},{"en":"although","ru":"хотя","pron":"олзоу","example":"Although it rains, we go."},{"en":"environment","ru":"окружающая среда","pron":"инвайронмент","example":"We protect the environment."},{"en":"achievement","ru":"достижение","pron":"эчивмент","example":"It was a great achievement."},{"en":"reliable","ru":"надёжный","pron":"рилайэбл","example":"This source is reliable."}].map(([en, ru, pronunciation, example], index) => ({
+  const legacyLevelWords = [["because","потому что","бикоз","I smile because I am happy."],["usually","обычно","южуэли","I usually walk."],["although","хотя","олзоу","Although it rains, we go."],["environment","окружающая среда","инвайронмент","We protect the environment."],["achievement","достижение","эчивмент","It was a great achievement."],["reliable","надёжный","рилайэбл","This source is reliable."]].map(([en, ru, pronunciation, example], index) => ({
     id: 22 + index, en, ru, pronunciation, example, level: index < 2 ? "A2" : "B1"
   }));
   const words = (window.FC_ENGLISH_A1_FULL || []).map(([id, en, ru, pronunciation, example, exampleRu, topic]) => ({
