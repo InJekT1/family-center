@@ -176,7 +176,7 @@ def run_browser_checks(base_url: str) -> None:
                 const mistake = (state.mistakes || []).find(item => item.prompt === prompt);
                 return mistake ? mistake.correctIndex : null;
             }""",
-            {"key": assessment_key, "prompt": retry_prompt},
+            arg={"key": assessment_key, "prompt": retry_prompt},
         )
         assert isinstance(correct_index, int), f"Retry question was not linked to its saved error: {retry_prompt}"
         page.locator("#english-assessment-answers button").nth(correct_index).click()
