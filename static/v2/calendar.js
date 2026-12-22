@@ -5,8 +5,11 @@
 
   let activeTaskFilter = "all";
   const selectedBatchTaskIds = new Set();
+  let latestRenderArgs = null;
 
-  const render = ({ snapshot, apiRequest, refreshDashboard }) => {
+  const render = (args) => {
+    latestRenderArgs = args;
+    const { snapshot, apiRequest, refreshDashboard } = args;
     const list = document.getElementById("calendar-list");
     if (!list) return;
     list.replaceChildren();
@@ -18,7 +21,7 @@
         filter.value = activeTaskFilter;
         filter.addEventListener("change", () => {
           activeTaskFilter = filter.value;
-          render({ snapshot, apiRequest, refreshDashboard });
+          render(latestRenderArgs);
         });
         filter.dataset.initialized = "true";
       }
@@ -61,13 +64,13 @@
         if (!ids.length) return;
         completeSelected.disabled = true;
         try {
-          await apiRequest("/api/v2/tasks/complete-batch", {
+          await latestRenderArgs.apiRequest("/api/v2/tasks/complete-batch", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ task_ids: ids, completed: true })
           });
           selectedBatchTaskIds.clear();
-          await refreshDashboard();
+          await latestRenderArgs.refreshDashboard();
         } catch (error) {
           document.getElementById("dashboard-note").textContent = error.message;
           completeSelected.disabled = false;

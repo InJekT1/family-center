@@ -37,6 +37,8 @@ class V2CalendarTaskEditorAssetTests(unittest.TestCase):
         self.assertIn('activeTaskFilter.startsWith("member:")', script)
         self.assertIn('"/api/v2/tasks/complete-batch"', script)
         self.assertIn("selectedBatchTaskIds", script)
+        self.assertIn("latestRenderArgs", script)
+        self.assertIn("render(latestRenderArgs)", script)
         self.assertIn('" · Подзадачи " + item.completed_subtask_count + "/" + item.subtask_count', script)
 
     def test_private_task_editor_does_not_allow_assigning_other_family_members(self):

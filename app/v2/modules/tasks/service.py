@@ -237,12 +237,21 @@ def archive_open_series(db: Session, user: User, task_id: int) -> int | None:
     series = repository.list_series(db, user.family_id, root_id)
     open_tasks = [item for item in series if not item.is_completed and not item.is_archived]
     now = datetime.utcnow()
+    children_to_archive = []
     for item in open_tasks:
+        if item.parent_task_id is None:
+            children_to_archive.extend(
+                child for child in repository.get_children(db, user.family_id, item.id)
+                if not child.is_archived
+            )
         item.is_archived = True
         item.updated_at = now
-    db.add_all(open_tasks)
+    for child in children_to_archive:
+        child.is_archived = True
+        child.updated_at = now
+    db.add_all(open_tasks + children_to_archive)
     db.commit()
-    return len(open_tasks)
+    return len(open_tasks) + len(children_to_archive)
 
 
 def remove_task(db: Session, user: User, task_id: int) -> bool:

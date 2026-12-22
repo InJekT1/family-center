@@ -98,6 +98,24 @@ class V2TaskAssigneesSeriesApiTests(unittest.TestCase):
         self.assertTrue(original["is_completed"])
         self.assertTrue(next(item for item in history if item["id"] != first["id"])["is_archived"])
 
+    def test_archiving_open_series_also_archives_subtasks_of_future_occurrences(self):
+        first = self.create(due_at="2026-12-21T09:00:00", repeat_interval="weekly")
+        self.owner.patch(f"/api/v2/tasks/{first['id']}", json={"is_completed": True},
+                         headers=self.headers())
+        series = self.owner.get(f"/api/v2/tasks/{first['id']}/series").json()["items"]
+        future = next(item for item in series if item["id"] != first["id"])
+        child = self.create(parent_task_id=future["id"], due_at="2026-12-28T10:00:00")
+        archived = self.owner.post(f"/api/v2/tasks/{first['id']}/series/archive",
+                                   headers=self.headers())
+        self.assertEqual(archived.status_code, 200, archived.text)
+        self.assertEqual(archived.json()["archived_count"], 2)
+        visible = self.owner.get("/api/v2/tasks").json()["items"]
+        self.assertNotIn(future["id"], {item["id"] for item in visible})
+        self.assertNotIn(child["id"], {item["id"] for item in visible})
+        history = self.owner.get("/api/v2/tasks?include_archived=true").json()["items"]
+        self.assertTrue(next(item for item in history if item["id"] == future["id"])["is_archived"])
+        self.assertTrue(next(item for item in history if item["id"] == child["id"])["is_archived"])
+
 
 if __name__ == "__main__":
     unittest.main()
