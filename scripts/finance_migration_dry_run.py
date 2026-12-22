@@ -250,6 +250,10 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             report["blocking_reasons"].append(
                 f"category {category.get('id')}: invalid transaction type or empty name"
             )
+        elif len(category_name) > 80:
+            report["blocking_reasons"].append(
+                f"category {category.get('id')}: name exceeds V2 limit of 80 characters"
+            )
 
     category_counts = Counter(
         (row.get("family_id"), row.get("t_type"), row.get("name"))
@@ -296,6 +300,9 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
                 )
             elif archived:
                 report["archived_transaction_count"] += 1
+                report["blocking_reasons"].append(
+                    f"transaction {row_id}: archived state has no V2 destination field"
+                )
             else:
                 report["active_transaction_count"] += 1
         else:
@@ -317,6 +324,24 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             bucket["amount_sum"] = round(bucket["amount_sum"] + amount, 2)
             if amount <= 0:
                 report["blocking_reasons"].append(f"transaction {row_id}: amount must be greater than zero")
+            if not _has_kopeck_precision(row.get("amount")):
+                report["blocking_reasons"].append(
+                    f"transaction {row_id}: amount has more than two decimal places"
+                )
+        if len(str(row.get("category") or "")) > 80:
+            report["blocking_reasons"].append(
+                f"transaction {row_id}: category exceeds V2 limit of 80 characters"
+            )
+        comment = row.get("comment")
+        if comment is not None and (not isinstance(comment, str) or len(comment) > 500):
+            report["blocking_reasons"].append(
+                f"transaction {row_id}: comment is not representable within V2 limit of 500 characters"
+            )
+        author_name = str(row.get("author_name") or "").strip()
+        if author_name:
+            report["blocking_reasons"].append(
+                f"transaction {row_id}: legacy author_name has no V2 destination field"
+            )
         if entry_type not in {"income", "expense"}:
             report["blocking_reasons"].append(f"transaction {row_id}: unknown type {entry_type!r}")
         elif (family_id, entry_type, row.get("category")) not in category_keys:
@@ -367,6 +392,10 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             report["blocking_reasons"].append(f"piggy bank {bank_id}: target amount has more than two decimal places")
         if not str(row.get("name") or "").strip():
             report["blocking_reasons"].append(f"piggy bank {bank_id}: empty account name")
+        elif len(str(row.get("name")).strip()) > 100:
+            report["blocking_reasons"].append(
+                f"piggy bank {bank_id}: account name exceeds V2 limit of 100 characters"
+            )
         months = row.get("months_to_goal", 1)
         if months is not None and (not isinstance(months, int) or isinstance(months, bool) or months < 1):
             report["blocking_reasons"].append(f"piggy bank {bank_id}: invalid months_to_goal")
@@ -442,6 +471,10 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         payment_id = row.get("id")
         if not str(row.get("title") or "").strip():
             report["blocking_reasons"].append(f"mandatory payment {payment_id}: empty title")
+        elif len(str(row.get("title")).strip()) > 120:
+            report["blocking_reasons"].append(
+                f"mandatory payment {payment_id}: title exceeds V2 limit of 120 characters"
+            )
         expected_amount = _number(row.get("default_amount", 0))
         if expected_amount is None or expected_amount < 0:
             report["blocking_reasons"].append(f"mandatory payment {payment_id}: invalid expected amount")
@@ -606,7 +639,9 @@ def reconcile_provenance_manifest(
         fingerprint = row.get("source_fingerprint")
         family_id = row.get("family_id")
         if (
-            key is None or not valid_fingerprint(fingerprint)
+            key is None or key[0] != "legacy_family_center"
+            or key[1] not in {"categories", "transactions", "piggy_banks", "mandatory_payments", "period_close_snapshots"}
+            or not valid_fingerprint(fingerprint)
             or not isinstance(family_id, int) or isinstance(family_id, bool) or family_id <= 0
         ):
             malformed_expected.append(index)
@@ -622,7 +657,9 @@ def reconcile_provenance_manifest(
         destination_id = row.get("destination_id")
         fingerprint = row.get("source_fingerprint")
         if (
-            key is None or not destination_table
+            key is None or key[0] != "legacy_family_center"
+            or key[1] not in {"categories", "transactions", "piggy_banks", "mandatory_payments", "period_close_snapshots"}
+            or not destination_table
             or not valid_fingerprint(fingerprint)
             or not isinstance(row.get("family_id"), int)
             or isinstance(row.get("family_id"), bool) or row["family_id"] <= 0

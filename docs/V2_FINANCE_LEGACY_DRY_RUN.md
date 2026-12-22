@@ -121,3 +121,14 @@ remain intentionally unmapped because there is no approved archive destination.
 Destination IDs must be positive integers, family IDs must be positive integers,
 and SHA-256 fingerprints must be 64 hexadecimal characters. Invalid mappings
 block reconciliation rather than being counted as missing or matched.
+
+
+## Target-schema loss prevention
+
+The dry-run blocks transaction amounts that cannot be represented to kopeck
+precision, comments over 500 characters, category names over 80 characters,
+account names over 100 characters, and mandatory-payment titles over 120
+characters. It also blocks archived transactions and non-empty legacy
+`author_name`: the current V2 transaction schema has no equivalent fields.
+These values must not be truncated or silently discarded. Active transactions
+with representable fields remain eligible for a later staging rehearsal.

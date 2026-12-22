@@ -244,6 +244,41 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         self.assertEqual(result["status"], "blocked")
         self.assertEqual(result["malformed_mapping_rows"], [0])
 
+
+    def test_transaction_precision_and_target_field_limits_block_migration(self):
+        data = fixture()
+        data["transactions"][0]["amount"] = 1.005
+        data["transactions"][0]["comment"] = "x" * 501
+        data["categories"][0]["name"] = "x" * 81
+        data["piggy_banks"][0]["name"] = "x" * 101
+        data["mandatory_payments"][0]["title"] = "x" * 121
+        report = build_report(data)
+        reasons = report["families"][0]["blocking_reasons"]
+        self.assertTrue(any("amount has more than two decimal places" in reason for reason in reasons))
+        self.assertTrue(any("comment is not representable" in reason for reason in reasons))
+        self.assertTrue(any("category 2: name exceeds V2 limit" in reason for reason in reasons))
+        self.assertTrue(any("account name exceeds V2 limit" in reason for reason in reasons))
+        self.assertTrue(any("title exceeds V2 limit" in reason for reason in reasons))
+
+    def test_transaction_archived_state_and_legacy_author_are_not_silently_lost(self):
+        data = fixture()
+        data["transactions"][0]["is_archived"] = True
+        data["transactions"][0]["author_name"] = "Legacy Author"
+        report = build_report(data)
+        reasons = report["families"][0]["blocking_reasons"]
+        self.assertTrue(any("archived state has no V2 destination field" in reason for reason in reasons))
+        self.assertTrue(any("author_name has no V2 destination field" in reason for reason in reasons))
+
+    def test_provenance_reconciliation_rejects_unknown_source_system_and_table(self):
+        manifest = build_report(fixture())["families"][0]["source_identity_manifest"]
+        item = manifest[0]
+        result = reconcile_provenance_manifest([dict(item, source_system="other")], [])
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(result["malformed_expected_rows"], [0])
+        result = reconcile_provenance_manifest([dict(item, source_table="unknown_table")], [])
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(result["malformed_expected_rows"], [0])
+
     def test_optional_period_snapshots_are_counted_once_and_have_provenance(self):
         data = fixture()
         data["period_close_snapshots"] = [{
@@ -418,6 +453,8 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         family = report["families"][0]
         self.assertEqual(family["archived_transaction_count"], 1)
         self.assertEqual(family["active_transaction_count"], 0)
+        self.assertTrue(any("archived state has no V2 destination field" in reason
+                            for reason in family["blocking_reasons"]))
         self.assertEqual(family["salary_contribution_count"], 1)
         self.assertEqual(family["period_label_counts"]["2026-01"], 1)
 
