@@ -474,3 +474,5 @@ input, select, textarea { color-scheme: inherit; }
 .fc-english-grammar-body>button{width:100%;margin-top:4px}
 
 .fc-english-example-translation{margin-top:-8px;color:var(--fc-muted);font-size:12px;line-height:1.5}
+
+.fc-task-create-assignees[open] { padding-bottom: 4px; }
