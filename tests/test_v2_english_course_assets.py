@@ -173,6 +173,18 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertNotIn('$("#english-grammar-topic").addEventListener', self.script.split("const showView =", 1)[1].split("const updateLevel =", 1)[0])
         self.assertIn("english_grammar_a1.js", self.template)
 
+    def test_a2_reading_dialogue_and_exam_practice_is_loaded(self):
+        practice = (ROOT / "static/v2/english_practice.js").read_text(encoding="utf-8")
+        for marker in ("content.reading", "content.dialogues", "content.exam",
+                       "data-practice-mode", "data-practice-next", "fc-v2-english-practice-v1:",
+                       "aria-live", "questionsFor"):
+            self.assertIn(marker, practice)
+        self.assertIn("english_practice.js", self.template)
+        self.assertLess(self.template.index("english_content_a2.js"), self.template.index("english_practice.js"))
+        self.assertLess(self.template.index("english_practice.js"), self.template.index("/assets/v2/english.js"))
+        self.assertIn('data-english-view="learn"', self.template)
+        self.assertEqual(len(re.findall(r'data-english-tab="(learn|words|games|stats)"', self.template)), 4)
+
     def test_mobile_styles_and_reduced_motion_are_present(self):
         self.assertIn(".fc-english-tabs", self.styles)
         self.assertIn("@media(max-width:520px)", self.styles)
