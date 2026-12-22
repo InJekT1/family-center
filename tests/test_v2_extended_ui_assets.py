@@ -1,0 +1,53 @@
+from pathlib import Path
+import unittest
+
+
+class V2ExtendedUiAssetTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(__file__).resolve().parents[1]
+        self.template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        self.script = (self.root / "static/v2/extended.js").read_text(encoding="utf-8")
+
+    def test_vehicle_profile_and_log_are_connected(self):
+        for element_id in ("vehicle-card", "vehicle-form", "vehicle-log-form", "vehicle-summary", "vehicle-log-list"):
+            self.assertIn(f'id="{element_id}"', self.template)
+        self.assertIn('"/api/v2/vehicle"', self.script)
+        self.assertIn('"/api/v2/vehicle/logs"', self.script)
+        self.assertIn("last_oil_mileage", self.script)
+
+    def test_family_statuses_can_be_published_and_seen(self):
+        self.assertIn('id="family-status-form"', self.template)
+        self.assertIn('id="family-status-list"', self.template)
+        self.assertIn('"/api/v2/family/status"', self.script)
+        self.assertIn("duration_hours", self.script)
+
+    def test_family_chat_supports_rooms_and_messages(self):
+        for element_id in ("chat-room-form", "chat-room-list", "chat-message-form", "chat-message-list"):
+            self.assertIn(f'id="{element_id}"', self.template)
+        self.assertIn('"/api/v2/chat/rooms"', self.script)
+        self.assertIn('"/api/v2/chat/rooms/"+roomId+"/messages"', self.script)
+        self.assertIn("textContent=msg.body", self.script)
+
+    def test_medication_courses_and_dose_history_are_connected(self):
+        for element_id in ("medication-course-form", "medication-course-list", "medication-dose-form", "medication-dose-list"):
+            self.assertIn(f'id="{element_id}"', self.template)
+        self.assertIn('"/api/v2/health/medication-courses"', self.script)
+        self.assertIn('"/api/v2/health/medication-courses/"+id+"/doses"', self.script)
+
+    def test_notification_categories_are_persisted_and_module_visibility_is_respected(self):
+        self.assertIn('id="notification-categories-form"', self.template)
+        self.assertIn('"/api/v2/profile/notification-preferences"', self.script)
+        settings = (self.root / "static/v2/settings.js").read_text(encoding="utf-8")
+        self.assertIn('show_auto: "vehicle-card"', settings)
+        self.assertIn('show_chat: "family-chat-card"', settings)
+        self.assertIn('show_statuses: "family-status-card"', settings)
+        self.assertIn('["health-card", "medication-card"]', settings)
+
+    def test_extended_script_is_loaded_and_connected_to_dashboard_refresh(self):
+        self.assertIn('/assets/v2/extended.js', self.template)
+        dashboard = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn("window.FCV2Extended?.render(snapshot", dashboard)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,154 @@
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const note = (value) => { if ($("dashboard-note")) $("dashboard-note").textContent = value; };
+  const empty = (node, value) => { node.replaceChildren(); const p=document.createElement("p"); p.className="fc-list-empty"; p.textContent=value; node.append(p); };
+  const dateLabel = (value) => value ? String(value).slice(0,10).split("-").reverse().join(".") : "—";
+  let ctx=null, rooms=[], courses=[], members=[], roomId=null, courseId=null;
+
+  function renderVehicle(data) {
+    const summary=$("vehicle-summary"), logs=$("vehicle-log-list"), form=$("vehicle-form");
+    if(!summary||!logs||!form)return;
+    const v=data.vehicle;
+    if(!v){empty(summary,"Добавьте автомобиль, чтобы вести пробег, расходы и обслуживание.");empty(logs,"История заправок и обслуживания появится здесь.");return;}
+    summary.replaceChildren();
+    const title=document.createElement("strong");title.textContent=[v.name,v.make_model].filter(Boolean).join(" · ");
+    const mileage=document.createElement("p");mileage.textContent="Пробег: "+Number(v.current_mileage).toLocaleString("ru-RU")+" км";
+    const left=Number(v.last_oil_mileage)+Number(v.oil_interval)-Number(v.current_mileage);
+    const oil=document.createElement("p");oil.className=left<=0?"fc-extended-warning":"fc-form-hint";
+    oil.textContent=left<=0?"Замена масла просрочена на "+Math.abs(left).toLocaleString("ru-RU")+" км":"До замены масла: "+left.toLocaleString("ru-RU")+" км";
+    summary.append(title,mileage,oil);
+    if(!form.contains(document.activeElement))["name","make_model","plate","current_mileage","oil_interval","last_oil_mileage"].forEach(k=>{form.elements[k].value=v[k]??"";});
+    logs.replaceChildren();
+    (data.logs||[]).slice(0,8).forEach(item=>{
+      const row=document.createElement("div");row.className="fc-finance-row";
+      const copy=document.createElement("span"),name=document.createElement("strong"),meta=document.createElement("small");
+      name.textContent=item.title;meta.textContent=dateLabel(item.event_date)+" · "+Number(item.mileage).toLocaleString("ru-RU")+" км";
+      copy.append(name,meta);const amount=document.createElement("strong");amount.textContent=Number(item.amount||0).toLocaleString("ru-RU")+" ₽";row.append(copy,amount);logs.append(row);
+    });
+    if(!data.logs?.length)empty(logs,"История пока пустая.");
+  }
+
+  function renderStatuses(data) {
+    const list=$("family-status-list");if(!list)return;list.replaceChildren();
+    const labels={available:"На связи",busy:"Занят(а)",away:"Не дома",driving:"За рулём",home:"Дома",sleeping:"Спит"};
+    (data.items||[]).forEach(item=>{
+      const row=document.createElement("div");row.className="fc-finance-row";const copy=document.createElement("span");
+      const title=document.createElement("strong");title.textContent=item.display_name+" · "+(labels[item.status]||item.status);
+      const meta=document.createElement("small");meta.textContent=[item.note,"до "+new Date(item.expires_at+"Z").toLocaleString("ru-RU",{dateStyle:"short",timeStyle:"short"})].filter(Boolean).join(" · ");
+      copy.append(title,meta);row.append(copy);list.append(row);
+    });
+    if(!data.items?.length)empty(list,"Участники ещё не публиковали статусы.");
+  }
+
+  async function openRoom(id) {
+    if(!ctx)return;roomId=id;const room=rooms.find(x=>x.id===id);
+    $("chat-active-title").textContent=room?.title||"Сообщения";$("chat-panel").hidden=false;renderRooms();
+    try{const data=await ctx.apiRequest("/api/v2/chat/rooms/"+id+"/messages");if(roomId!==id)return;
+      const list=$("chat-message-list");list.replaceChildren();
+      (data.items||[]).forEach(msg=>{
+        const row=document.createElement("article");row.className="fc-chat-message";const body=document.createElement("p");body.textContent=msg.body;
+        const meta=document.createElement("small");const sender=members.find(x=>x.id===msg.sender_id);meta.textContent=(sender?.display_name||"Участник")+" · "+new Date(msg.created_at+"Z").toLocaleString("ru-RU",{dateStyle:"short",timeStyle:"short"});
+        row.append(body,meta);list.append(row);
+      });
+      if(!data.items?.length)empty(list,"Сообщений пока нет. Напишите первым.");list.scrollTop=list.scrollHeight;
+    }catch(error){note(error.message);}
+  }
+
+  function renderRooms() {
+    const list=$("chat-room-list");if(!list)return;list.replaceChildren();
+    rooms.forEach(room=>{const b=document.createElement("button");b.type="button";b.className="fc-chat-room"+(room.id===roomId?" is-active":"");b.textContent=room.title;b.setAttribute("aria-pressed",String(room.id===roomId));b.addEventListener("click",()=>openRoom(room.id));list.append(b);});
+    if(!rooms.length)empty(list,"Создайте общий семейный чат.");
+  }
+
+  function renderCourses(data) {
+    courses=data.items||[];const list=$("medication-course-list");if(!list)return;list.replaceChildren();
+    courses.forEach(course=>{
+      const row=document.createElement("article");row.className="fc-medication-course";const copy=document.createElement("div");
+      const title=document.createElement("strong");title.textContent=course.medicine_name;
+      const meta=document.createElement("small");meta.textContent=course.member_name+" · "+dateLabel(course.start_date)+(course.end_date?" — "+dateLabel(course.end_date):" · без даты окончания")+(course.schedule?.length?" · "+course.schedule.join(", "):"");
+      copy.append(title,meta);if(course.instructions){const p=document.createElement("p");p.textContent=course.instructions;copy.append(p);}
+      const b=document.createElement("button");b.type="button";b.className="fc-small-button";b.textContent="История";b.addEventListener("click",()=>openCourse(course.id));row.append(copy,b);list.append(row);
+    });
+    if(!courses.length)empty(list,"Добавьте курс, чтобы отмечать приёмы и видеть историю.");
+  }
+
+  async function openCourse(id) {
+    if(!ctx)return;courseId=id;const course=courses.find(x=>x.id===id);$("medication-dose-panel").hidden=false;
+    $("medication-active-title").textContent=(course?.medicine_name||"Курс")+" · "+(course?.member_name||"");
+    try{const data=await ctx.apiRequest("/api/v2/health/medication-courses/"+id+"/doses");if(courseId!==id)return;
+      const list=$("medication-dose-list");list.replaceChildren();
+      (data.items||[]).forEach(dose=>{const row=document.createElement("div");row.className="fc-finance-row";const copy=document.createElement("span"),title=document.createElement("strong"),meta=document.createElement("small");
+        title.textContent=dose.state==="taken"?"Принято":"Пропущено";meta.textContent=new Date(dose.scheduled_at).toLocaleString("ru-RU")+(dose.note?" · "+dose.note:"");copy.append(title,meta);row.append(copy);list.append(row);});
+      if(!data.items?.length)empty(list,"Отметок пока нет.");
+    }catch(error){note(error.message);}
+  }
+
+  async function loadAll() {
+    if(!ctx?.apiRequest)return;
+    const jobs=[
+      ["/api/v2/vehicle",renderVehicle],
+      ["/api/v2/family/status",renderStatuses],
+      ["/api/v2/chat/rooms",data=>{rooms=data.items||[];if(!rooms.some(x=>x.id===roomId))roomId=rooms[0]?.id||null;renderRooms();if(roomId)openRoom(roomId);else $("chat-panel").hidden=true;}],
+      ["/api/v2/health/medication-courses",renderCourses]
+    ];
+    await Promise.all(jobs.map(async([url,render])=>{try{render(await ctx.apiRequest(url));}catch(error){note(error.message);}}));
+    try{const prefs=await ctx.apiRequest("/api/v2/profile/notification-preferences");const form=$("notification-categories-form");
+      Object.entries(prefs.categories||{}).forEach(([key,value])=>{if(form?.elements[key])form.elements[key].checked=Boolean(value);});
+    }catch(error){if($("notification-categories-note"))$("notification-categories-note").textContent=error.message;}
+  }
+
+  $("vehicle-form")?.addEventListener("submit",async e=>{
+    e.preventDefault();const form=e.currentTarget,b=form.querySelector("button[type=submit]");b.disabled=true;
+    const data=Object.fromEntries(new FormData(form));["current_mileage","oil_interval","last_oil_mileage"].forEach(k=>data[k]=Number(data[k]));
+    try{await ctx.apiRequest("/api/v2/vehicle",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});await loadAll();note("Данные автомобиля сохранены.");}
+    catch(error){note(error.message);}finally{b.disabled=false;}
+  });
+  $("vehicle-log-form")?.addEventListener("submit",async e=>{
+    e.preventDefault();const form=e.currentTarget,b=form.querySelector("button[type=submit]");b.disabled=true;
+    const data=Object.fromEntries(new FormData(form));data.mileage=Number(data.mileage);data.amount=Number(data.amount||0);
+    try{await ctx.apiRequest("/api/v2/vehicle/logs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});form.reset();await loadAll();note("Запись автомобиля добавлена.");}
+    catch(error){note(error.message);}finally{b.disabled=false;}
+  });
+  $("family-status-form")?.addEventListener("submit",async e=>{
+    e.preventDefault();const form=e.currentTarget,b=form.querySelector("button[type=submit]");b.disabled=true;
+    const data=Object.fromEntries(new FormData(form));data.duration_hours=Number(data.duration_hours);
+    try{await ctx.apiRequest("/api/v2/family/status",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});form.elements.note.value="";await loadAll();note("Семейный статус обновлён.");}
+    catch(error){note(error.message);}finally{b.disabled=false;}
+  });
+  $("chat-room-form")?.addEventListener("submit",async e=>{
+    e.preventDefault();const form=e.currentTarget,b=form.querySelector("button[type=submit]");b.disabled=true;
+    const data=Object.fromEntries(new FormData(form));data.member_ids=Array.from($("chat-room-members").selectedOptions).map(x=>Number(x.value));
+    try{const room=await ctx.apiRequest("/api/v2/chat/rooms",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});form.reset();await loadAll();await openRoom(room.id);}
+    catch(error){note(error.message);}finally{b.disabled=false;}
+  });
+  $("chat-message-form")?.addEventListener("submit",async e=>{
+    e.preventDefault();if(!roomId)return;const form=e.currentTarget,b=form.querySelector("button[type=submit]");b.disabled=true;
+    try{await ctx.apiRequest("/api/v2/chat/rooms/"+roomId+"/messages",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({body:form.elements.body.value})});form.reset();await openRoom(roomId);}
+    catch(error){note(error.message);}finally{b.disabled=false;}
+  });
+  $("medication-course-form")?.addEventListener("submit",async e=>{
+    e.preventDefault();const form=e.currentTarget,b=form.querySelector("button[type=submit]");b.disabled=true;
+    const data=Object.fromEntries(new FormData(form));data.schedule=data.schedule.split(",").map(x=>x.trim()).filter(Boolean);data.end_date=data.end_date||null;data.is_shared=form.elements.is_shared.checked;
+    try{await ctx.apiRequest("/api/v2/health/medication-courses",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});form.reset();await loadAll();note("Курс добавлен.");}
+    catch(error){note(error.message);}finally{b.disabled=false;}
+  });
+  $("medication-dose-form")?.addEventListener("submit",async e=>{
+    e.preventDefault();if(!courseId)return;const form=e.currentTarget,b=form.querySelector("button[type=submit]");b.disabled=true;
+    const data=Object.fromEntries(new FormData(form));
+    try{await ctx.apiRequest("/api/v2/health/medication-courses/"+courseId+"/doses",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});form.reset();await openCourse(courseId);note("Отметка о приёме сохранена.");}
+    catch(error){note(error.message);}finally{b.disabled=false;}
+  });
+  $("notification-categories-form")?.addEventListener("submit",async e=>{
+    e.preventDefault();const form=e.currentTarget,b=form.querySelector("button[type=submit]"),status=$("notification-categories-note");b.disabled=true;
+    const categories={};["tasks","calendar","birthdays","shopping","health","chat","finance"].forEach(k=>categories[k]=form.elements[k].checked);
+    try{await ctx.apiRequest("/api/v2/profile/notification-preferences",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({categories})});status.textContent="Категории уведомлений сохранены.";}
+    catch(error){status.textContent=error.message;}finally{b.disabled=false;}
+  });
+
+  window.FCV2Extended={render(snapshot,options){
+    ctx=options||ctx;members=snapshot.family?.members||[];
+    const select=$("chat-room-members");
+    if(select&&!select.dataset.loaded){members.forEach(member=>{const option=document.createElement("option");option.value=String(member.id);option.textContent=member.display_name||"Участник";select.append(option);});select.dataset.loaded="true";}
+    loadAll();
+  }};
+})();

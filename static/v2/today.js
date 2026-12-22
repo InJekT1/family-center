@@ -79,6 +79,7 @@
     window.FCV2Priorities.render(snapshot);
     window.FCV2HealthContext = { apiRequest, refresh: showDashboard };
     window.FCV2HomeContext = { apiRequest, refresh: showDashboard };
+    window.FCV2Extended?.render(snapshot, { apiRequest, refresh: showDashboard });
     if (window.FCV2Home) {
       window.FCV2Home.render(snapshot.home?.items || [], {
         isAdmin: Boolean(snapshot.family?.is_admin),

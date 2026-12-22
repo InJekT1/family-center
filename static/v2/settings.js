@@ -55,13 +55,19 @@
       show_budget: "finance-card",
       show_shopping: "shopping-card",
       show_recipes: "meals-card",
-      show_health: "health-card",
+      show_health: ["health-card", "medication-card"],
       show_bdays: "birthdays-card",
-      show_storage: "storage-card"
+      show_storage: "storage-card",
+      show_auto: "vehicle-card",
+      show_chat: "family-chat-card",
+      show_statuses: "family-status-card"
     };
     Object.entries(sectionVisibility).forEach(([flag, id]) => {
-      const section = document.getElementById(id);
-      if (section) section.hidden = !Boolean(profile.module_visibility?.[flag]);
+      const ids = Array.isArray(id) ? id : [id];
+      ids.forEach((sectionId) => {
+        const section = document.getElementById(sectionId);
+        if (section) section.hidden = !Boolean(profile.module_visibility?.[flag]);
+      });
     });
     root.dataset.theme = profile.theme || "dark";
     try { window.localStorage.setItem("fc-v2-theme", root.dataset.theme); } catch (_) {}

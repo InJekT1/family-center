@@ -623,6 +623,40 @@
           </form>
         </details>
       </article>
+
+      <article class="fc-card fc-card-half" id="vehicle-card" data-section="family">
+        <div class="fc-card-head"><div class="fc-card-title"><span class="fc-card-icon">⌁</span> Автомобиль</div><span class="fc-card-link">Пробег и обслуживание</span></div>
+        <div id="vehicle-summary" class="fc-extended-summary"><p class="fc-list-empty">Автомобиль ещё не добавлен.</p></div>
+        <form class="fc-meal-form" id="vehicle-form">
+          <input name="name" maxlength="120" placeholder="Название автомобиля" required><input name="make_model" maxlength="160" placeholder="Марка и модель"><input name="plate" maxlength="24" placeholder="Госномер (необязательно)">
+          <div class="fc-meal-form-row"><label>Текущий пробег<input name="current_mileage" type="number" min="0" max="2000000" required></label><label>Интервал масла, км<input name="oil_interval" type="number" min="1000" max="50000" value="10000" required></label></div>
+          <label>Пробег при последней замене масла<input name="last_oil_mileage" type="number" min="0" max="2000000" value="0" required></label><button type="submit" class="fc-small-button">Сохранить автомобиль</button>
+        </form>
+        <details class="fc-meal-tools"><summary>Добавить заправку или обслуживание</summary><form class="fc-meal-form" id="vehicle-log-form">
+          <select name="log_type"><option value="fuel">Заправка</option><option value="service">ТО</option><option value="repair">Ремонт</option><option value="insurance">Страховка</option><option value="other">Другое</option></select>
+          <input name="title" maxlength="180" placeholder="Что сделано или куплено" required><div class="fc-meal-form-row"><label>Пробег<input name="mileage" type="number" min="0" max="2000000" required></label><label>Сумма<input name="amount" type="number" min="0" step="0.01" value="0"></label></div>
+          <label>Дата<input name="event_date" type="date" required></label><textarea name="notes" rows="2" maxlength="4000" placeholder="Комментарий"></textarea><button type="submit" class="fc-small-button">Добавить запись</button>
+        </form></details><div id="vehicle-log-list" class="fc-data-list"></div>
+      </article>
+      <article class="fc-card fc-card-half" id="family-status-card" data-section="family">
+        <div class="fc-card-head"><div class="fc-card-title"><span class="fc-card-icon">●</span> Где мы и как дела</div></div><div id="family-status-list" class="fc-data-list"><p class="fc-list-empty">Статусы пока не указаны.</p></div>
+        <form class="fc-quick-form fc-extended-form" id="family-status-form"><select name="status" aria-label="Мой статус"><option value="available">На связи</option><option value="busy">Занят(а)</option><option value="away">Не дома</option><option value="driving">За рулём</option><option value="home">Дома</option><option value="sleeping">Сплю</option></select>
+          <select name="duration_hours" aria-label="На сколько часов"><option value="1">1 ч</option><option value="4">4 ч</option><option value="8" selected>8 ч</option><option value="12">12 ч</option><option value="24">24 ч</option><option value="48">2 дня</option><option value="72">3 дня</option></select><input name="note" maxlength="240" placeholder="Короткая заметка"><button type="submit" aria-label="Обновить статус">＋</button></form>
+      </article>
+      <article class="fc-card fc-card-full" id="family-chat-card" data-section="family">
+        <div class="fc-card-head"><div class="fc-card-title"><span class="fc-card-icon">✉</span> Семейный чат</div></div>
+        <form class="fc-quick-form fc-extended-form" id="chat-room-form"><input name="title" maxlength="120" placeholder="Название чата" required><select name="room_type"><option value="family">Общий семейный</option><option value="group">Групповой</option><option value="direct">Личный</option></select><select name="member_ids" id="chat-room-members" multiple aria-label="Участники чата" title="Участники чата"></select><button type="submit" aria-label="Создать чат">＋</button></form>
+        <div id="chat-room-list" class="fc-chat-rooms"><p class="fc-list-empty">Чаты загружаются…</p></div>
+        <div class="fc-chat-panel" id="chat-panel" hidden><strong id="chat-active-title">Сообщения</strong><div id="chat-message-list" class="fc-chat-messages" aria-live="polite"></div><form class="fc-quick-form fc-extended-form" id="chat-message-form"><input name="body" maxlength="10000" placeholder="Сообщение семье…" required><button type="submit" aria-label="Отправить сообщение">➤</button></form></div>
+      </article>
+      <article class="fc-card fc-card-half" id="medication-card" data-section="development">
+        <div class="fc-card-head"><div class="fc-card-title"><span class="fc-card-icon">＋</span> Курсы лекарств</div><span class="fc-card-link">История приёма</span></div><div id="medication-course-list" class="fc-data-list"><p class="fc-list-empty">Курсы пока не добавлены.</p></div>
+        <details class="fc-meal-tools"><summary>Добавить курс</summary><form class="fc-meal-form" id="medication-course-form">
+          <input name="member_name" maxlength="120" placeholder="Для кого" required><input name="medicine_name" maxlength="160" placeholder="Название лекарства" required><textarea name="instructions" rows="2" maxlength="500" placeholder="Назначение врача / инструкция"></textarea>
+          <div class="fc-meal-form-row"><label>Начало<input name="start_date" type="date" required></label><label>Окончание<input name="end_date" type="date"></label></div><input name="schedule" maxlength="100" placeholder="Время приёма, например 08:00, 20:00"><label class="fc-check-line"><input name="is_shared" type="checkbox"> Видно семье</label><p class="fc-form-hint">Заполняйте схему по назначению врача. Приложение не подбирает дозировки.</p><button type="submit" class="fc-small-button">Сохранить курс</button>
+        </form></details>
+        <div id="medication-dose-panel" hidden><strong id="medication-active-title"></strong><form class="fc-meal-form" id="medication-dose-form"><label>Время запланированного приёма<input name="scheduled_at" type="datetime-local" required></label><select name="state"><option value="taken">Принято</option><option value="skipped">Пропущено</option></select><input name="note" maxlength="240" placeholder="Заметка (необязательно)"><button type="submit" class="fc-small-button">Записать приём</button></form><div id="medication-dose-list" class="fc-data-list"></div></div>
+      </article>
     </section>
       <article class="fc-card fc-card-wide fc-settings-card" data-section="family">
         <div class="fc-card-head">
@@ -694,6 +728,9 @@
             </select>
             <button type="submit" class="fc-small-button">Сохранить уведомления</button>
           </form>
+          <form class="fc-meal-form" id="notification-categories-form"><strong>Какие события показывать в уведомлениях</strong><div class="fc-settings-checks">
+            <label class="fc-check-line"><input type="checkbox" name="tasks" checked> Задачи</label><label class="fc-check-line"><input type="checkbox" name="calendar" checked> Календарь</label><label class="fc-check-line"><input type="checkbox" name="birthdays" checked> Дни рождения</label><label class="fc-check-line"><input type="checkbox" name="shopping" checked> Покупки</label><label class="fc-check-line"><input type="checkbox" name="health" checked> Здоровье</label><label class="fc-check-line"><input type="checkbox" name="chat" checked> Чат</label><label class="fc-check-line"><input type="checkbox" name="finance" checked> Финансы</label>
+          </div><button type="submit" class="fc-small-button">Сохранить категории</button><p class="fc-form-hint" id="notification-categories-note" role="status" aria-live="polite"></p></form>
           <form class="fc-meal-form" id="password-form">
             <input name="current_password" type="password" maxlength="1024" placeholder="Текущий пароль" autocomplete="current-password" required>
             <input name="new_password" type="password" minlength="12" maxlength="1024" placeholder="Новый пароль (от 12 символов)" autocomplete="new-password" required>
@@ -715,6 +752,7 @@
     <button class="fc-nav-item" type="button" data-section-target="development"><span aria-hidden="true">✧</span><span>Развитие</span></button>
   </nav>
   <script src="/assets/v2/settings.js" defer></script>
+  <script src="/assets/v2/extended.js" defer></script>
   <script src="/assets/v2/calendar.js" defer></script>
   <script src="/assets/v2/finance.js" defer></script>
   <script src="/assets/v2/priorities.js" defer></script>
