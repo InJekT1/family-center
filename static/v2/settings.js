@@ -1,6 +1,46 @@
 (() => {
   window.FamilyCenterSettings = {
     init({ apiRequest, refreshDashboard, root }) {
+  const loadAuthSessions = async () => {
+    const list = document.getElementById("auth-sessions-list");
+    const revoke = document.getElementById("auth-revoke-other-sessions");
+    if (!list) return;
+    try {
+      const result = await apiRequest("/api/v2/auth/sessions");
+      const sessions = result.items || [];
+      list.replaceChildren();
+      sessions.forEach((session) => {
+        const row = document.createElement("div");
+        row.className = "fc-finance-row";
+        const copy = document.createElement("span");
+        const title = document.createElement("strong");
+        title.textContent = session.is_current ? "Это устройство · текущий сеанс" : "Другой сеанс";
+        const meta = document.createElement("small");
+        const created = new Date(session.created_at);
+        const expires = new Date(session.expires_at);
+        meta.textContent = "Вход: " + (Number.isNaN(created.getTime()) ? "—" : created.toLocaleString("ru-RU")) +
+          " · истекает: " + (Number.isNaN(expires.getTime()) ? "—" : expires.toLocaleString("ru-RU"));
+        copy.append(title, meta);
+        row.append(copy);
+        list.append(row);
+      });
+      if (!sessions.length) {
+        const empty = document.createElement("p");
+        empty.className = "fc-list-empty";
+        empty.textContent = "Активных сеансов не найдено.";
+        list.append(empty);
+      }
+      if (revoke) revoke.hidden = sessions.filter((item) => !item.is_current).length === 0;
+    } catch (error) {
+      list.replaceChildren();
+      const note = document.createElement("p");
+      note.className = "fc-list-empty";
+      note.textContent = "Не удалось загрузить сеансы: " + error.message;
+      list.append(note);
+      if (revoke) revoke.hidden = true;
+    }
+  };
+
   const loadSettings = async () => {
     const profile = await apiRequest("/api/v2/profile");
     const profileForm = document.getElementById("profile-form");
@@ -46,6 +86,8 @@
       const family = await apiRequest("/api/v2/family");
       familyForm.hidden = false;
       familyForm.elements.name.value = family.name || "";
+      const leaveButton = document.getElementById("family-leave-button");
+      if (leaveButton) leaveButton.hidden = Boolean(family.is_admin);
       familyForm.elements.name.disabled = !family.is_admin;
       document.getElementById("family-save-button").hidden = !family.is_admin;
       inviteAdmin.hidden = !family.is_admin;
@@ -127,6 +169,7 @@
       const note = document.getElementById("dashboard-note");
       if (note) note.textContent = "Для начала работы создайте семейное пространство или присоединитесь к семье по коду приглашения.";
     }
+    await loadAuthSessions();
   };
 
   document.getElementById("profile-form")?.addEventListener("submit", async (event) => {
@@ -240,6 +283,34 @@
       if (copyInvite) copyInvite.hidden = !family.invite_code;
       document.getElementById("dashboard-note").textContent =
         "Код обновлён. Старый код больше не действует.";
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+    } finally { button.disabled = false; }
+  });
+
+  document.getElementById("family-leave-button")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    if (!window.confirm("Покинуть семейное пространство? Доступ к общим данным семьи будет прекращён. Ваш личный профиль сохранится.")) return;
+    button.disabled = true;
+    try {
+      await apiRequest("/api/v2/family/leave", { method: "POST" });
+      await refreshDashboard();
+      document.getElementById("dashboard-note").textContent = "Вы покинули семейное пространство. Личный профиль сохранён.";
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+      button.disabled = false;
+    }
+  });
+
+  document.getElementById("auth-revoke-other-sessions")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    if (!window.confirm("Завершить все остальные сеансы? Текущий сеанс на этом устройстве останется активным.")) return;
+    button.disabled = true;
+    try {
+      const result = await apiRequest("/api/v2/auth/sessions/revoke-others", { method: "POST" });
+      await loadAuthSessions();
+      document.getElementById("dashboard-note").textContent =
+        "Завершено других сеансов: " + result.revoked + ". Текущий сеанс сохранён.";
     } catch (error) {
       document.getElementById("dashboard-note").textContent = error.message;
     } finally { button.disabled = false; }
