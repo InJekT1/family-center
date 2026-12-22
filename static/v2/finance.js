@@ -1,6 +1,4 @@
 (() => {
-  let financeCycleForEditor = null;
-
   const money = (amount) => new Intl.NumberFormat("ru-RU", {
     style: "currency", currency: "RUB", maximumFractionDigits: 2
   }).format(Number(amount || 0));
