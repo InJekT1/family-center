@@ -25,11 +25,16 @@
   });
 
   let csrfToken = "";
+  const sectionTargets = new Set(["today", "family", "shopping", "finance", "development"]);
   let activeSection = "today";
+  try {
+    const savedSection = window.localStorage.getItem("fc-v2-section");
+    if (sectionTargets.has(savedSection)) activeSection = savedSection;
+  } catch (_) {}
   const setSection = (section) => {
-    const targets = new Set(["today", "family", "shopping", "finance", "development"]);
-    if (!targets.has(section)) return;
+    if (!sectionTargets.has(section)) return;
     activeSection = section;
+    try { window.localStorage.setItem("fc-v2-section", section); } catch (_) {}
     document.querySelectorAll("[data-section]").forEach((panel) => {
       panel.hidden = panel.dataset.section !== section;
     });
