@@ -192,6 +192,10 @@
     const currentGrammar = grammarCatalog();
     const completedGrammar = currentGrammar.filter((unit) => state.grammarCompleted.includes(unit.id)).length;
     $("#english-stat-grammar").textContent = completedGrammar + "/" + currentGrammar.length;
+    const grammarHeading = $("#english-grammar-heading");
+    if (grammarHeading) grammarHeading.textContent = "Грамматика " + (state.level || "A1");
+    const grammarLabel = $("#english-stat-grammar-label");
+    if (grammarLabel) grammarLabel.textContent = "Темы грамматики " + (state.level || "A1");
   };
   const normalizeTerm = (value) => String(value || "").trim().toLocaleLowerCase("en").replace(/\s+/g, " ");
   const uniqueCatalog = (items) => {

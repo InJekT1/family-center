@@ -76,6 +76,16 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn("const availableGrammarIds", self.script)
         self.assertIn("state.level.toLowerCase() + \"-\" + index", self.script)
 
+    def test_imported_vocabulary_is_level_scoped_and_deduplicated_in_priority_order(self):
+        self.assertIn('const words = (window.FC_ENGLISH_A1_FULL || [])', self.script)
+        self.assertIn('concat(legacyLevelWords, importedVocabulary())', self.script)
+        self.assertIn('const seen = new Set()', self.script)
+        self.assertIn('if (seen.has(key)) return false;', self.script)
+        self.assertIn('return imported.map((unit, index) =>', self.script)
+        self.assertIn('id: state.level.toLowerCase() + "-" + index', self.script)
+        self.assertIn('Грамматика " + (state.level || "A1")', self.script)
+        self.assertIn('Темы грамматики " + (state.level || "A1")', self.script)
+
     def test_a1_vocabulary_has_seven_hundred_curated_unique_units(self):
         source = (ROOT / "static/v2/english_a1_full.js").read_text(encoding="utf-8")
         match = re.search(r"FC_ENGLISH_A1_FULL\s*=\s*(\[[\s\S]*\]);", source)
