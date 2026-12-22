@@ -114,7 +114,7 @@
     const a2Progress = read("fc-v2-english-practice-v1:" + id, {});
     recommendation = buildRecommendation(level, base, exams, skills, a2Progress);
     const streak = studyStreak(base.daily && base.daily.completedDates);
-    $("[data-smart-plan-status]").textContent = "Уровень " + level + " · план на 20 минут · серия " + streak.current + " дн. · рекорд " + streak.best + " дн.";
+    $("[data-smart-plan-status]").textContent = "Уровень " + level + " · план на 20 минут · серия " + streak.current + " дн. · рекорд " + streak.best + " дн. · " + streak.weekDays + "/7 дней за неделю";
     $("[data-smart-plan-reason]").textContent = recommendation.title + ". " + recommendation.reason;
     $("[data-smart-plan-details]").textContent = recommendation.detail;
     $("[data-smart-plan-open]").disabled = false;
