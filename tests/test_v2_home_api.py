@@ -1,4 +1,5 @@
 import unittest
+from datetime import date, timedelta
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -122,6 +123,36 @@ class V2HomeApiTests(unittest.TestCase):
         self.assertEqual(empty.status_code, 422)
         null_value = self.owner.patch(f"/api/v2/home/items/{item_id}", json={"room": None}, headers=headers)
         self.assertEqual(null_value.status_code, 422)
+
+    def test_reminders_include_recently_overdue_and_upcoming_but_respect_visibility(self):
+        headers = {"x-csrf-token": self._csrf(self.owner)}
+        today = date.today()
+        records = [
+            {"item_name": "Фильтр", "maintenance_date": (today - timedelta(days=5)).isoformat(), "is_shared": True},
+            {"item_name": "Холодильник", "warranty_until": today.isoformat(), "is_shared": True},
+            {"item_name": "Стиральная машина", "maintenance_date": (today + timedelta(days=20)).isoformat(), "is_shared": True},
+            {"item_name": "Старый кондиционер", "warranty_until": (today - timedelta(days=60)).isoformat(), "is_shared": True},
+            {"item_name": "Личный ноутбук", "maintenance_date": (today - timedelta(days=2)).isoformat(), "is_shared": False},
+        ]
+        for record in records:
+            response = self.owner.post("/api/v2/home/items", json=record, headers=headers)
+            self.assertEqual(response.status_code, 201, response.text)
+
+        owner_items = self.owner.get("/api/v2/home/items/reminders").json()["items"]
+        self.assertEqual({item["item_name"] for item in owner_items}, {
+            "Фильтр", "Холодильник", "Стиральная машина", "Личный ноутбук",
+        })
+        overdue = next(item for item in owner_items if item["item_name"] == "Фильтр")
+        self.assertTrue(overdue["is_overdue"])
+        self.assertEqual(overdue["days_until"], -5)
+        due_today = next(item for item in owner_items if item["item_name"] == "Холодильник")
+        self.assertFalse(due_today["is_overdue"])
+        self.assertEqual(due_today["days_until"], 0)
+
+        member_items = self.member.get("/api/v2/home/items/reminders").json()["items"]
+        self.assertEqual({item["item_name"] for item in member_items}, {
+            "Фильтр", "Холодильник", "Стиральная машина",
+        })
 
     def test_user_without_family_cannot_create_item(self):
         response = self.outsider.post("/api/v2/home/items", json={"item_name": "Item"},

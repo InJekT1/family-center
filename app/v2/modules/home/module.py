@@ -140,13 +140,18 @@ def list_home_items(db: Session, user: User, search: str = "") -> list[dict]:
 
 def list_home_reminders(db: Session, user: User, today: date | None = None) -> list[dict]:
     reference = today or date.today()
+    window_start = (reference - timedelta(days=30)).isoformat()
     limit = (reference + timedelta(days=30)).isoformat()
     reminders = []
     for item in list_home_items(db, user):
         for field, kind in (("warranty_until", "Гарантия"), ("maintenance_date", "Обслуживание")):
             due = item[field]
-            if due and reference.isoformat() <= due <= limit:
-                reminders.append({"item_id": item["id"], "item_name": item["item_name"], "kind": kind, "date": due})
+            if due and window_start <= due <= limit:
+                days_until = (date.fromisoformat(due) - reference).days
+                reminders.append({
+                    "item_id": item["id"], "item_name": item["item_name"], "kind": kind,
+                    "date": due, "days_until": days_until, "is_overdue": days_until < 0,
+                })
     return sorted(reminders, key=lambda row: (row["date"], row["item_name"]))
 
 
@@ -180,6 +185,10 @@ def build_home_router(session_dependency):
     def get_items(q: str = Query(default="", max_length=120),
                   user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         return {"items": list_home_items(db, user, q)}
+
+    @router.get("/reminders")
+    def get_reminders(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        return {"items": list_home_reminders(db, user)}
 
     @router.post("", status_code=status.HTTP_201_CREATED)
     def post_item(payload: HomeItemPayload, _csrf: Annotated[None, Depends(require_csrf)],

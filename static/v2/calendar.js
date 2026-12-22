@@ -48,6 +48,7 @@
     const visibleItems = allItems.filter((item) => {
       if (item.item_type !== "task" || activeTaskFilter === "all") return true;
       if (activeTaskFilter === "open") return !item.is_completed;
+      if (activeTaskFilter === "overdue") return !item.is_completed && isOverdue(item);
       if (activeTaskFilter === "completed") return Boolean(item.is_completed);
       if (activeTaskFilter === "mine") return Number(item.created_by) === Number(snapshot.current_user_id);
       if (activeTaskFilter === "assigned") return (item.assigned_user_ids || []).some(
@@ -152,6 +153,27 @@
             }
           });
           row.append(done);
+        } else if (item.repeat_interval === "once") {
+          const restore = document.createElement("button");
+          restore.type = "button";
+          restore.className = "fc-text-button";
+          restore.textContent = "Вернуть";
+          restore.setAttribute("aria-label", "Вернуть задачу в работу: " + item.title);
+          restore.addEventListener("click", async () => {
+            restore.disabled = true;
+            try {
+              await apiRequest("/api/v2/tasks/" + item.id, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ is_completed: false })
+              });
+              await refreshDashboard();
+            } catch (error) {
+              document.getElementById("dashboard-note").textContent = error.message;
+              restore.disabled = false;
+            }
+          });
+          row.append(restore);
         }
 
         if (item.parent_task_id) {

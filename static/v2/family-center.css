@@ -306,6 +306,11 @@ button { color: inherit; }
 .fc-home-list { display: grid; gap: 8px; }
 .fc-home-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 9px; padding: 9px 0; border-bottom: 1px solid var(--fc-border); }
 .fc-home-row:last-child { border-bottom: 0; }
+ .fc-home-reminders { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--fc-surface-soft); }
+.fc-home-reminders > strong { display: block; margin-bottom: 6px; font-size: 12px; }
+.fc-home-reminder { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--fc-border); font-size: 12px; }
+.fc-home-reminder small { color: var(--fc-muted); text-align: right; }
+.fc-home-reminder.is-overdue small { color: var(--fc-danger); font-weight: 700; }
 .fc-home-copy { min-width: 0; flex: 1; display: grid; gap: 4px; }
 .fc-home-copy strong { font-size: 12px; }
 .fc-home-copy small { color: var(--fc-muted); font-size: 10px; line-height: 1.5; overflow-wrap: anywhere; }

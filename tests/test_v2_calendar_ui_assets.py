@@ -56,6 +56,14 @@ class V2CalendarUiAssetTests(unittest.TestCase):
         self.assertIn('quantity: values.get("quantity") || ""', script)
         self.assertIn('store_name: values.get("store_name") || ""', script)
 
+    def test_calendar_can_filter_overdue_and_restore_completed_one_off_tasks(self):
+        template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
+        self.assertIn('<option value="overdue">Просроченные</option>', template)
+        self.assertIn('activeTaskFilter === "overdue"', script)
+        self.assertIn('body: JSON.stringify({ is_completed: false })', script)
+        self.assertIn('restore.textContent = "Вернуть"', script)
+
     def test_agenda_renders_all_items_for_selected_day(self):
         script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
         self.assertIn("items.forEach((item) => {", script)

@@ -67,6 +67,52 @@
       list.append(row);
     });
   };
+  const reminders = document.getElementById("home-reminders");
+  let reminderSequence = 0;
+  const renderReminders = (items) => {
+    if (!reminders) return;
+    reminders.replaceChildren();
+    const heading = document.createElement("strong");
+    heading.textContent = "Сроки и обслуживание";
+    reminders.append(heading);
+    if (!items.length) {
+      const empty = document.createElement("p");
+      empty.className = "fc-list-empty";
+      empty.textContent = "На ближайшие 30 дней нет сроков гарантии или обслуживания.";
+      reminders.append(empty);
+      return;
+    }
+    items.forEach((item) => {
+      const row = document.createElement("div");
+      row.className = "fc-home-reminder" + (item.is_overdue ? " is-overdue" : "");
+      const title = document.createElement("span");
+      title.textContent = item.item_name + " · " + item.kind.toLowerCase();
+      const due = document.createElement("small");
+      const dateLabel = formatDate(item.date);
+      due.textContent = item.days_until < 0
+        ? dateLabel + " · просрочено на " + Math.abs(item.days_until) + " дн."
+        : item.days_until === 0 ? dateLabel + " · срок сегодня"
+          : dateLabel + " · через " + item.days_until + " дн.";
+      row.append(title, due);
+      reminders.append(row);
+    });
+  };
+  const loadReminders = async (options) => {
+    if (!reminders || !options?.apiRequest) return;
+    const sequence = ++reminderSequence;
+    try {
+      const data = await options.apiRequest("/api/v2/home/items/reminders");
+      if (sequence === reminderSequence) renderReminders(data.items || []);
+    } catch (_) {
+      if (sequence === reminderSequence) {
+        reminders.replaceChildren();
+        const note = document.createElement("p");
+        note.className = "fc-list-empty";
+        note.textContent = "Не удалось загрузить сроки обслуживания.";
+        reminders.append(note);
+      }
+    }
+  };
   let context = null;
   let searchTimer = null;
   let searchSequence = 0;
@@ -114,6 +160,7 @@
     render(items, options) {
       context = options;
       render(items, options);
+      loadReminders(options);
     }
   };
 })();

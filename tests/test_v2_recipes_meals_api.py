@@ -328,6 +328,57 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         ingredients = self.client.get("/api/v2/meals/week").json()["ingredients"]
         self.assertEqual(ingredients, ["Молоко", "Соль", "сахар", "Перец"])
 
+    def test_menu_to_shopping_purchase_and_history_lifecycle(self):
+        recipe = self.create_recipe(title="Семейный ужин", ingredients="Рис; Овощи")
+        saved = self.client.put(
+            "/api/v2/meals/week/2/dinner",
+            json={"recipe_id": recipe["id"]}, headers=self.headers(),
+        )
+        self.assertEqual(saved.status_code, 200, saved.text)
+
+        added = self.client.post(
+            "/api/v2/meals/week/add-to-shopping",
+            json={"store_name": "Лента"}, headers=self.headers(),
+        )
+        self.assertEqual(added.status_code, 200, added.text)
+        self.assertEqual(added.json()["created_count"], 2)
+        items = self.client.get("/api/v2/shopping/items?include_purchased=false").json()["items"]
+        rice = next(item for item in items if item["title"] == "Рис")
+        purchased = self.client.patch(
+            f"/api/v2/shopping/items/{rice['id']}",
+            json={"is_purchased": True}, headers=self.headers(),
+        )
+        self.assertTrue(purchased.json()["is_purchased"])
+
+        history = self.client.get("/api/v2/shopping/items/history")
+        self.assertEqual(history.status_code, 200)
+        self.assertEqual(history.json()["total"], 1)
+        self.assertEqual(history.json()["items"][0]["title"], "Рис")
+
+        restored = self.client.patch(
+            f"/api/v2/shopping/items/{rice['id']}",
+            json={"is_purchased": False}, headers=self.headers(),
+        )
+        self.assertFalse(restored.json()["is_purchased"])
+        self.assertEqual(self.client.get("/api/v2/shopping/items/history").json()["total"], 0)
+
+        repurchased = self.client.patch(
+            f"/api/v2/shopping/items/{rice['id']}",
+            json={"is_purchased": True}, headers=self.headers(),
+        )
+        self.assertTrue(repurchased.json()["is_purchased"])
+        self.assertEqual(self.client.get("/api/v2/shopping/items/history").json()["total"], 1)
+
+        repeated = self.client.post(
+            "/api/v2/meals/week/add-to-shopping",
+            json={"store_name": "Ашан"}, headers=self.headers(),
+        )
+        self.assertEqual(repeated.status_code, 200, repeated.text)
+        self.assertEqual(repeated.json()["created"], ["Рис"])
+        pending = self.client.get("/api/v2/shopping/items?include_purchased=false").json()["items"]
+        self.assertEqual({item["title"] for item in pending}, {"Овощи", "Рис"})
+        self.assertEqual(self.client.get("/api/v2/shopping/items/history").json()["total"], 1)
+
     def test_rejects_foreign_recipe_and_invalid_slots(self):
         foreign_recipe = self.client.post(
             "/api/v2/recipes",

@@ -134,6 +134,7 @@
           <select id="calendar-task-filter" aria-label="Фильтр задач">
             <option value="all">Все задачи</option>
             <option value="open">Незавершённые</option>
+            <option value="overdue">Просроченные</option>
             <option value="completed">Завершённые</option>
             <option value="mine">Созданные мной</option>
             <option value="assigned">Назначенные мне</option>
@@ -516,6 +517,7 @@
           <div class="fc-card-title"><span class="fc-card-icon">⌂</span> Дом и вещи</div>
           <span class="fc-card-link">Каталог и гарантии</span>
         </div>
+        <div class="fc-home-reminders" id="home-reminders" aria-live="polite"><p class="fc-list-empty">Загрузка сроков…</p></div>
         <input id="home-search" class="fc-home-search" type="search" maxlength="120" placeholder="Поиск по вещи, комнате или месту хранения" aria-label="Поиск вещей">
         <div class="fc-home-list" id="home-list"><p class="fc-list-empty">Загрузка каталога…</p></div>
         <details class="fc-meal-tools">
