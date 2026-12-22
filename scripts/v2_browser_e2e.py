@@ -290,7 +290,8 @@ def run_browser_checks(base_url: str) -> None:
             f"Writing statistics must count drafts, not mark them as correct answers: {skill_stats}"
         )
 
-        # The adaptive plan is present and usable after the learning level is established.
+        # The adaptive plan is rendered in the learning tab, not the statistics tab.
+        page.locator('[data-english-tab="learn"]').click()
         page.locator("#english-smart-plan-title").wait_for(state="visible", timeout=5000)
         assert page.locator("[data-smart-plan-open]").is_enabled()
 
@@ -299,6 +300,9 @@ def run_browser_checks(base_url: str) -> None:
             page.locator('[data-english-tab="stats"]').click()
             if level != "B1":
                 page.locator("#english-change-level").click()
+                manual_level = page.locator(".fc-english-manual")
+                manual_level.evaluate("(node) => { node.open = true }")
+                page.locator("#english-manual-level").wait_for(state="visible")
                 page.locator("#english-manual-level").select_option(level)
                 page.locator("#english-set-level").click()
                 assert level in page.locator("#english-current-level").inner_text()
