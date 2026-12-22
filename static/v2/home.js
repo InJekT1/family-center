@@ -74,8 +74,8 @@
   const renderReminders = (items) => {
     if (!reminders) return;
     const mode = reminderFilter?.value || "all";
-    const visibleItems = items.filter((item) => mode === "all" ||
-      (mode === "overdue" ? item.is_overdue : !item.is_overdue));
+    const visibleItems = items.filter((item) => mode === "overdue" ? item.is_overdue
+      : mode === "upcoming" ? !item.is_overdue : true);
     reminders.replaceChildren();
     const heading = document.createElement("strong");
     heading.textContent = "Сроки и обслуживание";
