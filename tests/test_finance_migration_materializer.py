@@ -125,6 +125,17 @@ class FinanceMigrationMaterializerTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "period mismatch"):
             materialize_finance_report(self.engine, self.report)
 
+    def test_retry_rejects_missing_piggy_bank_opening_ledger_entry(self):
+        materialize_finance_report(self.engine, self.report)
+        with self.engine.begin() as connection:
+            connection.execute(
+                FinanceAccountEntry.__table__.delete().where(
+                    FinanceAccountEntry.__table__.c.account_id == 1
+                )
+            )
+        with self.assertRaisesRegex(RuntimeError, "opening ledger entry missing or duplicated"):
+            materialize_finance_report(self.engine, self.report)
+
     def test_failure_rolls_back_finance_rows_periods_ledger_and_provenance(self):
         with self.engine.begin() as connection:
             connection.execute(text("""

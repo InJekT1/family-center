@@ -289,6 +289,32 @@ def materialize_finance_report(engine: Engine, report: dict[str, Any]) -> dict[s
                         "target_amount": float(projection["target_amount"]),
                         "is_shared": projection["is_shared"], "is_active": True,
                     })
+                    opening = projection["opening_entry"]
+                    if opening:
+                        ledger_table = tables["finance_account_entries_v2"]
+                        matching_openings = connection.execute(
+                            select(ledger_table).where(
+                                ledger_table.c.family_id == family_id,
+                                ledger_table.c.account_id == existing_by_key[key]["destination_id"],
+                                ledger_table.c.user_id == projection["owner_id"],
+                                ledger_table.c.action == opening["action"],
+                                ledger_table.c.comment == "Начальный остаток при переносе из legacy",
+                            )
+                        ).mappings().all()
+                        exact_openings = [
+                            entry for entry in matching_openings
+                            if math.isclose(
+                                float(entry["amount"]), float(opening["amount"]),
+                                rel_tol=1e-9, abs_tol=1e-6,
+                            ) and math.isclose(
+                                float(entry["balance_after"]), float(opening["balance_after"]),
+                                rel_tol=1e-9, abs_tol=1e-6,
+                            )
+                        ]
+                        if len(exact_openings) != 1:
+                            raise RuntimeError(
+                                f"staging opening ledger entry missing or duplicated for piggy_banks#{bank['source_id']}"
+                            )
                     skipped_count += 1
                     continue
                 owner_id = projection["owner_id"]
