@@ -426,8 +426,8 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         self.assertEqual(existing.status_code, 200)
 
         applied = self.client.post(
-            "/api/v2/meals/week/apply-to-dates",
-            json={"start_date": "2026-12-21"},
+            "/api/v2/meals/week/copy-to-dated",
+            json={"from_date": "2026-12-21", "days": 7},
             headers=self.headers(),
         )
         self.assertEqual(applied.status_code, 200, applied.text)
@@ -439,8 +439,8 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         self.assertEqual(saved[0]["custom_title"], "Уже запланировано")
 
         replaced = self.client.post(
-            "/api/v2/meals/week/apply-to-dates",
-            json={"start_date": "2026-12-21", "overwrite": True},
+            "/api/v2/meals/week/copy-to-dated",
+            json={"from_date": "2026-12-21", "days": 7, "replace_existing": True},
             headers=self.headers(),
         )
         self.assertEqual(replaced.status_code, 200, replaced.text)
