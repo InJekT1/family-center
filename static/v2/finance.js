@@ -267,8 +267,17 @@
 
     const mandatory = document.getElementById("finance-mandatory");
     mandatory.replaceChildren();
-    const mandatoryItems = finance?.mandatory?.items || [];
+    const overview = finance?.mandatoryOverview || {};
+    const mandatoryItems = overview.items || finance?.mandatory?.items || [];
     const paidIds = new Set((finance?.mandatoryRuns?.items || []).map((run) => run.mandatory_payment_id));
+    if (mandatoryItems.length && Number.isFinite(Number(overview.total))) {
+      const totals = document.createElement("p");
+      totals.className = "fc-form-hint";
+      totals.textContent = "Всего: " + money(overview.total) + " · оплачено: " +
+        money(overview.paid_total) + " · осталось: " + money(overview.remaining_total) +
+        (overview.overdue_count ? " · просрочено: " + overview.overdue_count : "");
+      mandatory.append(totals);
+    }
     if (!mandatoryItems.length) {
       const empty = document.createElement("p");
       empty.className = "fc-list-empty";
@@ -279,12 +288,19 @@
       const row = document.createElement("div");
       row.className = "fc-finance-row";
       const label = document.createElement("span");
-      label.textContent = payment.title + " · до " + payment.due_day + " числа · " + money(payment.expected_amount);
+      const due = payment.due_date
+        ? new Date(payment.due_date + "T12:00:00").toLocaleDateString("ru-RU")
+        : "день " + payment.due_day;
+      const isPaid = payment.status === "paid" || paidIds.has(payment.id);
+      const state = payment.status === "overdue" ? " · просрочено" : (isPaid ? " · оплачено" : "");
+      label.textContent = payment.title + " · " + due + " · " +
+        money(payment.expected_amount) + state;
       const button = document.createElement("button");
       button.type = "button";
       button.className = "fc-small-button";
-      button.textContent = paidIds.has(payment.id) ? "Оплачено" : "Оплатить";
-      button.disabled = paidIds.has(payment.id);
+      button.textContent = isPaid ? "Оплачено" :
+        (payment.status === "overdue" ? "Оплатить сейчас" : "Оплатить");
+      button.disabled = isPaid;
       button.addEventListener("click", async () => {
         button.disabled = true;
         try {
