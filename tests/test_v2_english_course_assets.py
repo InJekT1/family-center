@@ -20,6 +20,11 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn("weeklyStudyDays()", self.script)
         self.assertIn("За последние 7 дней:", self.script)
 
+    def test_study_plan_script_has_valid_date_regex_and_line_breaks(self):
+        plan = (ROOT / "static/v2/english_study_plan.js").read_text(encoding="utf-8")
+        self.assertIn(r"/^\\d{4}-\\d{2}-\\d{2}$/", plan)
+        self.assertNotIn(r");\\n    $(\"[data-smart-plan-status]\")", plan)
+
     def test_personal_study_plan_shows_current_and_best_study_streak(self):
         plan = (ROOT / "static/v2/english_study_plan.js").read_text(encoding="utf-8")
         self.assertIn("const studyStreak", plan)
