@@ -98,6 +98,22 @@ class V2ShoppingApiTests(unittest.TestCase):
             204,
         )
 
+    def test_store_summary_groups_active_and_purchased_items(self):
+        first = self.client.post("/api/v2/shopping/items", json={"title": "Молоко", "store_name": "Магазин А"}, headers=self.headers())
+        second = self.client.post("/api/v2/shopping/items", json={"title": "Хлеб", "store_name": "магазин а"}, headers=self.headers())
+        third = self.client.post("/api/v2/shopping/items", json={"title": "Соль"}, headers=self.headers())
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(second.status_code, 201)
+        self.assertEqual(third.status_code, 201)
+        self.client.patch(f"/api/v2/shopping/items/{second.json()['id']}", json={"is_purchased": True}, headers=self.headers())
+        rows = self.client.get("/api/v2/shopping/items/stores/summary").json()["items"]
+        store = next(row for row in rows if row["store_name"] == "Магазин А")
+        self.assertEqual(store["active_count"], 1)
+        self.assertEqual(store["purchased_count"], 1)
+        self.assertEqual(store["total_count"], 2)
+        no_store = next(row for row in rows if row["store_name"] == "Без магазина")
+        self.assertEqual(no_store["active_count"], 1)
+
     def test_history_is_family_scoped_sorted_and_can_be_restored(self):
         older = self.client.post(
             "/api/v2/shopping/items", json={"title": "Сахар"}, headers=self.headers()
