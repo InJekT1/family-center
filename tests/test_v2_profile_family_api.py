@@ -186,6 +186,42 @@ class V2ProfileFamilyApiTests(unittest.TestCase):
             self.assertFalse(member.is_admin)
             self.assertEqual(member.username, "member")
 
+
+    def test_member_can_leave_but_admin_must_transfer_first(self):
+        admin_leave = self.admin.post(
+            "/api/v2/family/leave",
+            headers={"x-csrf-token": self.admin.cookies.get("fc_v2_csrf")},
+        )
+        self.assertEqual(admin_leave.status_code, 409)
+        member_leave = self.member.post(
+            "/api/v2/family/leave",
+            headers={"x-csrf-token": self.member.cookies.get("fc_v2_csrf")},
+        )
+        self.assertEqual(member_leave.status_code, 200, member_leave.text)
+        self.assertTrue(member_leave.json()["left"])
+        self.assertEqual(self.member.get("/api/v2/family").status_code, 404)
+        with Session(self.engine) as db:
+            member = db.query(User).filter(User.username == "member").one()
+            self.assertIsNone(member.family_id)
+            self.assertFalse(member.is_admin)
+
+    def test_user_can_revoke_other_sessions_without_revoking_current(self):
+        second = self._login("admin", "current secure password")
+        try:
+            sessions = self.admin.get("/api/v2/auth/sessions")
+            self.assertEqual(sessions.status_code, 200, sessions.text)
+            self.assertGreaterEqual(len(sessions.json()["items"]), 2)
+            revoked = self.admin.post(
+                "/api/v2/auth/sessions/revoke-others",
+                headers={"x-csrf-token": self.admin.cookies.get("fc_v2_csrf")},
+            )
+            self.assertEqual(revoked.status_code, 200, revoked.text)
+            self.assertGreaterEqual(revoked.json()["revoked"], 1)
+            self.assertTrue(self.admin.get("/api/v2/auth/me").json()["authenticated"])
+            self.assertEqual(second.get("/api/v2/auth/me").status_code, 401)
+        finally:
+            second.close()
+
     def test_create_family_for_user_without_membership(self):
         csrf = self.outsider.cookies.get("fc_v2_csrf")
         response = self.outsider.post(
