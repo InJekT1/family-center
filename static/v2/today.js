@@ -135,6 +135,27 @@
     const shoppingItems = snapshot.shopping?.items || [];
     const shoppingCount = document.getElementById("shopping-count");
     shoppingCount.textContent = (snapshot.shopping?.active_count ?? 0) + " товаров";
+    const storeSummary = document.getElementById("shopping-store-summary");
+    if (storeSummary) {
+      storeSummary.replaceChildren();
+      const stores = snapshot.shopping?.stores || [];
+      if (!stores.length) {
+        const empty = document.createElement("p");
+        empty.className = "fc-list-empty";
+        empty.textContent = "Пока нет товаров, сгруппированных по магазинам.";
+        storeSummary.append(empty);
+      } else {
+        const heading = document.createElement("strong");
+        heading.textContent = "По магазинам";
+        storeSummary.append(heading);
+        stores.slice(0, 6).forEach((store) => {
+          const line = document.createElement("p");
+          line.textContent = store.store_name + ": " + store.active_count +
+            " купить · " + store.purchased_count + " куплено";
+          storeSummary.append(line);
+        });
+      }
+    }
     if (!shoppingItems.length) {
       const empty = document.createElement("p");
       empty.className = "fc-list-empty";
@@ -486,15 +507,17 @@
     };
     const agendaQuery = "?from_at=" + encodeURIComponent(formatLocalDateTime(agendaStart)) +
       "&to_at=" + encodeURIComponent(formatLocalDateTime(agendaEnd));
-    const [financeSummary, financeAccounts, financeMandatory, financeRuns, calendarAgenda, financeCycle, financeMandatoryOverview] = await Promise.all([
+    const [financeSummary, financeAccounts, financeMandatory, financeRuns, calendarAgenda, financeCycle, financeMandatoryOverview, shoppingStores] = await Promise.all([
       apiRequest("/api/v2/finance/summary").catch(() => ({})),
       apiRequest("/api/v2/finance/accounts").catch(() => ({ items: [] })),
       apiRequest("/api/v2/finance/mandatory").catch(() => ({ items: [] })),
       apiRequest("/api/v2/finance/mandatory/runs").catch(() => ({ items: [] })),
       apiRequest("/api/v2/calendar/events/agenda" + agendaQuery).catch(() => null),
       apiRequest("/api/v2/finance/cycle").catch(() => ({})),
-      apiRequest("/api/v2/finance/mandatory/overview").catch(() => ({}))
+      apiRequest("/api/v2/finance/mandatory/overview").catch(() => ({})),
+      apiRequest("/api/v2/shopping/items/stores/summary").catch(() => ({ items: [] }))
     ]);
+    snapshot.shopping.stores = shoppingStores.items || [];
     snapshot.finance = { summary: financeSummary, accounts: financeAccounts,
       mandatory: financeMandatory, mandatoryRuns: financeRuns, cycle: financeCycle,
       mandatoryOverview: financeMandatoryOverview };
