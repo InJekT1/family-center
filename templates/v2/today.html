@@ -158,6 +158,16 @@
           <div><small>Личные расходы</small><strong id="finance-personal">—</strong></div>
         </div>
         <div class="fc-finance-period" id="finance-period">Финансовый период загружается…</div>
+        <details class="fc-meal-tools" id="finance-cycle-tools">
+          <summary>Даты поступлений и бюджетный период</summary>
+          <div class="fc-finance-cycle-summary" id="finance-cycle-summary">Загрузка дат поступлений…</div>
+          <form class="fc-meal-form" id="finance-cycle-form" hidden>
+            <div class="fc-finance-income-rows" id="finance-income-date-rows"></div>
+            <button type="button" class="fc-text-button" id="finance-add-income-date">＋ Добавить поступление</button>
+            <button type="submit" class="fc-small-button">Сохранить даты</button>
+            <p class="fc-form-hint" id="finance-cycle-note" aria-live="polite"></p>
+          </form>
+        </details>
         <div class="fc-data-list" id="finance-transactions"><p class="fc-list-empty">Операций пока нет.</p></div>
         <form class="fc-quick-form fc-finance-form" id="quick-finance-form">
           <select name="entry_type" aria-label="Тип операции"><option value="expense">Расход</option><option value="income">Доход</option></select>

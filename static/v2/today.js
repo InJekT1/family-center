@@ -53,7 +53,49 @@
     style: "currency", currency: "RUB", maximumFractionDigits: 2
   }).format(Number(amount || 0));
 
-  const renderFinance = (finance) => {
+  let financeCycleForEditor = null;
+
+  const appendFinanceIncomeRow = (container, contributors, entry = {}) => {
+    if (!contributors.length) return;
+    const row = document.createElement("div");
+    row.className = "fc-finance-income-row";
+    const member = document.createElement("select");
+    member.name = "user_id";
+    member.setAttribute("aria-label", "Участник семьи");
+    contributors.forEach((person) => {
+      const option = document.createElement("option");
+      option.value = String(person.user_id);
+      option.textContent = person.display_name;
+      member.append(option);
+    });
+    member.value = String(entry.user_id ?? contributors[0].user_id);
+    const day = document.createElement("input");
+    day.type = "number";
+    day.name = "day_of_month";
+    day.min = "1";
+    day.max = "31";
+    day.required = true;
+    day.value = entry.day_of_month ?? "";
+    day.placeholder = "День";
+    day.setAttribute("aria-label", "День поступления");
+    const title = document.createElement("input");
+    title.type = "text";
+    title.name = "title";
+    title.maxLength = 80;
+    title.required = true;
+    title.value = entry.title || "Поступление";
+    title.placeholder = "Название";
+    title.setAttribute("aria-label", "Название поступления");
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "fc-small-button";
+    remove.textContent = "Убрать";
+    remove.addEventListener("click", () => row.remove());
+    row.append(member, day, title, remove);
+    container.append(row);
+  };
+
+  const renderFinance = (finance, isAdmin = false) => {
     const summary = finance?.summary || {};
     document.getElementById("finance-income").textContent = money(summary.income);
     document.getElementById("finance-expense").textContent = money(summary.expense);
@@ -63,6 +105,44 @@
     document.getElementById("finance-period").textContent =
       (period.start_date || "—") + " — " + (period.end_date || "—") +
       (period.status === "closed" ? " · закрыт" : " · открыт");
+
+    const cycle = finance?.cycle || {};
+    financeCycleForEditor = cycle;
+    const cycleSummary = document.getElementById("finance-cycle-summary");
+    const cycleForm = document.getElementById("finance-cycle-form");
+    const cycleRows = document.getElementById("finance-income-date-rows");
+    const addIncomeDate = document.getElementById("finance-add-income-date");
+    const cycleNote = document.getElementById("finance-cycle-note");
+    const contributors = cycle.contributors || [];
+    const configured = (cycle.income_dates || []).length;
+    cycleSummary.replaceChildren();
+    const closeDay = document.createElement("p");
+    closeDay.textContent = "Период закрывается " + (cycle.close_day || 9) +
+      "-го числа. Следующий цикл начинается на следующий день.";
+    cycleSummary.append(closeDay);
+    contributors.forEach((person) => {
+      const line = document.createElement("p");
+      const dates = (person.income_dates || []).map((item) =>
+        item.day_of_month + " — " + item.title
+      );
+      line.textContent = person.display_name + ": " + (dates.length ? dates.join("; ") : "даты не заданы");
+      cycleSummary.append(line);
+    });
+    cycleForm.hidden = !isAdmin;
+    addIncomeDate.hidden = !isAdmin;
+    cycleRows.replaceChildren();
+    if (isAdmin) {
+      (cycle.income_dates || []).forEach((item) =>
+        appendFinanceIncomeRow(cycleRows, contributors, item)
+      );
+      if (!configured) {
+        const hint = document.createElement("p");
+        hint.className = "fc-form-hint";
+        hint.textContent = "Добавьте даты поступлений членов семьи. Если оставить список пустым, будет использоваться стандартный цикл до 9-го числа.";
+        cycleRows.append(hint);
+      }
+    }
+    cycleNote.textContent = "";
 
     const transactions = document.getElementById("finance-transactions");
     transactions.replaceChildren();
@@ -163,7 +243,7 @@
   };
 
   const renderDashboard = (snapshot) => {
-    renderFinance(snapshot.finance || {});
+    renderFinance(snapshot.finance || {}, Boolean(snapshot.family?.is_admin));
     document.getElementById("task-open-count").textContent = snapshot.tasks?.open ?? 0;
     document.getElementById("task-done-count").textContent = snapshot.tasks?.completed ?? 0;
 
@@ -608,10 +688,11 @@
       apiRequest("/api/v2/finance/accounts").catch(() => ({ items: [] })),
       apiRequest("/api/v2/finance/mandatory").catch(() => ({ items: [] })),
       apiRequest("/api/v2/finance/mandatory/runs").catch(() => ({ items: [] })),
-      apiRequest("/api/v2/calendar/events/agenda" + agendaQuery).catch(() => null)
+      apiRequest("/api/v2/calendar/events/agenda" + agendaQuery).catch(() => null),
+      apiRequest("/api/v2/finance/cycle").catch(() => ({}))
     ]);
     snapshot.finance = { summary: financeSummary, accounts: financeAccounts,
-      mandatory: financeMandatory, mandatoryRuns: financeRuns };
+      mandatory: financeMandatory, mandatoryRuns: financeRuns, cycle: financeCycle };
     snapshot.calendar_agenda = calendarAgenda;
     const title = document.getElementById("today-title");
     if (snapshot.family?.name) title.textContent = "Сегодня · " + snapshot.family.name;
@@ -726,6 +807,43 @@
       loginMessage.textContent = error.message || "Не удалось выполнить вход.";
     } finally {
       loginButton.disabled = false;
+    }
+  });
+
+  document.getElementById("finance-add-income-date")?.addEventListener("click", () => {
+    const rows = document.getElementById("finance-income-date-rows");
+    const contributors = financeCycleForEditor?.contributors || [];
+    appendFinanceIncomeRow(rows, contributors);
+    rows.querySelector(".fc-finance-income-row:last-child input[name='day_of_month']")?.focus();
+  });
+
+  document.getElementById("finance-cycle-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector("button[type='submit']");
+    const rows = [...form.querySelectorAll(".fc-finance-income-row")];
+    const incomeDates = rows.map((row) => ({
+      user_id: Number(row.querySelector("[name='user_id']").value),
+      day_of_month: Number(row.querySelector("[name='day_of_month']").value),
+      title: row.querySelector("[name='title']").value.trim()
+    }));
+    if (incomeDates.some((item) => !item.user_id || !item.day_of_month || !item.title)) {
+      document.getElementById("finance-cycle-note").textContent = "Заполните участника, день и название каждого поступления.";
+      return;
+    }
+    button.disabled = true;
+    try {
+      await apiRequest("/api/v2/finance/cycle", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ income_dates: incomeDates })
+      });
+      document.getElementById("finance-cycle-note").textContent = "Даты сохранены.";
+      await showDashboard();
+    } catch (error) {
+      document.getElementById("finance-cycle-note").textContent = error.message;
+    } finally {
+      button.disabled = false;
     }
   });
 
