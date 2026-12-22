@@ -30,6 +30,14 @@ def build_finance_router(session_dependency):
             "categories": [{"id": x.id, "entry_type": x.entry_type, "name": x.name} for x in service.list_categories(db, user.family_id)],
         }
 
+    @router.get("/breakdown")
+    def breakdown(period_id: int | None = None, user: User = Depends(current_user),
+                  db: Session = Depends(session_dependency)):
+        try:
+            return service.period_breakdown(db, user, period_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+
     @router.get("/cycle")
     def get_cycle(request: Request, user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         if not user.family_id:
