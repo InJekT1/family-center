@@ -12,11 +12,14 @@ This branch is an isolated rewrite preview. It is not a production replacement.
 - [x] Dashboard API requires an authenticated, non-revoked session.
 - [x] Sign-in UI wired to the v2 auth and dashboard endpoints.
 - [x] Persistent login throttling / abuse protection (`login_attempts`, HMAC-keyed counters, 15-minute lockout).
-- [x] V2 Alembic chain is present; CI tests upgrade to head and downgrade to base on a disposable SQLite database.\n- [ ] Staging backup/restore rehearsal against the actual Amvera staging storage/database.
+- [x] V2 Alembic chain is present; CI tests upgrade to head and downgrade to base on a disposable SQLite database.
+- [ ] Staging backup/restore rehearsal against the actual Amvera staging storage/database.
 - [ ] Explicit legacy-to-v2 data mapping and dry-run import.
-- [ ] Complete legacy parity: finance/tasks/shopping remain partial; health, English, chat/realtime, vehicle, home inventory and family status modules are not yet implemented in V2.\n- [x] Core V2 task, calendar, finance, shopping, recipes and meals APIs have automated API/domain coverage (this is not full feature parity).
+- [ ] Complete legacy parity: finance/tasks/shopping remain partial; health, English, chat/realtime, vehicle, home inventory and family status modules are not yet implemented in V2.
+- [x] Core V2 task, calendar, finance, shopping, recipes and meals APIs have automated API/domain coverage (this is not full feature parity).
 - [ ] Dedicated V2 browser-level mobile and desktop end-to-end tests. The existing `scripts/browser_e2e.py` exercises the legacy app, not the V2 entrypoint.
-- [ ] Amvera staging secrets, HTTPS cookie configuration, dedicated database and persistent storage plan.\n- [x] Staging/production startup now fails closed if the session secret is weak/missing, secure cookies are disabled, or the default local database URL is used.
+- [ ] Amvera staging secrets, HTTPS cookie configuration, dedicated database and persistent storage plan.
+- [x] Staging/production startup now fails closed if the session secret is weak/missing, secure cookies are disabled, or the default local database URL is used.
 - [ ] Backup restore rehearsal and production cutover/rollback plan.
 
 ## Required environment configuration
