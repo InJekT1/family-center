@@ -100,29 +100,6 @@ def persist_rehearsal_provenance_mappings(
             expected_destination = destination_tables.get(row.get("source_table"))
             if expected_destination is None or row.get("destination_table") != expected_destination:
                 raise ValueError("candidate destination table does not match source table kind")
-            destination = reflected_destinations.get(expected_destination)
-            if destination is None:
-                raise ValueError(f"destination table {expected_destination} is missing from staging DB")
-            expected_values = row.pop("expected_destination_values", None)
-            if expected_values is not None and not isinstance(expected_values, dict):
-                raise ValueError("expected destination values must be an object")
-            destination_row = connection.execute(
-                select(destination).where(destination.c.id == row.get("destination_id"))
-            ).mappings().one_or_none()
-            if destination_row is None:
-                raise ValueError("candidate destination record does not exist in staging DB")
-            if destination_row["family_id"] != row.get("family_id"):
-                raise ValueError("candidate destination record belongs to a different family")
-            if expected_values:
-                unknown_fields = set(expected_values) - set(destination.c.keys())
-                if unknown_fields:
-                    raise ValueError("projection contains fields absent from destination schema: " + ", ".join(sorted(unknown_fields)))
-                if {"id", "family_id"}.intersection(expected_values):
-                    raise ValueError("projection cannot override destination identity fields")
-                mismatches = [field for field, expected in expected_values.items() if destination_row.get(field) != expected]
-                if mismatches:
-                    raise ValueError("destination projection mismatch: " + ", ".join(sorted(mismatches)))
-                verified_destination_field_count += len(expected_values)
             if key in seen_candidates:
                 raise ValueError("candidate batch contains duplicate source keys")
             seen_candidates.add(key)
@@ -134,6 +111,34 @@ def persist_rehearsal_provenance_mappings(
                 )
                 if any(current.get(field) != row.get(field) for field in comparable):
                     raise ValueError("candidate conflicts with an existing provenance mapping")
+            destination = reflected_destinations.get(expected_destination)
+            if destination is None:
+                raise ValueError(f"destination table {expected_destination} is missing from staging DB")
+            expected_values = row.pop("expected_destination_values", None)
+            if expected_values is not None and not isinstance(expected_values, dict):
+                raise ValueError("expected destination values must be an object")
+            if expected_values is not None and not expected_values:
+                raise ValueError("expected destination values must include at least one field")
+            destination_row = connection.execute(
+                select(destination).where(destination.c.id == row.get("destination_id"))
+            ).mappings().one_or_none()
+            if destination_row is None:
+                raise ValueError("candidate destination record does not exist in staging DB")
+            if destination_row["family_id"] != row.get("family_id"):
+                raise ValueError("candidate destination record belongs to a different family")
+            if expected_values is not None:
+                if any(not isinstance(field, str) for field in expected_values):
+                    raise ValueError("projection field names must be strings")
+                unknown_fields = set(expected_values) - set(destination.c.keys())
+                if unknown_fields:
+                    raise ValueError("projection contains fields absent from destination schema: " + ", ".join(sorted(unknown_fields)))
+                if {"id", "family_id"}.intersection(expected_values):
+                    raise ValueError("projection cannot override destination identity fields")
+                mismatches = [field for field, expected in expected_values.items() if destination_row.get(field) != expected]
+                if mismatches:
+                    raise ValueError("destination projection mismatch: " + ", ".join(sorted(mismatches)))
+                verified_destination_field_count += len(expected_values)
+            if current is not None:
                 skipped_existing += 1
                 continue
             row.setdefault("mapped_at", datetime.utcnow())

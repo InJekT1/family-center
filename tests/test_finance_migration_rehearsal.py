@@ -181,9 +181,12 @@ class FinanceMigrationRehearsalTests(unittest.TestCase):
     def test_missing_destination_record_is_rejected_before_provenance_write(self):
         candidates = make_candidates(self.manifest)
         with self.engine.begin() as connection:
+            missing_payment = next(
+                row for row in candidates if row["source_table"] == "mandatory_payments"
+            )
             connection.execute(text(
                 "DELETE FROM finance_mandatory_payments_v2 WHERE id = :id"
-            ), {"id": candidates[-1]["destination_id"]})
+            ), {"id": missing_payment["destination_id"]})
         with self.assertRaisesRegex(ValueError, "destination record does not exist"):
             persist_rehearsal_provenance_mappings(self.engine, self.manifest, candidates)
         with self.engine.connect() as connection:
