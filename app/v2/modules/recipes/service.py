@@ -13,14 +13,20 @@ def _visible_to_user(recipe: Recipe, user: User) -> bool:
     )
 
 
-def list_recipes(db: Session, user: User) -> list[Recipe]:
+def list_recipes(db: Session, user: User, search: str = "", category: str = "") -> list[Recipe]:
     statement = select(Recipe).where(Recipe.family_id == user.family_id)
     if user.family_id is None:
         return []
     statement = statement.where(
         (Recipe.is_shared.is_(True)) | (Recipe.owner_id == user.id)
     ).order_by(Recipe.category.asc(), Recipe.title.asc())
-    return list(db.scalars(statement).all())
+    rows = list(db.scalars(statement).all())
+    term, category_key = search.strip().casefold(), category.strip().casefold()
+    return [recipe for recipe in rows
+            if (not term or term in recipe.title.casefold()
+                or term in recipe.ingredients.casefold()
+                or term in recipe.instructions.casefold())
+            and (not category_key or category_key in recipe.category.casefold())]
 
 
 def get_recipe(db: Session, user: User, recipe_id: int) -> Recipe | None:
