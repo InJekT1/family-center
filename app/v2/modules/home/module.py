@@ -120,7 +120,8 @@ def _serialize(item: HomeItem, user_id: int) -> dict:
     }
 
 
-def list_home_items(db: Session, user: User, search: str = "", category: str = "",\n                    room: str = "", shared: bool | None = None) -> list[dict]:
+def list_home_items(db: Session, user: User, search: str = "", category: str = "",
+                    room: str = "", shared: bool | None = None) -> list[dict]:
     if not user.family_id:
         return []
     query = select(HomeItem).where(
