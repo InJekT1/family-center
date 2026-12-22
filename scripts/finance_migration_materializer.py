@@ -6,6 +6,7 @@ report and a separately prepared V2 staging database.
 from __future__ import annotations
 
 from datetime import datetime
+import math
 from typing import Any
 
 from sqlalchemy import MetaData, Table, inspect, select
@@ -143,6 +144,39 @@ def materialize_finance_report(engine: Engine, report: dict[str, Any]) -> dict[s
             }
             new_mappings.append(row)
 
+        def verify_existing_projection(
+            key: tuple[str, str, str], expected_table: str,
+            expected_values: dict[str, Any],
+        ) -> None:
+            """A matching source fingerprint is not enough: verify destination content too."""
+            mapping = existing_by_key.get(key)
+            if mapping is None:
+                return
+            if mapping["destination_table"] != expected_table:
+                raise RuntimeError(f"existing provenance for {key[1]}#{key[2]} targets the wrong table")
+            destination = tables[expected_table]
+            actual = connection.execute(
+                select(destination).where(destination.c.id == mapping["destination_id"])
+            ).mappings().one_or_none()
+            if actual is None:
+                raise RuntimeError(f"provenance destination is missing for {key[1]}#{key[2]}")
+            if actual["family_id"] != mapping["family_id"]:
+                raise RuntimeError(f"provenance destination family mismatch for {key[1]}#{key[2]}")
+            for field, expected in expected_values.items():
+                observed = actual[field]
+                if isinstance(expected, float):
+                    equal = observed is not None and math.isclose(
+                        float(observed), expected, rel_tol=1e-9, abs_tol=1e-6
+                    )
+                elif isinstance(expected, datetime) and observed is not None:
+                    equal = observed == expected
+                else:
+                    equal = observed == expected
+                if not equal:
+                    raise RuntimeError(
+                        f"staging destination content mismatch for {key[1]}#{key[2]} field {field}"
+                    )
+
         for family in families:
             family_id = family["family_id"]
             if connection.execute(
@@ -177,6 +211,10 @@ def materialize_finance_report(engine: Engine, report: dict[str, Any]) -> dict[s
                 key = ("legacy_family_center", "categories", str(projection["source_id"]))
                 prior = existing_by_key.get(key)
                 if prior:
+                    verify_existing_projection(key, "finance_categories_v2", {
+                        "family_id": family_id, "entry_type": projection["entry_type"],
+                        "name": projection["name"], "is_active": projection["is_active"],
+                    })
                     skipped_count += 1
                     continue
                 table = tables["finance_categories_v2"]
@@ -190,6 +228,35 @@ def materialize_finance_report(engine: Engine, report: dict[str, Any]) -> dict[s
             for projection in family.get("projected_v2_transactions", []):
                 key = ("legacy_family_center", "transactions", str(projection["source_id"]))
                 if existing_by_key.get(key):
+                    expected_occurred_at = datetime.fromisoformat(
+                        projection.get("occurred_at_datetime") or projection["occurred_at"]
+                    )
+                    verify_existing_projection(key, "finance_transactions_v2", {
+                        "family_id": family_id, "user_id": projection["user_id"],
+                        "entry_type": projection["entry_type"], "category": projection["category"],
+                        "amount": float(projection["amount"]), "comment": projection["comment"],
+                        "is_personal": projection["is_personal"],
+                        "is_salary_contribution": projection["is_salary_contribution"],
+                        "occurred_at": expected_occurred_at,
+                    })
+                    existing_tx = connection.execute(
+                        select(tables["finance_transactions_v2"].c.period_id).where(
+                            tables["finance_transactions_v2"].c.id == existing_by_key[key]["destination_id"]
+                        )
+                    ).scalar_one()
+                    period = tables["finance_periods_v2"]
+                    period_row = connection.execute(
+                        select(period.c.start_date, period.c.end_date, period.c.family_id)
+                        .where(period.c.id == existing_tx)
+                    ).mappings().one_or_none()
+                    if period_row is None or (
+                        period_row["family_id"] != family_id
+                        or period_row["start_date"].isoformat() != projection["period_start_date"]
+                        or period_row["end_date"].isoformat() != projection["period_end_date"]
+                    ):
+                        raise RuntimeError(
+                            f"staging destination period mismatch for transactions#{projection['source_id']}"
+                        )
                     skipped_count += 1
                     continue
                 if not family_user_exists("users", projection["user_id"], family_id):
@@ -216,6 +283,12 @@ def materialize_finance_report(engine: Engine, report: dict[str, Any]) -> dict[s
                 projection = bank["projected_v2_account"]
                 key = ("legacy_family_center", "piggy_banks", str(bank["source_id"]))
                 if existing_by_key.get(key):
+                    verify_existing_projection(key, "finance_accounts_v2", {
+                        "family_id": family_id, "owner_id": projection["owner_id"],
+                        "name": projection["name"], "balance": float(projection["opening_balance"]),
+                        "target_amount": float(projection["target_amount"]),
+                        "is_shared": projection["is_shared"], "is_active": True,
+                    })
                     skipped_count += 1
                     continue
                 owner_id = projection["owner_id"]
@@ -242,6 +315,12 @@ def materialize_finance_report(engine: Engine, report: dict[str, Any]) -> dict[s
             for projection in family.get("projected_v2_mandatory_payments", []):
                 key = ("legacy_family_center", "mandatory_payments", str(projection["source_id"]))
                 if existing_by_key.get(key):
+                    verify_existing_projection(key, "finance_mandatory_payments_v2", {
+                        "family_id": family_id, "owner_id": projection["owner_id"],
+                        "title": projection["title"], "expected_amount": float(projection["expected_amount"]),
+                        "due_day": projection["due_day"], "category": projection["category"],
+                        "is_shared": projection["is_shared"], "is_active": True,
+                    })
                     skipped_count += 1
                     continue
                 owner_id = projection["owner_id"]

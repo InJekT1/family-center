@@ -102,6 +102,29 @@ class FinanceMigrationMaterializerTests(unittest.TestCase):
         self.assertEqual(second["skipped_existing_count"], 4)
         self.assertEqual(second["new_period_count"], 0)
 
+    def test_retry_rejects_modified_destination_content(self):
+        materialize_finance_report(self.engine, self.report)
+        with self.engine.begin() as connection:
+            connection.execute(
+                FinanceCategory.__table__.update()
+                .where(FinanceCategory.__table__.c.id == 1)
+                .values(name="Tampered")
+            )
+        with self.assertRaisesRegex(RuntimeError, "destination content mismatch"):
+            materialize_finance_report(self.engine, self.report)
+
+    def test_retry_rejects_transaction_period_drift(self):
+        materialize_finance_report(self.engine, self.report)
+        with self.engine.begin() as connection:
+            period_id = connection.execute(select(FinancePeriod.__table__.c.id)).scalar_one()
+            connection.execute(
+                FinancePeriod.__table__.update()
+                .where(FinancePeriod.__table__.c.id == period_id)
+                .values(end_date=__import__("datetime").date(2026, 2, 8))
+            )
+        with self.assertRaisesRegex(RuntimeError, "period mismatch"):
+            materialize_finance_report(self.engine, self.report)
+
     def test_failure_rolls_back_finance_rows_periods_ledger_and_provenance(self):
         with self.engine.begin() as connection:
             connection.execute(text("""
