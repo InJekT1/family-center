@@ -454,6 +454,7 @@ def mandatory_overview(
             "expected_amount": round(payment.expected_amount, 2),
             "due_day": payment.due_day,
             "due_date": due_date.isoformat() if due_date else None,
+            "days_until_due": (due_date - today).days if due_date else None,
             "category": payment.category, "is_shared": payment.is_shared,
             "status": status, "paid": is_paid,
         })
