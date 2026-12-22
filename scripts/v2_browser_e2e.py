@@ -215,6 +215,7 @@ def run_browser_checks(base_url: str) -> None:
         assert "A2" in page.locator("#english-current-level").inner_text()
         a2_panel = page.locator(".fc-english-practice").first
         a2_panel.wait_for(state="visible", timeout=5000)
+        a2_panel.evaluate("(node) => { node.open = true }")
         a2_panel.locator('[data-practice-mode="listening"]').click()
         a2_panel.locator("[data-practice-play]").wait_for(state="visible")
         assert a2_panel.locator("[data-practice-title]").inner_text().strip()
@@ -250,6 +251,7 @@ def run_browser_checks(base_url: str) -> None:
         assert "B1" in page.locator("#english-current-level").inner_text()
         advanced_panel = page.locator(".fc-english-practice").last
         advanced_panel.wait_for(state="visible", timeout=5000)
+        advanced_panel.evaluate("(node) => { node.open = true }")
         advanced_panel.locator('[data-lp-mode="reading"]').click()
         advanced_panel.locator("[data-lp-content]").wait_for(state="visible")
         assert advanced_panel.locator("[data-lp-content]").inner_text().strip()
