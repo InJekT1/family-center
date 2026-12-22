@@ -88,14 +88,19 @@ def _serialize(item: HealthRecord, user_id: int) -> dict:
     }
 
 
-def list_health_records(db: Session, user: User) -> list[dict]:
+def list_health_records(db: Session, user: User, record_type: str = "",\n                        member_name: str = "", status_filter: str = "") -> list[dict]:
     if not user.family_id:
         return []
     query = select(HealthRecord).where(
         HealthRecord.family_id == user.family_id,
         or_(HealthRecord.is_shared.is_(True), HealthRecord.owner_id == user.id),
     ).order_by(HealthRecord.reminder_date.asc(), HealthRecord.event_date.asc(), HealthRecord.id.desc())
-    return [_serialize(item, user.id) for item in db.scalars(query).all()]
+    items = [_serialize(item, user.id) for item in db.scalars(query).all()]
+    type_key, member_key, status_key = record_type.strip().casefold(), member_name.strip().casefold(), status_filter.strip().casefold()
+    return [item for item in items
+            if (not type_key or item["record_type"].casefold() == type_key)
+            and (not member_key or member_key in item["member_name"].casefold())
+            and (not status_key or item["status"].casefold() == status_key)]
 
 
 def list_upcoming_reminders(
@@ -143,8 +148,17 @@ def build_health_router(session_dependency):
     current_user = build_current_user_dependency(session_dependency)
 
     @router.get("")
-    def get_records(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
-        return {"items": list_health_records(db, user)}
+    def get_records(
+        record_type: str = Query(default="", max_length=24),
+        member: str = Query(default="", max_length=120),
+        status_filter: str = Query(default="", alias="status", max_length=20),
+        user: User = Depends(current_user), db: Session = Depends(session_dependency),
+    ):
+        if record_type and record_type not in _TYPES:
+            raise HTTPException(status_code=422, detail="Неизвестный тип медицинской записи")
+        if status_filter and status_filter not in _STATUSES:
+            raise HTTPException(status_code=422, detail="Неизвестный статус записи")
+        return {"items": list_health_records(db, user, record_type, member, status_filter)}
 
     @router.get("/reminders")
     def get_reminders(
