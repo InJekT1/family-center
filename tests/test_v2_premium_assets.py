@@ -147,6 +147,17 @@ class PremiumDashboardAssetTests(unittest.TestCase):
         self.assertIn('mode === "overdue"', home)
         self.assertIn('mode === "upcoming"', home)
 
+    def test_task_rendering_does_not_reference_recipe_scope(self):
+        task_renderer = self.script.split('const renderTaskRows = (items) => {', 1)[1].split(
+            'const taskFilter =', 1
+        )[0]
+        self.assertNotIn("recipe.", task_renderer)
+        recipe_renderer = self.script.split("recipes.forEach((recipe) => {", 1)[1].split(
+            "});", 1
+        )[0]
+        self.assertIn("recipeSearchText", recipe_renderer)
+        self.assertIn("recipeCategoryText", recipe_renderer)
+
 
 if __name__ == "__main__":
     unittest.main()
