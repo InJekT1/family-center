@@ -22,6 +22,9 @@ class V2EnglishSyncAssetTests(unittest.TestCase):
         self.assertIn("if (pending) { dirty = true; return; }", sync)
         self.assertIn("if (dirty) {", sync)
         self.assertIn('window.addEventListener("online", schedulePush)', sync)
+        self.assertIn("if (ready || starting) return;", sync)
+        self.assertIn("retryTimer = setTimeout(start, 1500);", sync)
+        self.assertIn('window.addEventListener("online", start)', sync)
 
 
 if __name__ == "__main__":

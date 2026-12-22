@@ -42,7 +42,8 @@
     try { return JSON.parse(value); } catch (_) { return value; }
   };
   const serialize = (value, wasJson) => typeof value === "string" && !wasJson ? value : JSON.stringify(value);
-  let ready = false, revision = 0, pending = false, dirty = false, timer = null, userId = null;
+  let ready = false, starting = false, revision = 0, pending = false, dirty = false;
+  let timer = null, retryTimer = null, userId = null;
   const nativeSetItem = Storage.prototype.setItem;
   const push = async () => {
     if (!ready) return;
@@ -87,6 +88,9 @@
     if (document.visibilityState === "visible") schedulePush();
   });
   const start = async () => {
+    if (ready || starting) return;
+    starting = true;
+    clearTimeout(retryTimer);
     try {
       const me = await fetch("/api/v2/auth/me", { credentials: "same-origin" });
       if (!me.ok) throw new Error("auth");
@@ -115,6 +119,7 @@
       });
       Object.entries(merged).forEach(([key, value]) => nativeSetItem.call(localStorage, key, value));
       ready = true;
+      starting = false;
       if (changed && sessionStorage.getItem("fc-english-sync-reload") !== "1") {
         sessionStorage.setItem("fc-english-sync-reload", "1");
         window.location.reload();
@@ -124,9 +129,16 @@
       statusNode.textContent = "Синхронизация обучения включена.";
       await push();
     } catch (_) {
-      ready = true;
-      statusNode.textContent = "Синхронизация временно недоступна. Локальный прогресс сохранён.";
+      starting = false;
+      statusNode.textContent = "Подключаем синхронизацию обучения… Локальный прогресс сохранён.";
+      // The page can load before the user signs in. Retry after authentication
+      // rather than permanently disabling sync for this browser session.
+      retryTimer = setTimeout(start, 1500);
     }
   };
+  window.addEventListener("online", start);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") start();
+  });
   start();
 })();
