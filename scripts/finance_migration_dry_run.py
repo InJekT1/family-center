@@ -78,21 +78,32 @@ def _valid_day(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 31
 
 
-def _parse_legacy_date(value: Any) -> date | None:
+def _parse_legacy_datetime(value: Any) -> datetime | None:
+    """Preserve the legacy timestamp; normalize explicit offsets to UTC-naive."""
     if isinstance(value, datetime):
-        return value.date()
-    if isinstance(value, date):
-        return value
-    if not isinstance(value, str) or not value.strip():
-        return None
-    raw = value.strip()
-    try:
-        return datetime.fromisoformat(raw.replace("Z", "+00:00")).date()
-    except ValueError:
+        parsed = value
+    elif isinstance(value, date):
+        parsed = datetime.combine(value, datetime.min.time())
+    elif isinstance(value, str) and value.strip():
+        raw = value.strip()
         try:
-            return date.fromisoformat(raw)
+            parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
         except ValueError:
-            return None
+            try:
+                parsed = datetime.combine(date.fromisoformat(raw), datetime.min.time())
+            except ValueError:
+                return None
+    else:
+        return None
+    if parsed.tzinfo is not None:
+        from datetime import timezone
+        parsed = parsed.astimezone(timezone.utc).replace(tzinfo=None)
+    return parsed
+
+
+def _parse_legacy_date(value: Any) -> date | None:
+    parsed = _parse_legacy_datetime(value)
+    return parsed.date() if parsed is not None else None
 
 
 def _period_bounds(day: date, close_day: int) -> tuple[date, date]:
@@ -391,6 +402,7 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
                 "is_personal": is_personal,
                 "is_salary_contribution": is_salary_contribution,
                 "occurred_at": occurred_on.isoformat(),
+                "occurred_at_datetime": _parse_legacy_datetime(row.get("created_at")).isoformat(sep=" "),
                 "period_start_date": period_start.isoformat(),
                 "period_end_date": period_end.isoformat(),
             })

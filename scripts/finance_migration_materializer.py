@@ -1,0 +1,269 @@
+"""Transactional, SQLite-only finance materialization for guarded staging databases.
+
+The legacy source is never opened here. Feed this function the read-only dry-run
+report and a separately prepared V2 staging database.
+"""
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import MetaData, Table, inspect, select
+from sqlalchemy.engine import Engine
+
+from scripts.finance_migration_dry_run import reconcile_provenance_manifest
+
+
+DESTINATION_TABLES = {
+    "categories": "finance_categories_v2",
+    "transactions": "finance_transactions_v2",
+    "piggy_banks": "finance_accounts_v2",
+    "mandatory_payments": "finance_mandatory_payments_v2",
+}
+REQUIRED_TABLES = {
+    "migration_rehearsal_guard", "legacy_record_maps_v2",
+    "finance_categories_v2", "finance_periods_v2", "finance_transactions_v2",
+    "finance_accounts_v2", "finance_account_entries_v2",
+    "finance_mandatory_payments_v2", "families", "users",
+}
+
+
+def materialize_finance_report(engine: Engine, report: dict[str, Any]) -> dict[str, Any]:
+    """Materialize representable projections atomically into an explicitly guarded SQLite DB.
+
+    Period-close undo snapshots remain in the legacy source and are deliberately
+    excluded from destination provenance. They are not V2 period history.
+    """
+    if engine.dialect.name != "sqlite":
+        raise RuntimeError("finance materialization is restricted to SQLite staging databases")
+    if report.get("mode") != "read_only_dry_run" or report.get("migration_performed") is not False:
+        raise ValueError("input must be an unmodified read-only finance dry-run report")
+    if report.get("global_exceptions"):
+        raise ValueError("dry-run contains global source exceptions")
+    families = report.get("families")
+    if not isinstance(families, list) or not families:
+        raise ValueError("dry-run report contains no families")
+    blocked = [item.get("family_id") for item in families if item.get("status") == "blocked"]
+    if blocked:
+        raise ValueError("blocked source families cannot be materialized: " + ", ".join(map(str, blocked)))
+
+    inspector = inspect(engine)
+    available = set(inspector.get_table_names())
+    missing = REQUIRED_TABLES - available
+    if missing:
+        raise RuntimeError("staging V2 schema is incomplete: " + ", ".join(sorted(missing)))
+    metadata = MetaData()
+    tables = {
+        name: Table(name, metadata, autoload_with=engine)
+        for name in REQUIRED_TABLES
+    }
+    guard_rows = None
+    with engine.begin() as connection:
+        guard_rows = connection.execute(select(tables["migration_rehearsal_guard"])).mappings().all()
+        if len(guard_rows) != 1 or guard_rows[0].get("environment") != "staging":
+            raise RuntimeError("database is not explicitly marked as a staging rehearsal target")
+
+        mapping_table = tables["legacy_record_maps_v2"]
+        existing = [dict(row) for row in connection.execute(select(mapping_table)).mappings().all()]
+        manifest = [
+            row for family in families
+            for row in family.get("source_identity_manifest", [])
+            if row.get("source_table") in DESTINATION_TABLES
+        ]
+        if len(manifest) != sum(
+            family.get("source_counts", {}).get(table, 0)
+            for family in families for table in DESTINATION_TABLES
+        ):
+            raise ValueError("source identity manifest is incomplete for materializable finance rows")
+        existing_check = reconcile_provenance_manifest(manifest, existing)
+        if existing_check["status"] == "blocked":
+            raise ValueError("existing staging provenance is blocked")
+
+        existing_by_key = {
+            (row["source_system"], row["source_table"], row["source_id"]): row
+            for row in existing
+        }
+        manifest_by_key = {
+            (row["source_system"], row["source_table"], row["source_id"]): row
+            for row in manifest
+        }
+        counts = {name: 0 for name in DESTINATION_TABLES}
+        period_count = 0
+        opening_entry_count = 0
+        skipped_count = 0
+        new_mappings = []
+
+        def family_user_exists(table_name: str, user_id: int | None, family_id: int, nullable: bool = False) -> bool:
+            if user_id is None and nullable:
+                return True
+            if user_id is None:
+                return False
+            row = connection.execute(
+                select(tables[table_name].c.id).where(
+                    tables[table_name].c.id == user_id,
+                    tables[table_name].c.family_id == family_id,
+                )
+            ).first()
+            return row is not None
+
+        def create_or_reuse_period(family_id: int, start: str, end: str) -> int:
+            nonlocal period_count
+            period_table = tables["finance_periods_v2"]
+            from datetime import date
+            start_date, end_date = date.fromisoformat(start), date.fromisoformat(end)
+            current = connection.execute(
+                select(period_table.c.id).where(
+                    period_table.c.family_id == family_id,
+                    period_table.c.start_date == start_date,
+                    period_table.c.end_date == end_date,
+                )
+            ).scalar_one_or_none()
+            if current is not None:
+                return current
+            period_id = connection.execute(
+                period_table.insert().values(
+                    family_id=family_id, start_date=start_date,
+                    end_date=end_date, status="open",
+                ).returning(period_table.c.id)
+            ).scalar_one()
+            period_count += 1
+            return period_id
+
+        def add_mapping(source: dict[str, Any], destination_table: str, destination_id: int) -> None:
+            row = {
+                "source_system": source["source_system"],
+                "source_table": source["source_table"],
+                "source_id": source["source_id"],
+                "family_id": source["family_id"],
+                "destination_table": destination_table,
+                "destination_id": destination_id,
+                "source_fingerprint": source["source_fingerprint"],
+                "mapped_at": datetime.utcnow(),
+            }
+            new_mappings.append(row)
+
+        for family in families:
+            family_id = family["family_id"]
+            if connection.execute(
+                select(tables["families"].c.id).where(tables["families"].c.id == family_id)
+            ).first() is None:
+                raise ValueError(f"staging family {family_id} does not exist")
+
+            for projection in family.get("projected_v2_categories", []):
+                key = ("legacy_family_center", "categories", str(projection["source_id"]))
+                prior = existing_by_key.get(key)
+                if prior:
+                    skipped_count += 1
+                    continue
+                table = tables["finance_categories_v2"]
+                destination_id = connection.execute(table.insert().values(
+                    family_id=family_id, entry_type=projection["entry_type"],
+                    name=projection["name"], is_active=projection["is_active"],
+                ).returning(table.c.id)).scalar_one()
+                add_mapping(manifest_by_key[key], table.name, destination_id)
+                counts["categories"] += 1
+
+            for projection in family.get("projected_v2_transactions", []):
+                key = ("legacy_family_center", "transactions", str(projection["source_id"]))
+                if existing_by_key.get(key):
+                    skipped_count += 1
+                    continue
+                if not family_user_exists("users", projection["user_id"], family_id):
+                    raise ValueError(f"transaction {projection['source_id']} has no staging user in its family")
+                period_id = create_or_reuse_period(
+                    family_id, projection["period_start_date"], projection["period_end_date"]
+                )
+                table = tables["finance_transactions_v2"]
+                occurred_at = datetime.fromisoformat(
+                    projection.get("occurred_at_datetime") or projection["occurred_at"]
+                )
+                destination_id = connection.execute(table.insert().values(
+                    family_id=family_id, period_id=period_id, user_id=projection["user_id"],
+                    entry_type=projection["entry_type"], category=projection["category"],
+                    amount=projection["amount"], comment=projection["comment"],
+                    is_personal=projection["is_personal"],
+                    is_salary_contribution=projection["is_salary_contribution"],
+                    occurred_at=occurred_at,
+                ).returning(table.c.id)).scalar_one()
+                add_mapping(manifest_by_key[key], table.name, destination_id)
+                counts["transactions"] += 1
+
+            for bank in family.get("piggy_banks", []):
+                projection = bank["projected_v2_account"]
+                key = ("legacy_family_center", "piggy_banks", str(bank["source_id"]))
+                if existing_by_key.get(key):
+                    skipped_count += 1
+                    continue
+                owner_id = projection["owner_id"]
+                if not family_user_exists("users", owner_id, family_id):
+                    raise ValueError(f"piggy bank {bank['source_id']} has no staging owner in its family")
+                table = tables["finance_accounts_v2"]
+                destination_id = connection.execute(table.insert().values(
+                    family_id=family_id, owner_id=owner_id, name=projection["name"],
+                    balance=projection["opening_balance"], target_amount=projection["target_amount"],
+                    is_shared=projection["is_shared"], is_active=True,
+                ).returning(table.c.id)).scalar_one()
+                opening = projection["opening_entry"]
+                if opening:
+                    connection.execute(tables["finance_account_entries_v2"].insert().values(
+                        family_id=family_id, account_id=destination_id, user_id=owner_id,
+                        action=opening["action"], amount=opening["amount"],
+                        balance_after=opening["balance_after"],
+                        comment="Начальный остаток при переносе из legacy",
+                    ))
+                    opening_entry_count += 1
+                add_mapping(manifest_by_key[key], table.name, destination_id)
+                counts["piggy_banks"] += 1
+
+            for projection in family.get("projected_v2_mandatory_payments", []):
+                key = ("legacy_family_center", "mandatory_payments", str(projection["source_id"]))
+                if existing_by_key.get(key):
+                    skipped_count += 1
+                    continue
+                owner_id = projection["owner_id"]
+                if not family_user_exists("users", owner_id, family_id, nullable=True):
+                    raise ValueError(f"mandatory payment {projection['source_id']} owner belongs to another family")
+                table = tables["finance_mandatory_payments_v2"]
+                destination_id = connection.execute(table.insert().values(
+                    family_id=family_id, owner_id=owner_id, title=projection["title"],
+                    expected_amount=projection["expected_amount"], due_day=projection["due_day"],
+                    category=projection["category"], is_shared=projection["is_shared"],
+                    is_active=True,
+                ).returning(table.c.id)).scalar_one()
+                add_mapping(manifest_by_key[key], table.name, destination_id)
+                counts["mandatory_payments"] += 1
+
+        # Reconcile the entire manifest inside the same transaction. A mismatch
+        # rolls back periods, finance rows, opening ledger entries and provenance.
+        final_rows = existing + new_mappings
+        verification = reconcile_provenance_manifest(manifest, final_rows)
+        if verification["status"] != "complete":
+            raise RuntimeError("materialized staging provenance is not complete: " + verification["status"])
+        for mapping in final_rows:
+            destination = tables.get(mapping["destination_table"])
+            if destination is None:
+                raise RuntimeError("provenance points to an unknown destination table")
+            actual = connection.execute(
+                select(destination.c.family_id).where(destination.c.id == mapping["destination_id"])
+            ).scalar_one_or_none()
+            if actual != mapping["family_id"]:
+                raise RuntimeError("provenance destination is missing or belongs to another family")
+
+        snapshot_count = sum(
+            1 for family in families for item in family.get("source_identity_manifest", [])
+            if item.get("source_table") == "period_close_snapshots"
+        )
+
+    return {
+        "status": "complete",
+        "inserted_counts": counts,
+        "new_period_count": period_count,
+        "opening_ledger_entries": opening_entry_count,
+        "inserted_provenance_count": len(new_mappings),
+        "skipped_existing_count": skipped_count,
+        "mapped_count": verification["mapped_count"],
+        "legacy_period_snapshots_preserved_in_source": snapshot_count,
+        "staging_database_mutated": bool(new_mappings or period_count or opening_entry_count),
+        "production_database_mutated": False,
+        "transaction_committed": True,
+    }

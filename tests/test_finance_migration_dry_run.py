@@ -72,6 +72,7 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         self.assertEqual(row["amount"], 12.5)
         self.assertEqual(row["period_start_date"], "2026-01-10")
         self.assertEqual(row["period_end_date"], "2026-02-09")
+        self.assertEqual(row["occurred_at_datetime"], "2026-01-10 12:00:00")
         self.assertEqual(row["comment"], "")
 
     def test_transaction_projection_order_is_deterministic(self):
