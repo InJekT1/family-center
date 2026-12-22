@@ -20,6 +20,13 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn("weeklyStudyDays()", self.script)
         self.assertIn("За последние 7 дней:", self.script)
 
+    def test_personal_study_plan_shows_current_and_best_study_streak(self):
+        plan = (ROOT / "static/v2/english_study_plan.js").read_text(encoding="utf-8")
+        self.assertIn("const studyStreak", plan)
+        self.assertIn("base.daily && base.daily.completedDates", plan)
+        self.assertIn("серия ", plan)
+        self.assertIn("рекорд ", plan)
+
     def test_course_is_compact_and_has_four_primary_tabs(self):
         self.assertIn('id="english-app" hidden', self.template)
         tabs = re.findall(r'data-english-tab="(learn|words|games|stats)"', self.template)
