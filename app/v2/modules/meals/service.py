@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ...modules.identity.models import User
-from ..recipes.service import get_recipe
+from ..recipes.service import _ingredient_parts, get_recipe
 from .models import DatedMealPlan, WeeklyMealPlan
 from .schemas import MEAL_TYPES, MealSlotUpdate
 
@@ -133,10 +133,11 @@ def weekly_ingredients(db: Session, user: User) -> list[str]:
         recipe = get_recipe(db, user, recipe_id)
         if not recipe:
             continue
-        for part in recipe.ingredients.replace("\n", ",").split(","):
-            clean = part.strip()
-            if clean and clean not in ingredients:
+        existing = {item.casefold() for item in ingredients}
+        for clean in _ingredient_parts(recipe.ingredients):
+            if clean.casefold() not in existing:
                 ingredients.append(clean)
+                existing.add(clean.casefold())
     return ingredients
 
 
