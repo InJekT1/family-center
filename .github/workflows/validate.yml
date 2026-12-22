@@ -165,7 +165,7 @@ jobs:
         env:
           SESSION_SECRET: ci-only-session-secret
           VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_v2_english_course_assets -v
+        run: python -m unittest tests.test_v2_english_course_assets tests.test_v2_english_study_plan -v
 
       - name: Run v2 premium dashboard asset tests
         env:
