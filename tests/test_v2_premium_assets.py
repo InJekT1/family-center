@@ -73,6 +73,41 @@ class PremiumDashboardAssetTests(unittest.TestCase):
         self.assertIn('activeItemTypeFilter === "tasks"', calendar)
         self.assertIn('itemTypeFilter.addEventListener("change"', calendar)
 
+    def test_active_sessions_can_be_reviewed_and_revoked(self):
+        settings = (ROOT / "static/v2/settings.js").read_text(encoding="utf-8")
+        self.assertIn('id="auth-sessions-list"', self.template)
+        self.assertIn('id="auth-revoke-other-sessions"', self.template)
+        self.assertIn('"/api/v2/auth/sessions"', settings)
+        self.assertIn('"/api/v2/auth/sessions/revoke-others"', settings)
+        self.assertIn("current_session_preserved", settings)
+
+    def test_family_member_can_leave_without_exposing_admin_action(self):
+        settings = (ROOT / "static/v2/settings.js").read_text(encoding="utf-8")
+        self.assertIn('id="family-leave-button"', self.template)
+        self.assertIn('"/api/v2/family/leave"', settings)
+        self.assertIn("leaveButton.hidden = Boolean(family.is_admin)", settings)
+        self.assertIn("Покинуть семейное пространство", settings)
+
+    def test_english_progress_displays_server_unique_word_summary(self):
+        english = (ROOT / "static/v2/english.js").read_text(encoding="utf-8")
+        self.assertIn('id="english-server-progress"', self.template)
+        self.assertIn('"/api/v2/english/progress/summary"', english)
+        self.assertIn("summary.unique_words_learned", english)
+        self.assertIn("summary.completed_lessons", english)
+
+    def test_tasks_can_be_filtered_by_family_assignee(self):
+        self.assertIn('id="task-assignee-filter"', self.template)
+        self.assertIn('"/api/v2/tasks?include_completed=false&assignee_id="', self.script)
+        self.assertIn("snapshot.family?.members", self.script)
+        self.assertIn("latestDashboardSnapshot?.tasks?.items", self.script)
+
+    def test_recipe_library_supports_search_and_category_filter(self):
+        self.assertIn('id="recipe-search"', self.template)
+        self.assertIn('id="recipe-category-filter"', self.template)
+        self.assertIn("applyRecipeFilters", self.script)
+        self.assertIn("recipe.ingredients", self.script)
+        self.assertIn("recipe.instructions", self.script)
+
     def test_selected_section_is_restored_from_local_storage(self):
         self.assertIn('localStorage.getItem("fc-v2-section")', self.script)
         self.assertIn('localStorage.setItem("fc-v2-section", section)', self.script)
