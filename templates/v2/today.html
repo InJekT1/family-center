@@ -62,7 +62,7 @@
     </section>
 
     <section class="fc-grid" aria-label="Сводка семьи">
-      <article class="fc-card fc-card-wide">
+      <article class="fc-card fc-card-wide" data-section="today">
         <div class="fc-card-head">
           <div class="fc-card-title"><span class="fc-card-icon">✦</span> Важное сегодня</div>
           <span class="fc-status" id="today-priority-count">На сегодня</span>
@@ -75,7 +75,7 @@
         </div>
       </article>
 
-      <article class="fc-card fc-card-side" id="tasks-card">
+      <article class="fc-card fc-card-side" id="tasks-card" data-section="today">
         <div class="fc-card-head">
           <div class="fc-card-title"><span class="fc-card-icon">▦</span> Задачи</div>
           <span class="fc-card-link">Все задачи</span>
@@ -99,7 +99,7 @@
         </form>
       </article>
 
-      <article class="fc-card fc-card-half" id="birthdays-card">
+      <article class="fc-card fc-card-half" id="birthdays-card" data-section="family">
         <div class="fc-card-head">
           <div class="fc-card-title"><span class="fc-card-icon">♡</span> Дни рождения</div>
           <span class="fc-card-link">Семья</span>
@@ -118,7 +118,7 @@
         </details>
       </article>
 
-      <article class="fc-card fc-card-half">
+      <article class="fc-card fc-card-half" data-section="family">
         <div class="fc-card-head fc-calendar-head">
           <div class="fc-card-title"><span class="fc-card-icon">⌁</span> Семейный календарь</div>
           <div class="fc-calendar-controls">
@@ -149,7 +149,7 @@
         </form>
       </article>
 
-      <article class="fc-card fc-card-half" id="finance-card">
+      <article class="fc-card fc-card-half" id="finance-card" data-section="finance">
         <div class="fc-card-head">
           <div class="fc-card-title"><span class="fc-card-icon">₽</span> Финансы</div>
           <span class="fc-card-link">Подробно</span>
@@ -204,7 +204,7 @@
         </details>
       </article>
 
-      <article class="fc-card fc-card-half" id="shopping-card">
+      <article class="fc-card fc-card-half" id="shopping-card" data-section="shopping">
         <div class="fc-card-head">
           <div class="fc-card-title"><span class="fc-card-icon">⌑</span> Покупки</div>
           <span class="fc-card-link">Список</span>
@@ -220,7 +220,7 @@
         </form>
       </article>
 
-      <article class="fc-card fc-card-half" id="meals-card">
+      <article class="fc-card fc-card-half" id="meals-card" data-section="shopping">
         <div class="fc-card-head">
           <div class="fc-card-title"><span class="fc-card-icon">◒</span> Меню на сегодня</div>
           <span class="fc-card-link">Меню недели</span>
@@ -291,7 +291,7 @@
         </details>
       </article>
 
-      <article class="fc-card fc-card-half" id="health-card">
+      <article class="fc-card fc-card-half" id="health-card" data-section="development">
         <div class="fc-card-head">
           <div class="fc-card-title"><span class="fc-card-icon">♡</span> Здоровье семьи</div>
           <span class="fc-card-link">Открыть</span>
@@ -302,7 +302,7 @@
         </div>
       </article>
 
-      <article class="fc-card fc-card-half" id="storage-card">
+      <article class="fc-card fc-card-half" id="storage-card" data-section="development">
         <div class="fc-card-head">
           <div class="fc-card-title"><span class="fc-card-icon">⌂</span> Дом и вещи</div>
           <span class="fc-card-link">Открыть</span>
@@ -313,7 +313,7 @@
         </div>
       </article>
     </section>
-      <article class="fc-card fc-card-wide fc-settings-card">
+      <article class="fc-card fc-card-wide fc-settings-card" data-section="family">
         <div class="fc-card-head">
           <div class="fc-card-title"><span class="fc-card-icon">⚙</span> Профиль и настройки</div>
           <span class="fc-card-link">Личное и семейное</span>
@@ -391,11 +391,11 @@
   </main>
 
   <nav class="fc-bottom-nav" aria-label="Основная навигация">
-    <div class="fc-nav-item" aria-current="page"><span>⌂</span><span>Сегодня</span></div>
-    <div class="fc-nav-item"><span>♧</span><span>Семья</span></div>
-    <div class="fc-nav-item"><span>⌑</span><span>Покупки</span></div>
-    <div class="fc-nav-item"><span>₽</span><span>Финансы</span></div>
-    <div class="fc-nav-item"><span>✧</span><span>Развитие</span></div>
+    <button class="fc-nav-item" type="button" data-section-target="today" aria-current="page"><span aria-hidden="true">⌂</span><span>Сегодня</span></button>
+    <button class="fc-nav-item" type="button" data-section-target="family"><span aria-hidden="true">♧</span><span>Семья</span></button>
+    <button class="fc-nav-item" type="button" data-section-target="shopping"><span aria-hidden="true">⌑</span><span>Покупки</span></button>
+    <button class="fc-nav-item" type="button" data-section-target="finance"><span aria-hidden="true">₽</span><span>Финансы</span></button>
+    <button class="fc-nav-item" type="button" data-section-target="development"><span aria-hidden="true">✧</span><span>Развитие</span></button>
   </nav>
   <script src="/assets/v2/settings.js" defer></script>
   <script src="/assets/v2/calendar.js" defer></script>
