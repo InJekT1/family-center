@@ -597,6 +597,25 @@
     window.FCV2Finance.addIncomeDate();
   });
 
+  const changeFinancePeriod = async (action, confirmation, button) => {
+    if (!window.confirm(confirmation)) return;
+    button.disabled = true;
+    try {
+      await apiRequest("/api/v2/finance/period/" + action, { method: "POST" });
+      await showDashboard();
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+  document.getElementById("finance-period-close")?.addEventListener("click", (event) => {
+    changeFinancePeriod("close", "Закрыть текущий финансовый период? Итоги будут сохранены.", event.currentTarget);
+  });
+  document.getElementById("finance-period-reopen")?.addEventListener("click", (event) => {
+    changeFinancePeriod("reopen", "Открыть закрытый период снова? Можно будет продолжить добавлять операции.", event.currentTarget);
+  });
+
   document.getElementById("finance-cycle-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = event.currentTarget;

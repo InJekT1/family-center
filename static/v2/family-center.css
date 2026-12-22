@@ -308,3 +308,8 @@ button { color: inherit; }
 #home-form .fc-meal-form-row label, #home-form > label:not(.fc-check-line) { display: grid; gap: 5px; color: var(--fc-muted); font-size: 11px; }
 #home-form .fc-meal-form-row input { min-width: 0; width: 100%; }
 @media (max-width: 420px) { .fc-home-row { gap: 6px; } .fc-home-actions { flex-direction: column; } }
+
+.fc-finance-period-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+.fc-finance-close-snapshot { display: grid; gap: 5px; margin-top: 9px; padding: 10px 11px; border: 1px solid var(--fc-border); border-radius: 12px; background: var(--fc-surface-soft); }
+.fc-finance-close-snapshot strong { font-size: 12px; }
+.fc-finance-close-snapshot p, .fc-finance-close-snapshot small { margin: 0; color: var(--fc-muted); font-size: 11px; line-height: 1.45; }

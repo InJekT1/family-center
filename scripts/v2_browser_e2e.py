@@ -118,6 +118,13 @@ def run_browser_checks(base_url: str) -> None:
         page.locator("#dashboard-content").wait_for(state="visible", timeout=15000)
         page.locator("#finance-card").wait_for(state="visible", timeout=10000)
         assert page.locator("#shopping-card").is_hidden()
+        page.on("dialog", lambda dialog: dialog.accept())
+        page.locator("#finance-period-close").click()
+        page.locator("#finance-close-snapshot").wait_for(state="visible", timeout=10000)
+        assert "Итоги последнего закрытия" in page.locator("#finance-close-snapshot").inner_text()
+        page.locator("#finance-period-reopen").click()
+        page.locator("#finance-period-reopen").wait_for(state="hidden", timeout=10000)
+        assert "открыт" in page.locator("#finance-period").inner_text()
 
         page.locator('[data-section-target="family"]').click()
         page.locator("#birthdays-card").wait_for(state="visible")

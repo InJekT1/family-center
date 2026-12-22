@@ -57,6 +57,35 @@
     document.getElementById("finance-period").textContent =
       (period.start_date || "—") + " — " + (period.end_date || "—") +
       (period.status === "closed" ? " · закрыт" : " · открыт");
+    const closeButton = document.getElementById("finance-period-close");
+    const reopenButton = document.getElementById("finance-period-reopen");
+    closeButton.hidden = !isAdmin || period.status === "closed";
+    reopenButton.hidden = !isAdmin || period.status !== "closed";
+    const snapshotNode = document.getElementById("finance-close-snapshot");
+    snapshotNode.replaceChildren();
+    const snapshot = period.close_snapshot;
+    snapshotNode.hidden = !snapshot;
+    if (snapshot) {
+      const heading = document.createElement("strong");
+      heading.textContent = "Итоги последнего закрытия";
+      const totals = document.createElement("p");
+      totals.textContent = "Доходы: " + money(snapshot.income) + " · расходы: " +
+        money(snapshot.expense) + " · остаток: " + money(snapshot.balance);
+      snapshotNode.append(heading, totals);
+      Object.entries(snapshot.category_totals || {}).forEach(([category, values]) => {
+        const line = document.createElement("p");
+        line.textContent = category + ": +" + money(values.income) + " / −" + money(values.expense);
+        snapshotNode.append(line);
+      });
+      (snapshot.income_by_member || []).forEach((member) => {
+        const line = document.createElement("p");
+        line.textContent = member.display_name + ": доход " + money(member.amount);
+        snapshotNode.append(line);
+      });
+      const count = document.createElement("small");
+      count.textContent = "Учтено общих операций: " + Number(snapshot.transaction_count || 0);
+      snapshotNode.append(count);
+    }
 
     const cycle = finance?.cycle || {};
     financeCycleForEditor = cycle;
