@@ -80,9 +80,12 @@ class V2BootstrapTests(unittest.TestCase):
         self.assertEqual(payload["family"]["name"], "Тестовая семья")
 
     def test_dashboard_priorities_use_due_dates_and_include_today_events_and_birthdays(self):
+        self.assertEqual(self.login().status_code, 200)
         today = date.today()
         tomorrow = today + timedelta(days=1)
-        headers = {"x-csrf-token": self.client.cookies.get("fc_v2_csrf")}
+        csrf_token = self.client.cookies.get("fc_v2_csrf")
+        self.assertIsNotNone(csrf_token)
+        headers = {"x-csrf-token": csrf_token}
         for title, due_date in (("Задача сегодня", today), ("Задача завтра", tomorrow)):
             created = self.client.post(
                 "/api/v2/tasks",
