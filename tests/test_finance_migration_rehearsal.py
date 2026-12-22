@@ -59,8 +59,14 @@ def create_staging_engine():
             "finance_categories_v2", "finance_transactions_v2",
             "finance_accounts_v2", "finance_mandatory_payments_v2",
         ):
+            extra = {
+                "finance_categories_v2": ", entry_type TEXT, name TEXT, is_active BOOLEAN",
+                "finance_transactions_v2": ", user_id INTEGER, entry_type TEXT, category TEXT, amount FLOAT, comment TEXT, is_personal BOOLEAN, is_salary_contribution BOOLEAN, occurred_at DATETIME",
+                "finance_accounts_v2": ", owner_id INTEGER, name TEXT, balance FLOAT, target_amount FLOAT, is_shared BOOLEAN, is_active BOOLEAN",
+                "finance_mandatory_payments_v2": ", owner_id INTEGER, title TEXT, expected_amount FLOAT, due_day INTEGER, category TEXT, is_shared BOOLEAN, is_active BOOLEAN",
+            }[table_name]
             connection.execute(text(
-                f"CREATE TABLE {table_name} (id INTEGER PRIMARY KEY, family_id INTEGER NOT NULL)"
+                f"CREATE TABLE {table_name} (id INTEGER PRIMARY KEY, family_id INTEGER NOT NULL{extra})"
             ))
     return engine
 
@@ -194,6 +200,39 @@ class FinanceMigrationRehearsalTests(unittest.TestCase):
         candidates = make_candidates(self.manifest)
         candidates[0]["destination_table"] = "finance_accounts_v2"
         with self.assertRaisesRegex(ValueError, "does not match source table kind"):
+            persist_rehearsal_provenance_mappings(self.engine, self.manifest, candidates)
+        with self.engine.connect() as connection:
+            count = connection.execute(text("SELECT COUNT(*) FROM legacy_record_maps_v2")).scalar_one()
+        self.assertEqual(count, 0)
+
+    def test_projected_category_and_transaction_fields_are_verified(self):
+        candidates = make_candidates(self.manifest)
+        category = next(row for row in candidates if row["source_table"] == "categories")
+        transaction = next(row for row in candidates if row["source_table"] == "transactions")
+        with self.engine.begin() as connection:
+            connection.execute(text("UPDATE finance_categories_v2 SET entry_type='expense', name='Food', is_active=1 WHERE id=:id"), {"id": category["destination_id"]})
+            connection.execute(text("UPDATE finance_transactions_v2 SET user_id=10, entry_type='expense', category='Food', amount=12.5, comment='', is_personal=0, is_salary_contribution=0, occurred_at='2026-01-10 12:00:00' WHERE id=:id"), {"id": transaction["destination_id"]})
+        category["expected_destination_values"] = {"entry_type": "expense", "name": "Food", "is_active": 1}
+        transaction["expected_destination_values"] = {"user_id": 10, "entry_type": "expense", "category": "Food", "amount": 12.5, "comment": "", "is_personal": 0, "is_salary_contribution": 0, "occurred_at": "2026-01-10 12:00:00"}
+        result = persist_rehearsal_provenance_mappings(self.engine, self.manifest, candidates)
+        self.assertEqual(result["status"], "complete")
+        self.assertEqual(result["verified_destination_field_count"], 11)
+
+    def test_projection_value_mismatch_blocks_provenance_write(self):
+        candidates = make_candidates(self.manifest)
+        category = next(row for row in candidates if row["source_table"] == "categories")
+        category["expected_destination_values"] = {"name": "Wrong category"}
+        with self.assertRaisesRegex(ValueError, "destination projection mismatch: name"):
+            persist_rehearsal_provenance_mappings(self.engine, self.manifest, candidates)
+        with self.engine.connect() as connection:
+            count = connection.execute(text("SELECT COUNT(*) FROM legacy_record_maps_v2")).scalar_one()
+        self.assertEqual(count, 0)
+
+    def test_projection_field_absent_from_destination_schema_blocks_write(self):
+        candidates = make_candidates(self.manifest)
+        category = next(row for row in candidates if row["source_table"] == "categories")
+        category["expected_destination_values"] = {"legacy_only_field": "not mapped"}
+        with self.assertRaisesRegex(ValueError, "fields absent from destination schema"):
             persist_rehearsal_provenance_mappings(self.engine, self.manifest, candidates)
         with self.engine.connect() as connection:
             count = connection.execute(text("SELECT COUNT(*) FROM legacy_record_maps_v2")).scalar_one()

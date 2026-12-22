@@ -180,3 +180,8 @@ flags, occurrence timestamp, and the calculated inclusive period boundaries.
 They deliberately do not invent a destination period ID: period rows must be
 created and verified separately before a transaction writer can attach them.
 The projections are sorted deterministically and remain non-mutating.
+
+
+### Staging destination-field equivalence checks
+
+The guarded staging rehearsal accepts optional expected destination field values on each candidate mapping. When supplied, it checks that every projected field exists in the target schema and exactly matches the existing destination row; identity fields (`id`, `family_id`) cannot be overridden. A missing field, unknown field, or value mismatch aborts the same transaction before provenance rows are committed. This verifies pre-created staging rows only: it does not write or update finance data. The check is opt-in per candidate until each legacy source kind has a fully approved projection contract.

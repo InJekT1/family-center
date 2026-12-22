@@ -92,6 +92,7 @@ def persist_rehearsal_provenance_mappings(
         }
         candidate_rows = []
         skipped_existing = 0
+        verified_destination_field_count = 0
         seen_candidates = set()
         for item in candidate_mappings:
             row = dict(item)
@@ -102,15 +103,26 @@ def persist_rehearsal_provenance_mappings(
             destination = reflected_destinations.get(expected_destination)
             if destination is None:
                 raise ValueError(f"destination table {expected_destination} is missing from staging DB")
+            expected_values = row.pop("expected_destination_values", None)
+            if expected_values is not None and not isinstance(expected_values, dict):
+                raise ValueError("expected destination values must be an object")
             destination_row = connection.execute(
-                select(destination.c.id, destination.c.family_id).where(
-                    destination.c.id == row.get("destination_id")
-                )
+                select(destination).where(destination.c.id == row.get("destination_id"))
             ).mappings().one_or_none()
             if destination_row is None:
                 raise ValueError("candidate destination record does not exist in staging DB")
             if destination_row["family_id"] != row.get("family_id"):
                 raise ValueError("candidate destination record belongs to a different family")
+            if expected_values:
+                unknown_fields = set(expected_values) - set(destination.c.keys())
+                if unknown_fields:
+                    raise ValueError("projection contains fields absent from destination schema: " + ", ".join(sorted(unknown_fields)))
+                if {"id", "family_id"}.intersection(expected_values):
+                    raise ValueError("projection cannot override destination identity fields")
+                mismatches = [field for field, expected in expected_values.items() if destination_row.get(field) != expected]
+                if mismatches:
+                    raise ValueError("destination projection mismatch: " + ", ".join(sorted(mismatches)))
+                verified_destination_field_count += len(expected_values)
             if key in seen_candidates:
                 raise ValueError("candidate batch contains duplicate source keys")
             seen_candidates.add(key)
@@ -154,6 +166,7 @@ def persist_rehearsal_provenance_mappings(
         "inserted_count": len(candidate_rows),
         "skipped_existing_count": skipped_existing,
         "mapped_count": verification["mapped_count"],
+        "verified_destination_field_count": verified_destination_field_count,
         "staging_database_mutated": bool(candidate_rows),
         "production_database_mutated": False,
         "transaction_committed": True,
