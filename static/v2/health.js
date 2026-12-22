@@ -5,7 +5,48 @@
   const list = document.getElementById("health-list");
   if (!form || !list) return;
   const formatDate = (value) => value ? value.split("-").reverse().join(".") : "";
+  let activeContext = null;
+  let filterSequence = 0;
+  let filterTimer = null;
+  const applyHealthFilters = async () => {
+    if (!activeContext?.apiRequest) return;
+    const params = new URLSearchParams();
+    const member = document.getElementById("health-filter-member")?.value.trim();
+    const type = document.getElementById("health-filter-type")?.value;
+    const status = document.getElementById("health-filter-status")?.value;
+    if (member) params.set("member", member);
+    if (type) params.set("record_type", type);
+    if (status) params.set("status", status);
+    const sequence = ++filterSequence;
+    try {
+      const result = await activeContext.apiRequest("/api/v2/health/records" +
+        (params.size ? "?" + params.toString() : ""));
+      if (sequence === filterSequence) render(result.items || [], activeContext);
+    } catch (error) {
+      if (sequence === filterSequence) {
+        document.getElementById("dashboard-note").textContent = error.message;
+      }
+    }
+  };
   const render = (items, context) => {
+    activeContext = context || activeContext;
+    const memberFilter = document.getElementById("health-filter-member");
+    const typeFilter = document.getElementById("health-filter-type");
+    const statusFilter = document.getElementById("health-filter-status");
+    if (memberFilter && !memberFilter.dataset.initialized) {
+      memberFilter.addEventListener("input", () => {
+        clearTimeout(filterTimer);
+        filterTimer = setTimeout(applyHealthFilters, 250);
+      });
+      [typeFilter, statusFilter].forEach((control) => control?.addEventListener("change", applyHealthFilters));
+      document.getElementById("health-filter-reset")?.addEventListener("click", () => {
+        memberFilter.value = "";
+        typeFilter.value = "";
+        statusFilter.value = "";
+        applyHealthFilters();
+      });
+      memberFilter.dataset.initialized = "true";
+    }
     list.replaceChildren();
     if (!items.length) {
       const empty = document.createElement("p");
