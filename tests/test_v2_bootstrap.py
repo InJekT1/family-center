@@ -50,6 +50,20 @@ class V2BootstrapTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "ready", "checks": {"database": "ok"}})
 
+    def test_readiness_returns_service_unavailable_when_database_is_down(self):
+        broken_app = create_app(
+            Settings(environment="test", database_url="sqlite://",
+                     session_secret="bootstrap-test-secret-with-at-least-32-bytes"),
+            session_factory=lambda: (_ for _ in ()).throw(RuntimeError("database unavailable")),
+        )
+        with TestClient(broken_app) as broken_client:
+            response = broken_client.get("/readyz")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(
+            response.json(),
+            {"status": "not_ready", "checks": {"database": "unavailable"}},
+        )
+
     def test_today_page_renders_dashboard_and_theme_assets(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)

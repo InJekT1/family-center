@@ -93,7 +93,7 @@ Use synthetic Preview data only. Do not enter real family, financial, health, or
 
 ## 7. Backup, restore and rollback
 
-This is a limited functional preview, not a full replacement for the legacy Family Center. Health, English learning, chat/realtime, vehicle, home inventory, and other not-yet-ported areas are not available as complete V2 modules.
+This is a limited functional preview, not a full replacement for the legacy Family Center. V2 includes health-record/reminder, home-inventory and English-progress components, but they are not yet accepted as complete legacy parity. Chat/realtime and vehicle workflows remain unported; finance, tasks and shopping also have parity gaps.
 
 Before any Preview database migration, create a backup on the Preview volume (choose a new destination path; existing files are never overwritten):
 

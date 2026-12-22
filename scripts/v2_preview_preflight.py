@@ -19,7 +19,9 @@ def validate_environment(environ: dict[str, str]) -> list[str]:
     database_url = environ.get("FC_DATABASE_URL", "").strip()
     if not database_url.startswith("sqlite:////data/"):
         errors.append("FC_DATABASE_URL must point to a dedicated SQLite file under /data")
-    elif database_url.endswith("/") or database_url.endswith("/"):
+    elif database_url.removeprefix("sqlite:////data/").startswith("/") or ".." in database_url.removeprefix("sqlite:////data/").split("/"):
+        errors.append("FC_DATABASE_URL must not contain an empty or parent-traversal path")
+    elif database_url.endswith("/"):
         errors.append("FC_DATABASE_URL must identify a database file")
     data_dir = Path(environ.get("FC_PREVIEW_DATA_DIR", "/data"))
     if not data_dir.is_dir():
