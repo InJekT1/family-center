@@ -67,7 +67,7 @@
   };
   const studyStreak = (values) => {
     const dates = [...new Set((Array.isArray(values) ? values : []).filter((value) =>
-      typeof value === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(value)
+      typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
     ))].sort();
     const dayKey = (date) => date.getFullYear() + "-" +
       String(date.getMonth() + 1).padStart(2, "0") + "-" +
@@ -108,7 +108,8 @@
     const skills = read("fc-v2-english-practice-skills:" + id, {});
     const a2Progress = read("fc-v2-english-practice-v1:" + id, {});
     recommendation = buildRecommendation(level, base, exams, skills, a2Progress);
-    const streak = studyStreak(base.daily && base.daily.completedDates);\n    $("[data-smart-plan-status]").textContent = "Уровень " + level + " · план на 20 минут · серия " + streak.current + " дн. · рекорд " + streak.best + " дн.";
+    const streak = studyStreak(base.daily && base.daily.completedDates);
+    $("[data-smart-plan-status]").textContent = "Уровень " + level + " · план на 20 минут · серия " + streak.current + " дн. · рекорд " + streak.best + " дн.";
     $("[data-smart-plan-reason]").textContent = recommendation.title + ". " + recommendation.reason;
     $("[data-smart-plan-details]").textContent = recommendation.detail;
     $("[data-smart-plan-open]").disabled = false;
