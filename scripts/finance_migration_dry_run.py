@@ -138,6 +138,7 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             "transaction_totals": {},
             "piggy_bank_balance_total": 0.0,
             "piggy_banks": [],
+            "projected_v2_mandatory_payments": [],
             "mandatory_payment_definitions": 0,
             "period_close_snapshots": [],
             "archived_transaction_count": 0,
@@ -402,9 +403,15 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             report["blocking_reasons"].append(f"mandatory payment {payment_id}: invalid expected amount")
         elif not _has_kopeck_precision(row.get("default_amount", 0)):
             report["blocking_reasons"].append(f"mandatory payment {payment_id}: expected amount has more than two decimal places")
-        due_day = row.get("due_day", 1)
-        if not _valid_day(due_day):
-            report["blocking_reasons"].append(f"mandatory payment {payment_id}: due day must be between 1 and 31")
+        if "due_day" in row:
+            due_day = row.get("due_day")
+            if not _valid_day(due_day):
+                report["blocking_reasons"].append(f"mandatory payment {payment_id}: due day must be between 1 and 31")
+        else:
+            due_day = 1
+            report["warnings"].append(
+                f"mandatory payment {payment_id}: legacy schema has no due_day; V2 default day 1 requires confirmation"
+            )
         owner_id = row.get("owner_id")
         if owner_id is not None:
             owner = users.get(owner_id)
@@ -412,10 +419,26 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
                 report["blocking_reasons"].append(f"mandatory payment {row.get('id')}: owner missing or belongs to another family")
         if _boolean(row.get("is_shared")) is None:
             report["blocking_reasons"].append(f"mandatory payment {row.get('id')}: malformed or missing privacy flag")
-        if "remember_amount" in row and _boolean(row.get("remember_amount")) is None:
+        remember_flag = _boolean(row.get("remember_amount", False))
+        if remember_flag is None:
             report["blocking_reasons"].append(
-                f"mandatory payment {row.get('id')}: malformed remember-amount flag"
+                f"mandatory payment {payment_id}: malformed remember-amount flag"
             )
+        elif remember_flag:
+            report["blocking_reasons"].append(
+                f"mandatory payment {payment_id}: remember_amount behavior has no V2 equivalent"
+            )
+        report["projected_v2_mandatory_payments"].append({
+            "source_id": payment_id,
+            "title": str(row.get("title") or "").strip(),
+            "owner_id": owner_id,
+            "expected_amount": expected_amount,
+            "due_day": due_day,
+            "category": str(row.get("category") or "Обязательные платежи"),
+            "is_shared": _boolean(row.get("is_shared")),
+            "legacy_remember_amount": remember_flag,
+            "legacy_paid_this_month": _boolean(row.get("is_paid_this_month")),
+        })
         paid_flag = _boolean(row.get("is_paid_this_month"))
         if paid_flag is None:
             report["blocking_reasons"].append(f"mandatory payment {row.get('id')}: malformed or missing paid-state flag")
@@ -469,6 +492,10 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         if len(active_snapshots) > 1:
             report["blocking_reasons"].append("multiple active period-close snapshots require manual selection")
         report["period_close_snapshots"].sort(key=lambda item: (item["created_at"], str(item["id"])))
+        report["piggy_banks"].sort(key=lambda item: str(item["source_id"]))
+        report["projected_v2_mandatory_payments"].sort(
+            key=lambda item: str(item["source_id"])
+        )
         report["transaction_period_mapping"].sort(
             key=lambda item: (item["occurred_on"], str(item["source_id"]))
         )

@@ -33,7 +33,8 @@ not authorization to migrate production data.
 
 Report these values without changing data:
 
-1. Source row counts per table and destination counts already present.
+1. Source row counts per table. Destination counts are not reported because
+   this dry-run currently opens only the legacy source database.
 2. Sum of transaction amounts grouped by source transaction type and personal/shared.
 3. Invalid or orphaned family/user/category/account references.
 4. Unknown transaction types, non-positive amounts, missing timestamps, and
@@ -41,23 +42,23 @@ Report these values without changing data:
 5. Every PiggyBank's source ID, owner, visibility, current balance and target;
    negative balances, sub-kopeck precision, invalid targets/names, unsupported
    per-user allow-lists and allocation metadata block migration.
-6. Mandatory-payment titles, amounts, due days and boolean flags are validated
-   before projecting definitions into V2.
-6. Duplicate source identities and conflicts against previously migrated
-   provenance keys.
-7. Each PiggyBank is projected to a V2 account with an explicit opening
+6. Mandatory-payment definitions are projected individually. The legacy schema
+   has no due-day field, so the V2 default is explicitly marked for confirmation.
+   A true `remember_amount` flag blocks until its behavior has an approved mapping.
+7. Duplicate source identities and conflicts against previously migrated
+   provenance keys (the latter requires a destination/provenance source and is
+   not yet checked by this source-only dry-run).
+8. Each PiggyBank is projected to a V2 account with an explicit opening
    balance and, when positive, a corresponding opening ledger entry. The
    destination balance remains unverified until a destination database is
    supplied; no reconciliation delta is fabricated.
-8. Each transaction's occurrence date is projected to inclusive V2 period
+9. Each transaction's occurrence date is projected to inclusive V2 period
    boundaries using the V2 close-day rule, including short-month clamping.
    Legacy labels remain visible and are not treated as authoritative dates.
-8. Mandatory-payment definitions and paid-state records, separated by period
-   availability.
-9. Period labels and snapshots that cannot be deterministically mapped to
-   salary-aligned inclusive boundaries.
-10. Per-family status: `ready`, `ready_with_warnings`, or `blocked`, with
-   explicit reasons.
+10. Period labels and snapshots that cannot be deterministically mapped to
+    salary-aligned inclusive boundaries.
+11. Per-family status: `ready`, `ready_with_warnings`, or `blocked`, with
+    explicit reasons.
 
 ## Reconciliation gates
 

@@ -86,6 +86,40 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         self.assertTrue(any("archived-state flag" in reason for reason in reasons))
         self.assertTrue(any("remember-amount flag" in reason for reason in reasons))
 
+    def test_missing_legacy_due_day_is_explicitly_projected_with_warning(self):
+        data = fixture()
+        self.assertNotIn("due_day", data["mandatory_payments"][0])
+        report = build_report(data)
+        family = report["families"][0]
+        projected = family["projected_v2_mandatory_payments"][0]
+        self.assertEqual(projected["due_day"], 1)
+        self.assertTrue(any("no due_day" in warning for warning in family["warnings"]))
+        self.assertEqual(family["status"], "ready_with_warnings")
+
+    def test_remember_amount_true_blocks_unmapped_mandatory_payment_behavior(self):
+        data = fixture()
+        data["mandatory_payments"][0]["remember_amount"] = True
+        report = build_report(data)
+        reasons = report["families"][0]["blocking_reasons"]
+        self.assertTrue(any("remember_amount behavior has no V2 equivalent" in reason
+                            for reason in reasons))
+
+    def test_projected_account_and_mandatory_rows_have_stable_source_order(self):
+        data = fixture()
+        data["piggy_banks"].append({
+            "id": 2, "family_id": 1, "owner_id": 10, "name": "Second",
+            "current_amount": 5, "target_amount": 0, "is_shared": True,
+            "sub_tag": None, "is_main": False, "months_to_goal": 1,
+            "allocation_percent": 0, "is_manual_percent": False, "allowed_users": "",
+        })
+        first = build_report(data)["families"][0]
+        data["piggy_banks"].reverse()
+        second = build_report(data)["families"][0]
+        self.assertEqual(
+            [item["source_id"] for item in first["piggy_banks"]],
+            [item["source_id"] for item in second["piggy_banks"]],
+        )
+
     def test_projects_each_legacy_account_to_v2_opening_balance_entry(self):
         data = fixture()
         data["piggy_banks"][0]["current_amount"] = 125.25
