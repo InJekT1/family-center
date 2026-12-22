@@ -98,6 +98,21 @@ class V2TaskAssigneesSeriesApiTests(unittest.TestCase):
         self.assertEqual(next_child["assigned_user_ids"], [2])
         self.assertEqual(next_child["title"], child["title"])
 
+    def test_batch_recurring_completion_carries_subtask_assignees_forward(self):
+        parent = self.create(due_at="2026-12-21T09:00:00", repeat_interval="weekly")
+        child = self.create(parent_task_id=parent["id"], assigned_user_ids=[2])
+        completed = self.owner.post(
+            "/api/v2/tasks/complete-batch", json={"task_ids": [parent["id"]]},
+            headers=self.headers(),
+        )
+        self.assertEqual(completed.status_code, 200, completed.text)
+        series = self.owner.get(f"/api/v2/tasks/{parent['id']}/series").json()["items"]
+        following = next(row for row in series if row["id"] != parent["id"])
+        rows = self.owner.get("/api/v2/tasks").json()["items"]
+        next_child = next(row for row in rows if row["parent_task_id"] == following["id"])
+        self.assertEqual(next_child["assigned_user_ids"], [2])
+        self.assertEqual(next_child["title"], child["title"])
+
     def test_invalid_assignee_update_is_atomic(self):
         task = self.create(assigned_user_ids=[1])
         rejected = self.owner.patch(
