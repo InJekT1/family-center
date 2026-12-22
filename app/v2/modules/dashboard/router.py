@@ -55,9 +55,11 @@ def build_dashboard_router(session_dependency):
         home_reminders = list_home_reminders(db, user, today)
         priorities = []
         for task in open_tasks:
-            if task.due_at is not None and task.due_at.date() == today:
+            if task.due_at is not None and task.due_at.date() <= today:
+                overdue = task.due_at.date() < today
                 priorities.append({
-                    "kind": "task", "title": task.title, "detail": "Задача",
+                    "kind": "task", "title": task.title,
+                    "detail": "Просрочено" if overdue else "Задача",
                     "starts_at": task.due_at.isoformat(),
                 })
         for event in events:

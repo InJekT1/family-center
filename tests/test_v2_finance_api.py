@@ -67,6 +67,22 @@ class V2FinanceApiTests(unittest.TestCase):
         self.assertEqual(response.json()["close_day"], 25)
         self.assertEqual(len(response.json()["income_dates"]), 4)
 
+    def test_invalid_foreign_member_income_schedule_does_not_replace_existing_cycle(self):
+        initial = self.client.put("/api/v2/finance/cycle", json={"income_dates": [
+            {"user_id": 1, "day_of_month": 10, "title": "Зарплата"},
+            {"user_id": 2, "day_of_month": 5, "title": "Зарплата супруги"},
+        ]}, headers=self.headers())
+        self.assertEqual(initial.status_code, 200)
+        rejected = self.client.put("/api/v2/finance/cycle", json={"income_dates": [
+            {"user_id": 3, "day_of_month": 20, "title": "Чужой участник"},
+        ]}, headers=self.headers())
+        self.assertEqual(rejected.status_code, 422)
+        current = self.client.get("/api/v2/finance/cycle").json()
+        self.assertEqual(
+            {(item["user_id"], item["day_of_month"]) for item in current["income_dates"]},
+            {(1, 10), (2, 5)},
+        )
+
     def test_shared_and_personal_transactions_are_separated(self):
         shared = self.client.post("/api/v2/finance/transactions", json={
             "entry_type": "income", "category": "Зарплата", "amount": 100000,

@@ -9,6 +9,7 @@ from app.v2.core.passwords import hash_password
 from app.v2.main import create_app
 from app.v2.modules.family.models import Family
 from app.v2.modules.identity.models import User
+from app.v2.modules.health.module import HealthRecord, list_upcoming_reminders
 
 
 class V2HealthApiTests(unittest.TestCase):
@@ -95,6 +96,28 @@ class V2HealthApiTests(unittest.TestCase):
             "event_date": "20270120",
         }, headers=headers)
         self.assertEqual(compact_date.status_code, 422)
+
+    def test_upcoming_reminders_use_inclusive_window_and_ignore_completed_records(self):
+        from datetime import date
+        with Session(self.engine) as db:
+            owner = db.query(User).filter(User.username == "health-owner").first()
+            db.add_all([
+                HealthRecord(family_id=owner.family_id, owner_id=owner.id, member_name="Дочь",
+                    record_type="appointment", title="Сегодня", reminder_date="2027-01-10",
+                    status="planned", is_shared=True),
+                HealthRecord(family_id=owner.family_id, owner_id=owner.id, member_name="Дочь",
+                    record_type="vaccination", title="Через 30 дней", reminder_date="2027-02-09",
+                    status="active", is_shared=True),
+                HealthRecord(family_id=owner.family_id, owner_id=owner.id, member_name="Дочь",
+                    record_type="medication", title="Уже завершено", reminder_date="2027-01-11",
+                    status="completed", is_shared=True),
+                HealthRecord(family_id=owner.family_id, owner_id=owner.id, member_name="Дочь",
+                    record_type="note", title="За пределами окна", reminder_date="2027-02-10",
+                    status="planned", is_shared=True),
+            ])
+            db.commit()
+            items = list_upcoming_reminders(db, owner, today=date(2027, 1, 10))
+            self.assertEqual({item["title"] for item in items}, {"Сегодня", "Через 30 дней"})
 
     def test_csrf_and_no_family_guard(self):
         response = self.owner.post("/api/v2/health/records", json={

@@ -84,12 +84,18 @@ class V2BootstrapTests(unittest.TestCase):
 
     def test_dashboard_priorities_use_due_dates_and_include_today_events_and_birthdays(self):
         self.assertEqual(self.login().status_code, 200)
-        today = date.today()
+        dashboard_date = self.client.get("/api/v2/dashboard/snapshot").json()["date"]
+        today = date.fromisoformat(dashboard_date)
+        yesterday = today - timedelta(days=1)
         tomorrow = today + timedelta(days=1)
         csrf_token = self.client.cookies.get("fc_v2_csrf")
         self.assertIsNotNone(csrf_token)
         headers = {"x-csrf-token": csrf_token}
-        for title, due_date in (("Задача сегодня", today), ("Задача завтра", tomorrow)):
+        for title, due_date in (
+            ("Просроченная задача", yesterday),
+            ("Задача сегодня", today),
+            ("Задача завтра", tomorrow),
+        ):
             created = self.client.post(
                 "/api/v2/tasks",
                 json={"title": title, "due_at": due_date.isoformat() + "T09:30:00"},
@@ -114,6 +120,9 @@ class V2BootstrapTests(unittest.TestCase):
         priorities = snapshot.json()["priority_items"]
         titles = [item["title"] for item in priorities]
         self.assertIn("Задача сегодня", titles)
+        self.assertIn("Просроченная задача", titles)
+        overdue = next(item for item in priorities if item["title"] == "Просроченная задача")
+        self.assertEqual(overdue["detail"], "Просрочено")
         self.assertIn("Событие сегодня", titles)
         self.assertIn("День рождения сегодня", titles)
         self.assertNotIn("Задача завтра", titles)
