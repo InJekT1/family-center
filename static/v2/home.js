@@ -20,9 +20,12 @@
       const title = document.createElement("strong");
       title.textContent = item.item_name;
       const meta = document.createElement("small");
-      meta.textContent = [item.category, item.room, item.storage_location, item.brand_model].filter(Boolean).join(" · ");
+      meta.textContent = [item.category, item.room, item.storage_location, item.brand_model,
+        item.serial_number && "№ " + item.serial_number].filter(Boolean).join(" · ");
       copy.append(title, meta);
-      const dates = [item.warranty_until && "Гарантия до " + formatDate(item.warranty_until), item.maintenance_date && "Обслуживание " + formatDate(item.maintenance_date)].filter(Boolean);
+      const dates = [item.purchase_date && "Куплено " + formatDate(item.purchase_date),
+        item.warranty_until && "Гарантия до " + formatDate(item.warranty_until),
+        item.maintenance_date && "Обслуживание " + formatDate(item.maintenance_date)].filter(Boolean);
       if (dates.length || item.notes) {
         const extra = document.createElement("p");
         extra.textContent = [...dates, item.notes].filter(Boolean).join(" · ");
@@ -65,14 +68,22 @@
     });
   };
   let context = null;
-  search.addEventListener("input", async () => {
+  let searchTimer = null;
+  let searchSequence = 0;
+  search.addEventListener("input", () => {
     if (!window.FCV2HomeContext) return;
-    try {
-      const data = await window.FCV2HomeContext.apiRequest("/api/v2/home/items?q=" + encodeURIComponent(search.value));
-      render(data.items || [], { isAdmin: Boolean(context?.isAdmin), ...window.FCV2HomeContext });
-    } catch (error) {
-      document.getElementById("dashboard-note").textContent = error.message;
-    }
+    const sequence = ++searchSequence;
+    const term = search.value;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(async () => {
+      try {
+        const data = await window.FCV2HomeContext.apiRequest("/api/v2/home/items?q=" + encodeURIComponent(term));
+        if (sequence !== searchSequence) return;
+        render(data.items || [], { isAdmin: Boolean(context?.isAdmin), ...window.FCV2HomeContext });
+      } catch (error) {
+        if (sequence === searchSequence) document.getElementById("dashboard-note").textContent = error.message;
+      }
+    }, 250);
   });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();

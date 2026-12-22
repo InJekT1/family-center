@@ -10,6 +10,7 @@ class V2EnglishSyncAssetTests(unittest.TestCase):
         module = (root / "app" / "v2" / "modules" / "english_progress" / "module.py").read_text(encoding="utf-8")
         self.assertIn("english_sync.js", html)
         self.assertIn("english-sync-status", html)
+        self.assertLess(html.index("english-sync-status"), html.index('data-english-view="learn"'))
         self.assertIn('"fc-v2-english-progress-v3:" + id', sync)
         self.assertIn("fc-v2-english-assessments:", sync)
         self.assertIn("fc-v2-english-practice-v1:", sync)

@@ -2,7 +2,7 @@ from datetime import date, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import Boolean, ForeignKey, Integer, String, Text, or_, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
@@ -61,6 +61,50 @@ class HomeItemPayload(BaseModel):
                 date.fromisoformat(value)
             except ValueError as exc:
                 raise ValueError("Дата должна быть в формате ГГГГ-ММ-ДД") from exc
+        return value
+
+
+class HomeItemUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    item_name: str | None = Field(default=None, max_length=180)
+    category: str | None = Field(default=None, max_length=80)
+    room: str | None = Field(default=None, max_length=80)
+    storage_location: str | None = Field(default=None, max_length=120)
+    brand_model: str | None = Field(default=None, max_length=160)
+    serial_number: str | None = Field(default=None, max_length=160)
+    purchase_date: str | None = Field(default=None, max_length=10)
+    warranty_until: str | None = Field(default=None, max_length=10)
+    maintenance_date: str | None = Field(default=None, max_length=10)
+    notes: str | None = Field(default=None, max_length=5000)
+    is_shared: bool | None = None
+
+    @model_validator(mode="after")
+    def validate_changes(self):
+        if not self.model_fields_set:
+            raise ValueError("Укажите хотя бы одно поле для изменения")
+        if any(getattr(self, key) is None for key in self.model_fields_set):
+            raise ValueError("Для очистки поля используйте пустую строку, а не null")
+        return self
+
+    @field_validator("item_name")
+    @classmethod
+    def clean_name(cls, value):
+        if value is None:
+            return value
+        value = value.strip()
+        if not value:
+            raise ValueError("Укажите название вещи")
+        return value
+
+    @field_validator("purchase_date", "warranty_until", "maintenance_date")
+    @classmethod
+    def validate_date(cls, value):
+        if value is None or not value:
+            return value
+        try:
+            date.fromisoformat(value)
+        except ValueError as exc:
+            raise ValueError("Дата должна быть в формате ГГГГ-ММ-ДД") from exc
         return value
 
 
@@ -145,11 +189,11 @@ def build_home_router(session_dependency):
         return _save(db, item, user)
 
     @router.patch("/{item_id}")
-    def patch_item(item_id: int, payload: HomeItemPayload,
+    def patch_item(item_id: int, payload: HomeItemUpdate,
                    _csrf: Annotated[None, Depends(require_csrf)],
                    user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         item = _editable(db, user, item_id)
-        for key, value in payload.model_dump().items():
+        for key, value in payload.model_dump(exclude_unset=True).items():
             setattr(item, key, value.strip() if isinstance(value, str) else value)
         return _save(db, item, user)
 

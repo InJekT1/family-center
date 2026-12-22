@@ -99,6 +99,30 @@ class V2HomeApiTests(unittest.TestCase):
         no_csrf = self.owner.post("/api/v2/home/items", json={"item_name": "No CSRF"})
         self.assertEqual(no_csrf.status_code, 403)
 
+    def test_patch_updates_only_supplied_fields_and_allows_clearing(self):
+        headers = {"x-csrf-token": self._csrf(self.owner)}
+        created = self.owner.post("/api/v2/home/items", json={
+            "item_name": "Роутер", "room": "Кабинет", "brand_model": "AX-100",
+            "serial_number": "SYNTH-ROUTER-01", "notes": "Установлен в шкафу",
+        }, headers=headers)
+        self.assertEqual(created.status_code, 201, created.text)
+        item_id = created.json()["id"]
+
+        updated = self.owner.patch(f"/api/v2/home/items/{item_id}", json={
+            "room": "Гостиная", "notes": "",
+        }, headers=headers)
+        self.assertEqual(updated.status_code, 200, updated.text)
+        self.assertEqual(updated.json()["room"], "Гостиная")
+        self.assertEqual(updated.json()["notes"], "")
+        self.assertEqual(updated.json()["item_name"], "Роутер")
+        self.assertEqual(updated.json()["brand_model"], "AX-100")
+        self.assertEqual(updated.json()["serial_number"], "SYNTH-ROUTER-01")
+
+        empty = self.owner.patch(f"/api/v2/home/items/{item_id}", json={}, headers=headers)
+        self.assertEqual(empty.status_code, 422)
+        null_value = self.owner.patch(f"/api/v2/home/items/{item_id}", json={"room": None}, headers=headers)
+        self.assertEqual(null_value.status_code, 422)
+
     def test_user_without_family_cannot_create_item(self):
         response = self.outsider.post("/api/v2/home/items", json={"item_name": "Item"},
                                       headers={"x-csrf-token": self._csrf(self.outsider)})
