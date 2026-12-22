@@ -72,7 +72,10 @@
   };
 
 
+  let latestDashboardSnapshot = null;
+
   const renderDashboard = (snapshot) => {
+    latestDashboardSnapshot = snapshot;
     window.FCV2Priorities.render(snapshot);
     window.FCV2HealthContext = { apiRequest, refresh: showDashboard };
     window.FCV2HomeContext = { apiRequest, refresh: showDashboard };
@@ -155,7 +158,7 @@
           const sequence = (Number(taskFilter.dataset.sequence) || 0) + 1;
           taskFilter.dataset.sequence = String(sequence);
           if (!taskFilter.value) {
-            renderTaskRows(snapshot.tasks?.items || []);
+            renderTaskRows(latestDashboardSnapshot?.tasks?.items || []);
             return;
           }
           taskFilter.disabled = true;
@@ -172,7 +175,17 @@
         taskFilter.dataset.initialized = "true";
       }
     }
-    renderTaskRows(snapshot.tasks?.items || []);
+    if (taskFilter?.value) {
+      const sequence = (Number(taskFilter.dataset.sequence) || 0) + 1;
+      taskFilter.dataset.sequence = String(sequence);
+      apiRequest("/api/v2/tasks?include_completed=false&assignee_id=" + encodeURIComponent(taskFilter.value))
+        .then((result) => {
+          if (taskFilter.dataset.sequence === String(sequence)) renderTaskRows(result.items || []);
+        })
+        .catch((error) => { document.getElementById("dashboard-note").textContent = error.message; });
+    } else {
+      renderTaskRows(snapshot.tasks?.items || []);
+    }
 
     const shoppingList = document.getElementById("shopping-list");
     shoppingList.replaceChildren();
@@ -311,7 +324,10 @@
       Array.from(recipeList.children).forEach((node) => {
         const searchText = node.dataset.recipeSearchText || "";
         const categoryText = node.dataset.recipeCategory || "";
-        const matches = (!term || searchText.includes(term)) && (!category || categoryText.includes(category));
+        const hasRecipe = Boolean(node.dataset.recipeSearchText);
+        const matches = hasRecipe
+          ? (!term || searchText.includes(term)) && (!category || categoryText.includes(category))
+          : !(term || category);
         node.hidden = !matches;
         if (matches && node.dataset.recipeSearchText) visible += 1;
       });
