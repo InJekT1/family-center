@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from .models import CalendarEvent
@@ -10,7 +10,11 @@ def list_events(db: Session, family_id: int, from_at: datetime | None = None,
                 to_at: datetime | None = None) -> list[CalendarEvent]:
     query = select(CalendarEvent).where(CalendarEvent.family_id == family_id)
     if from_at:
-        query = query.where(CalendarEvent.starts_at >= from_at)
+        # Include events that began before the visible range but overlap it.
+        query = query.where(or_(
+            CalendarEvent.starts_at >= from_at,
+            CalendarEvent.ends_at >= from_at,
+        ))
     if to_at:
         query = query.where(CalendarEvent.starts_at <= to_at)
     return list(db.scalars(query.order_by(CalendarEvent.starts_at.asc(), CalendarEvent.id.asc())).all())

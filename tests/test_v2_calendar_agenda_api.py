@@ -65,6 +65,43 @@ class V2CalendarAgendaApiTests(unittest.TestCase):
         self.assertEqual(data["items"][1]["source_id"], event.json()["id"])
         self.assertEqual(self.client.get("/api/v2/tasks").json()["items"][0]["id"], task.json()["id"])
 
+    def test_calendar_range_includes_events_overlapping_from_before(self):
+        previous_day = self.client.post(
+            "/api/v2/calendar/events",
+            json={
+                "title": "Поездка",
+                "starts_at": "2026-12-21T20:00:00",
+                "ends_at": "2026-12-22T10:00:00",
+            },
+            headers=self.headers,
+        )
+        same_day = self.client.post(
+            "/api/v2/calendar/events",
+            json={"title": "Встреча", "starts_at": "2026-12-22T12:00:00"},
+            headers=self.headers,
+        )
+        already_ended = self.client.post(
+            "/api/v2/calendar/events",
+            json={
+                "title": "Вчерашнее",
+                "starts_at": "2026-12-21T08:00:00",
+                "ends_at": "2026-12-21T09:00:00",
+            },
+            headers=self.headers,
+        )
+        self.assertEqual(previous_day.status_code, 201, previous_day.text)
+        self.assertEqual(same_day.status_code, 201, same_day.text)
+        self.assertEqual(already_ended.status_code, 201, already_ended.text)
+        params = {
+            "from_at": "2026-12-22T00:00:00",
+            "to_at": "2026-12-22T23:59:59",
+        }
+        events = self.client.get("/api/v2/calendar/events", params=params).json()["items"]
+        expected = {previous_day.json()["id"], same_day.json()["id"]}
+        self.assertEqual({item["id"] for item in events}, expected)
+        agenda = self.client.get("/api/v2/calendar/events/agenda", params=params).json()
+        self.assertEqual({item["id"] for item in agenda["events"]}, expected)
+
     def test_agenda_respects_date_range_completion_and_archiving(self):
         one = self.client.post("/api/v2/tasks",
             json={"title": "Сегодня", "due_at": "2026-12-22T09:00:00"}, headers=self.headers).json()
