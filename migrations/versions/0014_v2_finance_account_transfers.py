@@ -28,20 +28,27 @@ def upgrade():
                     "finance_account_transfers_v2", ["family_id"])
     op.create_index("ix_finance_account_transfers_v2_created_at",
                     "finance_account_transfers_v2", ["created_at"])
-    op.add_column(
-        "finance_account_entries_v2",
-        sa.Column("transfer_id", sa.Integer(),
-                  sa.ForeignKey("finance_account_transfers_v2.id", ondelete="SET NULL"),
-                  nullable=True),
-    )
-    op.create_index("ix_finance_account_entries_v2_transfer_id",
-                    "finance_account_entries_v2", ["transfer_id"])
+    with op.batch_alter_table("finance_account_entries_v2") as batch_op:
+        batch_op.add_column(
+            sa.Column("transfer_id", sa.Integer(), nullable=True)
+        )
+        batch_op.create_foreign_key(
+            "fk_finance_account_entries_v2_transfer_id",
+            "finance_account_transfers_v2",
+            ["transfer_id"], ["id"], ondelete="SET NULL",
+        )
+        batch_op.create_index(
+            "ix_finance_account_entries_v2_transfer_id", ["transfer_id"]
+        )
 
 
 def downgrade():
-    op.drop_index("ix_finance_account_entries_v2_transfer_id",
-                  table_name="finance_account_entries_v2")
-    op.drop_column("finance_account_entries_v2", "transfer_id")
+    with op.batch_alter_table("finance_account_entries_v2") as batch_op:
+        batch_op.drop_index("ix_finance_account_entries_v2_transfer_id")
+        batch_op.drop_constraint(
+            "fk_finance_account_entries_v2_transfer_id", type_="foreignkey"
+        )
+        batch_op.drop_column("transfer_id")
     op.drop_index("ix_finance_account_transfers_v2_created_at",
                   table_name="finance_account_transfers_v2")
     op.drop_index("ix_finance_account_transfers_v2_family_id",
