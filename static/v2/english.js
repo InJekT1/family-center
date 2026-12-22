@@ -2,8 +2,8 @@
   const app = document.getElementById("english-app");
   if (!app) return;
   const $ = (selector) => app.querySelector(selector);
-  const storageKey = "fc-v2-english-progress-v2";
-  const levels = ["A1","A2","B1","B2","C1","C2"];
+  const storagePrefix = "fc-v2-english-progress-v3";
+  const levels = ["A1", "A2", "B1", "B2", "C1", "C2"];
   const alphabet = [
     ["A","эй","apple","яблоко"],["B","би","book","книга"],["C","си","cat","кот"],["D","ди","dog","собака"],
     ["E","и","egg","яйцо"],["F","эф","fish","рыба"],["G","джи","girl","девочка"],["H","эйч","house","дом"],
@@ -12,7 +12,10 @@
     ["Q","кью","queen","королева"],["R","ар","red","красный"],["S","эс","sun","солнце"],["T","ти","tree","дерево"],
     ["U","ю","umbrella","зонт"],["V","ви","van","фургон"],["W","дабл-ю","water","вода"],["X","экс","box","коробка"],
     ["Y","уай","yellow","жёлтый"],["Z","зэд","zebra","зебра"]
-  ].map(([letter,pronunciation,example,translation],i)=>({id:100+i,en:letter,ru:"Буква "+letter,pronunciation,example:example+" — "+translation,level:"A1"}));
+  ].map(([letter, pronunciation, example, translation], i) => ({
+    id: 100 + i, en: letter, ru: "Буква " + letter, pronunciation,
+    example: example + " — " + translation, level: "A1"
+  }));
   const words = [
     ["hello","привет","хэлоу","Hello, Anna!"],["goodbye","до свидания","гудбай","Goodbye, see you!"],
     ["please","пожалуйста","плиз","Please help me."],["thank you","спасибо","сэнк ю","Thank you very much."],
@@ -28,7 +31,9 @@
     ["because","потому что","бикоз","I smile because I am happy."],["usually","обычно","южуэли","I usually walk."],
     ["although","хотя","олзоу","Although it rains, we go."],["environment","окружающая среда","инвайронмент","We protect the environment."],
     ["achievement","достижение","эчивмент","It was a great achievement."],["reliable","надёжный","рилайэбл","This source is reliable."]
-  ].map(([en,ru,pronunciation,example],i)=>({id:i,en,ru,pronunciation,example,level:i<22?"A1":i<24?"A2":"B1"}));
+  ].map(([en, ru, pronunciation, example], i) => ({
+    id: i, en, ru, pronunciation, example, level: i < 22 ? "A1" : i < 24 ? "A2" : "B1"
+  }));
   const questions = [
     ["A1","Choose the correct word: «яблоко»",["apple","apply","April"],0],
     ["A1","Complete: I ___ a student.",["am","is","are"],0],
@@ -55,48 +60,358 @@
     ["C2","Choose the correct phrase.",["a foregone conclusion","a forgone conclude","a forego conclusion"],0],
     ["C2","«To gainsay» most nearly means:",["to deny or contradict","to praise","to postpone"],0]
   ];
-  let state = {level:null,mode:"level",known:[],favorites:[],lessons:0,correct:0,answered:0,placement:null};
-  try {
-    const saved=JSON.parse(localStorage.getItem(storageKey)||"null");
-    if(saved&&typeof saved==="object"){
-      state={...state,...saved};
-      state.level=levels.includes(state.level)?state.level:null;
-      state.known=Array.isArray(state.known)?state.known.filter(Number.isInteger):[];
-      state.favorites=Array.isArray(state.favorites)?state.favorites.filter(Number.isInteger):[];
+  const emptyState = () => ({
+    level: null, mode: "level", known: [], favorites: [], lessons: 0,
+    correct: 0, answered: 0, placement: null, lessonCursor: 0, review: {}
+  });
+  let state = emptyState();
+  let storageKey = null;
+  let loadedUserId = null;
+  let lessonIndex = 0, wordIndex = 0, gameIndex = 0;
+  let placementIndex = 0, placementScore = 0, placementCorrectByLevel = {};
+  let selectedAnswer = null, currentWordId = null, gameMode = "translate";
+
+  const validIds = new Set([...alphabet, ...words].map((word) => word.id));
+  const persist = () => {
+    if (storageKey) {
+      try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch (_) {}
     }
-  } catch (_) {}
-  const persist=()=>{try{localStorage.setItem(storageKey,JSON.stringify(state));}catch(_){}; updateStats();};
-  const speak=(value)=>{if(!("speechSynthesis" in window))return; speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(value);u.lang="en-US";u.rate=.82;speechSynthesis.speak(u);};
-  const showView=(name)=>{app.querySelectorAll("[data-english-view]").forEach(v=>v.hidden=v.dataset.englishView!==name);app.querySelectorAll("[data-english-tab]").forEach(b=>{if(b.dataset.englishTab===name)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});};
-  const updateLevel=()=>{$("#english-current-level").textContent=state.level?"Уровень "+state.level:"Английский";$("#english-level-badge").textContent=state.level||"Не начат";};
-  const updateStats=()=>{const accuracy=state.answered?Math.round(state.correct/state.answered*100)+"%":"—";$("#english-stat-words").textContent=state.known.length;$("#english-stat-accuracy").textContent=accuracy;$("#english-stat-lessons").textContent=state.lessons;$("#english-stat-level").textContent=state.level||"—";$("#english-words-count").textContent=state.known.length+" изучено · "+state.favorites.length+" в избранном";$("#english-stat-note").textContent=state.placement?"Входной тест: "+state.placement.score+" из 24, ориентир "+state.placement.level+".":"Уровень можно определить тестом или выбрать вручную.";updateLevel();};
-  const setLevel=(level,mode="level")=>{state.level=levels.includes(level)?level:"A1";state.mode=mode;persist();$("#english-onboarding").hidden=true;$("#english-placement").hidden=true;$("#english-placement-result").hidden=true;$("#english-lesson").hidden=false;lessonIndex=0;renderLesson();};
-  let lessonIndex=0,wordIndex=0,gameIndex=0,placementIndex=0,placementScore=0,placementCorrectByLevel={},selectedAnswer=null;
-  const lessonWords=()=>{const list=words.filter(w=>levels.indexOf(w.level)<=levels.indexOf(state.level||"A1"));return state.level==="A1"&&state.mode==="zero"?alphabet.concat(list):list;};
-  const renderLesson=()=>{const list=lessonWords();if(!list.length)return;lessonIndex%=list.length;const w=list[lessonIndex];$("#english-lesson-level").textContent=(state.level||"A1")+" · Урок "+(Math.floor(lessonIndex/10)+1);$("#english-lesson-progress").textContent=state.known.length+" из "+list.length;$("#english-lesson-bar").style.width=Math.min(100,state.known.length/list.length*100)+"%";$("#english-lesson-term").textContent=w.en;$("#english-lesson-translation").textContent=w.ru;$("#english-lesson-pronunciation").textContent=w.pronunciation;$("#english-lesson-example").textContent=w.example;$("#english-lesson-feedback").textContent="";};
-  const renderWord=()=>{const pool=words.filter(w=>levels.indexOf(w.level)<=levels.indexOf(state.level||"A1"));const w=pool[wordIndex%pool.length];$("#english-word-term").textContent=w.en;$("#english-word-translation").textContent=w.ru;$("#english-word-pronunciation").textContent=w.pronunciation;$("#english-word-favorite").textContent=state.favorites.includes(w.id)?"★ В избранном":"☆ В избранное";};
-  const renderGame=()=>{const pool=words.filter(w=>levels.indexOf(w.level)<=levels.indexOf(state.level||"A1"));const w=pool[(gameIndex*7+3)%pool.length];$("#english-game-term").textContent=w.en;$("#english-game-feedback").textContent="";const choices=[w,pool[(gameIndex+4)%pool.length],pool[(gameIndex+9)%pool.length]].sort((a,b)=>a.ru.localeCompare(b.ru));const area=$("#english-game-answers");area.replaceChildren();choices.forEach(choice=>{const btn=document.createElement("button");btn.type="button";btn.className="fc-small-button";btn.textContent=choice.ru;btn.addEventListener("click",()=>{area.querySelectorAll("button").forEach(x=>x.disabled=true);state.answered++;if(choice.id===w.id){state.correct++;$("#english-game-feedback").textContent="Верно! Отличная работа.";if(!state.known.includes(w.id))state.known.push(w.id);}else{$("#english-game-feedback").textContent="Почти. Правильный ответ: "+w.ru+".";}persist();});area.append(btn);});};
-  const finishPlacement=()=>{const score=placementScore;let level="A1";for(const candidate of levels){if((placementCorrectByLevel[candidate]||0)>=2)level=candidate;else break;}state.placement={score,level};state.level=level;persist();$("#english-placement").hidden=true;$("#english-placement-result").hidden=false;$("#english-result-title").textContent="Предварительный уровень "+level;$("#english-result-description").textContent="Результат "+score+" из 24. Это ориентировочная оценка по короткому тесту, а не официальный экзамен. Начните с этого уровня — его можно изменить в любой момент.";};
-  const renderQuestion=()=>{const q=questions[placementIndex];selectedAnswer=null;$("#english-test-progress").textContent="Вопрос "+(placementIndex+1)+" из "+questions.length+" · "+q[0];$("#english-test-bar").style.width=(placementIndex/questions.length*100)+"%";$("#english-question").textContent=q[1];$("#english-test-feedback").textContent="";$("#english-test-next").hidden=true;const area=$("#english-answers");area.replaceChildren();q[2].forEach((answer,i)=>{const btn=document.createElement("button");btn.type="button";btn.className="fc-english-answer";btn.textContent=answer;btn.addEventListener("click",()=>{if(selectedAnswer!==null)return;selectedAnswer=i;area.querySelectorAll("button").forEach(x=>x.disabled=true);state.answered++;if(i===q[3]){placementScore++;state.correct++;placementCorrectByLevel[q[0]]=(placementCorrectByLevel[q[0]]||0)+1;}persist();$("#english-test-feedback").textContent=i===q[3]?"Верно.":"Правильный ответ: "+q[2][q[3]]+".";$("#english-test-next").hidden=false;});area.append(btn);});};
-  $("#english-open").addEventListener("click",()=>{app.hidden=false;document.getElementById("english-card").hidden=true;showView("learn");$("#english-onboarding").hidden=!!state.level;$("#english-lesson").hidden=!state.level;$("#english-placement").hidden=true;$("#english-placement-result").hidden=true;updateStats();if(state.level)renderLesson();});
-  $("#english-close").addEventListener("click",()=>{app.hidden=true;document.getElementById("english-card").hidden=false;});
-  document.querySelectorAll("[data-section-target]").forEach(button=>button.addEventListener("click",()=>{if(button.dataset.sectionTarget!=="development")app.hidden=true;}));
-  app.querySelectorAll("[data-english-tab]").forEach(btn=>btn.addEventListener("click",()=>{showView(btn.dataset.englishTab);if(btn.dataset.englishTab==="words")renderWord();if(btn.dataset.englishTab==="games")renderGame();updateStats();}));
-  $("#english-start-zero").addEventListener("click",()=>setLevel("A1","zero"));
-  $("#english-start-test").addEventListener("click",()=>{placementIndex=0;placementScore=0;placementCorrectByLevel={};$("#english-onboarding").hidden=true;$("#english-placement").hidden=false;renderQuestion();});
-  $("#english-test-cancel").addEventListener("click",()=>{$("#english-placement").hidden=true;$("#english-onboarding").hidden=false;});
-  $("#english-test-next").addEventListener("click",()=>{placementIndex++;if(placementIndex>=questions.length)finishPlacement();else renderQuestion();});
-  $("#english-result-start").addEventListener("click",()=>setLevel(state.level||"A1","placement"));
-  $("#english-set-level").addEventListener("click",()=>setLevel($("#english-manual-level").value));
-  $("#english-change-level").addEventListener("click",()=>{state.level=null;state.mode="level";persist();showView("learn");$("#english-lesson").hidden=true;$("#english-onboarding").hidden=false;});
-  $("#english-lesson-speak").addEventListener("click",()=>speak(lessonWords()[lessonIndex%lessonWords().length].en));
-  $("#english-lesson-known").addEventListener("click",()=>{const w=lessonWords()[lessonIndex%lessonWords().length];if(!state.known.includes(w.id))state.known.push(w.id);state.lessons++;persist();lessonIndex++;renderLesson();$("#english-lesson-feedback").textContent="Сохранено в изученные слова.";});
-  $("#english-lesson-again").addEventListener("click",()=>speak(lessonWords()[lessonIndex%lessonWords().length].en));
-  $("#english-words-next").addEventListener("click",()=>{wordIndex++;renderWord();});
-  $("#english-word-speak").addEventListener("click",()=>speak(words.find(w=>w.en===$("#english-word-term").textContent)?.en||""));
-  $("#english-word-known").addEventListener("click",()=>{const w=words.find(x=>x.en===$("#english-word-term").textContent);if(w&&!state.known.includes(w.id))state.known.push(w.id);persist();$("#english-word-feedback").textContent="Слово добавлено в изученные.";});
-  $("#english-word-favorite").addEventListener("click",()=>{const w=words.find(x=>x.en===$("#english-word-term").textContent);if(!w)return;state.favorites=state.favorites.includes(w.id)?state.favorites.filter(x=>x!==w.id):[...state.favorites,w.id];persist();renderWord();});
-  $("#english-game-speak").addEventListener("click",()=>speak($("#english-game-term").textContent));
-  $("#english-game-next").addEventListener("click",()=>{gameIndex++;renderGame();});
+    updateStats();
+  };
+  const loadProgressForCurrentUser = async () => {
+    const response = await fetch("/api/v2/auth/me", { credentials: "same-origin" });
+    if (!response.ok) throw new Error("Не удалось определить пользователя. Войдите в аккаунт ещё раз.");
+    const data = await response.json();
+    const userId = Number(data.user?.id);
+    if (!Number.isInteger(userId) || userId < 1) throw new Error("Не удалось определить профиль обучения.");
+    if (loadedUserId === userId) return;
+    loadedUserId = userId;
+    storageKey = storagePrefix + ":" + userId;
+    state = emptyState();
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
+      if (saved && typeof saved === "object" && !Array.isArray(saved)) {
+        state = { ...emptyState(), ...saved };
+        state.level = levels.includes(state.level) ? state.level : null;
+        state.mode = ["zero", "placement", "level"].includes(state.mode) ? state.mode : "level";
+        state.known = Array.isArray(state.known) ? [...new Set(state.known.filter((id) => validIds.has(id)))] : [];
+        state.favorites = Array.isArray(state.favorites) ? [...new Set(state.favorites.filter((id) => validIds.has(id)))] : [];
+        state.lessons = Number.isSafeInteger(state.lessons) && state.lessons >= 0 ? state.lessons : 0;
+        state.correct = Number.isSafeInteger(state.correct) && state.correct >= 0 ? state.correct : 0;
+        state.answered = Number.isSafeInteger(state.answered) && state.answered >= 0 ? state.answered : 0;
+        state.lessonCursor = Number.isSafeInteger(state.lessonCursor) && state.lessonCursor >= 0 ? state.lessonCursor : 0;
+        state.review = state.review && typeof state.review === "object" && !Array.isArray(state.review) ? state.review : {};
+        if (state.placement && (!Number.isInteger(state.placement.score) || !levels.includes(state.placement.level))) state.placement = null;
+      }
+    } catch (_) {
+      state = emptyState();
+    }
+    updateStats();
+  };
+  const speak = (value) => {
+    if (!("speechSynthesis" in window)) {
+      $("#english-lesson-feedback").textContent = "Озвучивание не поддерживается этим браузером.";
+      return;
+    }
+    speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(value);
+    utterance.lang = "en-US";
+    utterance.rate = 0.82;
+    speechSynthesis.speak(utterance);
+  };
+  const showView = (name) => {
+    app.querySelectorAll("[data-english-view]").forEach((view) => {
+      view.hidden = view.dataset.englishView !== name;
+    });
+    app.querySelectorAll("[data-english-tab]").forEach((button) => {
+      if (button.dataset.englishTab === name) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    });
+  };
+  const updateLevel = () => {
+    $("#english-current-level").textContent = state.level ? "Уровень " + state.level : "Английский";
+    $("#english-level-badge").textContent = state.level || "Не начат";
+  };
+  const updateStats = () => {
+    const accuracy = state.answered ? Math.round((state.correct / state.answered) * 100) + "%" : "—";
+    $("#english-stat-words").textContent = state.known.length;
+    $("#english-stat-accuracy").textContent = accuracy;
+    $("#english-stat-lessons").textContent = state.lessons;
+    $("#english-stat-level").textContent = state.level || "—";
+    $("#english-words-count").textContent = state.known.length + " изучено · " + state.favorites.length + " в избранном";
+    $("#english-stat-note").textContent = state.placement
+      ? "Входной тест: " + state.placement.score + " из 24, ориентир " + state.placement.level + ". Прогресс хранится отдельно для каждого профиля на этом устройстве."
+      : "Уровень можно определить тестом или выбрать вручную. Прогресс хранится отдельно для каждого профиля на этом устройстве.";
+    updateLevel();
+  };
+  const lessonCatalog = () => {
+    const catalog = words.filter((word) => levels.indexOf(word.level) <= levels.indexOf(state.level || "A1"));
+    return state.level === "A1" && state.mode === "zero" ? alphabet.concat(catalog) : catalog;
+  };
+  const wordCatalog = () => {
+    const catalog = words.filter((word) => levels.indexOf(word.level) <= levels.indexOf(state.level || "A1"));
+    return state.level === "A1" && state.mode === "zero" ? alphabet.concat(catalog) : catalog;
+  };
+  const setLevel = (level, mode = "level") => {
+    state.level = levels.includes(level) ? level : "A1";
+    state.mode = mode;
+    state.lessonCursor = 0;
+    persist();
+    $("#english-onboarding").hidden = true;
+    $("#english-placement").hidden = true;
+    $("#english-placement-result").hidden = true;
+    $("#english-lesson").hidden = false;
+    renderLesson();
+  };
+  const renderLesson = () => {
+    const catalog = lessonCatalog();
+    if (!catalog.length) return;
+    lessonIndex = state.lessonCursor % catalog.length;
+    const word = catalog[lessonIndex];
+    const completed = catalog.filter((item) => state.known.includes(item.id)).length;
+    $("#english-lesson-level").textContent = (state.level || "A1") + " · Урок " + (Math.floor(lessonIndex / 10) + 1);
+    $("#english-lesson-progress").textContent = completed + " из " + catalog.length;
+    $("#english-lesson-bar").style.width = Math.min(100, (completed / catalog.length) * 100) + "%";
+    $("#english-lesson-term").textContent = word.en;
+    $("#english-lesson-translation").textContent = word.ru;
+    $("#english-lesson-pronunciation").textContent = word.pronunciation;
+    $("#english-lesson-example").textContent = word.example;
+    $("#english-lesson-feedback").textContent = "";
+    $("#english-lesson-speak").textContent = "Прослушать";
+  };
+  const scheduleReview = (wordId, quality) => {
+    const previous = state.review[wordId] || { intervalDays: 0, repetitions: 0 };
+    let intervalMs;
+    let repetitions = previous.repetitions || 0;
+    let intervalDays = previous.intervalDays || 0;
+    if (quality === "hard") {
+      intervalMs = 10 * 60 * 1000;
+    } else if (quality === "easy") {
+      intervalDays = repetitions === 0 ? 3 : Math.min(90, Math.max(3, intervalDays * 2.5));
+      repetitions += 1;
+      intervalMs = intervalDays * 24 * 60 * 60 * 1000;
+    } else {
+      intervalDays = repetitions === 0 ? 1 : Math.min(60, Math.max(1, intervalDays * 2));
+      repetitions += 1;
+      intervalMs = intervalDays * 24 * 60 * 60 * 1000;
+    }
+    state.review[wordId] = { dueAt: Date.now() + intervalMs, intervalDays, repetitions, quality };
+    if (quality !== "hard" && !state.known.includes(wordId)) state.known.push(wordId);
+  };
+  const renderWord = () => {
+    const catalog = wordCatalog();
+    if (!catalog.length) return;
+    const now = Date.now();
+    const due = catalog
+      .filter((word) => state.review[word.id] && Number(state.review[word.id].dueAt) <= now)
+      .sort((a, b) => Number(state.review[a.id].dueAt) - Number(state.review[b.id].dueAt));
+    const word = due[0] || catalog[wordIndex % catalog.length];
+    currentWordId = word.id;
+    $("#english-word-term").textContent = word.en;
+    $("#english-word-translation").textContent = word.ru;
+    $("#english-word-pronunciation").textContent = word.pronunciation;
+    $("#english-word-favorite").textContent = state.favorites.includes(word.id) ? "★ В избранном" : "☆ В избранное";
+    $("#english-word-feedback").textContent = due.length
+      ? "К повторению сейчас: " + due.length + " слов."
+      : "Пока нет слов к повторению. Можно изучать новые карточки.";
+  };
+  const renderGame = () => {
+    const catalog = wordCatalog();
+    if (!catalog.length) return;
+    const word = catalog[(gameIndex * 7 + 3) % catalog.length];
+    $("#english-game-term").textContent = gameMode === "listen" ? "Прослушай слово" : word.en;
+    $("#english-game-speak").textContent = "Прослушать слово";
+    app.querySelectorAll("[data-english-game-mode]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.englishGameMode === gameMode));
+    });
+    $("#english-game-feedback").textContent = "";
+    const choices = [word, catalog[(gameIndex + 4) % catalog.length], catalog[(gameIndex + 9) % catalog.length]]
+      .filter((choice, index, list) => list.findIndex((item) => item.id === choice.id) === index)
+      .sort((a, b) => a.ru.localeCompare(b.ru));
+    const area = $("#english-game-answers");
+    area.replaceChildren();
+    choices.forEach((choice) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "fc-small-button";
+      button.textContent = choice.ru;
+      button.addEventListener("click", () => {
+        area.querySelectorAll("button").forEach((item) => { item.disabled = true; });
+        state.answered += 1;
+        if (choice.id === word.id) {
+          state.correct += 1;
+          scheduleReview(word.id, "good");
+          $("#english-game-feedback").textContent = "Верно! Отличная работа.";
+        } else {
+          $("#english-game-feedback").textContent = "Почти. Правильный ответ: " + word.ru + ".";
+        }
+        persist();
+      });
+      area.append(button);
+    });
+  };
+  const finishPlacement = () => {
+    let level = "A1";
+    for (const candidate of levels) {
+      if ((placementCorrectByLevel[candidate] || 0) >= 2) level = candidate;
+      else break;
+    }
+    state.placement = { score: placementScore, level };
+    state.level = level;
+    state.mode = "placement";
+    state.lessonCursor = 0;
+    persist();
+    $("#english-placement").hidden = true;
+    $("#english-placement-result").hidden = false;
+    $("#english-result-title").textContent = "Предварительный уровень " + level;
+    $("#english-result-description").textContent = "Результат " + placementScore + " из 24. Это ориентировочная оценка по короткому тесту, а не официальный экзамен. Начните с этого уровня — его можно изменить в любой момент.";
+  };
+  const renderQuestion = () => {
+    const question = questions[placementIndex];
+    selectedAnswer = null;
+    $("#english-test-progress").textContent = "Вопрос " + (placementIndex + 1) + " из " + questions.length + " · " + question[0];
+    $("#english-test-bar").style.width = (placementIndex / questions.length * 100) + "%";
+    $("#english-question").textContent = question[1];
+    $("#english-test-feedback").textContent = "";
+    $("#english-test-next").hidden = true;
+    const area = $("#english-answers");
+    area.replaceChildren();
+    question[2].forEach((answer, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "fc-english-answer";
+      button.textContent = answer;
+      button.addEventListener("click", () => {
+        if (selectedAnswer !== null) return;
+        selectedAnswer = index;
+        area.querySelectorAll("button").forEach((item) => { item.disabled = true; });
+        state.answered += 1;
+        if (index === question[3]) {
+          placementScore += 1;
+          state.correct += 1;
+          placementCorrectByLevel[question[0]] = (placementCorrectByLevel[question[0]] || 0) + 1;
+        }
+        persist();
+        $("#english-test-feedback").textContent = index === question[3] ? "Верно." : "Правильный ответ: " + question[2][question[3]] + ".";
+        $("#english-test-next").hidden = false;
+      });
+      area.append(button);
+    });
+  };
+
+  $("#english-open").addEventListener("click", async () => {
+    const openButton = $("#english-open");
+    openButton.disabled = true;
+    try {
+      await loadProgressForCurrentUser();
+      app.hidden = false;
+      document.getElementById("english-card").hidden = true;
+      showView("learn");
+      $("#english-onboarding").hidden = !!state.level;
+      $("#english-lesson").hidden = !state.level;
+      $("#english-placement").hidden = true;
+      $("#english-placement-result").hidden = true;
+      updateStats();
+      if (state.level) renderLesson();
+    } catch (error) {
+      $("#english-level-badge").textContent = "Ошибка профиля";
+      openButton.title = error.message;
+    } finally {
+      openButton.disabled = false;
+    }
+  });
+  $("#english-close").addEventListener("click", () => {
+    app.hidden = true;
+    document.getElementById("english-card").hidden = false;
+  });
+  document.querySelectorAll("[data-section-target]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (button.dataset.sectionTarget !== "development") app.hidden = true;
+    });
+  });
+  app.querySelectorAll("[data-english-tab]").forEach((button) => {
+    button.addEventListener("click", () => {
+      showView(button.dataset.englishTab);
+      if (button.dataset.englishTab === "words") renderWord();
+      if (button.dataset.englishTab === "games") renderGame();
+      updateStats();
+    });
+  });
+  $("#english-start-zero").addEventListener("click", () => setLevel("A1", "zero"));
+  $("#english-start-test").addEventListener("click", () => {
+    placementIndex = 0;
+    placementScore = 0;
+    placementCorrectByLevel = {};
+    $("#english-onboarding").hidden = true;
+    $("#english-placement").hidden = false;
+    renderQuestion();
+  });
+  $("#english-test-cancel").addEventListener("click", () => {
+    $("#english-placement").hidden = true;
+    $("#english-onboarding").hidden = false;
+  });
+  $("#english-test-next").addEventListener("click", () => {
+    placementIndex += 1;
+    if (placementIndex >= questions.length) finishPlacement();
+    else renderQuestion();
+  });
+  $("#english-result-start").addEventListener("click", () => setLevel(state.level || "A1", "placement"));
+  $("#english-set-level").addEventListener("click", () => setLevel($("#english-manual-level").value));
+  $("#english-change-level").addEventListener("click", () => {
+    state.level = null;
+    state.mode = "level";
+    persist();
+    showView("learn");
+    $("#english-lesson").hidden = true;
+    $("#english-onboarding").hidden = false;
+  });
+  $("#english-lesson-speak").addEventListener("click", () => speak(lessonCatalog()[lessonIndex].en));
+  $("#english-lesson-known").addEventListener("click", () => {
+    const word = lessonCatalog()[lessonIndex];
+    if (!state.known.includes(word.id)) state.known.push(word.id);
+    scheduleReview(word.id, "good");
+    state.lessons += 1;
+    state.lessonCursor = (lessonIndex + 1) % lessonCatalog().length;
+    persist();
+    renderLesson();
+    $("#english-lesson-feedback").textContent = "Сохранено. Следующая карточка готова.";
+  });
+  $("#english-lesson-again").addEventListener("click", () => speak(lessonCatalog()[lessonIndex].en));
+  $("#english-words-next").addEventListener("click", () => { wordIndex += 1; renderWord(); });
+  $("#english-word-speak").addEventListener("click", () => {
+    const word = wordCatalog().find((item) => item.id === currentWordId);
+    if (word) speak(word.en);
+  });
+  $("#english-word-known").addEventListener("click", () => {
+    if (currentWordId !== null) scheduleReview(currentWordId, "good");
+    persist();
+    renderWord();
+  });
+  $("#english-word-hard").addEventListener("click", () => {
+    if (currentWordId !== null) scheduleReview(currentWordId, "hard");
+    persist();
+    $("#english-word-feedback").textContent = "Добавлено в повторение через 10 минут.";
+    renderWord();
+  });
+  $("#english-word-favorite").addEventListener("click", () => {
+    if (currentWordId === null) return;
+    state.favorites = state.favorites.includes(currentWordId)
+      ? state.favorites.filter((id) => id !== currentWordId)
+      : [...state.favorites, currentWordId];
+    persist();
+    renderWord();
+  });
+  $("#english-game-speak").addEventListener("click", () => {
+    const catalog = wordCatalog();
+    const word = catalog[(gameIndex * 7 + 3) % catalog.length];
+    if (word) speak(word.en);
+  });
+  app.querySelectorAll("[data-english-game-mode]").forEach((button) => {
+    button.addEventListener("click", () => {
+      gameMode = button.dataset.englishGameMode === "listen" ? "listen" : "translate";
+      renderGame();
+    });
+  });
+  $("#english-game-next").addEventListener("click", () => { gameIndex += 1; renderGame(); });
   updateStats();
 })();

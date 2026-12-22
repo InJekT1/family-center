@@ -124,7 +124,25 @@ def run_browser_checks(base_url: str) -> None:
         assert page.locator("#finance-card").is_hidden()
         page.locator('[data-section-target="development"]').click()
         page.locator("#health-card").wait_for(state="visible")
+
+        # Compact English course: zero-level path, saved progress, vocabulary, and listening game.
+        page.locator("#english-open").click()
+        page.locator("#english-app").wait_for(state="visible")
+        page.locator("#english-onboarding").wait_for(state="visible")
+        page.locator("#english-start-zero").click()
+        assert page.locator("#english-lesson-term").inner_text() == "A"
+        page.locator("#english-lesson-known").click()
+        assert page.locator("#english-lesson-term").inner_text() == "B"
+        page.locator('[data-english-tab="words"]').click()
+        page.locator("#english-word-favorite").click()
+        page.locator('[data-english-tab="games"]').click()
+        page.locator('[data-english-game-mode="listen"]').click()
+        assert page.locator("#english-game-term").inner_text() == "Прослушай слово"
+        page.locator('[data-english-tab="stats"]').click()
+        assert page.locator("#english-stat-words").inner_text() == "1"
         page.locator('[data-section-target="today"]').click()
+        assert page.locator("#english-app").is_hidden()
+        page.locator("#english-card").wait_for(state="visible")
         page.locator("#tasks-card").wait_for(state="visible")
 
         # Verify the same authenticated UI remains usable at a narrow iPhone-like width.
@@ -198,7 +216,7 @@ def main() -> int:
                 except subprocess.TimeoutExpired:
                     server.kill()
                     server.wait(timeout=5)
-    print("V2 Chromium browser smoke tests passed (login, dashboard, task write, mobile layout, logout).")
+    print("V2 Chromium browser smoke tests passed (login, task write, English course, mobile layout, logout).")
     return 0
 
 

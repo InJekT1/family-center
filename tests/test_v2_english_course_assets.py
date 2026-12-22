@@ -21,25 +21,29 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
     def test_user_can_start_from_zero_choose_level_or_take_placement_test(self):
         for marker in ("english-start-zero", "english-start-test", "english-manual-level"):
             self.assertIn(marker, self.template)
-        self.assertIn("const questions = [", self.script)
-        self.assertEqual(self.script.count('["A1",'), 4)
-        self.assertEqual(self.script.count('["A2",'), 4)
-        self.assertEqual(self.script.count('["B1",'), 4)
-        self.assertEqual(self.script.count('["B2",'), 4)
-        self.assertEqual(self.script.count('["C1",'), 4)
-        self.assertEqual(self.script.count('["C2",'), 4)
+        questions = self.script.split("const questions = [", 1)[1].split("  ];", 1)[0]
+        for level in ("A1", "A2", "B1", "B2", "C1", "C2"):
+            self.assertEqual(questions.count(f'["{level}",'), 4)
 
     def test_zero_path_starts_with_full_alphabet(self):
         letters = re.findall(r'\["([A-Z])","[^"]+","[^"]+","[^"]+"\]', self.script)
         self.assertEqual(len(letters), 26)
         self.assertEqual(set(letters), set("ABCDEFGHIJKLMNOPQRSTUVWXYZ"))
-        self.assertIn('state.mode==="zero"?alphabet.concat(list):list', self.script)
+        self.assertIn('state.level === "A1" && state.mode === "zero" ? alphabet.concat(catalog) : catalog', self.script)
 
-    def test_speech_words_games_and_progress_are_present(self):
+    def test_speech_words_games_and_per_user_progress_are_present(self):
         self.assertIn("SpeechSynthesisUtterance", self.script)
         self.assertIn("english-game-answers", self.template)
         self.assertIn("english-word-favorite", self.template)
-        self.assertIn("fc-v2-english-progress-v2", self.script)
+        self.assertIn("fc-v2-english-progress-v3", self.script)
+        self.assertIn('storagePrefix + ":" + userId', self.script)
+        self.assertIn("loadProgressForCurrentUser", self.script)
+        self.assertIn("lessonCursor", self.script)
+        self.assertIn("scheduleReview", self.script)
+        self.assertIn("dueAt", self.script)
+        self.assertIn('data-english-game-mode="listen"', self.template)
+        self.assertIn('id="english-word-hard"', self.template)
+        self.assertIn("Точность ответов", self.template)
         self.assertIn("state.answered", self.script)
         self.assertIn("state.known", self.script)
 
