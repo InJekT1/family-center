@@ -178,6 +178,27 @@ def build_auth_router(session_dependency):
         return {"authenticated": True, "user": {"id": user.id, "username": user.username,
                 "display_name": user.display_name, "family_id": user.family_id}}
 
+    @scoped.get("/sessions")
+    def sessions(request: Request, db: Session = Depends(session_dependency)):
+        user_id, current_session_id = _session_identity(request, db)
+        if user_id is None:
+            raise HTTPException(status_code=401, detail="Требуется вход")
+        return {"items": [
+            {"is_current": item.session_id == current_session_id,
+             "created_at": item.created_at.isoformat(),
+             "expires_at": item.expires_at.isoformat()}
+            for item in repository.list_user_sessions(db, user_id)
+        ]}
+
+    @scoped.post("/sessions/revoke-others")
+    def revoke_other_sessions(request: Request, _csrf: Annotated[None, Depends(require_csrf)],
+                              db: Session = Depends(session_dependency)):
+        user_id, current_session_id = _session_identity(request, db)
+        if user_id is None:
+            raise HTTPException(status_code=401, detail="Требуется вход")
+        revoked = repository.revoke_other_sessions(db, user_id, current_session_id)
+        return {"revoked": revoked, "current_session_preserved": True}
+
     @scoped.post("/logout")
     def logout(request: Request, response: Response,
                _csrf: Annotated[None, Depends(require_csrf)],
