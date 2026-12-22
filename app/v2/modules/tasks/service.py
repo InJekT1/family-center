@@ -164,8 +164,18 @@ def update_task(db: Session, user: User, task_id: int, payload: TaskUpdate) -> T
             value = value.strip()
         setattr(task, field, value)
     task.updated_at = datetime.utcnow()
+    archived_children = []
+    if values.get("is_archived") is True and task.parent_task_id is None:
+        archived_children = [
+            child for child in repository.get_children(db, user.family_id, task.id)
+            if not child.is_archived
+        ]
+        for child in archived_children:
+            child.is_archived = True
+            child.updated_at = task.updated_at
     next_task = _next_task(task) if values.get("is_completed") is True and not was_completed else None
     db.add(task)
+    db.add_all(archived_children)
     if next_task is not None:
         db.add(next_task)
     if next_task is not None:

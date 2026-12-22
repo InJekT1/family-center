@@ -90,6 +90,29 @@ class V2TaskBatchArchiveApiTests(unittest.TestCase):
                                     headers=self.headers(self.owner))
         self.assertFalse(restored.json()["is_archived"])
 
+    def test_archiving_parent_archives_open_subtasks_and_keeps_history(self):
+        parent = self.create("Parent")
+        child_response = self.owner.post(
+            "/api/v2/tasks",
+            json={"title": "Child", "is_shared": True, "parent_task_id": parent["id"]},
+            headers=self.headers(self.owner),
+        )
+        self.assertEqual(child_response.status_code, 201, child_response.text)
+        child = child_response.json()
+        archived = self.owner.patch(
+            f"/api/v2/tasks/{parent['id']}", json={"is_archived": True},
+            headers=self.headers(self.owner),
+        )
+        self.assertEqual(archived.status_code, 200)
+        rows = {item["id"]: item for item in self.owner.get(
+            "/api/v2/tasks?include_archived=true"
+        ).json()["items"]}
+        self.assertTrue(rows[parent["id"]]["is_archived"])
+        self.assertTrue(rows[child["id"]]["is_archived"])
+        visible = {item["id"] for item in self.owner.get("/api/v2/tasks").json()["items"]}
+        self.assertNotIn(parent["id"], visible)
+        self.assertNotIn(child["id"], visible)
+
     def test_batch_rejects_duplicate_ids_and_unknown_fields(self):
         task = self.create("Unique")
         duplicate = self.member.post("/api/v2/tasks/complete-batch",
