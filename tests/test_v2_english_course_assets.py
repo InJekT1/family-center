@@ -58,6 +58,24 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertNotIn('$("#english-open")', self.script)
         self.assertIn('document.getElementById("english-level-badge").textContent', self.script)
 
+    def test_expanded_levels_are_loaded_as_v2_data_modules(self):
+        for level in ("a2", "b1", "b2", "c1", "c2"):
+            asset = f"english_content_{level}.js"
+            self.assertIn(asset, self.template)
+            self.assertLess(self.template.index(asset), self.template.index("/assets/v2/english.js"))
+            source = (ROOT / "static/v2" / asset).read_text(encoding="utf-8")
+            self.assertIn(f"FC_ENGLISH_CONTENT.{level.upper()}", source)
+            self.assertIn("window.FC_ENGLISH_CONTENT", source)
+            self.assertNotIn("localStorage", source)
+        self.assertIn("const importedVocabulary", self.script)
+        self.assertIn("a2VocabularyExtension", self.script)
+        self.assertIn('["B1", 30000]', self.script)
+        self.assertIn('["B2", 40000]', self.script)
+        self.assertIn('["C1", 50000]', self.script)
+        self.assertIn('["C2", 60000]', self.script)
+        self.assertIn("const availableGrammarIds", self.script)
+        self.assertIn("state.level.toLowerCase() + \"-\" + index", self.script)
+
     def test_a1_vocabulary_has_seven_hundred_curated_unique_units(self):
         source = (ROOT / "static/v2/english_a1_full.js").read_text(encoding="utf-8")
         match = re.search(r"FC_ENGLISH_A1_FULL\s*=\s*(\[[\s\S]*\]);", source)
