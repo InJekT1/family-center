@@ -161,6 +161,12 @@ jobs:
           VOICE_UPLOAD_DIR: /tmp/family-center-voice
         run: python -m unittest tests.test_v2_deployment_config -v
 
+      - name: Run v2 English course tests
+        env:
+          SESSION_SECRET: ci-only-session-secret
+          VOICE_UPLOAD_DIR: /tmp/family-center-voice
+        run: python -m unittest tests.test_v2_english_course_assets -v
+
       - name: Run v2 premium dashboard asset tests
         env:
           SESSION_SECRET: ci-only-session-secret
@@ -231,6 +237,7 @@ jobs:
           node --check static/english_course.js
           node --check static/v2/settings.js
           node --check static/v2/today.js
+          node --check static/v2/english.js
 
       - name: Check inline JavaScript syntax
         run: |
