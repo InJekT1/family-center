@@ -476,6 +476,27 @@ class V2FinanceApiTests(unittest.TestCase):
             outsider.close()
 
 
+
+    def test_breakdown_separates_shared_and_personal_transactions(self):
+        headers = self.headers()
+        shared = self.client.post("/api/v2/finance/transactions", json={
+            "entry_type": "expense", "category": "Продукты", "amount": 1250,
+            "comment": "Общий расход",
+        }, headers=headers)
+        personal = self.client.post("/api/v2/finance/transactions", json={
+            "entry_type": "expense", "category": "Кофе", "amount": 180,
+            "comment": "Личный расход", "is_personal": True,
+        }, headers=headers)
+        self.assertEqual(shared.status_code, 201, shared.text)
+        self.assertEqual(personal.status_code, 201, personal.text)
+        report = self.client.get("/api/v2/finance/breakdown")
+        self.assertEqual(report.status_code, 200, report.text)
+        data = report.json()
+        self.assertEqual(data["shared"]["expense"], 1250)
+        self.assertEqual(data["personal"]["expense"], 180)
+        self.assertEqual(data["shared"]["by_category"]["Продукты"]["expense"], 1250)
+        self.assertEqual(data["personal"]["by_category"]["Кофе"]["expense"], 180)
+
     def test_mandatory_overview_reports_paid_and_overdue_items(self):
         paid = self.client.post("/api/v2/finance/mandatory", json={
             "title": "Интернет", "expected_amount": 900, "due_day": 1,
