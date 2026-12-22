@@ -219,6 +219,7 @@
         <div class="fc-data-list" id="shopping-list"><p class="fc-list-empty">Список пока пуст.</p></div>
         <button type="button" class="fc-text-button" id="shopping-history-toggle" aria-expanded="false">История покупок</button>
         <div class="fc-data-list" id="shopping-history-list" hidden></div>
+        <button type="button" class="fc-small-button fc-shopping-clear" id="shopping-history-clear" hidden>Очистить купленное</button>
         <form class="fc-quick-form fc-shopping-form" id="quick-shopping-form">
           <input name="title" maxlength="200" placeholder="Что купить?" aria-label="Что купить" required>
           <input name="quantity" maxlength="60" placeholder="Количество (необязательно)" aria-label="Количество">
@@ -269,6 +270,16 @@
             <input name="store_name" maxlength="100" placeholder="Магазин для этих покупок">
             <button type="submit" class="fc-small-button">Собрать список на неделю</button>
             <p class="fc-form-hint">Повторы и товары, уже находящиеся в активном списке, будут пропущены.</p>
+          </form>
+        </details>
+        <details class="fc-meal-tools">
+          <summary>Перенести недельное меню на даты</summary>
+          <form class="fc-meal-form" id="weekly-menu-copy-form">
+            <label>Начать с даты <input name="from_date" type="date" required></label>
+            <label>Количество дней <input name="days" type="number" min="1" max="31" value="7" required></label>
+            <label class="fc-check-line"><input name="replace_existing" type="checkbox"> Заменить уже заполненные блюда</label>
+            <button type="submit" class="fc-small-button">Перенести меню</button>
+            <p class="fc-form-hint">По умолчанию существующие блюда сохраняются. Можно перенести от 1 до 31 дня.</p>
           </form>
         </details>
         <details class="fc-meal-tools">

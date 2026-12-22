@@ -463,6 +463,8 @@
     if (!response.ok) throw new Error("Сессия завершена. Войдите снова.");
     const snapshot = await response.json();
     const currentDate = snapshot.date || localDateString(new Date());
+    const copyStartDate = document.querySelector('#weekly-menu-copy-form [name="from_date"]');
+    if (copyStartDate && !copyStartDate.value) copyStartDate.value = currentDate;
     if (!selectedCalendarDate) selectedCalendarDate = currentDate;
     const agendaStart = new Date(selectedCalendarDate + "T00:00:00");
     const agendaEnd = new Date(selectedCalendarDate + "T23:59:59");
@@ -806,6 +808,8 @@
         row.append(copy, restore);
         historyList.append(row);
       });
+      const clearHistory = document.getElementById("shopping-history-clear");
+      if (clearHistory) clearHistory.hidden = result.items.length === 0;
       if (result.total > result.items.length) {
         const more = document.createElement("p");
         more.className = "fc-list-empty";
@@ -818,6 +822,26 @@
       failed.className = "fc-list-empty";
       failed.textContent = error.message;
       historyList.append(failed);
+    }
+  });
+
+  document.getElementById("shopping-history-clear")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    if (!window.confirm("Удалить всю историю купленных товаров этой семьи? Активный список не изменится.")) return;
+    button.disabled = true;
+    try {
+      const result = await apiRequest("/api/v2/shopping/items/purchased", { method: "DELETE" });
+      historyList.replaceChildren();
+      const empty = document.createElement("p");
+      empty.className = "fc-list-empty";
+      empty.textContent = "История очищена. Удалено товаров: " + result.deleted_count + ".";
+      historyList.append(empty);
+      button.hidden = true;
+      await showDashboard();
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+    } finally {
+      button.disabled = false;
     }
   });
 
@@ -938,6 +962,37 @@
       document.getElementById("dashboard-note").textContent =
         "Из недельного меню добавлено: " + result.created_count
         + ". Уже было в списке: " + result.skipped_count + ".";
+      await showDashboard();
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  document.getElementById("weekly-menu-copy-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const button = form.querySelector('button[type="submit"]');
+    const days = Number(values.get("days"));
+    if (!values.get("from_date") || !Number.isInteger(days) || days < 1 || days > 31) {
+      document.getElementById("dashboard-note").textContent = "Выберите дату и диапазон от 1 до 31 дня.";
+      return;
+    }
+    button.disabled = true;
+    try {
+      const result = await apiRequest("/api/v2/meals/week/copy-to-dated", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          from_date: values.get("from_date"),
+          days,
+          replace_existing: values.get("replace_existing") === "on"
+        })
+      });
+      document.getElementById("dashboard-note").textContent =
+        "Перенесено блюд: " + result.copied_count + ". Сохранено без изменений: " + result.skipped_count + ".";
       await showDashboard();
     } catch (error) {
       document.getElementById("dashboard-note").textContent = error.message;

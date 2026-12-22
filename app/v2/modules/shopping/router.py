@@ -49,14 +49,6 @@ def build_shopping_router(session_dependency):
             "offset": offset,
         }
 
-    @router.delete("/purchased")
-    def clear_purchased(
-        _csrf=Depends(require_csrf),
-        user: User = Depends(current_user),
-        db: Session = Depends(session_dependency),
-    ):
-        return {"deleted_count": service.delete_purchased_items(db, user)}
-
     @router.patch("/{item_id}")
     def patch_item(
         item_id: int,

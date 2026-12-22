@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ...modules.identity.models import User
@@ -84,20 +84,6 @@ def delete_item(db: Session, user: User, item_id: int) -> bool:
     db.delete(item)
     db.commit()
     return True
-
-
-def delete_purchased_items(db: Session, user: User) -> int:
-    """Clear only purchased items belonging to the current family."""
-    if user.family_id is None:
-        return 0
-    result = db.execute(
-        delete(ShoppingItem).where(
-            ShoppingItem.family_id == user.family_id,
-            ShoppingItem.is_purchased.is_(True),
-        )
-    )
-    db.commit()
-    return int(result.rowcount or 0)
 
 
 def serialize_item(item: ShoppingItem) -> dict:

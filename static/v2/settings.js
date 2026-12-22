@@ -61,6 +61,27 @@
         const role = document.createElement("small");
         role.textContent = member.role || "";
         row.append(name, role);
+        if (family.is_admin && member.role !== "admin") {
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "fc-small-button";
+          remove.textContent = "Исключить";
+          remove.setAttribute("aria-label", "Исключить из семьи: " + (member.display_name || "участник"));
+          remove.addEventListener("click", async () => {
+            if (!window.confirm("Исключить «" + (member.display_name || "участника") + "» из семьи? Его личные данные не удалятся.")) return;
+            remove.disabled = true;
+            try {
+              await apiRequest("/api/v2/family/members/" + member.id, { method: "DELETE" });
+              await loadSettings();
+              await refreshDashboard();
+              document.getElementById("dashboard-note").textContent = "Участник исключён из семейного пространства.";
+            } catch (error) {
+              document.getElementById("dashboard-note").textContent = error.message;
+              remove.disabled = false;
+            }
+          });
+          row.append(remove);
+        }
         membersList.append(row);
       });
       if (!(family.members || []).length) {

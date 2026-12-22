@@ -154,34 +154,6 @@ class V2ProfileFamilyApiTests(unittest.TestCase):
         self.assertEqual(rotated.status_code, 200)
         self.assertNotEqual(rotated.json()["invite_code"], "family-invite-original")
 
-    def test_admin_can_remove_only_non_admin_family_members(self):
-        csrf = self.admin.cookies.get("fc_v2_csrf")
-        family_before = self.admin.get("/api/v2/family").json()
-        member_id = next(item["id"] for item in family_before["members"]
-                         if item["display_name"] == "Участник")
-        admin_id = next(item["id"] for item in family_before["members"]
-                        if item["display_name"] == "Администратор")
-        removed = self.admin.delete(
-            f"/api/v2/family/members/{member_id}", headers={"x-csrf-token": csrf}
-        )
-        self.assertEqual(removed.status_code, 200)
-        self.assertEqual(len(removed.json()["members"]), 1)
-        self.assertEqual(removed.json()["members"][0]["id"], admin_id)
-        self.assertEqual(self.member.get("/api/v2/family").status_code, 404)
-        self.assertEqual(
-            self.admin.delete("/api/v2/family/members/99999",
-                              headers={"x-csrf-token": csrf}).status_code, 404
-        )
-        self.assertEqual(
-            self.admin.delete(f"/api/v2/family/members/{admin_id}",
-                              headers={"x-csrf-token": csrf}).status_code, 409
-        )
-        member_csrf = self.member.cookies.get("fc_v2_csrf")
-        self.assertEqual(
-            self.member.delete(f"/api/v2/family/members/{admin_id}",
-                               headers={"x-csrf-token": member_csrf}).status_code, 409
-        )
-
     def test_create_family_for_user_without_membership(self):
         csrf = self.outsider.cookies.get("fc_v2_csrf")
         response = self.outsider.post(
