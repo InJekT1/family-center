@@ -1,6 +1,7 @@
 /* Family Center premium interface layer.
    Kept separate from feature styles so the visual system can evolve safely. */
 :root {
+  color-scheme: dark;
   --fc-bg: #101318;
   --fc-surface: #191e26;
   --fc-surface-raised: #202733;
@@ -24,6 +25,7 @@
   -moz-osx-font-smoothing: grayscale;
 }
 :root[data-theme="light"] {
+  color-scheme: light;
   --fc-bg: #f2f0eb;
   --fc-surface: #fffefa;
   --fc-surface-raised: #ffffff;
@@ -197,4 +199,53 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+}
+
+/* Polished states shared by every V2 module. */
+::selection { color: #17191d; background: rgba(211, 185, 141, .72); }
+:root[data-theme="light"] ::selection { color: #fff; background: #8b7049; }
+input, select, textarea { color-scheme: inherit; }
+.fc-card, .fc-login-card { border-color: var(--fc-border); }
+.fc-card:focus-within { border-color: color-mix(in srgb, var(--fc-accent) 38%, var(--fc-border)); }
+.fc-small-button, .fc-primary-button, .fc-text-button, .fc-quick-form button,
+.fc-calendar-controls button, .fc-finance-account-row button {
+  transition: background .18s ease, border-color .18s ease, color .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+.fc-small-button:hover, .fc-calendar-controls button:hover, .fc-finance-account-row button:hover {
+  border-color: color-mix(in srgb, var(--fc-accent) 45%, var(--fc-border));
+  background: var(--fc-surface-raised);
+}
+.fc-primary-button:hover, .fc-quick-form button:hover { box-shadow: 0 7px 20px color-mix(in srgb, var(--fc-accent-strong) 24%, transparent); }
+.fc-data-row:focus-within, .fc-check-line:focus-within { color: var(--fc-text); }
+.fc-event-row, .fc-finance-row, .fc-birthday-row { border-color: var(--fc-border); }
+.fc-meal-tools, .fc-task-editor, .fc-recipe-edit, .fc-recipe-select { border-color: var(--fc-border); }
+.fc-bottom-nav { border-color: color-mix(in srgb, var(--fc-accent) 16%, var(--fc-border)); }
+.fc-nav-item[aria-current="page"] { background: color-mix(in srgb, var(--fc-accent) 12%, var(--fc-surface-soft)); }
+.fc-login-form input:focus, .fc-meal-form input:focus, .fc-meal-form select:focus,
+.fc-meal-form textarea:focus, .fc-quick-form input:focus, .fc-calendar-controls input:focus,
+.fc-calendar-task-tools select:focus, .fc-finance-form input:focus, .fc-finance-form select:focus,
+.fc-finance-account-row input:focus, .fc-finance-income-row input:focus,
+.fc-finance-income-row select:focus {
+  border-color: var(--fc-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fc-accent) 15%, transparent);
+  outline: none;
+}
+@media (min-width: 721px) and (max-width: 980px) {
+  .fc-app { padding-left: 24px; padding-right: 24px; }
+  .fc-card { padding: 19px; }
+}
+@media (max-width: 720px) {
+  .fc-app { padding-top: 12px; }
+  .fc-topbar { backdrop-filter: blur(20px); }
+  .fc-heading h1 { line-height: 1.02; }
+  .fc-card { box-shadow: 0 14px 36px rgba(0, 0, 0, .13); }
+  .fc-bottom-nav { backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); }
+}
+@media (max-width: 380px) {
+  .fc-brand-caption { max-width: 160px; }
+  .fc-finance-income-row { grid-template-columns: minmax(0, 1fr) 68px; }
+  .fc-settings-checks { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fc-card:hover, .fc-icon-button:hover { transform: none; }
 }
