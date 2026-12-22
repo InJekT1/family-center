@@ -79,7 +79,7 @@ class PremiumDashboardAssetTests(unittest.TestCase):
         self.assertIn('id="auth-revoke-other-sessions"', self.template)
         self.assertIn('"/api/v2/auth/sessions"', settings)
         self.assertIn('"/api/v2/auth/sessions/revoke-others"', settings)
-        self.assertIn("current_session_preserved", settings)
+        self.assertIn("Текущий сеанс сохранён.", settings)
 
     def test_family_member_can_leave_without_exposing_admin_action(self):
         settings = (ROOT / "static/v2/settings.js").read_text(encoding="utf-8")
