@@ -19,9 +19,44 @@
   const legacyLevelWords = [["because","потому что","бикоз","I smile because I am happy."],["usually","обычно","южуэли","I usually walk."],["although","хотя","олзоу","Although it rains, we go."],["environment","окружающая среда","инвайронмент","We protect the environment."],["achievement","достижение","эчивмент","It was a great achievement."],["reliable","надёжный","рилайэбл","This source is reliable."]].map(([en, ru, pronunciation, example], index) => ({
     id: 22 + index, en, ru, pronunciation, example, level: index < 2 ? "A2" : "B1"
   }));
+  const importedVocabulary = () => {
+    const content = window.FC_ENGLISH_CONTENT || {};
+    const output = [];
+    const append = (level, idBase, rows, topic) => {
+      rows.forEach((row, index) => {
+        if (!Array.isArray(row) || !row[0] || !row[1]) return;
+        output.push({
+          id: idBase + index, en: String(row[0]).trim(), ru: String(row[1]).trim(),
+          pronunciation: "", example: String(row[2] || ""), exampleRu: String(row[3] || ""),
+          topic: topic || "", level
+        });
+      });
+    };
+    const a2 = content.A2 || {};
+    let a2Index = 0;
+    (a2.vocab || []).forEach((group) => {
+      append("A2", 20000 + a2Index, group.items || [], group.title || "");
+      a2Index += (group.items || []).length;
+    });
+    (a2.a2VocabularyExtension || []).flat(2).forEach((row) => {
+      if (!Array.isArray(row)) return;
+      append("A2", 20000 + a2Index, [row], "Расширенная лексика");
+      a2Index += 1;
+    });
+    [["B1", 30000], ["B2", 40000], ["C1", 50000], ["C2", 60000]].forEach(([level, idBase]) => {
+      let index = 0;
+      ((content[level] || {}).themes || []).forEach((theme) => {
+        (theme[1] || []).forEach((row) => {
+          append(level, idBase + index, [row], theme[0] || "");
+          index += 1;
+        });
+      });
+    });
+    return output;
+  };
   const words = (window.FC_ENGLISH_A1_FULL || []).map(([id, en, ru, pronunciation, example, exampleRu, topic]) => ({
     id, en, ru, pronunciation, example, exampleRu, topic, level: "A1"
-  })).concat(legacyLevelWords);
+  })).concat(legacyLevelWords, importedVocabulary());
   const questions = [
     ["A1","Choose the correct word: «яблоко»",["apple","apply","April"],0],
     ["A1","Complete: I ___ a student.",["am","is","are"],0],
@@ -92,7 +127,11 @@
         state.answered = Number.isSafeInteger(state.answered) && state.answered >= 0 ? state.answered : 0;
         state.lessonCursor = Number.isSafeInteger(state.lessonCursor) && state.lessonCursor >= 0 ? state.lessonCursor : 0;
         state.review = state.review && typeof state.review === "object" && !Array.isArray(state.review) ? state.review : {};
-        state.grammarCompleted = Array.isArray(state.grammarCompleted) ? [...new Set(state.grammarCompleted.filter((id) => (window.FC_ENGLISH_GRAMMAR_A1 || []).some((unit) => unit.id === id)))] : [];
+        const availableGrammarIds = new Set([
+          ...(window.FC_ENGLISH_GRAMMAR_A1 || []).map((unit) => unit.id),
+          ...levels.flatMap((level) => (((window.FC_ENGLISH_CONTENT || {})[level] || {}).grammar || []).map((_, index) => level.toLowerCase() + "-" + index))
+        ]);
+        state.grammarCompleted = Array.isArray(state.grammarCompleted) ? [...new Set(state.grammarCompleted.filter((id) => availableGrammarIds.has(id)))] : [];
         state.grammarAnswered = Number.isSafeInteger(state.grammarAnswered) && state.grammarAnswered >= 0 ? state.grammarAnswered : 0;
         state.grammarCorrect = Number.isSafeInteger(state.grammarCorrect) && state.grammarCorrect >= 0 ? state.grammarCorrect : 0;
         const savedDaily = state.daily && typeof state.daily === "object" && !Array.isArray(state.daily) ? state.daily : {};
@@ -150,10 +189,20 @@
     renderDailyPlan();
     $("#english-stat-minutes").textContent = state.daily.totalMinutes;
     $("#english-stat-days").textContent = state.daily.completedDates.length;
-    $("#english-stat-grammar").textContent = state.grammarCompleted.length + "/" + (window.FC_ENGLISH_GRAMMAR_A1 || []).length;
+    const currentGrammar = grammarCatalog();
+    const completedGrammar = currentGrammar.filter((unit) => state.grammarCompleted.includes(unit.id)).length;
+    $("#english-stat-grammar").textContent = completedGrammar + "/" + currentGrammar.length;
   };
   const normalizeTerm = (value) => String(value || "").trim().toLocaleLowerCase("en").replace(/\s+/g, " ");
-  const uniqueCatalog = (items) => [...new Map(items.map((item) => [(item.id >= 100 && item.id < 126 ? "letter:" : "word:") + normalizeTerm(item.en), item])).values()];
+  const uniqueCatalog = (items) => {
+    const seen = new Set();
+    return items.filter((item) => {
+      const key = (item.id >= 100 && item.id < 126 ? "letter:" : "word:") + normalizeTerm(item.en);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  };
   const A1_WORD_TARGET = 700;
   const dailySteps = [
     { title: "Новые слова", duration: 5, description: "Пройди несколько карточек, послушай произношение и прочитай примеры.", view: "learn" },
@@ -303,7 +352,26 @@
       area.append(button);
     });
   };
-  const grammarCatalog = () => Array.isArray(window.FC_ENGLISH_GRAMMAR_A1) ? window.FC_ENGLISH_GRAMMAR_A1 : [];
+  const grammarCatalog = () => {
+    if (!state.level || state.level === "A1") return Array.isArray(window.FC_ENGLISH_GRAMMAR_A1) ? window.FC_ENGLISH_GRAMMAR_A1 : [];
+    const imported = ((window.FC_ENGLISH_CONTENT || {})[state.level] || {}).grammar || [];
+    return imported.map((unit, index) => {
+      const question = Array.isArray(unit.qs) ? unit.qs[0] : null;
+      const options = question && Array.isArray(question[1]) ? question[1] : [];
+      const correct = question ? options.indexOf(question[2]) : -1;
+      const examples = Array.isArray(unit.examples) ? unit.examples : [];
+      return {
+        id: state.level.toLowerCase() + "-" + index,
+        title: unit.title || "Грамматика",
+        explanation: unit.theory || "",
+        formula: unit.goal || "",
+        example: examples.map((item) => item[0] + (item[1] ? " — " + item[1] : "")).join(" · "),
+        question: question ? question[0] : "Повтори правило и примеры.",
+        options, answer: correct >= 0 ? correct : 0,
+        why: question ? question[3] || "" : ""
+      };
+    });
+  };
   const renderGrammar = () => {
     const catalog = grammarCatalog();
     if (!catalog.length) return;
@@ -324,7 +392,7 @@
     $("#english-grammar-explanation").textContent = unit.explanation;
     $("#english-grammar-formula").textContent = unit.formula;
     $("#english-grammar-example").textContent = unit.example;
-    $("#english-grammar-progress").textContent = state.grammarCompleted.length + " из " + catalog.length + " тем изучено";
+    $("#english-grammar-progress").textContent = catalog.filter((item) => state.grammarCompleted.includes(item.id)).length + " из " + catalog.length + " тем изучено";
     $("#english-grammar-question").textContent = unit.question;
     $("#english-grammar-feedback").textContent = "";
     $("#english-grammar-next").textContent = grammarIndex === catalog.length - 1 ? "К первой теме" : "Следующая тема";
@@ -351,7 +419,7 @@
           $("#english-grammar-feedback").textContent = "Пока ошибка. " + unit.why;
         }
         persist();
-        $("#english-grammar-progress").textContent = state.grammarCompleted.length + " из " + catalog.length + " тем изучено";
+    $("#english-grammar-progress").textContent = catalog.filter((item) => state.grammarCompleted.includes(item.id)).length + " из " + catalog.length + " тем изучено";
       });
       answers.append(button);
     });
