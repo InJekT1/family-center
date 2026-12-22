@@ -112,6 +112,13 @@ def run_browser_checks(base_url: str) -> None:
         page.locator('[data-section-target="finance"]').click()
         page.locator("#finance-card").wait_for(state="visible")
         assert page.locator("#shopping-card").is_hidden()
+
+        # The selected section must survive a full page reload and session restoration.
+        page.reload(wait_until="domcontentloaded")
+        page.locator("#dashboard-content").wait_for(state="visible", timeout=15000)
+        page.locator("#finance-card").wait_for(state="visible", timeout=10000)
+        assert page.locator("#shopping-card").is_hidden()
+
         page.locator('[data-section-target="family"]').click()
         page.locator("#birthdays-card").wait_for(state="visible")
         assert page.locator("#finance-card").is_hidden()
