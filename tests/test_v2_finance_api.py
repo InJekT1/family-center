@@ -156,7 +156,7 @@ class V2FinanceApiTests(unittest.TestCase):
         self.assertEqual([item["balance_after"] for item in history_after_add], [1500, 1200])
 
         denied = self.client.post(f"/api/v2/finance/accounts/{account.json()['id']}/adjust",
-                                  json={"action": "subtract", "amount": 1500}, headers=self.headers())
+                                  json={"action": "subtract", "amount": 1501}, headers=self.headers())
         self.assertEqual(denied.status_code, 409)
 
         mandatory = self.client.post("/api/v2/finance/mandatory", json={

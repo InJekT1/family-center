@@ -37,6 +37,15 @@ def build_meals_router(session_dependency):
             raise HTTPException(status_code=422, detail="Некорректный диапазон дат")
         return {"items": service.list_dated_slots(db, user, from_date, end)}
 
+    @router.get("/dated/ingredients")
+    def get_dated_ingredients(
+        from_date: date = Query(...), to_date: date = Query(...),
+        user: User = Depends(current_user), db: Session = Depends(session_dependency),
+    ):
+        if to_date < from_date or (to_date - from_date).days > 366:
+            raise HTTPException(status_code=422, detail="Некорректный диапазон дат")
+        return {"items": service.dated_ingredients(db, user, from_date, to_date)}
+
     @router.put("/dated/{plan_date}/{meal_type}")
     def put_dated_slot(plan_date: date, meal_type: str, payload: MealSlotUpdate,
                        _csrf=Depends(require_csrf), user: User = Depends(current_user),

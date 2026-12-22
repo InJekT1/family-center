@@ -226,6 +226,27 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         )
         self.assertEqual(removed.status_code, 204)
 
+    def test_dated_ingredients_aggregate_range_and_deduplicate_case_insensitively(self):
+        first = self.create_recipe(title="Завтрак", ingredients="Молоко; Соль, сахар")
+        second = self.create_recipe(title="Ужин", ingredients="молоко\\nПерец; САХАР")
+        for day, recipe in (
+            ("2026-12-24", first), ("2026-12-25", second),
+        ):
+            response = self.client.put(
+                f"/api/v2/meals/dated/{day}/dinner",
+                json={"recipe_id": recipe["id"]}, headers=self.headers(),
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+        result = self.client.get(
+            "/api/v2/meals/dated/ingredients?from_date=2026-12-24&to_date=2026-12-25"
+        )
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.json()["items"], ["Молоко", "Соль", "сахар", "Перец"])
+        invalid = self.client.get(
+            "/api/v2/meals/dated/ingredients?from_date=2026-12-25&to_date=2026-12-24"
+        )
+        self.assertEqual(invalid.status_code, 422)
+
     def test_weekly_ingredients_support_semicolon_and_case_insensitive_deduplication(self):
         first = self.create_recipe(title="Первое блюдо", ingredients="Молоко; Соль, сахар")
         second = self.create_recipe(title="Второе блюдо", ingredients="молоко\\nПерец; САХАР")

@@ -141,5 +141,25 @@ def weekly_ingredients(db: Session, user: User) -> list[str]:
     return ingredients
 
 
+def dated_ingredients(
+    db: Session, user: User, from_date: date, to_date: date
+) -> list[str]:
+    """Collect recipe ingredients for a dated menu range without duplicates."""
+    ingredients: list[str] = []
+    seen: set[str] = set()
+    for slot in list_dated_slots(db, user, from_date, to_date):
+        if not slot["recipe_id"]:
+            continue
+        recipe = get_recipe(db, user, slot["recipe_id"])
+        if recipe is None:
+            continue
+        for ingredient in _ingredient_parts(recipe.ingredients):
+            key = ingredient.casefold()
+            if key not in seen:
+                ingredients.append(ingredient)
+                seen.add(key)
+    return ingredients
+
+
 def next_seven_days(today: date) -> tuple[date, date]:
     return today, today + timedelta(days=6)
