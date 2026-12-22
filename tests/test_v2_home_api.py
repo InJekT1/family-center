@@ -159,6 +159,22 @@ class V2HomeApiTests(unittest.TestCase):
                                       headers={"x-csrf-token": self._csrf(self.outsider)})
         self.assertEqual(response.status_code, 409)
 
+    def test_reminder_horizon_can_be_adjusted(self):
+        headers = {"x-csrf-token": self._csrf(self.owner)}
+        today = date.today()
+        for name, days in (("Soon", 10), ("Later", 50)):
+            response = self.owner.post("/api/v2/home/items", json={
+                "item_name": name,
+                "maintenance_date": (today + timedelta(days=days)).isoformat(),
+                "is_shared": True,
+            }, headers=headers)
+            self.assertEqual(response.status_code, 201, response.text)
+        short = self.owner.get("/api/v2/home/items/reminders?days_after=30").json()["items"]
+        long = self.owner.get("/api/v2/home/items/reminders?days_after=60").json()["items"]
+        self.assertEqual({item["item_name"] for item in short}, {"Soon"})
+        self.assertEqual({item["item_name"] for item in long}, {"Soon", "Later"})
+        self.assertEqual(self.owner.get("/api/v2/home/items/reminders?days_after=500").status_code, 422)
+
 
 if __name__ == "__main__":
     unittest.main()

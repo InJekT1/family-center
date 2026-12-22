@@ -158,6 +158,23 @@ class V2CalendarAgendaApiTests(unittest.TestCase):
         finally:
             member.close()
 
+    def test_agenda_include_completed_filters_completed_events_too(self):
+        event = self.client.post("/api/v2/calendar/events", json={
+            "title": "Completed event", "starts_at": "2026-12-22T10:00:00",
+        }, headers=self.headers).json()
+        completed = self.client.post(
+            f"/api/v2/calendar/events/{event['id']}/complete", headers=self.headers
+        )
+        self.assertEqual(completed.status_code, 200, completed.text)
+        params = {
+            "from_at": "2026-12-22T00:00:00", "to_at": "2026-12-22T23:59:59",
+            "include_completed": "false",
+        }
+        agenda = self.client.get("/api/v2/calendar/events/agenda", params=params)
+        self.assertEqual(agenda.status_code, 200)
+        self.assertEqual(agenda.json()["events"], [])
+        self.assertEqual(agenda.json()["items"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

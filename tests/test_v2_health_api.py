@@ -129,6 +129,22 @@ class V2HealthApiTests(unittest.TestCase):
         }, headers={"x-csrf-token": self._csrf(self.outsider)})
         self.assertEqual(outsider.status_code, 409)
 
+    def test_reminders_endpoint_supports_custom_horizon_and_hides_completed(self):
+        headers = {"x-csrf-token": self._csrf(self.owner)}
+        today = date.today()
+        for title, offset, state in (("Soon", 20, "planned"), ("Later", 45, "active"), ("Done", 5, "completed")):
+            response = self.owner.post("/api/v2/health/records", json={
+                "member_name": "Synthetic member", "title": title,
+                "reminder_date": (today + timedelta(days=offset)).isoformat(),
+                "status": state, "is_shared": True,
+            }, headers=headers)
+            self.assertEqual(response.status_code, 201, response.text)
+        short = self.owner.get("/api/v2/health/records/reminders?days=30")
+        self.assertEqual({item["title"] for item in short.json()["items"]}, {"Soon"})
+        long = self.owner.get("/api/v2/health/records/reminders?days=60")
+        self.assertEqual({item["title"] for item in long.json()["items"]}, {"Soon", "Later"})
+        self.assertEqual(self.owner.get("/api/v2/health/records/reminders?days=500").status_code, 422)
+
 
 if __name__ == "__main__":
     unittest.main()

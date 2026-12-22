@@ -238,6 +238,24 @@ class V2TaskCalendarApiTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 422)
 
+    def test_task_list_can_be_filtered_by_due_date_range(self):
+        first = self.client.post("/api/v2/tasks", json={
+            "title": "До диапазона", "due_at": "2026-12-20T09:00:00",
+        }, headers=self.headers()).json()
+        inside = self.client.post("/api/v2/tasks", json={
+            "title": "В диапазоне", "due_at": "2026-12-22T09:00:00",
+        }, headers=self.headers()).json()
+        self.client.post("/api/v2/tasks", json={"title": "Без срока"}, headers=self.headers())
+        params = {"due_from": "2026-12-21T00:00:00", "due_to": "2026-12-23T00:00:00"}
+        response = self.client.get("/api/v2/tasks", params=params)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([item["id"] for item in response.json()["items"]], [inside["id"]])
+        self.assertNotIn(first["id"], [item["id"] for item in response.json()["items"]])
+        invalid = self.client.get("/api/v2/tasks", params={
+            "due_from": "2026-12-23T00:00:00", "due_to": "2026-12-21T00:00:00",
+        })
+        self.assertEqual(invalid.status_code, 422)
+
 
 if __name__ == "__main__":
     unittest.main()

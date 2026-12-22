@@ -160,6 +160,21 @@ class V2ShoppingApiTests(unittest.TestCase):
         )
         self.assertEqual(invalid.status_code, 422)
 
+    def test_active_list_filters_by_text_and_store(self):
+        for title, store, notes in (("Молоко", "Магазин А", "Безлактозное"),
+                                    ("Хлеб", "Магазин Б", "Цельнозерновой"),
+                                    ("Кофе", "Магазин А", "Зёрна")):
+            response = self.client.post("/api/v2/shopping/items", json={
+                "title": title, "store_name": store, "notes": notes,
+            }, headers=self.headers())
+            self.assertEqual(response.status_code, 201, response.text)
+        by_store = self.client.get("/api/v2/shopping/items?store=Магазин%20А&include_purchased=false")
+        self.assertEqual({item["title"] for item in by_store.json()["items"]}, {"Молоко", "Кофе"})
+        by_text = self.client.get("/api/v2/shopping/items?q=цельнозерновой&include_purchased=false")
+        self.assertEqual([item["title"] for item in by_text.json()["items"]], ["Хлеб"])
+        combined = self.client.get("/api/v2/shopping/items?q=молоко&store=Магазин%20Б")
+        self.assertEqual(combined.json()["items"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
