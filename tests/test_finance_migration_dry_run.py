@@ -235,7 +235,7 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         mapping = {
             "source_system": item["source_system"], "source_table": item["source_table"],
             "source_id": item["source_id"], "family_id": item["family_id"],
-            "destination_table": "finance_transactions_v2", "destination_id": 100,
+            "destination_table": DESTINATION_BY_SOURCE[item["source_table"]], "destination_id": 100,
             "source_fingerprint": item["source_fingerprint"],
         }
         result = reconcile_provenance_manifest(manifest, [mapping, dict(mapping, destination_id=101)])

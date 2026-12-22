@@ -360,7 +360,7 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         occurred_on = _parse_legacy_date(row.get("created_at"))
         if occurred_on is None:
             report["blocking_reasons"].append(
-                f"transaction {row_id}: missing or invalid timestamp prevents deterministic historical period mapping"
+                f"transaction {row_id}: missing timestamp or invalid timestamp prevents deterministic historical period mapping"
             )
         else:
             period_start, period_end = _period_bounds(occurred_on, report["projected_close_day"])
