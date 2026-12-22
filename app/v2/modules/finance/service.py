@@ -168,16 +168,20 @@ def close_period(db: Session, user: User, timezone_name: str = "Europe/Moscow"):
     return period
 
 
-def reopen_period(db: Session, user: User):
-    period = db.query(FinancePeriod).filter(
-        FinancePeriod.family_id == user.family_id, FinancePeriod.status == "closed"
-    ).order_by(FinancePeriod.end_date.desc()).first()
-    if period is None:
-        raise LookupError("Нет закрытого периода")
+def reopen_period(db: Session, user: User, timezone_name: str = "Europe/Moscow"):
+    if not user.family_id:
+        raise ValueError("Пользователь не состоит в семье")
+    # Reopening is limited to the currently active calendar cycle. Selecting the
+    # latest closed row could silently reopen an unrelated historical period.
+    period = get_or_create_current_period(
+        db, user.family_id, timezone_name=timezone_name
+    )
+    if period.status != "closed":
+        raise LookupError("Текущий финансовый период не закрыт")
     period.status = "open"
     period.reopened_at = datetime.utcnow()
-    period.closed_at = None
-    period.closed_by = None
+    # Keep closed_at/closed_by as the last-close audit metadata. A later close
+    # replaces them; reopening must not erase evidence that the period was closed.
     db.commit()
     return period
 

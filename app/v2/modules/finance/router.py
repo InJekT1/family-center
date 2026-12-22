@@ -163,14 +163,18 @@ def build_finance_router(session_dependency):
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     @router.post("/period/reopen")
-    def post_reopen(_csrf=Depends(require_csrf), user: User = Depends(current_user),
+    def post_reopen(request: Request, _csrf=Depends(require_csrf), user: User = Depends(current_user),
                     db: Session = Depends(session_dependency)):
         if not user.family_id:
             raise HTTPException(status_code=403, detail="Пользователь не состоит в семье")
         try:
-            return service.serialize_period(service.reopen_period(db, user))
+            return service.serialize_period(service.reopen_period(
+                db, user, request.app.state.settings.timezone_name
+            ))
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
 
     return router
 

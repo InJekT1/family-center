@@ -29,7 +29,9 @@ or close snapshots. No legacy records are migrated by this module.
   and creates a per-period run record; duplicate payment is rejected.
 - `GET /api/v2/finance/mandatory/runs` — lists payment executions for the current period.
 - `POST /api/v2/finance/period/close` and `/reopen` — changes the current cycle's
-  open/closed state. Closed periods reject new transactions.
+  open/closed state. Reopen is restricted to the current cycle; it never selects an
+  older closed period. The last close timestamp and actor remain as audit metadata
+  after reopening. Closed periods reject new transactions.
 
 Mutations require the V2 CSRF token. Records are family-scoped. Personal transactions
 are visible only to their owner in summaries; shared totals exclude personal entries.

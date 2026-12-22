@@ -100,6 +100,46 @@ class V2FinanceApiTests(unittest.TestCase):
         }, headers=self.headers())
         self.assertEqual(accepted.status_code, 201)
 
+    def test_reopen_only_targets_current_period_and_preserves_close_audit(self):
+        closed = self.client.post("/api/v2/finance/period/close", headers=self.headers())
+        self.assertEqual(closed.status_code, 200)
+        closed_data = closed.json()
+        self.assertIsNotNone(closed_data["closed_at"])
+
+        reopened = self.client.post("/api/v2/finance/period/reopen", headers=self.headers())
+        self.assertEqual(reopened.status_code, 200)
+        reopened_data = reopened.json()
+        self.assertEqual(reopened_data["id"], closed_data["id"])
+        self.assertEqual(reopened_data["status"], "open")
+        self.assertEqual(reopened_data["closed_at"], closed_data["closed_at"])
+        self.assertIsNotNone(reopened_data["reopened_at"])
+
+        # A closed historical cycle must not be selected while the current cycle
+        # is open. This used to reopen the most recent closed row indiscriminately.
+        from datetime import date, timedelta
+        from app.v2.modules.finance.models import FinancePeriod
+        current = date.fromisoformat(reopened_data["start_date"])
+        historical_end = current - timedelta(days=1)
+        historical_start = historical_end - timedelta(days=29)
+        with Session(self.engine) as db:
+            historical = FinancePeriod(
+                family_id=self.family_id,
+                start_date=historical_start,
+                end_date=historical_end,
+                status="closed",
+            )
+            db.add(historical)
+            db.commit()
+            historical_id = historical.id
+
+        no_current_close = self.client.post(
+            "/api/v2/finance/period/reopen", headers=self.headers()
+        )
+        self.assertEqual(no_current_close.status_code, 404)
+        with Session(self.engine) as db:
+            historical = db.get(FinancePeriod, historical_id)
+            self.assertEqual(historical.status, "closed")
+
     def test_private_accounts_and_mandatory_payments_are_hidden_from_spouse(self):
         account = self.client.post("/api/v2/finance/accounts", json={
             "name": "Личный резерв", "target_amount": 20000, "is_shared": False,
