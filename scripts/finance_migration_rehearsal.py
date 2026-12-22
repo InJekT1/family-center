@@ -50,9 +50,28 @@ def persist_rehearsal_provenance_mappings(
             "provenance schema missing columns: " + ", ".join(sorted(missing_columns))
         )
 
+    destination_tables = {
+        "categories": "finance_categories_v2",
+        "transactions": "finance_transactions_v2",
+        "piggy_banks": "finance_accounts_v2",
+        "mandatory_payments": "finance_mandatory_payments_v2",
+    }
+    available_tables = set(inspector.get_table_names())
     metadata = MetaData()
     guard = Table("migration_rehearsal_guard", metadata, autoload_with=engine)
     mapping_table = Table("legacy_record_maps_v2", metadata, autoload_with=engine)
+    reflected_destinations = {}
+    for table_name in set(destination_tables.values()):
+        if table_name not in available_tables:
+            continue
+        columns = {column["name"] for column in inspector.get_columns(table_name)}
+        if not {"id", "family_id"}.issubset(columns):
+            raise RuntimeError(
+                f"destination table {table_name} lacks id/family_id verification columns"
+            )
+        reflected_destinations[table_name] = Table(
+            table_name, metadata, autoload_with=engine
+        )
 
     with engine.begin() as connection:
         guard_rows = connection.execute(select(guard)).mappings().all()
@@ -77,6 +96,21 @@ def persist_rehearsal_provenance_mappings(
         for item in candidate_mappings:
             row = dict(item)
             key = (row.get("source_system"), row.get("source_table"), row.get("source_id"))
+            expected_destination = destination_tables.get(row.get("source_table"))
+            if expected_destination is None or row.get("destination_table") != expected_destination:
+                raise ValueError("candidate destination table does not match source table kind")
+            destination = reflected_destinations.get(expected_destination)
+            if destination is None:
+                raise ValueError(f"destination table {expected_destination} is missing from staging DB")
+            destination_row = connection.execute(
+                select(destination.c.id, destination.c.family_id).where(
+                    destination.c.id == row.get("destination_id")
+                )
+            ).mappings().one_or_none()
+            if destination_row is None:
+                raise ValueError("candidate destination record does not exist in staging DB")
+            if destination_row["family_id"] != row.get("family_id"):
+                raise ValueError("candidate destination record belongs to a different family")
             if key in seen_candidates:
                 raise ValueError("candidate batch contains duplicate source keys")
             seen_candidates.add(key)

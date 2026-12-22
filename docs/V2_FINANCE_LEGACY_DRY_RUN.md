@@ -158,3 +158,14 @@ different family, destination, or source fingerprint are treated as conflicts
 and block the run. The test suite executes the same batch twice and confirms
 that the second run inserts zero rows, then attempts a conflicting destination
 and confirms the existing ledger remains unchanged.
+
+
+### Destination-row existence and family checks
+
+The staging provenance rehearsal now verifies each proposed destination row
+before writing its provenance link. The destination table must match the source
+kind, exist in the staging schema, contain the referenced destination ID, and
+belong to the same family as the source row. Missing or cross-family destination
+rows abort the transaction before any provenance record is written. This is
+still a provenance verification step; it does not itself create or copy finance
+records.

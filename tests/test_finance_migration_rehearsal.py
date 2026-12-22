@@ -55,17 +55,24 @@ def create_staging_engine():
                 UNIQUE (destination_table, destination_id)
             )
         """))
+        for table_name in (
+            "finance_categories_v2", "finance_transactions_v2",
+            "finance_accounts_v2", "finance_mandatory_payments_v2",
+        ):
+            connection.execute(text(
+                f"CREATE TABLE {table_name} (id INTEGER PRIMARY KEY, family_id INTEGER NOT NULL)"
+            ))
     return engine
 
 
-def make_candidates(manifest):
+_active_fixture_engine = None\n\ndef make_candidates(manifest):
     destination_by_source = {
         "categories": "finance_categories_v2",
         "transactions": "finance_transactions_v2",
         "piggy_banks": "finance_accounts_v2",
         "mandatory_payments": "finance_mandatory_payments_v2",
     }
-    return [{
+    candidates = [{
         "source_system": item["source_system"],
         "source_table": item["source_table"],
         "source_id": item["source_id"],
@@ -74,15 +81,21 @@ def make_candidates(manifest):
         "destination_id": index + 100,
         "source_fingerprint": item["source_fingerprint"],
     } for index, item in enumerate(manifest)]
+    with _active_fixture_engine.begin() as connection:
+        for row in candidates:
+            connection.execute(text(
+                f"INSERT INTO {row['destination_table']} (id, family_id) VALUES (:id, :family_id)"
+            ), {"id": row["destination_id"], "family_id": row["family_id"]})
+    return candidates
 
 
 class FinanceMigrationRehearsalTests(unittest.TestCase):
     def setUp(self):
         self.engine = create_staging_engine()
-        self.manifest = build_report(fixture())["families"][0]["source_identity_manifest"]
+        global _active_fixture_engine\n        _active_fixture_engine = self.engine\n        self.manifest = build_report(fixture())["families"][0]["source_identity_manifest"]
 
     def tearDown(self):
-        self.engine.dispose()
+        global _active_fixture_engine\n        _active_fixture_engine = None\n        self.engine.dispose()
 
     def test_complete_batch_is_committed_to_explicit_staging_database(self):
         result = persist_rehearsal_provenance_mappings(
@@ -150,6 +163,40 @@ class FinanceMigrationRehearsalTests(unittest.TestCase):
             count = connection.execute(text(
                 "SELECT COUNT(*) FROM legacy_record_maps_v2"
             )).scalar_one()
+        self.assertEqual(count, 0)
+
+
+    def test_missing_destination_record_is_rejected_before_provenance_write(self):
+        candidates = make_candidates(self.manifest)
+        with self.engine.begin() as connection:
+            connection.execute(text(
+                "DELETE FROM finance_mandatory_payments_v2 WHERE id = :id"
+            ), {"id": candidates[-1]["destination_id"]})
+        with self.assertRaisesRegex(ValueError, "destination record does not exist"):
+            persist_rehearsal_provenance_mappings(self.engine, self.manifest, candidates)
+        with self.engine.connect() as connection:
+            count = connection.execute(text("SELECT COUNT(*) FROM legacy_record_maps_v2")).scalar_one()
+        self.assertEqual(count, 0)
+
+    def test_destination_record_from_another_family_is_rejected(self):
+        candidates = make_candidates(self.manifest)
+        with self.engine.begin() as connection:
+            connection.execute(text(
+                "UPDATE finance_categories_v2 SET family_id = 999 WHERE id = :id"
+            ), {"id": candidates[0]["destination_id"]})
+        with self.assertRaisesRegex(ValueError, "different family"):
+            persist_rehearsal_provenance_mappings(self.engine, self.manifest, candidates)
+        with self.engine.connect() as connection:
+            count = connection.execute(text("SELECT COUNT(*) FROM legacy_record_maps_v2")).scalar_one()
+        self.assertEqual(count, 0)
+
+    def test_wrong_destination_kind_is_rejected(self):
+        candidates = make_candidates(self.manifest)
+        candidates[0]["destination_table"] = "finance_accounts_v2"
+        with self.assertRaisesRegex(ValueError, "does not match source table kind"):
+            persist_rehearsal_provenance_mappings(self.engine, self.manifest, candidates)
+        with self.engine.connect() as connection:
+            count = connection.execute(text("SELECT COUNT(*) FROM legacy_record_maps_v2")).scalar_one()
         self.assertEqual(count, 0)
 
     def test_database_without_staging_guard_is_rejected(self):
