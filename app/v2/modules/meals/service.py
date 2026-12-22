@@ -211,5 +211,59 @@ def add_dated_ingredients_to_shopping(
     return {"from_date": from_date.isoformat(), "to_date": to_date.isoformat(), **result}
 
 
+
+def apply_weekly_template(
+    db: Session, user: User, start_date: date, overwrite: bool = False
+) -> dict:
+    """Copy the reusable seven-day template into dated slots without accidental overwrites."""
+    if user.family_id is None:
+        raise ValueError("Пользователь не состоит в семье")
+    template = list_week(db, user)
+    source_by_slot = {
+        (item["day_index"], item["meal_type"]): item
+        for item in template
+        if item.get("recipe_id") or item.get("custom_title")
+    }
+    created, skipped = [], []
+    try:
+        for offset in range(7):
+            plan_date = start_date + timedelta(days=offset)
+            for meal_type in sorted(MEAL_TYPES):
+                source = source_by_slot.get((plan_date.weekday(), meal_type))
+                if source is None:
+                    continue
+                existing = db.scalar(select(DatedMealPlan).where(
+                    DatedMealPlan.family_id == user.family_id,
+                    DatedMealPlan.plan_date == plan_date,
+                    DatedMealPlan.meal_type == meal_type,
+                ))
+                if existing is not None and not overwrite:
+                    skipped.append({"date": plan_date.isoformat(), "meal_type": meal_type})
+                    continue
+                recipe = _validated_recipe(db, user, source["recipe_id"])
+                if existing is None:
+                    existing = DatedMealPlan(
+                        family_id=user.family_id, plan_date=plan_date,
+                        meal_type=meal_type,
+                    )
+                    db.add(existing)
+                existing.recipe_id = recipe.id if recipe else None
+                existing.custom_title = source["custom_title"]
+                existing.updated_at = datetime.utcnow()
+                created.append({"date": plan_date.isoformat(), "meal_type": meal_type})
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return {
+        "start_date": start_date.isoformat(),
+        "end_date": (start_date + timedelta(days=6)).isoformat(),
+        "overwrite": overwrite,
+        "created": created,
+        "skipped": skipped,
+        "created_count": len(created),
+        "skipped_count": len(skipped),
+    }
+
 def next_seven_days(today: date) -> tuple[date, date]:
     return today, today + timedelta(days=6)
