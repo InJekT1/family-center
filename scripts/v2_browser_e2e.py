@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""Real Chromium smoke tests for the isolated Family Center V2 application."""
+from __future__ import annotations
+
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+USERNAME = "v2-browser-check"
+PASSWORD = "V2BrowserCheck-Only-For-CI"
+
+
+def free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+def wait_for_server(url: str, process: subprocess.Popen, timeout: float = 30) -> None:
+    deadline = time.monotonic() + timeout
+    last_error = None
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError(f"V2 server exited early with code {process.returncode}")
+        try:
+            with urllib.request.urlopen(url, timeout=1) as response:
+                if response.status == 200:
+                    return
+        except Exception as error:
+            last_error = error
+        time.sleep(0.25)
+    raise RuntimeError(f"V2 server did not start: {last_error}")
+
+
+def prepare_database(database_url: str) -> None:
+    # Importing the V2 app registers every V2 model on its isolated metadata.
+    from sqlalchemy.orm import Session
+
+    from app.v2.core.database import Base, build_engine
+    from app.v2.core.passwords import hash_password
+    from app.v2.main import create_app
+    from app.v2.modules.family.models import Family
+    from app.v2.modules.identity.models import User
+
+    engine = build_engine(database_url)
+    Base.metadata.create_all(engine)
+    with Session(engine) as db:
+        family = Family(name="Browser Test Family", invite_code="v2-browser-ci-family")
+        db.add(family)
+        db.flush()
+        db.add(
+            User(
+                username=USERNAME,
+                display_name="Browser Test",
+                hashed_password=hash_password(PASSWORD),
+                family_id=family.id,
+                is_admin=True,
+            )
+        )
+        db.commit()
+    engine.dispose()
+    # Keep the app factory import explicit: this catches import-time wiring errors.
+    assert create_app is not None
+
+
+def run_browser_checks(base_url: str) -> None:
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={"width": 1440, "height": 1000})
+        page_errors: list[str] = []
+        page.on("pageerror", lambda error: page_errors.append(str(error)))
+
+        page.goto(base_url, wait_until="domcontentloaded")
+        page.locator("#login-panel").wait_for(state="visible")
+        assert page.get_by_role("heading", name="Войти в Family Center").is_visible()
+        assert page.locator("#dashboard-content").is_hidden()
+
+        # Theme control must work without authentication or a stored preference.
+        page.locator("#theme-toggle").click()
+        assert page.locator("html").get_attribute("data-theme") == "light"
+
+        page.locator("#login-username").fill(USERNAME)
+        page.locator("#login-password").fill(PASSWORD)
+        page.locator("#login-submit").click()
+        page.locator("#dashboard-content").wait_for(state="visible", timeout=15000)
+        page.locator("#logout-button").wait_for(state="visible")
+        page.locator("#today-priority-list").wait_for(state="visible")
+        page.locator("#shopping-list").wait_for(state="visible")
+        page.locator("#meal-week-list").wait_for(state="visible")
+
+        # Exercise a real write through the browser UI, then verify the refreshed snapshot.
+        task_title = "V2 browser smoke task"
+        task_form = page.locator("#quick-task-form")
+        task_form.locator('input[name="title"]').fill(task_title)
+        task_form.locator('button[type="submit"]').click()
+        page.locator("#tasks-list").get_by_text(task_title, exact=True).wait_for(timeout=10000)
+
+        # Verify the same authenticated UI remains usable at a narrow iPhone-like width.
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.wait_for_timeout(150)
+        mobile_layout = page.evaluate(
+            "() => ({width: innerWidth, scrollWidth: document.documentElement.scrollWidth, "
+            "navVisible: getComputedStyle(document.querySelector('.fc-bottom-nav')).display !== 'none'})"
+        )
+        assert mobile_layout["scrollWidth"] <= mobile_layout["width"] + 1, (
+            f"V2 dashboard overflows horizontally on mobile: {mobile_layout}"
+        )
+        assert mobile_layout["navVisible"], "Mobile bottom navigation is not visible"
+
+        page.locator("#logout-button").click()
+        page.locator("#login-panel").wait_for(state="visible", timeout=10000)
+        assert page.locator("#dashboard-content").is_hidden()
+        auth_status = page.evaluate(
+            "() => fetch('/api/v2/auth/me', {credentials: 'same-origin'}).then(response => response.status)"
+        )
+        assert auth_status == 401, f"Logout did not revoke the browser session: {auth_status}"
+        assert not page_errors, f"Uncaught browser errors: {page_errors}"
+        browser.close()
+
+
+def main() -> int:
+    with tempfile.TemporaryDirectory(prefix="family-center-v2-browser-") as directory:
+        database_path = Path(directory) / "v2-browser.sqlite3"
+        database_url = f"sqlite:///{database_path.as_posix()}"
+        environment = os.environ.copy()
+        environment.update(
+            {
+                "FC_ENV": "test",
+                "FC_DATABASE_URL": database_url,
+                "FC_SESSION_SECRET": "v2-browser-ci-session-secret-at-least-32-bytes",
+                "FC_TIMEZONE": "Europe/Moscow",
+                "FC_COOKIE_SECURE": "0",
+            }
+        )
+        prepare_database(database_url)
+        port = free_port()
+        base_url = f"http://127.0.0.1:{port}"
+        with open(os.devnull, "w", encoding="utf-8") as sink:
+            server = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-m",
+                    "uvicorn",
+                    "app.v2.main:app",
+                    "--host",
+                    "127.0.0.1",
+                    "--port",
+                    str(port),
+                    "--log-level",
+                    "warning",
+                ],
+                cwd=ROOT,
+                env=environment,
+                stdout=sink,
+                stderr=subprocess.STDOUT,
+            )
+            try:
+                wait_for_server(f"{base_url}/healthz", server)
+                run_browser_checks(base_url)
+            finally:
+                server.terminate()
+                try:
+                    server.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    server.kill()
+                    server.wait(timeout=5)
+    print("V2 Chromium browser smoke tests passed (login, dashboard, task write, mobile layout, logout).")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
