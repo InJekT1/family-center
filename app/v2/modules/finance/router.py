@@ -4,7 +4,7 @@ from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
 from . import service
-from .schemas import FinanceTransactionCreate, FinanceCategoryCreate, FinanceAccountCreate, FinanceMandatoryCreate, FinanceCycleUpdate, FinanceAccountAdjust, FinanceAccountTransferCreate
+from .schemas import FinanceTransactionCreate, FinanceTransactionUpdate, FinanceCategoryCreate, FinanceAccountCreate, FinanceMandatoryCreate, FinanceCycleUpdate, FinanceAccountAdjust, FinanceAccountTransferCreate
 
 
 def build_finance_router(session_dependency):
@@ -61,6 +61,24 @@ def build_finance_router(session_dependency):
             return serialize_transaction(service.create_transaction(db, user, payload, request.app.state.settings.timezone_name))
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+    @router.patch("/transactions/{transaction_id}")
+    def patch_transaction(request: Request, transaction_id: int, payload: FinanceTransactionUpdate,
+                          _csrf=Depends(require_csrf), user: User = Depends(current_user),
+                          db: Session = Depends(session_dependency)):
+        try:
+            item = service.update_transaction(
+                db, user, transaction_id, payload,
+                request.app.state.settings.timezone_name,
+            )
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        if item is None:
+            raise HTTPException(status_code=404, detail="Операция не найдена")
+        return serialize_transaction(item)
 
     @router.post("/categories", status_code=status.HTTP_201_CREATED)
     def post_category(payload: FinanceCategoryCreate, _csrf=Depends(require_csrf),

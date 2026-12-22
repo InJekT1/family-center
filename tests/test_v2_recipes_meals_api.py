@@ -477,5 +477,19 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         self.assertEqual(saved[0]["recipe_title"], "Овсянка")
 
 
+    def test_weekly_menu_slot_can_be_cleared_without_affecting_other_days(self):
+        recipe = self.create_recipe()
+        for day in (0, 1):
+            saved = self.client.put(f"/api/v2/meals/week/{day}/breakfast",
+                                    json={"recipe_id": recipe["id"]}, headers=self.headers())
+            self.assertEqual(saved.status_code, 200)
+        removed = self.client.delete("/api/v2/meals/week/0/breakfast", headers=self.headers())
+        self.assertEqual(removed.status_code, 204)
+        slots = self.client.get("/api/v2/meals/week").json()["items"]
+        self.assertEqual([(item["day_index"], item["meal_type"]) for item in slots], [(1, "breakfast")])
+        self.assertEqual(self.client.delete("/api/v2/meals/week/0/breakfast", headers=self.headers()).status_code, 404)
+        self.assertEqual(self.client.delete("/api/v2/meals/week/7/breakfast", headers=self.headers()).status_code, 422)
+
+
 if __name__ == "__main__":
     unittest.main()

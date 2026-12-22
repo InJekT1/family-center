@@ -5,7 +5,7 @@ from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
 from . import service
-from .schemas import ShoppingItemCreate, ShoppingItemUpdate
+from .schemas import ShoppingItemCreate, ShoppingItemUpdate, ShoppingBatchPurchase
 
 
 def build_shopping_router(session_dependency):
@@ -54,6 +54,15 @@ def build_shopping_router(session_dependency):
             "limit": limit,
             "offset": offset,
         }
+
+
+    @router.post("/purchase-batch")
+    def post_purchase_batch(payload: ShoppingBatchPurchase, _csrf=Depends(require_csrf),
+                            user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        count = service.update_purchase_batch(db, user, payload.item_ids, payload.is_purchased)
+        if count is None:
+            raise HTTPException(status_code=404, detail="Один или несколько товаров не найдены")
+        return {"updated_count": count, "is_purchased": payload.is_purchased}
 
     @router.patch("/{item_id}")
     def patch_item(

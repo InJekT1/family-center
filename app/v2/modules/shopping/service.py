@@ -107,6 +107,24 @@ def update_item(
     return item
 
 
+def update_purchase_batch(db: Session, user: User, item_ids: list[int], is_purchased: bool) -> int | None:
+    if user.family_id is None:
+        return None
+    rows = list(db.scalars(select(ShoppingItem).where(
+        ShoppingItem.family_id == user.family_id,
+        ShoppingItem.id.in_(item_ids),
+    )).all())
+    if len(rows) != len(item_ids):
+        return None
+    now = datetime.utcnow()
+    for item in rows:
+        item.is_purchased = is_purchased
+        item.purchased_at = now if is_purchased else None
+        item.updated_at = now
+    db.commit()
+    return len(rows)
+
+
 def delete_item(db: Session, user: User, item_id: int) -> bool:
     item = db.scalar(
         select(ShoppingItem).where(

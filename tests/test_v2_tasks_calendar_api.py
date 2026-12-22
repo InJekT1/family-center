@@ -270,5 +270,20 @@ class V2TaskCalendarApiTests(unittest.TestCase):
         self.assertEqual(invalid.status_code, 422)
 
 
+    def test_batch_archive_archives_selected_tasks_and_their_subtasks_atomically(self):
+        parent = self.client.post("/api/v2/tasks", json={"title": "Подготовка поездки"}, headers=self.headers()).json()
+        child = self.client.post("/api/v2/tasks", json={"title": "Документы", "parent_task_id": parent["id"]}, headers=self.headers()).json()
+        independent = self.client.post("/api/v2/tasks", json={"title": "Купить билеты"}, headers=self.headers()).json()
+        response = self.client.post("/api/v2/tasks/archive-batch", json={
+            "task_ids": [parent["id"], independent["id"]],
+        }, headers=self.headers())
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["archived_count"], 3)
+        visible = self.client.get("/api/v2/tasks?include_archived=false").json()["items"]
+        self.assertEqual(visible, [])
+        archived = self.client.get("/api/v2/tasks?include_archived=true").json()["items"]
+        self.assertEqual({row["id"] for row in archived}, {parent["id"], child["id"], independent["id"]})
+
+
 if __name__ == "__main__":
     unittest.main()

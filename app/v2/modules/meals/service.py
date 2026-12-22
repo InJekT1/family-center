@@ -73,6 +73,21 @@ def set_weekly_slot(
     return _serialize_weekly(db, row, user)
 
 
+def delete_weekly_slot(db: Session, user: User, day_index: int, meal_type: str) -> bool:
+    if user.family_id is None or day_index not in range(7) or meal_type not in MEAL_TYPES:
+        return False
+    row = db.scalar(select(WeeklyMealPlan).where(
+        WeeklyMealPlan.family_id == user.family_id,
+        WeeklyMealPlan.day_index == day_index,
+        WeeklyMealPlan.meal_type == meal_type,
+    ))
+    if row is None:
+        return False
+    db.delete(row)
+    db.commit()
+    return True
+
+
 def list_dated_slots(
     db: Session, user: User, from_date: date, to_date: date
 ) -> list[dict]:

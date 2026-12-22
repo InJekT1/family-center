@@ -522,5 +522,33 @@ class V2FinanceApiTests(unittest.TestCase):
         self.assertEqual(data["overdue_count"], 1)
 
 
+    def test_transaction_can_be_edited_within_its_open_period_and_respects_ownership(self):
+        created = self.client.post("/api/v2/finance/transactions", json={
+            "entry_type": "expense", "category": "Продукты", "amount": 1200,
+            "comment": "Первичная запись",
+        }, headers=self.headers())
+        self.assertEqual(created.status_code, 201, created.text)
+        transaction_id = created.json()["id"]
+        updated = self.client.patch(f"/api/v2/finance/transactions/{transaction_id}", json={
+            "amount": 1450.75, "category": "Питание", "comment": "Исправлено",
+        }, headers=self.headers())
+        self.assertEqual(updated.status_code, 200, updated.text)
+        self.assertEqual(updated.json()["amount"], 1450.75)
+        self.assertEqual(updated.json()["category"], "Питание")
+        spouse = TestClient(self.app)
+        try:
+            csrf = self.login(spouse, "spouse")
+            denied = spouse.patch(f"/api/v2/finance/transactions/{transaction_id}",
+                                  json={"amount": 1}, headers={"x-csrf-token": csrf})
+            self.assertEqual(denied.status_code, 403)
+        finally:
+            spouse.close()
+        invalid = self.client.patch(f"/api/v2/finance/transactions/{transaction_id}",
+                                    json={"amount": 1.234}, headers=self.headers())
+        self.assertEqual(invalid.status_code, 422)
+        saved = self.client.get("/api/v2/finance/summary").json()["transactions"]
+        self.assertEqual(next(row for row in saved if row["id"] == transaction_id)["amount"], 1450.75)
+
+
 if __name__ == "__main__":
     unittest.main()

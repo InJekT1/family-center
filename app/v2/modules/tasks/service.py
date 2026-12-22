@@ -6,7 +6,7 @@ from ..calendar.recurrence import next_occurrence
 from ..identity.models import User
 from . import repository
 from .models import Task
-from .schemas import TaskBatchComplete, TaskCreate, TaskUpdate
+from .schemas import TaskBatchComplete, TaskBatchArchive, TaskCreate, TaskUpdate
 
 
 def list_family_tasks(db: Session, user: User, include_completed: bool = True,
@@ -263,6 +263,29 @@ def complete_batch(db: Session, user: User, payload: TaskBatchComplete) -> int |
             )
     db.commit()
     return len(tasks)
+
+
+def archive_batch(db: Session, user: User, payload: TaskBatchArchive) -> int | None:
+    if not user.family_id:
+        return None
+    tasks = repository.get_tasks_by_ids(db, user.family_id, payload.task_ids)
+    if len(tasks) != len(payload.task_ids) or any(not can_mutate_task(user, task) for task in tasks):
+        return None
+    selected = {task.id: task for task in tasks}
+    for task in tasks:
+        if task.parent_task_id is None:
+            for child in repository.get_children(db, user.family_id, task.id):
+                selected[child.id] = child
+    now = datetime.utcnow()
+    changed = 0
+    for task in selected.values():
+        if not task.is_archived:
+            task.is_archived = True
+            task.updated_at = now
+            changed += 1
+    db.add_all(selected.values())
+    db.commit()
+    return changed
 
 
 def get_task_series(db: Session, user: User, task_id: int) -> list[dict] | None:

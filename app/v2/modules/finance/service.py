@@ -4,8 +4,8 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import update, func
 from sqlalchemy.orm import Session
 from ..identity.models import User
-from .models import FinanceCategory, FinancePeriod, FinanceTransaction, FinanceAccount, FinanceMandatoryPayment, FinanceIncomeSchedule, FinanceAccountEntry, FinanceAccountTransfer, FinanceMandatoryPaymentRun
-from .schemas import FinanceTransactionCreate, FinanceCategoryCreate, FinanceAccountCreate, FinanceMandatoryCreate, FinanceCycleUpdate, FinanceAccountTransferCreate
+from .models import FinanceCategory, FinancePeriod, FinanceTransaction, FinanceMandatoryPaymentRun, FinanceAccount, FinanceMandatoryPayment, FinanceIncomeSchedule, FinanceAccountEntry, FinanceAccountTransfer, FinanceMandatoryPaymentRun
+from .schemas import FinanceTransactionCreate, FinanceTransactionUpdate, FinanceCategoryCreate, FinanceAccountCreate, FinanceMandatoryCreate, FinanceCycleUpdate, FinanceAccountTransferCreate
 
 from .period_rules import month_day as _month_day, period_bounds, configured_close_day
 
@@ -67,6 +67,53 @@ def create_transaction(db: Session, user: User, payload: FinanceTransactionCreat
         occurred_at=occurred_at,
     )
     db.add(item)
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+def update_transaction(db: Session, user: User, transaction_id: int,
+                       payload: FinanceTransactionUpdate, timezone_name: str = "Europe/Moscow"):
+    if not user.family_id:
+        return None
+    item = db.query(FinanceTransaction).filter(
+        FinanceTransaction.id == transaction_id,
+        FinanceTransaction.family_id == user.family_id,
+    ).first()
+    if item is None:
+        return None
+    if item.user_id != user.id and (item.is_personal or not user.is_admin):
+        raise PermissionError("Изменять операцию может её автор или администратор семьи")
+    period = db.query(FinancePeriod).filter(
+        FinancePeriod.id == item.period_id,
+        FinancePeriod.family_id == user.family_id,
+    ).first()
+    if period is None or period.status != "open":
+        raise ValueError("Операции закрытого периода нельзя изменять")
+    changes = payload.model_dump(exclude_unset=True)
+    occurred_on = changes.pop("occurred_on", item.occurred_at.date())
+    local_today = datetime.now(ZoneInfo(timezone_name)).date()
+    if occurred_on is not None and occurred_on > local_today:
+        raise ValueError("Нельзя указать будущую дату операции")
+    if occurred_on is not None and not period.start_date <= occurred_on <= period.end_date:
+        raise ValueError("Дата операции должна оставаться внутри исходного финансового периода")
+    combined = {
+        "entry_type": changes.get("entry_type", item.entry_type),
+        "category": changes.get("category", item.category),
+        "amount": changes.get("amount", item.amount),
+        "comment": changes.get("comment", item.comment),
+        "is_personal": changes.get("is_personal", item.is_personal),
+        "is_salary_contribution": changes.get("is_salary_contribution", item.is_salary_contribution),
+    }
+    validated = FinanceTransactionCreate.model_validate(combined)
+    if validated.is_personal and item.user_id != user.id:
+        raise PermissionError("Личную операцию может изменять только её автор")
+    for field in ("entry_type", "category", "amount", "comment", "is_personal", "is_salary_contribution"):
+        value = getattr(validated, field)
+        setattr(item, field, value.strip() if field in {"category", "comment"} else value)
+    if occurred_on is not None:
+        original_time = item.occurred_at.time()
+        item.occurred_at = datetime.combine(occurred_on, original_time)
     db.commit()
     db.refresh(item)
     return item

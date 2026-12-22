@@ -66,3 +66,15 @@ class ShoppingItemOut(BaseModel):
     is_purchased: bool
     purchased_at: datetime | None
     created_at: datetime
+
+
+class ShoppingBatchPurchase(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    item_ids: list[int] = Field(min_length=1, max_length=100)
+    is_purchased: bool = True
+
+    @model_validator(mode="after")
+    def validate_ids(self):
+        if any(item_id <= 0 for item_id in self.item_ids) or len(set(self.item_ids)) != len(self.item_ids):
+            raise ValueError("Список товаров содержит некорректные или повторяющиеся ID")
+        return self

@@ -192,5 +192,27 @@ class V2ShoppingApiTests(unittest.TestCase):
         self.assertEqual(combined.json()["items"], [])
 
 
+    def test_batch_purchase_and_restore_are_atomic_and_family_scoped(self):
+        first = self.client.post("/api/v2/shopping/items", json={"title": "Молоко"}, headers=self.headers()).json()
+        second = self.client.post("/api/v2/shopping/items", json={"title": "Хлеб"}, headers=self.headers()).json()
+        completed = self.client.post("/api/v2/shopping/items/purchase-batch", json={
+            "item_ids": [first["id"], second["id"]], "is_purchased": True,
+        }, headers=self.headers())
+        self.assertEqual(completed.status_code, 200, completed.text)
+        self.assertEqual(completed.json()["updated_count"], 2)
+        self.assertEqual(self.client.get("/api/v2/shopping/items/history").json()["total"], 2)
+        restored = self.client.post("/api/v2/shopping/items/purchase-batch", json={
+            "item_ids": [first["id"], second["id"]], "is_purchased": False,
+        }, headers=self.headers())
+        self.assertEqual(restored.status_code, 200)
+        self.assertEqual(self.client.get("/api/v2/shopping/items/history").json()["total"], 0)
+        mixed = self.client.post("/api/v2/shopping/items/purchase-batch", json={
+            "item_ids": [first["id"], self.foreign_item_id], "is_purchased": True,
+        }, headers=self.headers())
+        self.assertEqual(mixed.status_code, 404)
+        current = self.client.get("/api/v2/shopping/items?include_purchased=false").json()["items"]
+        self.assertEqual({row["id"] for row in current}, {first["id"], second["id"]})
+
+
 if __name__ == "__main__":
     unittest.main()

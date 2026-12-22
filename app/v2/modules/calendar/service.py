@@ -149,6 +149,21 @@ def complete_event(db: Session, user: User, event_id: int) -> CalendarEvent | No
     return repository.save_event(db, event)
 
 
+def complete_events_batch(db: Session, user: User, event_ids: list[int]) -> list[dict] | None:
+    if not user.family_id:
+        return None
+    events = [repository.get_event(db, user.family_id, event_id) for event_id in event_ids]
+    if any(event is None or not can_view_event(event, user) for event in events):
+        return None
+    updated = []
+    for event_id in event_ids:
+        event = complete_event(db, user, event_id)
+        if event is None:
+            return None
+        updated.append(serialize_event(event))
+    return updated
+
+
 def remove_event(db: Session, user: User, event_id: int) -> bool:
     if not user.family_id:
         return False

@@ -7,7 +7,7 @@ from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
 from . import service
-from .schemas import TaskBatchComplete, TaskCreate, TaskUpdate
+from .schemas import TaskBatchComplete, TaskBatchArchive, TaskCreate, TaskUpdate
 
 
 def build_tasks_router(session_dependency):
@@ -49,6 +49,15 @@ def build_tasks_router(session_dependency):
         if count is None:
             raise HTTPException(status_code=404, detail="Одна или несколько задач не найдены")
         return {"updated_count": count, "completed": payload.completed}
+
+
+    @router.post("/archive-batch")
+    def post_archive_batch(payload: TaskBatchArchive, _csrf=Depends(require_csrf),
+                           user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        count = service.archive_batch(db, user, payload)
+        if count is None:
+            raise HTTPException(status_code=404, detail="Одна или несколько задач не найдены или недоступны")
+        return {"archived_count": count}
 
     @router.get("/{task_id}/series")
     def get_series(task_id: int, user: User = Depends(current_user), db: Session = Depends(session_dependency)):

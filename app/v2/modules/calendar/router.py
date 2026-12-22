@@ -7,7 +7,7 @@ from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
 from . import service
-from .schemas import EventCreate, EventUpdate
+from .schemas import EventCreate, EventUpdate, EventBatchComplete
 
 
 def build_calendar_router(session_dependency):
@@ -58,6 +58,15 @@ def build_calendar_router(session_dependency):
         if event is None:
             raise HTTPException(status_code=404, detail="Событие не найдено")
         return service.serialize_event(event)
+
+
+    @router.post("/complete-batch")
+    def post_complete_batch(payload: EventBatchComplete, _csrf=Depends(require_csrf),
+                            user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        items = service.complete_events_batch(db, user, payload.event_ids)
+        if items is None:
+            raise HTTPException(status_code=404, detail="Одно или несколько событий не найдены или недоступны")
+        return {"updated_count": len(items), "items": items}
 
     @router.post("/{event_id}/complete")
     def post_complete(event_id: int, _csrf=Depends(require_csrf),

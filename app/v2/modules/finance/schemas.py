@@ -38,6 +38,37 @@ class FinanceTransactionCreate(BaseModel):
         return self
 
 
+class FinanceTransactionUpdate(BaseModel):
+    entry_type: str | None = None
+    category: str | None = Field(default=None, min_length=1, max_length=80)
+    amount: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    comment: str | None = Field(default=None, max_length=500)
+    is_personal: bool | None = None
+    is_salary_contribution: bool | None = None
+    occurred_on: date | None = None
+
+    @field_validator("amount")
+    @classmethod
+    def validate_amount_precision(cls, value: float | None) -> float | None:
+        return _validate_money_precision(value) if value is not None else None
+
+    @model_validator(mode="after")
+    def validate_patch(self):
+        for field in ("entry_type", "category", "amount", "comment", "is_personal", "is_salary_contribution"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"Поле {field} не может быть пустым")
+        if self.entry_type is not None and self.entry_type not in {"income", "expense"}:
+            raise ValueError("Тип операции должен быть income или expense")
+        if self.category is not None and not self.category.strip():
+            raise ValueError("Укажите категорию")
+        entry_type = self.entry_type or "income"
+        personal = self.is_personal if self.is_personal is not None else False
+        contribution = self.is_salary_contribution if self.is_salary_contribution is not None else False
+        if contribution and (entry_type != "income" or personal):
+            raise ValueError("Личным расходам и не-доходам нельзя назначить вклад в семейный бюджет")
+        return self
+
+
 class FinanceCategoryCreate(BaseModel):
     entry_type: str
     name: str = Field(min_length=1, max_length=80)

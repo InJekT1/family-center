@@ -29,6 +29,16 @@ def build_meals_router(session_dependency):
         return item
 
 
+
+    @router.delete("/week/{day_index}/{meal_type}", status_code=status.HTTP_204_NO_CONTENT)
+    def remove_week_slot(day_index: int, meal_type: str, _csrf=Depends(require_csrf),
+                         user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        if day_index not in range(7) or meal_type not in MEAL_TYPES:
+            raise HTTPException(status_code=422, detail="Некорректный день или приём пищи")
+        if not service.delete_weekly_slot(db, user, day_index, meal_type):
+            raise HTTPException(status_code=404, detail="Блюдо не найдено")
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
     @router.post("/week/copy-to-dated")
     def copy_week_to_dated(
         payload: WeeklyMealApplyRequest,

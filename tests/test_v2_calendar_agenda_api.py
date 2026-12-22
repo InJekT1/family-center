@@ -188,5 +188,31 @@ class V2CalendarAgendaApiTests(unittest.TestCase):
         self.assertEqual(agenda.json()["items"], [])
 
 
+    def test_batch_complete_advances_recurring_events_and_rejects_foreign_ids(self):
+        one = self.client.post("/api/v2/calendar/events", json={
+            "title": "Еженедельная встреча", "starts_at": "2026-12-22T10:00:00",
+            "repeat_interval": "weekly",
+        }, headers=self.headers).json()
+        two = self.client.post("/api/v2/calendar/events", json={
+            "title": "Разовая встреча", "starts_at": "2026-12-22T11:00:00",
+        }, headers=self.headers).json()
+        response = self.client.post("/api/v2/calendar/events/complete-batch", json={
+            "event_ids": [one["id"], two["id"]],
+        }, headers=self.headers)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["updated_count"], 2)
+        current = self.client.get("/api/v2/calendar/events").json()["items"]
+        recurring = next(row for row in current if row["id"] == one["id"])
+        single = next(row for row in current if row["id"] == two["id"])
+        self.assertTrue(recurring["starts_at"].startswith("2026-12-29"))
+        self.assertTrue(single["is_completed"])
+        invalid = self.client.post("/api/v2/calendar/events/complete-batch", json={
+            "event_ids": [one["id"], 999999],
+        }, headers=self.headers)
+        self.assertEqual(invalid.status_code, 404)
+        unchanged = next(row for row in self.client.get("/api/v2/calendar/events").json()["items"] if row["id"] == one["id"])
+        self.assertEqual(unchanged["starts_at"], recurring["starts_at"])
+
+
 if __name__ == "__main__":
     unittest.main()
