@@ -246,6 +246,14 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn("extraPractice.attempts", self.script)
         self.assertIn("extraPractice.correct", self.script)
 
+
+    def test_existing_progress_is_canonicalized_across_duplicate_level_words(self):
+        self.assertIn("canonicalIdById", self.script)
+        self.assertIn("canonicalizeWordIds", self.script)
+        self.assertIn("const canonicalReview", self.script)
+        self.assertIn("const canonicalMistakes", self.script)
+        self.assertIn("const dueRemain = getReviewCounts().due", self.script)
+
     def test_mobile_styles_and_reduced_motion_are_present(self):
         self.assertIn(".fc-english-tabs", self.styles)
         self.assertIn("@media(max-width:520px)", self.styles)

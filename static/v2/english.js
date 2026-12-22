@@ -123,8 +123,8 @@
         state = { ...emptyState(), ...saved };
         state.level = levels.includes(state.level) ? state.level : null;
         state.mode = ["zero", "placement", "level"].includes(state.mode) ? state.mode : "level";
-        state.known = Array.isArray(state.known) ? [...new Set(state.known.filter((id) => validIds.has(id)))] : [];
-        state.favorites = Array.isArray(state.favorites) ? [...new Set(state.favorites.filter((id) => validIds.has(id)))] : [];
+        state.known = canonicalizeWordIds(Array.isArray(state.known) ? state.known.filter((id) => validIds.has(id)) : []);
+        state.favorites = canonicalizeWordIds(Array.isArray(state.favorites) ? state.favorites.filter((id) => validIds.has(id)) : []);
         state.lessons = Number.isSafeInteger(state.lessons) && state.lessons >= 0 ? state.lessons : 0;
         state.correct = Number.isSafeInteger(state.correct) && state.correct >= 0 ? state.correct : 0;
         state.answered = Number.isSafeInteger(state.answered) && state.answered >= 0 ? state.answered : 0;
@@ -139,10 +139,29 @@
         Object.keys(state.review).forEach((id) => {
           if (!validIds.has(Number(id)) || !state.review[id] || !Number.isFinite(Number(state.review[id].dueAt))) delete state.review[id];
         });
-        Object.keys(state.mistakes).forEach((id) => {
-          const item = state.mistakes[id];
-          if (!validIds.has(Number(id)) || !item || !Number.isSafeInteger(item.count) || item.count < 1) delete state.mistakes[id];
+        const canonicalReview = {};
+        Object.entries(state.review).forEach(([rawId, item]) => {
+          const id = canonicalIdById.get(Number(rawId));
+          if (!id || !item || !Number.isFinite(Number(item.dueAt))) return;
+          const previous = canonicalReview[id];
+          if (!previous || Number(item.dueAt) < Number(previous.dueAt)) {
+            canonicalReview[id] = { ...item, repetitions: Math.max(Number(item.repetitions) || 0, Number(previous && previous.repetitions) || 0),
+              lapses: Math.max(Number(item.lapses) || 0, Number(previous && previous.lapses) || 0) };
+          }
         });
+        state.review = canonicalReview;
+        const canonicalMistakes = {};
+        Object.entries(state.mistakes).forEach(([rawId, item]) => {
+          const id = canonicalIdById.get(Number(rawId));
+          if (!id || !item || !Number.isSafeInteger(item.count) || item.count < 1) return;
+          const previous = canonicalMistakes[id];
+          canonicalMistakes[id] = {
+            count: Math.max(item.count, previous ? previous.count : 0),
+            correctStreak: Math.max(Number(item.correctStreak) || 0, Number(previous && previous.correctStreak) || 0),
+            lastAt: Math.max(Number(item.lastAt) || 0, Number(previous && previous.lastAt) || 0)
+          };
+        });
+        state.mistakes = canonicalMistakes;
         const availableGrammarIds = new Set([
           ...(window.FC_ENGLISH_GRAMMAR_A1 || []).map((unit) => unit.id),
           ...levels.flatMap((level) => (((window.FC_ENGLISH_CONTENT || {})[level] || {}).grammar || []).map((_, index) => level.toLowerCase() + "-" + index))
@@ -222,6 +241,24 @@
     if (grammarLabel) grammarLabel.textContent = "Темы грамматики " + (state.level || "A1");
   };
   const normalizeTerm = (value) => String(value || "").trim().toLocaleLowerCase("en").replace(/\s+/g, " ");
+  const canonicalIdById = (() => {
+    const firstByTerm = new Map();
+    const byId = new Map();
+    [...alphabet, ...words].forEach((word) => {
+      const term = normalizeTerm(word.en);
+      if (!firstByTerm.has(term)) firstByTerm.set(term, word.id);
+      byId.set(word.id, firstByTerm.get(term));
+    });
+    return byId;
+  })();
+  const canonicalizeWordIds = (ids) => {
+    const seen = new Set();
+    return ids.map((id) => canonicalIdById.get(id) || id).filter((id) => {
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+  };
   const uniqueCatalog = (items) => {
     const seen = new Set();
     return items.filter((item) => {
@@ -433,7 +470,8 @@
     state.reviewStats.attempts += 1;
     scheduleReview(currentWordId, quality);
     persist();
-    wordIndex += 1;
+    const dueRemain = getReviewCounts().due;
+    wordIndex = reviewFilter === "all" && dueRemain === 0 ? wordIndex + 1 : 0;
     renderWord();
   };
   const renderGame = () => {
