@@ -35,6 +35,44 @@ class PremiumDashboardAssetTests(unittest.TestCase):
             with self.subTest(element_id=element_id):
                 self.assertIn(f'id="{element_id}"', self.template)
 
+    def test_finance_breakdown_is_connected_to_the_current_period(self):
+        finance = (ROOT / "static/v2/finance.js").read_text(encoding="utf-8")
+        self.assertIn('id="finance-breakdown"', self.template)
+        self.assertIn('"/api/v2/finance/breakdown?period_id="', finance)
+        self.assertIn("Общий бюджет", finance)
+        self.assertIn("Личные операции", finance)
+        self.assertIn("По участникам", finance)
+
+    def test_health_records_have_member_type_and_status_filters(self):
+        health = (ROOT / "static/v2/health.js").read_text(encoding="utf-8")
+        for control in ("health-filter-member", "health-filter-type", "health-filter-status", "health-filter-reset"):
+            self.assertIn(f'id="{control}"', self.template)
+        self.assertIn('"/api/v2/health/records"', health)
+        self.assertIn('params.set("record_type", type)', health)
+        self.assertIn('params.set("status", status)', health)
+
+    def test_home_inventory_filters_are_sent_to_the_api(self):
+        home = (ROOT / "static/v2/home.js").read_text(encoding="utf-8")
+        for control in ("home-category-filter", "home-room-filter", "home-shared-filter"):
+            self.assertIn(f'id="{control}"', self.template)
+        self.assertIn('params.set("category", category)', home)
+        self.assertIn('params.set("room", room)', home)
+        self.assertIn('params.set("shared", shared)', home)
+
+    def test_shopping_store_summary_is_loaded_and_rendered(self):
+        self.assertIn('id="shopping-store-summary"', self.template)
+        self.assertIn('"/api/v2/shopping/items/stores/summary"', self.script)
+        self.assertIn("snapshot.shopping.stores = shoppingStores.items || []", self.script)
+        self.assertIn("store.active_count", self.script)
+        self.assertIn("store.purchased_count", self.script)
+
+    def test_calendar_can_show_only_events_or_only_tasks(self):
+        calendar = (ROOT / "static/v2/calendar.js").read_text(encoding="utf-8")
+        self.assertIn('id="calendar-item-type-filter"', self.template)
+        self.assertIn('activeItemTypeFilter === "events"', calendar)
+        self.assertIn('activeItemTypeFilter === "tasks"', calendar)
+        self.assertIn('itemTypeFilter.addEventListener("change"', calendar)
+
     def test_selected_section_is_restored_from_local_storage(self):
         self.assertIn('localStorage.getItem("fc-v2-section")', self.script)
         self.assertIn('localStorage.setItem("fc-v2-section", section)', self.script)
