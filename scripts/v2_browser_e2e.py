@@ -208,6 +208,7 @@ def run_browser_checks(base_url: str) -> None:
 
         # A2: verify listening content is present and writing drafts are saved per profile.
         page.locator("#english-change-level").click()
+        page.locator(".fc-english-manual summary").click()
         page.locator("#english-manual-level").select_option("A2")
         page.locator("#english-set-level").click()
         page.locator("#english-current-level").wait_for()
@@ -243,6 +244,7 @@ def run_browser_checks(base_url: str) -> None:
 
         # B1: exercise reading, listening, speaking and writing entry points.
         page.locator("#english-change-level").click()
+        page.locator(".fc-english-manual summary").click()
         page.locator("#english-manual-level").select_option("B1")
         page.locator("#english-set-level").click()
         assert "B1" in page.locator("#english-current-level").inner_text()
@@ -270,6 +272,17 @@ def run_browser_checks(base_url: str) -> None:
             f"fc-v2-english-practice-skills:{profile_id}:B1:",
         )
         assert advanced_drafts, "B1 writing draft was not saved for the active profile"
+
+        # The statistics view must aggregate all four skills for the active profile.
+        page.locator('[data-english-tab="stats"]').click()
+        skill_stats = page.locator("#english-stat-skills").inner_text()
+        for skill_label in ("Чтение:", "Аудирование:", "Речь:", "Письмо:"):
+            assert skill_label in skill_stats, (
+                f"Per-skill statistics omitted {skill_label}: {skill_stats}"
+            )
+        assert "черновиков" in skill_stats, (
+            f"Writing statistics must count drafts, not mark them as correct answers: {skill_stats}"
+        )
 
         # The adaptive plan is present and usable after the learning level is established.
         page.locator("#english-smart-plan-title").wait_for(state="visible", timeout=5000)
