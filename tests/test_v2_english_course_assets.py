@@ -31,6 +31,8 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn("base.daily && base.daily.completedDates", plan)
         self.assertIn("серия ", plan)
         self.assertIn("рекорд ", plan)
+        self.assertIn("weekDays", plan)
+        self.assertIn("дней за неделю", plan)
 
     def test_course_is_compact_and_has_four_primary_tabs(self):
         self.assertIn('id="english-app" hidden', self.template)
