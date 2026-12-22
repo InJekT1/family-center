@@ -79,6 +79,20 @@ class V2TaskHierarchyApiTests(unittest.TestCase):
                                   headers=self.headers(self.owner))
         self.assertEqual(mismatch.status_code, 409)
 
+    def test_root_with_children_cannot_be_moved_under_another_root(self):
+        root = self.create("Root with children")
+        self.create("Existing child", parent_task_id=root["id"])
+        target = self.create("Another root")
+        response = self.owner.patch(
+            f"/api/v2/tasks/{root['id']}",
+            json={"parent_task_id": target["id"]},
+            headers=self.headers(self.owner),
+        )
+        self.assertEqual(response.status_code, 404)
+        rows = self.owner.get("/api/v2/tasks").json()["items"]
+        root_row = next(row for row in rows if row["id"] == root["id"])
+        self.assertIsNone(root_row["parent_task_id"])
+
     def test_member_can_add_child_to_shared_parent_but_not_private_parent(self):
         shared_parent = self.create("Shared root")
         child = self.member.post("/api/v2/tasks",

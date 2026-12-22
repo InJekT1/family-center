@@ -90,6 +90,29 @@ class V2TaskVisibilityApiTests(unittest.TestCase):
         self.assertEqual(self.owner.patch(f"/api/v2/tasks/{task['id']}", json={"title": "Можно"},
                                          headers=self.headers(self.owner)).status_code, 200)
 
+    def test_visibility_change_rejects_assignees_outside_private_scope(self):
+        task = self.owner.post(
+            "/api/v2/tasks", json={"title": "Shared", "assigned_user_ids": [1, 2]},
+            headers=self.headers(self.owner),
+        ).json()
+        rejected = self.owner.patch(
+            f"/api/v2/tasks/{task['id']}", json={"is_shared": False},
+            headers=self.headers(self.owner),
+        )
+        self.assertEqual(rejected.status_code, 404)
+        unchanged = self.owner.get("/api/v2/tasks").json()["items"]
+        stored = next(row for row in unchanged if row["id"] == task["id"])
+        self.assertTrue(stored["is_shared"])
+        self.assertEqual(stored["assigned_user_ids"], [1, 2])
+
+        accepted = self.owner.patch(
+            f"/api/v2/tasks/{task['id']}",
+            json={"is_shared": False, "assigned_user_ids": [1]},
+            headers=self.headers(self.owner),
+        )
+        self.assertEqual(accepted.status_code, 200)
+        self.assertEqual(accepted.json()["assigned_user_ids"], [1])
+
     def test_completed_filter_and_unknown_payload_field(self):
         self.owner.post("/api/v2/tasks", json={"title": "Открытая"},
                         headers=self.headers(self.owner))

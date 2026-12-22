@@ -47,6 +47,10 @@ def _validate_parent(db: Session, user: User, parent_task_id: int | None,
         raise ValueError("Родительская задача не найдена в вашей семье")
     if parent.parent_task_id is not None:
         raise ValueError("Допустим только один уровень подзадач")
+    if current_task_id is not None and repository.get_children(
+        db, user.family_id, current_task_id
+    ):
+        raise ValueError("Задачу с подзадачами нельзя переместить внутрь другой задачи")
     if parent.is_shared != shared:
         raise ValueError("Подзадача должна иметь ту же видимость, что и родитель")
     if not (parent.created_by == user.id or parent.is_shared):
@@ -128,6 +132,13 @@ def update_task(db: Session, user: User, task_id: int, payload: TaskUpdate) -> T
         except ValueError:
             return None
     if "is_shared" in values and values["is_shared"] != task.is_shared:
+        try:
+            effective_assignees = values.get(
+                "assigned_user_ids", repository.get_assignee_ids(db, task.id)
+            )
+            _validate_assignees(db, user, values["is_shared"], effective_assignees)
+        except ValueError:
+            return None
         if task.parent_task_id is not None:
             parent = repository.get_task(db, user.family_id, task.parent_task_id)
             if parent is not None and parent.is_shared != values["is_shared"]:
