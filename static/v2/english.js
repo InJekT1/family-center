@@ -228,7 +228,7 @@
     const baseNote = state.placement
       ? "Входной тест: " + state.placement.score + " из 24, ориентир " + state.placement.level + ". "
       : "Уровень можно определить тестом или выбрать вручную. ";
-    $("#english-stat-note").textContent = baseNote + "Дополнительная практика A2–C2: " + extraPractice.attempts + " попыток, " + extraPractice.correct + " верных. Прогресс хранится отдельно для каждого профиля на этом устройстве.";
+    $("#english-stat-note").textContent = baseNote + "Дополнительная практика A2–C2: " + extraPractice.attempts + " попыток, " + extraPractice.correct + " верных. Прогресс хранится отдельно для каждого профиля и синхронизируется с сервером между устройствами.";
     const skillLabels = { reading: "Чтение", listening: "Аудирование", speaking: "Речь", writing: "Письмо" };
     const skillSummary = Object.entries(extraPractice.skills).map(([skill, item]) => {
       const accuracy = skill !== "writing" && item.attempts ? " · " + Math.round(item.correct / item.attempts * 100) + "% верно" : "";

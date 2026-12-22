@@ -89,10 +89,27 @@ class V2FinanceApiTests(unittest.TestCase):
         finally:
             spouse.close()
 
+    def test_only_family_admin_can_close_or_reopen_period(self):
+        spouse = TestClient(self.app)
+        try:
+            csrf = self.login(spouse, "spouse")
+            headers = {"x-csrf-token": csrf}
+            closed = spouse.post("/api/v2/finance/period/close", headers=headers)
+            self.assertEqual(closed.status_code, 403)
+            opened = spouse.post("/api/v2/finance/period/reopen", headers=headers)
+            self.assertEqual(opened.status_code, 403)
+        finally:
+            spouse.close()
+
     def test_period_close_blocks_entries_until_reopened(self):
         closed = self.client.post("/api/v2/finance/period/close", headers=self.headers())
         self.assertEqual(closed.status_code, 200)
         self.assertEqual(closed.json()["status"], "closed")
+        snapshot = closed.json()["close_snapshot"]
+        self.assertIsNotNone(snapshot)
+        self.assertEqual(snapshot["income"], 0)
+        self.assertEqual(snapshot["expense"], 0)
+        self.assertEqual(snapshot["transaction_count"], 0)
         blocked = self.client.post("/api/v2/finance/transactions", json={
             "entry_type": "expense", "category": "Продукты", "amount": 100,
         }, headers=self.headers())

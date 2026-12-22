@@ -236,6 +236,16 @@ def run_browser_checks(base_url: str) -> None:
         assert restored_exam.get("attempts") == 1 and restored_exam.get("history"), (
             "Exam history did not survive a full page reload"
         )
+        page.locator("#english-sync-status").wait_for(state="visible")
+        page.wait_for_function(
+            "() => document.querySelector('#english-sync-status').textContent.includes('Синхронизировано между устройствами')",
+            timeout=15000,
+        )
+        server_progress = page.evaluate(
+            "() => fetch('/api/v2/english/progress', {credentials:'same-origin'}).then(r => r.json())"
+        )
+        assert assessment_key in server_progress.get("records", {}), "Assessment progress did not reach the server"
+        assert server_progress.get("revision", 0) >= 1
 
         # A2: verify listening content is present and writing drafts are saved per profile.
         page.locator("#english-change-level").click()

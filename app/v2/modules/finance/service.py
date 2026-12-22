@@ -1,3 +1,4 @@
+import json
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 from sqlalchemy import update, func
@@ -160,13 +161,39 @@ def serialize_period(period: FinancePeriod):
         "status": period.status,
         "closed_at": period.closed_at.isoformat() if period.closed_at else None,
         "reopened_at": period.reopened_at.isoformat() if period.reopened_at else None,
+        "close_snapshot": json.loads(period.close_snapshot_json) if period.close_snapshot_json else None,
     }
 
 
 def close_period(db: Session, user: User, timezone_name: str = "Europe/Moscow"):
+    if not user.family_id or not user.is_admin:
+        raise PermissionError("Закрывать и открывать финансовый период может администратор семьи")
     period = get_or_create_current_period(db, user.family_id, timezone_name=timezone_name)
     if period.status == "closed":
         raise ValueError("Период уже закрыт")
+    transactions = list_transactions(db, user, period.id)
+    shared = [item for item in transactions if not item.is_personal]
+    members = {member.id: member.display_name for member in db.query(User).filter(User.family_id == user.family_id).all()}
+    category_totals = {}
+    income_by_member = {}
+    for item in shared:
+        bucket = category_totals.setdefault(item.category, {"income": 0.0, "expense": 0.0})
+        bucket[item.entry_type] = round(bucket[item.entry_type] + item.amount, 2)
+        if item.entry_type == "income":
+            income_by_member[item.user_id] = round(income_by_member.get(item.user_id, 0.0) + item.amount, 2)
+    income = round(sum(item.amount for item in shared if item.entry_type == "income"), 2)
+    expense = round(sum(item.amount for item in shared if item.entry_type == "expense"), 2)
+    period.close_snapshot_json = json.dumps({
+        "period_id": period.id, "start_date": period.start_date.isoformat(),
+        "end_date": period.end_date.isoformat(), "income": income,
+        "expense": expense, "balance": round(income - expense, 2),
+        "category_totals": category_totals,
+        "income_by_member": [
+            {"user_id": member_id, "display_name": members.get(member_id, "Участник"), "amount": amount}
+            for member_id, amount in sorted(income_by_member.items())
+        ],
+        "transaction_count": len(shared), "closed_by": user.id,
+    }, ensure_ascii=False, separators=(",", ":"))
     period.status = "closed"
     period.closed_by = user.id
     period.closed_at = datetime.utcnow()
@@ -177,6 +204,8 @@ def close_period(db: Session, user: User, timezone_name: str = "Europe/Moscow"):
 def reopen_period(db: Session, user: User, timezone_name: str = "Europe/Moscow"):
     if not user.family_id:
         raise ValueError("Пользователь не состоит в семье")
+    if not user.is_admin:
+        raise PermissionError("Открывать финансовый период может администратор семьи")
     # Reopening is limited to the currently active calendar cycle. Selecting the
     # latest closed row could silently reopen an unrelated historical period.
     period = get_or_create_current_period(

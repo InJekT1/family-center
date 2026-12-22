@@ -1,0 +1,24 @@
+from pathlib import Path
+import unittest
+
+
+class V2EnglishSyncAssetTests(unittest.TestCase):
+    def test_server_sync_is_loaded_and_profile_scoped(self):
+        root = Path(__file__).resolve().parents[1]
+        html = (root / "templates" / "v2" / "today.html").read_text(encoding="utf-8")
+        sync = (root / "static" / "v2" / "english_sync.js").read_text(encoding="utf-8")
+        module = (root / "app" / "v2" / "modules" / "english_progress" / "module.py").read_text(encoding="utf-8")
+        self.assertIn("english_sync.js", html)
+        self.assertIn("english-sync-status", html)
+        self.assertIn('"fc-v2-english-progress-v3:" + id', sync)
+        self.assertIn("fc-v2-english-assessments:", sync)
+        self.assertIn("fc-v2-english-practice-v1:", sync)
+        self.assertIn("fc-v2-english-practice-skills:", sync)
+        self.assertIn("/api/v2/english/progress", module)
+        self.assertIn("require_csrf", module)
+        self.assertIn("user.id", module)
+        self.assertIn("250000", module)
+
+
+if __name__ == "__main__":
+    unittest.main()

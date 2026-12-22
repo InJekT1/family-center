@@ -172,6 +172,8 @@ def build_finance_router(session_dependency):
             raise HTTPException(status_code=403, detail="Пользователь не состоит в семье")
         try:
             return service.serialize_period(service.close_period(db, user, request.app.state.settings.timezone_name))
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 

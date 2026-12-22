@@ -1,0 +1,74 @@
+import json
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ...core.database import Base
+from ..identity.auth import require_csrf
+from ..identity.dependencies import build_current_user_dependency
+from ..identity.models import User
+from .model import EnglishProgress, merge_records, read_records
+
+
+class EnglishProgressPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    revision: int = Field(ge=0)
+    records: dict[str, str] = Field(default_factory=dict, max_length=200)
+
+    @field_validator("records")
+    @classmethod
+    def validate_records(cls, value):
+        total = 0
+        for key, content in value.items():
+            if not key.startswith("fc-v2-english-") or len(key) > 180:
+                raise ValueError("Недопустимый ключ прогресса")
+            if len(content) > 16000:
+                raise ValueError("Одна запись прогресса слишком велика")
+            total += len(key.encode("utf-8")) + len(content.encode("utf-8"))
+        if total > 250000:
+            raise ValueError("Общий объём прогресса превышает 250 КБ")
+        return value
+
+
+def build_english_progress_router(session_dependency):
+    router = APIRouter(prefix="/api/v2/english/progress", tags=["english"])
+    current_user = build_current_user_dependency(session_dependency)
+
+    @router.get("")
+    def get_progress(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        row = db.scalar(select(EnglishProgress).where(EnglishProgress.user_id == user.id))
+        return {
+            "revision": row.revision if row else 0,
+            "records": read_records(row),
+            "updated_at": row.updated_at.isoformat() if row else None,
+        }
+
+    @router.put("")
+    def put_progress(payload: EnglishProgressPayload, _csrf=Depends(require_csrf),
+                     user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        row = db.scalar(select(EnglishProgress).where(EnglishProgress.user_id == user.id))
+        if row is None:
+            row = EnglishProgress(user_id=user.id, revision=0, records_json="{}")
+            db.add(row)
+            db.flush()
+        current = read_records(row)
+        # A stale device never replaces the server snapshot wholesale. Merge by
+        # key and retain unique arrays / highest monotonic counters.
+        merged = merge_records(current, payload.records)
+        encoded = json.dumps(merged, ensure_ascii=False, separators=(",", ":"))
+        row.records_json = encoded
+        row.revision += 1
+        row.updated_at = datetime.utcnow()
+        db.commit()
+        db.refresh(row)
+        return {
+            "revision": row.revision,
+            "records": read_records(row),
+            "updated_at": row.updated_at.isoformat(),
+            "merged": payload.revision != row.revision - 1,
+        }
+
+    return router

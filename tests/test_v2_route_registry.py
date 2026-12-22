@@ -39,6 +39,8 @@ class V2RouteRegistryTests(unittest.TestCase):
             ("POST", "/api/v2/family/invite/rotate"),
             ("POST", "/api/v2/family/join"),
             ("GET", "/api/v2/dashboard/snapshot"),
+            ("GET", "/api/v2/english/progress"),
+            ("PUT", "/api/v2/english/progress"),
             ("GET", "/api/v2/home/items"),
             ("POST", "/api/v2/home/items"),
             ("PATCH", "/api/v2/home/items/{item_id}"),
