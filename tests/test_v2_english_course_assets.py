@@ -60,7 +60,7 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
 
     def test_a1_vocabulary_has_seven_hundred_curated_unique_units(self):
         source = (ROOT / "static/v2/english_a1_full.js").read_text(encoding="utf-8")
-        match = re.search(r"FC_ENGLISH_A1_FULL\\s*=\\s*(\\[[\\s\\S]*\\]);", source)
+        match = re.search(r"FC_ENGLISH_A1_FULL\s*=\s*(\[[\s\S]*\]);", source)
         self.assertIsNotNone(match)
         entries = json.loads(match.group(1))
         self.assertEqual(len(entries), 700)
@@ -75,6 +75,7 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
                          "be", "do", "get", "see", "many", "much", "some", "any", "every"):
             self.assertIn(required, terms)
         self.assertIn("FC_ENGLISH_A1_FULL", self.script)
+        self.assertIn("const legacyLevelWords = [[", self.script)
         self.assertIn('id="english-a1-count"', self.template)
         self.assertIn("english_a1_full.js", self.template)
         self.assertLess(self.template.index("english_a1_full.js"), self.template.index("/assets/v2/english.js"))
@@ -88,8 +89,8 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
                       "school", "house", "car", "today", "tomorrow", "beautiful")
         for index, term in enumerate(base_terms):
             self.assertEqual(by_term[term], index)
-        extra = json.loads((ROOT / "static/v2/english_a1_extra.js").read_text(encoding="utf-8").split("=", 1)[1].rstrip(";"))
-        stage2 = json.loads((ROOT / "static/v2/english_a1_stage2.js").read_text(encoding="utf-8").split("=", 1)[1].rstrip(";"))
+        extra = json.loads((ROOT / "static/v2/english_a1_extra.js").read_text(encoding="utf-8").split("=", 1)[1].strip().rstrip(";"))
+        stage2 = json.loads((ROOT / "static/v2/english_a1_stage2.js").read_text(encoding="utf-8").split("=", 1)[1].strip().rstrip(";"))
         for index, item in enumerate(extra):
             self.assertEqual(by_term[item[0].strip().casefold()], 1000 + index)
         for index, item in enumerate(stage2):
