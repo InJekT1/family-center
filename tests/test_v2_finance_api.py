@@ -144,6 +144,17 @@ class V2FinanceApiTests(unittest.TestCase):
         self.assertEqual(history.status_code, 200)
         self.assertEqual(len(history.json()["items"]), 1)
         self.assertEqual(history.json()["items"][0]["comment"], "")
+        added_again = self.client.post(
+            f"/api/v2/finance/accounts/{account.json()['id']}/adjust",
+            json={"action": "add", "amount": 300}, headers=self.headers(),
+        )
+        self.assertEqual(added_again.status_code, 200)
+        self.assertEqual(added_again.json()["balance"], 1500)
+        history_after_add = self.client.get(
+            f"/api/v2/finance/accounts/{account.json()['id']}/history"
+        ).json()["items"]
+        self.assertEqual([item["balance_after"] for item in history_after_add], [1500, 1200])
+
         denied = self.client.post(f"/api/v2/finance/accounts/{account.json()['id']}/adjust",
                                   json={"action": "subtract", "amount": 1500}, headers=self.headers())
         self.assertEqual(denied.status_code, 409)

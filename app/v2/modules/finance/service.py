@@ -1,5 +1,6 @@
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
+from sqlalchemy import update, func
 from sqlalchemy.orm import Session
 from ..identity.models import User
 from .models import FinanceCategory, FinancePeriod, FinanceTransaction, FinanceAccount, FinanceMandatoryPayment, FinanceIncomeSchedule, FinanceAccountEntry, FinanceMandatoryPaymentRun
@@ -194,23 +195,50 @@ def list_accounts(db: Session, user: User):
 def adjust_account(db: Session, user: User, account_id: int, action: str, amount: float, comment: str = ""):
     if not user.family_id:
         return None
+    if action not in {"add", "subtract"}:
+        raise ValueError("Недопустимое действие")
+    if not isinstance(amount, (int, float)) or not 0 < amount < float("inf"):
+        raise ValueError("Сумма должна быть положительным конечным числом")
+
     account = db.query(FinanceAccount).filter(
         FinanceAccount.id == account_id, FinanceAccount.family_id == user.family_id,
         FinanceAccount.is_active.is_(True),
-    ).with_for_update().first()
+    ).first()
     if account is None or (not account.is_shared and account.owner_id != user.id):
         return None
-    if action == "add":
-        account.balance = round(account.balance + amount, 2)
-    elif action == "subtract":
-        if amount > account.balance:
-            raise ValueError("Недостаточно средств на счёте")
-        account.balance = round(account.balance - amount, 2)
+
+    # Apply the arithmetic in SQL instead of writing a value calculated from a
+    # possibly stale ORM snapshot. The conditional subtraction is atomic too:
+    # concurrent withdrawals cannot both spend the same remaining balance.
+    amount_rounded = round(amount, 2)
+    conditions = [
+        FinanceAccount.id == account_id,
+        FinanceAccount.family_id == user.family_id,
+        FinanceAccount.is_active.is_(True),
+    ]
+    if action == "subtract":
+        conditions.append(FinanceAccount.balance >= amount_rounded)
+        new_balance = func.round(FinanceAccount.balance - amount_rounded, 2)
     else:
-        raise ValueError("Недопустимое действие")
+        new_balance = func.round(FinanceAccount.balance + amount_rounded, 2)
+
+    result = db.execute(
+        update(FinanceAccount)
+        .where(*conditions)
+        .values(balance=new_balance)
+        .returning(FinanceAccount.balance)
+        .execution_options(synchronize_session=False)
+    )
+    balance_after = result.scalar_one_or_none()
+    if balance_after is None:
+        db.rollback()
+        if action == "subtract":
+            raise ValueError("Недостаточно средств на счёте")
+        return None
+
     db.add(FinanceAccountEntry(
-        family_id=user.family_id, account_id=account.id, user_id=user.id,
-        action=action, amount=round(amount, 2), balance_after=account.balance,
+        family_id=user.family_id, account_id=account_id, user_id=user.id,
+        action=action, amount=amount_rounded, balance_after=balance_after,
         comment=comment.strip(),
     ))
     db.commit()
