@@ -69,8 +69,8 @@ private accounts remain owner-only. Transfers do not create income or expense
 transactions and therefore do not inflate monthly income/expense summaries.
 
 The API validates positive amounts to kopeck precision, rejects same-account
-transfers and insufficient source balances, and rolls back both sides if the
-credit or audit write fails. The paired ledger entries share a transfer_id.
+transfers and insufficient source balances, and explicitly rolls back the whole operation if the
+credit, ledger flush, or commit fails. The paired ledger entries share a transfer_id.
 
 Automatic allocation of a salary transaction across funds is intentionally not
 automated yet: it needs an explicit rule for the source account, the relation

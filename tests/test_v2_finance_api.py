@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -9,6 +10,9 @@ from app.v2.core.passwords import hash_password
 from app.v2.main import create_app
 from app.v2.modules.family.models import Family
 from app.v2.modules.identity.models import User
+from app.v2.modules.finance.models import FinanceAccount, FinanceAccountEntry, FinanceAccountTransfer
+from app.v2.modules.finance.schemas import FinanceAccountTransferCreate
+from app.v2.modules.finance import service as finance_service
 
 
 class V2FinanceApiTests(unittest.TestCase):
@@ -237,6 +241,47 @@ class V2FinanceApiTests(unittest.TestCase):
             self.assertEqual(forbidden.status_code, 404)
         finally:
             spouse.close()
+
+    def test_transfer_commit_failure_rolls_back_both_balances_and_audit_rows(self):
+        source = self.client.post("/api/v2/finance/accounts", json={
+            "name": "Источник", "is_shared": True,
+        }, headers=self.headers()).json()
+        destination = self.client.post("/api/v2/finance/accounts", json={
+            "name": "Назначение", "is_shared": True,
+        }, headers=self.headers()).json()
+        funded = self.client.post(
+            f"/api/v2/finance/accounts/{source['id']}/adjust",
+            json={"action": "add", "amount": 500}, headers=self.headers(),
+        )
+        self.assertEqual(funded.status_code, 200)
+
+        with Session(self.engine) as db:
+            user = db.get(User, 1)
+            payload = FinanceAccountTransferCreate(
+                source_account_id=source["id"],
+                destination_account_id=destination["id"],
+                amount=125,
+                comment="Проверка отката",
+            )
+            with patch.object(db, "commit", side_effect=RuntimeError("simulated commit failure")):
+                with self.assertRaisesRegex(RuntimeError, "simulated commit failure"):
+                    finance_service.transfer_between_accounts(db, user, payload)
+
+            balances = {
+                item.id: item.balance
+                for item in db.query(FinanceAccount).filter(
+                    FinanceAccount.id.in_([source["id"], destination["id"]])
+                ).all()
+            }
+            self.assertEqual(balances[source["id"]], 500)
+            self.assertEqual(balances[destination["id"]], 0)
+            self.assertEqual(db.query(FinanceAccountTransfer).count(), 0)
+            self.assertEqual(
+                db.query(FinanceAccountEntry).filter(
+                    FinanceAccountEntry.transfer_id.is_not(None)
+                ).count(),
+                0,
+            )
 
     def test_transfer_validation_rejects_same_account_and_fractional_kopecks(self):
         account = self.client.post("/api/v2/finance/accounts", json={

@@ -277,59 +277,62 @@ def transfer_between_accounts(db: Session, user: User, payload: FinanceAccountTr
     if amount <= 0:
         raise ValueError("Сумма перевода должна быть положительной")
 
-    # Debit and credit are part of one DB transaction. A failed destination
-    # update or ledger insert rolls back the source debit as well.
-    debited = db.execute(
-        update(FinanceAccount)
-        .where(
-            FinanceAccount.id == source_id,
-            FinanceAccount.family_id == user.family_id,
-            FinanceAccount.is_active.is_(True),
-            FinanceAccount.balance >= amount,
-        )
-        .values(balance=func.round(FinanceAccount.balance - amount, 2))
-        .returning(FinanceAccount.balance)
-        .execution_options(synchronize_session=False)
-    ).scalar_one_or_none()
-    if debited is None:
-        db.rollback()
-        raise ValueError("Недостаточно средств на счёте списания")
+    # Debit, credit, transfer record and both ledger rows must commit or
+    # roll back together. Explicit rollback is important when a flush/commit
+    # fails: callers may reuse the request-scoped session after handling errors.
+    try:
+        debited = db.execute(
+            update(FinanceAccount)
+            .where(
+                FinanceAccount.id == source_id,
+                FinanceAccount.family_id == user.family_id,
+                FinanceAccount.is_active.is_(True),
+                FinanceAccount.balance >= amount,
+            )
+            .values(balance=func.round(FinanceAccount.balance - amount, 2))
+            .returning(FinanceAccount.balance)
+            .execution_options(synchronize_session=False)
+        ).scalar_one_or_none()
+        if debited is None:
+            raise ValueError("Недостаточно средств на счёте списания")
 
-    credited = db.execute(
-        update(FinanceAccount)
-        .where(
-            FinanceAccount.id == destination_id,
-            FinanceAccount.family_id == user.family_id,
-            FinanceAccount.is_active.is_(True),
-        )
-        .values(balance=func.round(FinanceAccount.balance + amount, 2))
-        .returning(FinanceAccount.balance)
-        .execution_options(synchronize_session=False)
-    ).scalar_one_or_none()
-    if credited is None:
-        db.rollback()
-        raise ValueError("Не удалось зачислить средства на счёт назначения")
+        credited = db.execute(
+            update(FinanceAccount)
+            .where(
+                FinanceAccount.id == destination_id,
+                FinanceAccount.family_id == user.family_id,
+                FinanceAccount.is_active.is_(True),
+            )
+            .values(balance=func.round(FinanceAccount.balance + amount, 2))
+            .returning(FinanceAccount.balance)
+            .execution_options(synchronize_session=False)
+        ).scalar_one_or_none()
+        if credited is None:
+            raise ValueError("Не удалось зачислить средства на счёт назначения")
 
-    transfer = FinanceAccountTransfer(
-        family_id=user.family_id, source_account_id=source_id,
-        destination_account_id=destination_id, user_id=user.id,
-        amount=amount, comment=payload.comment.strip(),
-    )
-    db.add(transfer)
-    db.flush()
-    db.add_all([
-        FinanceAccountEntry(
-            family_id=user.family_id, account_id=source_id, user_id=user.id,
-            action="subtract", amount=amount, balance_after=debited,
-            comment=payload.comment.strip(), transfer_id=transfer.id,
-        ),
-        FinanceAccountEntry(
-            family_id=user.family_id, account_id=destination_id, user_id=user.id,
-            action="add", amount=amount, balance_after=credited,
-            comment=payload.comment.strip(), transfer_id=transfer.id,
-        ),
-    ])
-    db.commit()
+        transfer = FinanceAccountTransfer(
+            family_id=user.family_id, source_account_id=source_id,
+            destination_account_id=destination_id, user_id=user.id,
+            amount=amount, comment=payload.comment.strip(),
+        )
+        db.add(transfer)
+        db.flush()
+        db.add_all([
+            FinanceAccountEntry(
+                family_id=user.family_id, account_id=source_id, user_id=user.id,
+                action="subtract", amount=amount, balance_after=debited,
+                comment=payload.comment.strip(), transfer_id=transfer.id,
+            ),
+            FinanceAccountEntry(
+                family_id=user.family_id, account_id=destination_id, user_id=user.id,
+                action="add", amount=amount, balance_after=credited,
+                comment=payload.comment.strip(), transfer_id=transfer.id,
+            ),
+        ])
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
     db.refresh(transfer)
     return {
         "id": transfer.id,
