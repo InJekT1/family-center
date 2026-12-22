@@ -154,6 +154,18 @@ class V2HomeApiTests(unittest.TestCase):
             "Фильтр", "Холодильник", "Стиральная машина",
         })
 
+
+    def test_inventory_filters_search_notes_and_cyrillic_casefold(self):
+        headers = {"x-csrf-token": self._csrf(self.owner)}
+        created = self.owner.post("/api/v2/home/items", json={
+            "item_name": "Пылесос", "category": "Бытовая техника",
+            "room": "Кладовая", "notes": "Запасной HEPA фильтр", "is_shared": True,
+        }, headers=headers)
+        self.assertEqual(created.status_code, 201, created.text)
+        self.assertEqual(len(self.owner.get("/api/v2/home/items?q=hepa").json()["items"]), 1)
+        self.assertEqual(len(self.member.get("/api/v2/home/items?category=ТЕХНИКА&room=кладовая&shared=true").json()["items"]), 1)
+        self.assertEqual(self.member.get("/api/v2/home/items?shared=false").json()["items"], [])
+
     def test_user_without_family_cannot_create_item(self):
         response = self.outsider.post("/api/v2/home/items", json={"item_name": "Item"},
                                       headers={"x-csrf-token": self._csrf(self.outsider)})
