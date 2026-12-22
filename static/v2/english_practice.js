@@ -13,6 +13,7 @@
   const panel = document.createElement("details");
   panel.className = "fc-english-grammar fc-english-practice";
   panel.open = false;
+  panel.hidden = true;
   panel.innerHTML = '<summary><span><strong>Практика A2</strong><small>Чтение · диалоги · итоговая проверка</small></span><span aria-hidden="true">⌄</span></summary><div class="fc-english-grammar-body"><p class="fc-form-hint" data-practice-progress>Выполнено заданий: 0</p><div class="fc-english-game-modes" role="group" aria-label="Вид практики"><button type="button" class="fc-small-button" data-practice-mode="reading" aria-pressed="true">Чтение</button><button type="button" class="fc-small-button" data-practice-mode="dialogue" aria-pressed="false">Диалог</button><button type="button" class="fc-small-button" data-practice-mode="exam" aria-pressed="false">Экзамен</button></div><h3 data-practice-title></h3><div class="fc-english-grammar-example" data-practice-text hidden></div><p data-practice-question></p><div class="fc-english-answer-list" data-practice-answers></div><p role="status" aria-live="polite" data-practice-feedback></p><button type="button" class="fc-small-button" data-practice-next>Следующий вопрос</button></div>';
   const grammar = learn.querySelector("#english-grammar");
   if (grammar) grammar.insertAdjacentElement("afterend", panel);
@@ -124,6 +125,15 @@
     else { itemIndex += 1; questionIndex = 0; }
     render();
   });
+  const levelLabel = document.getElementById("english-current-level");
+  const syncLevelVisibility = () => {
+    const match = levelLabel && levelLabel.textContent.match(/Уровень (A[2]|B1|B2|C1|C2)/);
+    panel.hidden = !match;
+  };
+  if (levelLabel && "MutationObserver" in window) {
+    new MutationObserver(syncLevelVisibility).observe(levelLabel, { childList: true, characterData: true, subtree: true });
+  }
+  syncLevelVisibility();
   restore().then(render);
   setProgress();
 })();
