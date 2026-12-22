@@ -73,6 +73,23 @@ class V2HealthApiTests(unittest.TestCase):
         )
         self.assertEqual(forbidden.status_code, 403)
 
+    def test_health_records_can_be_filtered_by_member_type_and_status(self):
+        headers = {"x-csrf-token": self._csrf(self.owner)}
+        for member, kind, title, state in (
+            ("Дочь", "vaccination", "Плановая вакцинация", "planned"),
+            ("Папа", "appointment", "Приём врача", "completed"),
+            ("Дочь", "note", "Заметка", "active"),
+        ):
+            response = self.owner.post("/api/v2/health/records", json={
+                "member_name": member, "record_type": kind, "title": title,
+                "status": state, "is_shared": True,
+            }, headers=headers)
+            self.assertEqual(response.status_code, 201, response.text)
+        result = self.owner.get("/api/v2/health/records?member=дочь&record_type=vaccination&status=planned")
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual([item["title"] for item in result.json()["items"]], ["Плановая вакцинация"])
+        self.assertEqual(self.owner.get("/api/v2/health/records?status=unknown").status_code, 422)
+
     def test_create_update_delete_and_validation(self):
         headers = {"x-csrf-token": self._csrf(self.owner)}
         created = self.owner.post("/api/v2/health/records", json={
