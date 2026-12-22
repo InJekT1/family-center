@@ -61,6 +61,31 @@ def build_english_progress_router(session_dependency):
             "updated_at": row.updated_at.isoformat() if row else None,
         }
 
+    @router.get("/summary")
+    def get_summary(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        row = db.scalar(select(EnglishProgress).where(EnglishProgress.user_id == user.id))
+        records = read_records(row)
+        progress_key = f"fc-v2-english-progress-v3:{user.id}"
+        try:
+            progress = json.loads(records.get(progress_key, "{}"))
+        except (TypeError, ValueError):
+            progress = {}
+        known = progress.get("known", []) if isinstance(progress, dict) else []
+        if not isinstance(known, list):
+            known = []
+        # Count unique vocabulary identifiers, not rows or duplicated lesson entries.
+        unique_words = {str(item) for item in known if isinstance(item, (str, int))}
+        lessons = progress.get("lessons", 0) if isinstance(progress, dict) else 0
+        if isinstance(lessons, bool) or not isinstance(lessons, (int, float)):
+            lessons = 0
+        return {
+            "level": progress.get("level", "A1") if isinstance(progress, dict) else "A1",
+            "unique_words_learned": len(unique_words),
+            "completed_lessons": max(0, int(lessons)),
+            "revision": row.revision if row else 0,
+            "updated_at": row.updated_at.isoformat() if row else None,
+        }
+
     @router.put("")
     def put_progress(payload: EnglishProgressPayload, _csrf=Depends(require_csrf),
                      user: User = Depends(current_user), db: Session = Depends(session_dependency)):
