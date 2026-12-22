@@ -25,7 +25,8 @@
   const $ = (selector) => panel.querySelector(selector);
   const modes = ["reading", "listening", "dialogue", "writing", "exam"];
   let mode = "reading", itemIndex = 0, questionIndex = 0, answered = false, profileId = null;
-  let stats = { completed: 0, correct: 0 };
+  const emptyModeStats = () => Object.fromEntries(modes.map((name) => [name, { attempts: 0, correct: 0 }]));
+  let stats = { completed: 0, correct: 0, byMode: emptyModeStats() };
   const getProfileId = async () => {
     if (profileId !== null) return profileId;
     try {
@@ -149,7 +150,13 @@
           answered = true;
           const correct = option === question[2];
           stats.completed += 1;
-          if (correct) stats.correct += 1;
+          stats.byMode = stats.byMode || emptyModeStats();
+          stats.byMode[mode] = stats.byMode[mode] || { attempts: 0, correct: 0 };
+          stats.byMode[mode].attempts += 1;
+          if (correct) {
+            stats.correct += 1;
+            stats.byMode[mode].correct += 1;
+          }
           $("[data-practice-answers]").querySelectorAll("button").forEach((choice) => {
             choice.disabled = true;
             if (choice.textContent === question[2]) choice.setAttribute("aria-current", "true");
@@ -176,7 +183,15 @@
     try {
       const saved = JSON.parse(localStorage.getItem(key) || "null");
       if (saved && Number.isSafeInteger(saved.completed) && Number.isSafeInteger(saved.correct)) {
-        stats = { completed: Math.max(0, saved.completed), correct: Math.max(0, saved.correct) };
+        const byMode = emptyModeStats();
+        modes.forEach((name) => {
+          const savedMode = saved.byMode && saved.byMode[name] || {};
+          byMode[name] = {
+            attempts: Number.isSafeInteger(savedMode.attempts) && savedMode.attempts > 0 ? savedMode.attempts : 0,
+            correct: Number.isSafeInteger(savedMode.correct) && savedMode.correct > 0 ? savedMode.correct : 0
+          };
+        });
+        stats = { completed: Math.max(0, saved.completed), correct: Math.max(0, saved.correct), byMode };
         setProgress();
       }
     } catch (_) {}
@@ -230,6 +245,9 @@
         try { localStorage.setItem(key, value); } catch (_) {}
       }
       stats.completed += 1;
+      stats.byMode = stats.byMode || emptyModeStats();
+      stats.byMode[mode] = stats.byMode[mode] || { attempts: 0, correct: 0 };
+      stats.byMode[mode].attempts += 1;
       setProgress();
       saveStats();
       itemIndex += 1;

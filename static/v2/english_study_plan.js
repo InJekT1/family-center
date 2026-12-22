@@ -27,10 +27,15 @@
     return profilePromise;
   };
   const currentLevel = () => { const match = levelNode.textContent.match(/Уровень (A1|A2|B1|B2|C1|C2)/); return match ? match[1] : ""; };
-  const chooseSkill = (level, skillsProgress) => {
+  const chooseSkill = (level, skillsProgress, a2Progress) => {
     if (level === "A2") {
       const modes = ["listening", "writing", "reading", "dialogue", "exam"];
-      return modes[Math.floor(Date.now() / 86400000) % modes.length];
+      const byMode = a2Progress.byMode || {};
+      return modes.slice().sort((a, b) => {
+        const aCount = safeNumber(byMode[a] && byMode[a].attempts);
+        const bCount = safeNumber(byMode[b] && byMode[b].attempts);
+        return aCount - bCount || modes.indexOf(a) - modes.indexOf(b);
+      })[0];
     }
     if (levels.indexOf(level) >= levels.indexOf("B1")) {
       const modes = ["listening", "speaking", "writing", "reading"];
@@ -42,7 +47,7 @@
     }
     return "lesson";
   };
-  const buildRecommendation = (level, base, exams, skills) => {
+  const buildRecommendation = (level, base, exams, skills, a2Progress) => {
     const now = Date.now();
     const due = Object.values(base.review || {}).filter((item) => item && safeNumber(item.dueAt) && Number(item.dueAt) <= now).length;
     const wordMistakes = Object.keys(base.mistakes || {}).length;
@@ -52,10 +57,10 @@
     if (due) return { kind: "due", title: "Повторить слова по расписанию", reason: due + " слов уже подошли для повторения.", detail: "Повторение в нужный момент помогает перенести слова в долговременную память.", level };
     if (wordMistakes) return { kind: "word-errors", title: "Вернуться к трудным словам", reason: wordMistakes + " слов отмечены как сложные.", detail: "Проверим перевод и произношение слов, которые раньше вызвали затруднения.", level };
     if (weakTopics.length) return { kind: "weak-topics", title: "Укрепить слабую тему", reason: "Чаще всего ошибки встречаются в теме «" + weakTopics[0][0] + "».", detail: "Рекомендация построена по накопленной статистике экзаменов, а не случайным выбором.", level };
-    const skill = chooseSkill(level, skills);
+    const skill = chooseSkill(level, skills, a2Progress);
     const labels = { listening: "Аудирование", writing: "Письмо", reading: "Чтение", dialogue: "Диалог", exam: "Короткий экзамен", speaking: "Речь", lesson: "Новый урок" };
     return { kind: "skill", skill, title: "Практика: " + (labels[skill] || skill),
-      reason: level === "A2" ? "Чередуем навыки, чтобы развивать английский равномерно." :
+      reason: level === "A2" ? "Выбран навык с наименьшим числом попыток, чтобы выровнять практику." :
         levels.indexOf(level) >= levels.indexOf("B1") ? "Выбран навык с наименьшим числом попыток на этом уровне." :
         "Продолжим последовательное обучение с базового материала.",
       detail: "План учитывает выбранный уровень и историю занятий текущего профиля. Рекомендуемая продолжительность — около 20 минут.", level };
@@ -74,7 +79,8 @@
     const base = read("fc-v2-english-progress-v3:" + id, {});
     const exams = read("fc-v2-english-assessments:" + id, {});
     const skills = read("fc-v2-english-practice-skills:" + id, {});
-    recommendation = buildRecommendation(level, base, exams, skills);
+    const a2Progress = read("fc-v2-english-practice-v1:" + id, {});
+    recommendation = buildRecommendation(level, base, exams, skills, a2Progress);
     $("[data-smart-plan-status]").textContent = "Уровень " + level + " · персональный план на 20 минут";
     $("[data-smart-plan-reason]").textContent = recommendation.title + ". " + recommendation.reason;
     $("[data-smart-plan-details]").textContent = recommendation.detail;

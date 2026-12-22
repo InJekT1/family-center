@@ -33,6 +33,8 @@ class EnglishStudyPlanTests(unittest.TestCase):
         self.assertIn('credentials: "same-origin"', self.planner)
         self.assertIn("Войди в профиль", self.planner)
         self.assertIn("requestToken", self.planner)
+        self.assertIn("byMode", self.planner)
+        self.assertIn("fc-v2-english-practice-v1:", self.planner)
 
     def test_actions_open_existing_learning_modes(self):
         for marker in ("[data-english-tab=", 'clickTab("learn")', 'clickTab("words")',
@@ -46,6 +48,11 @@ class EnglishStudyPlanTests(unittest.TestCase):
         for source in self.levels.values():
             for marker in ('"readings"', '"listening"', '"speaking"', '"writing"'):
                 self.assertIn(marker, source)
+
+    def test_a2_practice_tracks_attempts_per_skill_and_migrates_old_stats(self):
+        practice = (ROOT / "static/v2/english_practice.js").read_text(encoding="utf-8")
+        for marker in ("emptyModeStats", "stats.byMode[mode].attempts", "saved.byMode", "stats.byMode[mode].correct"):
+            self.assertIn(marker, practice)
 
     def test_four_top_level_course_tabs_are_unchanged(self):
         self.assertEqual(len(re.findall(r'data-english-tab="(learn|words|games|stats)"', self.template)), 4)
