@@ -14,6 +14,8 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 USERNAME = "v2-browser-check"
 PASSWORD = "V2BrowserCheck-Only-For-CI"
 
