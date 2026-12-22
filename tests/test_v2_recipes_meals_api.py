@@ -412,6 +412,12 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         self.assertEqual(invalid_range.status_code, 422)
 
 
+    def test_weekly_menu_copy_confirmation_uses_created_count(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn("result.created_count", script)
+        self.assertNotIn("result.copied_count", script)
+
     def test_weekly_menu_copy_rejects_invalid_day_ranges(self):
         for days in (0, 32, -1):
             response = self.client.post(
