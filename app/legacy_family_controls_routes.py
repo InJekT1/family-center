@@ -61,8 +61,9 @@ def register_legacy_family_controls_routes(
                 "type": "new_message", "room_id": 0, "sender_id": user.id,
                 "sender": user.display_name, "preview": status_text.strip()
             })
-            if push_service:
-                push_service.send_push_to_users(
+            service = push_service() if callable(push_service) else push_service
+            if service:
+                service.send_push_to_users(
                     [uid for uid in status_targets if uid != user.id],
                     f"⚡ {user.display_name}", status_text.strip(), "/?tab=today", db
                 )
@@ -186,7 +187,8 @@ def register_legacy_family_controls_routes(
                 db.delete(it)
             db.commit()
         return RedirectResponse(url="/?tab=shopping", status_code=303)
-        return {
+
+    return {
         "update_module_visibility": update_module_visibility,
         "send_quick_status": send_quick_status,
         "add_status_button": add_status_button,
