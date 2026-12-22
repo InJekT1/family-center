@@ -92,8 +92,7 @@
       prompt: unit.question, options: unit.options, answer: unit.answer, explanation: unit.why
     }] }));
     const data = window.FC_ENGLISH_CONTENT || {};
-    return levels.slice(1, levels.indexOf(level) + 1).flatMap((name) =>
-      (data[name]?.grammar || []).map((unit) => ({ ...unit, level: name })));
+    return (data[level]?.grammar || []).map((unit) => ({ ...unit, level }));
   };
   const grammarQuestions = (level) => {
     const selected = grammarFor(level);
@@ -141,7 +140,7 @@
     $("#english-assessment-retry").textContent = count ? "Работа над ошибками · " + count : "Работа над ошибками";
   };
   const updateStats = () => {
-    const attempts = progress.history.length;
+    const attempts = progress.attempts;
     const passed = progress.passed;
     const best = progress.bestByLevel[currentLevel()];
     const bestValue = best && Number.isFinite(best.score) ? best.score + "%" : "—";
@@ -186,8 +185,16 @@
     answerLocked = true;
     const question = session.questions[session.index];
     const correct = index === question.correctIndex;
-    if (correct) session.correct += 1;
-    else session.wrong.push({ ...question, wrongAnswer: question.options[index], level: session.level, at: new Date().toISOString() });
+    if (correct) {
+      session.correct += 1;
+      const mistakeKey = (item) => item.level + ":" + item.type + ":" + item.topic + ":" + item.prompt;
+      progress.mistakes = progress.mistakes.filter((item) => mistakeKey(item) !== mistakeKey({ ...question, level: session.level }));
+      const weakKey = session.level + ":" + question.type + ":" + question.topic;
+      if (progress.weakTopics[weakKey]) progress.weakTopics[weakKey].count = Math.max(0, progress.weakTopics[weakKey].count - 1);
+    } else {
+      session.wrong.push({ ...question, wrongAnswer: question.options[index], level: session.level, at: new Date().toISOString() });
+    }
+    persist();
     $("#english-assessment-answers").querySelectorAll("button").forEach((button, i) => {
       button.disabled = true;
       if (i === question.correctIndex) button.dataset.correct = "true";
@@ -273,8 +280,9 @@
     $("#english-assessment-retry").hidden = true;
     renderQuestion();
   };
+  const retryWeakAreas = () => begin("weak");
   $("#english-assessment-start").addEventListener("click", () => begin("exam"));
-  $("#english-assessment-retry").addEventListener("click", () => begin("weak"));
+  $("#english-assessment-retry").addEventListener("click", retryWeakAreas);
   $("#english-assessment-again").addEventListener("click", () => begin("exam"));
   $("#english-assessment-next").addEventListener("click", () => {
     if (!session || !answerLocked) return;

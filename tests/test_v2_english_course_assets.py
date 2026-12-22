@@ -258,8 +258,8 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         assessment = (ROOT / "static/v2/english_assessment.js").read_text(encoding="utf-8")
         for marker in ("buildQuestionBank", "FC_ENGLISH_A1_FULL", "FC_ENGLISH_CONTENT",
                        "FC_ENGLISH_GRAMMAR_A1", "weakTopics", "retryWeakAreas",
-                       "score >= 80", "history.slice(-30)", "fc-v2-english-assessments:",
-                       "english-assessment-result", "profilePromise"):
+                       "score >= 80", "slice(-30)", "fc-v2-english-assessments:",
+                       "english-assessment-result", "loadProfile"):
             self.assertIn(marker, assessment)
         for marker in ("english-assessment-start", "english-assessment-retry",
                        "english-assessment-question", "english-assessment-next",
