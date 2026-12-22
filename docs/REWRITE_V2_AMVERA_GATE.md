@@ -17,8 +17,8 @@ This branch is an isolated rewrite preview. It is not a production replacement.
 - [ ] Explicit legacy-to-v2 data mapping and dry-run import.
 - [ ] Complete legacy parity: finance/tasks/shopping remain partial; health, English, chat/realtime, vehicle, home inventory and family status modules are not yet implemented in V2.
 - [x] Core V2 task, calendar, finance, shopping, recipes and meals APIs have automated API/domain coverage (this is not full feature parity).
-- [ ] Dedicated V2 browser-level mobile and desktop end-to-end tests. The existing `scripts/browser_e2e.py` exercises the legacy app, not the V2 entrypoint.
-- [ ] Amvera staging secrets, HTTPS cookie configuration, dedicated database and persistent storage plan.
+- [x] Dedicated V2 browser-level mobile and desktop end-to-end tests (`scripts/v2_browser_e2e.py`): Chromium login, theme, dashboard, task creation, section navigation, selected-section persistence after reload, mobile viewport, logout and session revocation. Passed in CI run [51097278321](https://github.com/InJekT1/family-center/actions/runs/51097278321) on commit `f71d3980210af5a11c7e987f4783096349b19bce`.
+- [x] Amvera staging secrets, HTTPS cookie configuration, dedicated database and persistent storage plan documented in `docs/V2_AMVERA_PREVIEW_SETUP.md` (actual Amvera service creation and configuration remain pending).
 - [x] Staging/production startup now fails closed if the session secret is weak/missing, secure cookies are disabled, or the default local database URL is used.
 - [ ] Backup restore rehearsal and production cutover/rollback plan.
 
