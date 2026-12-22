@@ -127,6 +127,7 @@ def run_browser_checks(base_url: str) -> None:
 
         # Health records are editable through the compact family dashboard card.
         health_form = page.locator("#health-form")
+        health_form.evaluate("(node) => { node.closest('details').open = true }")
         health_form.locator('input[name="member_name"]').fill("Тестовый ребёнок")
         health_form.locator('select[name="record_type"]').select_option("vaccination")
         health_form.locator('input[name="title"]').fill("Тестовая прививка")
