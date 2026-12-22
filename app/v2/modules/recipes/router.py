@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from ..identity.auth import require_csrf
@@ -13,8 +13,13 @@ def build_recipes_router(session_dependency):
     current_user = build_current_user_dependency(session_dependency)
 
     @router.get("")
-    def get_recipes(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
-        return {"recipes": [service.serialize_recipe(item) for item in service.list_recipes(db, user)]}
+    def get_recipes(
+        q: str = Query(default="", max_length=120),
+        category: str = Query(default="", max_length=80),
+        user: User = Depends(current_user), db: Session = Depends(session_dependency),
+    ):
+        return {"recipes": [service.serialize_recipe(item)
+                            for item in service.list_recipes(db, user, q, category)]}
 
     @router.post("", status_code=status.HTTP_201_CREATED)
     def post_recipe(payload: RecipeCreate, _csrf=Depends(require_csrf),
