@@ -171,6 +171,91 @@ class V2FinanceApiTests(unittest.TestCase):
         finally:
             spouse.close()
 
+    def test_transfer_between_accounts_updates_both_balances_and_linked_history(self):
+        source = self.client.post("/api/v2/finance/accounts", json={
+            "name": "Основной счёт", "is_shared": True,
+        }, headers=self.headers())
+        destination = self.client.post("/api/v2/finance/accounts", json={
+            "name": "Резерв", "is_shared": True,
+        }, headers=self.headers())
+        self.assertEqual(source.status_code, 201)
+        self.assertEqual(destination.status_code, 201)
+        self.client.post(
+            f"/api/v2/finance/accounts/{source.json()['id']}/adjust",
+            json={"action": "add", "amount": 1000}, headers=self.headers(),
+        )
+
+        response = self.client.post("/api/v2/finance/accounts/transfer", json={
+            "source_account_id": source.json()["id"],
+            "destination_account_id": destination.json()["id"],
+            "amount": 250.50,
+            "comment": "Распределение в резерв",
+        }, headers=self.headers())
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["source_balance"], 749.5)
+        self.assertEqual(response.json()["destination_balance"], 250.5)
+
+        source_history = self.client.get(
+            f"/api/v2/finance/accounts/{source.json()['id']}/history"
+        ).json()["items"]
+        destination_history = self.client.get(
+            f"/api/v2/finance/accounts/{destination.json()['id']}/history"
+        ).json()["items"]
+        debit, credit = source_history[0], destination_history[0]
+        self.assertEqual(debit["action"], "subtract")
+        self.assertEqual(credit["action"], "add")
+        self.assertEqual(debit["transfer_id"], credit["transfer_id"])
+        self.assertEqual(debit["transfer_id"], response.json()["id"])
+
+    def test_transfer_rejects_insufficient_funds_and_inaccessible_accounts(self):
+        source = self.client.post("/api/v2/finance/accounts", json={
+            "name": "Личный", "is_shared": False,
+        }, headers=self.headers())
+        destination = self.client.post("/api/v2/finance/accounts", json={
+            "name": "Общий", "is_shared": True,
+        }, headers=self.headers())
+        denied = self.client.post("/api/v2/finance/accounts/transfer", json={
+            "source_account_id": source.json()["id"],
+            "destination_account_id": destination.json()["id"],
+            "amount": 1,
+        }, headers=self.headers())
+        self.assertEqual(denied.status_code, 409)
+        self.assertEqual(self.client.get("/api/v2/finance/accounts").json()["items"][0]["balance"], 0)
+
+        spouse = TestClient(self.app)
+        try:
+            csrf = self.login(spouse, "spouse")
+            private_destination = spouse.post("/api/v2/finance/accounts", json={
+                "name": "Личный счёт супруги", "is_shared": False,
+            }, headers={"x-csrf-token": csrf})
+            self.assertEqual(private_destination.status_code, 201)
+            forbidden = spouse.post("/api/v2/finance/accounts/transfer", json={
+                "source_account_id": source.json()["id"],
+                "destination_account_id": private_destination.json()["id"],
+                "amount": 1,
+            }, headers={"x-csrf-token": csrf})
+            self.assertEqual(forbidden.status_code, 404)
+        finally:
+            spouse.close()
+
+    def test_transfer_validation_rejects_same_account_and_fractional_kopecks(self):
+        account = self.client.post("/api/v2/finance/accounts", json={
+            "name": "Один счёт",
+        }, headers=self.headers()).json()
+        for amount in (1.001, 0):
+            response = self.client.post("/api/v2/finance/accounts/transfer", json={
+                "source_account_id": account["id"],
+                "destination_account_id": account["id"] + 1,
+                "amount": amount,
+            }, headers=self.headers())
+            self.assertEqual(response.status_code, 422)
+        same = self.client.post("/api/v2/finance/accounts/transfer", json={
+            "source_account_id": account["id"],
+            "destination_account_id": account["id"],
+            "amount": 1,
+        }, headers=self.headers())
+        self.assertEqual(same.status_code, 422)
+
     def test_finance_api_rejects_sub_kopeck_and_overprecision_amounts(self):
         for amount in (0.001, 12.345):
             response = self.client.post(

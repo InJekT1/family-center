@@ -57,3 +57,23 @@ currently changes period status only; it does not archive or move transactions o
 reset balances. Do not apply finance migrations 0004–0006 to production or expose
 V2 finance as the household's source of truth until the full data mapping,
 accounting workflows, migration dry-run, and restore/rollback tests are complete.
+
+
+## Account-to-account transfers
+
+V2 supports an explicit transfer between two visible, active accounts in the
+same family. The operation debits the source and credits the destination in a
+single database transaction and creates one transfer record plus two linked
+account-ledger entries. Both accounts must be visible to the acting member;
+private accounts remain owner-only. Transfers do not create income or expense
+transactions and therefore do not inflate monthly income/expense summaries.
+
+The API validates positive amounts to kopeck precision, rejects same-account
+transfers and insufficient source balances, and rolls back both sides if the
+credit or audit write fails. The paired ledger entries share a transfer_id.
+
+Automatic allocation of a salary transaction across funds is intentionally not
+automated yet: it needs an explicit rule for the source account, the relation
+to the original income transaction, and whether allocations are editable or
+reversible. A transfer is now a safe primitive for that later workflow; it is
+not a substitute for an unapproved allocation policy.

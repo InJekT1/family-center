@@ -92,6 +92,24 @@ class FinancePeriodClose(BaseModel):
     confirm: bool = True
 
 
+class FinanceAccountTransferCreate(BaseModel):
+    source_account_id: int = Field(gt=0)
+    destination_account_id: int = Field(gt=0)
+    amount: float = Field(gt=0, allow_inf_nan=False)
+    comment: str = Field(default="", max_length=300)
+
+    @field_validator("amount")
+    @classmethod
+    def validate_amount_precision(cls, value: float) -> float:
+        return _validate_money_precision(value)
+
+    @model_validator(mode="after")
+    def validate_accounts(self):
+        if self.source_account_id == self.destination_account_id:
+            raise ValueError("Счёт списания и счёт зачисления должны отличаться")
+        return self
+
+
 class FinanceAccountAdjust(BaseModel):
     action: str
     amount: float = Field(gt=0, allow_inf_nan=False)

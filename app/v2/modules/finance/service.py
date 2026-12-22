@@ -3,8 +3,8 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import update, func
 from sqlalchemy.orm import Session
 from ..identity.models import User
-from .models import FinanceCategory, FinancePeriod, FinanceTransaction, FinanceAccount, FinanceMandatoryPayment, FinanceIncomeSchedule, FinanceAccountEntry, FinanceMandatoryPaymentRun
-from .schemas import FinanceTransactionCreate, FinanceCategoryCreate, FinanceAccountCreate, FinanceMandatoryCreate, FinanceCycleUpdate
+from .models import FinanceCategory, FinancePeriod, FinanceTransaction, FinanceAccount, FinanceMandatoryPayment, FinanceIncomeSchedule, FinanceAccountEntry, FinanceAccountTransfer, FinanceMandatoryPaymentRun
+from .schemas import FinanceTransactionCreate, FinanceCategoryCreate, FinanceAccountCreate, FinanceMandatoryCreate, FinanceCycleUpdate, FinanceAccountTransferCreate
 
 from .period_rules import month_day as _month_day, period_bounds, configured_close_day
 
@@ -254,6 +254,93 @@ def adjust_account(db: Session, user: User, account_id: int, action: str, amount
     db.commit()
     db.refresh(account)
     return account
+
+
+def transfer_between_accounts(db: Session, user: User, payload: FinanceAccountTransferCreate):
+    if not user.family_id:
+        raise ValueError("Пользователь не состоит в семье")
+    source_id, destination_id = payload.source_account_id, payload.destination_account_id
+    visible_accounts = db.query(FinanceAccount).filter(
+        FinanceAccount.family_id == user.family_id,
+        FinanceAccount.is_active.is_(True),
+        FinanceAccount.id.in_([source_id, destination_id]),
+    ).all()
+    accounts = {account.id: account for account in visible_accounts}
+    source, destination = accounts.get(source_id), accounts.get(destination_id)
+    if source is None or destination is None:
+        return None
+    if ((not source.is_shared and source.owner_id != user.id) or
+            (not destination.is_shared and destination.owner_id != user.id)):
+        return None
+
+    amount = round(payload.amount, 2)
+    if amount <= 0:
+        raise ValueError("Сумма перевода должна быть положительной")
+
+    # Debit and credit are part of one DB transaction. A failed destination
+    # update or ledger insert rolls back the source debit as well.
+    debited = db.execute(
+        update(FinanceAccount)
+        .where(
+            FinanceAccount.id == source_id,
+            FinanceAccount.family_id == user.family_id,
+            FinanceAccount.is_active.is_(True),
+            FinanceAccount.balance >= amount,
+        )
+        .values(balance=func.round(FinanceAccount.balance - amount, 2))
+        .returning(FinanceAccount.balance)
+        .execution_options(synchronize_session=False)
+    ).scalar_one_or_none()
+    if debited is None:
+        db.rollback()
+        raise ValueError("Недостаточно средств на счёте списания")
+
+    credited = db.execute(
+        update(FinanceAccount)
+        .where(
+            FinanceAccount.id == destination_id,
+            FinanceAccount.family_id == user.family_id,
+            FinanceAccount.is_active.is_(True),
+        )
+        .values(balance=func.round(FinanceAccount.balance + amount, 2))
+        .returning(FinanceAccount.balance)
+        .execution_options(synchronize_session=False)
+    ).scalar_one_or_none()
+    if credited is None:
+        db.rollback()
+        raise ValueError("Не удалось зачислить средства на счёт назначения")
+
+    transfer = FinanceAccountTransfer(
+        family_id=user.family_id, source_account_id=source_id,
+        destination_account_id=destination_id, user_id=user.id,
+        amount=amount, comment=payload.comment.strip(),
+    )
+    db.add(transfer)
+    db.flush()
+    db.add_all([
+        FinanceAccountEntry(
+            family_id=user.family_id, account_id=source_id, user_id=user.id,
+            action="subtract", amount=amount, balance_after=debited,
+            comment=payload.comment.strip(), transfer_id=transfer.id,
+        ),
+        FinanceAccountEntry(
+            family_id=user.family_id, account_id=destination_id, user_id=user.id,
+            action="add", amount=amount, balance_after=credited,
+            comment=payload.comment.strip(), transfer_id=transfer.id,
+        ),
+    ])
+    db.commit()
+    db.refresh(transfer)
+    return {
+        "id": transfer.id,
+        "source_account_id": source_id,
+        "destination_account_id": destination_id,
+        "amount": amount,
+        "source_balance": debited,
+        "destination_balance": credited,
+        "comment": transfer.comment,
+        "created_at": transfer.created_at,
+    }
 
 
 def list_account_entries(db: Session, user: User, account_id: int):

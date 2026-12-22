@@ -4,7 +4,7 @@ from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
 from . import service
-from .schemas import FinanceTransactionCreate, FinanceCategoryCreate, FinanceAccountCreate, FinanceMandatoryCreate, FinanceCycleUpdate, FinanceAccountAdjust
+from .schemas import FinanceTransactionCreate, FinanceCategoryCreate, FinanceAccountCreate, FinanceMandatoryCreate, FinanceCycleUpdate, FinanceAccountAdjust, FinanceAccountTransferCreate
 
 
 def build_finance_router(session_dependency):
@@ -71,6 +71,18 @@ def build_finance_router(session_dependency):
             for x in service.list_accounts(db, user)
         ]}
 
+    @router.post("/accounts/transfer")
+    def post_account_transfer(payload: FinanceAccountTransferCreate, _csrf=Depends(require_csrf),
+                              user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        try:
+            item = service.transfer_between_accounts(db, user, payload)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        if item is None:
+            raise HTTPException(status_code=404, detail="Счёт не найден")
+        return {key: value.isoformat() if hasattr(value, "isoformat") else value
+                for key, value in item.items()}
+
     @router.get("/accounts/{account_id}/history")
     def get_account_history(account_id: int, user: User = Depends(current_user),
                             db: Session = Depends(session_dependency)):
@@ -79,7 +91,8 @@ def build_finance_router(session_dependency):
             raise HTTPException(status_code=404, detail="Счёт не найден")
         return {"items": [
             {"id": x.id, "action": x.action, "amount": x.amount, "balance_after": x.balance_after,
-             "comment": x.comment, "user_id": x.user_id, "created_at": x.created_at.isoformat()}
+             "comment": x.comment, "user_id": x.user_id, "transfer_id": x.transfer_id,
+             "created_at": x.created_at.isoformat()}
             for x in items
         ]}
 

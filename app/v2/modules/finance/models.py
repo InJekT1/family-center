@@ -67,6 +67,18 @@ class FinanceMandatoryPayment(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
 
+class FinanceAccountTransfer(Base):
+    __tablename__ = "finance_account_transfers_v2"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    source_account_id: Mapped[int] = mapped_column(ForeignKey("finance_accounts_v2.id", ondelete="RESTRICT"), nullable=False)
+    destination_account_id: Mapped[int] = mapped_column(ForeignKey("finance_accounts_v2.id", ondelete="RESTRICT"), nullable=False)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    amount: Mapped[float] = mapped_column(Float, nullable=False)
+    comment: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+
+
 class FinanceAccountEntry(Base):
     __tablename__ = "finance_account_entries_v2"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -77,6 +89,7 @@ class FinanceAccountEntry(Base):
     amount: Mapped[float] = mapped_column(Float, nullable=False)
     balance_after: Mapped[float] = mapped_column(Float, nullable=False)
     comment: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    transfer_id: Mapped[int | None] = mapped_column(ForeignKey("finance_account_transfers_v2.id", ondelete="SET NULL"), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow, index=True)
 
 
