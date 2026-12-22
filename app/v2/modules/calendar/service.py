@@ -41,6 +41,8 @@ def list_agenda(db: Session, user: User, from_at: datetime | None = None,
     if not user.family_id:
         return {"events": [], "tasks": [], "items": []}
     events = [serialize_event(event) for event in list_family_events(db, user, from_at, to_at)]
+    if not include_completed:
+        events = [event for event in events if not event["is_completed"]]
     tasks = serialize_tasks(
         task_repository.list_calendar_tasks(db, user.family_id, user.id, from_at, to_at, include_completed), db
     )

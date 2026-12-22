@@ -15,10 +15,12 @@ def build_shopping_router(session_dependency):
     @router.get("")
     def get_items(
         include_purchased: bool = Query(default=True),
+        q: str = Query(default="", max_length=120),
+        store: str = Query(default="", max_length=120),
         user: User = Depends(current_user),
         db: Session = Depends(session_dependency),
     ):
-        items = service.list_items(db, user, include_purchased)
+        items = service.list_items(db, user, include_purchased, q, store)
         return {"items": [service.serialize_item(item) for item in items]}
 
     @router.post("", status_code=status.HTTP_201_CREATED)

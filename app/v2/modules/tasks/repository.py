@@ -8,13 +8,18 @@ from .models import Task, TaskAssignee
 
 
 def list_tasks(db: Session, family_id: int, user_id: int, include_completed: bool = True,
-               include_archived: bool = False) -> list[Task]:
+               include_archived: bool = False, due_from: datetime | None = None,
+               due_to: datetime | None = None) -> list[Task]:
     query = select(Task).where(Task.family_id == family_id,
                                or_(Task.is_shared.is_(True), Task.created_by == user_id))
     if not include_completed:
         query = query.where(Task.is_completed.is_(False))
     if not include_archived:
         query = query.where(Task.is_archived.is_(False))
+    if due_from is not None:
+        query = query.where(Task.due_at >= due_from)
+    if due_to is not None:
+        query = query.where(Task.due_at <= due_to)
     return list(db.scalars(query.order_by(Task.parent_task_id.asc(), Task.is_archived.asc(),
                                           Task.is_completed.asc(), Task.due_at.asc(), Task.id.desc())).all())
 

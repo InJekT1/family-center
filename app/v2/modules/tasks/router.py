@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
@@ -15,9 +17,15 @@ def build_tasks_router(session_dependency):
     @router.get("")
     def get_tasks(include_completed: bool = Query(default=True),
                   include_archived: bool = Query(default=False),
+                  due_from: datetime | None = Query(default=None),
+                  due_to: datetime | None = Query(default=None),
                   user: User = Depends(current_user), db: Session = Depends(session_dependency)):
-        tasks = service.list_family_tasks(db, user, include_completed=include_completed,
-                                          include_archived=include_archived)
+        if due_from and due_to and due_to < due_from:
+            raise HTTPException(status_code=422, detail="Некорректный диапазон сроков")
+        tasks = service.list_family_tasks(
+            db, user, include_completed=include_completed, include_archived=include_archived,
+            due_from=due_from, due_to=due_to,
+        )
         return {"items": service.serialize_tasks(tasks, db)}
 
     @router.get("/assignees")

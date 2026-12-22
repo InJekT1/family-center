@@ -1,7 +1,8 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Annotated
+from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import Boolean, ForeignKey, Integer, String, Text, or_, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
@@ -138,10 +139,14 @@ def list_home_items(db: Session, user: User, search: str = "") -> list[dict]:
     return [_serialize(item, user.id) for item in db.scalars(query).all()]
 
 
-def list_home_reminders(db: Session, user: User, today: date | None = None) -> list[dict]:
-    reference = today or date.today()
-    window_start = (reference - timedelta(days=30)).isoformat()
-    limit = (reference + timedelta(days=30)).isoformat()
+def list_home_reminders(
+    db: Session, user: User, today: date | None = None,
+    days_before: int = 30, days_after: int = 30,
+    timezone_name: str = "Europe/Moscow",
+) -> list[dict]:
+    reference = today or datetime.now(ZoneInfo(timezone_name)).date()
+    window_start = (reference - timedelta(days=days_before)).isoformat()
+    limit = (reference + timedelta(days=days_after)).isoformat()
     reminders = []
     for item in list_home_items(db, user):
         for field, kind in (("warranty_until", "Гарантия"), ("maintenance_date", "Обслуживание")):
@@ -187,8 +192,16 @@ def build_home_router(session_dependency):
         return {"items": list_home_items(db, user, q)}
 
     @router.get("/reminders")
-    def get_reminders(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
-        return {"items": list_home_reminders(db, user)}
+    def get_reminders(
+        request: Request,
+        days_before: int = Query(default=30, ge=0, le=365),
+        days_after: int = Query(default=30, ge=0, le=365),
+        user: User = Depends(current_user), db: Session = Depends(session_dependency),
+    ):
+        return {"items": list_home_reminders(
+            db, user, days_before=days_before, days_after=days_after,
+            timezone_name=request.app.state.settings.timezone_name,
+        )}
 
     @router.post("", status_code=status.HTTP_201_CREATED)
     def post_item(payload: HomeItemPayload, _csrf: Annotated[None, Depends(require_csrf)],

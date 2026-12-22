@@ -2,7 +2,7 @@ from datetime import date, datetime, timedelta
 from typing import Annotated
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import Boolean, ForeignKey, Integer, String, Text, or_, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
@@ -103,9 +103,10 @@ def list_upcoming_reminders(
     user: User,
     today: date | None = None,
     timezone_name: str = "Europe/Moscow",
+    days_ahead: int = 30,
 ) -> list[dict]:
     reference = today or datetime.now(ZoneInfo(timezone_name)).date()
-    limit = (reference + timedelta(days=30)).isoformat()
+    limit = (reference + timedelta(days=days_ahead)).isoformat()
     return [
         item for item in list_health_records(db, user)
         if item["reminder_date"] and reference.isoformat() <= item["reminder_date"] <= limit
@@ -144,6 +145,16 @@ def build_health_router(session_dependency):
     @router.get("")
     def get_records(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         return {"items": list_health_records(db, user)}
+
+    @router.get("/reminders")
+    def get_reminders(
+        request: Request,
+        days: int = Query(default=30, ge=0, le=365),
+        user: User = Depends(current_user), db: Session = Depends(session_dependency),
+    ):
+        return {"items": list_upcoming_reminders(
+            db, user, timezone_name=request.app.state.settings.timezone_name, days_ahead=days
+        )}
 
     @router.post("", status_code=status.HTTP_201_CREATED)
     def post_record(payload: HealthRecordPayload, _csrf: Annotated[None, Depends(require_csrf)],
