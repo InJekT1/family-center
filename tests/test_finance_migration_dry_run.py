@@ -88,7 +88,7 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
 
     def test_missing_legacy_due_day_is_explicitly_projected_with_warning(self):
         data = fixture()
-        self.assertNotIn("due_day", data["mandatory_payments"][0])
+        data["mandatory_payments"][0].pop("due_day")
         report = build_report(data)
         family = report["families"][0]
         projected = family["projected_v2_mandatory_payments"][0]
