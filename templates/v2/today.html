@@ -92,6 +92,10 @@
             <div class="fc-metric-note">Выполнено</div>
           </div>
         </div>
+        <label class="fc-form-hint" for="task-assignee-filter">Показать задачи</label>
+        <select id="task-assignee-filter" aria-label="Фильтр задач по исполнителю">
+          <option value="">Все исполнители</option>
+        </select>
         <div class="fc-data-list" id="tasks-list"><p class="fc-list-empty">Пока нет задач.</p></div>
         <form class="fc-quick-form" id="quick-task-form">
           <input name="title" maxlength="200" placeholder="Новая задача" aria-label="Новая задача" required>
@@ -257,6 +261,10 @@
         <div class="fc-meal-week" id="meal-week-list"><p class="fc-list-empty">Меню пока не заполнено.</p></div>
         <details class="fc-meal-tools">
           <summary>Мои рецепты и ингредиенты</summary>
+          <div class="fc-calendar-task-tools fc-recipe-filters">
+            <input id="recipe-search" type="search" maxlength="120" placeholder="Поиск по блюду или ингредиентам" aria-label="Поиск рецептов">
+            <input id="recipe-category-filter" type="search" maxlength="80" placeholder="Категория" aria-label="Фильтр рецептов по категории">
+          </div>
           <div class="fc-data-list" id="recipe-list"><p class="fc-list-empty">Рецептов пока нет.</p></div>
         </details>
         <details class="fc-meal-tools">
@@ -492,6 +500,7 @@
           <p id="english-stat-weak-topics" class="fc-form-hint">Слабые темы появятся после экзамена.</p>
           <p id="english-stat-skills" class="fc-form-hint">Навыки: статистика появится после практики.</p>
           <p id="english-a1-count" class="fc-form-hint">Словарь A1: 100 из 700 уникальных слов</p><p id="english-stat-note" class="fc-form-hint">Статистика начнёт собираться после первых занятий.</p>
+          <p id="english-server-progress" class="fc-form-hint" aria-live="polite">Серверная сводка прогресса появится после синхронизации.</p>
           
           <button type="button" class="fc-text-button" id="english-change-level">Изменить уровень обучения</button>
         </div>
@@ -634,6 +643,7 @@
             </div>
           </div>
           <div class="fc-data-list" id="family-members"><p class="fc-list-empty">Состав семьи загружается…</p></div>
+          <button type="button" class="fc-small-button" id="family-leave-button" hidden>Покинуть семью</button>
           <form class="fc-meal-form" id="family-create-form" hidden>
             <input name="name" maxlength="160" placeholder="Название новой семьи" aria-label="Название новой семьи" required>
             <button type="submit" class="fc-small-button">Создать семью</button>
@@ -659,6 +669,8 @@
             <input name="new_password" type="password" minlength="12" maxlength="1024" placeholder="Новый пароль (от 12 символов)" autocomplete="new-password" required>
             <button type="submit" class="fc-small-button">Изменить пароль</button>
           </form>
+          <div class="fc-data-list" id="auth-sessions-list"><p class="fc-list-empty">Сеансы загружаются…</p></div>
+          <button type="button" class="fc-small-button" id="auth-revoke-other-sessions">Завершить остальные сеансы</button>
         </details>
       </article>
     <p class="fc-footer-note" id="dashboard-note">Панель подключена к защищённому API. Разделы будут наполняться по мере переноса данных.</p>
