@@ -37,7 +37,8 @@ def list_family_events(db: Session, user: User, from_at: datetime | None = None,
 
 
 def list_agenda(db: Session, user: User, from_at: datetime | None = None,
-                to_at: datetime | None = None, include_completed: bool = True) -> dict:
+                to_at: datetime | None = None, include_completed: bool = True,
+                item_type: str = "all") -> dict:
     if not user.family_id:
         return {"events": [], "tasks": [], "items": []}
     events = [serialize_event(event) for event in list_family_events(db, user, from_at, to_at)]
@@ -63,6 +64,10 @@ def list_agenda(db: Session, user: User, from_at: datetime | None = None,
         "starts_at": task["due_at"], "ends_at": None, "all_day": False,
     } for task in tasks]
     items = sorted(event_items + task_items, key=lambda item: (item["starts_at"], item["item_type"], item["source_id"]))
+    if item_type == "events":
+        events, tasks, items = events, [], event_items
+    elif item_type == "tasks":
+        events, tasks, items = [], tasks, task_items
     return {"events": events, "tasks": tasks, "items": items}
 
 
