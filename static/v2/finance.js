@@ -292,7 +292,13 @@
         ? new Date(payment.due_date + "T12:00:00").toLocaleDateString("ru-RU")
         : "день " + payment.due_day;
       const isPaid = payment.status === "paid" || paidIds.has(payment.id);
-      const state = payment.status === "overdue" ? " · просрочено" : (isPaid ? " · оплачено" : "");
+      const relativeDue = Number.isInteger(payment.days_until_due)
+        ? payment.days_until_due < 0 ? " · просрочка " + Math.abs(payment.days_until_due) + " дн."
+          : payment.days_until_due === 0 ? " · сегодня"
+          : " · через " + payment.days_until_due + " дн."
+        : "";
+      const state = payment.status === "overdue" ? relativeDue || " · просрочено"
+        : (isPaid ? " · оплачено" : relativeDue);
       label.textContent = payment.title + " · " + due + " · " +
         money(payment.expected_amount) + state;
       const button = document.createElement("button");
