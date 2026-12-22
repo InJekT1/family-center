@@ -333,6 +333,7 @@ def materialize_finance_report(engine: Engine, report: dict[str, Any]) -> dict[s
                         action=opening["action"], amount=opening["amount"],
                         balance_after=opening["balance_after"],
                         comment="Начальный остаток при переносе из legacy",
+                        created_at=datetime.utcnow(),
                     ))
                     opening_entry_count += 1
                 add_mapping(manifest_by_key[key], table.name, destination_id)

@@ -2,7 +2,7 @@ import unittest
 
 from sqlalchemy import text
 
-from app.v2.modules.finance.models import FinanceAccount, FinanceTransaction
+from app.v2.modules.finance.models import FinanceAccount, FinanceAccountEntry, FinanceTransaction
 from scripts.finance_migration_audit import audit_materialized_finance
 from scripts.finance_migration_dry_run import build_report
 from scripts.finance_migration_materializer import materialize_finance_report
@@ -28,16 +28,22 @@ class FinanceMigrationAuditTests(unittest.TestCase):
         self.assertEqual(family["period_count"], 1)
         self.assertEqual(family["account_balances"][0]["expected"], 40.0)
         self.assertEqual(family["account_balances"][0]["actual"], 40.0)
+        self.assertEqual(family["opening_ledger_entries"], {"expected": 1, "actual": 1})
+        with self.engine.connect() as connection:
+            entry = connection.execute(FinanceAccountEntry.__table__.select()).mappings().one()
+            self.assertIsNotNone(entry["created_at"])
         self.assertFalse(result["database_mutated"])
 
     def test_audit_detects_changed_transaction_amount_and_account_balance(self):
         with self.engine.begin() as connection:
             connection.execute(FinanceTransaction.__table__.update().values(amount=99.0))
             connection.execute(FinanceAccount.__table__.update().values(balance=1.0))
+            connection.execute(FinanceAccountEntry.__table__.update().values(amount=2.0))
         result = audit_materialized_finance(self.engine, self.report)
         self.assertEqual(result["status"], "blocked")
         self.assertTrue(any("transaction amount mismatch" in item for item in result["issues"]))
         self.assertTrue(any("account balance mismatch" in item for item in result["issues"]))
+        self.assertTrue(any("opening ledger entry missing, changed or duplicated" in item for item in result["issues"]))
 
     def test_audit_rejects_non_staging_database(self):
         with self.engine.begin() as connection:

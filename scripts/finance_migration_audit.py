@@ -31,7 +31,7 @@ def audit_materialized_finance(engine: Engine, report: dict[str, Any]) -> dict[s
 
     required = {
         "migration_rehearsal_guard", "legacy_record_maps_v2", "finance_periods_v2",
-        "finance_income_schedules_v2", *DESTINATIONS.values(),
+        "finance_income_schedules_v2", "finance_account_entries_v2", *DESTINATIONS.values(),
     }
     missing = required - set(inspect(engine).get_table_names())
     if missing:
@@ -75,6 +75,8 @@ def audit_materialized_finance(engine: Engine, report: dict[str, Any]) -> dict[s
             transaction_totals: dict[str, dict[str, float | int]] = {}
             period_keys: set[tuple[str, str]] = set()
             account_balances: list[dict[str, Any]] = []
+            opening_entries_expected = 0
+            opening_entries_actual = 0
 
             for kind, rows in projections.items():
                 table = tables[DESTINATIONS[kind]]
@@ -134,6 +136,29 @@ def audit_materialized_finance(engine: Engine, report: dict[str, Any]) -> dict[s
                         }.items():
                             if actual[field] != expected:
                                 issues.append(f"family {family_id}: account {field} mismatch for source #{source_id}")
+
+                        opening = expected_account.get("opening_entry")
+                        if opening:
+                            opening_entries_expected += 1
+                            ledger = tables["finance_account_entries_v2"]
+                            candidates = connection.execute(
+                                select(ledger).where(
+                                    ledger.c.family_id == family_id,
+                                    ledger.c.account_id == actual["id"],
+                                    ledger.c.user_id == expected_account["owner_id"],
+                                    ledger.c.action == opening["action"],
+                                    ledger.c.comment == "Начальный остаток при переносе из legacy",
+                                )
+                            ).mappings().all()
+                            exact = [
+                                entry for entry in candidates
+                                if math.isclose(float(entry["amount"]), float(opening["amount"]), rel_tol=1e-9, abs_tol=1e-6)
+                                and math.isclose(float(entry["balance_after"]), float(opening["balance_after"]), rel_tol=1e-9, abs_tol=1e-6)
+                            ]
+                            if len(exact) != 1:
+                                issues.append(f"family {family_id}: opening ledger entry missing, changed or duplicated for source #{source_id}")
+                            else:
+                                opening_entries_actual += 1
                     elif kind == "categories":
                         for field in ("entry_type", "name", "is_active"):
                             if actual[field] != projection[field]:
@@ -194,6 +219,7 @@ def audit_materialized_finance(engine: Engine, report: dict[str, Any]) -> dict[s
                 "transaction_totals": transaction_totals,
                 "period_count": len(period_keys),
                 "account_balances": account_balances,
+                "opening_ledger_entries": {"expected": opening_entries_expected, "actual": opening_entries_actual},
                 "income_schedules_expected": len(expected_schedules),
                 "income_schedules_actual": len(actual_schedules),
                 "legacy_period_snapshots_excluded": sum(
