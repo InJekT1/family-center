@@ -23,7 +23,7 @@ class LegacyDashboardRouteRegistrationTests(unittest.TestCase):
         def dependency(value=None):
             return value
 
-        dependencies = [Mock() for _ in range(27)]
+        dependencies = [Mock() for _ in range(22)]
         exports = register_legacy_dashboard_routes(
             App(), Database(), Mock(), Mock, Mock, dependency, Mock,
             *dependencies[0:4], *dependencies[4:]
