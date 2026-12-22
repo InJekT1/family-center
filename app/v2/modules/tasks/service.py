@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy.orm import Session
 
@@ -105,17 +105,32 @@ def can_complete_task(user: User, task: Task) -> bool:
     return task.created_by == user.id or task.is_shared
 
 
-def _next_task(task: Task) -> Task | None:
+def _next_task_bundle(db: Session, task: Task) -> tuple[Task | None, list[Task]]:
     if task.repeat_interval == "once" or task.due_at is None:
-        return None
+        return None, []
     following = next_occurrence(task.due_at, task.repeat_interval, task.custom_next_at)
     if following is None:
-        return None
+        return None, []
     interval = "once" if task.repeat_interval == "custom" else task.repeat_interval
-    return Task(family_id=task.family_id, created_by=task.created_by, title=task.title, notes=task.notes,
+    next_root = Task(family_id=task.family_id, created_by=task.created_by, title=task.title, notes=task.notes,
         due_at=following, repeat_interval=interval, custom_next_at=None, is_shared=task.is_shared,
         parent_task_id=None, recurrence_root_id=task.recurrence_root_id or task.id,
         is_completed=False, is_archived=False)
+    # A recurring task is a reusable checklist: carry forward active subtasks,
+    # reset their completion state, and preserve their offset from the parent date.
+    offset = following - task.due_at
+    next_children = []
+    for child in repository.get_children(db, task.family_id, task.id):
+        if child.is_archived:
+            continue
+        child_due = child.due_at + offset if child.due_at is not None else None
+        next_children.append(Task(
+            family_id=child.family_id, created_by=child.created_by, title=child.title,
+            notes=child.notes, due_at=child_due, repeat_interval="once",
+            custom_next_at=None, is_shared=child.is_shared, parent_task_id=next_root.id,
+            recurrence_root_id=None, is_completed=False, is_archived=False,
+        ))
+    return next_root, next_children
 
 
 def update_task(db: Session, user: User, task_id: int, payload: TaskUpdate) -> Task | None:
@@ -173,15 +188,20 @@ def update_task(db: Session, user: User, task_id: int, payload: TaskUpdate) -> T
         for child in archived_children:
             child.is_archived = True
             child.updated_at = task.updated_at
-    next_task = _next_task(task) if values.get("is_completed") is True and not was_completed else None
+    next_task, next_children = ( _next_task_bundle(db, task)
+        if values.get("is_completed") is True and not was_completed else (None, []))
     db.add(task)
     db.add_all(archived_children)
     if next_task is not None:
-        db.add(next_task)
-    if next_task is not None:
+        db.add_all([next_task, *next_children])
         db.flush()
         inherited_assignees = assignee_ids if assignee_ids is not None else repository.get_assignee_ids(db, task.id)
         repository.replace_assignees(db, next_task.id, inherited_assignees)
+        for original_child, next_child in zip(
+            [child for child in repository.get_children(db, user.family_id, task.id) if not child.is_archived],
+            next_children,
+        ):
+            repository.replace_assignees(db, next_child.id, repository.get_assignee_ids(db, original_child.id))
     if assignee_ids is not None:
         repository.replace_assignees(db, task.id, assignee_ids)
     db.commit()
@@ -197,21 +217,29 @@ def complete_batch(db: Session, user: User, payload: TaskBatchComplete) -> int |
         return None
     now = datetime.utcnow()
     changed = list(tasks)
-    new_pairs = []
+    new_bundles = []
     if payload.completed:
         for task in tasks:
             if not task.is_completed:
-                following = _next_task(task)
+                following, children = _next_task_bundle(db, task)
                 if following is not None:
-                    changed.append(following)
-                    new_pairs.append((task, following))
+                    changed.extend([following, *children])
+                    new_bundles.append((task, following, children))
     for task in tasks:
         task.is_completed = payload.completed
         task.updated_at = now
     db.add_all(changed)
     db.flush()
-    for original, following in new_pairs:
+    for original, following, children in new_bundles:
         repository.replace_assignees(db, following.id, repository.get_assignee_ids(db, original.id))
+        original_children = [
+            child for child in repository.get_children(db, user.family_id, original.id)
+            if not child.is_archived
+        ]
+        for original_child, next_child in zip(original_children, children):
+            repository.replace_assignees(
+                db, next_child.id, repository.get_assignee_ids(db, original_child.id)
+            )
     db.commit()
     return len(tasks)
 

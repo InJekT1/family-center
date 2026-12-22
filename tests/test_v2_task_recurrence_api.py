@@ -60,6 +60,26 @@ class V2TaskRecurrenceApiTests(unittest.TestCase):
         self.assertEqual(next_task["due_at"], "2026-12-22T09:00:00")
         self.assertEqual(next_task["recurrence_root_id"], first["id"])
 
+    def test_recurring_parent_carries_active_subtasks_forward_and_shifts_deadlines(self):
+        parent = self.create(due_at="2026-12-21T09:00:00", repeat_interval="weekly")
+        child_response = self.client.post(
+            "/api/v2/tasks",
+            json={"title": "Подготовить документы", "parent_task_id": parent["id"],
+                  "due_at": "2026-12-22T09:00:00"},
+            headers=self.headers,
+        )
+        self.assertEqual(child_response.status_code, 201, child_response.text)
+        child = child_response.json()
+        completed = self.complete(parent["id"])
+        self.assertEqual(completed.status_code, 200, completed.text)
+        rows = self.client.get("/api/v2/tasks").json()["items"]
+        following = next(row for row in rows if row["recurrence_root_id"] == parent["id"])
+        next_child = next(row for row in rows if row["parent_task_id"] == following["id"])
+        self.assertEqual(next_child["title"], child["title"])
+        self.assertEqual(next_child["due_at"], "2026-12-29T09:00:00")
+        self.assertFalse(next_child["is_completed"])
+        self.assertEqual(next_child["repeat_interval"], "once")
+
     def test_repeated_completion_does_not_duplicate_next_occurrence(self):
         first = self.create(due_at="2026-12-21T09:00:00", repeat_interval="weekly")
         self.complete(first["id"])
