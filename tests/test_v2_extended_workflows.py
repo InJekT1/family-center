@@ -144,6 +144,20 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         }, headers=self._headers(self.member))
         self.assertEqual(log.status_code, 201, log.text)
         log_id = log.json()["id"]
+        member_cannot_delete_owner_car = self.member.delete(
+            f"/api/v2/vehicles/{vehicle_id}", headers=self._headers(self.member)
+        )
+        self.assertEqual(member_cannot_delete_owner_car.status_code, 403)
+        owner_log = self.owner.post(f"/api/v2/vehicles/{vehicle_id}/logs", json={
+            "log_type": "fuel", "title": "Owner fuel", "mileage": 960,
+            "amount": 50, "event_date": "2026-12-10",
+        }, headers=self._headers(self.owner))
+        self.assertEqual(owner_log.status_code, 201, owner_log.text)
+        member_cannot_delete_owner_log = self.member.delete(
+            f"/api/v2/vehicles/{vehicle_id}/logs/{owner_log.json()['id']}",
+            headers=self._headers(self.member),
+        )
+        self.assertEqual(member_cannot_delete_owner_log.status_code, 403)
         denied = self.outsider.delete(
             f"/api/v2/vehicles/{vehicle_id}/logs/{log_id}",
             headers=self._headers(self.outsider),
