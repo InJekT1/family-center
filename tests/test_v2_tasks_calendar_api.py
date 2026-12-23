@@ -91,6 +91,19 @@ class V2TaskCalendarApiTests(unittest.TestCase):
             204,
         )
 
+    def test_task_list_can_filter_overdue_upcoming_and_undated_open_tasks(self):
+        from datetime import datetime, timedelta
+        overdue = self.client.post("/api/v2/tasks", json={"title": "Просрочена", "due_at": "2020-01-01T09:00:00"}, headers=self.headers())
+        upcoming = self.client.post("/api/v2/tasks", json={"title": "Предстоит", "due_at": (datetime.utcnow() + timedelta(days=2)).isoformat()}, headers=self.headers())
+        undated = self.client.post("/api/v2/tasks", json={"title": "Без срока"}, headers=self.headers())
+        completed = self.client.post("/api/v2/tasks", json={"title": "Закрыта", "due_at": "2020-01-01T09:00:00"}, headers=self.headers())
+        self.assertTrue(all(item.status_code == 201 for item in (overdue, upcoming, undated, completed)))
+        self.client.patch(f"/api/v2/tasks/{completed.json()['id']}", json={"is_completed": True}, headers=self.headers())
+        self.assertEqual([x["id"] for x in self.client.get("/api/v2/tasks?due_state=overdue").json()["items"]], [overdue.json()["id"]])
+        self.assertEqual([x["id"] for x in self.client.get("/api/v2/tasks?due_state=upcoming").json()["items"]], [upcoming.json()["id"]])
+        self.assertEqual([x["id"] for x in self.client.get("/api/v2/tasks?due_state=undated").json()["items"]], [undated.json()["id"]])
+        self.assertEqual(self.client.get("/api/v2/tasks?due_state=invalid").status_code, 422)
+
     def test_task_list_can_be_filtered_by_assignee(self):
         first = self.client.post("/api/v2/tasks", json={
             "title": "Задача супругу", "assigned_user_ids": [2],

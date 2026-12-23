@@ -228,9 +228,21 @@ def build_health_router(session_dependency):
     @router.get("/measurements")
     def get_measurements(
         member: str = Query(default="", max_length=120),
+        date_from: str = Query(default="", max_length=10),
+        date_to: str = Query(default="", max_length=10),
         user: User = Depends(current_user), db: Session = Depends(session_dependency),
     ):
         _require_family(user)
+        for value in (date_from, date_to):
+            if value:
+                try:
+                    parsed = date.fromisoformat(value)
+                except ValueError as exc:
+                    raise HTTPException(status_code=422, detail="Дата должна быть в формате ГГГГ-ММ-ДД") from exc
+                if parsed.isoformat() != value:
+                    raise HTTPException(status_code=422, detail="Дата должна быть в формате ГГГГ-ММ-ДД")
+        if date_from and date_to and date_from > date_to:
+            raise HTTPException(status_code=422, detail="Начальная дата не может быть позже конечной")
         query = select(ChildMeasurement).where(
             ChildMeasurement.family_id == user.family_id,
             or_(ChildMeasurement.is_shared.is_(True), ChildMeasurement.owner_id == user.id),
@@ -239,6 +251,7 @@ def build_health_router(session_dependency):
         term = member.strip().casefold()
         if term:
             items = [item for item in items if term in item.member_name.casefold()]
+        all_visible_items = items
         grouped = {}
         for item in items:
             grouped.setdefault(item.member_name.casefold(), []).append(item)
@@ -251,6 +264,9 @@ def build_health_router(session_dependency):
                 height_delta = round(item.height_cm - old_height.height_cm, 1) if item.height_cm is not None and old_height else None
                 weight_delta = round(item.weight_kg - old_weight.weight_kg, 2) if item.weight_kg is not None and old_weight else None
                 trends[item.id] = (height_delta, weight_delta)
+        items = [item for item in all_visible_items
+                 if (not date_from or item.measured_on >= date_from)
+                 and (not date_to or item.measured_on <= date_to)]
         return {"items": [{
             "id": item.id, "member_name": item.member_name, "measured_on": item.measured_on,
             "height_cm": item.height_cm, "weight_kg": item.weight_kg, "notes": item.notes,

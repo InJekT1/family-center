@@ -326,6 +326,45 @@ def build_extended_router(session_dependency):
         db.commit()
         return Response(status_code=204)
 
+    @router.get("/api/v2/vehicles/{vehicle_id}/logs/summary")
+    def vehicle_log_summary(
+        vehicle_id: int, date_from: str = Query(default="", max_length=10),
+        date_to: str = Query(default="", max_length=10),
+        user: User = Depends(current_user), db: Session = Depends(session_dependency),
+    ):
+        _family(user)
+        if _get_vehicle(db, user.family_id, vehicle_id) is None:
+            raise HTTPException(status_code=404, detail="Автомобиль не найден")
+        for value in (date_from, date_to):
+            if value:
+                try:
+                    parsed = date.fromisoformat(value)
+                except ValueError as exc:
+                    raise HTTPException(status_code=422, detail="Дата должна быть в формате ГГГГ-ММ-ДД") from exc
+                if parsed.isoformat() != value:
+                    raise HTTPException(status_code=422, detail="Дата должна быть в формате ГГГГ-ММ-ДД")
+        if date_from and date_to and date_from > date_to:
+            raise HTTPException(status_code=422, detail="Начальная дата не может быть позже конечной")
+        filters = [VehicleLog.family_id == user.family_id, VehicleLog.vehicle_id == vehicle_id]
+        if date_from:
+            filters.append(VehicleLog.event_date >= date_from)
+        if date_to:
+            filters.append(VehicleLog.event_date <= date_to)
+        rows = db.execute(select(
+            VehicleLog.log_type, func.count(VehicleLog.id), func.coalesce(func.sum(VehicleLog.amount), 0)
+        ).where(*filters).group_by(VehicleLog.log_type)).all()
+        total_count = sum(int(row[1]) for row in rows)
+        total_amount = round(sum(float(row[2] or 0) for row in rows), 2)
+        budgeted_amount = db.scalar(select(func.coalesce(func.sum(VehicleLog.amount), 0)).where(
+            *filters, VehicleLog.is_budgeted.is_(True)
+        )) or 0
+        return {
+            "total_count": total_count, "total_amount": total_amount,
+            "budgeted_amount": round(float(budgeted_amount), 2),
+            "by_type": {str(kind): {"count": int(count), "amount": round(float(amount or 0), 2)}
+                        for kind, count, amount in rows},
+        }
+
     @router.get("/api/v2/vehicles/{vehicle_id}/logs")
     def list_vehicle_logs(
         vehicle_id: int,

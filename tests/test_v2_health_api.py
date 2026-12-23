@@ -137,6 +137,18 @@ class V2HealthApiTests(unittest.TestCase):
             items = list_upcoming_reminders(db, owner, today=date(2027, 1, 10))
             self.assertEqual({item["title"] for item in items}, {"Сегодня", "Через 30 дней"})
 
+    def test_growth_measurements_support_validated_date_range_without_breaking_trend_baseline(self):
+        headers = {"x-csrf-token": self._csrf(self.owner)}
+        for measured_on, height in (("2026-10-01", 90), ("2026-11-01", 92), ("2026-12-01", 94)):
+            response = self.owner.post("/api/v2/health/records/measurements", json={"member_name": "Дочь", "measured_on": measured_on, "height_cm": height}, headers=headers)
+            self.assertEqual(response.status_code, 201, response.text)
+        filtered = self.owner.get("/api/v2/health/records/measurements?date_from=2026-11-01&date_to=2026-12-01")
+        self.assertEqual(filtered.status_code, 200, filtered.text)
+        self.assertEqual([item["measured_on"] for item in filtered.json()["items"]], ["2026-12-01", "2026-11-01"])
+        self.assertEqual(filtered.json()["items"][0]["height_delta_cm"], 2.0)
+        self.assertEqual(self.owner.get("/api/v2/health/records/measurements?date_from=2026-13-01").status_code, 422)
+        self.assertEqual(self.owner.get("/api/v2/health/records/measurements?date_from=2026-12-01&date_to=2026-11-01").status_code, 422)
+
     def test_growth_measurements_are_validated_sorted_and_family_scoped(self):
         headers = {"x-csrf-token": self._csrf(self.owner)}
         first = self.owner.post("/api/v2/health/records/measurements", json={

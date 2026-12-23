@@ -66,6 +66,24 @@ def store_summary(db: Session, user: User) -> list[dict]:
         })
         row["total_count"] += 1
         row["purchased_count" if item.is_purchased else "active_count"] += 1
+        if item.is_purchased and item.purchased_at is not None:
+            latest_day = row.get("_latest_purchase_day")
+            item_day = item.purchased_at.date()
+            if latest_day is None or item_day > latest_day:
+                row["_latest_purchase_day"] = item_day
+                row["latest_purchase_at"] = item.purchased_at
+                row["latest_purchase_count"] = 1
+            elif item_day == latest_day:
+                row["latest_purchase_count"] = row.get("latest_purchase_count", 0) + 1
+                if item.purchased_at > row["latest_purchase_at"]:
+                    row["latest_purchase_at"] = item.purchased_at
+    for row in grouped.values():
+        row.pop("_latest_purchase_day", None)
+        if row.get("latest_purchase_at") is not None:
+            row["latest_purchase_at"] = row["latest_purchase_at"].isoformat()
+        else:
+            row["latest_purchase_at"] = None
+            row["latest_purchase_count"] = 0
     return sorted(grouped.values(), key=lambda row: row["store_name"].casefold())
 
 

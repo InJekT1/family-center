@@ -1,4 +1,5 @@
 import unittest
+from datetime import datetime, timedelta
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -57,6 +58,16 @@ class V2CalendarAgendaApiTests(unittest.TestCase):
         self.assertEqual(stats["tasks_undated"], 1)
         self.assertEqual(stats["events_total"], 1)
         self.assertEqual(stats["items_total"], 3)
+
+    def test_agenda_stats_count_overdue_and_upcoming_events(self):
+        past = self.client.post("/api/v2/calendar/events", json={"title": "Прошло", "starts_at": "2020-01-01T10:00:00"}, headers=self.headers)
+        soon = self.client.post("/api/v2/calendar/events", json={"title": "Скоро", "starts_at": (datetime.now() + timedelta(days=3)).isoformat()}, headers=self.headers)
+        completed = self.client.post("/api/v2/calendar/events", json={"title": "Завершено", "starts_at": "2020-01-02T10:00:00"}, headers=self.headers)
+        self.assertTrue(all(x.status_code == 201 for x in (past, soon, completed)))
+        self.client.post(f"/api/v2/calendar/events/{completed.json()['id']}/complete", headers=self.headers)
+        stats = self.client.get("/api/v2/calendar/events/agenda").json()["stats"]
+        self.assertEqual(stats["events_overdue"], 1)
+        self.assertEqual(stats["events_upcoming_7d"], 1)
 
     def test_agenda_can_return_only_events_or_only_tasks(self):
         task = self.client.post("/api/v2/tasks", json={"title": "Оплатить счета", "due_at": "2026-12-22T09:00:00"}, headers=self.headers)

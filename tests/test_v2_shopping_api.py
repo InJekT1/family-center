@@ -114,6 +114,23 @@ class V2ShoppingApiTests(unittest.TestCase):
         no_store = next(row for row in rows if row["store_name"] == "Без магазина")
         self.assertEqual(no_store["active_count"], 1)
 
+    def test_store_summary_includes_latest_purchase_batch_metadata(self):
+        older = self.client.post("/api/v2/shopping/items", json={"title": "Старый", "store_name": "Магазин"}, headers=self.headers()).json()
+        newer_a = self.client.post("/api/v2/shopping/items", json={"title": "Новый 1", "store_name": "Магазин"}, headers=self.headers()).json()
+        newer_b = self.client.post("/api/v2/shopping/items", json={"title": "Новый 2", "store_name": "магазин"}, headers=self.headers()).json()
+        for item_id in (older["id"], newer_a["id"], newer_b["id"]):
+            self.client.patch(f"/api/v2/shopping/items/{item_id}", json={"is_purchased": True}, headers=self.headers())
+        with Session(self.engine) as db:
+            rows = {item.id: item for item in db.query(ShoppingItem).filter(ShoppingItem.id.in_([older["id"], newer_a["id"], newer_b["id"]])).all()}
+            rows[older["id"]].purchased_at = datetime(2026, 12, 1, 10, 0)
+            rows[newer_a["id"]].purchased_at = datetime(2026, 12, 20, 10, 0)
+            rows[newer_b["id"]].purchased_at = datetime(2026, 12, 20, 10, 5)
+            db.commit()
+        summary = self.client.get("/api/v2/shopping/items/stores/summary").json()["items"]
+        store = next(row for row in summary if row["store_name"] == "Магазин")
+        self.assertEqual(store["latest_purchase_at"], "2026-12-20T10:05:00")
+        self.assertEqual(store["latest_purchase_count"], 2)
+
     def test_history_is_family_scoped_sorted_and_can_be_restored(self):
         older = self.client.post(
             "/api/v2/shopping/items", json={"title": "Сахар"}, headers=self.headers()

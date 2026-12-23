@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sqlalchemy.orm import Session
 
@@ -87,11 +87,29 @@ def list_agenda(db: Session, user: User, from_at: datetime | None = None,
             continue
     task_open = sum(not bool(item.get("is_completed")) for item in tasks)
     event_open = sum(not bool(item.get("is_completed")) for item in events)
+    overdue_events = upcoming_events = 0
+    for event in events:
+        if event.get("is_completed"):
+            continue
+        raw_start = event.get("starts_at")
+        raw_end = event.get("ends_at") or raw_start
+        try:
+            start_value = datetime.fromisoformat(raw_start.replace("Z", "+00:00")) if raw_start else None
+            end_value = datetime.fromisoformat(raw_end.replace("Z", "+00:00")) if raw_end else None
+            if start_value is None or end_value is None:
+                continue
+            reference = datetime.now(start_value.tzinfo) if start_value.tzinfo else datetime.now()
+            end_reference = datetime.now(end_value.tzinfo) if end_value.tzinfo else datetime.now()
+            overdue_events += int(end_value < end_reference)
+            upcoming_events += int(reference <= start_value <= reference + timedelta(days=7))
+        except (TypeError, ValueError):
+            continue
     stats = {
         "tasks_total": len(tasks), "tasks_open": task_open,
         "tasks_completed": len(tasks) - task_open, "tasks_overdue": overdue_tasks,
         "tasks_undated": undated_tasks, "events_total": len(events),
         "events_open": event_open, "events_completed": len(events) - event_open,
+        "events_overdue": overdue_events, "events_upcoming_7d": upcoming_events,
         "items_total": len(items),
     }
     return {"events": events, "tasks": tasks, "items": items, "stats": stats}

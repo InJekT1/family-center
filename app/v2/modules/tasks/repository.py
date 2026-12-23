@@ -9,7 +9,8 @@ from .models import Task, TaskAssignee
 
 def list_tasks(db: Session, family_id: int, user_id: int, include_completed: bool = True,
                include_archived: bool = False, due_from: datetime | None = None,
-               due_to: datetime | None = None, assignee_id: int | None = None) -> list[Task]:
+               due_to: datetime | None = None, assignee_id: int | None = None,
+               due_state: str = "all", now: datetime | None = None) -> list[Task]:
     query = select(Task).where(Task.family_id == family_id,
                                or_(Task.is_shared.is_(True), Task.created_by == user_id))
     if not include_completed:
@@ -22,6 +23,13 @@ def list_tasks(db: Session, family_id: int, user_id: int, include_completed: boo
         query = query.where(Task.due_at <= due_to)
     if assignee_id is not None:
         query = query.where(Task.id.in_(select(TaskAssignee.task_id).where(TaskAssignee.user_id == assignee_id)))
+    if due_state != "all":
+        if due_state == "undated":
+            query = query.where(Task.due_at.is_(None), Task.is_completed.is_(False))
+        else:
+            reference = now or datetime.utcnow()
+            query = query.where(Task.due_at.is_not(None), Task.is_completed.is_(False))
+            query = query.where(Task.due_at < reference if due_state == "overdue" else Task.due_at >= reference)
     return list(db.scalars(query.order_by(Task.parent_task_id.asc(), Task.is_archived.asc(),
                                           Task.is_completed.asc(), Task.due_at.asc(), Task.id.desc())).all())
 
