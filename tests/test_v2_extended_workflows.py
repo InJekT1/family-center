@@ -121,6 +121,43 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         self.assertEqual(self.outsider.get(f"/api/v2/vehicles/{first_id}/logs").status_code, 409)
         self.assertEqual(self.owner.get("/api/v2/vehicles/999999/logs").status_code, 404)
 
+    def test_vehicle_log_history_supports_server_filters_and_pagination(self):
+        created = self.owner.post("/api/v2/vehicles", json={
+            "name": "History car", "make_model": "Model", "current_mileage": 10000,
+            "oil_interval": 10000, "last_oil_mileage": 9000,
+        }, headers=self._headers(self.owner))
+        self.assertEqual(created.status_code, 201, created.text)
+        vehicle_id = created.json()["id"]
+        for log_type, title, event_date, mileage in (
+            ("fuel", "Fuel one", "2026-10-01", 9500),
+            ("service", "Service one", "2026-11-01", 9800),
+            ("fuel", "Fuel two", "2026-12-01", 10000),
+        ):
+            response = self.member.post(f"/api/v2/vehicles/{vehicle_id}/logs", json={
+                "log_type": log_type, "title": title, "mileage": mileage,
+                "amount": 100, "event_date": event_date,
+            }, headers=self._headers(self.member))
+            self.assertEqual(response.status_code, 201, response.text)
+        all_rows = self.owner.get(f"/api/v2/vehicles/{vehicle_id}/logs").json()
+        self.assertEqual(all_rows["total"], 3)
+        self.assertEqual(all_rows["limit"], 100)
+        service = self.owner.get(f"/api/v2/vehicles/{vehicle_id}/logs?log_type=service")
+        self.assertEqual([row["title"] for row in service.json()["items"]], ["Service one"])
+        period = self.owner.get(
+            f"/api/v2/vehicles/{vehicle_id}/logs?date_from=2026-11-01&date_to=2026-12-31"
+        )
+        self.assertEqual({row["title"] for row in period.json()["items"]}, {"Service one", "Fuel two"})
+        page = self.owner.get(f"/api/v2/vehicles/{vehicle_id}/logs?limit=1&offset=1")
+        self.assertEqual(page.json()["total"], 3)
+        self.assertEqual(len(page.json()["items"]), 1)
+        self.assertEqual(page.json()["items"][0]["title"], "Service one")
+        self.assertEqual(self.owner.get(
+            f"/api/v2/vehicles/{vehicle_id}/logs?date_from=2026-12-31&date_to=2026-01-01"
+        ).status_code, 422)
+        self.assertEqual(self.owner.get(
+            f"/api/v2/vehicles/{vehicle_id}/logs?log_type=unknown"
+        ).status_code, 422)
+
     def test_vehicle_log_can_create_linked_shared_budget_expense_and_remove_it(self):
         created = self.owner.put("/api/v2/vehicle", json={
             "name": "Budget car", "make_model": "Model", "current_mileage": 1000,

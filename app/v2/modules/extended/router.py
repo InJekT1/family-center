@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, select
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, func, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from ...core.database import Base
@@ -327,12 +327,54 @@ def build_extended_router(session_dependency):
         return Response(status_code=204)
 
     @router.get("/api/v2/vehicles/{vehicle_id}/logs")
-    def list_vehicle_logs(vehicle_id: int, user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+    def list_vehicle_logs(
+        vehicle_id: int,
+        log_type: str = Query(default="", max_length=24),
+        date_from: str = Query(default="", max_length=10),
+        date_to: str = Query(default="", max_length=10),
+        limit: int = Query(default=100, ge=1, le=100),
+        offset: int = Query(default=0, ge=0),
+        user: User = Depends(current_user),
+        db: Session = Depends(session_dependency),
+    ):
         _family(user)
         if _get_vehicle(db, user.family_id, vehicle_id) is None:
             raise HTTPException(status_code=404, detail="Автомобиль не найден")
-        logs = db.scalars(select(VehicleLog).where(VehicleLog.family_id == user.family_id, VehicleLog.vehicle_id == vehicle_id).order_by(VehicleLog.event_date.desc(), VehicleLog.id.desc()).limit(100)).all()
-        return {"items": [_vehicle_log_dict(item) for item in logs]}
+        allowed_types = {"fuel", "service", "repair", "insurance", "other"}
+        if log_type and log_type not in allowed_types:
+            raise HTTPException(status_code=422, detail="Неизвестный тип записи автомобиля")
+        for value in (date_from, date_to):
+            if value:
+                try:
+                    parsed = date.fromisoformat(value)
+                except ValueError as exc:
+                    raise HTTPException(status_code=422, detail="Дата должна быть в формате ГГГГ-ММ-ДД") from exc
+                if parsed.isoformat() != value:
+                    raise HTTPException(status_code=422, detail="Дата должна быть в формате ГГГГ-ММ-ДД")
+        if date_from and date_to and date_from > date_to:
+            raise HTTPException(status_code=422, detail="Начальная дата не может быть позже конечной")
+        filters = [
+            VehicleLog.family_id == user.family_id,
+            VehicleLog.vehicle_id == vehicle_id,
+        ]
+        if log_type:
+            filters.append(VehicleLog.log_type == log_type)
+        if date_from:
+            filters.append(VehicleLog.event_date >= date_from)
+        if date_to:
+            filters.append(VehicleLog.event_date <= date_to)
+        total = db.scalar(select(func.count(VehicleLog.id)).where(*filters)) or 0
+        logs = db.scalars(
+            select(VehicleLog).where(*filters)
+            .order_by(VehicleLog.event_date.desc(), VehicleLog.id.desc())
+            .offset(offset).limit(limit)
+        ).all()
+        return {
+            "items": [_vehicle_log_dict(item) for item in logs],
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+        }
 
     @router.post("/api/v2/vehicles/{vehicle_id}/logs", status_code=201)
     def create_vehicle_log(vehicle_id: int, payload: VehicleLogPayload, request: Request, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
