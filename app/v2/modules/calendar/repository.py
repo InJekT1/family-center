@@ -26,6 +26,13 @@ def get_event(db: Session, family_id: int, event_id: int) -> CalendarEvent | Non
     ))
 
 
+def list_series(db: Session, family_id: int, root_id: int) -> list[CalendarEvent]:
+    return list(db.scalars(select(CalendarEvent).where(
+        CalendarEvent.family_id == family_id,
+        or_(CalendarEvent.id == root_id, CalendarEvent.recurrence_root_id == root_id),
+    ).order_by(CalendarEvent.starts_at.asc(), CalendarEvent.id.asc())).all())
+
+
 def family_member_ids(db: Session, family_id: int, user_ids: list[int]) -> set[int]:
     if not user_ids:
         return set()

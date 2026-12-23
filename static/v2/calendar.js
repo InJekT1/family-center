@@ -618,6 +618,30 @@
         }
       });
       row.append(duplicateEvent);
+      if (item.repeat_interval !== "once" || item.recurrence_root_id) {
+        const history = document.createElement("details");
+        const historySummary = document.createElement("summary");
+        historySummary.textContent = "Серия и история";
+        const historyList = document.createElement("div");
+        history.append(historySummary, historyList);
+        history.addEventListener("toggle", async () => {
+          if (!history.open || history.dataset.loaded === "true") return;
+          history.dataset.loaded = "true";
+          try {
+            const result = await apiRequest("/api/v2/calendar/events/" + item.id + "/series");
+            (result.items || []).forEach(occurrence => {
+              const line = document.createElement("p");
+              line.textContent = formatDate(occurrence.starts_at) + " · " + occurrence.title +
+                (occurrence.is_completed ? " · выполнено" : " · запланировано");
+              historyList.append(line);
+            });
+          } catch (error) {
+            history.dataset.loaded = "false";
+            const line = document.createElement("p"); line.textContent = error.message; historyList.append(line);
+          }
+        });
+        row.append(history);
+      }
       if (!item.is_completed) {
         const selectLabel = document.createElement("label");
         selectLabel.className = "fc-task-select";
@@ -661,9 +685,16 @@
             .toISOString().slice(0, 16);
           const nextDate = window.prompt("Дата и время (ГГГГ-ММ-ДДTчч:мм)", localValue);
           if (nextDate === null) return;
+          let scope = "single";
+          if (item.repeat_interval !== "once" || item.recurrence_root_id) {
+            const choice = window.prompt("Применить изменения: 1 — только это событие, 2 — это и следующие, 3 — вся серия", "2");
+            if (choice === null) return;
+            scope = ({ "1": "single", "2": "following", "3": "all" })[choice];
+            if (!scope) { document.getElementById("dashboard-note").textContent = "Выберите 1, 2 или 3."; return; }
+          }
           edit.disabled = true;
           try {
-            await apiRequest("/api/v2/calendar/events/" + item.id, {
+            await apiRequest("/api/v2/calendar/events/" + item.id + "?scope=" + scope, {
               method: "PATCH",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ title: nextTitle, starts_at: nextDate })
@@ -681,10 +712,16 @@
         remove.className = "fc-text-button";
         remove.textContent = "Удалить";
         remove.addEventListener("click", async () => {
-          if (!window.confirm("Удалить событие «" + item.title + "»?")) return;
+          let scope = "single";
+          if (item.repeat_interval !== "once" || item.recurrence_root_id) {
+            const choice = window.prompt("Удалить: 1 — только это событие, 2 — это и следующие, 3 — всю серию", "1");
+            if (choice === null) return;
+            scope = ({ "1": "single", "2": "following", "3": "all" })[choice];
+            if (!scope) { document.getElementById("dashboard-note").textContent = "Выберите 1, 2 или 3."; return; }
+          } else if (!window.confirm("Удалить событие «" + item.title + "»?")) return;
           remove.disabled = true;
           try {
-            await apiRequest("/api/v2/calendar/events/" + item.id, { method: "DELETE" });
+            await apiRequest("/api/v2/calendar/events/" + item.id + "?scope=" + scope, { method: "DELETE" });
             await refreshDashboard();
           } catch (error) {
             document.getElementById("dashboard-note").textContent = error.message;

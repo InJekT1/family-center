@@ -60,11 +60,18 @@ def build_calendar_router(session_dependency):
             raise HTTPException(status_code=404, detail="Событие не найдено")
         return service.serialize_event(event)
 
+    @router.get("/{event_id}/series")
+    def get_event_series(event_id: int, user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        items = service.get_event_series(db, user, event_id)
+        if items is None:
+            raise HTTPException(status_code=404, detail="Серия событий не найдена")
+        return {"items": items}
+
     @router.patch("/{event_id}")
-    def patch_event(event_id: int, payload: EventUpdate, _csrf=Depends(require_csrf),
+    def patch_event(event_id: int, payload: EventUpdate, scope: str = Query(default="all", pattern="^(single|following|all)$"), _csrf=Depends(require_csrf),
                     user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         try:
-            event = service.update_event(db, user, event_id, payload)
+            event = service.update_event(db, user, event_id, payload, scope)
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
         except ValueError as exc:
@@ -102,10 +109,10 @@ def build_calendar_router(session_dependency):
         return service.serialize_event(event)
 
     @router.delete("/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
-    def delete_event(event_id: int, _csrf=Depends(require_csrf),
+    def delete_event(event_id: int, scope: str = Query(default="single", pattern="^(single|following|all)$"), _csrf=Depends(require_csrf),
                      user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         try:
-            removed = service.remove_event(db, user, event_id)
+            removed = service.remove_event(db, user, event_id, scope)
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
         if not removed:

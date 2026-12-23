@@ -231,12 +231,14 @@ class V2TaskCalendarApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["updated_count"], 2)
         by_id = {item["id"]: item for item in response.json()["items"]}
-        self.assertEqual(by_id[first.json()["id"]]["starts_at"], "2026-12-28T09:00:00")
-        self.assertFalse(by_id[first.json()["id"]]["is_completed"])
+        self.assertEqual(by_id[first.json()["id"]]["starts_at"], "2026-12-21T09:00:00")
+        self.assertTrue(by_id[first.json()["id"]]["is_completed"])
         self.assertTrue(by_id[second.json()["id"]]["is_completed"])
         persisted = {item["id"]: item for item in self.client.get("/api/v2/calendar/events").json()["items"]}
-        self.assertEqual(persisted[first.json()["id"]]["starts_at"], "2026-12-28T09:00:00")
+        self.assertEqual(persisted[first.json()["id"]]["starts_at"], "2026-12-21T09:00:00")
         self.assertTrue(persisted[second.json()["id"]]["is_completed"])
+        generated = self.client.get("/api/v2/calendar/events/" + str(first.json()["id"]) + "/series").json()["items"]
+        self.assertEqual(generated[1]["starts_at"], "2026-12-28T09:00:00")
 
     def test_calendar_complete_batch_rejects_duplicate_ids(self):
         event = self.client.post("/api/v2/calendar/events", json={
@@ -250,7 +252,7 @@ class V2TaskCalendarApiTests(unittest.TestCase):
         persisted = self.client.get("/api/v2/calendar/events").json()["items"]
         self.assertFalse(persisted[0]["is_completed"])
 
-    def test_calendar_recurrence_advances_month_end_and_custom_becomes_one_time(self):
+    def test_calendar_recurrence_preserves_completed_occurrence_and_creates_next(self):
         created = self.client.post(
             "/api/v2/calendar/events",
             json={"title": "Плановый осмотр", "starts_at": "2026-01-31T09:00:00",
@@ -263,8 +265,13 @@ class V2TaskCalendarApiTests(unittest.TestCase):
             f"/api/v2/calendar/events/{event_id}/complete", headers=self.headers()
         )
         self.assertEqual(completed.status_code, 200)
-        self.assertEqual(completed.json()["starts_at"], "2026-02-28T09:00:00")
-        self.assertFalse(completed.json()["is_completed"])
+        self.assertEqual(completed.json()["starts_at"], "2026-01-31T09:00:00")
+        self.assertTrue(completed.json()["is_completed"])
+        series = self.client.get(f"/api/v2/calendar/events/{event_id}/series")
+        self.assertEqual(series.status_code, 200)
+        self.assertEqual(len(series.json()["items"]), 2)
+        self.assertEqual(series.json()["items"][1]["starts_at"], "2026-02-28T09:00:00")
+        self.assertEqual(series.json()["items"][1]["recurrence_root_id"], event_id)
 
         custom = self.client.post(
             "/api/v2/calendar/events",
@@ -273,13 +280,57 @@ class V2TaskCalendarApiTests(unittest.TestCase):
             headers=self.headers(),
         )
         self.assertEqual(custom.status_code, 201)
-        next_item = self.client.post(
-            f"/api/v2/calendar/events/{custom.json()['id']}/complete",
-            headers=self.headers(),
+        custom_id = custom.json()["id"]
+        completed_custom = self.client.post(
+            f"/api/v2/calendar/events/{custom_id}/complete", headers=self.headers()
         )
-        self.assertEqual(next_item.json()["starts_at"], "2026-01-17T10:00:00")
-        self.assertEqual(next_item.json()["repeat_interval"], "once")
-        self.assertIsNone(next_item.json()["custom_next_at"])
+        self.assertTrue(completed_custom.json()["is_completed"])
+        custom_series = self.client.get(f"/api/v2/calendar/events/{custom_id}/series").json()["items"]
+        self.assertEqual(custom_series[1]["starts_at"], "2026-01-17T10:00:00")
+        self.assertEqual(custom_series[1]["repeat_interval"], "once")
+        self.assertIsNone(custom_series[1]["custom_next_at"])
+
+    def test_calendar_series_support_single_following_and_all_scopes(self):
+        created = self.client.post("/api/v2/calendar/events", json={
+            "title": "Исходное событие", "starts_at": "2026-01-01T10:00:00",
+            "repeat_interval": "weekly",
+        }, headers=self.headers())
+        root_id = created.json()["id"]
+        self.client.post(f"/api/v2/calendar/events/{root_id}/complete", headers=self.headers())
+        series = self.client.get(f"/api/v2/calendar/events/{root_id}/series").json()["items"]
+        self.assertEqual(len(series), 2)
+        second_id = series[1]["id"]
+        single = self.client.patch(f"/api/v2/calendar/events/{second_id}?scope=single", json={
+            "title": "Только одно событие",
+        }, headers=self.headers())
+        self.assertEqual(single.status_code, 200, single.text)
+        self.assertEqual(single.json()["repeat_interval"], "once")
+        series = self.client.get(f"/api/v2/calendar/events/{root_id}/series").json()["items"]
+        self.assertEqual(len(series), 3)
+        self.assertEqual(series[0]["title"], "Исходное событие")
+        self.assertEqual(series[1]["title"], "Только одно событие")
+        self.assertEqual(series[2]["title"], "Исходное событие")
+        following = self.client.patch(f"/api/v2/calendar/events/{second_id}?scope=following", json={
+            "title": "Текущие и будущие",
+        }, headers=self.headers())
+        self.assertEqual(following.status_code, 200, following.text)
+        series = self.client.get(f"/api/v2/calendar/events/{root_id}/series").json()["items"]
+        self.assertEqual(series[0]["title"], "Исходное событие")
+        self.assertEqual(series[1]["title"], "Текущие и будущие")
+        self.assertEqual(series[2]["title"], "Текущие и будущие")
+        all_updated = self.client.patch(f"/api/v2/calendar/events/{second_id}?scope=all", json={
+            "title": "Вся серия",
+        }, headers=self.headers())
+        self.assertEqual(all_updated.status_code, 200, all_updated.text)
+        series = self.client.get(f"/api/v2/calendar/events/{root_id}/series").json()["items"]
+        self.assertTrue(all(item["title"] == "Вся серия" for item in series))
+        removed = self.client.delete(f"/api/v2/calendar/events/{second_id}?scope=following",
+                                     headers=self.headers())
+        self.assertEqual(removed.status_code, 204)
+        remaining = self.client.get(f"/api/v2/calendar/events/{root_id}/series").json()["items"]
+        self.assertEqual(len(remaining), 1)
+        self.assertEqual(remaining[0]["id"], root_id)
+
 
     def test_calendar_rejects_invalid_custom_repeat_and_unknown_member(self):
         invalid = self.client.post(

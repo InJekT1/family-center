@@ -14,6 +14,9 @@ class V2CalendarUiAssetTests(unittest.TestCase):
         template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
         self.assertIn('id="calendar-event-delete-selected"', template)
         self.assertIn("/api/v2/calendar/events/delete-batch", script)
+        self.assertIn('"/api/v2/calendar/events/" + item.id + "/series"', script)
+        self.assertIn('"?scope=" + scope', script)
+        self.assertIn("Серия и история", script)
 
     def test_calendar_has_day_picker_and_previous_next_today_controls(self):
         template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")

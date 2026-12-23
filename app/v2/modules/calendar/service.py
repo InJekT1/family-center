@@ -140,21 +140,26 @@ def duplicate_event(db: Session, user: User, event_id: int) -> CalendarEvent | N
     duplicate = CalendarEvent(
         family_id=user.family_id, created_by=user.id, title=source.title,
         notes=source.notes, starts_at=source.starts_at, ends_at=source.ends_at,
-        all_day=source.all_day, repeat_interval=source.repeat_interval,
-        custom_next_at=source.custom_next_at, is_shared=source.is_shared,
+        all_day=source.all_day, repeat_interval="once",
+        custom_next_at=None, is_shared=source.is_shared,
         allowed_users=source.allowed_users, is_completed=False,
     )
     return repository.save_event(db, duplicate)
 
 
-def update_event(db: Session, user: User, event_id: int, payload: EventUpdate) -> CalendarEvent | None:
+def update_event(db: Session, user: User, event_id: int, payload: EventUpdate,
+                scope: str = "all") -> CalendarEvent | None:
     if not user.family_id:
         return None
+    if scope not in {"single", "following", "all"}:
+        raise ValueError("Недопустимая область изменения серии")
     event = repository.get_event(db, user.family_id, event_id)
     if event is None or not can_view_event(event, user):
         return None
     if event.created_by != user.id and not user.is_admin:
         raise PermissionError("Изменять событие может его автор или администратор семьи")
+    root_id = event.recurrence_root_id or event.id
+    series = repository.list_series(db, user.family_id, root_id)
     changes = payload.model_dump(exclude_unset=True)
     if "allowed_user_ids" in changes:
         _validate_members(db, user.family_id, changes["allowed_user_ids"])
@@ -179,30 +184,84 @@ def update_event(db: Session, user: User, event_id: int, payload: EventUpdate) -
                 raise ValueError("Следующее напоминание должно быть позже текущего")
         except TypeError as exc:
             raise ValueError("Даты события должны использовать совместимые часовые пояса") from exc
-    for field, value in changes.items():
-        if field in {"title", "notes"} and value is not None:
-            value = value.strip()
-        setattr(event, field, value)
-    event.updated_at = datetime.utcnow()
-    return repository.save_event(db, event)
+    if scope == "single":
+        if event.repeat_interval != "once" and not event.is_completed:
+            later = [item for item in series if item.id != event.id and item.starts_at > event.starts_at]
+            if not later:
+                _create_next_event(db, event)
+        targets = [event]
+        changes["repeat_interval"] = "once"
+        changes["custom_next_at"] = None
+    elif scope == "following":
+        targets = [item for item in series if item.starts_at >= event.starts_at]
+    else:
+        targets = series
+    new_start = changes.get("starts_at")
+    start_delta = new_start - event.starts_at if new_start is not None else None
+    new_end = changes.get("ends_at")
+    end_delta = None
+    if "ends_at" in changes and new_end is not None and event.ends_at is not None:
+        try:
+            end_delta = new_end - event.ends_at
+        except TypeError as exc:
+            raise ValueError("Даты события должны использовать совместимые часовые пояса") from exc
+    for target in targets:
+        if start_delta is not None:
+            target.starts_at = target.starts_at + start_delta
+            if target.ends_at is not None:
+                target.ends_at = target.ends_at + start_delta
+            if target.custom_next_at is not None and "custom_next_at" not in changes:
+                target.custom_next_at = target.custom_next_at + start_delta
+        if "ends_at" in changes:
+            if target.id == event.id:
+                target.ends_at = new_end
+            elif new_end is None:
+                target.ends_at = None
+            elif end_delta is not None and target.ends_at is not None and start_delta is None:
+                target.ends_at = target.ends_at + end_delta
+        for field, value in changes.items():
+            if field in {"starts_at", "ends_at"}:
+                continue
+            if field in {"title", "notes"} and value is not None:
+                value = value.strip()
+            setattr(target, field, value)
+        target.updated_at = datetime.utcnow()
+        db.add(target)
+    db.commit()
+    db.refresh(event)
+    return event
 
 
-def _apply_event_completion(event: CalendarEvent) -> None:
-    """Apply one completion without committing; callers own the transaction."""
+def _create_next_event(db: Session, event: CalendarEvent) -> CalendarEvent | None:
+    following = next_occurrence(event.starts_at, event.repeat_interval, event.custom_next_at)
+    if following is None:
+        return None
+    duration = event.ends_at - event.starts_at if event.ends_at else None
+    root_id = event.recurrence_root_id or event.id
+    next_event = CalendarEvent(
+        family_id=event.family_id, created_by=event.created_by,
+        title=event.title, notes=event.notes, starts_at=following,
+        ends_at=following + duration if duration else None,
+        all_day=event.all_day,
+        repeat_interval="once" if event.repeat_interval == "custom" else event.repeat_interval,
+        custom_next_at=None, is_shared=event.is_shared,
+        allowed_users=event.allowed_users, is_completed=False,
+        recurrence_root_id=root_id,
+    )
+    db.add(next_event)
+    return next_event
+
+
+
+def _apply_event_completion(db: Session, event: CalendarEvent) -> None:
+    """Complete one occurrence and queue the next one without committing."""
+    if event.is_completed:
+        return
     if event.repeat_interval == "once":
         event.is_completed = True
     else:
-        following = next_occurrence(event.starts_at, event.repeat_interval, event.custom_next_at)
-        if following is None:
-            event.is_completed = True
-        else:
-            duration = event.ends_at - event.starts_at if event.ends_at else None
-            event.starts_at = following
-            event.ends_at = following + duration if duration else None
-            event.is_completed = False
-            if event.repeat_interval == "custom":
-                event.repeat_interval = "once"
-                event.custom_next_at = None
+        event.is_completed = True
+        _create_next_event(db, event)
     event.updated_at = datetime.utcnow()
 
 
@@ -212,7 +271,7 @@ def complete_event(db: Session, user: User, event_id: int) -> CalendarEvent | No
     event = repository.get_event(db, user.family_id, event_id)
     if event is None or not can_view_event(event, user):
         return None
-    _apply_event_completion(event)
+    _apply_event_completion(db, event)
     return repository.save_event(db, event)
 
 
@@ -224,7 +283,7 @@ def complete_events_batch(db: Session, user: User, event_ids: list[int]) -> list
         return None
     try:
         for event in events:
-            _apply_event_completion(event)
+            _apply_event_completion(db, event)
             db.add(event)
         db.commit()
         for event in events:
@@ -253,15 +312,48 @@ def delete_events_batch(db: Session, user: User, event_ids: list[int]) -> int | 
     return len(events)
 
 
-def remove_event(db: Session, user: User, event_id: int) -> bool:
+def get_event_series(db: Session, user: User, event_id: int) -> list[dict] | None:
+    if not user.family_id:
+        return None
+    event = repository.get_event(db, user.family_id, event_id)
+    if event is None or not can_view_event(event, user):
+        return None
+    root_id = event.recurrence_root_id or event.id
+    series = repository.list_series(db, user.family_id, root_id)
+    return [serialize_event(item) for item in series if can_view_event(item, user)]
+
+
+def remove_event(db: Session, user: User, event_id: int, scope: str = "single") -> bool:
     if not user.family_id:
         return False
+    if scope not in {"single", "following", "all"}:
+        raise ValueError("Недопустимая область удаления серии")
     event = repository.get_event(db, user.family_id, event_id)
     if event is None or not can_view_event(event, user):
         return False
     if event.created_by != user.id and not user.is_admin:
         raise PermissionError("Удалить событие может его автор или администратор семьи")
-    repository.delete_event(db, event)
+    root_id = event.recurrence_root_id or event.id
+    series = repository.list_series(db, user.family_id, root_id)
+    if scope == "single":
+        targets = [event]
+    elif scope == "following":
+        targets = [item for item in series if item.starts_at >= event.starts_at]
+    else:
+        targets = series
+    if any(item.created_by != user.id and not user.is_admin for item in targets):
+        raise PermissionError("Удалить выбранную часть серии может только её автор или администратор семьи")
+    remaining = [item for item in series if item not in targets]
+    if remaining and any(item.id == root_id for item in targets):
+        new_root = min(remaining, key=lambda item: (item.starts_at, item.id))
+        new_root.recurrence_root_id = None
+        for item in remaining:
+            if item.id != new_root.id:
+                item.recurrence_root_id = new_root.id
+            db.add(item)
+    for item in targets:
+        db.delete(item)
+    db.commit()
     return True
 
 
@@ -275,4 +367,5 @@ def serialize_event(event: CalendarEvent) -> dict:
         "custom_next_at": event.custom_next_at.isoformat() if event.custom_next_at else None,
         "allowed_user_ids": sorted(_allowed_ids(event)),
         "is_completed": event.is_completed, "created_by": event.created_by,
+        "recurrence_root_id": event.recurrence_root_id,
     }
