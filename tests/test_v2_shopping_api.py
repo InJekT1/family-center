@@ -256,7 +256,7 @@ class V2ShoppingApiTests(unittest.TestCase):
             rows[created[1]].purchased_at = datetime(2026, 12, 20, 10, 5)
             rows[created[2]].purchased_at = datetime(2026, 12, 21, 10, 0)
             db.commit()
-        repeated = self.client.post("/api/v2/shopping/items/history/repeat-date", json={"purchase_date": "2026-12-20", "store_name": "А"}, headers=self.headers())
+        repeated = self.client.post("/api/v2/shopping/items/history/repeat-date", json={"purchase_date": "2026-12-20", "store_name": "  А  "}, headers=self.headers())
         self.assertEqual(repeated.status_code, 201, repeated.text)
         self.assertEqual([row["title"] for row in repeated.json()["items"]], ["Молоко"])
         self.assertFalse(repeated.json()["items"][0]["is_purchased"])
