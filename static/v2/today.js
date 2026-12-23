@@ -107,7 +107,15 @@
         empty.textContent = "Для выбранного исполнителя открытых задач нет.";
         tasksList.append(empty);
       }
-      items.slice(0, 8).forEach((task) => {
+      const ordered = [...items].sort((a, b) => {
+        const aDue = a.due_at ? new Date(a.due_at).getTime() : Number.POSITIVE_INFINITY;
+        const bDue = b.due_at ? new Date(b.due_at).getTime() : Number.POSITIVE_INFINITY;
+        const aOverdue = !a.is_completed && Number.isFinite(aDue) && aDue < Date.now();
+        const bOverdue = !b.is_completed && Number.isFinite(bDue) && bDue < Date.now();
+        if (aOverdue !== bOverdue) return aOverdue ? -1 : 1;
+        return aDue - bDue;
+      });
+      ordered.slice(0, 8).forEach((task) => {
         const row = document.createElement("label");
         row.className = "fc-data-row";
         const checkbox = document.createElement("input");
@@ -128,9 +136,18 @@
             checkbox.disabled = false;
           }
         });
+        const copy = document.createElement("span");
         const title = document.createElement("span");
         title.textContent = task.title;
-        row.append(checkbox, title);
+        copy.append(title);
+        if (task.due_at) {
+          const due = document.createElement("small");
+          const dueDate = new Date(task.due_at);
+          const overdue = !task.is_completed && Number.isFinite(dueDate.getTime()) && dueDate.getTime() < Date.now();
+          due.textContent = (overdue ? "Просрочено · " : "Срок · ") + dueDate.toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+          copy.append(due);
+        }
+        row.append(checkbox, copy);
         tasksList.append(row);
       });
     };

@@ -194,7 +194,7 @@
     }
     updateStats();
   };
-  const speak = (value) => {
+  const speak = (value, rate = 0.82) => {
     if (!("speechSynthesis" in window)) {
       $("#english-lesson-feedback").textContent = "Озвучивание не поддерживается этим браузером.";
       return;
@@ -202,7 +202,7 @@
     speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(value);
     utterance.lang = "en-US";
-    utterance.rate = 0.82;
+    utterance.rate = Math.min(1.05, Math.max(0.55, rate));
     speechSynthesis.speak(utterance);
   };
   const showView = (name) => {
@@ -832,7 +832,11 @@
   $("#english-word-easy").addEventListener("click", () => rateCurrentWord("easy"));
   $("#english-word-speak").addEventListener("click", () => {
     const word = wordCatalog().find((item) => item.id === currentWordId);
-    if (word) speak(word.en);
+    if (word) speak(word.en, 0.82);
+  });
+  $("#english-word-speak-slow").addEventListener("click", () => {
+    const word = wordCatalog().find((item) => item.id === currentWordId);
+    if (word) speak(word.en, 0.62);
   });
   $("#english-word-favorite").addEventListener("click", () => {
     if (currentWordId === null) return;

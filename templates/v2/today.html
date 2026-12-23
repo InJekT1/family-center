@@ -115,6 +115,7 @@
           <div class="fc-card-title"><span class="fc-card-icon">♡</span> Дни рождения</div>
           <span class="fc-card-link">Семья</span>
         </div>
+        <input id="birthdays-search" type="search" maxlength="100" placeholder="Найти день рождения" aria-label="Поиск дня рождения">
         <div class="fc-data-list" id="birthdays-list"><p class="fc-list-empty">Пока нет записей.</p></div>
         <button type="button" class="fc-text-button" id="birthdays-toggle" hidden>Показать все</button>
         <details class="fc-meal-tools">
@@ -159,6 +160,7 @@
           <span id="calendar-task-selected-count" aria-live="polite"></span>
           <button type="button" class="fc-small-button" id="calendar-event-complete-selected" disabled>Завершить события</button>
           <span id="calendar-event-selected-count" aria-live="polite"></span>
+          <select id="calendar-sort" aria-label="Порядок записей"><option value="soonest">Сначала ближайшие</option><option value="latest">Сначала поздние</option></select>
           <input id="calendar-search" type="search" maxlength="120" placeholder="Поиск по событиям и задачам" aria-label="Поиск по календарю">
         </div>
         <div class="fc-data-list" id="calendar-list"><p class="fc-list-empty">Ближайших событий пока нет.</p></div>
@@ -491,7 +493,7 @@
             <button type="button" class="fc-small-button" data-english-review-filter="favorites" aria-pressed="false">Избранное</button>
           </div>
           <p id="english-word-queue-status" class="fc-form-hint"></p>
-          <div class="fc-english-word-card"><div class="fc-english-letter" id="english-word-term">apple</div><div id="english-word-translation" hidden>яблоко</div><div class="fc-english-pronunciation" id="english-word-pronunciation">эпл</div><button type="button" class="fc-small-button" id="english-word-speak">Прослушать</button><button type="button" class="fc-small-button" id="english-word-reveal">Показать перевод</button></div>
+          <div class="fc-english-word-card"><div class="fc-english-letter" id="english-word-term">apple</div><div id="english-word-translation" hidden>яблоко</div><div class="fc-english-pronunciation" id="english-word-pronunciation">эпл</div><button type="button" class="fc-small-button" id="english-word-speak">Обычная скорость</button><button type="button" class="fc-small-button" id="english-word-speak-slow">Медленно</button><button type="button" class="fc-small-button" id="english-word-reveal">Показать перевод</button></div>
           <div class="fc-english-lesson-actions"><button type="button" class="fc-small-button" id="english-word-favorite">☆ В избранное</button></div>
           <div class="fc-english-lesson-actions" id="english-word-rating" hidden><button type="button" class="fc-small-button" id="english-word-again">Не помню · 10 мин</button><button type="button" class="fc-small-button" id="english-word-hard">Трудно</button><button type="button" class="fc-primary-button" id="english-word-known">Хорошо</button><button type="button" class="fc-small-button" id="english-word-easy">Легко</button></div>
           <p id="english-word-feedback" role="status" aria-live="polite"></p>

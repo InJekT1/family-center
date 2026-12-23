@@ -14,6 +14,7 @@
   let activeTaskFilter = "all";
   let activeItemTypeFilter = "all";
   let activeCalendarSearch = "";
+  let activeCalendarSort = "soonest";
   const selectedBatchTaskIds = new Set();
   const selectedBatchEventIds = new Set();
   let latestRenderArgs = null;
@@ -70,6 +71,17 @@
     }
     if (searchInput) searchInput.value = activeCalendarSearch;
     const searchTerm = activeCalendarSearch;
+    const sortControl = document.getElementById("calendar-sort");
+    if (sortControl) {
+      sortControl.value = activeCalendarSort;
+      if (!sortControl.dataset.initialized) {
+        sortControl.addEventListener("change", () => {
+          activeCalendarSort = sortControl.value === "latest" ? "latest" : "soonest";
+          render(latestRenderArgs);
+        });
+        sortControl.dataset.initialized = "true";
+      }
+    }
     const visibleItems = allItems.filter((item) => {
       const memberNames = (item.assigned_user_ids || []).map((id) =>
         (snapshot.family?.members || []).find((member) => Number(member.id) === Number(id))?.display_name || ""
@@ -90,6 +102,12 @@
         return (item.assigned_user_ids || []).some((id) => Number(id) === memberId);
       }
       return true;
+    }).sort((a, b) => {
+      const aTime = new Date(a.starts_at || a.due_at || 0).getTime();
+      const bTime = new Date(b.starts_at || b.due_at || 0).getTime();
+      const safeA = Number.isFinite(aTime) ? aTime : 0;
+      const safeB = Number.isFinite(bTime) ? bTime : 0;
+      return activeCalendarSort === "latest" ? safeB - safeA : safeA - safeB;
     });
     const completeSelected = document.getElementById("calendar-task-complete-selected");
     const archiveSelected = document.getElementById("calendar-task-archive-selected");

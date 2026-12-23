@@ -1,5 +1,6 @@
 (() => {
   let showAllBirthdays = false;
+  let birthdaySearch = "";
   let lastSnapshot = null;
   let lastContext = null;
   const renderBirthdays = (snapshot, context = {}) => {
@@ -9,16 +10,28 @@
     const birthdaysList = document.getElementById("birthdays-list");
     birthdaysList.replaceChildren();
     const birthdays = snapshot.birthdays?.items || [];
-    if (!birthdays.length) {
+    const search = document.getElementById("birthdays-search");
+    if (search && !search.dataset.initialized) {
+      search.addEventListener("input", () => {
+        birthdaySearch = search.value.trim().toLocaleLowerCase("ru");
+        showAllBirthdays = true;
+        renderBirthdays(lastSnapshot, lastContext);
+      });
+      search.dataset.initialized = "true";
+    }
+    if (search) search.value = birthdaySearch;
+    const filteredBirthdays = birthdays.filter((item) =>
+      [item.person_name, item.gift_ideas].join(" ").toLocaleLowerCase("ru").includes(birthdaySearch));
+    if (!filteredBirthdays.length) {
       const empty = document.createElement("p");
       empty.className = "fc-list-empty";
-      empty.textContent = "Пока нет дней рождения.";
+      empty.textContent = birthdaySearch ? "Совпадений не найдено." : "Пока нет дней рождения.";
       birthdaysList.append(empty);
     }
     const toggle = document.getElementById("birthdays-toggle");
     if (toggle) {
-      toggle.hidden = birthdays.length <= 8;
-      toggle.textContent = showAllBirthdays ? "Свернуть список" : "Показать все (" + birthdays.length + ")";
+      toggle.hidden = filteredBirthdays.length <= 8;
+      toggle.textContent = showAllBirthdays ? "Свернуть список" : "Показать все (" + filteredBirthdays.length + ")";
       if (!toggle.dataset.initialized) {
         toggle.addEventListener("click", () => {
           showAllBirthdays = !showAllBirthdays;
@@ -27,7 +40,7 @@
         toggle.dataset.initialized = "true";
       }
     }
-    (showAllBirthdays ? birthdays : birthdays.slice(0, 8)).forEach((item) => {
+    (showAllBirthdays ? filteredBirthdays : filteredBirthdays.slice(0, 8)).forEach((item) => {
       const row = document.createElement("div");
       row.className = "fc-birthday-row";
       const copy = document.createElement("div");

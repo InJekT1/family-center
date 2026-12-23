@@ -81,7 +81,9 @@
       (kind === "all" || (kind === "warranty" ? item.kind === "Гарантия" : item.kind === "Обслуживание")));
     reminders.replaceChildren();
     const heading = document.createElement("strong");
-    heading.textContent = "Сроки и обслуживание";
+    const overdueCount = items.filter((item) => item.is_overdue).length;
+    const dueSoonCount = items.filter((item) => !item.is_overdue && Number(item.days_until) <= 7).length;
+    heading.textContent = "Сроки и обслуживание · просрочено: " + overdueCount + " · на 7 дней: " + dueSoonCount;
     reminders.append(heading);
     if (!visibleItems.length) {
       const empty = document.createElement("p");

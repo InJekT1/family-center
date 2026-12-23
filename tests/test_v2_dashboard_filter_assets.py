@@ -12,6 +12,8 @@ class V2DashboardFilterAssetTests(unittest.TestCase):
         self.assertIn('id="calendar-search"', self.template)
         self.assertIn("activeCalendarSearch", script)
         self.assertIn("searchable.includes(searchTerm)", script)
+        self.assertIn('id="calendar-sort"', self.template)
+        self.assertIn("activeCalendarSort", script)
 
     def test_health_search_filters_record_text_without_replacing_server_filters(self):
         script = (self.root / "static/v2/health.js").read_text(encoding="utf-8")
@@ -29,7 +31,9 @@ class V2DashboardFilterAssetTests(unittest.TestCase):
     def test_birthdays_can_expand_beyond_initial_eight(self):
         script = (self.root / "static/v2/birthdays.js").read_text(encoding="utf-8")
         self.assertIn('id="birthdays-toggle"', self.template)
-        self.assertIn("showAllBirthdays ? birthdays : birthdays.slice(0, 8)", script)
+        self.assertIn('id="birthdays-search"', self.template)
+        self.assertIn("filteredBirthdays", script)
+        self.assertIn("birthdaySearch", script)
 
     def test_finance_transactions_can_be_searched_and_filtered_by_type(self):
         script = (self.root / "static/v2/finance.js").read_text(encoding="utf-8")
@@ -70,3 +74,22 @@ class V2DashboardFilterAssetTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class V2DashboardAdditionalWorkflowTests(unittest.TestCase):
+    def test_task_dashboard_prioritizes_overdue_and_soon_due_items(self):
+        script = (Path(__file__).resolve().parents[1] / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn("const ordered = [...items].sort", script)
+        self.assertIn("Просрочено", script)
+
+    def test_home_reminders_show_urgent_counts(self):
+        script = (Path(__file__).resolve().parents[1] / "static/v2/home.js").read_text(encoding="utf-8")
+        self.assertIn("overdueCount", script)
+        self.assertIn("dueSoonCount", script)
+
+    def test_english_word_cards_offer_slow_pronunciation(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        script = (root / "static/v2/english.js").read_text(encoding="utf-8")
+        self.assertIn('id="english-word-speak-slow"', template)
+        self.assertIn("speak(word.en, 0.62)", script)
