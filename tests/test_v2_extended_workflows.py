@@ -50,6 +50,30 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
             client.close()
         self.engine.dispose()
 
+    def test_vehicle_oil_service_forecast_reports_remaining_and_overdue_mileage(self):
+        created = self.owner.put("/api/v2/vehicle", json={
+            "name": "Forecast car", "make_model": "Model", "current_mileage": 50000,
+            "oil_interval": 10000, "last_oil_mileage": 45000,
+        }, headers=self._headers(self.owner))
+        self.assertEqual(created.status_code, 200, created.text)
+        first = self.owner.get("/api/v2/vehicle").json()["vehicle"]
+        self.assertEqual(first["oil_due_at"], 55000)
+        self.assertEqual(first["oil_remaining_km"], 5000)
+        self.assertFalse(first["oil_overdue"])
+        self.assertFalse(first["oil_due_soon"])
+        second = self.owner.put("/api/v2/vehicles/" + str(first["id"]), json={
+            "name": "Forecast car", "make_model": "Model", "current_mileage": 54500,
+            "oil_interval": 10000, "last_oil_mileage": 45000,
+        }, headers=self._headers(self.owner))
+        self.assertEqual(second.json()["oil_remaining_km"], 500)
+        self.assertTrue(second.json()["oil_due_soon"])
+        third = self.owner.put("/api/v2/vehicles/" + str(first["id"]), json={
+            "name": "Forecast car", "make_model": "Model", "current_mileage": 56000,
+            "oil_interval": 10000, "last_oil_mileage": 45000,
+        }, headers=self._headers(self.owner))
+        self.assertEqual(third.json()["oil_remaining_km"], 0)
+        self.assertTrue(third.json()["oil_overdue"])
+
     def test_vehicle_profile_and_service_log_update_mileage(self):
         created = self.owner.put("/api/v2/vehicle", json={
             "name": "Family car", "make_model": "Synthetic model", "current_mileage": 50000,

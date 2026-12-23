@@ -5,7 +5,7 @@ from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
 from . import service
-from .schemas import ShoppingItemCreate, ShoppingItemUpdate, ShoppingBatchPurchase
+from .schemas import ShoppingItemCreate, ShoppingItemUpdate, ShoppingBatchPurchase, ShoppingRepeatPayload
 
 
 def build_shopping_router(session_dependency):
@@ -55,6 +55,16 @@ def build_shopping_router(session_dependency):
             "offset": offset,
         }
 
+
+    @router.post("/history/repeat", status_code=status.HTTP_201_CREATED)
+    def repeat_history_items(
+        payload: ShoppingRepeatPayload, _csrf=Depends(require_csrf),
+        user: User = Depends(current_user), db: Session = Depends(session_dependency),
+    ):
+        items = service.repeat_purchased_items(db, user, payload.item_ids)
+        if items is None:
+            raise HTTPException(status_code=404, detail="Одна или несколько покупок не найдены в истории")
+        return {"items": [service.serialize_item(item) for item in items], "created_count": len(items)}
 
     @router.post("/purchase-batch")
     def post_purchase_batch(payload: ShoppingBatchPurchase, _csrf=Depends(require_csrf),

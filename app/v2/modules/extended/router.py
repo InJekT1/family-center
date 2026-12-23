@@ -236,7 +236,15 @@ def build_extended_router(session_dependency):
     current_user = build_current_user_dependency(session_dependency)
 
     def _vehicle_dict(item):
-        return {k: getattr(item, k) for k in ("id", "name", "make_model", "plate", "current_mileage", "oil_interval", "last_oil_mileage")}
+        due_at = item.last_oil_mileage + item.oil_interval
+        remaining = due_at - item.current_mileage
+        return {
+            **{k: getattr(item, k) for k in ("id", "name", "make_model", "plate", "current_mileage", "oil_interval", "last_oil_mileage")},
+            "oil_due_at": due_at,
+            "oil_remaining_km": max(0, remaining),
+            "oil_overdue": remaining < 0,
+            "oil_due_soon": 0 <= remaining <= 1000,
+        }
 
     def _vehicle_log_dict(item):
         return {"id": item.id, "vehicle_id": item.vehicle_id, "log_type": item.log_type, "title": item.title, "mileage": item.mileage, "amount": item.amount, "event_date": item.event_date, "notes": item.notes, "is_budgeted": item.is_budgeted}
@@ -274,7 +282,7 @@ def build_extended_router(session_dependency):
         item.updated_at = datetime.utcnow()
         db.commit()
         db.refresh(item)
-        return {**_vehicle_dict(item), "oil_due_at": item.last_oil_mileage + item.oil_interval}
+        return _vehicle_dict(item)
 
     @router.delete("/api/v2/vehicles/{vehicle_id}", status_code=204)
     def delete_vehicle(vehicle_id: int, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
@@ -386,7 +394,7 @@ def build_extended_router(session_dependency):
             item.updated_at = datetime.utcnow()
         db.commit()
         db.refresh(item)
-        return {"id": item.id, "name": item.name, "current_mileage": item.current_mileage, "oil_due_at": item.last_oil_mileage + item.oil_interval}
+        return _vehicle_dict(item)
 
     @router.post("/api/v2/vehicle/logs", status_code=201)
     def post_vehicle_log(payload: VehicleLogPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):

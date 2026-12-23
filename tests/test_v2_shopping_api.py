@@ -151,6 +151,36 @@ class V2ShoppingApiTests(unittest.TestCase):
             self.client.get("/api/v2/shopping/items/history?limit=0").status_code, 422
         )
 
+    def test_history_items_can_be_repeated_without_mutating_archived_rows(self):
+        created = self.client.post("/api/v2/shopping/items", json={
+            "title": "Корм", "quantity": "2 упаковки", "store_name": "Зоомагазин",
+            "notes": "Привычный вариант",
+        }, headers=self.headers())
+        self.assertEqual(created.status_code, 201)
+        original_id = created.json()["id"]
+        self.client.patch(f"/api/v2/shopping/items/{original_id}", json={"is_purchased": True}, headers=self.headers())
+        repeated = self.client.post("/api/v2/shopping/items/history/repeat",
+            json={"item_ids": [original_id]}, headers=self.headers())
+        self.assertEqual(repeated.status_code, 201, repeated.text)
+        self.assertEqual(repeated.json()["created_count"], 1)
+        clone = repeated.json()["items"][0]
+        self.assertNotEqual(clone["id"], original_id)
+        self.assertEqual(clone["title"], "Корм")
+        self.assertEqual(clone["quantity"], "2 упаковки")
+        self.assertEqual(clone["store_name"], "Зоомагазин")
+        self.assertFalse(clone["is_purchased"])
+        rows = self.client.get("/api/v2/shopping/items").json()["items"]
+        original = next(row for row in rows if row["id"] == original_id)
+        self.assertTrue(original["is_purchased"])
+        self.assertEqual(self.client.get("/api/v2/shopping/items/history").json()["total"], 1)
+
+    def test_repeat_rejects_foreign_or_active_items_atomically(self):
+        active = self.client.post("/api/v2/shopping/items", json={"title": "Активный"}, headers=self.headers())
+        response = self.client.post("/api/v2/shopping/items/history/repeat",
+            json={"item_ids": [self.foreign_item_id, active.json()["id"]]}, headers=self.headers())
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(self.client.get("/api/v2/shopping/items?include_purchased=false").json()["items"][0]["title"], "Активный")
+
     def test_patch_rejects_null_for_required_columns(self):
         created = self.client.post("/api/v2/shopping/items", json={"title": "Хлеб"}, headers=self.headers())
         self.assertEqual(created.status_code, 201)

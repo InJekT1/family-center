@@ -138,6 +138,33 @@ def delete_item(db: Session, user: User, item_id: int) -> bool:
     return True
 
 
+def repeat_purchased_items(db: Session, user: User, item_ids: list[int]) -> list[ShoppingItem] | None:
+    """Copy selected family purchase-history rows into the active list atomically."""
+    if user.family_id is None:
+        return None
+    originals = list(db.scalars(select(ShoppingItem).where(
+        ShoppingItem.family_id == user.family_id,
+        ShoppingItem.id.in_(item_ids),
+        ShoppingItem.is_purchased.is_(True),
+    )).all())
+    if len(originals) != len(item_ids):
+        return None
+    now = datetime.utcnow()
+    copies = [
+        ShoppingItem(
+            family_id=user.family_id, created_by=user.id, title=item.title,
+            quantity=item.quantity, store_name=item.store_name, notes=item.notes,
+            is_purchased=False, purchased_at=None, created_at=now, updated_at=now,
+        )
+        for item in originals
+    ]
+    db.add_all(copies)
+    db.commit()
+    for item in copies:
+        db.refresh(item)
+    return copies
+
+
 def serialize_item(item: ShoppingItem) -> dict:
     return {
         "id": item.id,
