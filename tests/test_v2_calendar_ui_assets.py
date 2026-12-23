@@ -22,6 +22,16 @@ class V2CalendarUiAssetTests(unittest.TestCase):
         self.assertIn("calendarDateInput.value = selectedCalendarDate", script)
         self.assertNotIn("agendaEnd.setDate(agendaEnd.getDate() + 30)", script)
 
+    def test_calendar_supports_day_and_monday_to_sunday_week_views(self):
+        template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn('id="calendar-view-mode"', template)
+        self.assertIn('value="day">День', template)
+        self.assertIn('value="week">Неделя', template)
+        self.assertIn('calendarViewMode === "week" ? 7 : 1', script)
+        self.assertIn('const mondayOffset = (agendaStart.getDay() + 6) % 7', script)
+        self.assertIn('agendaEnd.setDate(agendaEnd.getDate() + 6)', script)
+
     def test_dated_menu_shopping_form_calls_bulk_add_api(self):
         template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
         script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")

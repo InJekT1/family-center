@@ -743,6 +743,7 @@
   };
 
   let selectedCalendarDate = "";
+  let calendarViewMode = "day";
   const localDateString = (value) => {
     const pad = (part) => String(part).padStart(2, "0");
     return value.getFullYear() + "-" + pad(value.getMonth() + 1) + "-" + pad(value.getDate());
@@ -750,7 +751,7 @@
   const shiftCalendarDate = (days) => {
     if (!selectedCalendarDate) selectedCalendarDate = localDateString(new Date());
     const next = new Date(selectedCalendarDate + "T12:00:00");
-    next.setDate(next.getDate() + days);
+    next.setDate(next.getDate() + days * (calendarViewMode === "week" ? 7 : 1));
     selectedCalendarDate = localDateString(next);
     showDashboard().catch((error) => {
       document.getElementById("dashboard-note").textContent = error.message;
@@ -769,7 +770,16 @@
     if (!selectedCalendarDate) selectedCalendarDate = currentDate;
     const agendaStart = new Date(selectedCalendarDate + "T00:00:00");
     const agendaEnd = new Date(selectedCalendarDate + "T23:59:59");
+    if (calendarViewMode === "week") {
+      const mondayOffset = (agendaStart.getDay() + 6) % 7;
+      agendaStart.setDate(agendaStart.getDate() - mondayOffset);
+      agendaEnd.setTime(agendaStart.getTime());
+      agendaEnd.setDate(agendaEnd.getDate() + 6);
+      agendaEnd.setHours(23, 59, 59, 999);
+    }
     const calendarDateInput = document.getElementById("calendar-date");
+    const calendarView = document.getElementById("calendar-view-mode");
+    if (calendarView) calendarView.value = calendarViewMode;
     if (calendarDateInput && calendarDateInput.value !== selectedCalendarDate) {
       calendarDateInput.value = selectedCalendarDate;
     }
@@ -807,6 +817,12 @@
     setView(true);
   };
 
+  document.getElementById("calendar-view-mode")?.addEventListener("change", (event) => {
+    calendarViewMode = event.target.value === "week" ? "week" : "day";
+    showDashboard().catch((error) => {
+      document.getElementById("dashboard-note").textContent = error.message;
+    });
+  });
   document.getElementById("calendar-date")?.addEventListener("change", (event) => {
     if (!event.target.value) return;
     selectedCalendarDate = event.target.value;

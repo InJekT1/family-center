@@ -137,9 +137,10 @@
         <div class="fc-card-head fc-calendar-head">
           <div class="fc-card-title"><span class="fc-card-icon">⌁</span> Семейный календарь</div>
           <div class="fc-calendar-controls">
-            <button type="button" id="calendar-prev" aria-label="Предыдущий день">‹</button>
+            <button type="button" id="calendar-prev" aria-label="Предыдущий период">‹</button>
             <input id="calendar-date" type="date" aria-label="Выбрать дату календаря">
-            <button type="button" id="calendar-next" aria-label="Следующий день">›</button>
+            <select id="calendar-view-mode" aria-label="Период календаря"><option value="day">День</option><option value="week">Неделя</option></select>
+            <button type="button" id="calendar-next" aria-label="Следующий период">›</button>
             <button type="button" id="calendar-today">Сегодня</button>
           </div>
         </div>
