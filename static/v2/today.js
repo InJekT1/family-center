@@ -69,9 +69,9 @@
   });
   let savedSection = "today";
   try {
-    const storedSection = localStorage.getItem("fc-v2-section");
-    if (sectionTargets.has(storedSection)) savedSection = storedSection;
-  } catch (_) {}
+    savedSection = localStorage.getItem("fc-v2-section") || "today";
+    if (!sectionTargets.has(savedSection)) savedSection = "today";
+  } catch (_) { savedSection = "today"; }
   const setView = (authenticated) => {
     loginPanel.hidden = authenticated;
     dashboard.hidden = !authenticated;
