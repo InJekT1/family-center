@@ -130,7 +130,7 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         vehicle_id = created.json()["id"]
         for log_type, title, event_date, mileage in (
             ("fuel", "Fuel one", "2026-10-01", 9500),
-            ("service", "Service one", "2026-11-01", 9800),
+            ("service", "Service one", "2026-11-01", 10000),
             ("fuel", "Fuel two", "2026-12-01", 10000),
         ):
             response = self.member.post(f"/api/v2/vehicles/{vehicle_id}/logs", json={

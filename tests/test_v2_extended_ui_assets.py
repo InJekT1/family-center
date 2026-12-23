@@ -107,7 +107,13 @@ class V2ExtendedFilteringWorkflowTests(unittest.TestCase):
     def test_vehicle_journal_filters_by_type_without_truncating_history(self):
         self.assertIn('id="vehicle-log-filter"', self.template)
         self.assertIn('id="vehicle-log-count"', self.template)
-        self.assertIn("vehicleLogs.filter", self.script)
+        self.assertIn("loadVehicleLogPage", self.script)
+        self.assertIn("date_from", self.script)
+        self.assertIn("date_to", self.script)
+        self.assertIn("vehicleLogOffset", self.script)
+        self.assertIn('id="vehicle-log-from"', self.template)
+        self.assertIn('id="vehicle-log-to"', self.template)
+        self.assertIn('id="vehicle-log-next"', self.template)
         self.assertNotIn("slice(0,8)", self.script)
 
     def test_chat_search_filters_loaded_messages_and_reports_match_count(self):

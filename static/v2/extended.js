@@ -4,7 +4,7 @@
   const empty = (node, value) => { node.replaceChildren(); const p=document.createElement("p"); p.className="fc-list-empty"; p.textContent=value; node.append(p); };
   const dateLabel = (value) => value ? String(value).slice(0,10).split("-").reverse().join(".") : "—";
   let ctx=null, rooms=[], courses=[], members=[], roomId=null, courseId=null;
-  let vehicleLogs=[], activeVehicleId=null, medicationMemberFilter="", medicationStateFilter="all", chatMessageSearch="";
+  let vehicleLogs=[], activeVehicleId=null, vehicleLogTotal=0, vehicleLogOffset=0, vehicleLogLimit=50, medicationMemberFilter="", medicationStateFilter="all", chatMessageSearch="";
 
   function renderVehicle(data) {
     const summary=$("vehicle-summary"), logs=$("vehicle-log-list"), form=$("vehicle-form");
@@ -48,7 +48,7 @@
     oil.textContent=overdue?"Замена масла просрочена на "+Math.max(0,Number(v.current_mileage)-Number(v.oil_due_at ?? (Number(v.last_oil_mileage)+Number(v.oil_interval)))).toLocaleString("ru-RU")+" км":dueSoon?"Скоро замена масла · осталось "+left.toLocaleString("ru-RU")+" км":"До замены масла: "+left.toLocaleString("ru-RU")+" км";
     summary.append(title,mileage,oil);
     if(!form.contains(document.activeElement))["name","make_model","plate","current_mileage","oil_interval","last_oil_mileage"].forEach(k=>{form.elements[k].value=v[k]??"";});
-    vehicleLogs=data.logs||[];
+    vehicleLogs=data.logs||[];vehicleLogTotal=Number(data.logTotal??vehicleLogs.length);
     const serviceRows=vehicleLogs.filter(item=>item.log_type==="service").sort((a,b)=>
       String(b.event_date||"").localeCompare(String(a.event_date||""))||Number(b.mileage||0)-Number(a.mileage||0));
     const lastService=serviceRows[0];
@@ -62,7 +62,9 @@
       " · ТО и ремонт за 12 месяцев: "+serviceSpend.toLocaleString("ru-RU")+" ₽";
     summary.append(serviceInsight);
     const logFilter=$("vehicle-log-filter");
-    if(logFilter&&!logFilter.dataset.initialized){logFilter.addEventListener("change",renderVehicleLogs);logFilter.dataset.initialized="true";}
+    if(logFilter&&!logFilter.dataset.initialized){logFilter.addEventListener("change",()=>{vehicleLogOffset=0;loadVehicleLogPage();});logFilter.dataset.initialized="true";}
+    ["vehicle-log-from","vehicle-log-to"].forEach(id=>{const control=$(id);if(control&&!control.dataset.initialized){control.addEventListener("change",()=>{vehicleLogOffset=0;loadVehicleLogPage();});control.dataset.initialized="true";}});
+    ["vehicle-log-prev","vehicle-log-next"].forEach(id=>{const control=$(id);if(control&&!control.dataset.initialized){control.addEventListener("click",()=>{vehicleLogOffset=Math.max(0,vehicleLogOffset+(id==="vehicle-log-next"?vehicleLogLimit:-vehicleLogLimit));loadVehicleLogPage();});control.dataset.initialized="true";}});
     renderVehicleLogs();
     const monthKey=new Date().toLocaleDateString("sv-SE").slice(0,7);
     const monthLogs=(data.logs||[]).filter(item=>String(item.event_date||"").startsWith(monthKey));
@@ -74,11 +76,11 @@
 
   function renderVehicleLogs() {
     const logs=$("vehicle-log-list");if(!logs)return;logs.replaceChildren();
-    const kind=$("vehicle-log-filter")?.value||"all";
-    const visible=vehicleLogs.filter(item=>kind==="all"||item.log_type===kind).sort((a,b)=>
-      String(b.event_date||"").localeCompare(String(a.event_date||""))||
-      Number(b.mileage||0)-Number(a.mileage||0)||Number(b.id||0)-Number(a.id||0));
-    const count=$("vehicle-log-count");if(count)count.textContent="Показано "+visible.length+" из "+vehicleLogs.length;
+    const visible=vehicleLogs;
+    const count=$("vehicle-log-count");if(count)count.textContent="Показано "+(vehicleLogTotal?vehicleLogOffset+1:0)+"–"+(vehicleLogOffset+visible.length)+" из "+vehicleLogTotal;
+    const prev=$("vehicle-log-prev"),next=$("vehicle-log-next");
+    if(prev)prev.disabled=vehicleLogOffset<=0;
+    if(next)next.disabled=vehicleLogOffset+visible.length>=vehicleLogTotal;
     const labels={fuel:"Заправка",service:"ТО",repair:"Ремонт",insurance:"Страховка",other:"Другое"};
     visible.forEach(item=>{
       const row=document.createElement("div");row.className="fc-finance-row";
@@ -93,7 +95,22 @@
       });
       row.append(copy,amount,remove);logs.append(row);
     });
-    if(!visible.length)empty(logs,vehicleLogs.length?"Для выбранного типа записей нет.":"История пока пустая.");
+    if(!visible.length)empty(logs,"Для выбранных фильтров записей нет.");
+  }
+
+  async function loadVehicleLogPage() {
+    if(!ctx?.apiRequest||!activeVehicleId)return;
+    const params=new URLSearchParams({limit:String(vehicleLogLimit),offset:String(vehicleLogOffset)});
+    const kind=$("vehicle-log-filter")?.value||"all";
+    const from=$("vehicle-log-from")?.value||"",to=$("vehicle-log-to")?.value||"";
+    if(kind!=="all")params.set("log_type",kind);
+    if(from)params.set("date_from",from);
+    if(to)params.set("date_to",to);
+    try{
+      const data=await ctx.apiRequest("/api/v2/vehicles/"+activeVehicleId+"/logs?"+params.toString());
+      vehicleLogs=data.items||[];vehicleLogTotal=Number(data.total||0);vehicleLogOffset=Number(data.offset||0);
+      renderVehicleLogs();
+    }catch(error){note(error.message);}
   }
 
   function renderStatuses(data) {
@@ -196,8 +213,11 @@
         const vehicles=data.items||[];
         if(!vehicles.some(item=>Number(item.id)===Number(activeVehicleId)))activeVehicleId=vehicles[0]?.id??null;
         const selected=vehicles.find(item=>Number(item.id)===Number(activeVehicleId))||null;
-        const logs=selected?await ctx.apiRequest("/api/v2/vehicles/"+selected.id+"/logs"):{items:[]};
-        renderVehicle({vehicle:selected,logs:logs.items||[],vehicles});
+        vehicleLogOffset=0;
+        const params=new URLSearchParams({limit:String(vehicleLogLimit),offset:"0"});
+        const logs=selected?await ctx.apiRequest("/api/v2/vehicles/"+selected.id+"/logs?"+params.toString()):{items:[],total:0};
+        vehicleLogs=logs.items||[];vehicleLogTotal=Number(logs.total||0);
+        renderVehicle({vehicle:selected,logs:vehicleLogs,logTotal:vehicleLogTotal,vehicles});
       }],
       ["/api/v2/family/status",renderStatuses],
       ["/api/v2/chat/rooms",data=>{rooms=data.items||[];if(!rooms.some(x=>x.id===roomId))roomId=rooms[0]?.id||null;renderRooms();if(roomId)openRoom(roomId);else $("chat-panel").hidden=true;}],
