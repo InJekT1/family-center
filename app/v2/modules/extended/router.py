@@ -635,6 +635,8 @@ def build_extended_router(session_dependency):
             raise HTTPException(status_code=404, detail="Регламент обслуживания не найден")
         if item.owner_id != user.id and not user.is_admin:
             raise HTTPException(status_code=403, detail="Отметить обслуживание может его автор или администратор")
+        if payload.serviced_on > date.today():
+            raise HTTPException(status_code=422, detail="Дата выполненного обслуживания не может быть в будущем")
         if payload.mileage < vehicle.current_mileage:
             raise HTTPException(status_code=422, detail="Пробег обслуживания не может быть меньше текущего")
         item.last_service_mileage = payload.mileage if item.interval_km is not None else None

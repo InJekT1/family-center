@@ -441,6 +441,12 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
             "interval_months": 12,
         }, headers=self._headers(self.owner))
         rule_id = created.json()["id"]
+        future = self.owner.post(f"/api/v2/vehicles/{vehicle_id}/maintenance/{rule_id}/complete", json={
+            "serviced_on": (date.today() + timedelta(days=1)).isoformat(),
+            "mileage": 50500, "notes": "Не должно сохраниться",
+        }, headers=self._headers(self.owner))
+        self.assertEqual(future.status_code, 422)
+        self.assertEqual(self.owner.get(f"/api/v2/vehicles/{vehicle_id}/logs").json()["items"], [])
         completed = self.owner.post(f"/api/v2/vehicles/{vehicle_id}/maintenance/{rule_id}/complete", json={
             "serviced_on": date.today().isoformat(), "mileage": 50500, "notes": "Заменён",
         }, headers=self._headers(self.owner))

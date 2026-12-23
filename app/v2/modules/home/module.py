@@ -56,6 +56,13 @@ class HomeItemExpensePayload(BaseModel):
     occurred_on: date
     notes: str = Field(default="", max_length=2000)
 
+    @field_validator("occurred_on")
+    @classmethod
+    def validate_occurred_on(cls, value: date) -> date:
+        if value > date.today():
+            raise ValueError("Дата расхода не может быть в будущем")
+        return value
+
     @field_validator("title")
     @classmethod
     def clean_title(cls, value: str) -> str:

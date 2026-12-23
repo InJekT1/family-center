@@ -221,6 +221,11 @@ class V2HomeApiTests(unittest.TestCase):
             "occurred_on": "2026-12-01",
         }, headers={"x-csrf-token": self._csrf(self.member)})
         self.assertEqual(invalid.status_code, 422)
+        future = self.member.post(f"/api/v2/home/items/{item_id}/expenses", json={
+            "expense_type": "repair", "title": "Будущий ремонт", "amount": "4500",
+            "occurred_on": (date.today() + timedelta(days=1)).isoformat(),
+        }, headers={"x-csrf-token": self._csrf(self.member)})
+        self.assertEqual(future.status_code, 422)
         added = self.member.post(f"/api/v2/home/items/{item_id}/expenses", json={
             "expense_type": "repair", "title": "Замена насоса", "amount": "4500",
             "occurred_on": "2026-12-02",
