@@ -3,8 +3,8 @@ from typing import Annotated
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import Boolean, ForeignKey, Integer, String, Text, or_, select
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from sqlalchemy import Boolean, Float, ForeignKey, Integer, String, Text, or_, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from ...core.database import Base
@@ -31,6 +31,55 @@ class HealthRecord(Base):
 
 _TYPES = {"appointment", "medication", "vaccination", "measurement", "note"}
 _STATUSES = {"planned", "active", "completed", "cancelled"}
+
+
+class ChildMeasurement(Base):
+    __tablename__ = "child_measurements_v2"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    member_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    measured_on: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
+    height_cm: Mapped[float | None] = mapped_column(Float, nullable=True)
+    weight_kg: Mapped[float | None] = mapped_column(Float, nullable=True)
+    notes: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class ChildMeasurementPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    member_name: str = Field(min_length=1, max_length=120)
+    measured_on: str
+    height_cm: float | None = Field(default=None, gt=20, le=250)
+    weight_kg: float | None = Field(default=None, gt=0.5, le=300)
+    notes: str = Field(default="", max_length=500)
+    is_shared: bool = True
+
+    @field_validator("member_name")
+    @classmethod
+    def clean_member(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Укажите имя члена семьи")
+        return value
+
+    @field_validator("measured_on")
+    @classmethod
+    def validate_measurement_date(cls, value: str) -> str:
+        try:
+            parsed = date.fromisoformat(value)
+        except ValueError as exc:
+            raise ValueError("Дата должна быть в формате ГГГГ-ММ-ДД") from exc
+        if parsed.isoformat() != value:
+            raise ValueError("Дата должна быть в формате ГГГГ-ММ-ДД")
+        return value
+
+    @model_validator(mode="after")
+    def require_measurement_value(self):
+        if self.height_cm is None and self.weight_kg is None:
+            raise ValueError("Укажите рост или вес")
+        return self
 
 
 class HealthRecordPayload(BaseModel):
@@ -160,6 +209,61 @@ def build_health_router(session_dependency):
         if status_filter and status_filter not in _STATUSES:
             raise HTTPException(status_code=422, detail="Неизвестный статус записи")
         return {"items": list_health_records(db, user, record_type, member, status_filter)}
+
+    @router.get("/measurements")
+    def get_measurements(
+        member: str = Query(default="", max_length=120),
+        user: User = Depends(current_user), db: Session = Depends(session_dependency),
+    ):
+        _require_family(user)
+        query = select(ChildMeasurement).where(
+            ChildMeasurement.family_id == user.family_id,
+            or_(ChildMeasurement.is_shared.is_(True), ChildMeasurement.owner_id == user.id),
+        ).order_by(ChildMeasurement.measured_on.desc(), ChildMeasurement.id.desc())
+        items = list(db.scalars(query).all())
+        term = member.strip().casefold()
+        if term:
+            items = [item for item in items if term in item.member_name.casefold()]
+        return {"items": [{
+            "id": item.id, "member_name": item.member_name, "measured_on": item.measured_on,
+            "height_cm": item.height_cm, "weight_kg": item.weight_kg, "notes": item.notes,
+            "is_shared": item.is_shared, "is_owner": item.owner_id == user.id,
+        } for item in items]}
+
+    @router.post("/measurements", status_code=status.HTTP_201_CREATED)
+    def post_measurement(
+        payload: ChildMeasurementPayload, _csrf: Annotated[None, Depends(require_csrf)],
+        user: User = Depends(current_user), db: Session = Depends(session_dependency),
+    ):
+        _require_family(user)
+        item = ChildMeasurement(
+            family_id=user.family_id, owner_id=user.id, member_name=payload.member_name,
+            measured_on=payload.measured_on, height_cm=payload.height_cm,
+            weight_kg=payload.weight_kg, notes=payload.notes.strip(), is_shared=payload.is_shared,
+        )
+        db.add(item)
+        db.commit()
+        db.refresh(item)
+        return {"id": item.id, "member_name": item.member_name, "measured_on": item.measured_on,
+                "height_cm": item.height_cm, "weight_kg": item.weight_kg, "notes": item.notes,
+                "is_shared": item.is_shared, "is_owner": True}
+
+    @router.delete("/measurements/{measurement_id}", status_code=status.HTTP_204_NO_CONTENT)
+    def delete_measurement(
+        measurement_id: int, _csrf: Annotated[None, Depends(require_csrf)],
+        user: User = Depends(current_user), db: Session = Depends(session_dependency),
+    ):
+        _require_family(user)
+        item = db.scalar(select(ChildMeasurement).where(
+            ChildMeasurement.id == measurement_id, ChildMeasurement.family_id == user.family_id,
+        ))
+        if item is None:
+            raise HTTPException(status_code=404, detail="Измерение не найдено")
+        if item.owner_id != user.id and (not user.is_admin or not item.is_shared):
+            raise HTTPException(status_code=403, detail="Удалить измерение может его автор или администратор общей записи")
+        db.delete(item)
+        db.commit()
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
 
     @router.get("/reminders")
     def get_reminders(
