@@ -187,12 +187,8 @@ def update_event(db: Session, user: User, event_id: int, payload: EventUpdate) -
     return repository.save_event(db, event)
 
 
-def complete_event(db: Session, user: User, event_id: int) -> CalendarEvent | None:
-    if not user.family_id:
-        return None
-    event = repository.get_event(db, user.family_id, event_id)
-    if event is None or not can_view_event(event, user):
-        return None
+def _apply_event_completion(event: CalendarEvent) -> None:
+    """Apply one completion without committing; callers own the transaction."""
     if event.repeat_interval == "once":
         event.is_completed = True
     else:
@@ -208,6 +204,15 @@ def complete_event(db: Session, user: User, event_id: int) -> CalendarEvent | No
                 event.repeat_interval = "once"
                 event.custom_next_at = None
     event.updated_at = datetime.utcnow()
+
+
+def complete_event(db: Session, user: User, event_id: int) -> CalendarEvent | None:
+    if not user.family_id:
+        return None
+    event = repository.get_event(db, user.family_id, event_id)
+    if event is None or not can_view_event(event, user):
+        return None
+    _apply_event_completion(event)
     return repository.save_event(db, event)
 
 
@@ -217,13 +222,17 @@ def complete_events_batch(db: Session, user: User, event_ids: list[int]) -> list
     events = [repository.get_event(db, user.family_id, event_id) for event_id in event_ids]
     if any(event is None or not can_view_event(event, user) for event in events):
         return None
-    updated = []
-    for event_id in event_ids:
-        event = complete_event(db, user, event_id)
-        if event is None:
-            return None
-        updated.append(serialize_event(event))
-    return updated
+    try:
+        for event in events:
+            _apply_event_completion(event)
+            db.add(event)
+        db.commit()
+        for event in events:
+            db.refresh(event)
+    except Exception:
+        db.rollback()
+        raise
+    return [serialize_event(event) for event in events]
 
 
 def delete_events_batch(db: Session, user: User, event_ids: list[int]) -> int | None:

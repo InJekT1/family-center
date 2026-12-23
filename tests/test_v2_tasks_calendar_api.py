@@ -215,6 +215,41 @@ class V2TaskCalendarApiTests(unittest.TestCase):
         self.assertEqual(deleted.json()["deleted_count"], 2)
         self.assertEqual(self.client.get("/api/v2/calendar/events").json()["items"], [])
 
+    def test_calendar_complete_batch_updates_recurring_events_in_one_request(self):
+        first = self.client.post("/api/v2/calendar/events", json={
+            "title": "Еженедельное событие", "starts_at": "2026-12-21T09:00:00",
+            "repeat_interval": "weekly",
+        }, headers=self.headers())
+        second = self.client.post("/api/v2/calendar/events", json={
+            "title": "Разовое событие", "starts_at": "2026-12-22T10:00:00",
+        }, headers=self.headers())
+        self.assertEqual(first.status_code, 201, first.text)
+        self.assertEqual(second.status_code, 201, second.text)
+        response = self.client.post("/api/v2/calendar/events/complete-batch", json={
+            "event_ids": [first.json()["id"], second.json()["id"]],
+        }, headers=self.headers())
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["updated_count"], 2)
+        by_id = {item["id"]: item for item in response.json()["items"]}
+        self.assertEqual(by_id[first.json()["id"]]["starts_at"], "2026-12-28T09:00:00")
+        self.assertFalse(by_id[first.json()["id"]]["is_completed"])
+        self.assertTrue(by_id[second.json()["id"]]["is_completed"])
+        persisted = {item["id"]: item for item in self.client.get("/api/v2/calendar/events").json()["items"]}
+        self.assertEqual(persisted[first.json()["id"]]["starts_at"], "2026-12-28T09:00:00")
+        self.assertTrue(persisted[second.json()["id"]]["is_completed"])
+
+    def test_calendar_complete_batch_rejects_duplicate_ids(self):
+        event = self.client.post("/api/v2/calendar/events", json={
+            "title": "Одно событие", "starts_at": "2026-12-21T09:00:00",
+        }, headers=self.headers())
+        self.assertEqual(event.status_code, 201)
+        response = self.client.post("/api/v2/calendar/events/complete-batch", json={
+            "event_ids": [event.json()["id"], event.json()["id"]],
+        }, headers=self.headers())
+        self.assertEqual(response.status_code, 422)
+        persisted = self.client.get("/api/v2/calendar/events").json()["items"]
+        self.assertFalse(persisted[0]["is_completed"])
+
     def test_calendar_recurrence_advances_month_end_and_custom_becomes_one_time(self):
         created = self.client.post(
             "/api/v2/calendar/events",
