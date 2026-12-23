@@ -51,6 +51,20 @@ class PremiumDashboardAssetTests(unittest.TestCase):
         self.assertIn('params.set("record_type", type)', health)
         self.assertIn('params.set("status", status)', health)
 
+    def test_health_history_is_compact_and_date_ranges_are_validated(self):
+        health = (ROOT / "static/v2/health.js").read_text(encoding="utf-8")
+        self.assertIn("HEALTH_INITIAL_ROWS = 8", health)
+        self.assertIn('id="health-show-all"', self.template)
+        self.assertIn("dateFrom > dateTo", health)
+        self.assertIn("growthDateFrom > growthDateTo", health)
+        self.assertIn('event.key !== "Escape"', health)
+
+    def test_medication_course_history_can_be_expanded(self):
+        extended = (ROOT / "static/v2/extended.js").read_text(encoding="utf-8")
+        self.assertIn("medicationCoursesExpanded", extended)
+        self.assertIn('id="medication-courses-toggle"', self.template)
+        self.assertIn("visibleCourses.slice(0,6)", extended)
+
     def test_home_inventory_filters_are_sent_to_the_api(self):
         home = (ROOT / "static/v2/home.js").read_text(encoding="utf-8")
         for control in ("home-category-filter", "home-room-filter", "home-shared-filter"):
