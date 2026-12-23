@@ -35,7 +35,7 @@ class V2MigrationTests(unittest.TestCase):
                 "finance_mandatory_payment_runs_v2", "finance_account_transfers_v2",
                 "legacy_record_maps_v2", "birthdays_v2", "health_records_v2", "home_items_v2", "english_progress_v2", "vehicle_profiles_v2", "vehicle_logs_v2", "family_statuses_v2",
                 "chat_rooms_v2", "chat_messages_v2", "notification_preferences_v2",
-                "medication_courses_v2", "medication_doses_v2", "alembic_version",
+                "medication_courses_v2", "medication_doses_v2", "child_measurements_v2", "alembic_version",
             }.issubset(created))
             english_columns = {column["name"] for column in inspect(engine).get_columns("english_progress_v2")}
             self.assertTrue({"user_id", "revision", "records_json", "updated_at"} <= english_columns)
@@ -43,6 +43,9 @@ class V2MigrationTests(unittest.TestCase):
             self.assertIn("close_snapshot_json", finance_period_columns)
             home_columns = {column["name"] for column in inspect(engine).get_columns("home_items_v2")}
             self.assertTrue({"family_id", "owner_id", "item_name", "category", "room", "storage_location", "brand_model", "serial_number", "purchase_date", "warranty_until", "maintenance_date", "notes", "is_shared"} <= home_columns)
+            growth_columns = {column["name"] for column in inspect(engine).get_columns("child_measurements_v2")}
+            self.assertTrue({"family_id", "owner_id", "member_name", "measured_on",
+                             "height_cm", "weight_kg", "notes", "is_shared"} <= growth_columns)
             health_columns = {column["name"] for column in inspect(engine).get_columns("health_records_v2")}
             self.assertTrue({"family_id", "owner_id", "member_name", "record_type", "title", "details", "event_date", "reminder_date", "status", "is_shared"} <= health_columns)
             provenance_columns = {
