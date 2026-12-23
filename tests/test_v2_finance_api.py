@@ -495,6 +495,8 @@ class V2FinanceApiTests(unittest.TestCase):
         self.assertEqual(data["shared"]["expense"], 1250)
         self.assertEqual(data["personal"]["expense"], 180)
         self.assertEqual(data["shared"]["by_category"]["Продукты"]["expense"], 1250)
+        self.assertEqual(data["shared"]["by_category"]["Продукты"]["expense_share_percent"], 100.0)
+        self.assertEqual(data["personal"]["by_category"]["Кофе"]["expense_share_percent"], 100.0)
         self.assertEqual(data["personal"]["by_category"]["Кофе"]["expense"], 180)
 
     def test_spending_forecast_subtracts_unpaid_bills_and_excludes_personal_spending(self):

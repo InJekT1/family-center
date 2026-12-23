@@ -112,7 +112,7 @@
           .forEach(([category, values]) => {
             const line = document.createElement("p");
             line.textContent = category + ": доход " + money(values.income) +
-              " · расход " + money(values.expense);
+              " · расход " + money(values.expense) + " · " + Number(values.expense_share_percent || 0).toLocaleString("ru-RU") + "% расходов";
             node.append(line);
           });
       });

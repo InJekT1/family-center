@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..identity.models import User
@@ -10,7 +10,7 @@ from .models import Task, TaskAssignee
 def list_tasks(db: Session, family_id: int, user_id: int, include_completed: bool = True,
                include_archived: bool = False, due_from: datetime | None = None,
                due_to: datetime | None = None, assignee_id: int | None = None,
-               due_state: str = "all", now: datetime | None = None) -> list[Task]:
+               due_state: str = "all", now: datetime | None = None, q: str = "") -> list[Task]:
     query = select(Task).where(Task.family_id == family_id,
                                or_(Task.is_shared.is_(True), Task.created_by == user_id))
     if not include_completed:
@@ -23,6 +23,10 @@ def list_tasks(db: Session, family_id: int, user_id: int, include_completed: boo
         query = query.where(Task.due_at <= due_to)
     if assignee_id is not None:
         query = query.where(Task.id.in_(select(TaskAssignee.task_id).where(TaskAssignee.user_id == assignee_id)))
+    search = q.strip().casefold()
+    if search:
+        query = query.where(or_(func.lower(Task.title).contains(search, autoescape=True),
+                                func.lower(Task.notes).contains(search, autoescape=True)))
     if due_state != "all":
         if due_state == "undated":
             query = query.where(Task.due_at.is_(None), Task.is_completed.is_(False))

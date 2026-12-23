@@ -104,6 +104,15 @@ class V2TaskCalendarApiTests(unittest.TestCase):
         self.assertEqual([x["id"] for x in self.client.get("/api/v2/tasks?due_state=undated").json()["items"]], [undated.json()["id"]])
         self.assertEqual(self.client.get("/api/v2/tasks?due_state=invalid").status_code, 422)
 
+    def test_task_list_search_matches_title_and_notes(self):
+        first = self.client.post("/api/v2/tasks", json={"title": "Купить молоко", "notes": "Безлактозное"}, headers=self.headers())
+        second = self.client.post("/api/v2/tasks", json={"title": "Записать ребёнка", "notes": "К врачу"}, headers=self.headers())
+        self.assertEqual(first.status_code, 201, first.text)
+        self.assertEqual(second.status_code, 201, second.text)
+        self.assertEqual([x["title"] for x in self.client.get("/api/v2/tasks?q=молоко").json()["items"]], ["Купить молоко"])
+        self.assertEqual([x["title"] for x in self.client.get("/api/v2/tasks?q=врачу").json()["items"]], ["Записать ребёнка"])
+        self.assertEqual(self.client.get("/api/v2/tasks?q=не-найти").json()["items"], [])
+
     def test_task_list_can_be_filtered_by_assignee(self):
         first = self.client.post("/api/v2/tasks", json={
             "title": "Задача супругу", "assigned_user_ids": [2],

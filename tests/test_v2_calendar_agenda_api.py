@@ -69,6 +69,31 @@ class V2CalendarAgendaApiTests(unittest.TestCase):
         self.assertEqual(stats["events_overdue"], 1)
         self.assertEqual(stats["events_upcoming_7d"], 1)
 
+    def test_event_can_be_duplicated_without_mutating_original_and_with_access_checks(self):
+        created = self.client.post("/api/v2/calendar/events", json={
+            "title": "Приём врача", "notes": "Взять документы",
+            "starts_at": "2026-12-29T10:00:00", "ends_at": "2026-12-29T10:30:00",
+            "is_shared": True,
+        }, headers=self.headers)
+        self.assertEqual(created.status_code, 201, created.text)
+        original = created.json()
+        copied = self.client.post(f"/api/v2/calendar/events/{original['id']}/duplicate", headers=self.headers)
+        self.assertEqual(copied.status_code, 201, copied.text)
+        duplicate = copied.json()
+        self.assertNotEqual(duplicate["id"], original["id"])
+        self.assertEqual(duplicate["title"], original["title"])
+        self.assertEqual(duplicate["starts_at"], original["starts_at"])
+        self.assertFalse(duplicate["is_completed"])
+        self.assertEqual(len(self.client.get("/api/v2/calendar/events").json()["items"]), 2)
+        outsider = TestClient(create_app(self.settings, session_factory=self.factory))
+        try:
+            csrf = outsider.get("/api/v2/auth/csrf").json()["csrf_token"]
+            outsider.post("/api/v2/auth/login", json={"username": "agenda-outsider", "password": "family password"}, headers={"x-csrf-token": csrf})
+            denied = outsider.post(f"/api/v2/calendar/events/{original['id']}/duplicate", headers={"x-csrf-token": csrf})
+            self.assertEqual(denied.status_code, 404)
+        finally:
+            outsider.close()
+
     def test_agenda_can_return_only_events_or_only_tasks(self):
         task = self.client.post("/api/v2/tasks", json={"title": "Оплатить счета", "due_at": "2026-12-22T09:00:00"}, headers=self.headers)
         event = self.client.post("/api/v2/calendar/events", json={"title": "Врач", "starts_at": "2026-12-22T10:00:00"}, headers=self.headers)

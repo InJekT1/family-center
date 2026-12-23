@@ -129,6 +129,24 @@ def create_event(db: Session, user: User, payload: EventCreate) -> CalendarEvent
     return repository.save_event(db, event)
 
 
+def duplicate_event(db: Session, user: User, event_id: int) -> CalendarEvent | None:
+    if not user.family_id:
+        return None
+    source = repository.get_event(db, user.family_id, event_id)
+    if source is None or not can_view_event(source, user):
+        return None
+    if source.created_by != user.id and not user.is_admin:
+        raise PermissionError("Дублировать событие может его автор или администратор семьи")
+    duplicate = CalendarEvent(
+        family_id=user.family_id, created_by=user.id, title=source.title,
+        notes=source.notes, starts_at=source.starts_at, ends_at=source.ends_at,
+        all_day=source.all_day, repeat_interval=source.repeat_interval,
+        custom_next_at=source.custom_next_at, is_shared=source.is_shared,
+        allowed_users=source.allowed_users, is_completed=False,
+    )
+    return repository.save_event(db, duplicate)
+
+
 def update_event(db: Session, user: User, event_id: int, payload: EventUpdate) -> CalendarEvent | None:
     if not user.family_id:
         return None

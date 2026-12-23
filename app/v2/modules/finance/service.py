@@ -252,6 +252,9 @@ def period_breakdown(db: Session, user: User, period_id: int | None = None) -> d
             member[f"{scope}_{row.entry_type}"] + row.amount, 2
         )
     for scope in ("shared", "personal"):
+        expense_total = result[scope]["expense"]
+        for bucket in result[scope]["by_category"].values():
+            bucket["expense_share_percent"] = round(bucket["expense"] / expense_total * 100, 1) if expense_total else 0.0
         result[scope]["balance"] = round(
             result[scope]["income"] - result[scope]["expense"], 2
         )

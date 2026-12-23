@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -89,6 +89,18 @@ class ShoppingBatchPurchase(BaseModel):
         if any(item_id <= 0 for item_id in self.item_ids) or len(set(self.item_ids)) != len(self.item_ids):
             raise ValueError("Список товаров содержит некорректные или повторяющиеся ID")
         return self
+
+
+class ShoppingRepeatDatePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    purchase_date: date
+    store_name: str | None = Field(default=None, max_length=100)
+
+    @field_validator("store_name")
+    @classmethod
+    def clean_store_name(cls, value: str | None) -> str | None:
+        value = value.strip() if value is not None else None
+        return value or None
 
 
 class ShoppingRepeatStorePayload(BaseModel):

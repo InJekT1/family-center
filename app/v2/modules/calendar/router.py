@@ -49,6 +49,17 @@ def build_calendar_router(session_dependency):
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         return service.serialize_event(event)
 
+    @router.post("/{event_id}/duplicate", status_code=status.HTTP_201_CREATED)
+    def post_duplicate_event(event_id: int, _csrf=Depends(require_csrf),
+                             user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        try:
+            event = service.duplicate_event(db, user, event_id)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        if event is None:
+            raise HTTPException(status_code=404, detail="Событие не найдено")
+        return service.serialize_event(event)
+
     @router.patch("/{event_id}")
     def patch_event(event_id: int, payload: EventUpdate, _csrf=Depends(require_csrf),
                     user: User = Depends(current_user), db: Session = Depends(session_dependency)):

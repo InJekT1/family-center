@@ -88,7 +88,7 @@
   const emptyState = () => ({
     level: null, mode: "level", known: [], favorites: [], lessons: 0,
     correct: 0, answered: 0, placement: null, lessonCursor: 0, review: {}, mistakes: {},
-    reviewStats: { attempts: 0, correct: 0, lapses: 0 },
+    reviewStats: { attempts: 0, correct: 0, lapses: 0, todayDate: "", todayAttempts: 0, todayCorrect: 0 },
     grammarCompleted: [], grammarAnswered: 0, grammarCorrect: 0,
     daily: { date: "", step: 0, completedDates: [], totalMinutes: 0, sessions: 0 }
   });
@@ -142,9 +142,15 @@
         state.mistakes = state.mistakes && typeof state.mistakes === "object" && !Array.isArray(state.mistakes) ? state.mistakes : {};
         state.reviewStats = state.reviewStats && typeof state.reviewStats === "object" && !Array.isArray(state.reviewStats)
           ? state.reviewStats : { attempts: 0, correct: 0, lapses: 0 };
-        ["attempts", "correct", "lapses"].forEach((key) => {
+        ["attempts", "correct", "lapses", "todayAttempts", "todayCorrect"].forEach((key) => {
           state.reviewStats[key] = Number.isSafeInteger(state.reviewStats[key]) && state.reviewStats[key] >= 0 ? state.reviewStats[key] : 0;
         });
+        const reviewToday = new Date().toLocaleDateString("sv-SE");
+        if (state.reviewStats.todayDate !== reviewToday) {
+          state.reviewStats.todayDate = reviewToday;
+          state.reviewStats.todayAttempts = 0;
+          state.reviewStats.todayCorrect = 0;
+        }
         Object.keys(state.review).forEach((id) => {
           if (!validIds.has(Number(id)) || !state.review[id] || !Number.isFinite(Number(state.review[id].dueAt))) delete state.review[id];
         });
@@ -258,7 +264,14 @@
       ? "Входной тест: " + state.placement.score + " из 24, ориентир " + state.placement.level + ". "
       : "Уровень можно определить тестом или выбрать вручную. ";
     const weeklyNote = "За последние 7 дней: " + weeklyStudyDays() + "/7 дней занятий. ";
-    $("#english-stat-note").textContent = baseNote + weeklyNote + "Дополнительная практика A2–C2: " + extraPractice.attempts + " попыток, " + extraPractice.correct + " верных. Прогресс хранится отдельно для каждого профиля и синхронизируется с сервером между устройствами.";
+    const reviewToday = new Date().toLocaleDateString("sv-SE");
+    if (state.reviewStats.todayDate !== reviewToday) {
+      state.reviewStats.todayDate = reviewToday;
+      state.reviewStats.todayAttempts = 0;
+      state.reviewStats.todayCorrect = 0;
+    }
+    const reviewNote = "Повторено сегодня: " + state.reviewStats.todayAttempts + " · верно: " + state.reviewStats.todayCorrect + ". ";
+    $("#english-stat-note").textContent = baseNote + weeklyNote + reviewNote + "Дополнительная практика A2–C2: " + extraPractice.attempts + " попыток, " + extraPractice.correct + " верных. Прогресс хранится отдельно для каждого профиля и синхронизируется с сервером между устройствами.";
     const skillLabels = { reading: "Чтение", listening: "Аудирование", speaking: "Речь", writing: "Письмо" };
     const skillSummary = Object.entries(extraPractice.skills).map(([skill, item]) => {
       const accuracy = skill !== "writing" && item.attempts ? " · " + Math.round(item.correct / item.attempts * 100) + "% верно" : "";
@@ -467,6 +480,13 @@
   const scheduleReview = (wordId, quality) => {
     const previous = state.review[wordId] || { intervalDays: 0, repetitions: 0, lapses: 0, correctStreak: 0 };
     const now = Date.now();
+    const reviewToday = new Date(now).toLocaleDateString("sv-SE");
+    if (state.reviewStats.todayDate !== reviewToday) {
+      state.reviewStats.todayDate = reviewToday;
+      state.reviewStats.todayAttempts = 0;
+      state.reviewStats.todayCorrect = 0;
+    }
+    state.reviewStats.todayAttempts += 1;
     let intervalDays = Number(previous.intervalDays) || 0;
     let repetitions = Number(previous.repetitions) || 0;
     let lapses = Number(previous.lapses) || 0;
@@ -489,6 +509,7 @@
       correctStreak += 1;
       intervalMs = intervalDays * 24 * 60 * 60 * 1000;
       state.reviewStats.correct += 1;
+      state.reviewStats.todayCorrect += 1;
       if (!state.known.includes(wordId)) state.known.push(wordId);
       if (state.mistakes[wordId]) {
         state.mistakes[wordId].correctStreak = (state.mistakes[wordId].correctStreak || 0) + 1;

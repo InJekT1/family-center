@@ -224,6 +224,34 @@ def repeat_purchased_store(db: Session, user: User, store_name: str) -> list[Sho
     return copies
 
 
+def repeat_purchase_date(db: Session, user: User, purchase_date: date, store_name: str | None = None) -> list[ShoppingItem] | None:
+    """Copy all purchased items from a selected day, optionally narrowed to a store."""
+    if user.family_id is None:
+        return None
+    query = select(ShoppingItem).where(
+        ShoppingItem.family_id == user.family_id,
+        ShoppingItem.is_purchased.is_(True),
+        func.date(ShoppingItem.purchased_at) == purchase_date.isoformat(),
+    )
+    originals = list(db.scalars(query.order_by(ShoppingItem.store_name.asc(), ShoppingItem.id.asc())).all())
+    if store_name:
+        store_key = store_name.casefold()
+        originals = [item for item in originals if item.store_name.strip().casefold() == store_key]
+    if not originals:
+        return None
+    now = datetime.utcnow()
+    copies = [ShoppingItem(
+        family_id=user.family_id, created_by=user.id, title=item.title,
+        quantity=item.quantity, store_name=item.store_name, notes=item.notes,
+        is_purchased=False, purchased_at=None, created_at=now, updated_at=now,
+    ) for item in originals]
+    db.add_all(copies)
+    db.commit()
+    for item in copies:
+        db.refresh(item)
+    return copies
+
+
 def repeat_latest_store_purchase(db: Session, user: User, store_name: str) -> list[ShoppingItem] | None:
     """Copy the most recent calendar-day purchase batch for one store."""
     if user.family_id is None:

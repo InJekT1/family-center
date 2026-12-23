@@ -5,7 +5,7 @@ from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
 from . import service
-from .schemas import ShoppingItemCreate, ShoppingItemUpdate, ShoppingBatchPurchase, ShoppingRepeatPayload, ShoppingRepeatStorePayload
+from .schemas import ShoppingItemCreate, ShoppingItemUpdate, ShoppingBatchPurchase, ShoppingRepeatPayload, ShoppingRepeatDatePayload, ShoppingRepeatStorePayload
 
 
 def build_shopping_router(session_dependency):
@@ -64,6 +64,16 @@ def build_shopping_router(session_dependency):
         items = service.repeat_purchased_items(db, user, payload.item_ids)
         if items is None:
             raise HTTPException(status_code=404, detail="Одна или несколько покупок не найдены в истории")
+        return {"items": [service.serialize_item(item) for item in items], "created_count": len(items)}
+
+    @router.post("/history/repeat-date", status_code=status.HTTP_201_CREATED)
+    def repeat_history_date(
+        payload: ShoppingRepeatDatePayload, _csrf=Depends(require_csrf),
+        user: User = Depends(current_user), db: Session = Depends(session_dependency),
+    ):
+        items = service.repeat_purchase_date(db, user, payload.purchase_date, payload.store_name)
+        if items is None:
+            raise HTTPException(status_code=404, detail="За выбранную дату нет покупок по заданным условиям")
         return {"items": [service.serialize_item(item) for item in items], "created_count": len(items)}
 
     @router.post("/history/repeat-latest-store", status_code=status.HTTP_201_CREATED)

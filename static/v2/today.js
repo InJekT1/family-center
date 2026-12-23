@@ -106,7 +106,10 @@
     const renderTaskRows = (items) => {
       const dueFilter = document.getElementById("task-due-filter")?.value || "all";
       const now = Date.now();
+      const search = (document.getElementById("task-search-filter")?.value || "").trim().toLocaleLowerCase("ru-RU");
       items = items.filter((task) => {
+        if (search && !String(task.title || "").toLocaleLowerCase("ru-RU").includes(search) &&
+            !String(task.notes || "").toLocaleLowerCase("ru-RU").includes(search)) return false;
         if (task.is_completed) return dueFilter === "all";
         const due = task.due_at ? new Date(task.due_at).getTime() : NaN;
         if (dueFilter === "undated") return !task.due_at;
@@ -175,6 +178,15 @@
         tasksList.append(row);
       });
     };
+    const taskSearch = document.getElementById("task-search-filter");
+    if (taskSearch && !taskSearch.dataset.initialized) {
+      taskSearch.addEventListener("input", () => {
+        const selected = document.getElementById("task-assignee-filter")?.value;
+        if (selected) document.getElementById("task-assignee-filter").dispatchEvent(new Event("change", { bubbles: true }));
+        else renderTaskRows(latestDashboardSnapshot?.tasks?.items || []);
+      });
+      taskSearch.dataset.initialized = "true";
+    }
     const dueFilter = document.getElementById("task-due-filter");
     if (dueFilter && !dueFilter.dataset.initialized) {
       dueFilter.addEventListener("change", () => {

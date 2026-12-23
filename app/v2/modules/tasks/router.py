@@ -21,13 +21,14 @@ def build_tasks_router(session_dependency):
                   due_to: datetime | None = Query(default=None),
                   assignee_id: int | None = Query(default=None, ge=1),
                   due_state: str = Query(default="all", pattern="^(all|overdue|upcoming|undated)$"),
+                  q: str = Query(default="", max_length=120),
                   user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         if due_from and due_to and due_to < due_from:
             raise HTTPException(status_code=422, detail="Некорректный диапазон сроков")
         tasks = service.list_family_tasks(
             db, user, include_completed=include_completed, include_archived=include_archived,
             due_from=due_from, due_to=due_to, assignee_id=assignee_id,
-            due_state=due_state, now=datetime.utcnow(),
+            due_state=due_state, now=datetime.utcnow(), q=q,
         )
         return {"items": service.serialize_tasks(tasks, db)}
 
