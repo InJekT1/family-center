@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
@@ -36,6 +36,23 @@ def list_family_events(db: Session, user: User, from_at: datetime | None = None,
     ]
 
 
+def _agenda_sort_key(item: dict) -> tuple[datetime, str, int]:
+    raw_value = item.get("starts_at")
+    if not raw_value:
+        return (datetime.max.replace(tzinfo=timezone.utc), item["item_type"], item["source_id"])
+    try:
+        value = datetime.fromisoformat(raw_value.replace("Z", "+00:00"))
+        # API timestamps without an offset are treated as UTC for deterministic
+        # ordering when mixed with explicitly offset timestamps.
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=timezone.utc)
+        else:
+            value = value.astimezone(timezone.utc)
+    except (TypeError, ValueError):
+        value = datetime.max.replace(tzinfo=timezone.utc)
+    return (value, item["item_type"], item["source_id"])
+
+
 def list_agenda(db: Session, user: User, from_at: datetime | None = None,
                 to_at: datetime | None = None, include_completed: bool = True,
                 item_type: str = "all", include_undated: bool = False) -> dict:
@@ -65,9 +82,7 @@ def list_agenda(db: Session, user: User, from_at: datetime | None = None,
         **task, "item_type": "task", "source_id": task["id"],
         "starts_at": task["due_at"], "ends_at": None, "all_day": False,
     } for task in tasks]
-    items = sorted(event_items + task_items, key=lambda item: (
-        item["starts_at"] or "9999-12-31T23:59:59", item["item_type"], item["source_id"]
-    ))
+    items = sorted(event_items + task_items, key=_agenda_sort_key)
     if item_type == "events":
         events, tasks, items = events, [], event_items
     elif item_type == "tasks":
