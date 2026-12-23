@@ -114,5 +114,44 @@ class V2MigrationTests(unittest.TestCase):
             engine.dispose()
 
 
+    def test_task_hierarchy_migration_tolerates_existing_parent_column(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "existing-parent-column.sqlite"
+            url = f"sqlite:///{database_path.as_posix()}"
+            engine = create_engine(url)
+            with engine.begin() as connection:
+                connection.execute(text(
+                    "CREATE TABLE families (id INTEGER NOT NULL PRIMARY KEY)"
+                ))
+                connection.execute(text(
+                    "CREATE TABLE users (id INTEGER NOT NULL PRIMARY KEY)"
+                ))
+            config = Config(str(root / "alembic.ini"))
+            config.set_main_option("script_location", str(root / "migrations"))
+            config.set_main_option("sqlalchemy.url", url)
+            command.upgrade(config, "0010_v2_task_archive")
+            # Reproduce a deployment where the column exists but Alembic has
+            # not yet recorded revision 0011.
+            with engine.begin() as connection:
+                connection.execute(text(
+                    "ALTER TABLE tasks ADD COLUMN parent_task_id INTEGER"
+                ))
+            command.upgrade(config, "head")
+            inspector = inspect(engine)
+            task_columns = {column["name"] for column in inspector.get_columns("tasks")}
+            self.assertIn("parent_task_id", task_columns)
+            task_indexes = {index["name"] for index in inspector.get_indexes("tasks")}
+            self.assertIn("ix_tasks_parent_task_id", task_indexes)
+            parent_foreign_keys = [
+                fk for fk in inspector.get_foreign_keys("tasks")
+                if fk.get("constrained_columns") == ["parent_task_id"]
+                and fk.get("referred_table") == "tasks"
+                and fk.get("referred_columns") == ["id"]
+            ]
+            self.assertTrue(parent_foreign_keys)
+            engine.dispose()
+
+
 if __name__ == "__main__":
     unittest.main()
