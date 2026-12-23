@@ -266,10 +266,10 @@ def period_breakdown(db: Session, user: User, period_id: int | None = None) -> d
         previous_start = previous_end - (period.end_date - period.start_date)
         previous_period = db.query(FinancePeriod).filter(
             FinancePeriod.family_id == user.family_id,
-            FinancePeriod.start_date == previous_start,
-            FinancePeriod.end_date == previous_end,
-        ).first()
+            FinancePeriod.end_date < period.start_date,
+        ).order_by(FinancePeriod.end_date.desc()).first()
         if previous_period is not None:
+            previous_start, previous_end = previous_period.start_date, previous_period.end_date
             previous_rows = db.query(FinanceTransaction).filter(
                 FinanceTransaction.family_id == user.family_id,
                 FinanceTransaction.period_id == previous_period.id,
