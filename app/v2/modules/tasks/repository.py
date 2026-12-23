@@ -24,7 +24,7 @@ def list_tasks(db: Session, family_id: int, user_id: int, include_completed: boo
     if assignee_id is not None:
         query = query.where(Task.id.in_(select(TaskAssignee.task_id).where(TaskAssignee.user_id == assignee_id)))
     search = q.strip().casefold()
-        if due_state != "all":
+    if due_state != "all":
         if due_state == "undated":
             query = query.where(Task.due_at.is_(None), Task.is_completed.is_(False))
         else:
