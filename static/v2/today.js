@@ -67,13 +67,18 @@
   document.querySelectorAll("[data-section-target]").forEach((button) => {
     button.addEventListener("click", () => setSection(button.dataset.sectionTarget));
   });
+  let savedSection = "today";
+  try {
+    const storedSection = localStorage.getItem("fc-v2-section");
+    if (sectionTargets.has(storedSection)) savedSection = storedSection;
+  } catch (_) {}
   const setView = (authenticated) => {
     loginPanel.hidden = authenticated;
     dashboard.hidden = !authenticated;
     logoutButton.hidden = !authenticated;
     const bottomNav = document.querySelector(".fc-bottom-nav");
     if (bottomNav) bottomNav.hidden = !authenticated;
-    if (authenticated) setSection("today");
+    if (authenticated) setSection(savedSection);
   };
   const getCsrf = async () => {
     const response = await fetch("/api/v2/auth/csrf", { credentials: "same-origin" });
