@@ -644,3 +644,28 @@ input, select, textarea { color-scheme: inherit; }
   .fc-grid.fc-compact-mode .fc-card { padding: 7px !important; }
   .fc-grid.fc-compact-mode .fc-card-title { font-size: 10px; }
 }
+
+
+/* Clear affordances for disclosure controls across long forms. */
+.fc-meal-tools > summary {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  list-style-position: inside;
+  font-size: 12px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--fc-surface) 82%, transparent);
+}
+.fc-meal-tools > summary:focus-visible { outline: 2px solid var(--fc-accent); outline-offset: 2px; }
+.fc-meal-tools[open] > summary { margin-bottom: 8px; }
+.fc-meal-tools > summary::marker { color: var(--fc-accent); }
+.fc-card-link { max-width: 42%; text-align: right; }
+.fc-calendar-task-tools [role="status"] { flex: 1 1 auto; }
+@media (max-width: 600px) {
+  .fc-meal-tools > summary { min-height: 38px; padding: 7px 9px; }
+  .fc-card-link { max-width: 38%; font-size: 10px; }
+}
