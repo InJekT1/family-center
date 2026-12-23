@@ -412,6 +412,8 @@
     if (storeSummary) {
       storeSummary.replaceChildren();
       const stores = snapshot.shopping?.stores || [];
+      const storeToggleControl = document.getElementById("shopping-stores-toggle");
+      if (storeToggleControl) storeToggleControl.hidden = stores.length <= 6;
       if (!stores.length) {
         const empty = document.createElement("p");
         empty.className = "fc-list-empty";
