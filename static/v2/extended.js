@@ -61,6 +61,78 @@
       : "История ТО пока не заполнена")+
       " · ТО и ремонт за 12 месяцев: "+serviceSpend.toLocaleString("ru-RU")+" ₽";
     summary.append(serviceInsight);
+
+    const maintenancePanel=document.createElement("section");
+    maintenancePanel.className="fc-vehicle-maintenance";
+    const maintenanceTitle=document.createElement("strong");
+    maintenanceTitle.textContent="Регламент обслуживания";
+    const maintenanceHint=document.createElement("p");
+    maintenanceHint.className="fc-form-hint";
+    maintenanceHint.textContent="Контроль по пробегу и календарю: масло, фильтры, тормоза, шины, аккумулятор и другие работы.";
+    const maintenanceList=document.createElement("div");
+    maintenanceList.className="fc-vehicle-maintenance-list";
+    const addRule=document.createElement("button");
+    addRule.type="button";addRule.className="fc-small-button";addRule.textContent="＋ Добавить регламент";
+    addRule.addEventListener("click",async()=>{
+      const itemName=window.prompt("Что обслуживаем? Например: тормозная жидкость, свечи, шины");
+      if(!itemName||!itemName.trim())return;
+      const kmRaw=window.prompt("Интервал по пробегу в км (оставьте пустым, если не нужен)", "15000");
+      if(kmRaw===null)return;
+      const monthsRaw=window.prompt("Интервал по времени в месяцах (оставьте пустым, если не нужен)", "12");
+      if(monthsRaw===null)return;
+      const interval_km=kmRaw.trim()?Number(kmRaw):null;
+      const interval_months=monthsRaw.trim()?Number(monthsRaw):null;
+      if((interval_km!==null&&(!Number.isInteger(interval_km)||interval_km<1000))||
+         (interval_months!==null&&(!Number.isInteger(interval_months)||interval_months<1))||
+         (interval_km===null&&interval_months===null)){note("Укажите корректный интервал по пробегу и/или времени.");return;}
+      try{
+        await ctx.apiRequest("/api/v2/vehicles/"+v.id+"/maintenance",{method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({item_name:itemName.trim(),interval_km,interval_months})});
+        await loadAll();note("Регламент добавлен.");
+      }catch(error){note(error.message);}
+    });
+    maintenancePanel.append(maintenanceTitle,maintenanceHint,addRule,maintenanceList);
+    summary.append(maintenancePanel);
+    ctx.apiRequest("/api/v2/vehicles/"+v.id+"/maintenance").then(result=>{
+      if(!maintenancePanel.isConnected||Number(activeVehicleId??v.id)!==Number(v.id))return;
+      const items=result.items||[];
+      maintenanceList.replaceChildren();
+      items.forEach(rule=>{
+        const row=document.createElement("article");row.className="fc-finance-row";
+        const copy=document.createElement("span"),name=document.createElement("strong"),meta=document.createElement("small");
+        name.textContent=rule.item_name;
+        const due=[];
+        if(rule.remaining_km!==null)due.push(rule.remaining_km<0?"просрочено на "+Math.abs(rule.remaining_km).toLocaleString("ru-RU")+" км":"через "+Number(rule.remaining_km).toLocaleString("ru-RU")+" км");
+        if(rule.remaining_days!==null)due.push(rule.remaining_days<0?"просрочено на "+Math.abs(rule.remaining_days)+" дн.":"через "+rule.remaining_days+" дн.");
+        meta.textContent=(rule.is_active?(rule.overdue?"Просрочено":rule.due_soon?"Скоро":"В норме"):"Отключено")+" · "+due.join(" / ")+(rule.notes?" · "+rule.notes:"");
+        copy.append(name,meta);row.append(copy);
+        const complete=document.createElement("button");complete.type="button";complete.className="fc-small-button";complete.textContent="Отметить ТО";
+        complete.disabled=!rule.is_active;
+        complete.addEventListener("click",async()=>{
+          const raw=window.prompt("Фактический пробег на дату обслуживания",String(v.current_mileage));
+          if(raw===null)return;const mileage=Number(raw);
+          if(!Number.isInteger(mileage)||mileage<Number(v.current_mileage)){note("Пробег должен быть не меньше текущего показания.");return;}
+          try{await ctx.apiRequest("/api/v2/vehicles/"+v.id+"/maintenance/"+rule.id+"/complete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({serviced_on:new Date().toLocaleDateString("sv-SE"),mileage})});await loadAll();note("Обслуживание отмечено, следующий срок пересчитан.");}
+          catch(error){note(error.message);}
+        });
+        row.append(complete);
+        const edit=document.createElement("button");edit.type="button";edit.className="fc-text-button";edit.textContent="Изменить";
+        edit.addEventListener("click",async()=>{
+          const item_name=window.prompt("Название обслуживания",rule.item_name);if(item_name===null)return;
+          const kmRaw=window.prompt("Интервал по пробегу, км (пусто — без интервала)",rule.interval_km??"");if(kmRaw===null)return;
+          const monthsRaw=window.prompt("Интервал по времени, месяцев (пусто — без интервала)",rule.interval_months??"");if(monthsRaw===null)return;
+          const interval_km=kmRaw.trim()?Number(kmRaw):null,interval_months=monthsRaw.trim()?Number(monthsRaw):null;
+          if((interval_km!==null&&(!Number.isInteger(interval_km)||interval_km<1000))||(interval_months!==null&&(!Number.isInteger(interval_months)||interval_months<1))||(interval_km===null&&interval_months===null)){note("Укажите корректный интервал.");return;}
+          try{await ctx.apiRequest("/api/v2/vehicles/"+v.id+"/maintenance/"+rule.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({item_name:item_name.trim(),interval_km,interval_months,last_service_mileage:rule.last_service_mileage,last_service_date:rule.last_service_date})});await loadAll();note("Регламент обновлён.");}
+          catch(error){note(error.message);}
+        });
+        row.append(edit);
+        const remove=document.createElement("button");remove.type="button";remove.className="fc-text-button";remove.textContent="Удалить";
+        remove.addEventListener("click",async()=>{if(!window.confirm("Удалить регламент «"+rule.item_name+"»?"))return;try{await ctx.apiRequest("/api/v2/vehicles/"+v.id+"/maintenance/"+rule.id,{method:"DELETE"});await loadAll();note("Регламент удалён.");}catch(error){note(error.message);}});
+        row.append(remove);maintenanceList.append(row);
+      });
+      if(!items.length)empty(maintenanceList,"Регламентов пока нет. Добавьте обслуживание по пробегу и/или времени.");
+    }).catch(error=>{empty(maintenanceList,"Не удалось загрузить регламент: "+error.message);});
     const logFilter=$("vehicle-log-filter");
     if(logFilter&&!logFilter.dataset.initialized){logFilter.addEventListener("change",()=>{vehicleLogOffset=0;loadVehicleLogPage();});logFilter.dataset.initialized="true";}
     ["vehicle-log-from","vehicle-log-to"].forEach(id=>{const control=$(id);if(control&&!control.dataset.initialized){control.addEventListener("change",()=>{vehicleLogOffset=0;loadVehicleLogPage();});control.dataset.initialized="true";}});
