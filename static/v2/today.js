@@ -58,6 +58,11 @@
       if (button.dataset.sectionTarget === section) button.setAttribute("aria-current", "page");
       else button.removeAttribute("aria-current");
     });
+    const headingNode = document.getElementById("today-title");
+    if (headingNode) {
+      headingNode.focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   };
   document.querySelectorAll("[data-section-target]").forEach((button) => {
     button.addEventListener("click", () => setSection(button.dataset.sectionTarget));
