@@ -46,14 +46,14 @@
       });
     };
     const apply = () => {
-      cards().forEach(card => { card.classList.toggle("fc-user-hidden", Boolean(state.hidden?.includes(card.id))); card.classList.toggle("fc-user-collapsed", Boolean(state.collapsed?.includes(card.id || card.dataset.fcUxKey))); });
+      cards().forEach(card => { const key = card.id || card.dataset.fcUxKey; card.classList.toggle("fc-user-hidden", Boolean(state.hidden?.includes(key))); card.classList.toggle("fc-user-collapsed", Boolean(state.collapsed?.includes(key))); });
       if (Array.isArray(state.order)) state.order.forEach(id => { const card=cards().find(c=>(c.id || c.dataset.fcUxKey)===id); if(card)grid.appendChild(card); });
     };
     toolbar.querySelector(".fc-customizer-reset").addEventListener("click", () => { state.hidden=[]; state.collapsed=[]; state.order=[]; save(state); cards().forEach(c=>c.classList.remove("fc-user-hidden","fc-user-collapsed")); renderOptions(); });
     cards().forEach(card => {
       const head=card.querySelector(".fc-card-head"); if(!head) return;
-      const btn=document.createElement("button"); btn.type="button"; btn.className="fc-card-collapse"; btn.textContent=state.collapsed?.includes(card.id)?"＋":"−"; btn.title="Свернуть или раскрыть"; btn.setAttribute("aria-label","Свернуть или раскрыть "+(labels[card.id]||card.querySelector(".fc-card-title")?.textContent?.trim()||"карточку"));
-      btn.addEventListener("click",()=>{state.collapsed=state.collapsed||[]; const is=state.collapsed.includes(card.id || card.dataset.fcUxKey); state.collapsed=is?state.collapsed.filter(x=>x!==(card.id || card.dataset.fcUxKey)):[...state.collapsed,(card.id || card.dataset.fcUxKey)]; card.classList.toggle("fc-user-collapsed",!is); btn.textContent=is?"−":"＋"; save(state);});
+      const btn=document.createElement("button"); btn.type="button"; btn.className="fc-card-collapse"; btn.textContent=state.collapsed?.includes(card.id || card.dataset.fcUxKey)?"＋":"−"; btn.title="Свернуть или раскрыть"; btn.setAttribute("aria-expanded",String(!state.collapsed?.includes(card.id || card.dataset.fcUxKey))); btn.setAttribute("aria-label","Свернуть или раскрыть "+(labels[card.id]||card.querySelector(".fc-card-title")?.textContent?.trim()||"карточку"));
+      btn.addEventListener("click",()=>{state.collapsed=state.collapsed||[]; const is=state.collapsed.includes(card.id || card.dataset.fcUxKey); state.collapsed=is?state.collapsed.filter(x=>x!==(card.id || card.dataset.fcUxKey)):[...state.collapsed,(card.id || card.dataset.fcUxKey)]; card.classList.toggle("fc-user-collapsed",!is); btn.textContent=is?"−":"＋"; btn.setAttribute("aria-expanded",String(is)); save(state);});
       head.append(btn);
     });
     apply(); renderOptions();
