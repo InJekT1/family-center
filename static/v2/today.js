@@ -97,6 +97,7 @@
       });
     }
     window.FCV2Finance.render(snapshot.finance || {}, Boolean(snapshot.family?.is_admin), { apiRequest, showDashboard });
+    window.FCV2Insights?.render(snapshot, { apiRequest, refresh: showDashboard });
     document.getElementById("task-open-count").textContent = snapshot.tasks?.open ?? 0;
     document.getElementById("task-done-count").textContent = snapshot.tasks?.completed ?? 0;
 

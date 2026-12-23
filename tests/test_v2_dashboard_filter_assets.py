@@ -136,3 +136,32 @@ class V2ReminderHorizonWorkflowTests(unittest.TestCase):
         script = (self.root / "static/v2/home.js").read_text(encoding="utf-8")
         self.assertIn("activeHomeReminderDays", script)
         self.assertIn("days_after=", script)
+
+
+class V2DailyInsightsAssetTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(__file__).resolve().parents[1]
+        self.template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        self.script = (self.root / "static/v2/daily_insights.js").read_text(encoding="utf-8")
+        self.dashboard = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+
+    def test_daily_insights_script_is_loaded_and_invoked_from_dashboard_render(self):
+        self.assertIn('/assets/v2/daily_insights.js', self.template)
+        self.assertIn('window.FCV2Insights?.render(snapshot, { apiRequest, refresh: showDashboard })', self.dashboard)
+
+    def test_five_modules_have_live_summary_and_action_paths(self):
+        for marker in ('/api/v2/english/progress/summary', '/api/v2/tasks?include_completed=false',
+                       '/api/v2/calendar/events/agenda', '/api/v2/shopping/items/history?limit=100',
+                       'financeDetail(snapshot.finance)', 'taskDetail(tasks, snapshot.date)',
+                       'calendarDetail(agenda)', 'shoppingDetail(history)', 'repeatFrequent'):
+            self.assertIn(marker, self.script)
+
+    def test_repeat_purchase_reuses_history_fields_and_posts_to_active_list(self):
+        self.assertIn('method: "POST"', self.script)
+        self.assertIn('"/api/v2/shopping/items"', self.script)
+        for marker in ('frequent.item.title', 'frequent.item.quantity', 'frequent.item.store_name', 'frequent.item.notes'):
+            self.assertIn(marker, self.script)
+
+    def test_insights_render_text_safely_and_stale_responses_are_ignored(self):
+        self.assertIn('detail.textContent = item.detail', self.script)
+        self.assertIn('token !== requestToken', self.script)

@@ -267,6 +267,7 @@ jobs:
           node --check static/v2/settings.js
           node --check static/v2/extended.js
           node --check static/v2/today.js
+          node --check static/v2/daily_insights.js
           node --check static/v2/english.js
           node --check static/v2/english_practice.js
           node --check static/v2/english_practice_levels.js
