@@ -37,6 +37,13 @@ class V2DeploymentConfigTests(unittest.TestCase):
                             cookie_secure=True)
         settings.validate_runtime()
 
+    def test_amvera_branch_runs_v2_only_after_alembic_migrations(self):
+        from pathlib import Path
+
+        config = (Path(__file__).resolve().parents[1] / "amvera.yml").read_text(encoding="utf-8")
+        self.assertIn("command: alembic upgrade head && uvicorn app.v2.main:app", config)
+        self.assertIn("persistenceMount: /data", config)
+
 
 if __name__ == "__main__":
     unittest.main()
