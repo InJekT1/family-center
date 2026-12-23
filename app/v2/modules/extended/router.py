@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, func, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
@@ -45,6 +45,56 @@ class VehicleLog(Base):
     amount: Mapped[float] = mapped_column(Float, nullable=False, default=0)
     event_date: Mapped[str] = mapped_column(String(10), nullable=False)
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+
+class VehicleMaintenanceRule(Base):
+    __tablename__ = "vehicle_maintenance_rules_v2"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    vehicle_id: Mapped[int] = mapped_column(ForeignKey("vehicle_profiles_v2.id", ondelete="CASCADE"), nullable=False, index=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    item_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    interval_km: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    interval_months: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_service_mileage: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_service_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    notes: Mapped[str] = mapped_column(String(1000), nullable=False, default="")
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class VehicleMaintenancePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    item_name: str = Field(min_length=1, max_length=160)
+    interval_km: int | None = Field(default=None, ge=1000, le=500000)
+    interval_months: int | None = Field(default=None, ge=1, le=120)
+    last_service_mileage: int | None = Field(default=None, ge=0, le=2_000_000)
+    last_service_date: date | None = None
+    notes: str = Field(default="", max_length=1000)
+    is_active: bool = True
+
+    @model_validator(mode="after")
+    def validate_interval(self):
+        if self.interval_km is None and self.interval_months is None:
+            raise ValueError("Укажите интервал по пробегу, по времени или оба")
+        if not self.item_name.strip():
+            raise ValueError("Укажите название обслуживания")
+        return self
+
+
+class VehicleMaintenanceCompletion(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    serviced_on: date
+    mileage: int = Field(ge=0, le=2_000_000)
+    notes: str = Field(default="", max_length=1000)
+
+
+def _add_months_to_date(value: date, months: int) -> date:
+    month_index = value.year * 12 + value.month - 1 + months
+    year, month_zero = divmod(month_index, 12)
+    month = month_zero + 1
+    import calendar
+    return date(year, month, min(value.day, calendar.monthrange(year, month)[1]))
+
 
 
 class FamilyStatus(Base):
@@ -455,6 +505,155 @@ def build_extended_router(session_dependency):
             db.commit()
         db.refresh(item)
         return _vehicle_log_dict(item)
+
+
+    @router.get("/api/v2/vehicles/{vehicle_id}/maintenance")
+    def list_vehicle_maintenance(vehicle_id: int, user: User = Depends(current_user),
+                                 db: Session = Depends(session_dependency)):
+        _family(user)
+        vehicle = _get_vehicle(db, user.family_id, vehicle_id)
+        if vehicle is None:
+            raise HTTPException(status_code=404, detail="Автомобиль не найден")
+        today = date.today()
+        rows = db.scalars(select(VehicleMaintenanceRule).where(
+            VehicleMaintenanceRule.family_id == user.family_id,
+            VehicleMaintenanceRule.vehicle_id == vehicle_id,
+        ).order_by(VehicleMaintenanceRule.item_name)).all()
+        items = []
+        for rule in rows:
+            due_mileage = (rule.last_service_mileage + rule.interval_km
+                           if rule.interval_km is not None and rule.last_service_mileage is not None else None)
+            remaining_km = due_mileage - vehicle.current_mileage if due_mileage is not None else None
+            due_date = (_add_months_to_date(date.fromisoformat(rule.last_service_date), rule.interval_months)
+                        if rule.interval_months is not None and rule.last_service_date else None)
+            remaining_days = (due_date - today).days if due_date else None
+            overdue = bool(rule.is_active and (
+                (remaining_km is not None and remaining_km < 0) or
+                (remaining_days is not None and remaining_days < 0)
+            ))
+            due_soon = bool(rule.is_active and not overdue and (
+                (remaining_km is not None and remaining_km <= 1000) or
+                (remaining_days is not None and remaining_days <= 30)
+            ))
+            items.append({
+                "id": rule.id, "vehicle_id": rule.vehicle_id, "item_name": rule.item_name,
+                "interval_km": rule.interval_km, "interval_months": rule.interval_months,
+                "last_service_mileage": rule.last_service_mileage,
+                "last_service_date": rule.last_service_date,
+                "next_due_mileage": due_mileage,
+                "remaining_km": remaining_km,
+                "next_due_date": due_date.isoformat() if due_date else None,
+                "remaining_days": remaining_days,
+                "overdue": overdue, "due_soon": due_soon, "is_active": rule.is_active,
+                "notes": rule.notes, "can_edit": rule.owner_id == user.id or user.is_admin,
+            })
+        return {"items": items}
+
+    @router.post("/api/v2/vehicles/{vehicle_id}/maintenance", status_code=201)
+    def create_vehicle_maintenance(vehicle_id: int, payload: VehicleMaintenancePayload,
+                                   _csrf: Annotated[None, Depends(require_csrf)],
+                                   user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        _family(user)
+        vehicle = _get_vehicle(db, user.family_id, vehicle_id)
+        if vehicle is None:
+            raise HTTPException(status_code=404, detail="Автомобиль не найден")
+        if payload.last_service_mileage is not None and payload.last_service_mileage > vehicle.current_mileage:
+            raise HTTPException(status_code=422, detail="Пробег последнего обслуживания не может превышать текущий")
+        item = VehicleMaintenanceRule(
+            family_id=user.family_id, vehicle_id=vehicle.id, owner_id=user.id,
+            item_name=payload.item_name.strip(), interval_km=payload.interval_km,
+            interval_months=payload.interval_months,
+            last_service_mileage=(payload.last_service_mileage if payload.last_service_mileage is not None else vehicle.current_mileage) if payload.interval_km is not None else None,
+            last_service_date=(payload.last_service_date or date.today()).isoformat() if payload.interval_months is not None else None,
+            notes=payload.notes.strip(), is_active=payload.is_active,
+        )
+        db.add(item)
+        db.commit()
+        db.refresh(item)
+        return {"id": item.id, "item_name": item.item_name, "interval_km": item.interval_km,
+                "interval_months": item.interval_months, "last_service_mileage": item.last_service_mileage,
+                "last_service_date": item.last_service_date, "is_active": item.is_active}
+
+    @router.patch("/api/v2/vehicles/{vehicle_id}/maintenance/{rule_id}")
+    def update_vehicle_maintenance(vehicle_id: int, rule_id: int, payload: VehicleMaintenancePayload,
+                                   _csrf: Annotated[None, Depends(require_csrf)],
+                                   user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        _family(user)
+        vehicle = _get_vehicle(db, user.family_id, vehicle_id)
+        if vehicle is None:
+            raise HTTPException(status_code=404, detail="Автомобиль не найден")
+        item = db.scalar(select(VehicleMaintenanceRule).where(
+            VehicleMaintenanceRule.id == rule_id, VehicleMaintenanceRule.vehicle_id == vehicle_id,
+            VehicleMaintenanceRule.family_id == user.family_id,
+        ))
+        if item is None:
+            raise HTTPException(status_code=404, detail="Регламент обслуживания не найден")
+        if item.owner_id != user.id and not user.is_admin:
+            raise HTTPException(status_code=403, detail="Изменять регламент может его автор или администратор")
+        if payload.last_service_mileage is not None and payload.last_service_mileage > vehicle.current_mileage:
+            raise HTTPException(status_code=422, detail="Пробег последнего обслуживания не может превышать текущий")
+        item.item_name = payload.item_name.strip()
+        item.interval_km = payload.interval_km
+        item.interval_months = payload.interval_months
+        item.last_service_mileage = ((payload.last_service_mileage if payload.last_service_mileage is not None else vehicle.current_mileage)
+                                     if payload.interval_km is not None else None)
+        item.last_service_date = ((payload.last_service_date or date.today()).isoformat()
+                                  if payload.interval_months is not None else None)
+        item.notes = payload.notes.strip()
+        item.is_active = payload.is_active
+        db.commit()
+        db.refresh(item)
+        return {"id": item.id, "item_name": item.item_name, "interval_km": item.interval_km,
+                "interval_months": item.interval_months, "last_service_mileage": item.last_service_mileage,
+                "last_service_date": item.last_service_date, "is_active": item.is_active}
+
+    @router.post("/api/v2/vehicles/{vehicle_id}/maintenance/{rule_id}/complete")
+    def complete_vehicle_maintenance(vehicle_id: int, rule_id: int, payload: VehicleMaintenanceCompletion,
+                                     _csrf: Annotated[None, Depends(require_csrf)],
+                                     user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        _family(user)
+        vehicle = _get_vehicle(db, user.family_id, vehicle_id)
+        if vehicle is None:
+            raise HTTPException(status_code=404, detail="Автомобиль не найден")
+        item = db.scalar(select(VehicleMaintenanceRule).where(
+            VehicleMaintenanceRule.id == rule_id, VehicleMaintenanceRule.vehicle_id == vehicle_id,
+            VehicleMaintenanceRule.family_id == user.family_id,
+        ))
+        if item is None:
+            raise HTTPException(status_code=404, detail="Регламент обслуживания не найден")
+        if item.owner_id != user.id and not user.is_admin:
+            raise HTTPException(status_code=403, detail="Отметить обслуживание может его автор или администратор")
+        if payload.mileage < vehicle.current_mileage:
+            raise HTTPException(status_code=422, detail="Пробег обслуживания не может быть меньше текущего")
+        item.last_service_mileage = payload.mileage if item.interval_km is not None else None
+        item.last_service_date = payload.serviced_on.isoformat() if item.interval_months is not None else None
+        if payload.mileage > vehicle.current_mileage:
+            vehicle.current_mileage = payload.mileage
+        db.add(VehicleLog(
+            vehicle_id=vehicle.id, family_id=user.family_id, owner_id=user.id,
+            log_type="service", title=item.item_name, mileage=payload.mileage,
+            amount=0, event_date=payload.serviced_on.isoformat(), notes=payload.notes.strip(),
+        ))
+        db.commit()
+        return {"id": item.id, "last_service_mileage": item.last_service_mileage,
+                "last_service_date": item.last_service_date, "current_mileage": vehicle.current_mileage}
+
+    @router.delete("/api/v2/vehicles/{vehicle_id}/maintenance/{rule_id}", status_code=204)
+    def delete_vehicle_maintenance(vehicle_id: int, rule_id: int,
+                                   _csrf: Annotated[None, Depends(require_csrf)],
+                                   user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        _family(user)
+        item = db.scalar(select(VehicleMaintenanceRule).where(
+            VehicleMaintenanceRule.id == rule_id, VehicleMaintenanceRule.vehicle_id == vehicle_id,
+            VehicleMaintenanceRule.family_id == user.family_id,
+        ))
+        if item is None:
+            raise HTTPException(status_code=404, detail="Регламент обслуживания не найден")
+        if item.owner_id != user.id and not user.is_admin:
+            raise HTTPException(status_code=403, detail="Удалить регламент может его автор или администратор")
+        db.delete(item)
+        db.commit()
+        return Response(status_code=204)
 
     # Compatibility endpoints preserve the original single-vehicle client.
     @router.get("/api/v2/vehicle")

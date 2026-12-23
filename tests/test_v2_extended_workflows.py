@@ -1,5 +1,5 @@
 import unittest
-from datetime import date
+from datetime import date, timedelta
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -360,6 +360,72 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         self.assertEqual(summary.json()["skipped_count"], 1)
         self.assertEqual(summary.json()["adherence_percent"], 50.0)
         self.assertEqual(self.outsider.get(f"/api/v2/health/medication-courses/{course_id}/adherence").status_code, 409)
+
+
+    def test_vehicle_maintenance_rule_supports_mileage_and_date_due_states(self):
+        vehicle = self.owner.post("/api/v2/vehicles", json={
+            "name": "Maintenance car", "make_model": "Model", "current_mileage": 50000,
+            "oil_interval": 10000, "last_oil_mileage": 45000,
+        }, headers=self._headers(self.owner))
+        vehicle_id = vehicle.json()["id"]
+        due_date = (date.today() + timedelta(days=10)).isoformat()
+        created = self.owner.post(f"/api/v2/vehicles/{vehicle_id}/maintenance", json={
+            "item_name": "Тормозная жидкость", "interval_km": 20000,
+            "interval_months": 24, "last_service_mileage": 40000,
+            "last_service_date": (date.today() - timedelta(days=720)).isoformat(),
+        }, headers=self._headers(self.owner))
+        self.assertEqual(created.status_code, 201, created.text)
+        rules = self.owner.get(f"/api/v2/vehicles/{vehicle_id}/maintenance").json()["items"]
+        self.assertEqual(len(rules), 1)
+        self.assertEqual(rules[0]["remaining_km"], 10000)
+        self.assertTrue(rules[0]["due_soon"])
+        second = self.owner.post(f"/api/v2/vehicles/{vehicle_id}/maintenance", json={
+            "item_name": "Свечи зажигания", "interval_km": 50000,
+            "last_service_mileage": 10000,
+        }, headers=self._headers(self.owner))
+        self.assertEqual(second.status_code, 201, second.text)
+        self.assertEqual(self.outsider.get(f"/api/v2/vehicles/{vehicle_id}/maintenance").status_code, 409)
+        self.assertEqual(self.owner.get(f"/api/v2/vehicles/999999/maintenance").status_code, 404)
+
+    def test_vehicle_maintenance_completion_resets_due_counters_and_records_service(self):
+        vehicle = self.owner.post("/api/v2/vehicles", json={
+            "name": "Service car", "make_model": "Model", "current_mileage": 50000,
+            "oil_interval": 10000, "last_oil_mileage": 45000,
+        }, headers=self._headers(self.owner))
+        vehicle_id = vehicle.json()["id"]
+        created = self.owner.post(f"/api/v2/vehicles/{vehicle_id}/maintenance", json={
+            "item_name": "Воздушный фильтр", "interval_km": 15000,
+            "interval_months": 12,
+        }, headers=self._headers(self.owner))
+        rule_id = created.json()["id"]
+        completed = self.owner.post(f"/api/v2/vehicles/{vehicle_id}/maintenance/{rule_id}/complete", json={
+            "serviced_on": date.today().isoformat(), "mileage": 50500, "notes": "Заменён",
+        }, headers=self._headers(self.owner))
+        self.assertEqual(completed.status_code, 200, completed.text)
+        self.assertEqual(completed.json()["last_service_mileage"], 50500)
+        self.assertEqual(self.owner.get(f"/api/v2/vehicles/{vehicle_id}/maintenance").json()["items"][0]["remaining_km"], 15000)
+        logs = self.owner.get(f"/api/v2/vehicles/{vehicle_id}/logs").json()["items"]
+        self.assertEqual(logs[0]["title"], "Воздушный фильтр")
+        self.assertEqual(logs[0]["log_type"], "service")
+
+    def test_vehicle_maintenance_validates_intervals_and_rule_ownership(self):
+        vehicle = self.owner.post("/api/v2/vehicles", json={
+            "name": "Ownership car", "make_model": "Model", "current_mileage": 50000,
+            "oil_interval": 10000, "last_oil_mileage": 45000,
+        }, headers=self._headers(self.owner))
+        vehicle_id = vehicle.json()["id"]
+        invalid = self.owner.post(f"/api/v2/vehicles/{vehicle_id}/maintenance", json={
+            "item_name": "Invalid rule",
+        }, headers=self._headers(self.owner))
+        self.assertEqual(invalid.status_code, 422)
+        created = self.owner.post(f"/api/v2/vehicles/{vehicle_id}/maintenance", json={
+            "item_name": "АКБ", "interval_months": 48,
+        }, headers=self._headers(self.owner))
+        rule_id = created.json()["id"]
+        denied = self.member.patch(f"/api/v2/vehicles/{vehicle_id}/maintenance/{rule_id}", json={
+            "item_name": "АКБ", "interval_months": 60,
+        }, headers=self._headers(self.member))
+        self.assertEqual(denied.status_code, 403)
 
 
 if __name__ == "__main__":
