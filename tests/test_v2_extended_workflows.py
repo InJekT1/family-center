@@ -66,6 +66,37 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         self.assertEqual(snapshot["logs"][0]["amount"], 12500.5)
         self.assertEqual(self.outsider.get("/api/v2/vehicle").status_code, 409)
 
+    def test_multiple_vehicles_keep_profiles_and_logs_isolated(self):
+        first = self.owner.put("/api/v2/vehicle", json={
+            "name": "Primary", "make_model": "Model A", "current_mileage": 40000,
+            "oil_interval": 10000, "last_oil_mileage": 35000,
+        }, headers=self._headers(self.owner))
+        self.assertEqual(first.status_code, 200, first.text)
+        first_id = first.json()["id"]
+        second = self.owner.post("/api/v2/vehicles", json={
+            "name": "Second", "make_model": "Model B", "current_mileage": 12000,
+            "oil_interval": 8000, "last_oil_mileage": 10000,
+        }, headers=self._headers(self.owner))
+        self.assertEqual(second.status_code, 201, second.text)
+        second_id = second.json()["id"]
+        self.assertNotEqual(first_id, second_id)
+        first_log = self.member.post(f"/api/v2/vehicles/{first_id}/logs", json={
+            "log_type": "service", "title": "Service A", "mileage": 41000,
+            "amount": 1000, "event_date": "2026-12-01",
+        }, headers=self._headers(self.member))
+        second_log = self.member.post(f"/api/v2/vehicles/{second_id}/logs", json={
+            "log_type": "fuel", "title": "Fuel B", "mileage": 11500,
+            "amount": 2500, "event_date": "2026-12-02",
+        }, headers=self._headers(self.member))
+        self.assertEqual(first_log.status_code, 201, first_log.text)
+        self.assertEqual(second_log.status_code, 201, second_log.text)
+        listed = self.owner.get("/api/v2/vehicles").json()["items"]
+        self.assertEqual({item["id"] for item in listed}, {first_id, second_id})
+        self.assertEqual([x["title"] for x in self.owner.get(f"/api/v2/vehicles/{first_id}/logs").json()["items"]], ["Service A"])
+        self.assertEqual([x["title"] for x in self.owner.get(f"/api/v2/vehicles/{second_id}/logs").json()["items"]], ["Fuel B"])
+        self.assertEqual(self.outsider.get(f"/api/v2/vehicles/{first_id}/logs").status_code, 409)
+        self.assertEqual(self.owner.get("/api/v2/vehicles/999999/logs").status_code, 404)
+
     def test_family_statuses_expire_and_are_visible_to_members(self):
         response = self.owner.post("/api/v2/family/status", json={
             "status": "driving", "note": "On the way", "duration_hours": 2,

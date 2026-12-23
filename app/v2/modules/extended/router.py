@@ -17,7 +17,7 @@ from ..identity.models import User
 class VehicleProfile(Base):
     __tablename__ = "vehicle_profiles_v2"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), unique=True, nullable=False)
+    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     make_model: Mapped[str] = mapped_column(String(160), nullable=False, default="")
@@ -31,6 +31,7 @@ class VehicleProfile(Base):
 class VehicleLog(Base):
     __tablename__ = "vehicle_logs_v2"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    vehicle_id: Mapped[int | None] = mapped_column(ForeignKey("vehicle_profiles_v2.id", ondelete="SET NULL"), nullable=True, index=True)
     family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     log_type: Mapped[str] = mapped_column(String(24), nullable=False)
@@ -216,21 +217,87 @@ def build_extended_router(session_dependency):
     router = APIRouter(tags=["family-extended"])
     current_user = build_current_user_dependency(session_dependency)
 
+    def _vehicle_dict(item):
+        return {k: getattr(item, k) for k in ("id", "name", "make_model", "plate", "current_mileage", "oil_interval", "last_oil_mileage")}
+
+    def _vehicle_log_dict(item):
+        return {"id": item.id, "vehicle_id": item.vehicle_id, "log_type": item.log_type, "title": item.title, "mileage": item.mileage, "amount": item.amount, "event_date": item.event_date, "notes": item.notes}
+
+    def _get_vehicle(db, family_id, vehicle_id):
+        return db.scalar(select(VehicleProfile).where(VehicleProfile.id == vehicle_id, VehicleProfile.family_id == family_id))
+
+    @router.get("/api/v2/vehicles")
+    def list_vehicles(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        _family(user)
+        items = db.scalars(select(VehicleProfile).where(VehicleProfile.family_id == user.family_id).order_by(VehicleProfile.id)).all()
+        return {"items": [_vehicle_dict(item) for item in items]}
+
+    @router.post("/api/v2/vehicles", status_code=201)
+    def create_vehicle(payload: VehiclePayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        _family(user)
+        if payload.last_oil_mileage > payload.current_mileage:
+            raise HTTPException(status_code=422, detail="Пробег после замены масла не может быть больше текущего")
+        item = VehicleProfile(family_id=user.family_id, owner_id=user.id, **payload.model_dump())
+        db.add(item)
+        db.commit()
+        db.refresh(item)
+        return _vehicle_dict(item)
+
+    @router.put("/api/v2/vehicles/{vehicle_id}")
+    def update_vehicle(vehicle_id: int, payload: VehiclePayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        _family(user)
+        item = _get_vehicle(db, user.family_id, vehicle_id)
+        if item is None:
+            raise HTTPException(status_code=404, detail="Автомобиль не найден")
+        if payload.last_oil_mileage > payload.current_mileage:
+            raise HTTPException(status_code=422, detail="Пробег после замены масла не может быть больше текущего")
+        for key, value in payload.model_dump().items():
+            setattr(item, key, value)
+        item.updated_at = datetime.utcnow()
+        db.commit()
+        db.refresh(item)
+        return {**_vehicle_dict(item), "oil_due_at": item.last_oil_mileage + item.oil_interval}
+
+    @router.get("/api/v2/vehicles/{vehicle_id}/logs")
+    def list_vehicle_logs(vehicle_id: int, user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        _family(user)
+        if _get_vehicle(db, user.family_id, vehicle_id) is None:
+            raise HTTPException(status_code=404, detail="Автомобиль не найден")
+        logs = db.scalars(select(VehicleLog).where(VehicleLog.family_id == user.family_id, VehicleLog.vehicle_id == vehicle_id).order_by(VehicleLog.event_date.desc(), VehicleLog.id.desc()).limit(100)).all()
+        return {"items": [_vehicle_log_dict(item) for item in logs]}
+
+    @router.post("/api/v2/vehicles/{vehicle_id}/logs", status_code=201)
+    def create_vehicle_log(vehicle_id: int, payload: VehicleLogPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        _family(user)
+        vehicle = _get_vehicle(db, user.family_id, vehicle_id)
+        if vehicle is None:
+            raise HTTPException(status_code=404, detail="Автомобиль не найден")
+        if payload.mileage < vehicle.current_mileage and payload.log_type != "fuel":
+            raise HTTPException(status_code=422, detail="Пробег записи не может быть меньше текущего")
+        item = VehicleLog(vehicle_id=vehicle.id, family_id=user.family_id, owner_id=user.id, **{**payload.model_dump(), "event_date": payload.event_date.isoformat()})
+        db.add(item)
+        if payload.mileage > vehicle.current_mileage:
+            vehicle.current_mileage = payload.mileage
+        db.commit()
+        db.refresh(item)
+        return _vehicle_log_dict(item)
+
+    # Compatibility endpoints preserve the original single-vehicle client.
     @router.get("/api/v2/vehicle")
     def get_vehicle(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         _family(user)
-        item = db.scalar(select(VehicleProfile).where(VehicleProfile.family_id == user.family_id))
+        item = db.scalar(select(VehicleProfile).where(VehicleProfile.family_id == user.family_id).order_by(VehicleProfile.id))
         if item is None:
             return {"vehicle": None, "logs": []}
-        logs = db.scalars(select(VehicleLog).where(VehicleLog.family_id == user.family_id).order_by(VehicleLog.event_date.desc(), VehicleLog.id.desc()).limit(100)).all()
-        return {"vehicle": {k: getattr(item, k) for k in ("id", "name", "make_model", "plate", "current_mileage", "oil_interval", "last_oil_mileage")}, "logs": [{"id": x.id, "log_type": x.log_type, "title": x.title, "mileage": x.mileage, "amount": x.amount, "event_date": x.event_date, "notes": x.notes} for x in logs]}
+        logs = db.scalars(select(VehicleLog).where(VehicleLog.family_id == user.family_id, (VehicleLog.vehicle_id == item.id) | (VehicleLog.vehicle_id.is_(None))).order_by(VehicleLog.event_date.desc(), VehicleLog.id.desc()).limit(100)).all()
+        return {"vehicle": _vehicle_dict(item), "logs": [_vehicle_log_dict(x) for x in logs]}
 
     @router.put("/api/v2/vehicle")
     def put_vehicle(payload: VehiclePayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         _family(user)
         if payload.last_oil_mileage > payload.current_mileage:
             raise HTTPException(status_code=422, detail="Пробег после замены масла не может быть больше текущего")
-        item = db.scalar(select(VehicleProfile).where(VehicleProfile.family_id == user.family_id))
+        item = db.scalar(select(VehicleProfile).where(VehicleProfile.family_id == user.family_id).order_by(VehicleProfile.id))
         if item is None:
             item = VehicleProfile(family_id=user.family_id, owner_id=user.id, **payload.model_dump())
             db.add(item)
@@ -245,18 +312,18 @@ def build_extended_router(session_dependency):
     @router.post("/api/v2/vehicle/logs", status_code=201)
     def post_vehicle_log(payload: VehicleLogPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         _family(user)
-        vehicle = db.scalar(select(VehicleProfile).where(VehicleProfile.family_id == user.family_id))
+        vehicle = db.scalar(select(VehicleProfile).where(VehicleProfile.family_id == user.family_id).order_by(VehicleProfile.id))
         if vehicle is None:
             raise HTTPException(status_code=409, detail="Сначала добавьте автомобиль")
         if payload.mileage < vehicle.current_mileage and payload.log_type != "fuel":
             raise HTTPException(status_code=422, detail="Пробег записи не может быть меньше текущего")
-        item = VehicleLog(family_id=user.family_id, owner_id=user.id, **{**payload.model_dump(), "event_date": payload.event_date.isoformat()})
+        item = VehicleLog(vehicle_id=vehicle.id, family_id=user.family_id, owner_id=user.id, **{**payload.model_dump(), "event_date": payload.event_date.isoformat()})
         db.add(item)
         if payload.mileage > vehicle.current_mileage:
             vehicle.current_mileage = payload.mileage
         db.commit()
         db.refresh(item)
-        return {"id": item.id, "title": item.title, "mileage": item.mileage, "amount": item.amount, "event_date": item.event_date}
+        return _vehicle_log_dict(item)
 
     @router.post("/api/v2/family/status")
     def set_status(payload: StatusPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
