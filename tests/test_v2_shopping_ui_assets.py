@@ -1,0 +1,16 @@
+import unittest
+from pathlib import Path
+
+
+class V2ShoppingUiAssetTests(unittest.TestCase):
+    def test_purchase_history_supports_restore_and_repeat_as_separate_actions(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn('textContent = "Вернуть"', script)
+        self.assertIn('textContent = "Повторить"', script)
+        self.assertIn('/api/v2/shopping/items/history/repeat', script)
+        self.assertIn("Копия добавлена в текущий список покупок.", script)
+
+
+if __name__ == "__main__":
+    unittest.main()

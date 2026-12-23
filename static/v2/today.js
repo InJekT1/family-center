@@ -1167,7 +1167,30 @@
             restore.disabled = false;
           }
         });
-        row.append(copy, restore);
+        const repeat = document.createElement("button");
+        repeat.type = "button";
+        repeat.className = "fc-small-button";
+        repeat.textContent = "Повторить";
+        repeat.setAttribute("aria-label", "Добавить копию в список: " + entry.title);
+        repeat.addEventListener("click", async () => {
+          repeat.disabled = true;
+          try {
+            const repeated = await apiRequest("/api/v2/shopping/items/history/repeat", {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ item_ids: [entry.id] })
+            });
+            historyList.hidden = true;
+            historyToggle.setAttribute("aria-expanded", "false");
+            historyToggle.textContent = "История покупок";
+            await showDashboard();
+            document.getElementById("dashboard-note").textContent =
+              repeated.created_count === 1 ? "Копия добавлена в текущий список покупок." : "Покупки добавлены.";
+          } catch (error) {
+            document.getElementById("dashboard-note").textContent = error.message;
+            repeat.disabled = false;
+          }
+        });
+        row.append(copy, restore, repeat);
         historyList.append(row);
       });
       const clearHistory = document.getElementById("shopping-history-clear");
