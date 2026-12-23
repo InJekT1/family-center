@@ -18,6 +18,13 @@
         showAllBirthdays = true;
         renderBirthdays(lastSnapshot, lastContext);
       });
+      search.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || !search.value) return;
+        search.value = "";
+        birthdaySearch = "";
+        showAllBirthdays = false;
+        renderBirthdays(lastSnapshot, lastContext);
+      });
       search.dataset.initialized = "true";
     }
     if (search) search.value = birthdaySearch;
