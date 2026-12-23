@@ -587,3 +587,26 @@ input, select, textarea { color-scheme: inherit; }
   .fc-app { padding-left: 8px; padding-right: 8px; }
   .fc-nav-item { font-size: 8px; }
 }
+
+
+/* Section screens: keep the common shell, but make each destination feel distinct. */
+.fc-heading { align-items: center; }
+.fc-heading > div:first-child { min-width: 0; }
+.fc-heading h1 { overflow-wrap: anywhere; }
+.fc-heading p { max-width: 38rem; }
+.fc-dashboard-customizer[hidden] { display: none !important; }
+.fc-customizer-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.fc-customizer-presets button { flex: 0 0 auto; }
+.fc-customizer-panel { scrollbar-width: thin; }
+.fc-bottom-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.fc-nav-item { min-width: 0; padding-inline: 3px; }
+.fc-nav-item span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.fc-nav-item[aria-current="page"] { background: color-mix(in srgb, var(--fc-accent) 11%, transparent); }
+.fc-card[hidden] { display: none !important; }
+@media (max-width: 390px) {
+  .fc-bottom-nav { width: calc(100% - 14px); }
+  .fc-nav-item { min-height: 41px; font-size: 8px; }
+  .fc-nav-item span:first-child { font-size: 16px; }
+  .fc-heading h1 { font-size: 23px; }
+  .fc-customizer-presets button { min-height: 31px; padding-inline: 8px; font-size: 10px; }
+}
