@@ -21,8 +21,15 @@
     node.replaceChildren();
     const income = rows.filter((item) => item.entry_type === "income").reduce((sum, item) => sum + Number(item.amount || 0), 0);
     const expense = rows.filter((item) => item.entry_type === "expense").reduce((sum, item) => sum + Number(item.amount || 0), 0);
+    const expenseCategories = new Map();
+    rows.filter((item) => item.entry_type === "expense").forEach((item) => {
+      const category = String(item.category || "Без категории");
+      expenseCategories.set(category, (expenseCategories.get(category) || 0) + Number(item.amount || 0));
+    });
+    const topExpense = [...expenseCategories.entries()].sort((a, b) => b[1] - a[1])[0];
+    const average = rows.length ? rows.reduce((sum, item) => sum + Number(item.amount || 0), 0) / rows.length : 0;
     const summary = document.getElementById("finance-filter-summary");
-    if (summary) summary.textContent = rows.length + " операций · доходы " + money(income) + " · расходы " + money(expense) + " · разница " + money(income - expense);
+    if (summary) summary.textContent = rows.length + " операций · доходы " + money(income) + " · расходы " + money(expense) + " · разница " + money(income - expense) + " · средняя операция " + money(average) + (topExpense ? " · крупнейшая категория расходов: " + topExpense[0] + " (" + money(topExpense[1]) + ")" : "");
     if (!rows.length) {
       const empty = document.createElement("p");
       empty.className = "fc-list-empty";

@@ -80,7 +80,10 @@
     const kind = reminderKindFilter?.value || "all";
     const visibleItems = items.filter((item) =>
       (mode === "overdue" ? item.is_overdue : mode === "upcoming" ? !item.is_overdue : true) &&
-      (kind === "all" || (kind === "warranty" ? item.kind === "Гарантия" : item.kind === "Обслуживание")));
+      (kind === "all" || (kind === "warranty" ? item.kind === "Гарантия" : item.kind === "Обслуживание")))
+      .sort((a, b) => Number(Boolean(b.is_overdue)) - Number(Boolean(a.is_overdue)) ||
+        Number(a.days_until || 0) - Number(b.days_until || 0) ||
+        String(a.item_name || "").localeCompare(String(b.item_name || ""), "ru"));
     reminders.replaceChildren();
     const heading = document.createElement("strong");
     const overdueCount = items.filter((item) => item.is_overdue).length;

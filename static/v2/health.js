@@ -101,7 +101,12 @@
       const title = document.createElement("strong");
       title.textContent = item.title;
       const meta = document.createElement("small");
-      meta.textContent = [item.member_name, labels[item.record_type] || "Запись", item.event_date && formatDate(item.event_date), item.reminder_date && "Напомнить " + formatDate(item.reminder_date), statuses[item.status]].filter(Boolean).join(" · ");
+      const reminderDate = item.reminder_date ? new Date(item.reminder_date + "T00:00:00") : null;
+      const reminderDays = reminderDate ? Math.floor((reminderDate.getTime() - today.getTime()) / 86400000) : null;
+      const reminderLabel = item.reminder_date && (reminderDays < 0
+        ? "Просрочено на " + Math.abs(reminderDays) + " дн. · " + formatDate(item.reminder_date)
+        : "Напомнить " + formatDate(item.reminder_date));
+      meta.textContent = [item.member_name, labels[item.record_type] || "Запись", item.event_date && formatDate(item.event_date), reminderLabel, statuses[item.status]].filter(Boolean).join(" · ");
       copy.append(title, meta);
       if (item.details) {
         const details = document.createElement("p");

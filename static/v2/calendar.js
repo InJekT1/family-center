@@ -196,7 +196,19 @@
       return;
     }
 
+    let previousCalendarDay = null;
     visibleItems.forEach((item) => {
+      const dayValue = item.starts_at || item.due_at;
+      const calendarDay = dayValue ? new Date(dayValue).toLocaleDateString("ru-RU", {
+        day: "numeric", month: "long", year: "numeric"
+      }) : "Без даты";
+      if (calendarDay !== previousCalendarDay) {
+        const heading = document.createElement("div");
+        heading.className = "fc-calendar-day-heading";
+        heading.textContent = calendarDay;
+        list.append(heading);
+        previousCalendarDay = calendarDay;
+      }
       const row = document.createElement("div");
       row.className = "fc-event-row" + (item.item_type === "task" ? " fc-agenda-task" : "");
       if (item.item_type === "task" && item.parent_task_id) row.classList.add("fc-agenda-subtask");
