@@ -89,6 +89,13 @@ class V2ExtendedFilteringWorkflowTests(unittest.TestCase):
         self.template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
         self.script = (self.root / "static/v2/extended.js").read_text(encoding="utf-8")
 
+    def test_vehicle_picker_supports_multiple_profiles_and_scoped_logs(self):
+        self.assertIn('"/api/v2/vehicles"', self.script)
+        self.assertIn('"/api/v2/vehicles/"+selected.id+"/logs"', self.script)
+        self.assertIn('"/api/v2/vehicles/"+activeVehicleId+"/logs"', self.script)
+        self.assertIn('Добавить автомобиль', self.script)
+        self.assertIn('Выбрать автомобиль', self.script)
+
     def test_vehicle_journal_filters_by_type_without_truncating_history(self):
         self.assertIn('id="vehicle-log-filter"', self.template)
         self.assertIn('id="vehicle-log-count"', self.template)

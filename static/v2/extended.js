@@ -4,14 +4,32 @@
   const empty = (node, value) => { node.replaceChildren(); const p=document.createElement("p"); p.className="fc-list-empty"; p.textContent=value; node.append(p); };
   const dateLabel = (value) => value ? String(value).slice(0,10).split("-").reverse().join(".") : "—";
   let ctx=null, rooms=[], courses=[], members=[], roomId=null, courseId=null;
-  let vehicleLogs=[], medicationMemberFilter="", medicationStateFilter="all", chatMessageSearch="";
+  let vehicleLogs=[], activeVehicleId=null, medicationMemberFilter="", medicationStateFilter="all", chatMessageSearch="";
 
   function renderVehicle(data) {
     const summary=$("vehicle-summary"), logs=$("vehicle-log-list"), form=$("vehicle-form");
     if(!summary||!logs||!form)return;
+    const vehicles=data.vehicles||[];
     const v=data.vehicle;
-    if(!v){empty(summary,"Добавьте автомобиль, чтобы вести пробег, расходы и обслуживание.");empty(logs,"История заправок и обслуживания появится здесь.");return;}
     summary.replaceChildren();
+    if(vehicles.length>1){
+      const picker=document.createElement("select");picker.setAttribute("aria-label","Выбрать автомобиль");
+      vehicles.forEach(item=>{const option=document.createElement("option");option.value=String(item.id);option.textContent=item.name+(item.make_model?" · "+item.make_model:"");picker.append(option);});
+      picker.value=String(v?.id??activeVehicleId??"");
+      picker.addEventListener("change",()=>{activeVehicleId=Number(picker.value);loadAll();});
+      summary.append(picker);
+    }
+    const add=document.createElement("button");add.type="button";add.className="fc-small-button";add.textContent="＋ Добавить автомобиль";
+    add.addEventListener("click",async()=>{
+      const name=window.prompt("Название автомобиля");
+      if(!name||!name.trim())return;
+      try{
+        const created=await ctx.apiRequest("/api/v2/vehicles",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:name.trim(),make_model:"",plate:"",current_mileage:0,oil_interval:10000,last_oil_mileage:0})});
+        activeVehicleId=created.id;await loadAll();note("Автомобиль добавлен.");
+      }catch(error){note(error.message);}
+    });
+    summary.append(add);
+    if(!v){const emptyState=document.createElement("p");emptyState.className="fc-list-empty";emptyState.textContent="Добавьте автомобиль, чтобы вести пробег, расходы и обслуживание.";summary.append(emptyState);empty(logs,"История заправок и обслуживания появится здесь.");return;}
     const title=document.createElement("strong");title.textContent=[v.name,v.make_model].filter(Boolean).join(" · ");
     const mileage=document.createElement("p");mileage.textContent="Пробег: "+Number(v.current_mileage).toLocaleString("ru-RU")+" км";
     const left=Number(v.last_oil_mileage)+Number(v.oil_interval)-Number(v.current_mileage);
@@ -143,7 +161,13 @@
   async function loadAll() {
     if(!ctx?.apiRequest)return;
     const jobs=[
-      ["/api/v2/vehicle",renderVehicle],
+      ["/api/v2/vehicles",async data=>{
+        const vehicles=data.items||[];
+        if(!vehicles.some(item=>Number(item.id)===Number(activeVehicleId)))activeVehicleId=vehicles[0]?.id??null;
+        const selected=vehicles.find(item=>Number(item.id)===Number(activeVehicleId))||null;
+        const logs=selected?await ctx.apiRequest("/api/v2/vehicles/"+selected.id+"/logs"):{items:[]};
+        renderVehicle({vehicle:selected,logs:logs.items||[],vehicles});
+      }],
       ["/api/v2/family/status",renderStatuses],
       ["/api/v2/chat/rooms",data=>{rooms=data.items||[];if(!rooms.some(x=>x.id===roomId))roomId=rooms[0]?.id||null;renderRooms();if(roomId)openRoom(roomId);else $("chat-panel").hidden=true;}],
       ["/api/v2/health/medication-courses",renderCourses]
@@ -157,13 +181,13 @@
   $("vehicle-form")?.addEventListener("submit",async e=>{
     e.preventDefault();const form=e.currentTarget,b=form.querySelector("button[type=submit]");b.disabled=true;
     const data=Object.fromEntries(new FormData(form));["current_mileage","oil_interval","last_oil_mileage"].forEach(k=>data[k]=Number(data[k]));
-    try{await ctx.apiRequest("/api/v2/vehicle",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});await loadAll();note("Данные автомобиля сохранены.");}
+    try{if(activeVehicleId){await ctx.apiRequest("/api/v2/vehicles/"+activeVehicleId,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});}else{const created=await ctx.apiRequest("/api/v2/vehicle",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});activeVehicleId=created.id;}await loadAll();note("Данные автомобиля сохранены.");}
     catch(error){note(error.message);}finally{b.disabled=false;}
   });
   $("vehicle-log-form")?.addEventListener("submit",async e=>{
     e.preventDefault();const form=e.currentTarget,b=form.querySelector("button[type=submit]");b.disabled=true;
     const data=Object.fromEntries(new FormData(form));data.mileage=Number(data.mileage);data.amount=Number(data.amount||0);
-    try{await ctx.apiRequest("/api/v2/vehicle/logs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});form.reset();await loadAll();note("Запись автомобиля добавлена.");}
+    try{const endpoint=activeVehicleId?"/api/v2/vehicles/"+activeVehicleId+"/logs":"/api/v2/vehicle/logs";await ctx.apiRequest(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});form.reset();await loadAll();note("Запись автомобиля добавлена.");}
     catch(error){note(error.message);}finally{b.disabled=false;}
   });
   $("family-status-form")?.addEventListener("submit",async e=>{
