@@ -289,3 +289,20 @@ class V2FilterResetRegressionTests(unittest.TestCase):
         script = (self.root / "static/v2/health.js").read_text(encoding="utf-8")
         self.assertIn("clearTimeout(filterTimer);", script)
         self.assertIn("filterSequence += 1;", script)
+
+
+class V2TaskListExpansionTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(__file__).resolve().parents[1]
+        self.template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        self.script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+
+    def test_dashboard_task_list_can_expand_beyond_eight_items(self):
+        self.assertIn('id="tasks-show-all"', self.template)
+        self.assertIn("ordered.slice(0, 8)", self.script)
+        self.assertIn("showAllDashboardTasks ? ordered : ordered.slice(0, 8)", self.script)
+        self.assertIn('textContent = showAllDashboardTasks ? "Свернуть список"', self.script)
+
+    def test_task_list_exposes_visible_and_total_counts(self):
+        self.assertIn('id="tasks-visible-count"', self.template)
+        self.assertIn('"Показано " + visibleTasks.length + " из " + ordered.length', self.script)

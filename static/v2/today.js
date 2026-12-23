@@ -73,6 +73,7 @@
 
 
   let latestDashboardSnapshot = null;
+  let showAllDashboardTasks = false;
 
   let shoppingSearch = "";
   let shoppingStoreFilter = "";
@@ -119,7 +120,16 @@
         return aDue - bDue || String(a.title || "").localeCompare(String(b.title || ""), "ru") ||
           Number(a.id || 0) - Number(b.id || 0);
       });
-      ordered.slice(0, 8).forEach((task) => {
+      const taskToggle = document.getElementById("tasks-show-all");
+      const taskCount = document.getElementById("tasks-visible-count");
+      const visibleTasks = showAllDashboardTasks ? ordered : ordered.slice(0, 8);
+      if (taskToggle) {
+        taskToggle.hidden = ordered.length <= 8;
+        taskToggle.textContent = showAllDashboardTasks ? "Свернуть список" : "Показать все (" + ordered.length + ")";
+        taskToggle.setAttribute("aria-expanded", String(showAllDashboardTasks));
+      }
+      if (taskCount) taskCount.textContent = ordered.length ? "Показано " + visibleTasks.length + " из " + ordered.length : "";
+      visibleTasks.forEach((task) => {
         const row = document.createElement("label");
         row.className = "fc-data-row";
         const checkbox = document.createElement("input");
@@ -155,6 +165,25 @@
         tasksList.append(row);
       });
     };
+    const tasksShowAll = document.getElementById("tasks-show-all");
+    if (tasksShowAll && !tasksShowAll.dataset.initialized) {
+      tasksShowAll.addEventListener("click", () => {
+        showAllDashboardTasks = !showAllDashboardTasks;
+        const selected = document.getElementById("task-assignee-filter")?.value;
+        if (selected) {
+          const sequence = (Number(document.getElementById("task-assignee-filter").dataset.sequence) || 0) + 1;
+          document.getElementById("task-assignee-filter").dataset.sequence = String(sequence);
+          apiRequest("/api/v2/tasks?include_completed=false&assignee_id=" + encodeURIComponent(selected))
+            .then((result) => {
+              if (document.getElementById("task-assignee-filter").dataset.sequence === String(sequence)) renderTaskRows(result.items || []);
+            })
+            .catch((error) => { document.getElementById("dashboard-note").textContent = error.message; });
+        } else {
+          renderTaskRows(latestDashboardSnapshot?.tasks?.items || []);
+        }
+      });
+      tasksShowAll.dataset.initialized = "true";
+    }
     const taskFilter = document.getElementById("task-assignee-filter");
     const taskFilterReset = document.getElementById("task-assignee-reset");
     if (taskFilterReset && !taskFilterReset.dataset.initialized) {
