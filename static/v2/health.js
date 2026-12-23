@@ -9,6 +9,101 @@
   let filterSequence = 0;
   let filterTimer = null;
   let latestHealthItems = [];
+  let growthInitialized = false;
+  let growthSequence = 0;
+  const renderGrowth = async (context) => {
+    const target = document.getElementById("growth-list");
+    const growthForm = document.getElementById("growth-form");
+    if (!target || !context?.apiRequest) return;
+    if (!growthInitialized && growthForm) {
+      growthInitialized = true;
+      growthForm.elements.measured_on.value = new Date().toISOString().slice(0, 10);
+      growthForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const button = growthForm.querySelector('button[type="submit"]');
+        button.disabled = true;
+        const values = Object.fromEntries(new FormData(growthForm).entries());
+        values.height_cm = values.height_cm ? Number(values.height_cm) : null;
+        values.weight_kg = values.weight_kg ? Number(values.weight_kg) : null;
+        values.is_shared = growthForm.elements.is_shared.checked;
+        try {
+          await context.apiRequest("/api/v2/health/records/measurements", {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(values)
+          });
+          growthForm.reset();
+          growthForm.elements.measured_on.value = new Date().toISOString().slice(0, 10);
+          growthForm.elements.is_shared.checked = true;
+          await renderGrowth(context);
+          document.getElementById("dashboard-note").textContent = "Измерение сохранено.";
+        } catch (error) {
+          document.getElementById("dashboard-note").textContent = error.message;
+        } finally { button.disabled = false; }
+      });
+    }
+    const sequence = ++growthSequence;
+    try {
+      const result = await context.apiRequest("/api/v2/health/records/measurements");
+      if (sequence !== growthSequence) return;
+      target.replaceChildren();
+      if (!(result.items || []).length) {
+        const empty = document.createElement("p");
+        empty.className = "fc-list-empty";
+        empty.textContent = "Измерений пока нет. Добавьте первое, чтобы отслеживать динамику.";
+        target.append(empty);
+        return;
+      }
+      const grouped = new Map();
+      result.items.forEach((item) => {
+        if (!grouped.has(item.member_name)) grouped.set(item.member_name, []);
+        grouped.get(item.member_name).push(item);
+      });
+      grouped.forEach((items, member) => {
+        const heading = document.createElement("strong");
+        heading.textContent = member;
+        target.append(heading);
+        items.forEach((item) => {
+          const row = document.createElement("article");
+          row.className = "fc-health-row";
+          const copy = document.createElement("div");
+          copy.className = "fc-health-copy";
+          const title = document.createElement("strong");
+          title.textContent = [
+            item.height_cm != null ? item.height_cm + " см" : "",
+            item.weight_kg != null ? item.weight_kg + " кг" : ""
+          ].filter(Boolean).join(" · ");
+          const meta = document.createElement("small");
+          meta.textContent = item.measured_on.split("-").reverse().join(".");
+          copy.append(title, meta);
+          if (item.notes) {
+            const note = document.createElement("p");
+            note.textContent = item.notes;
+            copy.append(note);
+          }
+          row.append(copy);
+          if (item.is_owner || context.isAdmin) {
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "fc-small-button";
+            remove.textContent = "Удалить";
+            remove.addEventListener("click", async () => {
+              remove.disabled = true;
+              try {
+                await context.apiRequest("/api/v2/health/records/measurements/" + item.id, { method: "DELETE" });
+                await renderGrowth(context);
+              } catch (error) {
+                document.getElementById("dashboard-note").textContent = error.message;
+                remove.disabled = false;
+              }
+            });
+            row.append(remove);
+          }
+          target.append(row);
+        });
+      });
+    } catch (error) {
+      target.textContent = error.message;
+    }
+  };
   let activeHealthSearch = "";
   let activeHealthHorizon = "all";
   const applyHealthFilters = async () => {
@@ -33,6 +128,7 @@
   };
   const render = (items, context) => {
     activeContext = context || activeContext;
+    renderGrowth(activeContext);
     latestHealthItems = items;
     const searchInput = document.getElementById("health-filter-search");
     if (searchInput && !searchInput.dataset.initialized) {

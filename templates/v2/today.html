@@ -545,6 +545,22 @@
           <div class="fc-card-title"><span class="fc-card-icon">♡</span> Здоровье семьи</div>
           <span class="fc-card-link">Записи и напоминания</span>
         </div>
+        <details class="fc-meal-tools fc-growth-tools">
+          <summary>Рост и вес детей · история измерений</summary>
+          <form id="growth-form" class="fc-meal-form">
+            <input name="member_name" maxlength="120" placeholder="Имя ребёнка" required>
+            <div class="fc-meal-form-row">
+              <label>Дата измерения<input name="measured_on" type="date" required></label>
+              <label>Рост, см<input name="height_cm" type="number" min="20" max="250" step="0.1" placeholder="Например, 92.5"></label>
+              <label>Вес, кг<input name="weight_kg" type="number" min="0.5" max="300" step="0.01" placeholder="Например, 13.2"></label>
+            </div>
+            <input name="notes" maxlength="500" placeholder="Заметка (необязательно)">
+            <label class="fc-check-line"><input name="is_shared" type="checkbox" checked> Видно всей семье</label>
+            <button type="submit" class="fc-small-button">Сохранить измерение</button>
+            <p class="fc-form-hint">История фактических измерений. Прогноз по возрастным нормам не рассчитывается.</p>
+          </form>
+          <div id="growth-list" class="fc-health-list" aria-live="polite"><p class="fc-list-empty">Загрузка измерений…</p></div>
+        </details>
         <div class="fc-calendar-task-tools fc-health-filters">
           <input id="health-filter-search" type="search" maxlength="120" placeholder="Поиск по записям" aria-label="Поиск медицинских записей">
           <input id="health-filter-member" type="search" maxlength="120" placeholder="Член семьи" aria-label="Фильтр по члену семьи">
