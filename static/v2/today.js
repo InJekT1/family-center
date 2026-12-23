@@ -96,6 +96,8 @@
 
   let shoppingSearch = "";
   let shoppingStoreFilter = "";
+  let showAllShoppingItems = false;
+  let showAllShoppingStores = false;
   const renderDashboard = (snapshot) => {
     latestDashboardSnapshot = snapshot;
     window.FCV2Priorities.render(snapshot);
@@ -233,6 +235,18 @@
         }
       });
       tasksShowAll.dataset.initialized = "true";
+    }
+    const allTaskFiltersReset = document.getElementById("task-filters-reset");
+    if (allTaskFiltersReset && !allTaskFiltersReset.dataset.initialized) {
+      allTaskFiltersReset.addEventListener("click", () => {
+        if (taskFilter) taskFilter.value = "";
+        if (taskSearch) taskSearch.value = "";
+        if (dueFilter) dueFilter.value = "all";
+        showAllDashboardTasks = false;
+        if (taskFilter) taskFilter.dispatchEvent(new Event("change", { bubbles: true }));
+        else renderTaskRows(latestDashboardSnapshot?.tasks?.items || []);
+      });
+      allTaskFiltersReset.dataset.initialized = "true";
     }
     const taskFilter = document.getElementById("task-assignee-filter");
     const taskFilterReset = document.getElementById("task-assignee-reset");
@@ -402,7 +416,20 @@
         const heading = document.createElement("strong");
         heading.textContent = "По магазинам";
         storeSummary.append(heading);
-        stores.slice(0, 6).forEach((store) => {
+        const storesToggle = document.getElementById("shopping-stores-toggle");
+        if (storesToggle) {
+          storesToggle.hidden = stores.length <= 6;
+          storesToggle.textContent = showAllShoppingStores ? "Свернуть магазины" : "Показать все магазины (" + stores.length + ")";
+          storesToggle.setAttribute("aria-expanded", String(showAllShoppingStores));
+          if (!storesToggle.dataset.initialized) {
+            storesToggle.addEventListener("click", () => {
+              showAllShoppingStores = !showAllShoppingStores;
+              if (latestDashboardSnapshot) renderDashboard(latestDashboardSnapshot);
+            });
+            storesToggle.dataset.initialized = "true";
+          }
+        }
+        stores.slice(0, showAllShoppingStores ? stores.length : 6).forEach((store) => {
           const line = document.createElement("p");
           const latest = store.latest_purchase_at ? new Date(store.latest_purchase_at).toLocaleDateString("ru-RU", { day: "numeric", month: "short" }) : "покупок пока нет";
           line.textContent = store.store_name + ": " + store.active_count + " купить · " + store.purchased_count + " куплено · последняя закупка: " + latest + (store.latest_purchase_count ? " (" + store.latest_purchase_count + " поз.)" : "");
@@ -416,7 +443,22 @@
       empty.textContent = shoppingItems.length ? "По заданным условиям товары не найдены." : "Список пока пуст.";
       shoppingList.append(empty);
     }
-    filteredShoppingItems.forEach((item) => {
+    const shoppingItemsToggle = document.getElementById("shopping-items-toggle");
+    const visibleShoppingItems = showAllShoppingItems ? filteredShoppingItems : filteredShoppingItems.slice(0, 8);
+    if (shoppingItemsToggle) {
+      shoppingItemsToggle.hidden = filteredShoppingItems.length <= 8;
+      shoppingItemsToggle.textContent = showAllShoppingItems ? "Свернуть список" : "Показать все товары (" + filteredShoppingItems.length + ")";
+      shoppingItemsToggle.setAttribute("aria-expanded", String(showAllShoppingItems));
+      if (!shoppingItemsToggle.dataset.initialized) {
+        shoppingItemsToggle.addEventListener("click", () => {
+          showAllShoppingItems = !showAllShoppingItems;
+          if (latestDashboardSnapshot) renderDashboard(latestDashboardSnapshot);
+        });
+        shoppingItemsToggle.dataset.initialized = "true";
+      }
+    }
+    if (shoppingFilterSummary) shoppingFilterSummary.textContent = "Показано " + visibleShoppingItems.length + " из " + filteredShoppingItems.length + " найденных · всего " + shoppingItems.length;
+    visibleShoppingItems.forEach((item) => {
       const row = document.createElement("label");
       row.className = "fc-data-row fc-shopping-row";
       const checkbox = document.createElement("input");
