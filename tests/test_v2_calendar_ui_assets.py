@@ -41,6 +41,14 @@ class V2CalendarUiAssetTests(unittest.TestCase):
         self.assertIn(': "Без даты"', script)
         self.assertIn('? formatDate(item.starts_at) : "Без срока"', script)
 
+    def test_calendar_can_bulk_reschedule_selected_tasks(self):
+        template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
+        self.assertIn('id="calendar-task-reschedule-date"', template)
+        self.assertIn('id="calendar-task-reschedule-selected"', template)
+        self.assertIn('"/api/v2/tasks/reschedule-batch"', script)
+        self.assertIn('due_at: dueAt.toISOString()', script)
+
     def test_dated_menu_shopping_form_calls_bulk_add_api(self):
         template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
         script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")

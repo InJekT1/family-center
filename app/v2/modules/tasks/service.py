@@ -6,7 +6,7 @@ from ..calendar.recurrence import next_occurrence
 from ..identity.models import User
 from . import repository
 from .models import Task
-from .schemas import TaskBatchComplete, TaskBatchArchive, TaskCreate, TaskUpdate
+from .schemas import TaskBatchComplete, TaskBatchArchive, TaskBatchReschedule, TaskCreate, TaskUpdate
 
 
 def list_family_tasks(db: Session, user: User, include_completed: bool = True,
@@ -261,6 +261,31 @@ def complete_batch(db: Session, user: User, payload: TaskBatchComplete) -> int |
             repository.replace_assignees(
                 db, next_child.id, repository.get_assignee_ids(db, original_child.id)
             )
+    db.commit()
+    return len(tasks)
+
+
+def reschedule_batch(db: Session, user: User, payload: TaskBatchReschedule) -> int | None:
+    if not user.family_id:
+        return None
+    tasks = repository.get_tasks_by_ids(db, user.family_id, payload.task_ids)
+    if len(tasks) != len(payload.task_ids) or any(
+        not can_mutate_task(user, task) or task.is_completed or task.is_archived
+        for task in tasks
+    ):
+        return None
+    for task in tasks:
+        if task.repeat_interval == "custom" and task.custom_next_at is not None:
+            try:
+                if task.custom_next_at <= payload.due_at:
+                    raise ValueError("Новый срок должен быть раньше следующей даты произвольного повтора")
+            except TypeError as exc:
+                raise ValueError("Даты задач должны использовать совместимые часовые пояса") from exc
+    now = datetime.utcnow()
+    for task in tasks:
+        task.due_at = payload.due_at
+        task.updated_at = now
+    db.add_all(tasks)
     db.commit()
     return len(tasks)
 

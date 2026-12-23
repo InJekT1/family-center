@@ -113,6 +113,39 @@ class V2TaskBatchArchiveApiTests(unittest.TestCase):
         self.assertNotIn(parent["id"], visible)
         self.assertNotIn(child["id"], visible)
 
+    def test_batch_reschedule_moves_only_authorized_open_tasks_atomically(self):
+        first = self.create("First")
+        second = self.create("Second")
+        response = self.member.post(
+            "/api/v2/tasks/reschedule-batch",
+            json={"task_ids": [first["id"], second["id"]], "due_at": "2026-12-29T10:30:00"},
+            headers=self.headers(self.member),
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["updated_count"], 2)
+        rows = {item["id"]: item for item in self.member.get("/api/v2/tasks").json()["items"]}
+        self.assertEqual(rows[first["id"]]["due_at"], "2026-12-29T10:30:00")
+        self.assertEqual(rows[second["id"]]["due_at"], "2026-12-29T10:30:00")
+
+        private = self.create("Private", shared=False)
+        rejected = self.member.post(
+            "/api/v2/tasks/reschedule-batch",
+            json={"task_ids": [first["id"], private["id"]], "due_at": "2026-12-30T10:30:00"},
+            headers=self.headers(self.member),
+        )
+        self.assertEqual(rejected.status_code, 404)
+        unchanged = {item["id"]: item for item in self.owner.get("/api/v2/tasks").json()["items"]}
+        self.assertEqual(unchanged[first["id"]]["due_at"], "2026-12-29T10:30:00")
+
+    def test_batch_reschedule_rejects_duplicate_ids(self):
+        task = self.create("Unique")
+        response = self.owner.post(
+            "/api/v2/tasks/reschedule-batch",
+            json={"task_ids": [task["id"], task["id"]], "due_at": "2026-12-30T10:30:00"},
+            headers=self.headers(self.owner),
+        )
+        self.assertEqual(response.status_code, 422)
+
     def test_batch_rejects_duplicate_ids_and_unknown_fields(self):
         task = self.create("Unique")
         duplicate = self.member.post("/api/v2/tasks/complete-batch",

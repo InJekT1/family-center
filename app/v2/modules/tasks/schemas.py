@@ -107,3 +107,15 @@ class TaskBatchArchive(BaseModel):
         if len(set(self.task_ids)) != len(self.task_ids) or any(task_id <= 0 for task_id in self.task_ids):
             raise ValueError("Список задач содержит некорректные или повторяющиеся ID")
         return self
+
+
+class TaskBatchReschedule(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    task_ids: list[int] = Field(min_length=1, max_length=100)
+    due_at: datetime
+
+    @model_validator(mode="after")
+    def validate_ids(self):
+        if len(set(self.task_ids)) != len(self.task_ids) or any(task_id <= 0 for task_id in self.task_ids):
+            raise ValueError("Список задач содержит некорректные или повторяющиеся ID")
+        return self

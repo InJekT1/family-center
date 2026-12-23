@@ -125,6 +125,8 @@
     });
     const completeSelected = document.getElementById("calendar-task-complete-selected");
     const archiveSelected = document.getElementById("calendar-task-archive-selected");
+    const rescheduleSelected = document.getElementById("calendar-task-reschedule-selected");
+    const rescheduleDate = document.getElementById("calendar-task-reschedule-date");
     const selectedCount = document.getElementById("calendar-task-selected-count");
     const completeEventsSelected = document.getElementById("calendar-event-complete-selected");
     const selectedEventCount = document.getElementById("calendar-event-selected-count");
@@ -139,6 +141,7 @@
       availableEvents.forEach((id) => selectedBatchEventIds.add(id));
       if (completeSelected) completeSelected.disabled = available.length === 0;
       if (archiveSelected) archiveSelected.disabled = available.length === 0;
+      if (rescheduleSelected) rescheduleSelected.disabled = available.length === 0;
       if (selectedCount) selectedCount.textContent = available.length ? "Задачи: " + available.length : "";
       if (completeEventsSelected) completeEventsSelected.disabled = availableEvents.length === 0;
       if (selectedEventCount) selectedEventCount.textContent = availableEvents.length ? "События: " + availableEvents.length : "";
@@ -162,6 +165,35 @@
         }
       });
       completeSelected.dataset.initialized = "true";
+    }
+    if (rescheduleSelected && !rescheduleSelected.dataset.initialized) {
+      rescheduleSelected.addEventListener("click", async () => {
+        const ids = Array.from(selectedBatchTaskIds);
+        if (!ids.length || !rescheduleDate?.value) {
+          if (rescheduleDate) rescheduleDate.focus();
+          return;
+        }
+        const dueAt = new Date(rescheduleDate.value);
+        if (!Number.isFinite(dueAt.getTime())) {
+          rescheduleDate.focus();
+          return;
+        }
+        rescheduleSelected.disabled = true;
+        try {
+          await latestRenderArgs.apiRequest("/api/v2/tasks/reschedule-batch", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ task_ids: ids, due_at: dueAt.toISOString() })
+          });
+          selectedBatchTaskIds.clear();
+          rescheduleDate.value = "";
+          await latestRenderArgs.refreshDashboard();
+        } catch (error) {
+          document.getElementById("dashboard-note").textContent = error.message;
+          rescheduleSelected.disabled = false;
+        }
+      });
+      rescheduleSelected.dataset.initialized = "true";
     }
     if (archiveSelected && !archiveSelected.dataset.initialized) {
       archiveSelected.addEventListener("click", async () => {
