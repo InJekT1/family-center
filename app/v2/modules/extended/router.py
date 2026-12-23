@@ -392,7 +392,7 @@ def build_extended_router(session_dependency):
             raise HTTPException(status_code=409, detail="Сначала добавьте автомобиль")
         if payload.mileage < vehicle.current_mileage and payload.log_type != "fuel":
             raise HTTPException(status_code=422, detail="Пробег записи не может быть меньше текущего")
-        item = VehicleLog(vehicle_id=vehicle.id, family_id=user.family_id, owner_id=user.id, **{**payload.model_dump(), "event_date": payload.event_date.isoformat()})
+        item = VehicleLog(vehicle_id=vehicle.id, family_id=user.family_id, owner_id=user.id, **{**payload.model_dump(exclude={"add_to_budget"}), "event_date": payload.event_date.isoformat()})
         db.add(item)
         if payload.mileage > vehicle.current_mileage:
             vehicle.current_mileage = payload.mileage
