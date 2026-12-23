@@ -258,6 +258,34 @@ def build_extended_router(session_dependency):
         db.refresh(item)
         return {**_vehicle_dict(item), "oil_due_at": item.last_oil_mileage + item.oil_interval}
 
+    @router.delete("/api/v2/vehicles/{vehicle_id}", status_code=204)
+    def delete_vehicle(vehicle_id: int, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        _family(user)
+        vehicle = _get_vehicle(db, user.family_id, vehicle_id)
+        if vehicle is None:
+            raise HTTPException(status_code=404, detail="Автомобиль не найден")
+        db.query(VehicleLog).filter(
+            VehicleLog.family_id == user.family_id, VehicleLog.vehicle_id == vehicle.id
+        ).delete(synchronize_session=False)
+        db.delete(vehicle)
+        db.commit()
+        return Response(status_code=204)
+
+    @router.delete("/api/v2/vehicles/{vehicle_id}/logs/{log_id}", status_code=204)
+    def delete_vehicle_log(vehicle_id: int, log_id: int, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        _family(user)
+        if _get_vehicle(db, user.family_id, vehicle_id) is None:
+            raise HTTPException(status_code=404, detail="Автомобиль не найден")
+        item = db.scalar(select(VehicleLog).where(
+            VehicleLog.id == log_id, VehicleLog.vehicle_id == vehicle_id,
+            VehicleLog.family_id == user.family_id,
+        ))
+        if item is None:
+            raise HTTPException(status_code=404, detail="Запись журнала не найдена")
+        db.delete(item)
+        db.commit()
+        return Response(status_code=204)
+
     @router.get("/api/v2/vehicles/{vehicle_id}/logs")
     def list_vehicle_logs(vehicle_id: int, user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         _family(user)

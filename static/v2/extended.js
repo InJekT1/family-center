@@ -29,6 +29,15 @@
       }catch(error){note(error.message);}
     });
     summary.append(add);
+    if(v){
+      const removeVehicle=document.createElement("button");removeVehicle.type="button";removeVehicle.className="fc-text-button";removeVehicle.textContent="Удалить автомобиль";
+      removeVehicle.addEventListener("click",async()=>{
+        if(!window.confirm("Удалить автомобиль и весь его журнал? Это действие нельзя отменить."))return;
+        try{await ctx.apiRequest("/api/v2/vehicles/"+v.id,{method:"DELETE"});activeVehicleId=null;await loadAll();note("Автомобиль удалён.");}
+        catch(error){note(error.message);}
+      });
+      summary.append(removeVehicle);
+    }
     if(!v){const emptyState=document.createElement("p");emptyState.className="fc-list-empty";emptyState.textContent="Добавьте автомобиль, чтобы вести пробег, расходы и обслуживание.";summary.append(emptyState);empty(logs,"История заправок и обслуживания появится здесь.");return;}
     const title=document.createElement("strong");title.textContent=[v.name,v.make_model].filter(Boolean).join(" · ");
     const mileage=document.createElement("p");mileage.textContent="Пробег: "+Number(v.current_mileage).toLocaleString("ru-RU")+" км";
@@ -60,7 +69,14 @@
       const row=document.createElement("div");row.className="fc-finance-row";
       const copy=document.createElement("span"),name=document.createElement("strong"),meta=document.createElement("small");
       name.textContent=item.title;meta.textContent=(labels[item.log_type]||"Запись")+" · "+dateLabel(item.event_date)+" · "+Number(item.mileage).toLocaleString("ru-RU")+" км"+(item.notes?" · "+item.notes:"");
-      copy.append(name,meta);const amount=document.createElement("strong");amount.textContent=Number(item.amount||0).toLocaleString("ru-RU")+" ₽";row.append(copy,amount);logs.append(row);
+      copy.append(name,meta);const amount=document.createElement("strong");amount.textContent=Number(item.amount||0).toLocaleString("ru-RU")+" ₽";
+      const remove=document.createElement("button");remove.type="button";remove.className="fc-text-button";remove.textContent="Удалить";remove.setAttribute("aria-label","Удалить запись: "+item.title);
+      remove.addEventListener("click",async()=>{
+        if(!window.confirm("Удалить эту запись из журнала?"))return;
+        try{await ctx.apiRequest("/api/v2/vehicles/"+activeVehicleId+"/logs/"+item.id,{method:"DELETE"});await loadAll();note("Запись удалена.");}
+        catch(error){note(error.message);}
+      });
+      row.append(copy,amount,remove);logs.append(row);
     });
     if(!visible.length)empty(logs,vehicleLogs.length?"Для выбранного типа записей нет.":"История пока пустая.");
   }
