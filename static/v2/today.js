@@ -167,7 +167,7 @@
         taskToggle.textContent = showAllDashboardTasks ? "Свернуть список" : "Показать все (" + ordered.length + ")";
         taskToggle.setAttribute("aria-expanded", String(showAllDashboardTasks));
       }
-      if (taskCount) taskCount.textContent = ordered.length ? "Показано " + visibleTasks.length + " из " + ordered.length : "";
+      if (taskCount) taskCount.textContent = ordered.length ? "Совпадений: " + ordered.length + " · показано " + visibleTasks.length : "Задачи не найдены";
       visibleTasks.forEach((task) => {
         const row = document.createElement("label");
         row.className = "fc-data-row";
@@ -207,15 +207,25 @@
     const taskSearch = document.getElementById("task-search-filter");
     if (taskSearch && !taskSearch.dataset.initialized) {
       taskSearch.addEventListener("input", () => {
+        showAllDashboardTasks = false;
         const selected = document.getElementById("task-assignee-filter")?.value;
         if (selected) document.getElementById("task-assignee-filter").dispatchEvent(new Event("change", { bubbles: true }));
         else renderTaskRows(latestDashboardSnapshot?.tasks?.items || []);
       });
       taskSearch.dataset.initialized = "true";
     }
+    if (taskSearch && !taskSearch.dataset.escapeReady) {
+      taskSearch.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || !taskSearch.value) return;
+        taskSearch.value = "";
+        taskSearch.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      taskSearch.dataset.escapeReady = "true";
+    }
     const dueFilter = document.getElementById("task-due-filter");
     if (dueFilter && !dueFilter.dataset.initialized) {
       dueFilter.addEventListener("change", () => {
+        showAllDashboardTasks = false;
         const selected = document.getElementById("task-assignee-filter")?.value;
         if (selected) document.getElementById("task-assignee-filter").dispatchEvent(new Event("change", { bubbles: true }));
         else renderTaskRows(latestDashboardSnapshot?.tasks?.items || []);
@@ -344,13 +354,23 @@
     const shoppingStoreSelect = document.getElementById("shopping-store-filter");
     if (shoppingSearchInput && !shoppingSearchInput.dataset.initialized) {
       shoppingSearchInput.addEventListener("input", () => {
+        showAllShoppingItems = false;
         shoppingSearch = shoppingSearchInput.value.trim().toLocaleLowerCase("ru-RU");
         if (latestDashboardSnapshot) renderDashboard(latestDashboardSnapshot);
       });
       shoppingSearchInput.dataset.initialized = "true";
     }
+    if (shoppingSearchInput && !shoppingSearchInput.dataset.escapeReady) {
+      shoppingSearchInput.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || !shoppingSearchInput.value) return;
+        shoppingSearchInput.value = "";
+        shoppingSearchInput.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      shoppingSearchInput.dataset.escapeReady = "true";
+    }
     if (shoppingStoreSelect && !shoppingStoreSelect.dataset.initialized) {
       shoppingStoreSelect.addEventListener("change", () => {
+        showAllShoppingItems = false;
         shoppingStoreFilter = shoppingStoreSelect.value;
         if (latestDashboardSnapshot) renderDashboard(latestDashboardSnapshot);
       });
@@ -372,6 +392,8 @@
       shoppingReset.addEventListener("click", () => {
         shoppingSearch = "";
         shoppingStoreFilter = "";
+        showAllShoppingItems = false;
+        showAllShoppingStores = false;
         if (shoppingSearchInput) shoppingSearchInput.value = "";
         if (shoppingStoreSelect) shoppingStoreSelect.value = "";
         if (latestDashboardSnapshot) renderDashboard(latestDashboardSnapshot);
