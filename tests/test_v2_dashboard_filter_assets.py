@@ -204,3 +204,31 @@ class V2DailyInsightsAssetTests(unittest.TestCase):
         self.assertIn('panel.hidden = document.querySelector(\'[data-section-target="today"][aria-current="page"]\') == null', self.script)
         self.assertIn('" на сегодня · "', self.script)
         self.assertIn('" на 7 дней"', self.script)
+
+
+class V2DeterministicOrderingTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(__file__).resolve().parents[1]
+
+    def test_finance_transactions_show_newest_first_with_stable_id_tiebreak(self):
+        script = (self.root / "static/v2/finance.js").read_text(encoding="utf-8")
+        self.assertIn('Date.parse(a.occurred_at || "")', script)
+        self.assertIn("Number(b.id || 0) - Number(a.id || 0)", script)
+
+    def test_calendar_invalid_dates_are_last_and_equal_dates_sort_by_title(self):
+        script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
+        self.assertIn("Number.POSITIVE_INFINITY", script)
+        self.assertIn('localeCompare(String(b.title || ""), "ru")', script)
+
+    def test_today_tasks_have_stable_title_order_for_equal_deadlines(self):
+        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn('String(a.title || "").localeCompare(String(b.title || ""), "ru")', script)
+
+    def test_vehicle_history_is_newest_date_then_mileage(self):
+        script = (self.root / "static/v2/extended.js").read_text(encoding="utf-8")
+        self.assertIn('String(b.event_date||"").localeCompare(String(a.event_date||""))', script)
+        self.assertIn("Number(b.mileage||0)-Number(a.mileage||0)", script)
+
+    def test_frequent_shopping_recommendation_has_deterministic_tie_break(self):
+        script = (self.root / "static/v2/daily_insights.js").read_text(encoding="utf-8")
+        self.assertGreaterEqual(script.count('String(a.item.title || "").localeCompare(String(b.item.title || ""), "ru")'), 2)

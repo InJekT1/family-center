@@ -17,6 +17,12 @@
     const rows = financeTransactionsRows.filter((item) => {
       const text = [item.category, item.comment].join(" ").toLocaleLowerCase("ru");
       return (!search || text.includes(search)) && (type === "all" || item.entry_type === type);
+    }).sort((a, b) => {
+      const aTime = Date.parse(a.occurred_at || "");
+      const bTime = Date.parse(b.occurred_at || "");
+      const safeA = Number.isFinite(aTime) ? aTime : Number.NEGATIVE_INFINITY;
+      const safeB = Number.isFinite(bTime) ? bTime : Number.NEGATIVE_INFINITY;
+      return safeB - safeA || Number(b.id || 0) - Number(a.id || 0);
     });
     node.replaceChildren();
     const income = rows.filter((item) => item.entry_type === "income").reduce((sum, item) => sum + Number(item.amount || 0), 0);

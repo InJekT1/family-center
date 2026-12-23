@@ -116,7 +116,8 @@
         const aOverdue = !a.is_completed && Number.isFinite(aDue) && aDue < Date.now();
         const bOverdue = !b.is_completed && Number.isFinite(bDue) && bDue < Date.now();
         if (aOverdue !== bOverdue) return aOverdue ? -1 : 1;
-        return aDue - bDue;
+        return aDue - bDue || String(a.title || "").localeCompare(String(b.title || ""), "ru") ||
+          Number(a.id || 0) - Number(b.id || 0);
       });
       ordered.slice(0, 8).forEach((task) => {
         const row = document.createElement("label");

@@ -167,7 +167,8 @@
       current.count += 1;
       counts.set(key, current);
     });
-    const frequent = [...counts.values()].sort((a, b) => b.count - a.count)[0];
+    const frequent = [...counts.values()].sort((a, b) =>
+      b.count - a.count || String(a.item.title || "").localeCompare(String(b.item.title || ""), "ru"))[0];
     return frequent ? "Частый товар: " + frequent.item.title + " · встречался " + frequent.count + " раз в истории" : "История покупок загружена";
   }
   async function repeatFrequent(items, apiRequest, refresh) {
@@ -179,7 +180,8 @@
       current.count += 1;
       counts.set(key, current);
     });
-    const frequent = [...counts.values()].sort((a, b) => b.count - a.count)[0]?.item;
+    const frequent = [...counts.values()].sort((a, b) =>
+      b.count - a.count || String(a.item.title || "").localeCompare(String(b.item.title || ""), "ru"))[0]?.item;
     if (!frequent) return sectionTarget("shopping", "shopping-card");
     await apiRequest("/api/v2/shopping/items", {
       method: "POST",

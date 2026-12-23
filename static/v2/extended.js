@@ -33,7 +33,9 @@
   function renderVehicleLogs() {
     const logs=$("vehicle-log-list");if(!logs)return;logs.replaceChildren();
     const kind=$("vehicle-log-filter")?.value||"all";
-    const visible=vehicleLogs.filter(item=>kind==="all"||item.log_type===kind);
+    const visible=vehicleLogs.filter(item=>kind==="all"||item.log_type===kind).sort((a,b)=>
+      String(b.event_date||"").localeCompare(String(a.event_date||""))||
+      Number(b.mileage||0)-Number(a.mileage||0)||Number(b.id||0)-Number(a.id||0));
     const count=$("vehicle-log-count");if(count)count.textContent="Показано "+visible.length+" из "+vehicleLogs.length;
     const labels={fuel:"Заправка",service:"ТО",repair:"Ремонт",insurance:"Страховка",other:"Другое"};
     visible.forEach(item=>{

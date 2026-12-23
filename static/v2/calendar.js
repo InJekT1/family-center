@@ -103,11 +103,14 @@
       }
       return true;
     }).sort((a, b) => {
-      const aTime = new Date(a.starts_at || a.due_at || 0).getTime();
-      const bTime = new Date(b.starts_at || b.due_at || 0).getTime();
-      const safeA = Number.isFinite(aTime) ? aTime : 0;
-      const safeB = Number.isFinite(bTime) ? bTime : 0;
-      return activeCalendarSort === "latest" ? safeB - safeA : safeA - safeB;
+      const aTime = new Date(a.starts_at || a.due_at || "").getTime();
+      const bTime = new Date(b.starts_at || b.due_at || "").getTime();
+      const latest = activeCalendarSort === "latest";
+      const safeA = Number.isFinite(aTime) ? aTime : (latest ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY);
+      const safeB = Number.isFinite(bTime) ? bTime : (latest ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY);
+      const timeOrder = latest ? safeB - safeA : safeA - safeB;
+      return timeOrder || String(a.title || "").localeCompare(String(b.title || ""), "ru") ||
+        Number(a.id || 0) - Number(b.id || 0);
     });
     const completeSelected = document.getElementById("calendar-task-complete-selected");
     const archiveSelected = document.getElementById("calendar-task-archive-selected");
