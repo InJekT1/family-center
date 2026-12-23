@@ -1,0 +1,62 @@
+(() => {
+  "use strict";
+  const KEY = "fc-v2-dashboard-layout";
+  const labels = {
+    today: "Важное сегодня", "tasks-card": "Задачи", "birthdays-card": "Дни рождения",
+    "calendar-card": "Семейный календарь", "finance-card": "Финансы", "shopping-card": "Покупки",
+    "meals-card": "Меню и рецепты", "health-card": "Здоровье", "medication-card": "Лекарства",
+    "vehicle-card": "Автомобиль", "storage-card": "Дом и вещи", "family-chat-card": "Семейный чат",
+    "family-status-card": "Статусы семьи", "english-card": "Английский"
+  };
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (_) { return {}; } };
+  const save = (state) => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) {} };
+  const init = () => {
+    const grid = document.querySelector(".fc-grid");
+    if (!grid || grid.dataset.compactUxReady) return;
+    grid.dataset.compactUxReady = "1";
+    const cards = () => Array.from(grid.querySelectorAll(":scope > article.fc-card"));
+    const state = read();
+    const toolbar = document.createElement("section");
+    toolbar.className = "fc-dashboard-customizer";
+    toolbar.innerHTML = '<div class="fc-customizer-top"><div><strong>Моя главная</strong><small>Скрывайте лишнее и меняйте порядок карточек</small></div><button type="button" class="fc-small-button" aria-expanded="false">Настроить</button></div><div class="fc-customizer-panel" hidden><div class="fc-customizer-items"></div><button type="button" class="fc-small-button fc-customizer-reset">Сбросить расположение</button></div>';
+    grid.parentNode.insertBefore(toolbar, grid);
+    const panel = toolbar.querySelector(".fc-customizer-panel");
+    const trigger = toolbar.querySelector(".fc-customizer-top button");
+    trigger.addEventListener("click", () => { panel.hidden = !panel.hidden; trigger.setAttribute("aria-expanded", String(!panel.hidden)); trigger.textContent = panel.hidden ? "Настроить" : "Готово"; });
+    const renderOptions = () => {
+      const holder = toolbar.querySelector(".fc-customizer-items");
+      holder.replaceChildren();
+      cards().forEach((card, index) => {
+        const id = card.id || card.dataset.section || "card-" + index;
+        const name = labels[id] || card.querySelector(".fc-card-title")?.textContent?.trim() || "Карточка";
+        const row = document.createElement("div"); row.className = "fc-customizer-row";
+        const label = document.createElement("label");
+        const check = document.createElement("input"); check.type = "checkbox"; check.checked = !state.hidden?.includes(id);
+        check.addEventListener("change", () => { state.hidden = state.hidden || []; state.hidden = check.checked ? state.hidden.filter(x => x !== id) : Array.from(new Set([...state.hidden, id])); apply(); save(state); });
+        label.append(check, document.createTextNode(name));
+        const actions = document.createElement("div"); actions.className = "fc-customizer-move";
+        [["↑","Вверх",-1],["↓","Вниз",1]].forEach(([glyph,title,delta]) => {
+          const btn = document.createElement("button"); btn.type="button"; btn.textContent=glyph; btn.title=title; btn.setAttribute("aria-label",title+" "+name); btn.disabled=(delta<0&&index===0)||(delta>0&&index===cards().length-1);
+          btn.addEventListener("click", () => { const list=cards(); const target=list[index+delta]; if(!target)return; if(delta<0)grid.insertBefore(card,target); else grid.insertBefore(target,card); state.order=cards().map(c=>c.id).filter(Boolean); save(state); renderOptions(); });
+          actions.append(btn);
+        });
+        row.append(label,actions); holder.append(row);
+      });
+    };
+    const apply = () => {
+      cards().forEach(card => { card.classList.toggle("fc-user-hidden", Boolean(state.hidden?.includes(card.id))); card.classList.toggle("fc-user-collapsed", Boolean(state.collapsed?.includes(card.id))); });
+      if (Array.isArray(state.order)) state.order.forEach(id => { const card=cards().find(c=>c.id===id); if(card)grid.appendChild(card); });
+    };
+    toolbar.querySelector(".fc-customizer-reset").addEventListener("click", () => { state.hidden=[]; state.collapsed=[]; state.order=[]; save(state); cards().forEach(c=>c.classList.remove("fc-user-hidden","fc-user-collapsed")); renderOptions(); });
+    cards().forEach(card => {
+      const head=card.querySelector(".fc-card-head"); if(!head) return;
+      const btn=document.createElement("button"); btn.type="button"; btn.className="fc-card-collapse"; btn.textContent=state.collapsed?.includes(card.id)?"＋":"−"; btn.title="Свернуть или раскрыть"; btn.setAttribute("aria-label","Свернуть или раскрыть "+(labels[card.id]||"карточку"));
+      btn.addEventListener("click",()=>{state.collapsed=state.collapsed||[]; const is=state.collapsed.includes(card.id); state.collapsed=is?state.collapsed.filter(x=>x!==card.id):[...state.collapsed,card.id]; card.classList.toggle("fc-user-collapsed",!is); btn.textContent=is?"−":"＋"; save(state);});
+      head.append(btn);
+    });
+    apply(); renderOptions();
+  };
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
+  const observer=new MutationObserver(()=>{if(!document.getElementById("dashboard-content")?.hidden)init();});
+  const content=document.getElementById("dashboard-content"); if(content)observer.observe(content,{attributes:true,attributeFilter:["hidden"]});
+})();
