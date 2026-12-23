@@ -165,3 +165,5 @@ class V2DailyInsightsAssetTests(unittest.TestCase):
     def test_insights_render_text_safely_and_stale_responses_are_ignored(self):
         self.assertIn('detail.textContent = item.detail', self.script)
         self.assertIn('token !== requestToken', self.script)
+        self.assertIn('button.dataset.sectionTarget === "family"', self.script)
+        self.assertIn(".fc-insight-row{display:flex", self.script)
