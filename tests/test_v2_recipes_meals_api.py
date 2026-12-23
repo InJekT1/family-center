@@ -116,6 +116,12 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         )
         self.assertEqual(deleted.status_code, 204)
 
+    def test_recipe_duplicate_action_is_available_in_mobile_dashboard(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn("/duplicate", script)
+        self.assertIn("Копировать", script)
+
     def test_shared_recipe_can_be_duplicated_as_private_copy_for_current_user(self):
         source = self.create_recipe(title="Паста", ingredients="Макароны, сыр")
         recipe_id = source["id"]
