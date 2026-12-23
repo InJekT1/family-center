@@ -58,7 +58,7 @@
       if (!item.reminder_date || !["planned", "active"].includes(item.status)) return false;
       const reminder = new Date(item.reminder_date + "T00:00:00");
       const days = Math.floor((reminder.getTime() - today.getTime()) / 86400000);
-      return days >= 0 && days <= Number(activeHealthHorizon);
+      return days <= Number(activeHealthHorizon);
     });
     const memberFilter = document.getElementById("health-filter-member");
     const typeFilter = document.getElementById("health-filter-type");
@@ -89,7 +89,11 @@
       empty.textContent = "Пока нет записей. Добавьте визит, курс или напоминание.";
       list.append(empty);
     }
-    visibleItems.forEach((item) => {
+    visibleItems.sort((a, b) => {
+      const aReminder = a.reminder_date ? new Date(a.reminder_date + "T00:00:00").getTime() : Number.POSITIVE_INFINITY;
+      const bReminder = b.reminder_date ? new Date(b.reminder_date + "T00:00:00").getTime() : Number.POSITIVE_INFINITY;
+      return aReminder - bReminder || String(a.member_name || "").localeCompare(String(b.member_name || ""), "ru");
+    }).forEach((item) => {
       const row = document.createElement("article");
       row.className = "fc-health-row";
       const copy = document.createElement("div");

@@ -72,6 +72,39 @@ class V2DashboardFilterAssetTests(unittest.TestCase):
         self.assertIn('/api/v2/calendar/events/complete-batch', script)
         self.assertIn('selectedBatchEventIds', script)
 
+
+class V2UrgencyAndGroupingEnhancementTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(__file__).resolve().parents[1]
+
+    def test_birthdays_are_ordered_by_nearest_date_then_name(self):
+        script = (self.root / "static/v2/birthdays.js").read_text(encoding="utf-8")
+        self.assertIn("Number(a.days_until) - Number(b.days_until)", script)
+        self.assertIn('localeCompare(String(b.person_name || ""), "ru")', script)
+
+    def test_health_horizon_keeps_overdue_active_reminders_visible(self):
+        script = (self.root / "static/v2/health.js").read_text(encoding="utf-8")
+        self.assertIn("return days <= Number(activeHealthHorizon)", script)
+        self.assertIn('"Просрочено на " + Math.abs(reminderDays)', script)
+        self.assertIn("visibleItems.sort((a, b)", script)
+
+    def test_home_inventory_reminders_are_sorted_by_urgency_and_due_date(self):
+        script = (self.root / "static/v2/home.js").read_text(encoding="utf-8")
+        self.assertIn("Number(Boolean(b.is_overdue)) - Number(Boolean(a.is_overdue))", script)
+        self.assertIn("Number(a.days_until || 0) - Number(b.days_until || 0)", script)
+
+    def test_finance_filtered_summary_shows_average_and_top_expense_category(self):
+        script = (self.root / "static/v2/finance.js").read_text(encoding="utf-8")
+        self.assertIn("const expenseCategories = new Map()", script)
+        self.assertIn('" · средняя операция " + money(average)', script)
+        self.assertIn("крупнейшая категория расходов:", script)
+
+    def test_calendar_agenda_is_visually_grouped_by_local_day(self):
+        script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
+        self.assertIn("let previousCalendarDay = null", script)
+        self.assertIn('heading.className = "fc-calendar-day-heading"', script)
+        self.assertIn('heading.textContent = calendarDay', script)
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -30,7 +30,9 @@
     if (horizon) horizon.value = birthdayHorizon;
     const filteredBirthdays = birthdays.filter((item) =>
       [item.person_name, item.gift_ideas].join(" ").toLocaleLowerCase("ru").includes(birthdaySearch) &&
-      (birthdayHorizon === "all" || Number(item.days_until) <= Number(birthdayHorizon)));
+      (birthdayHorizon === "all" || Number(item.days_until) <= Number(birthdayHorizon)))
+      .sort((a, b) => Number(a.days_until) - Number(b.days_until) ||
+        String(a.person_name || "").localeCompare(String(b.person_name || ""), "ru"));
     if (!filteredBirthdays.length) {
       const empty = document.createElement("p");
       empty.className = "fc-list-empty";
