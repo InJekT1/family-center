@@ -115,6 +115,10 @@ class V2ShoppingAndMealsWorkflowTests(unittest.TestCase):
 
 
 class V2ReminderHorizonWorkflowTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(__file__).resolve().parents[1]
+        self.template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+
     def test_birthdays_support_upcoming_horizons(self):
         self.assertIn('id="birthdays-horizon"', self.template)
         script = (self.root / "static/v2/birthdays.js").read_text(encoding="utf-8")

@@ -84,6 +84,11 @@ class V2ProfileAndNotificationWorkflowTests(unittest.TestCase):
 
 
 class V2ExtendedFilteringWorkflowTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(__file__).resolve().parents[1]
+        self.template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        self.script = (self.root / "static/v2/extended.js").read_text(encoding="utf-8")
+
     def test_vehicle_journal_filters_by_type_without_truncating_history(self):
         self.assertIn('id="vehicle-log-filter"', self.template)
         self.assertIn('id="vehicle-log-count"', self.template)
