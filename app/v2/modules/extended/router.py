@@ -261,9 +261,21 @@ class MedicationPayload(BaseModel):
 
 class DosePayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    scheduled_at: str = Field(min_length=10, max_length=32)
+    scheduled_at: str = Field(
+        min_length=16, max_length=16,
+        pattern=r"^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d$",
+    )
     state: str = Field(pattern="^(taken|skipped)$")
     note: str = Field(default="", max_length=240)
+
+    @field_validator("scheduled_at")
+    @classmethod
+    def validate_scheduled_at(cls, value):
+        try:
+            datetime.strptime(value, "%Y-%m-%dT%H:%M")
+        except ValueError as exc:
+            raise ValueError("Дата приёма должна быть в формате ГГГГ-ММ-ДДTЧЧ:ММ") from exc
+        return value
 
 
 def _family(user):
@@ -832,6 +844,14 @@ def build_extended_router(session_dependency):
             raise HTTPException(status_code=404, detail="Курс лечения не найден")
         if not course.is_active:
             raise HTTPException(status_code=409, detail="Курс лечения неактивен")
+        scheduled = datetime.strptime(payload.scheduled_at, "%Y-%m-%dT%H:%M")
+        scheduled_day = scheduled.date()
+        course_start = date.fromisoformat(course.start_date)
+        course_end = date.fromisoformat(course.end_date) if course.end_date else None
+        if scheduled_day < course_start or (course_end is not None and scheduled_day > course_end):
+            raise HTTPException(status_code=422, detail="Дата приёма находится вне периода курса")
+        if scheduled.strftime("%H:%M") not in json.loads(course.schedule_json or "[]"):
+            raise HTTPException(status_code=422, detail="Время не входит в расписание курса")
         if db.scalar(select(MedicationDose).where(MedicationDose.course_id == course.id, MedicationDose.scheduled_at == payload.scheduled_at)):
             raise HTTPException(status_code=409, detail="Для этого времени отметка уже существует")
         item = MedicationDose(course_id=course.id, family_id=user.family_id, user_id=user.id, scheduled_at=payload.scheduled_at, state=payload.state, note=payload.note.strip())

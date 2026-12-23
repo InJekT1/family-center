@@ -362,6 +362,29 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         self.assertEqual(self.outsider.get(f"/api/v2/health/medication-courses/{course_id}/adherence").status_code, 409)
 
 
+    def test_medication_dose_rejects_invalid_date_and_unscheduled_slots(self):
+        yesterday = (date.today() - timedelta(days=1)).isoformat()
+        created = self.owner.post("/api/v2/health/medication-courses", json={
+            "member_name": "Synthetic member", "medicine_name": "Example medicine",
+            "start_date": yesterday, "end_date": yesterday,
+            "schedule": ["08:00"], "is_shared": True,
+        }, headers=self._headers(self.owner))
+        self.assertEqual(created.status_code, 201, created.text)
+        course_id = created.json()["id"]
+        invalid_date = self.owner.post(f"/api/v2/health/medication-courses/{course_id}/doses", json={
+            "scheduled_at": "2026-99-99T08:00", "state": "taken",
+        }, headers=self._headers(self.owner))
+        self.assertEqual(invalid_date.status_code, 422)
+        unscheduled_time = self.owner.post(f"/api/v2/health/medication-courses/{course_id}/doses", json={
+            "scheduled_at": f"{yesterday}T09:00", "state": "taken",
+        }, headers=self._headers(self.owner))
+        self.assertEqual(unscheduled_time.status_code, 422)
+        outside_course = self.owner.post(f"/api/v2/health/medication-courses/{course_id}/doses", json={
+            "scheduled_at": "2026-12-01T08:00", "state": "taken",
+        }, headers=self._headers(self.owner))
+        self.assertEqual(outside_course.status_code, 422)
+        self.assertEqual(self.owner.get(f"/api/v2/health/medication-courses/{course_id}/doses").json()["items"], [])
+
     def test_medication_adherence_counts_unrecorded_overdue_doses_as_missed(self):
         yesterday = (date.today() - timedelta(days=1)).isoformat()
         created = self.owner.post("/api/v2/health/medication-courses", json={
