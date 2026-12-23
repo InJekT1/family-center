@@ -1262,6 +1262,37 @@
           }
         });
         storeRepeat.append(storeSelect, repeatStore);
+        const repeatDateInput = document.createElement("input");
+        repeatDateInput.type = "date";
+        repeatDateInput.setAttribute("aria-label", "Дата чека для повторения");
+        const repeatDate = document.createElement("button");
+        repeatDate.type = "button";
+        repeatDate.className = "fc-small-button";
+        repeatDate.textContent = "Повторить чек за дату";
+        repeatDate.addEventListener("click", async () => {
+          if (!repeatDateInput.value) {
+            document.getElementById("dashboard-note").textContent = "Выберите дату покупки.";
+            repeatDateInput.focus();
+            return;
+          }
+          repeatDate.disabled = true;
+          try {
+            const repeated = await apiRequest("/api/v2/shopping/items/history/repeat-date", {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ purchase_date: repeatDateInput.value, store_name: storeSelect.value })
+            });
+            historyList.hidden = true;
+            historyToggle.setAttribute("aria-expanded", "false");
+            historyToggle.textContent = "История покупок";
+            await showDashboard();
+            document.getElementById("dashboard-note").textContent =
+              "Из чека «" + storeSelect.value + "» за " + repeatDateInput.value + " добавлено товаров: " + repeated.created_count + ".";
+          } catch (error) {
+            document.getElementById("dashboard-note").textContent = error.message;
+            repeatDate.disabled = false;
+          }
+        });
+        storeRepeat.append(repeatDateInput, repeatDate);
         historyList.append(storeRepeat);
       }
         const repeatLatest = document.createElement("button");

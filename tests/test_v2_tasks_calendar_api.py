@@ -110,6 +110,7 @@ class V2TaskCalendarApiTests(unittest.TestCase):
         self.assertEqual(first.status_code, 201, first.text)
         self.assertEqual(second.status_code, 201, second.text)
         self.assertEqual([x["title"] for x in self.client.get("/api/v2/tasks?q=молоко").json()["items"]], ["Купить молоко"])
+        self.assertEqual([x["title"] for x in self.client.get("/api/v2/tasks?q=купить").json()["items"]], ["Купить молоко"])
         self.assertEqual([x["title"] for x in self.client.get("/api/v2/tasks?q=врачу").json()["items"]], ["Записать ребёнка"])
         self.assertEqual(self.client.get("/api/v2/tasks?q=не-найти").json()["items"], [])
 

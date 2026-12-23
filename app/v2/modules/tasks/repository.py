@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..identity.models import User
@@ -24,18 +24,18 @@ def list_tasks(db: Session, family_id: int, user_id: int, include_completed: boo
     if assignee_id is not None:
         query = query.where(Task.id.in_(select(TaskAssignee.task_id).where(TaskAssignee.user_id == assignee_id)))
     search = q.strip().casefold()
-    if search:
-        query = query.where(or_(func.lower(Task.title).contains(search, autoescape=True),
-                                func.lower(Task.notes).contains(search, autoescape=True)))
-    if due_state != "all":
+        if due_state != "all":
         if due_state == "undated":
             query = query.where(Task.due_at.is_(None), Task.is_completed.is_(False))
         else:
             reference = now or datetime.utcnow()
             query = query.where(Task.due_at.is_not(None), Task.is_completed.is_(False))
             query = query.where(Task.due_at < reference if due_state == "overdue" else Task.due_at >= reference)
-    return list(db.scalars(query.order_by(Task.parent_task_id.asc(), Task.is_archived.asc(),
+    rows = list(db.scalars(query.order_by(Task.parent_task_id.asc(), Task.is_archived.asc(),
                                           Task.is_completed.asc(), Task.due_at.asc(), Task.id.desc())).all())
+    if search:
+        rows = [task for task in rows if search in task.title.casefold() or search in task.notes.casefold()]
+    return rows
 
 
 def list_calendar_tasks(db: Session, family_id: int, user_id: int,

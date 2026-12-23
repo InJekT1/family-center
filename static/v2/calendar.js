@@ -562,6 +562,22 @@
         : formatDate(item.starts_at) + (item.ends_at ? " — " + formatDate(item.ends_at) : "");
       if (item.repeat_interval !== "once") date.textContent += " · повторяется";
       row.append(title, date);
+      const duplicateEvent = document.createElement("button");
+      duplicateEvent.type = "button";
+      duplicateEvent.className = "fc-text-button";
+      duplicateEvent.textContent = "Дублировать";
+      duplicateEvent.setAttribute("aria-label", "Дублировать событие: " + item.title);
+      duplicateEvent.addEventListener("click", async () => {
+        duplicateEvent.disabled = true;
+        try {
+          await apiRequest("/api/v2/calendar/events/" + item.id + "/duplicate", { method: "POST" });
+          await refreshDashboard();
+        } catch (error) {
+          document.getElementById("dashboard-note").textContent = error.message;
+          duplicateEvent.disabled = false;
+        }
+      });
+      row.append(duplicateEvent);
       if (!item.is_completed) {
         const selectLabel = document.createElement("label");
         selectLabel.className = "fc-task-select";

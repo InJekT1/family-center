@@ -6,6 +6,12 @@ class V2CalendarUiAssetTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(__file__).resolve().parents[1]
 
+    def test_calendar_events_can_be_duplicated_from_the_agenda(self):
+        script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
+        self.assertIn("/api/v2/calendar/events/", script)
+        self.assertIn("/duplicate", script)
+        self.assertIn("Дублировать", script)
+
     def test_calendar_has_day_picker_and_previous_next_today_controls(self):
         template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
         script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
