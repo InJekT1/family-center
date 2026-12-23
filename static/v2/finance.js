@@ -64,7 +64,7 @@
       const occurredAt = item.occurred_at ? new Date(item.occurred_at) : null;
       if (occurredAt && Number.isFinite(occurredAt.getTime())) {
         const date = document.createElement("small");
-        date.className = "fc-finance-date";
+        date.className = "fc-finance-row-date";
         date.textContent = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short", year: "numeric" }).format(occurredAt);
         copy.append(label, date);
       } else {
