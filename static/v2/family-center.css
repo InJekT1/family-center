@@ -373,3 +373,19 @@ button { color: inherit; }
 .fc-home-expense-row > span { display: grid; gap: 3px; }
 .fc-home-expense-row small { color: var(--fc-muted); font-size: 10px; }
 .fc-home-expense-row > strong { white-space: nowrap; font-size: 11px; }
+
+
+/* Mobile finance and asset maintenance components */
+.fc-vehicle-maintenance { display:grid; gap:8px; margin-top:12px; padding:11px; border:1px solid var(--fc-border); border-radius:14px; background:var(--fc-surface-soft); }
+.fc-vehicle-maintenance > strong { font-size:12px; }
+.fc-vehicle-maintenance-list { display:grid; gap:7px; }
+.fc-vehicle-maintenance-list .fc-finance-row { flex-wrap:wrap; align-items:center; gap:7px; }
+.fc-vehicle-maintenance-list .fc-finance-row > span { min-width:130px; flex:1; display:grid; gap:3px; }
+.fc-vehicle-maintenance-list .fc-finance-row small { color:var(--fc-muted); font-size:10px; }
+.fc-finance-trend { display:grid; gap:9px; margin:12px 0; padding:12px; border:1px solid var(--fc-border); border-radius:14px; background:var(--fc-surface); }
+.fc-finance-trend-controls { display:flex; justify-content:flex-end; }
+.fc-finance-trend-controls select { max-width:120px; min-height:34px; }
+.fc-home-expense-panel { display:grid; gap:8px; grid-column:1 / -1; width:100%; padding:10px; border-radius:12px; background:var(--fc-surface-soft); }
+.fc-home-expense-form { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+.fc-home-expense-form input, .fc-home-expense-form select { min-width:0; width:100%; }
+.fc-home-expense-form input[name="title"], .fc-home-expense-form input[name="notes"], .fc-home-expense-form button { grid-column:1 / -1; }
