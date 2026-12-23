@@ -114,8 +114,13 @@ class V2TaskBatchArchiveApiTests(unittest.TestCase):
         self.assertNotIn(child["id"], visible)
 
     def test_batch_reschedule_moves_only_authorized_open_tasks_atomically(self):
-        first = self.create("First")
-        second = self.create("Second")
+        created = [
+            self.member.post("/api/v2/tasks", json={"title": title},
+                             headers=self.headers(self.member))
+            for title in ("First", "Second")
+        ]
+        self.assertTrue(all(response.status_code == 201 for response in created))
+        first, second = [response.json() for response in created]
         response = self.member.post(
             "/api/v2/tasks/reschedule-batch",
             json={"task_ids": [first["id"], second["id"]], "due_at": "2026-12-29T10:30:00"},
@@ -134,7 +139,7 @@ class V2TaskBatchArchiveApiTests(unittest.TestCase):
             headers=self.headers(self.member),
         )
         self.assertEqual(rejected.status_code, 404)
-        unchanged = {item["id"]: item for item in self.owner.get("/api/v2/tasks").json()["items"]}
+        unchanged = {item["id"]: item for item in self.member.get("/api/v2/tasks").json()["items"]}
         self.assertEqual(unchanged[first["id"]]["due_at"], "2026-12-29T10:30:00")
 
     def test_batch_reschedule_rejects_duplicate_ids(self):
