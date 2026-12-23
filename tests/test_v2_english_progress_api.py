@@ -112,6 +112,24 @@ class V2EnglishProgressApiTests(unittest.TestCase):
         self.assertEqual(summary.json()["best_streak"], 3)
         self.assertEqual(summary.json()["last_study_date"], today.isoformat())
 
+    def test_summary_exposes_due_reviews_and_mistake_queue(self):
+        import json
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        now = datetime.now(ZoneInfo(self.app.state.settings.timezone_name)).timestamp() * 1000
+        saved = self.client.put("/api/v2/english/progress", json={
+            "revision": 0, "records": {"fc-v2-english-progress-v3:1": json.dumps({
+                "known": [1, 2, 3],
+                "review": {"1": {"dueAt": now - 1000}, "2": {"dueAt": now + 86400000}, "3": {"dueAt": now - 5000}},
+                "mistakes": {"1": {"count": 2}, "2": {"count": 1}},
+            })},
+        }, headers={"x-csrf-token": self._csrf(self.client)})
+        self.assertEqual(saved.status_code, 200, saved.text)
+        summary = self.client.get("/api/v2/english/progress/summary").json()
+        self.assertEqual(summary["review_due_count"], 2)
+        self.assertEqual(summary["review_mistake_count"], 2)
+        self.assertGreater(summary["next_review_at"], now)
+
     def test_records_cannot_be_written_under_another_profile_key(self):
         with Session(self.engine) as db:
             other_id = db.scalar(select(User.id).where(User.username == "english-other"))

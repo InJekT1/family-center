@@ -15,6 +15,11 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         cls.level_practice = (ROOT / "static/v2/english_practice_levels.js").read_text(encoding="utf-8")
         cls.styles = (ROOT / "static/v2/premium.css").read_text(encoding="utf-8")
 
+    def test_server_progress_summary_includes_due_review_and_mistake_counts(self):
+        self.assertIn("summary.review_due_count", self.script)
+        self.assertIn("summary.review_mistake_count", self.script)
+        self.assertIn("к повторению:", self.script)
+
     def test_statistics_include_a_rolling_seven_day_activity_count(self):
         self.assertIn("const weeklyStudyDays", self.script)
         self.assertIn("weeklyStudyDays()", self.script)

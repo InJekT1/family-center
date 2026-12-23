@@ -106,8 +106,31 @@ def build_english_progress_router(session_dependency):
         while cursor in study_dates:
             current_streak += 1
             cursor -= timedelta(days=1)
+        review = progress.get("review", {}) if isinstance(progress, dict) else {}
+        mistakes = progress.get("mistakes", {}) if isinstance(progress, dict) else {}
+        now_ms = datetime.now(ZoneInfo(request.app.state.settings.timezone_name)).timestamp() * 1000
+        review_items = list(review.values()) if isinstance(review, dict) else []
+        due_reviews = [
+            item for item in review_items
+            if isinstance(item, dict) and isinstance(item.get("dueAt"), (int, float))
+            and not isinstance(item.get("dueAt"), bool) and item["dueAt"] <= now_ms
+        ]
+        next_review_at = min(
+            (int(item["dueAt"]) for item in review_items
+             if isinstance(item, dict) and isinstance(item.get("dueAt"), (int, float))
+             and not isinstance(item.get("dueAt"), bool) and item["dueAt"] > now_ms),
+            default=None,
+        )
+        mistake_count = sum(
+            1 for item in (mistakes.values() if isinstance(mistakes, dict) else [])
+            if isinstance(item, dict) and isinstance(item.get("count"), (int, float))
+            and not isinstance(item.get("count"), bool) and item["count"] > 0
+        )
         return {
             "level": progress.get("level", "A1") if isinstance(progress, dict) else "A1",
+            "review_due_count": len(due_reviews),
+            "review_mistake_count": mistake_count,
+            "next_review_at": next_review_at,
             "unique_words_learned": len(unique_words),
             "completed_lessons": max(0, int(lessons)),
             "study_days_total": len(ordered_dates),
