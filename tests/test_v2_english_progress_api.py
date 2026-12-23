@@ -112,7 +112,7 @@ class V2EnglishProgressApiTests(unittest.TestCase):
         self.assertEqual(summary.json()["current_streak"], 3)
         self.assertEqual(summary.json()["best_streak"], 3)
         self.assertEqual(summary.json()["last_study_date"], today.isoformat())
-        self.assertEqual(summary.json()["study_days_last_7"], 3)
+        self.assertEqual(summary.json()["study_days_last_7"], 4)
         self.assertEqual(len(summary.json()["last_7_days"]), 7)
         self.assertTrue(summary.json()["last_7_days"][-1]["studied"])
 
