@@ -19,6 +19,10 @@
       return (!search || text.includes(search)) && (type === "all" || item.entry_type === type);
     });
     node.replaceChildren();
+    const income = rows.filter((item) => item.entry_type === "income").reduce((sum, item) => sum + Number(item.amount || 0), 0);
+    const expense = rows.filter((item) => item.entry_type === "expense").reduce((sum, item) => sum + Number(item.amount || 0), 0);
+    const summary = document.getElementById("finance-filter-summary");
+    if (summary) summary.textContent = rows.length + " операций · доходы " + money(income) + " · расходы " + money(expense) + " · разница " + money(income - expense);
     if (!rows.length) {
       const empty = document.createElement("p");
       empty.className = "fc-list-empty";

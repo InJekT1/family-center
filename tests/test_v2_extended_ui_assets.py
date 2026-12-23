@@ -14,26 +14,33 @@ class V2ExtendedUiAssetTests(unittest.TestCase):
         self.assertIn('"/api/v2/vehicle"', self.script)
         self.assertIn('"/api/v2/vehicle/logs"', self.script)
         self.assertIn("last_oil_mileage", self.script)
+        self.assertIn("vehicle-cost-summary", self.template)
+        self.assertIn("monthTotal", self.script)
 
     def test_family_statuses_can_be_published_and_seen(self):
         self.assertIn('id="family-status-form"', self.template)
         self.assertIn('id="family-status-list"', self.template)
         self.assertIn('"/api/v2/family/status"', self.script)
         self.assertIn("duration_hours", self.script)
+        self.assertIn("срок истёк", self.script)
+        self.assertIn("remaining", self.script)
 
     def test_family_chat_supports_rooms_and_messages(self):
-        for element_id in ("chat-room-form", "chat-room-list", "chat-message-form", "chat-message-list"):
+        for element_id in ("chat-room-form", "chat-room-list", "chat-message-form", "chat-message-list", "chat-load-older"):
             self.assertIn(f'id="{element_id}"', self.template)
         self.assertIn('"/api/v2/chat/rooms"', self.script)
         self.assertIn('"/api/v2/chat/rooms/"+roomId+"/messages"', self.script)
         self.assertIn('data.room_type==="direct"&&data.member_ids.length!==1', self.script)
         self.assertIn("textContent=msg.body", self.script)
+        self.assertIn("loadOlderMessages", self.script)
+        self.assertIn("before_id=", self.script)
 
     def test_medication_courses_and_dose_history_are_connected(self):
-        for element_id in ("medication-course-form", "medication-course-list", "medication-dose-form", "medication-dose-list"):
+        for element_id in ("medication-course-form", "medication-course-list", "medication-dose-form", "medication-dose-list", "medication-dose-summary"):
             self.assertIn(f'id="{element_id}"', self.template)
         self.assertIn('"/api/v2/health/medication-courses"', self.script)
         self.assertIn('"/api/v2/health/medication-courses/"+id+"/doses"', self.script)
+        self.assertIn("const taken=", self.script)
 
     def test_notification_categories_are_persisted_and_module_visibility_is_respected(self):
         self.assertIn('id="notification-categories-form"', self.template)

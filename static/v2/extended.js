@@ -26,6 +26,11 @@
       copy.append(name,meta);const amount=document.createElement("strong");amount.textContent=Number(item.amount||0).toLocaleString("ru-RU")+" ₽";row.append(copy,amount);logs.append(row);
     });
     if(!data.logs?.length)empty(logs,"История пока пустая.");
+    const monthKey=new Date().toLocaleDateString("sv-SE").slice(0,7);
+    const monthLogs=(data.logs||[]).filter(item=>String(item.event_date||"").startsWith(monthKey));
+    const monthTotal=monthLogs.reduce((sum,item)=>sum+Number(item.amount||0),0);
+    const costSummary=$("vehicle-cost-summary");
+    if(costSummary)costSummary.textContent="Записей в этом месяце: "+monthLogs.length+" · расходы по журналу: "+monthTotal.toLocaleString("ru-RU")+" ₽";
   }
 
   function renderStatuses(data) {
@@ -34,24 +39,38 @@
     (data.items||[]).forEach(item=>{
       const row=document.createElement("div");row.className="fc-finance-row";const copy=document.createElement("span");
       const title=document.createElement("strong");title.textContent=item.display_name+" · "+(labels[item.status]||item.status);
-      const meta=document.createElement("small");meta.textContent=[item.note,"до "+new Date(item.expires_at+"Z").toLocaleString("ru-RU",{dateStyle:"short",timeStyle:"short"})].filter(Boolean).join(" · ");
+      const meta=document.createElement("small");const remaining=Math.max(0,new Date(item.expires_at+"Z").getTime()-Date.now());const hours=Math.floor(remaining/3600000);const minutes=Math.floor((remaining%3600000)/60000);const expiry=remaining>0?(hours?"ещё "+hours+" ч":"ещё "+minutes+" мин"):"срок истёк";meta.textContent=[item.note,"до "+new Date(item.expires_at+"Z").toLocaleString("ru-RU",{dateStyle:"short",timeStyle:"short"}),expiry].filter(Boolean).join(" · ");
       copy.append(title,meta);row.append(copy);list.append(row);
     });
     if(!data.items?.length)empty(list,"Участники ещё не публиковали статусы.");
   }
 
+  function makeMessageNode(msg) {
+    const row=document.createElement("article");row.className="fc-chat-message";row.dataset.messageId=String(msg.id);
+    const body=document.createElement("p");body.textContent=msg.body;
+    const meta=document.createElement("small");const sender=members.find(x=>x.id===msg.sender_id);meta.textContent=(sender?.display_name||"Участник")+" · "+new Date(msg.created_at+"Z").toLocaleString("ru-RU",{dateStyle:"short",timeStyle:"short"});
+    row.append(body,meta);return row;
+  }
   async function openRoom(id) {
     if(!ctx)return;roomId=id;const room=rooms.find(x=>x.id===id);
     $("chat-active-title").textContent=room?.title||"Сообщения";$("chat-panel").hidden=false;renderRooms();
-    try{const data=await ctx.apiRequest("/api/v2/chat/rooms/"+id+"/messages");if(roomId!==id)return;
+    try{const data=await ctx.apiRequest("/api/v2/chat/rooms/"+id+"/messages?limit=50");if(roomId!==id)return;
       const list=$("chat-message-list");list.replaceChildren();
-      (data.items||[]).forEach(msg=>{
-        const row=document.createElement("article");row.className="fc-chat-message";const body=document.createElement("p");body.textContent=msg.body;
-        const meta=document.createElement("small");const sender=members.find(x=>x.id===msg.sender_id);meta.textContent=(sender?.display_name||"Участник")+" · "+new Date(msg.created_at+"Z").toLocaleString("ru-RU",{dateStyle:"short",timeStyle:"short"});
-        row.append(body,meta);list.append(row);
-      });
+      (data.items||[]).forEach(msg=>list.append(makeMessageNode(msg)));
+      const older=$("chat-load-older");if(older)older.hidden=(data.items||[]).length<50;
       if(!data.items?.length)empty(list,"Сообщений пока нет. Напишите первым.");list.scrollTop=list.scrollHeight;
     }catch(error){note(error.message);}
+  }
+  async function loadOlderMessages() {
+    const list=$("chat-message-list"),button=$("chat-load-older");if(!ctx||!roomId||!list||!button||button.disabled)return;
+    const first=list.querySelector("[data-message-id]");if(!first)return;
+    button.disabled=true;const oldHeight=list.scrollHeight;
+    try{const data=await ctx.apiRequest("/api/v2/chat/rooms/"+roomId+"/messages?before_id="+encodeURIComponent(first.dataset.messageId)+"&limit=50");
+      if(!data.items?.length){button.hidden=true;return;}
+      data.items.forEach(msg=>list.insertBefore(makeMessageNode(msg),list.firstChild));
+      if(data.items.length<50)button.hidden=true;
+      list.scrollTop=list.scrollHeight-oldHeight;
+    }catch(error){note(error.message);}finally{button.disabled=false;}
   }
 
   function renderRooms() {
@@ -79,6 +98,8 @@
       const list=$("medication-dose-list");list.replaceChildren();
       (data.items||[]).forEach(dose=>{const row=document.createElement("div");row.className="fc-finance-row";const copy=document.createElement("span"),title=document.createElement("strong"),meta=document.createElement("small");
         title.textContent=dose.state==="taken"?"Принято":"Пропущено";meta.textContent=new Date(dose.scheduled_at).toLocaleString("ru-RU")+(dose.note?" · "+dose.note:"");copy.append(title,meta);row.append(copy);list.append(row);});
+      const doses=data.items||[];const taken=doses.filter(x=>x.state==="taken").length;const skipped=doses.filter(x=>x.state==="skipped").length;
+      const summary=$("medication-dose-summary");if(summary)summary.textContent="Всего отметок: "+doses.length+" · принято: "+taken+" · пропущено: "+skipped;
       if(!data.items?.length)empty(list,"Отметок пока нет.");
     }catch(error){note(error.message);}
   }
@@ -123,6 +144,7 @@
     try{const room=await ctx.apiRequest("/api/v2/chat/rooms",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});form.reset();await loadAll();await openRoom(room.id);}
     catch(error){note(error.message);}finally{b.disabled=false;}
   });
+  $("chat-load-older")?.addEventListener("click",loadOlderMessages);
   $("chat-message-form")?.addEventListener("submit",async e=>{
     e.preventDefault();if(!roomId)return;const form=e.currentTarget,b=form.querySelector("button[type=submit]");b.disabled=true;
     try{await ctx.apiRequest("/api/v2/chat/rooms/"+roomId+"/messages",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({body:form.elements.body.value})});form.reset();await openRoom(roomId);}
