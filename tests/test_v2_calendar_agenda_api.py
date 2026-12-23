@@ -202,19 +202,32 @@ class V2CalendarAgendaApiTests(unittest.TestCase):
             "from_at": "2026-12-21T00:00:00",
             "to_at": "2026-12-27T23:59:59",
         }
-        day = self.client.get("/api/v2/calendar/events/agenda", params=params)
-        self.assertEqual(day.status_code, 200, day.text)
-        self.assertNotIn(undated["id"], [item["id"] for item in day.json()["tasks"]])
-        week = self.client.get("/api/v2/calendar/events/agenda",
-            params={**params, "include_undated": "true"})
-        self.assertEqual(week.status_code, 200, week.text)
-        task_ids = [item["id"] for item in week.json()["tasks"]]
-        self.assertIn(dated["id"], task_ids)
-        self.assertIn(undated["id"], task_ids)
-        self.assertNotIn(private["id"], task_ids)
-        backlog_item = next(item for item in week.json()["items"] if item["id"] == undated["id"])
-        self.assertIsNone(backlog_item["starts_at"])
-        self.assertEqual(backlog_item["item_type"], "task")
+        member = TestClient(create_app(self.settings, session_factory=self.factory))
+        csrf = member.get("/api/v2/auth/csrf").json()["csrf_token"]
+        login = member.post(
+            "/api/v2/auth/login",
+            json={"username": "agenda-member", "password": "family password"},
+            headers={"x-csrf-token": csrf},
+        )
+        self.assertEqual(login.status_code, 200, login.text)
+        try:
+            day = member.get("/api/v2/calendar/events/agenda", params=params)
+            self.assertEqual(day.status_code, 200, day.text)
+            self.assertNotIn(undated["id"], [item["id"] for item in day.json()["tasks"]])
+            week = member.get(
+                "/api/v2/calendar/events/agenda",
+                params={**params, "include_undated": "true"},
+            )
+            self.assertEqual(week.status_code, 200, week.text)
+            task_ids = [item["id"] for item in week.json()["tasks"]]
+            self.assertIn(dated["id"], task_ids)
+            self.assertIn(undated["id"], task_ids)
+            self.assertNotIn(private["id"], task_ids)
+            backlog_item = next(item for item in week.json()["items"] if item["id"] == undated["id"])
+            self.assertIsNone(backlog_item["starts_at"])
+            self.assertEqual(backlog_item["item_type"], "task")
+        finally:
+            member.close()
 
     def test_batch_complete_advances_recurring_events_and_rejects_foreign_ids(self):
         one = self.client.post("/api/v2/calendar/events", json={

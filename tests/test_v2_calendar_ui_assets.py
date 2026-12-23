@@ -36,6 +36,11 @@ class V2CalendarUiAssetTests(unittest.TestCase):
         script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
         self.assertIn('"&include_undated=" + (calendarViewMode === "week" ? "true" : "false")', script)
 
+    def test_calendar_renders_undated_backlog_with_clear_labels(self):
+        script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
+        self.assertIn(': "Без даты"', script)
+        self.assertIn('? formatDate(item.starts_at) : "Без срока"', script)
+
     def test_dated_menu_shopping_form_calls_bulk_add_api(self):
         template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
         script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
