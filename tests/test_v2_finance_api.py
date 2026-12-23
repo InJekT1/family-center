@@ -609,5 +609,36 @@ class V2FinanceApiTests(unittest.TestCase):
         self.assertEqual(next(row for row in saved if row["id"] == transaction_id)["amount"], 1450.75)
 
 
+    def test_monthly_trend_aggregates_visible_family_transactions_and_hides_private_entries(self):
+        today = date.today()
+        with Session(self.engine) as db:
+            period = finance_service.get_or_create_current_period(db, self.family_id, today)
+            db.add_all([
+                FinanceTransaction(family_id=self.family_id, period_id=period.id, user_id=1,
+                    entry_type="income", category="Зарплата", amount=100000,
+                    comment="", is_personal=False, is_salary_contribution=False,
+                    occurred_at=datetime.combine(today, datetime.min.time())),
+                FinanceTransaction(family_id=self.family_id, period_id=period.id, user_id=1,
+                    entry_type="expense", category="Продукты", amount=12500,
+                    comment="", is_personal=False, is_salary_contribution=False,
+                    occurred_at=datetime.combine(today, datetime.min.time())),
+                FinanceTransaction(family_id=self.family_id, period_id=period.id, user_id=2,
+                    entry_type="expense", category="Личное", amount=7000,
+                    comment="", is_personal=True, is_salary_contribution=False,
+                    occurred_at=datetime.combine(today, datetime.min.time())),
+            ])
+            db.commit()
+        response = self.client.get("/api/v2/finance/trend?months=6")
+        self.assertEqual(response.status_code, 200, response.text)
+        data = response.json()
+        self.assertEqual(len(data["months"]), 6)
+        current = data["months"][-1]
+        self.assertEqual(current["income"], 100000.0)
+        self.assertEqual(current["expense"], 12500.0)
+        self.assertEqual(current["balance"], 87500.0)
+        self.assertEqual(data["category_expenses"], [{"category": "Продукты", "amount": 12500.0}])
+        self.assertEqual(self.client.get("/api/v2/finance/trend?months=48").status_code, 422)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -631,6 +631,57 @@ def spending_forecast(db: Session, user: User, timezone_name: str = "Europe/Mosc
     }
 
 
+
+def monthly_trend(db: Session, user: User, months: int = 12,
+                  timezone_name: str = "Europe/Moscow") -> dict:
+    """Return family-visible monthly income/expense history, excluding other members' private entries."""
+    if not user.family_id:
+        return {"months": [], "category_expenses": []}
+    today = datetime.now(ZoneInfo(timezone_name)).date()
+    current_month = today.replace(day=1)
+    first_index = current_month.year * 12 + current_month.month - 1 - (months - 1)
+    first_year, first_month_zero = divmod(first_index, 12)
+    first_month = date(first_year, first_month_zero + 1, 1)
+    next_index = current_month.year * 12 + current_month.month
+    next_year, next_month_zero = divmod(next_index, 12)
+    after_last = date(next_year, next_month_zero + 1, 1)
+    rows = db.query(FinanceTransaction).filter(
+        FinanceTransaction.family_id == user.family_id,
+        FinanceTransaction.occurred_at >= datetime.combine(first_month, datetime.min.time()),
+        FinanceTransaction.occurred_at < datetime.combine(after_last, datetime.min.time()),
+    ).order_by(FinanceTransaction.occurred_at.asc(), FinanceTransaction.id.asc()).all()
+    visible = [row for row in rows if not row.is_personal or row.user_id == user.id]
+    buckets = {}
+    cursor = first_month
+    for _ in range(months):
+        key = cursor.strftime("%Y-%m")
+        buckets[key] = {"month": key, "income": 0.0, "expense": 0.0, "balance": 0.0}
+        index = cursor.year * 12 + cursor.month
+        year, month_zero = divmod(index, 12)
+        cursor = date(year, month_zero + 1, 1)
+    categories = {}
+    for row in visible:
+        key = row.occurred_at.strftime("%Y-%m")
+        bucket = buckets.get(key)
+        if bucket is None:
+            continue
+        amount = round(float(row.amount), 2)
+        if row.entry_type == "income":
+            bucket["income"] = round(bucket["income"] + amount, 2)
+            bucket["balance"] = round(bucket["balance"] + amount, 2)
+        else:
+            bucket["expense"] = round(bucket["expense"] + amount, 2)
+            bucket["balance"] = round(bucket["balance"] - amount, 2)
+            categories[row.category] = round(categories.get(row.category, 0.0) + amount, 2)
+    return {
+        "months": list(buckets.values()),
+        "category_expenses": [
+            {"category": name, "amount": amount}
+            for name, amount in sorted(categories.items(), key=lambda item: (-item[1], item[0].casefold()))
+        ],
+    }
+
+
 def list_mandatory_runs(db: Session, user: User, period_id: int | None = None):
     """Return payment runs only for mandatory definitions visible to this member."""
     if not user.family_id:

@@ -37,6 +37,15 @@ def build_finance_router(session_dependency):
             raise HTTPException(status_code=403, detail="Пользователь не состоит в семье")
         return service.spending_forecast(db, user, request.app.state.settings.timezone_name)
 
+    @router.get("/trend")
+    def trend(request: Request, months: int = 12,
+              user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        if not user.family_id:
+            raise HTTPException(status_code=403, detail="Пользователь не состоит в семье")
+        if months < 1 or months > 36:
+            raise HTTPException(status_code=422, detail="Период аналитики должен быть от 1 до 36 месяцев")
+        return service.monthly_trend(db, user, months, request.app.state.settings.timezone_name)
+
     @router.get("/breakdown")
     def breakdown(period_id: int | None = None, user: User = Depends(current_user),
                   db: Session = Depends(session_dependency)):
