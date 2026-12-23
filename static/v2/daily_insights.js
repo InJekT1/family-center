@@ -22,6 +22,9 @@
       panel.id = "fc-daily-insights";
       panel.className = "fc-card fc-card-wide";
       panel.setAttribute("aria-label", "План действий по пяти направлениям");
+      const style = document.createElement("style");
+      style.textContent = ".fc-insights-list{display:grid;gap:0}.fc-insight-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--fc-border,rgba(128,128,128,.2))}.fc-insight-row:last-child{border-bottom:0}.fc-insight-row>div{min-width:0}.fc-insight-row strong{display:block}.fc-insight-row p{margin:4px 0 0;font-size:.88rem;opacity:.8}.fc-insight-row button{flex:0 0 auto;max-width:45%;white-space:normal}@media(max-width:520px){.fc-insight-row{align-items:flex-start;flex-direction:column}.fc-insight-row button{max-width:100%}}";
+      panel.append(style);
       const heading = document.createElement("div");
       heading.className = "fc-card-head";
       const title = document.createElement("div");
