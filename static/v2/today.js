@@ -27,6 +27,13 @@
   let csrfToken = "";
   const sectionTargets = new Set(["today", "family", "shopping", "finance", "development"]);
   let activeSection = "today";
+  const sectionMeta = {
+    today: { title: "Сегодня", eyebrow: "Семейная панель", description: "Самое важное — коротко и на одном экране.", label: "Главное за сегодня" },
+    family: { title: "Семья", eyebrow: "Близкие и дом", description: "Семейные события, автомобиль и общие настройки.", label: "Раздел семьи" },
+    shopping: { title: "Покупки", eyebrow: "Дом и продукты", description: "Списки, магазины, меню и история покупок.", label: "Раздел покупок" },
+    finance: { title: "Финансы", eyebrow: "Семейный бюджет", description: "Доходы, расходы и состояние бюджета.", label: "Раздел финансов" },
+    development: { title: "Развитие и здоровье", eyebrow: "Забота о себе и семье", description: "Здоровье, лекарства и обучение.", label: "Раздел развития и здоровья" }
+  };
   const setSection = (section) => {
     if (!sectionTargets.has(section)) return;
     activeSection = section;
@@ -34,6 +41,19 @@
     document.querySelectorAll("[data-section]").forEach((panel) => {
       panel.hidden = panel.dataset.section !== section;
     });
+    const meta = sectionMeta[section];
+    const heading = document.getElementById("today-title");
+    const eyebrow = document.querySelector(".fc-heading .fc-eyebrow");
+    const description = document.querySelector(".fc-heading p");
+    const grid = document.querySelector(".fc-grid");
+    if (heading) heading.textContent = meta.title;
+    if (eyebrow) eyebrow.textContent = meta.eyebrow;
+    if (description) description.textContent = meta.description;
+    if (grid) grid.setAttribute("aria-label", meta.label);
+    document.documentElement.dataset.fcSection = section;
+    document.title = meta.title + " · Family Center";
+    const customizer = document.querySelector(".fc-dashboard-customizer");
+    if (customizer) customizer.hidden = section !== "today";
     document.querySelectorAll("[data-section-target]").forEach((button) => {
       if (button.dataset.sectionTarget === section) button.setAttribute("aria-current", "page");
       else button.removeAttribute("aria-current");
@@ -134,9 +154,9 @@
       });
       const taskToggle = document.getElementById("tasks-show-all");
       const taskCount = document.getElementById("tasks-visible-count");
-      const visibleTasks = showAllDashboardTasks ? ordered : ordered.slice(0, 8);
+      const visibleTasks = showAllDashboardTasks ? ordered : ordered.slice(0, 5);
       if (taskToggle) {
-        taskToggle.hidden = ordered.length <= 8;
+        taskToggle.hidden = ordered.length <= 5;
         taskToggle.textContent = showAllDashboardTasks ? "Свернуть список" : "Показать все (" + ordered.length + ")";
         taskToggle.setAttribute("aria-expanded", String(showAllDashboardTasks));
       }
