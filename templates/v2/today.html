@@ -104,6 +104,23 @@
         <form class="fc-quick-form" id="quick-task-form">
           <input name="title" maxlength="200" placeholder="Новая задача" aria-label="Новая задача" required>
           <input name="due_at" type="datetime-local" aria-label="Срок задачи (необязательно)" title="Срок задачи (необязательно)">
+          <details class="fc-task-create-assignees fc-task-create-repeat">
+            <summary>Повтор задачи</summary>
+            <label class="fc-form-hint" for="quick-task-repeat">Период</label>
+            <select id="quick-task-repeat" name="repeat_interval" aria-label="Период повторения задачи">
+              <option value="once">Без повтора</option>
+              <option value="daily">Каждый день</option>
+              <option value="weekly">Каждую неделю</option>
+              <option value="monthly">Каждый месяц</option>
+              <option value="3months">Каждые 3 месяца</option>
+              <option value="6months">Каждые 6 месяцев</option>
+              <option value="yearly">Каждый год</option>
+              <option value="custom">Своя дата</option>
+            </select>
+            <label id="quick-task-custom-next-wrap" class="fc-form-hint" for="quick-task-custom-next" hidden>Следующее выполнение</label>
+            <input id="quick-task-custom-next" name="custom_next_at" type="datetime-local" aria-label="Следующая дата повторяющейся задачи" hidden>
+            <small class="fc-form-hint">Для повтора обязательно укажите срок задачи.</small>
+          </details>
           <details class="fc-task-create-assignees">
             <summary>Назначить исполнителей</summary>
             <div id="quick-task-assignees" class="fc-task-assignees" aria-label="Исполнители задачи">
