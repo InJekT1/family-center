@@ -665,4 +665,51 @@ def build_extended_router(session_dependency):
         rows = db.scalars(select(MedicationDose).where(MedicationDose.course_id == course_id).order_by(MedicationDose.scheduled_at.desc()).limit(200)).all()
         return {"items": [{"id": x.id, "scheduled_at": x.scheduled_at, "state": x.state, "note": x.note, "user_id": x.user_id, "can_delete": x.user_id == user.id or course.owner_id == user.id or user.is_admin, "recorded_at": x.recorded_at.isoformat()} for x in rows]}
 
+
+    @router.get("/api/v2/health/medication-courses/{course_id}/adherence")
+    def medication_adherence(course_id: int, user: User = Depends(current_user),
+                             db: Session = Depends(session_dependency)):
+        _family(user)
+        course = db.scalar(select(MedicationCourse).where(
+            MedicationCourse.id == course_id,
+            MedicationCourse.family_id == user.family_id,
+            (MedicationCourse.is_shared.is_(True) | (MedicationCourse.owner_id == user.id)),
+        ))
+        if course is None:
+            raise HTTPException(status_code=404, detail="Курс лечения не найден")
+        today = date.today()
+        start = date.fromisoformat(course.start_date)
+        end = min(date.fromisoformat(course.end_date), today) if course.end_date else today
+        schedule = json.loads(course.schedule_json or "[]")
+        expected_slots = set()
+        if start <= end:
+            day = start
+            while day <= end:
+                for scheduled_time in schedule:
+                    expected_slots.add(f"{day.isoformat()}T{scheduled_time}")
+                day += timedelta(days=1)
+        now = datetime.now()
+        due_slots = {slot for slot in expected_slots
+                     if datetime.fromisoformat(slot) <= now}
+        rows = db.scalars(select(MedicationDose).where(
+            MedicationDose.course_id == course.id,
+            MedicationDose.family_id == user.family_id,
+        )).all()
+        recorded = {row.scheduled_at: row.state for row in rows if row.scheduled_at in due_slots}
+        taken = sum(state == "taken" for state in recorded.values())
+        skipped = sum(state == "skipped" for state in recorded.values())
+        overdue_unrecorded = max(0, len(due_slots) - len(recorded))
+        future_pending = len(expected_slots) - len(due_slots)
+        denominator = taken + skipped
+        return {
+            "course_id": course.id,
+            "expected_due_count": len(due_slots),
+            "taken_count": taken,
+            "skipped_count": skipped,
+            "unrecorded_overdue_count": overdue_unrecorded,
+            "future_pending_count": future_pending,
+            "adherence_percent": round(taken / denominator * 100, 1) if denominator else None,
+            "recorded_count": denominator,
+        }
+
     return router

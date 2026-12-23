@@ -336,5 +336,31 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         self.assertEqual(self.owner.get(f"/api/v2/health/medication-courses/{course_id}/doses").json()["items"], [])
 
 
+    def test_medication_adherence_counts_taken_skipped_and_unrecorded_doses(self):
+        yesterday = (date.today() - timedelta(days=1)).isoformat()
+        created = self.owner.post("/api/v2/health/medication-courses", json={
+            "member_name": "Synthetic member", "medicine_name": "Example medicine",
+            "start_date": yesterday, "end_date": yesterday,
+            "schedule": ["00:01", "00:02"], "is_shared": True,
+        }, headers=self._headers(self.owner))
+        self.assertEqual(created.status_code, 201, created.text)
+        course_id = created.json()["id"]
+        taken = self.owner.post(f"/api/v2/health/medication-courses/{course_id}/doses", json={
+            "scheduled_at": f"{yesterday}T00:01", "state": "taken",
+        }, headers=self._headers(self.owner)})
+        skipped = self.member.post(f"/api/v2/health/medication-courses/{course_id}/doses", json={
+            "scheduled_at": f"{yesterday}T00:02", "state": "skipped",
+        }, headers=self._headers(self.member)})
+        self.assertEqual(taken.status_code, 201, taken.text)
+        self.assertEqual(skipped.status_code, 201, skipped.text)
+        summary = self.owner.get(f"/api/v2/health/medication-courses/{course_id}/adherence")
+        self.assertEqual(summary.status_code, 200, summary.text)
+        self.assertEqual(summary.json()["expected_due_count"], 2)
+        self.assertEqual(summary.json()["taken_count"], 1)
+        self.assertEqual(summary.json()["skipped_count"], 1)
+        self.assertEqual(summary.json()["adherence_percent"], 50.0)
+        self.assertEqual(self.outsider.get(f"/api/v2/health/medication-courses/{course_id}/adherence").status_code, 409)
+
+
 if __name__ == "__main__":
     unittest.main()
