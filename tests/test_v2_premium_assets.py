@@ -140,6 +140,23 @@ class PremiumDashboardAssetTests(unittest.TestCase):
         self.assertIn('name="assigned_user_ids"', self.script)
         self.assertIn("assigned_user_ids:", self.script)
 
+    def test_quick_task_creation_supports_all_server_recurrence_intervals(self):
+        for interval in ("once", "daily", "weekly", "monthly", "3months", "6months", "yearly", "custom"):
+            with self.subTest(interval=interval):
+                self.assertIn(f'value="{interval}"', self.template)
+        self.assertIn('name="custom_next_at"', self.template)
+        self.assertIn("syncRepeatFields()", self.script)
+        self.assertIn("custom_next_at:", self.script)
+        self.assertIn('task.repeat_interval !== "once"', self.script)
+
+    def test_shopping_search_includes_item_notes(self):
+        self.assertIn("[item.title, item.quantity, item.store_name, item.notes]", self.script)
+
+    def test_birthday_search_can_be_cleared_with_escape(self):
+        birthdays = (ROOT / "static/v2/birthdays.js").read_text(encoding="utf-8")
+        self.assertIn('event.key !== "Escape"', birthdays)
+        self.assertIn('birthdaySearch = ""', birthdays)
+
     def test_weekly_menu_uses_native_picker_when_available(self):
         self.assertIn("picker.showPicker()", self.script)
         self.assertIn("picker.click()", self.script)
