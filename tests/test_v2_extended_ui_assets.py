@@ -59,3 +59,25 @@ class V2ExtendedUiAssetTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class V2ProfileAndNotificationWorkflowTests(unittest.TestCase):
+    def test_english_module_visibility_is_applied_from_profile_settings(self):
+        settings = (Path(__file__).resolve().parents[1] / "static/v2/settings.js").read_text(encoding="utf-8")
+        self.assertIn('show_english: "english-card"', settings)
+
+    def test_notification_categories_have_all_and_none_shortcuts(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        script = (root / "static/v2/extended.js").read_text(encoding="utf-8")
+        self.assertIn('id="notification-categories-all"', template)
+        self.assertIn('id="notification-categories-none"', template)
+        self.assertIn('getElementById("notification-categories-all")', script)
+        self.assertIn('getElementById("notification-categories-none")', script)
+
+    def test_english_lesson_has_slow_pronunciation_option(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        script = (root / "static/v2/english.js").read_text(encoding="utf-8")
+        self.assertIn('id="english-lesson-speak-slow"', template)
+        self.assertIn('speak(lessonCatalog()[lessonIndex].en, 0.62)', script)

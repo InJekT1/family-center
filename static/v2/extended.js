@@ -162,6 +162,14 @@
     try{await ctx.apiRequest("/api/v2/health/medication-courses/"+courseId+"/doses",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});form.reset();await openCourse(courseId);note("Отметка о приёме сохранена.");}
     catch(error){note(error.message);}finally{b.disabled=false;}
   });
+  $("notification-categories-all")?.addEventListener("click",()=>{
+    const form=$("notification-categories-form");
+    ["tasks","calendar","birthdays","shopping","health","chat","finance"].forEach(key=>{form.elements[key].checked=true;});
+  });
+  $("notification-categories-none")?.addEventListener("click",()=>{
+    const form=$("notification-categories-form");
+    ["tasks","calendar","birthdays","shopping","health","chat","finance"].forEach(key=>{form.elements[key].checked=false;});
+  });
   $("notification-categories-form")?.addEventListener("submit",async e=>{
     e.preventDefault();const form=e.currentTarget,b=form.querySelector("button[type=submit]"),status=$("notification-categories-note");b.disabled=true;
     const categories={};["tasks","calendar","birthdays","shopping","health","chat","finance"].forEach(k=>categories[k]=form.elements[k].checked);

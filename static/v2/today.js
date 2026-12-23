@@ -74,6 +74,8 @@
 
   let latestDashboardSnapshot = null;
 
+  let shoppingSearch = "";
+  let shoppingStoreFilter = "";
   const renderDashboard = (snapshot) => {
     latestDashboardSnapshot = snapshot;
     window.FCV2Priorities.render(snapshot);
@@ -229,6 +231,39 @@
     const shoppingList = document.getElementById("shopping-list");
     shoppingList.replaceChildren();
     const shoppingItems = snapshot.shopping?.items || [];
+    const shoppingSearchInput = document.getElementById("shopping-search");
+    const shoppingStoreSelect = document.getElementById("shopping-store-filter");
+    if (shoppingSearchInput && !shoppingSearchInput.dataset.initialized) {
+      shoppingSearchInput.addEventListener("input", () => {
+        shoppingSearch = shoppingSearchInput.value.trim().toLocaleLowerCase("ru-RU");
+        if (latestDashboardSnapshot) renderDashboard(latestDashboardSnapshot);
+      });
+      shoppingSearchInput.dataset.initialized = "true";
+    }
+    if (shoppingStoreSelect && !shoppingStoreSelect.dataset.initialized) {
+      shoppingStoreSelect.addEventListener("change", () => {
+        shoppingStoreFilter = shoppingStoreSelect.value;
+        if (latestDashboardSnapshot) renderDashboard(latestDashboardSnapshot);
+      });
+      shoppingStoreSelect.dataset.initialized = "true";
+    }
+    if (shoppingSearchInput) shoppingSearchInput.value = shoppingSearch;
+    if (shoppingStoreSelect) {
+      const stores = snapshot.shopping?.stores || [];
+      const knownStores = new Set(stores.map((store) => store.store_name).filter(Boolean));
+      if (shoppingStoreFilter && !knownStores.has(shoppingStoreFilter)) shoppingStoreFilter = "";
+      const current = shoppingStoreFilter;
+      shoppingStoreSelect.replaceChildren();
+      const all = document.createElement("option"); all.value = ""; all.textContent = "Все магазины"; shoppingStoreSelect.append(all);
+      stores.forEach((store) => { if (!store.store_name) return; const option = document.createElement("option"); option.value = store.store_name; option.textContent = store.store_name; shoppingStoreSelect.append(option); });
+      shoppingStoreSelect.value = current;
+    }
+    const filteredShoppingItems = shoppingItems.filter((item) => {
+      const text = [item.title, item.quantity, item.store_name].join(" ").toLocaleLowerCase("ru-RU");
+      return (!shoppingSearch || text.includes(shoppingSearch)) && (!shoppingStoreFilter || item.store_name === shoppingStoreFilter);
+    });
+    const shoppingFilterSummary = document.getElementById("shopping-filter-summary");
+    if (shoppingFilterSummary) shoppingFilterSummary.textContent = "Показано " + filteredShoppingItems.length + " из " + shoppingItems.length + " товаров";
     const purchaseAllButton = document.getElementById("shopping-purchase-all");
     if (purchaseAllButton) {
       purchaseAllButton.hidden = shoppingItems.length === 0;
@@ -275,13 +310,13 @@
         });
       }
     }
-    if (!shoppingItems.length) {
+    if (!filteredShoppingItems.length) {
       const empty = document.createElement("p");
       empty.className = "fc-list-empty";
-      empty.textContent = "Список пока пуст.";
+      empty.textContent = shoppingItems.length ? "По заданным условиям товары не найдены." : "Список пока пуст.";
       shoppingList.append(empty);
     }
-    shoppingItems.slice(0, 8).forEach((item) => {
+    filteredShoppingItems.forEach((item) => {
       const row = document.createElement("label");
       row.className = "fc-data-row fc-shopping-row";
       const checkbox = document.createElement("input");
@@ -319,6 +354,11 @@
     const weekList = document.getElementById("meal-week-list");
     weekList.replaceChildren();
     const weekItems = mealData.week || [];
+    const filledSlots = weekItems.filter((item) => Boolean(item.recipe_title || item.custom_title)).length;
+    const mealSummary = document.getElementById("meal-week-summary");
+    if (mealSummary) mealSummary.textContent = "Заполнено " + filledSlots + " из 21 приёма пищи на неделю · свободно " + (21 - filledSlots);
+    const mealProgress = document.getElementById("meal-week-progress");
+    if (mealProgress) mealProgress.style.width = Math.min(100, (filledSlots / 21) * 100) + "%";
     const recipeMap = new Map((mealData.recipes || []).map((recipe) => [String(recipe.id), recipe]));
     for (let day = 0; day < 7; day += 1) {
       const row = document.createElement("div");

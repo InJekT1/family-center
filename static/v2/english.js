@@ -799,7 +799,8 @@
     $("#english-lesson").hidden = true;
     $("#english-onboarding").hidden = false;
   });
-  $("#english-lesson-speak").addEventListener("click", () => speak(lessonCatalog()[lessonIndex].en));
+  $("#english-lesson-speak").addEventListener("click", () => speak(lessonCatalog()[lessonIndex].en, 0.82));
+  $("#english-lesson-speak-slow").addEventListener("click", () => speak(lessonCatalog()[lessonIndex].en, 0.62));
   $("#english-lesson-known").addEventListener("click", () => {
     const word = lessonCatalog()[lessonIndex];
     if (!state.known.includes(word.id)) state.known.push(word.id);

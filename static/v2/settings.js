@@ -60,7 +60,8 @@
       show_storage: "storage-card",
       show_auto: "vehicle-card",
       show_chat: "family-chat-card",
-      show_statuses: "family-status-card"
+      show_statuses: "family-status-card",
+      show_english: "english-card"
     };
     Object.entries(sectionVisibility).forEach(([flag, id]) => {
       const ids = Array.isArray(id) ? id : [id];

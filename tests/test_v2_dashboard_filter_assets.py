@@ -93,3 +93,22 @@ class V2DashboardAdditionalWorkflowTests(unittest.TestCase):
         script = (root / "static/v2/english.js").read_text(encoding="utf-8")
         self.assertIn('id="english-word-speak-slow"', template)
         self.assertIn("speak(word.en, 0.62)", script)
+
+
+class V2ShoppingAndMealsWorkflowTests(unittest.TestCase):
+    def test_shopping_can_search_and_filter_all_items_by_store(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn('id="shopping-search"', template)
+        self.assertIn('id="shopping-store-filter"', template)
+        self.assertIn("filteredShoppingItems", script)
+        self.assertNotIn("shoppingItems.slice(0, 8)", script)
+
+    def test_weekly_menu_shows_completion_ratio(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn('id="meal-week-summary"', template)
+        self.assertIn('id="meal-week-progress"', template)
+        self.assertIn("filledSlots", script)

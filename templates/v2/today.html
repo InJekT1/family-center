@@ -262,6 +262,8 @@
           <span class="fc-card-link">Список</span>
         </div>
         <div class="fc-shopping-count" id="shopping-count">0 товаров</div>
+        <div class="fc-calendar-task-tools fc-shopping-filters"><input id="shopping-search" type="search" maxlength="120" placeholder="Найти товар" aria-label="Поиск товара"><select id="shopping-store-filter" aria-label="Фильтр по магазину"><option value="">Все магазины</option></select></div>
+        <p id="shopping-filter-summary" class="fc-form-hint" aria-live="polite"></p>
         <div class="fc-data-list" id="shopping-store-summary" aria-live="polite"><p class="fc-list-empty">Сводка по магазинам появится здесь.</p></div>
         <div class="fc-data-list" id="shopping-list"><p class="fc-list-empty">Список пока пуст.</p></div>
         <button type="button" class="fc-small-button" id="shopping-purchase-all" hidden>Отметить список купленным</button>
@@ -281,6 +283,7 @@
           <div class="fc-card-title"><span class="fc-card-icon">◒</span> Меню на сегодня</div>
           <span class="fc-card-link">Меню недели</span>
         </div>
+        <p id="meal-week-summary" class="fc-form-hint" aria-live="polite"></p><div class="fc-english-progress" aria-hidden="true"><span id="meal-week-progress"></span></div>
         <div class="fc-meal-week" id="meal-week-list"><p class="fc-list-empty">Меню пока не заполнено.</p></div>
         <details class="fc-meal-tools">
           <summary>Мои рецепты и ингредиенты</summary>
@@ -430,7 +433,7 @@
               <div class="fc-english-letter" id="english-lesson-term">Hello</div>
               <div id="english-lesson-translation">Привет</div>
               <div class="fc-english-pronunciation" id="english-lesson-pronunciation">хэлоу</div>
-              <button type="button" class="fc-small-button" id="english-lesson-speak">Прослушать</button>
+              <button type="button" class="fc-small-button" id="english-lesson-speak">Обычная скорость</button><button type="button" class="fc-small-button" id="english-lesson-speak-slow">Медленно</button>
             </div>
             <p id="english-lesson-example"></p>
             <p id="english-lesson-example-ru" class="fc-english-example-translation"></p>
@@ -732,7 +735,7 @@
           </form>
           <form class="fc-meal-form" id="notification-categories-form"><strong>Какие события показывать в уведомлениях</strong><div class="fc-settings-checks">
             <label class="fc-check-line"><input type="checkbox" name="tasks" checked> Задачи</label><label class="fc-check-line"><input type="checkbox" name="calendar" checked> Календарь</label><label class="fc-check-line"><input type="checkbox" name="birthdays" checked> Дни рождения</label><label class="fc-check-line"><input type="checkbox" name="shopping" checked> Покупки</label><label class="fc-check-line"><input type="checkbox" name="health" checked> Здоровье</label><label class="fc-check-line"><input type="checkbox" name="chat" checked> Чат</label><label class="fc-check-line"><input type="checkbox" name="finance" checked> Финансы</label>
-          </div><button type="submit" class="fc-small-button">Сохранить категории</button><p class="fc-form-hint" id="notification-categories-note" role="status" aria-live="polite"></p></form>
+          </div><div class="fc-settings-checks"><button type="button" class="fc-text-button" id="notification-categories-all">Включить всё</button><button type="button" class="fc-text-button" id="notification-categories-none">Отключить всё</button></div><button type="submit" class="fc-small-button">Сохранить категории</button><p class="fc-form-hint" id="notification-categories-note" role="status" aria-live="polite"></p></form>
           <form class="fc-meal-form" id="password-form">
             <input name="current_password" type="password" maxlength="1024" placeholder="Текущий пароль" autocomplete="current-password" required>
             <input name="new_password" type="password" minlength="12" maxlength="1024" placeholder="Новый пароль (от 12 символов)" autocomplete="new-password" required>
