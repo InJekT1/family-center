@@ -159,7 +159,7 @@ class V2DailyInsightsAssetTests(unittest.TestCase):
     def test_repeat_purchase_reuses_history_fields_and_posts_to_active_list(self):
         self.assertIn('method: "POST"', self.script)
         self.assertIn('"/api/v2/shopping/items"', self.script)
-        for marker in ('frequent.item.title', 'frequent.item.quantity', 'frequent.item.store_name', 'frequent.item.notes'):
+        for marker in ('frequent.title', 'frequent.quantity', 'frequent.store_name', 'frequent.notes'):
             self.assertIn(marker, self.script)
 
     def test_insights_render_text_safely_and_stale_responses_are_ignored(self):
