@@ -54,9 +54,10 @@ def build_dashboard_router(session_dependency):
         home_items = list_home_items(db, user)
         home_reminders = list_home_reminders(db, user, today)
         priorities = []
+        local_now = datetime.now(ZoneInfo(settings.timezone_name)).replace(tzinfo=None)
         for task in open_tasks:
             if task.due_at is not None and task.due_at.date() <= today:
-                overdue = task.due_at.date() < today
+                overdue = task.due_at < local_now
                 priorities.append({
                     "kind": "task", "title": task.title,
                     "detail": "Просрочено" if overdue else "Задача",

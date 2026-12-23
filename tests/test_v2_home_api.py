@@ -104,6 +104,27 @@ class V2HomeApiTests(unittest.TestCase):
         no_csrf = self.owner.post("/api/v2/home/items", json={"item_name": "No CSRF"})
         self.assertEqual(no_csrf.status_code, 403)
 
+    def test_home_item_rejects_warranty_or_maintenance_before_purchase(self):
+        headers = {"x-csrf-token": self._csrf(self.owner)}
+        invalid_create = self.owner.post("/api/v2/home/items", json={
+            "item_name": "Неверная гарантия", "purchase_date": "2026-06-01",
+            "warranty_until": "2026-05-31",
+        }, headers=headers)
+        self.assertEqual(invalid_create.status_code, 422, invalid_create.text)
+
+        created = self.owner.post("/api/v2/home/items", json={
+            "item_name": "Существующая вещь", "purchase_date": "2026-06-01",
+            "warranty_until": "2027-06-01", "maintenance_date": "2026-07-01",
+        }, headers=headers)
+        self.assertEqual(created.status_code, 201, created.text)
+        item_id = created.json()["id"]
+        invalid_patch = self.owner.patch(f"/api/v2/home/items/{item_id}", json={
+            "warranty_until": "2026-05-01",
+        }, headers=headers)
+        self.assertEqual(invalid_patch.status_code, 422, invalid_patch.text)
+        unchanged = self.owner.get("/api/v2/home/items").json()["items"][0]
+        self.assertEqual(unchanged["warranty_until"], "2027-06-01")
+
     def test_patch_updates_only_supplied_fields_and_allows_clearing(self):
         headers = {"x-csrf-token": self._csrf(self.owner)}
         created = self.owner.post("/api/v2/home/items", json={

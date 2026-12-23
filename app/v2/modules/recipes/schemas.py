@@ -61,7 +61,7 @@ class RecipeShoppingRequest(BaseModel):
     def clean_selected_ingredients(cls, value: list[str] | None) -> list[str] | None:
         if value is None:
             return None
-        cleaned = [item.strip() for item in value if item.strip()]
+        cleaned = [" ".join(item.split()) for item in value if item.strip()]
         if not cleaned:
             raise ValueError("Выберите хотя бы один ингредиент")
         if len(cleaned) != len(set(item.casefold() for item in cleaned)):

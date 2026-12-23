@@ -191,6 +191,17 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         self.assertEqual(again.json()["created_count"], 0)
         self.assertEqual(again.json()["skipped_count"], 4)
 
+    def test_selected_recipe_ingredients_normalize_internal_whitespace(self):
+        recipe = self.create_recipe(title="Паста", ingredients="Томатная паста; Оливковое масло")
+        response = self.client.post(
+            f"/api/v2/recipes/{recipe['id']}/add-to-shopping",
+            json={"selected_ingredients": ["  Томатная   паста  "]},
+            headers=self.headers(),
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["created"], ["Томатная паста"])
+        self.assertEqual(response.json()["created_count"], 1)
+
     def test_recipe_selected_ingredients_and_access_control(self):
         recipe = self.create_recipe(ingredients="Творог, яйцо, мука")
         selected = self.client.post(

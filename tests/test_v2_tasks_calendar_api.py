@@ -92,6 +92,24 @@ class V2TaskCalendarApiTests(unittest.TestCase):
             204,
         )
 
+    def test_dashboard_marks_task_due_earlier_today_as_overdue_by_clock_time(self):
+        from datetime import datetime, timedelta
+        from zoneinfo import ZoneInfo
+
+        due_at = datetime.now(ZoneInfo("Europe/Moscow")).replace(tzinfo=None) - timedelta(minutes=5)
+        created = self.client.post("/api/v2/tasks", json={
+            "title": "Срок уже прошёл сегодня", "due_at": due_at.isoformat(),
+        }, headers=self.headers())
+        self.assertEqual(created.status_code, 201, created.text)
+
+        snapshot = self.client.get("/api/v2/dashboard/snapshot")
+        self.assertEqual(snapshot.status_code, 200)
+        priority = next(
+            item for item in snapshot.json()["priority_items"]
+            if item["title"] == "Срок уже прошёл сегодня"
+        )
+        self.assertEqual(priority["detail"], "Просрочено")
+
     def test_task_duplicate_copies_content_and_recurrence_becomes_one_off(self):
         created = self.client.post("/api/v2/tasks", json={
             "title": "Подготовить поездку", "notes": "Проверить документы",

@@ -94,6 +94,16 @@ def list_home_item_expenses(db: Session, user: User, item_id: int) -> list[dict]
     return [_serialize_expense(row) for row in rows]
 
 
+def _validate_home_item_dates(purchase_date: str, warranty_until: str, maintenance_date: str) -> None:
+    purchase = date.fromisoformat(purchase_date) if purchase_date else None
+    warranty = date.fromisoformat(warranty_until) if warranty_until else None
+    maintenance = date.fromisoformat(maintenance_date) if maintenance_date else None
+    if purchase and warranty and warranty < purchase:
+        raise ValueError("Гарантия не может закончиться раньше даты покупки")
+    if purchase and maintenance and maintenance < purchase:
+        raise ValueError("Дата обслуживания не может быть раньше даты покупки")
+
+
 class HomeItemPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     item_name: str = Field(min_length=1, max_length=180)
@@ -127,6 +137,11 @@ class HomeItemPayload(BaseModel):
             except ValueError as exc:
                 raise ValueError("Дата должна быть в формате ГГГГ-ММ-ДД") from exc
         return value
+
+    @model_validator(mode="after")
+    def validate_date_relationships(self):
+        _validate_home_item_dates(self.purchase_date, self.warranty_until, self.maintenance_date)
+        return self
 
 
 class HomeItemUpdate(BaseModel):
@@ -173,6 +188,12 @@ class HomeItemUpdate(BaseModel):
         except ValueError as exc:
             raise ValueError("Дата должна быть в формате ГГГГ-ММ-ДД") from exc
         return value
+
+    @model_validator(mode="after")
+    def validate_date_relationships_when_complete(self):
+        if all(key in self.model_fields_set for key in ("purchase_date", "warranty_until", "maintenance_date")):
+            _validate_home_item_dates(self.purchase_date or "", self.warranty_until or "", self.maintenance_date or "")
+        return self
 
 
 def _serialize(item: HomeItem, user_id: int) -> dict:
@@ -295,7 +316,19 @@ def build_home_router(session_dependency):
                    _csrf: Annotated[None, Depends(require_csrf)],
                    user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         item = _editable(db, user, item_id)
-        for key, value in payload.model_dump(exclude_unset=True).items():
+        changes = payload.model_dump(exclude_unset=True)
+        effective = {
+            "purchase_date": changes.get("purchase_date", item.purchase_date),
+            "warranty_until": changes.get("warranty_until", item.warranty_until),
+            "maintenance_date": changes.get("maintenance_date", item.maintenance_date),
+        }
+        try:
+            _validate_home_item_dates(
+                effective["purchase_date"], effective["warranty_until"], effective["maintenance_date"]
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        for key, value in changes.items():
             setattr(item, key, value.strip() if isinstance(value, str) else value)
         return _save(db, item, user)
 

@@ -1,6 +1,7 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from ..identity.auth import require_csrf
@@ -63,13 +64,15 @@ def build_meals_router(session_dependency):
         return service.add_weekly_ingredients_to_shopping(db, user, payload.store_name)
 
     @router.get("/dated")
-    def get_dated(from_date: date = Query(default_factory=date.today),
+    def get_dated(request: Request, from_date: date | None = None,
                   to_date: date | None = None, user: User = Depends(current_user),
                   db: Session = Depends(session_dependency)):
-        end = to_date or (from_date + timedelta(days=30))
-        if end < from_date or (end - from_date).days > 366:
+        timezone_name = request.app.state.settings.timezone_name
+        start = from_date or datetime.now(ZoneInfo(timezone_name)).date()
+        end = to_date or (start + timedelta(days=30))
+        if end < start or (end - start).days > 366:
             raise HTTPException(status_code=422, detail="Некорректный диапазон дат")
-        return {"items": service.list_dated_slots(db, user, from_date, end)}
+        return {"items": service.list_dated_slots(db, user, start, end)}
 
     @router.get("/dated/ingredients")
     def get_dated_ingredients(

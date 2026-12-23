@@ -128,6 +128,8 @@ def set_dated_slot(
 
 
 def delete_dated_slot(db: Session, user: User, plan_date: date, meal_type: str) -> bool:
+    if user.family_id is None or meal_type not in MEAL_TYPES:
+        return False
     row = db.scalar(select(DatedMealPlan).where(
         DatedMealPlan.family_id == user.family_id,
         DatedMealPlan.plan_date == plan_date,
