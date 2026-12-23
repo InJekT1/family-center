@@ -260,6 +260,17 @@
       stores.forEach((store) => { if (!store.store_name) return; const option = document.createElement("option"); option.value = store.store_name; option.textContent = store.store_name; shoppingStoreSelect.append(option); });
       shoppingStoreSelect.value = current;
     }
+    const shoppingReset = document.getElementById("shopping-filter-reset");
+    if (shoppingReset && !shoppingReset.dataset.initialized) {
+      shoppingReset.addEventListener("click", () => {
+        shoppingSearch = "";
+        shoppingStoreFilter = "";
+        if (shoppingSearchInput) shoppingSearchInput.value = "";
+        if (shoppingStoreSelect) shoppingStoreSelect.value = "";
+        if (latestDashboardSnapshot) renderDashboard(latestDashboardSnapshot);
+      });
+      shoppingReset.dataset.initialized = "true";
+    }
     const filteredShoppingItems = shoppingItems.filter((item) => {
       const text = [item.title, item.quantity, item.store_name].join(" ").toLocaleLowerCase("ru-RU");
       return (!shoppingSearch || text.includes(shoppingSearch)) && (!shoppingStoreFilter || item.store_name === shoppingStoreFilter);

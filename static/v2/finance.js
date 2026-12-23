@@ -273,6 +273,11 @@
     if (transactionSearch && !transactionSearch.dataset.initialized) {
       transactionSearch.addEventListener("input", renderTransactionList);
       transactionType?.addEventListener("change", renderTransactionList);
+      document.getElementById("finance-transaction-reset")?.addEventListener("click", () => {
+        if (transactionSearch) transactionSearch.value = "";
+        if (transactionType) transactionType.value = "all";
+        renderTransactionList();
+      });
       transactionSearch.dataset.initialized = "true";
     }
     renderTransactionList();

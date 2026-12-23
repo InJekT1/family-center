@@ -90,9 +90,14 @@
       list.append(empty);
     }
     visibleItems.sort((a, b) => {
-      const aReminder = a.reminder_date ? new Date(a.reminder_date + "T00:00:00").getTime() : Number.POSITIVE_INFINITY;
-      const bReminder = b.reminder_date ? new Date(b.reminder_date + "T00:00:00").getTime() : Number.POSITIVE_INFINITY;
-      return aReminder - bReminder || String(a.member_name || "").localeCompare(String(b.member_name || ""), "ru");
+      const rawA = a.reminder_date ? new Date(a.reminder_date + "T00:00:00").getTime() : Number.POSITIVE_INFINITY;
+      const rawB = b.reminder_date ? new Date(b.reminder_date + "T00:00:00").getTime() : Number.POSITIVE_INFINITY;
+      const aReminder = Number.isFinite(rawA) ? rawA : Number.POSITIVE_INFINITY;
+      const bReminder = Number.isFinite(rawB) ? rawB : Number.POSITIVE_INFINITY;
+      return aReminder - bReminder ||
+        String(a.member_name || "").localeCompare(String(b.member_name || ""), "ru") ||
+        String(a.title || "").localeCompare(String(b.title || ""), "ru") ||
+        Number(a.id || 0) - Number(b.id || 0);
     }).forEach((item) => {
       const row = document.createElement("article");
       row.className = "fc-health-row";

@@ -232,3 +232,38 @@ class V2DeterministicOrderingTests(unittest.TestCase):
     def test_frequent_shopping_recommendation_has_deterministic_tie_break(self):
         script = (self.root / "static/v2/daily_insights.js").read_text(encoding="utf-8")
         self.assertGreaterEqual(script.count('String(a.item.title || "").localeCompare(String(b.item.title || ""), "ru")'), 2)
+
+
+class V2FilterResetAndOrderingTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(__file__).resolve().parents[1]
+        self.template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+
+    def test_birthdays_filter_reset_restores_default_horizon_and_search(self):
+        script = (self.root / "static/v2/birthdays.js").read_text(encoding="utf-8")
+        self.assertIn('id="birthdays-filter-reset"', self.template)
+        self.assertIn('birthdayHorizon = "30"', script)
+        self.assertIn('birthdaySearch = ""', script)
+
+    def test_home_inventory_filter_reset_clears_all_controls(self):
+        script = (self.root / "static/v2/home.js").read_text(encoding="utf-8")
+        self.assertIn('id="home-filter-reset"', self.template)
+        self.assertIn('["home-category-filter", "home-room-filter", "home-shared-filter"]', script)
+        self.assertIn("applyHomeFilters();", script)
+
+    def test_shopping_filter_reset_clears_search_and_store(self):
+        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn('id="shopping-filter-reset"', self.template)
+        self.assertIn('shoppingSearch = ""', script)
+        self.assertIn('shoppingStoreFilter = ""', script)
+
+    def test_finance_filter_reset_restores_all_transactions(self):
+        script = (self.root / "static/v2/finance.js").read_text(encoding="utf-8")
+        self.assertIn('id="finance-transaction-reset"', self.template)
+        self.assertIn('transactionType.value = "all"', script)
+        self.assertIn("renderTransactionList();", script)
+
+    def test_health_reminder_sort_handles_invalid_dates_and_stable_ties(self):
+        script = (self.root / "static/v2/health.js").read_text(encoding="utf-8")
+        self.assertIn("Number.isFinite(rawA) ? rawA : Number.POSITIVE_INFINITY", script)
+        self.assertIn('String(a.title || "").localeCompare(String(b.title || ""), "ru")', script)

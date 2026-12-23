@@ -115,7 +115,7 @@
           <div class="fc-card-title"><span class="fc-card-icon">♡</span> Дни рождения</div>
           <span class="fc-card-link">Семья</span>
         </div>
-        <div class="fc-calendar-task-tools"><input id="birthdays-search" type="search" maxlength="100" placeholder="Найти день рождения" aria-label="Поиск дня рождения"><select id="birthdays-horizon" aria-label="Период дней рождения"><option value="all">Все даты</option><option value="7">7 дней</option><option value="30" selected>30 дней</option><option value="90">90 дней</option></select></div>
+        <div class="fc-calendar-task-tools"><input id="birthdays-search" type="search" maxlength="100" placeholder="Найти день рождения" aria-label="Поиск дня рождения"><select id="birthdays-horizon" aria-label="Период дней рождения"><option value="all">Все даты</option><option value="7">7 дней</option><option value="30" selected>30 дней</option><option value="90">90 дней</option></select><button type="button" class="fc-small-button" id="birthdays-filter-reset">Сбросить</button></div>
         <div class="fc-data-list" id="birthdays-list"><p class="fc-list-empty">Пока нет записей.</p></div>
         <button type="button" class="fc-text-button" id="birthdays-toggle" hidden>Показать все</button>
         <details class="fc-meal-tools">
@@ -204,6 +204,7 @@
         <div class="fc-calendar-task-tools fc-finance-filters">
           <input id="finance-transaction-search" type="search" maxlength="120" placeholder="Поиск по категории или комментарию" aria-label="Поиск финансовых операций">
           <select id="finance-transaction-type" aria-label="Тип финансовых операций"><option value="all">Все операции</option><option value="income">Доходы</option><option value="expense">Расходы</option></select>
+          <button type="button" class="fc-small-button" id="finance-transaction-reset">Сбросить</button>
         </div>
         <p id="finance-filter-summary" class="fc-form-hint" aria-live="polite"></p><div class="fc-data-list" id="finance-transactions"><p class="fc-list-empty">Операций пока нет.</p></div>
         <details class="fc-meal-tools" id="finance-breakdown-tools">
@@ -262,7 +263,7 @@
           <span class="fc-card-link">Список</span>
         </div>
         <div class="fc-shopping-count" id="shopping-count">0 товаров</div>
-        <div class="fc-calendar-task-tools fc-shopping-filters"><input id="shopping-search" type="search" maxlength="120" placeholder="Найти товар" aria-label="Поиск товара"><select id="shopping-store-filter" aria-label="Фильтр по магазину"><option value="">Все магазины</option></select></div>
+        <div class="fc-calendar-task-tools fc-shopping-filters"><input id="shopping-search" type="search" maxlength="120" placeholder="Найти товар" aria-label="Поиск товара"><select id="shopping-store-filter" aria-label="Фильтр по магазину"><option value="">Все магазины</option></select><button type="button" class="fc-small-button" id="shopping-filter-reset">Сбросить</button></div>
         <p id="shopping-filter-summary" class="fc-form-hint" aria-live="polite"></p>
         <div class="fc-data-list" id="shopping-store-summary" aria-live="polite"><p class="fc-list-empty">Сводка по магазинам появится здесь.</p></div>
         <div class="fc-data-list" id="shopping-list"><p class="fc-list-empty">Список пока пуст.</p></div>
@@ -602,6 +603,7 @@
           <select id="home-shared-filter" aria-label="Видимость вещи">
             <option value="">Все вещи</option><option value="true">Общие</option><option value="false">Личные</option>
           </select>
+          <button type="button" class="fc-small-button" id="home-filter-reset">Сбросить</button>
         </div>
         <div class="fc-home-list" id="home-list"><p class="fc-list-empty">Загрузка каталога…</p></div>
         <details class="fc-meal-tools">

@@ -172,6 +172,15 @@
     document.getElementById("home-room-filter")].forEach((control) =>
       control?.addEventListener("input", scheduleHomeFilter));
   document.getElementById("home-shared-filter")?.addEventListener("change", applyHomeFilters);
+  document.getElementById("home-filter-reset")?.addEventListener("click", () => {
+    search.value = "";
+    ["home-category-filter", "home-room-filter", "home-shared-filter"].forEach((id) => {
+      const control = document.getElementById(id);
+      if (control) control.value = "";
+    });
+    clearTimeout(searchTimer);
+    applyHomeFilters();
+  });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const button = form.querySelector("button[type=submit]");

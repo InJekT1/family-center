@@ -28,6 +28,18 @@
       horizon.dataset.initialized = "true";
     }
     if (horizon) horizon.value = birthdayHorizon;
+    const resetFilters = document.getElementById("birthdays-filter-reset");
+    if (resetFilters && !resetFilters.dataset.initialized) {
+      resetFilters.addEventListener("click", () => {
+        birthdaySearch = "";
+        birthdayHorizon = "30";
+        showAllBirthdays = false;
+        if (search) search.value = "";
+        if (horizon) horizon.value = birthdayHorizon;
+        renderBirthdays(lastSnapshot, lastContext);
+      });
+      resetFilters.dataset.initialized = "true";
+    }
     const filteredBirthdays = birthdays.filter((item) =>
       [item.person_name, item.gift_ideas].join(" ").toLocaleLowerCase("ru").includes(birthdaySearch) &&
       (birthdayHorizon === "all" || Number(item.days_until) <= Number(birthdayHorizon)))
