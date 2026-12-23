@@ -64,7 +64,8 @@ def rotate_invite_code(db: Session, user: User) -> dict:
 
 
 def join_family(db: Session, user: User, invite_code: str) -> dict:
-    code = invite_code.strip()
+    # Invite codes are generated uppercase; normalize user input for case-insensitive entry.
+    code = invite_code.strip().upper()
     if not code:
         raise HTTPException(status_code=422, detail="Введите код приглашения")
     family = repository.get_family_by_invite_code(db, code)
