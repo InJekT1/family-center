@@ -368,11 +368,10 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
             "oil_interval": 10000, "last_oil_mileage": 45000,
         }, headers=self._headers(self.owner))
         vehicle_id = vehicle.json()["id"]
-        due_date = (date.today() + timedelta(days=10)).isoformat()
         created = self.owner.post(f"/api/v2/vehicles/{vehicle_id}/maintenance", json={
             "item_name": "Тормозная жидкость", "interval_km": 20000,
-            "interval_months": 24, "last_service_mileage": 40000,
-            "last_service_date": (date.today() - timedelta(days=720)).isoformat(),
+            "interval_months": 12, "last_service_mileage": 40000,
+            "last_service_date": (date.today() - timedelta(days=350)).isoformat(),
         }, headers=self._headers(self.owner))
         self.assertEqual(created.status_code, 201, created.text)
         rules = self.owner.get(f"/api/v2/vehicles/{vehicle_id}/maintenance").json()["items"]
