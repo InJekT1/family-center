@@ -10,6 +10,9 @@ class V2FinanceUiAssetTests(unittest.TestCase):
         self.assertIn("target_remaining", finance)
         self.assertIn('role", "progressbar"', finance)
         self.assertIn("Цель достигнута", finance)
+        styles = (root / "static/v2/premium.css").read_text(encoding="utf-8")
+        self.assertIn(".fc-finance-goal-track", styles)
+        self.assertIn(".fc-finance-goal-progress", styles)
 
     def test_account_transfer_and_history_are_available_in_the_funds_panel(self):
         root = Path(__file__).resolve().parents[1]

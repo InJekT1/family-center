@@ -147,6 +147,10 @@ body {
 .fc-finance-account-history { padding: 4px 8px 8px; }
 .fc-finance-history-row { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; font-size: 12px; }
 .fc-finance-history-row strong { white-space: nowrap; }
+.fc-finance-goal-progress { display: grid; gap: 5px; padding: 2px 0 8px; }
+.fc-finance-goal-progress small { color: var(--fc-muted); font-size: 11px; }
+.fc-finance-goal-track { height: 6px; overflow: hidden; border-radius: 999px; background: var(--fc-surface-3); }
+.fc-finance-goal-track span { display: block; height: 100%; border-radius: inherit; background: var(--fc-accent); transition: width .2s ease; }
 .fc-finance-account-row { min-height: 44px; font-size: 12px; }
 .fc-finance-account-row input { padding: 7px; font-size: 12px; }
 .fc-finance-account-row button { min-width: 34px; min-height: 34px; border-radius: 10px; }
