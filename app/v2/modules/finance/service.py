@@ -54,9 +54,10 @@ def create_transaction(db: Session, user: User, payload: FinanceTransactionCreat
             )
     if period.status != "open":
         raise ValueError("Финансовый период закрыт")
-    occurred_at = (
-        datetime.combine(occurred_on, local_now.time().replace(tzinfo=None))
-        if occurred_on is not None else datetime.utcnow()
+    # Finance timestamps are stored as naive local wall time throughout this
+    # module. Keep the default path consistent with explicitly backdated entries.
+    occurred_at = datetime.combine(
+        occurred_on or local_now.date(), local_now.time().replace(tzinfo=None)
     )
     item = FinanceTransaction(
         family_id=user.family_id, period_id=period.id, user_id=user.id,
