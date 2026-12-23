@@ -13,14 +13,22 @@ depends_on = None
 
 
 def upgrade():
-    op.add_column(
-        "calendar_events",
-        sa.Column("recurrence_root_id", sa.Integer(),
-                  sa.ForeignKey("calendar_events.id", ondelete="SET NULL"), nullable=True),
-    )
-    op.create_index("ix_calendar_events_recurrence_root_id", "calendar_events", ["recurrence_root_id"])
+    # Batch mode is required for SQLite staging rehearsals because adding a
+    # foreign-key constraint with ALTER TABLE is not supported there.
+    with op.batch_alter_table("calendar_events", recreate="auto") as batch_op:
+        batch_op.add_column(sa.Column("recurrence_root_id", sa.Integer(), nullable=True))
+        batch_op.create_foreign_key(
+            "fk_calendar_events_recurrence_root_id",
+            "calendar_events",
+            ["recurrence_root_id"],
+            ["id"],
+            ondelete="SET NULL",
+        )
+        batch_op.create_index("ix_calendar_events_recurrence_root_id", ["recurrence_root_id"])
 
 
 def downgrade():
-    op.drop_index("ix_calendar_events_recurrence_root_id", table_name="calendar_events")
-    op.drop_column("calendar_events", "recurrence_root_id")
+    with op.batch_alter_table("calendar_events", recreate="auto") as batch_op:
+        batch_op.drop_index("ix_calendar_events_recurrence_root_id")
+        batch_op.drop_constraint("fk_calendar_events_recurrence_root_id", type_="foreignkey")
+        batch_op.drop_column("recurrence_root_id")
