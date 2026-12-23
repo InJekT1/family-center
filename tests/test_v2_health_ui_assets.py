@@ -15,6 +15,10 @@ class V2HealthUiAssetTests(unittest.TestCase):
         self.assertIn("Измерение сохранено.", script)
         self.assertIn("к предыдущему:", script)
         self.assertIn("delta.toFixed(1)", script)
+        self.assertIn('id="growth-filter-from"', template)
+        self.assertIn('id="growth-filter-to"', template)
+        self.assertIn('date_from', script)
+        self.assertIn('growth-filter-reset', script)
 
 
 if __name__ == "__main__":

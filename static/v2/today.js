@@ -104,6 +104,16 @@
 
     const tasksList = document.getElementById("tasks-list");
     const renderTaskRows = (items) => {
+      const dueFilter = document.getElementById("task-due-filter")?.value || "all";
+      const now = Date.now();
+      items = items.filter((task) => {
+        if (task.is_completed) return dueFilter === "all";
+        const due = task.due_at ? new Date(task.due_at).getTime() : NaN;
+        if (dueFilter === "undated") return !task.due_at;
+        if (dueFilter === "overdue") return Number.isFinite(due) && due < now;
+        if (dueFilter === "upcoming") return Number.isFinite(due) && due >= now;
+        return true;
+      });
       tasksList.replaceChildren();
       if (!items.length) {
         const empty = document.createElement("p");
@@ -165,6 +175,15 @@
         tasksList.append(row);
       });
     };
+    const dueFilter = document.getElementById("task-due-filter");
+    if (dueFilter && !dueFilter.dataset.initialized) {
+      dueFilter.addEventListener("change", () => {
+        const selected = document.getElementById("task-assignee-filter")?.value;
+        if (selected) document.getElementById("task-assignee-filter").dispatchEvent(new Event("change", { bubbles: true }));
+        else renderTaskRows(latestDashboardSnapshot?.tasks?.items || []);
+      });
+      dueFilter.dataset.initialized = "true";
+    }
     const tasksShowAll = document.getElementById("tasks-show-all");
     if (tasksShowAll && !tasksShowAll.dataset.initialized) {
       tasksShowAll.addEventListener("click", () => {
@@ -338,6 +357,9 @@
         purchaseAllButton.dataset.initialized = "true";
       }
     }
+    const calendarStats = snapshot.calendar_agenda?.stats || {};
+    const calendarStatsNode = document.getElementById("calendar-stats-summary");
+    if (calendarStatsNode) calendarStatsNode.textContent = "Задач просрочено: " + Number(calendarStats.tasks_overdue || 0) + " · без срока: " + Number(calendarStats.tasks_undated || 0) + " · событий просрочено: " + Number(calendarStats.events_overdue || 0) + " · событий на 7 дней: " + Number(calendarStats.events_upcoming_7d || 0);
     const shoppingCount = document.getElementById("shopping-count");
     shoppingCount.textContent = (snapshot.shopping?.active_count ?? 0) + " товаров";
     const storeSummary = document.getElementById("shopping-store-summary");
@@ -355,8 +377,8 @@
         storeSummary.append(heading);
         stores.slice(0, 6).forEach((store) => {
           const line = document.createElement("p");
-          line.textContent = store.store_name + ": " + store.active_count +
-            " купить · " + store.purchased_count + " куплено";
+          const latest = store.latest_purchase_at ? new Date(store.latest_purchase_at).toLocaleDateString("ru-RU", { day: "numeric", month: "short" }) : "покупок пока нет";
+          line.textContent = store.store_name + ": " + store.active_count + " купить · " + store.purchased_count + " куплено · последняя закупка: " + latest + (store.latest_purchase_count ? " (" + store.latest_purchase_count + " поз.)" : "");
           storeSummary.append(line);
         });
       }

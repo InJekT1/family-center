@@ -66,12 +66,14 @@
     ["vehicle-log-from","vehicle-log-to"].forEach(id=>{const control=$(id);if(control&&!control.dataset.initialized){control.addEventListener("change",()=>{vehicleLogOffset=0;loadVehicleLogPage();});control.dataset.initialized="true";}});
     ["vehicle-log-prev","vehicle-log-next"].forEach(id=>{const control=$(id);if(control&&!control.dataset.initialized){control.addEventListener("click",()=>{vehicleLogOffset=Math.max(0,vehicleLogOffset+(id==="vehicle-log-next"?vehicleLogLimit:-vehicleLogLimit));loadVehicleLogPage();});control.dataset.initialized="true";}});
     renderVehicleLogs();
-    const monthKey=new Date().toLocaleDateString("sv-SE").slice(0,7);
-    const monthLogs=(data.logs||[]).filter(item=>String(item.event_date||"").startsWith(monthKey));
-    const monthTotal=monthLogs.reduce((sum,item)=>sum+Number(item.amount||0),0);
-    const budgetedTotal=monthLogs.filter(item=>item.is_budgeted).reduce((sum,item)=>sum+Number(item.amount||0),0);
     const costSummary=$("vehicle-cost-summary");
-    if(costSummary)costSummary.textContent="Записей в этом месяце: "+monthLogs.length+" · расходы по журналу: "+monthTotal.toLocaleString("ru-RU")+" ₽ · учтено в бюджете: "+budgetedTotal.toLocaleString("ru-RU")+" ₽";
+    if(costSummary)costSummary.textContent="Загружаю сводку расходов…";
+    if(activeVehicleId&&ctx?.apiRequest){
+      const monthKey=new Date().toLocaleDateString("sv-SE").slice(0,7);
+      ctx.apiRequest("/api/v2/vehicles/"+activeVehicleId+"/logs/summary?date_from="+monthKey+"-01&date_to="+new Date().toLocaleDateString("sv-SE"))
+        .then(result=>{if(costSummary&&Number(activeVehicleId)===Number(v.id))costSummary.textContent="Записей в этом месяце: "+Number(result.total_count||0)+" · расходы по журналу: "+Number(result.total_amount||0).toLocaleString("ru-RU")+" ₽ · учтено в бюджете: "+Number(result.budgeted_amount||0).toLocaleString("ru-RU")+" ₽";})
+        .catch(error=>{if(costSummary)costSummary.textContent="Не удалось загрузить сводку расходов: "+error.message;});
+    }
   }
 
   function renderVehicleLogs() {

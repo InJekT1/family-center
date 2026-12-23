@@ -11,6 +11,8 @@
   let latestHealthItems = [];
   let growthInitialized = false;
   let growthSequence = 0;
+  let growthDateFrom = "";
+  let growthDateTo = "";
   const renderGrowth = async (context) => {
     const target = document.getElementById("growth-list");
     const growthForm = document.getElementById("growth-form");
@@ -18,6 +20,21 @@
     if (!growthInitialized && growthForm) {
       growthInitialized = true;
       growthForm.elements.measured_on.value = new Date().toISOString().slice(0, 10);
+      ["growth-filter-from", "growth-filter-to"].forEach((id) => {
+        const control = document.getElementById(id);
+        if (!control) return;
+        control.addEventListener("change", () => {
+          growthDateFrom = document.getElementById("growth-filter-from")?.value || "";
+          growthDateTo = document.getElementById("growth-filter-to")?.value || "";
+          renderGrowth(context);
+        });
+      });
+      document.getElementById("growth-filter-reset")?.addEventListener("click", () => {
+        growthDateFrom = ""; growthDateTo = "";
+        const from = document.getElementById("growth-filter-from"), to = document.getElementById("growth-filter-to");
+        if (from) from.value = ""; if (to) to.value = "";
+        renderGrowth(context);
+      });
       growthForm.addEventListener("submit", async (event) => {
         event.preventDefault();
         const button = growthForm.querySelector('button[type="submit"]');
@@ -42,7 +59,11 @@
     }
     const sequence = ++growthSequence;
     try {
-      const result = await context.apiRequest("/api/v2/health/records/measurements");
+      const growthParams = new URLSearchParams();
+      if (growthDateFrom) growthParams.set("date_from", growthDateFrom);
+      if (growthDateTo) growthParams.set("date_to", growthDateTo);
+      const growthQuery = growthParams.toString();
+      const result = await context.apiRequest("/api/v2/health/records/measurements" + (growthQuery ? "?" + growthQuery : ""));
       if (sequence !== growthSequence) return;
       target.replaceChildren();
       if (!(result.items || []).length) {

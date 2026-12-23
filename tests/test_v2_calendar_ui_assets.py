@@ -99,3 +99,17 @@ class V2CalendarUiAssetTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class V2DashboardFilterAndSummaryTests(unittest.TestCase):
+    def test_dashboard_task_deadline_filter_and_calendar_stats_are_visible(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn('id="task-due-filter"', template)
+        self.assertIn('value="overdue">Просроченные', template)
+        self.assertIn('value="upcoming">Предстоящие', template)
+        self.assertIn('value="undated">Без срока', template)
+        self.assertIn('id="calendar-stats-summary"', template)
+        self.assertIn('calendarStats.events_upcoming_7d', script)
+        self.assertIn('dueFilter === "undated"', script)

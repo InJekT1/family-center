@@ -97,6 +97,7 @@
           <option value="">Все исполнители</option>
         </select>
         <button type="button" class="fc-small-button" id="task-assignee-reset">Сбросить фильтр</button>
+        <select id="task-due-filter" aria-label="Фильтр задач по сроку"><option value="all">Все сроки</option><option value="overdue">Просроченные</option><option value="upcoming">Предстоящие</option><option value="undated">Без срока</option></select>
         <div class="fc-data-list" id="tasks-list"><p class="fc-list-empty">Пока нет задач.</p></div>
         <div class="fc-calendar-task-tools"><span id="tasks-visible-count" class="fc-form-hint" aria-live="polite"></span><button type="button" class="fc-small-button" id="tasks-show-all" hidden>Показать все</button></div>
         <form class="fc-quick-form" id="quick-task-form">
@@ -169,6 +170,7 @@
           <input id="calendar-search" type="search" maxlength="120" placeholder="Поиск по событиям и задачам" aria-label="Поиск по календарю">
           <button type="button" class="fc-small-button" id="calendar-filter-reset">Сбросить фильтры</button>
         </div>
+        <p id="calendar-stats-summary" class="fc-form-hint" aria-live="polite"></p>
         <div class="fc-data-list" id="calendar-list"><p class="fc-list-empty">Ближайших событий пока нет.</p></div>
         <form class="fc-quick-form fc-event-form" id="quick-event-form">
           <input name="title" maxlength="200" placeholder="Название события" aria-label="Название события" required>
@@ -559,6 +561,7 @@
             <button type="submit" class="fc-small-button">Сохранить измерение</button>
             <p class="fc-form-hint">История фактических измерений. Прогноз по возрастным нормам не рассчитывается.</p>
           </form>
+          <div class="fc-calendar-task-tools"><label class="fc-form-hint">С даты <input id="growth-filter-from" type="date" aria-label="Измерения с даты"></label><label class="fc-form-hint">По дату <input id="growth-filter-to" type="date" aria-label="Измерения по дату"></label><button type="button" class="fc-small-button" id="growth-filter-reset">Весь период</button></div>
           <div id="growth-list" class="fc-health-list" aria-live="polite"><p class="fc-list-empty">Загрузка измерений…</p></div>
         </details>
         <div class="fc-calendar-task-tools fc-health-filters">
