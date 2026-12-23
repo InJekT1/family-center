@@ -6,6 +6,8 @@
   let financeCycleForEditor = null;
   let financeBreakdownSequence = 0;
   let financeTransactionsRows = [];
+  let financeTransactionsExpanded = false;
+  const FINANCE_INITIAL_ROWS = 10;
   let financeApiRequest = null;
   let financeRefreshDashboard = null;
 
@@ -35,7 +37,17 @@
     const topExpense = [...expenseCategories.entries()].sort((a, b) => b[1] - a[1])[0];
     const average = rows.length ? rows.reduce((sum, item) => sum + Number(item.amount || 0), 0) / rows.length : 0;
     const summary = document.getElementById("finance-filter-summary");
-    if (summary) summary.textContent = rows.length + " операций · доходы " + money(income) + " · расходы " + money(expense) + " · разница " + money(income - expense) + " · средняя операция " + money(average) + (topExpense ? " · крупнейшая категория расходов: " + topExpense[0] + " (" + money(topExpense[1]) + ")" : "");
+    if (summary) {
+      summary.textContent = rows.length + " операций · доходы " + money(income) + " · расходы " + money(expense) + " · баланс " + money(income - expense);
+      summary.title = "Средняя операция: " + money(average) + (topExpense ? " · крупнейшая категория расходов: " + topExpense[0] + " (" + money(topExpense[1]) + ")" : "");
+    }
+    const toggle = document.getElementById("finance-transactions-toggle");
+    const visibleRows = financeTransactionsExpanded ? rows : rows.slice(0, FINANCE_INITIAL_ROWS);
+    if (toggle) {
+      toggle.hidden = rows.length <= FINANCE_INITIAL_ROWS;
+      toggle.textContent = financeTransactionsExpanded ? "Свернуть операции" : "Показать ещё (" + (rows.length - FINANCE_INITIAL_ROWS) + ")";
+      toggle.setAttribute("aria-expanded", String(financeTransactionsExpanded));
+    }
     if (!rows.length) {
       const empty = document.createElement("p");
       empty.className = "fc-list-empty";
@@ -45,12 +57,23 @@
     rows.forEach((item) => {
       const row = document.createElement("div");
       row.className = "fc-finance-row";
+      const copy = document.createElement("span");
+      copy.className = "fc-finance-row-copy";
       const label = document.createElement("span");
       label.textContent = item.category + (item.comment ? " · " + item.comment : "");
+      const occurredAt = item.occurred_at ? new Date(item.occurred_at) : null;
+      if (occurredAt && Number.isFinite(occurredAt.getTime())) {
+        const date = document.createElement("small");
+        date.className = "fc-finance-date";
+        date.textContent = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short", year: "numeric" }).format(occurredAt);
+        copy.append(label, date);
+      } else {
+        copy.append(label);
+      }
       const amount = document.createElement("strong");
       amount.textContent = (item.entry_type === "income" ? "+" : "−") + money(item.amount);
       amount.className = item.entry_type === "income" ? "is-income" : "is-expense";
-      row.append(label, amount);
+      row.append(copy, amount);
       const edit = document.createElement("button");
       edit.type = "button";
       edit.className = "fc-text-button";
@@ -369,11 +392,22 @@
     const transactionSearch = document.getElementById("finance-transaction-search");
     const transactionType = document.getElementById("finance-transaction-type");
     if (transactionSearch && !transactionSearch.dataset.initialized) {
-      transactionSearch.addEventListener("input", renderTransactionList);
-      transactionType?.addEventListener("change", renderTransactionList);
+      transactionSearch.addEventListener("input", () => { financeTransactionsExpanded = false; renderTransactionList(); });
+      transactionSearch.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || !transactionSearch.value) return;
+        transactionSearch.value = "";
+        financeTransactionsExpanded = false;
+        renderTransactionList();
+      });
+      transactionType?.addEventListener("change", () => { financeTransactionsExpanded = false; renderTransactionList(); });
+      document.getElementById("finance-transactions-toggle")?.addEventListener("click", () => {
+        financeTransactionsExpanded = !financeTransactionsExpanded;
+        renderTransactionList();
+      });
       document.getElementById("finance-transaction-reset")?.addEventListener("click", () => {
         if (transactionSearch) transactionSearch.value = "";
         if (transactionType) transactionType.value = "all";
+        financeTransactionsExpanded = false;
         renderTransactionList();
       });
       transactionSearch.dataset.initialized = "true";
