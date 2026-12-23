@@ -137,6 +137,38 @@ class V2HealthApiTests(unittest.TestCase):
             items = list_upcoming_reminders(db, owner, today=date(2027, 1, 10))
             self.assertEqual({item["title"] for item in items}, {"Сегодня", "Через 30 дней"})
 
+    def test_growth_measurements_are_validated_sorted_and_family_scoped(self):
+        headers = {"x-csrf-token": self._csrf(self.owner)}
+        first = self.owner.post("/api/v2/health/records/measurements", json={
+            "member_name": "Дочь", "measured_on": "2026-01-10",
+            "height_cm": 80.5, "weight_kg": 10.2, "is_shared": True,
+        }, headers=headers)
+        second = self.owner.post("/api/v2/health/records/measurements", json={
+            "member_name": "Дочь", "measured_on": "2026-06-10",
+            "height_cm": 86.0, "weight_kg": 11.1, "is_shared": True,
+        }, headers=headers)
+        self.assertEqual(first.status_code, 201, first.text)
+        self.assertEqual(second.status_code, 201, second.text)
+        rows = self.member.get("/api/v2/health/records/measurements").json()["items"]
+        self.assertEqual([row["measured_on"] for row in rows], ["2026-06-10", "2026-01-10"])
+        self.assertEqual(rows[0]["height_cm"], 86.0)
+        hidden = self.owner.post("/api/v2/health/records/measurements", json={
+            "member_name": "Личная запись", "measured_on": "2026-07-01",
+            "weight_kg": 12, "is_shared": False,
+        }, headers=headers)
+        self.assertEqual(hidden.status_code, 201, hidden.text)
+        self.assertEqual(len(self.member.get("/api/v2/health/records/measurements").json()["items"]), 2)
+        invalid = self.owner.post("/api/v2/health/records/measurements", json={
+            "member_name": "Дочь", "measured_on": "2026-07-01",
+        }, headers=headers)
+        self.assertEqual(invalid.status_code, 422)
+        forbidden = self.member.delete(
+            f"/api/v2/health/records/measurements/{first.json()['id']}",
+            headers={"x-csrf-token": self._csrf(self.member)},
+        )
+        self.assertEqual(forbidden.status_code, 403)
+        self.assertEqual(self.outsider.get("/api/v2/health/records/measurements").status_code, 409)
+
     def test_csrf_and_no_family_guard(self):
         response = self.owner.post("/api/v2/health/records", json={
             "member_name": "Дочь", "title": "Визит",
