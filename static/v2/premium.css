@@ -520,3 +520,70 @@ input, select, textarea { color-scheme: inherit; }
  .fc-metric-value{font-size:20px!important}
  .fc-customizer-top small{max-width:210px}
 }
+
+
+/* V2 compact mobile-first pass: less chrome, tighter density, predictable safe areas. */
+[hidden] { display: none !important; }
+.fc-app { width: min(100%, 980px); padding: 14px 18px calc(104px + env(safe-area-inset-bottom)); }
+.fc-topbar { top: max(5px, env(safe-area-inset-top)); margin-bottom: 16px; padding: 7px 10px; border-radius: 15px; }
+.fc-brand { gap: 9px; }
+.fc-brand-mark { width: 36px; height: 36px; border-radius: 11px; }
+.fc-brand-name { font-size: 11px; }
+.fc-brand-caption { font-size: 10px; }
+.fc-heading { margin: 0 0 14px; }
+.fc-heading h1 { font-size: clamp(25px, 5vw, 34px); }
+.fc-heading p { margin-top: 3px; font-size: 12px; }
+.fc-date-chip { padding: 7px 10px; font-size: 11px; }
+.fc-grid { gap: 9px; }
+.fc-card { padding: 13px; border-radius: 16px; }
+.fc-card-head { margin-bottom: 10px; }
+.fc-card-title { gap: 7px; font-size: 13px; }
+.fc-card-icon { width: 29px; height: 29px; flex-basis: 29px; border-radius: 10px; }
+.fc-empty { min-height: 48px; padding: 10px; font-size: 12px; }
+.fc-metric-row { gap: 7px; }
+.fc-metric { padding: 10px; border-radius: 12px; }
+.fc-metric-value { font-size: 23px; }
+.fc-priority { padding: 8px 0; }
+.fc-data-row { min-height: 38px; padding: 6px 2px; font-size: 12px; }
+.fc-quick-form { gap: 6px; }
+.fc-quick-form input { min-height: 40px; padding: 0 10px; font-size: 13px; }
+.fc-quick-form button { width: 40px; height: 40px; flex-basis: 40px; }
+.fc-small-button { min-height: 34px; padding: 0 10px; font-size: 11px; }
+.fc-meal-tools { margin-top: 8px; padding-top: 7px; }
+.fc-meal-tools summary { min-height: 34px; font-size: 12px; }
+.fc-bottom-nav { bottom: max(5px, env(safe-area-inset-bottom)); width: min(560px, calc(100% - 20px)); padding: 5px; border-radius: 16px; }
+.fc-nav-item { min-height: 46px; gap: 2px; border-radius: 12px; font-size: 10px; }
+.fc-nav-item span:first-child { font-size: 17px; }
+.fc-customizer-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.fc-customizer-panel { max-height: min(58vh, 480px); overflow: auto; overscroll-behavior: contain; }
+.fc-customizer-row { min-height: 38px; }
+.fc-card-collapse { min-width: 30px; min-height: 30px; flex-basis: 30px; }
+.fc-settings-card { margin-top: 12px; }
+@media (max-width: 600px) {
+  .fc-app { padding: 8px 10px calc(94px + env(safe-area-inset-bottom)); }
+  .fc-topbar { margin-bottom: 12px; }
+  .fc-brand-caption { display: none; }
+  .fc-heading { margin-bottom: 10px; }
+  .fc-heading h1 { font-size: 25px; }
+  .fc-heading p { font-size: 11px; }
+  .fc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .fc-card-wide, .fc-card-full { grid-column: 1 / -1; }
+  .fc-card-side, .fc-card-half { grid-column: span 1; }
+  .fc-card { min-width: 0; padding: 9px; border-radius: 13px; }
+  .fc-card-head { gap: 5px; margin-bottom: 7px; }
+  .fc-card-title { min-width: 0; gap: 5px; font-size: 11px; line-height: 1.3; }
+  .fc-card-icon { width: 25px; height: 25px; flex-basis: 25px; }
+  .fc-card-link, .fc-status { font-size: 9px; }
+  .fc-metric { padding: 8px; }
+  .fc-metric-label, .fc-metric-note { font-size: 9px; }
+  .fc-metric-value { font-size: 19px; }
+  .fc-bottom-nav { gap: 2px; }
+  .fc-nav-item { min-width: 0; min-height: 43px; padding: 3px 1px; font-size: 9px; }
+  .fc-nav-item span:last-child { white-space: nowrap; }
+  .fc-calendar-task-tools { gap: 6px; }
+  .fc-calendar-task-tools input, .fc-calendar-task-tools select { max-width: 100%; }
+}
+@media (max-width: 360px) {
+  .fc-app { padding-left: 8px; padding-right: 8px; }
+  .fc-nav-item { font-size: 8px; }
+}
