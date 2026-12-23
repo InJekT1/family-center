@@ -40,7 +40,7 @@ class V2DashboardFilterAssetTests(unittest.TestCase):
         self.assertIn('id="finance-transaction-search"', self.template)
         self.assertIn('id="finance-transaction-type"', self.template)
         self.assertIn("financeTransactionsRows.filter", script)
-        self.assertIn("rows.forEach((item)", script)
+        self.assertIn("visibleRows.forEach((item)", script)
 
 
     def test_finance_transactions_can_be_edited_from_the_list(self):
@@ -93,7 +93,7 @@ class V2UrgencyAndGroupingEnhancementTests(unittest.TestCase):
         script = (self.root / "static/v2/health.js").read_text(encoding="utf-8")
         self.assertIn("return days <= Number(activeHealthHorizon)", script)
         self.assertIn('"Просрочено на " + Math.abs(reminderDays)', script)
-        self.assertIn("visibleItems.sort((a, b)", script)
+        self.assertIn("displayedItems.sort((a, b)", script)
 
     def test_home_inventory_reminders_are_sorted_by_urgency_and_due_date(self):
         script = (self.root / "static/v2/home.js").read_text(encoding="utf-8")
@@ -103,7 +103,7 @@ class V2UrgencyAndGroupingEnhancementTests(unittest.TestCase):
     def test_finance_filtered_summary_shows_average_and_top_expense_category(self):
         script = (self.root / "static/v2/finance.js").read_text(encoding="utf-8")
         self.assertIn("const expenseCategories = new Map()", script)
-        self.assertIn('" · средняя операция " + money(average)', script)
+        self.assertIn('summary.title = "Средняя операция: " + money(average)', script)
         self.assertIn("крупнейшая категория расходов:", script)
 
     def test_calendar_agenda_is_visually_grouped_by_local_day(self):
@@ -306,10 +306,10 @@ class V2TaskListExpansionTests(unittest.TestCase):
 
     def test_dashboard_task_list_can_expand_beyond_eight_items(self):
         self.assertIn('id="tasks-show-all"', self.template)
-        self.assertIn("ordered.slice(0, 8)", self.script)
-        self.assertIn("showAllDashboardTasks ? ordered : ordered.slice(0, 8)", self.script)
+        self.assertIn("ordered.slice(0, 5)", self.script)
+        self.assertIn("showAllDashboardTasks ? ordered : ordered.slice(0, 5)", self.script)
         self.assertIn('textContent = showAllDashboardTasks ? "Свернуть список"', self.script)
 
     def test_task_list_exposes_visible_and_total_counts(self):
         self.assertIn('id="tasks-visible-count"', self.template)
-        self.assertIn('"Показано " + visibleTasks.length + " из " + ordered.length', self.script)
+        self.assertIn('"Совпадений: " + ordered.length + " · показано " + visibleTasks.length', self.script)
