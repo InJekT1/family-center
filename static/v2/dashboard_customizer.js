@@ -90,8 +90,10 @@
     });
     cards().forEach(card => {
       const head=card.querySelector(".fc-card-head"); if(!head) return;
-      const btn=document.createElement("button"); btn.type="button"; btn.className="fc-card-collapse"; btn.textContent=state.collapsed?.includes(card.id || card.dataset.fcUxKey)?"＋":"−"; btn.title="Свернуть или раскрыть"; btn.setAttribute("aria-expanded",String(!state.collapsed?.includes(card.id || card.dataset.fcUxKey))); btn.setAttribute("aria-label","Свернуть или раскрыть "+(labels[card.id]||card.querySelector(".fc-card-title")?.textContent?.trim()||"карточку"));
-      btn.addEventListener("click",()=>{state.collapsed=state.collapsed||[]; const is=state.collapsed.includes(card.id || card.dataset.fcUxKey); state.collapsed=is?state.collapsed.filter(x=>x!==(card.id || card.dataset.fcUxKey)):[...state.collapsed,(card.id || card.dataset.fcUxKey)]; card.classList.toggle("fc-user-collapsed",!is); btn.textContent=is?"−":"＋"; btn.setAttribute("aria-expanded",String(is)); save(state);});
+      const initiallyCollapsed = Boolean(state.collapsed?.includes(card.id || card.dataset.fcUxKey));
+      const cardLabel = labels[card.id]||card.querySelector(".fc-card-title")?.textContent?.trim()||"карточку";
+      const btn=document.createElement("button"); btn.type="button"; btn.className="fc-card-collapse"; btn.textContent=initiallyCollapsed?"＋":"−"; btn.title=initiallyCollapsed?"Развернуть карточку":"Свернуть карточку"; btn.setAttribute("aria-expanded",String(!initiallyCollapsed)); btn.setAttribute("aria-label",(initiallyCollapsed?"Развернуть ":"Свернуть ")+cardLabel);
+      btn.addEventListener("click",()=>{state.collapsed=state.collapsed||[]; const is=state.collapsed.includes(card.id || card.dataset.fcUxKey); state.collapsed=is?state.collapsed.filter(x=>x!==(card.id || card.dataset.fcUxKey)):[...state.collapsed,(card.id || card.dataset.fcUxKey)]; card.classList.toggle("fc-user-collapsed",!is); btn.textContent=is?"−":"＋"; btn.setAttribute("aria-expanded",String(is)); btn.title=is?"Свернуть карточку":"Развернуть карточку"; btn.setAttribute("aria-label",(is?"Свернуть ":"Развернуть ")+cardLabel); save(state);});
       head.append(btn);
     });
     apply(); renderOptions();
