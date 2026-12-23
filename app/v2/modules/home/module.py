@@ -4,7 +4,9 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from sqlalchemy import Boolean, ForeignKey, Integer, String, Text, or_, select
+from decimal import Decimal
+
+from sqlalchemy import Boolean, ForeignKey, Integer, Numeric, String, Text, or_, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from ...core.database import Base
@@ -30,6 +32,59 @@ class HomeItem(Base):
     maintenance_date: Mapped[str] = mapped_column(String(10), nullable=False, default="")
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
     is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
+class HomeItemExpense(Base):
+    __tablename__ = "home_item_expenses_v2"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    item_id: Mapped[int] = mapped_column(ForeignKey("home_items_v2.id", ondelete="CASCADE"), nullable=False, index=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    expense_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    occurred_on: Mapped[str] = mapped_column(String(10), nullable=False)
+    notes: Mapped[str] = mapped_column(String(2000), nullable=False, default="")
+
+
+class HomeItemExpensePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expense_type: str = Field(pattern="^(purchase|repair|maintenance|upgrade|other)$")
+    title: str = Field(min_length=1, max_length=180)
+    amount: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+    occurred_on: date
+    notes: str = Field(default="", max_length=2000)
+
+    @field_validator("title")
+    @classmethod
+    def clean_title(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Укажите название расхода")
+        return value
+
+
+def _serialize_expense(item: HomeItemExpense) -> dict:
+    return {
+        "id": item.id, "item_id": item.item_id, "expense_type": item.expense_type,
+        "title": item.title, "amount": str(item.amount), "occurred_on": item.occurred_on,
+        "notes": item.notes, "owner_id": item.owner_id,
+    }
+
+
+def list_home_item_expenses(db: Session, user: User, item_id: int) -> list[dict]:
+    _require_family(user)
+    item = db.scalar(select(HomeItem).where(
+        HomeItem.id == item_id, HomeItem.family_id == user.family_id,
+        or_(HomeItem.is_shared.is_(True), HomeItem.owner_id == user.id),
+    ))
+    if item is None:
+        raise HTTPException(status_code=404, detail="Вещь не найдена")
+    rows = db.scalars(select(HomeItemExpense).where(
+        HomeItemExpense.item_id == item_id, HomeItemExpense.family_id == user.family_id,
+    ).order_by(HomeItemExpense.occurred_on.desc(), HomeItemExpense.id.desc())).all()
+    return [_serialize_expense(row) for row in rows]
 
 
 class HomeItemPayload(BaseModel):
@@ -237,6 +292,50 @@ def build_home_router(session_dependency):
     def remove_item(item_id: int, _csrf: Annotated[None, Depends(require_csrf)],
                     user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         db.delete(_editable(db, user, item_id))
+        db.commit()
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    @router.get("/{item_id}/expenses")
+    def get_item_expenses(item_id: int, user: User = Depends(current_user),
+                          db: Session = Depends(session_dependency)):
+        return {"items": list_home_item_expenses(db, user, item_id)}
+
+    @router.post("/{item_id}/expenses", status_code=status.HTTP_201_CREATED)
+    def post_item_expense(item_id: int, payload: HomeItemExpensePayload,
+                          _csrf: Annotated[None, Depends(require_csrf)],
+                          user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        _require_family(user)
+        item = db.scalar(select(HomeItem).where(
+            HomeItem.id == item_id, HomeItem.family_id == user.family_id,
+            or_(HomeItem.is_shared.is_(True), HomeItem.owner_id == user.id),
+        ))
+        if item is None:
+            raise HTTPException(status_code=404, detail="Вещь не найдена")
+        expense = HomeItemExpense(
+            family_id=user.family_id, item_id=item.id, owner_id=user.id,
+            expense_type=payload.expense_type, title=payload.title.strip(),
+            amount=payload.amount, occurred_on=payload.occurred_on.isoformat(),
+            notes=payload.notes.strip(),
+        )
+        db.add(expense)
+        db.commit()
+        db.refresh(expense)
+        return _serialize_expense(expense)
+
+    @router.delete("/{item_id}/expenses/{expense_id}", status_code=status.HTTP_204_NO_CONTENT)
+    def delete_item_expense(item_id: int, expense_id: int,
+                            _csrf: Annotated[None, Depends(require_csrf)],
+                            user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        _require_family(user)
+        expense = db.scalar(select(HomeItemExpense).where(
+            HomeItemExpense.id == expense_id, HomeItemExpense.item_id == item_id,
+            HomeItemExpense.family_id == user.family_id,
+        ))
+        if expense is None:
+            raise HTTPException(status_code=404, detail="Расход не найден")
+        if expense.owner_id != user.id and not user.is_admin:
+            raise HTTPException(status_code=403, detail="Удалить запись может её автор или администратор семьи")
+        db.delete(expense)
         db.commit()
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 

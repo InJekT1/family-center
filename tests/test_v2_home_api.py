@@ -188,5 +188,67 @@ class V2HomeApiTests(unittest.TestCase):
         self.assertEqual(self.owner.get("/api/v2/home/items/reminders?days_after=500").status_code, 422)
 
 
+    def test_home_item_expense_history_is_shared_and_family_isolated(self):
+        headers = {"x-csrf-token": self._csrf(self.owner)}
+        created = self.owner.post("/api/v2/home/items", json={
+            "item_name": "Холодильник", "is_shared": True,
+        }, headers=headers)
+        self.assertEqual(created.status_code, 201, created.text)
+        item_id = created.json()["id"]
+        payload = {
+            "expense_type": "purchase", "title": "Покупка холодильника",
+            "amount": "84990.00", "occurred_on": "2026-12-01",
+            "notes": "Гарантия 2 года",
+        }
+        added = self.member.post(f"/api/v2/home/items/{item_id}/expenses", json=payload,
+                                 headers={"x-csrf-token": self._csrf(self.member)})
+        self.assertEqual(added.status_code, 201, added.text)
+        self.assertEqual(added.json()["amount"], "84990.00")
+        listed = self.owner.get(f"/api/v2/home/items/{item_id}/expenses")
+        self.assertEqual(listed.status_code, 200)
+        self.assertEqual(len(listed.json()["items"]), 1)
+        self.assertEqual(listed.json()["items"][0]["title"], "Покупка холодильника")
+        self.assertEqual(self.outsider.get(f"/api/v2/home/items/{item_id}/expenses").status_code, 409)
+
+    def test_home_item_expense_validation_and_delete_permissions(self):
+        headers = {"x-csrf-token": self._csrf(self.owner)}
+        created = self.owner.post("/api/v2/home/items", json={
+            "item_name": "Стиральная машина", "is_shared": True,
+        }, headers=headers)
+        item_id = created.json()["id"]
+        invalid = self.member.post(f"/api/v2/home/items/{item_id}/expenses", json={
+            "expense_type": "repair", "title": "Ремонт", "amount": "12.345",
+            "occurred_on": "2026-12-01",
+        }, headers={"x-csrf-token": self._csrf(self.member)})
+        self.assertEqual(invalid.status_code, 422)
+        added = self.member.post(f"/api/v2/home/items/{item_id}/expenses", json={
+            "expense_type": "repair", "title": "Замена насоса", "amount": "4500",
+            "occurred_on": "2026-12-02",
+        }, headers={"x-csrf-token": self._csrf(self.member)})
+        expense_id = added.json()["id"]
+        removed_by_admin = self.owner.delete(f"/api/v2/home/items/{item_id}/expenses/{expense_id}",
+                                              headers={"x-csrf-token": self._csrf(self.owner)})
+        self.assertEqual(removed_by_admin.status_code, 204)
+        owner_expense = self.owner.post(f"/api/v2/home/items/{item_id}/expenses", json={
+            "expense_type": "maintenance", "title": "Плановое обслуживание",
+            "amount": "900", "occurred_on": "2026-12-03",
+        }, headers={"x-csrf-token": self._csrf(self.owner)})
+        owner_expense_id = owner_expense.json()["id"]
+        denied = self.member.delete(f"/api/v2/home/items/{item_id}/expenses/{owner_expense_id}",
+                                    headers={"x-csrf-token": self._csrf(self.member)})
+        self.assertEqual(denied.status_code, 403)
+        removed = self.owner.delete(f"/api/v2/home/items/{item_id}/expenses/{owner_expense_id}",
+                                    headers={"x-csrf-token": self._csrf(self.owner)})
+        self.assertEqual(removed.status_code, 204)
+        self.assertEqual(self.owner.get(f"/api/v2/home/items/{item_id}/expenses").json()["items"], [])
+
+    def test_private_home_item_expenses_are_not_visible_to_other_family_members(self):
+        created = self.owner.post("/api/v2/home/items", json={
+            "item_name": "Личный ноутбук", "is_shared": False,
+        }, headers={"x-csrf-token": self._csrf(self.owner)})
+        item_id = created.json()["id"]
+        self.assertEqual(self.member.get(f"/api/v2/home/items/{item_id}/expenses").status_code, 404)
+
+
 if __name__ == "__main__":
     unittest.main()
