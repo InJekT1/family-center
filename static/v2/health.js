@@ -10,6 +10,7 @@
   let filterTimer = null;
   let latestHealthItems = [];
   let activeHealthSearch = "";
+  let activeHealthHorizon = "all";
   const applyHealthFilters = async () => {
     if (!activeContext?.apiRequest) return;
     const params = new URLSearchParams();
@@ -43,8 +44,22 @@
     }
     if (searchInput) searchInput.value = activeHealthSearch;
     const searchTerm = activeHealthSearch;
-    const visibleItems = items.filter((item) => !searchTerm ||
-      [item.title, item.details, item.member_name].join(" ").toLocaleLowerCase("ru").includes(searchTerm));
+    const horizonFilter = document.getElementById("health-reminder-horizon");
+    if (horizonFilter && !horizonFilter.dataset.initialized) {
+      horizonFilter.value = activeHealthHorizon;
+      horizonFilter.addEventListener("change", () => { activeHealthHorizon = horizonFilter.value; render(latestHealthItems, activeContext); });
+      horizonFilter.dataset.initialized = "true";
+    }
+    if (horizonFilter) horizonFilter.value = activeHealthHorizon;
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const visibleItems = items.filter((item) => {
+      const matchesSearch = !searchTerm || [item.title, item.details, item.member_name].join(" ").toLocaleLowerCase("ru").includes(searchTerm);
+      if (!matchesSearch || activeHealthHorizon === "all") return matchesSearch;
+      if (!item.reminder_date || !["planned", "active"].includes(item.status)) return false;
+      const reminder = new Date(item.reminder_date + "T00:00:00");
+      const days = Math.floor((reminder.getTime() - today.getTime()) / 86400000);
+      return days >= 0 && days <= Number(activeHealthHorizon);
+    });
     const memberFilter = document.getElementById("health-filter-member");
     const typeFilter = document.getElementById("health-filter-type");
     const statusFilter = document.getElementById("health-filter-status");
@@ -58,6 +73,9 @@
         memberFilter.value = "";
         typeFilter.value = "";
         statusFilter.value = "";
+        activeHealthHorizon = "all";
+        const horizon = document.getElementById("health-reminder-horizon");
+        if (horizon) horizon.value = "all";
         activeHealthSearch = "";
         if (searchInput) searchInput.value = "";
         applyHealthFilters();

@@ -112,3 +112,23 @@ class V2ShoppingAndMealsWorkflowTests(unittest.TestCase):
         self.assertIn('id="meal-week-summary"', template)
         self.assertIn('id="meal-week-progress"', template)
         self.assertIn("filledSlots", script)
+
+
+class V2ReminderHorizonWorkflowTests(unittest.TestCase):
+    def test_birthdays_support_upcoming_horizons(self):
+        self.assertIn('id="birthdays-horizon"', self.template)
+        script = (self.root / "static/v2/birthdays.js").read_text(encoding="utf-8")
+        self.assertIn("birthdayHorizon", script)
+        self.assertIn("item.days_until", script)
+
+    def test_health_records_can_be_limited_to_upcoming_reminders(self):
+        self.assertIn('id="health-reminder-horizon"', self.template)
+        script = (self.root / "static/v2/health.js").read_text(encoding="utf-8")
+        self.assertIn("activeHealthHorizon", script)
+        self.assertIn('["planned", "active"]', script)
+
+    def test_home_reminders_load_selected_horizon(self):
+        self.assertIn('id="home-reminder-horizon"', self.template)
+        script = (self.root / "static/v2/home.js").read_text(encoding="utf-8")
+        self.assertIn("activeHomeReminderDays", script)
+        self.assertIn("days_after=", script)

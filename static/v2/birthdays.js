@@ -1,6 +1,7 @@
 (() => {
   let showAllBirthdays = false;
   let birthdaySearch = "";
+  let birthdayHorizon = "30";
   let lastSnapshot = null;
   let lastContext = null;
   const renderBirthdays = (snapshot, context = {}) => {
@@ -20,12 +21,20 @@
       search.dataset.initialized = "true";
     }
     if (search) search.value = birthdaySearch;
+    const horizon = document.getElementById("birthdays-horizon");
+    if (horizon && !horizon.dataset.initialized) {
+      horizon.value = birthdayHorizon;
+      horizon.addEventListener("change", () => { birthdayHorizon = horizon.value; showAllBirthdays = false; renderBirthdays(lastSnapshot, lastContext); });
+      horizon.dataset.initialized = "true";
+    }
+    if (horizon) horizon.value = birthdayHorizon;
     const filteredBirthdays = birthdays.filter((item) =>
-      [item.person_name, item.gift_ideas].join(" ").toLocaleLowerCase("ru").includes(birthdaySearch));
+      [item.person_name, item.gift_ideas].join(" ").toLocaleLowerCase("ru").includes(birthdaySearch) &&
+      (birthdayHorizon === "all" || Number(item.days_until) <= Number(birthdayHorizon)));
     if (!filteredBirthdays.length) {
       const empty = document.createElement("p");
       empty.className = "fc-list-empty";
-      empty.textContent = birthdaySearch ? "Совпадений не найдено." : "Пока нет дней рождения.";
+      empty.textContent = birthdaySearch ? "Совпадений не найдено." : (birthdayHorizon === "all" ? "Пока нет дней рождения." : "В выбранный период дней рождения нет.");
       birthdaysList.append(empty);
     }
     const toggle = document.getElementById("birthdays-toggle");

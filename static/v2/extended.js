@@ -4,6 +4,7 @@
   const empty = (node, value) => { node.replaceChildren(); const p=document.createElement("p"); p.className="fc-list-empty"; p.textContent=value; node.append(p); };
   const dateLabel = (value) => value ? String(value).slice(0,10).split("-").reverse().join(".") : "—";
   let ctx=null, rooms=[], courses=[], members=[], roomId=null, courseId=null;
+  let vehicleLogs=[], medicationMemberFilter="", medicationStateFilter="all", chatMessageSearch="";
 
   function renderVehicle(data) {
     const summary=$("vehicle-summary"), logs=$("vehicle-log-list"), form=$("vehicle-form");
@@ -18,19 +19,30 @@
     oil.textContent=left<=0?"Замена масла просрочена на "+Math.abs(left).toLocaleString("ru-RU")+" км":"До замены масла: "+left.toLocaleString("ru-RU")+" км";
     summary.append(title,mileage,oil);
     if(!form.contains(document.activeElement))["name","make_model","plate","current_mileage","oil_interval","last_oil_mileage"].forEach(k=>{form.elements[k].value=v[k]??"";});
-    logs.replaceChildren();
-    (data.logs||[]).slice(0,8).forEach(item=>{
-      const row=document.createElement("div");row.className="fc-finance-row";
-      const copy=document.createElement("span"),name=document.createElement("strong"),meta=document.createElement("small");
-      name.textContent=item.title;meta.textContent=dateLabel(item.event_date)+" · "+Number(item.mileage).toLocaleString("ru-RU")+" км";
-      copy.append(name,meta);const amount=document.createElement("strong");amount.textContent=Number(item.amount||0).toLocaleString("ru-RU")+" ₽";row.append(copy,amount);logs.append(row);
-    });
-    if(!data.logs?.length)empty(logs,"История пока пустая.");
+    vehicleLogs=data.logs||[];
+    const logFilter=$("vehicle-log-filter");
+    if(logFilter&&!logFilter.dataset.initialized){logFilter.addEventListener("change",renderVehicleLogs);logFilter.dataset.initialized="true";}
+    renderVehicleLogs();
     const monthKey=new Date().toLocaleDateString("sv-SE").slice(0,7);
     const monthLogs=(data.logs||[]).filter(item=>String(item.event_date||"").startsWith(monthKey));
     const monthTotal=monthLogs.reduce((sum,item)=>sum+Number(item.amount||0),0);
     const costSummary=$("vehicle-cost-summary");
     if(costSummary)costSummary.textContent="Записей в этом месяце: "+monthLogs.length+" · расходы по журналу: "+monthTotal.toLocaleString("ru-RU")+" ₽";
+  }
+
+  function renderVehicleLogs() {
+    const logs=$("vehicle-log-list");if(!logs)return;logs.replaceChildren();
+    const kind=$("vehicle-log-filter")?.value||"all";
+    const visible=vehicleLogs.filter(item=>kind==="all"||item.log_type===kind);
+    const count=$("vehicle-log-count");if(count)count.textContent="Показано "+visible.length+" из "+vehicleLogs.length;
+    const labels={fuel:"Заправка",service:"ТО",repair:"Ремонт",insurance:"Страховка",other:"Другое"};
+    visible.forEach(item=>{
+      const row=document.createElement("div");row.className="fc-finance-row";
+      const copy=document.createElement("span"),name=document.createElement("strong"),meta=document.createElement("small");
+      name.textContent=item.title;meta.textContent=(labels[item.log_type]||"Запись")+" · "+dateLabel(item.event_date)+" · "+Number(item.mileage).toLocaleString("ru-RU")+" км"+(item.notes?" · "+item.notes:"");
+      copy.append(name,meta);const amount=document.createElement("strong");amount.textContent=Number(item.amount||0).toLocaleString("ru-RU")+" ₽";row.append(copy,amount);logs.append(row);
+    });
+    if(!visible.length)empty(logs,vehicleLogs.length?"Для выбранного типа записей нет.":"История пока пустая.");
   }
 
   function renderStatuses(data) {
@@ -51,12 +63,21 @@
     const meta=document.createElement("small");const sender=members.find(x=>x.id===msg.sender_id);meta.textContent=(sender?.display_name||"Участник")+" · "+new Date(msg.created_at+"Z").toLocaleString("ru-RU",{dateStyle:"short",timeStyle:"short"});
     row.append(body,meta);return row;
   }
+  function applyChatMessageSearch() {
+    const list=$("chat-message-list");if(!list)return;
+    const term=chatMessageSearch.trim().toLocaleLowerCase("ru-RU");let visible=0,total=0;
+    list.querySelectorAll("[data-message-id]").forEach(row=>{total+=1;const match=!term||row.textContent.toLocaleLowerCase("ru-RU").includes(term);row.hidden=!match;if(match)visible+=1;});
+    const count=$("chat-message-search-count");if(count)count.textContent=term?"Найдено "+visible+" из "+total+" загруженных сообщений":"Сообщений загружено: "+total;
+  }
+  $("chat-message-search")?.addEventListener("input",event=>{chatMessageSearch=event.currentTarget.value;applyChatMessageSearch();});
+
   async function openRoom(id) {
     if(!ctx)return;roomId=id;const room=rooms.find(x=>x.id===id);
     $("chat-active-title").textContent=room?.title||"Сообщения";$("chat-panel").hidden=false;renderRooms();
     try{const data=await ctx.apiRequest("/api/v2/chat/rooms/"+id+"/messages?limit=50");if(roomId!==id)return;
       const list=$("chat-message-list");list.replaceChildren();
       (data.items||[]).forEach(msg=>list.append(makeMessageNode(msg)));
+      applyChatMessageSearch();
       const older=$("chat-load-older");if(older)older.hidden=(data.items||[]).length<50;
       if(!data.items?.length)empty(list,"Сообщений пока нет. Напишите первым.");list.scrollTop=list.scrollHeight;
     }catch(error){note(error.message);}
@@ -69,6 +90,7 @@
       if(!data.items?.length){button.hidden=true;return;}
       data.items.forEach(msg=>list.insertBefore(makeMessageNode(msg),list.firstChild));
       if(data.items.length<50)button.hidden=true;
+      applyChatMessageSearch();
       list.scrollTop=list.scrollHeight-oldHeight;
     }catch(error){note(error.message);}finally{button.disabled=false;}
   }
@@ -80,15 +102,27 @@
   }
 
   function renderCourses(data) {
-    courses=data.items||[];const list=$("medication-course-list");if(!list)return;list.replaceChildren();
-    courses.forEach(course=>{
+    courses=data.items||[];const list=$("medication-course-list");if(!list)return;
+    const memberInput=$("medication-member-filter"),stateSelect=$("medication-state-filter");
+    if(memberInput&&!memberInput.dataset.initialized){memberInput.addEventListener("input",()=>{medicationMemberFilter=memberInput.value.trim().toLocaleLowerCase("ru-RU");renderCourses({items:courses});});memberInput.dataset.initialized="true";}
+    if(stateSelect&&!stateSelect.dataset.initialized){stateSelect.addEventListener("change",()=>{medicationStateFilter=stateSelect.value;renderCourses({items:courses});});stateSelect.dataset.initialized="true";}
+    if(memberInput)memberInput.value=medicationMemberFilter;if(stateSelect)stateSelect.value=medicationStateFilter;
+    const today=new Date().toLocaleDateString("sv-SE");
+    const visibleCourses=courses.filter(course=>{
+      const matchesMember=!medicationMemberFilter||[course.member_name,course.medicine_name].join(" ").toLocaleLowerCase("ru-RU").includes(medicationMemberFilter);
+      const active=Boolean(course.is_active)&&(!course.end_date||course.end_date>=today);
+      return matchesMember&&(medicationStateFilter==="all"||(medicationStateFilter==="active"?active:!active));
+    });
+    const count=$("medication-course-count");if(count)count.textContent="Показано "+visibleCourses.length+" из "+courses.length;
+    list.replaceChildren();
+    visibleCourses.forEach(course=>{
       const row=document.createElement("article");row.className="fc-medication-course";const copy=document.createElement("div");
       const title=document.createElement("strong");title.textContent=course.medicine_name;
       const meta=document.createElement("small");meta.textContent=course.member_name+" · "+dateLabel(course.start_date)+(course.end_date?" — "+dateLabel(course.end_date):" · без даты окончания")+(course.schedule?.length?" · "+course.schedule.join(", "):"");
       copy.append(title,meta);if(course.instructions){const p=document.createElement("p");p.textContent=course.instructions;copy.append(p);}
       const b=document.createElement("button");b.type="button";b.className="fc-small-button";b.textContent="История";b.addEventListener("click",()=>openCourse(course.id));row.append(copy,b);list.append(row);
     });
-    if(!courses.length)empty(list,"Добавьте курс, чтобы отмечать приёмы и видеть историю.");
+    if(!visibleCourses.length)empty(list,courses.length?"По выбранным условиям курсов нет.":"Добавьте курс, чтобы отмечать приёмы и видеть историю.");
   }
 
   async function openCourse(id) {

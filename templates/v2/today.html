@@ -115,7 +115,7 @@
           <div class="fc-card-title"><span class="fc-card-icon">♡</span> Дни рождения</div>
           <span class="fc-card-link">Семья</span>
         </div>
-        <input id="birthdays-search" type="search" maxlength="100" placeholder="Найти день рождения" aria-label="Поиск дня рождения">
+        <div class="fc-calendar-task-tools"><input id="birthdays-search" type="search" maxlength="100" placeholder="Найти день рождения" aria-label="Поиск дня рождения"><select id="birthdays-horizon" aria-label="Период дней рождения"><option value="all">Все даты</option><option value="7">7 дней</option><option value="30" selected>30 дней</option><option value="90">90 дней</option></select></div>
         <div class="fc-data-list" id="birthdays-list"><p class="fc-list-empty">Пока нет записей.</p></div>
         <button type="button" class="fc-text-button" id="birthdays-toggle" hidden>Показать все</button>
         <details class="fc-meal-tools">
@@ -550,6 +550,7 @@
             <option value="active">Активно</option><option value="completed">Завершено</option>
             <option value="cancelled">Отменено</option>
           </select>
+          <select id="health-reminder-horizon" aria-label="Показывать напоминания"><option value="all">Все записи</option><option value="7">Напоминания на 7 дней</option><option value="30">Напоминания на 30 дней</option></select>
           <button type="button" class="fc-small-button" id="health-filter-reset">Сбросить</button>
         </div>
         <div class="fc-health-list" id="health-list"><p class="fc-list-empty">Загрузка медицинских записей…</p></div>
@@ -589,6 +590,7 @@
           <option value="all">Все сроки</option><option value="overdue">Просроченные</option>
           <option value="upcoming">Предстоящие</option>
         </select>
+        <select id="home-reminder-horizon" aria-label="Период напоминаний"><option value="7">7 дней</option><option value="30" selected>30 дней</option><option value="90">90 дней</option><option value="365">Год</option></select>
         <select id="home-reminder-kind-filter" aria-label="Тип срока">
           <option value="all">Гарантии и обслуживание</option><option value="warranty">Только гарантии</option><option value="maintenance">Только обслуживание</option>
         </select>
@@ -641,7 +643,7 @@
           <select name="log_type"><option value="fuel">Заправка</option><option value="service">ТО</option><option value="repair">Ремонт</option><option value="insurance">Страховка</option><option value="other">Другое</option></select>
           <input name="title" maxlength="180" placeholder="Что сделано или куплено" required><div class="fc-meal-form-row"><label>Пробег<input name="mileage" type="number" min="0" max="2000000" required></label><label>Сумма<input name="amount" type="number" min="0" step="0.01" value="0"></label></div>
           <label>Дата<input name="event_date" type="date" required></label><textarea name="notes" rows="2" maxlength="4000" placeholder="Комментарий"></textarea><button type="submit" class="fc-small-button">Добавить запись</button>
-        </form></details><div id="vehicle-log-list" class="fc-data-list"></div>
+        </form></details><div class="fc-calendar-task-tools"><select id="vehicle-log-filter" aria-label="Тип записи автомобиля"><option value="all">Все записи</option><option value="fuel">Заправки</option><option value="service">ТО</option><option value="repair">Ремонт</option><option value="insurance">Страховка</option><option value="other">Другое</option></select><span id="vehicle-log-count" class="fc-form-hint" aria-live="polite"></span></div><div id="vehicle-log-list" class="fc-data-list"></div>
       </article>
       <article class="fc-card fc-card-half" id="family-status-card" data-section="family">
         <div class="fc-card-head"><div class="fc-card-title"><span class="fc-card-icon">●</span> Где мы и как дела</div></div><div id="family-status-list" class="fc-data-list"><p class="fc-list-empty">Статусы пока не указаны.</p></div>
@@ -652,10 +654,10 @@
         <div class="fc-card-head"><div class="fc-card-title"><span class="fc-card-icon">✉</span> Семейный чат</div></div>
         <form class="fc-quick-form fc-extended-form" id="chat-room-form"><input name="title" maxlength="120" placeholder="Название чата" required><select name="room_type"><option value="family">Общий семейный</option><option value="group">Групповой</option><option value="direct">Личный</option></select><select name="member_ids" id="chat-room-members" multiple aria-label="Участники чата" title="Участники чата"></select><button type="submit" aria-label="Создать чат">＋</button></form>
         <div id="chat-room-list" class="fc-chat-rooms"><p class="fc-list-empty">Чаты загружаются…</p></div>
-        <div class="fc-chat-panel" id="chat-panel" hidden><strong id="chat-active-title">Сообщения</strong><button type="button" class="fc-small-button" id="chat-load-older" hidden>Загрузить предыдущие сообщения</button><div id="chat-message-list" class="fc-chat-messages" aria-live="polite"></div><form class="fc-quick-form fc-extended-form" id="chat-message-form"><input name="body" maxlength="10000" placeholder="Сообщение семье…" required><button type="submit" aria-label="Отправить сообщение">➤</button></form></div>
+        <div class="fc-chat-panel" id="chat-panel" hidden><strong id="chat-active-title">Сообщения</strong><input id="chat-message-search" type="search" maxlength="120" placeholder="Поиск в загруженных сообщениях" aria-label="Поиск по сообщениям"><span id="chat-message-search-count" class="fc-form-hint" aria-live="polite"></span><button type="button" class="fc-small-button" id="chat-load-older" hidden>Загрузить предыдущие сообщения</button><div id="chat-message-list" class="fc-chat-messages" aria-live="polite"></div><form class="fc-quick-form fc-extended-form" id="chat-message-form"><input name="body" maxlength="10000" placeholder="Сообщение семье…" required><button type="submit" aria-label="Отправить сообщение">➤</button></form></div>
       </article>
       <article class="fc-card fc-card-half" id="medication-card" data-section="development">
-        <div class="fc-card-head"><div class="fc-card-title"><span class="fc-card-icon">＋</span> Курсы лекарств</div><span class="fc-card-link">История приёма</span></div><div id="medication-course-list" class="fc-data-list"><p class="fc-list-empty">Курсы пока не добавлены.</p></div>
+        <div class="fc-card-head"><div class="fc-card-title"><span class="fc-card-icon">＋</span> Курсы лекарств</div><span class="fc-card-link">История приёма</span></div><div class="fc-calendar-task-tools"><input id="medication-member-filter" type="search" maxlength="120" placeholder="Фильтр по члену семьи" aria-label="Фильтр курсов по члену семьи"><select id="medication-state-filter" aria-label="Статус курса"><option value="all">Все курсы</option><option value="active">Действующие</option><option value="ended">Завершённые / неактивные</option></select><span id="medication-course-count" class="fc-form-hint" aria-live="polite"></span></div><div id="medication-course-list" class="fc-data-list"><p class="fc-list-empty">Курсы пока не добавлены.</p></div>
         <details class="fc-meal-tools"><summary>Добавить курс</summary><form class="fc-meal-form" id="medication-course-form">
           <input name="member_name" maxlength="120" placeholder="Для кого" required><input name="medicine_name" maxlength="160" placeholder="Название лекарства" required><textarea name="instructions" rows="2" maxlength="500" placeholder="Назначение врача / инструкция"></textarea>
           <div class="fc-meal-form-row"><label>Начало<input name="start_date" type="date" required></label><label>Окончание<input name="end_date" type="date"></label></div><input name="schedule" maxlength="100" placeholder="Время приёма, например 08:00, 20:00"><label class="fc-check-line"><input name="is_shared" type="checkbox"> Видно семье</label><p class="fc-form-hint">Заполняйте схему по назначению врача. Приложение не подбирает дозировки.</p><button type="submit" class="fc-small-button">Сохранить курс</button>

@@ -72,6 +72,8 @@
   const reminderKindFilter = document.getElementById("home-reminder-kind-filter");
   let reminderSequence = 0;
   let latestHomeReminders = [];
+  let activeHomeReminderDays = 30;
+  let activeHomeContext = null;
   const renderReminders = (items) => {
     if (!reminders) return;
     const mode = reminderFilter?.value || "all";
@@ -90,7 +92,7 @@
       empty.className = "fc-list-empty";
       empty.textContent = items.length
         ? "По выбранному фильтру сроков нет."
-        : "На ближайшие 30 дней нет сроков гарантии или обслуживания.";
+        : "На выбранный период нет сроков гарантии или обслуживания.";
       reminders.append(empty);
       return;
     }
@@ -111,11 +113,17 @@
   };
   reminderFilter?.addEventListener("change", () => renderReminders(latestHomeReminders));
   reminderKindFilter?.addEventListener("change", () => renderReminders(latestHomeReminders));
+  const reminderHorizon = document.getElementById("home-reminder-horizon");
+  reminderHorizon?.addEventListener("change", () => {
+    activeHomeReminderDays = Number(reminderHorizon.value) || 30;
+    loadReminders(activeHomeContext);
+  });
   const loadReminders = async (options) => {
     if (!reminders || !options?.apiRequest) return;
+    activeHomeContext = options;
     const sequence = ++reminderSequence;
     try {
-      const data = await options.apiRequest("/api/v2/home/items/reminders");
+      const data = await options.apiRequest("/api/v2/home/items/reminders?days_before=30&days_after=" + activeHomeReminderDays);
       if (sequence === reminderSequence) {
         latestHomeReminders = data.items || [];
         renderReminders(latestHomeReminders);

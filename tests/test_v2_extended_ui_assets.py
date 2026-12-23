@@ -81,3 +81,23 @@ class V2ProfileAndNotificationWorkflowTests(unittest.TestCase):
         script = (root / "static/v2/english.js").read_text(encoding="utf-8")
         self.assertIn('id="english-lesson-speak-slow"', template)
         self.assertIn('speak(lessonCatalog()[lessonIndex].en, 0.62)', script)
+
+
+class V2ExtendedFilteringWorkflowTests(unittest.TestCase):
+    def test_vehicle_journal_filters_by_type_without_truncating_history(self):
+        self.assertIn('id="vehicle-log-filter"', self.template)
+        self.assertIn('id="vehicle-log-count"', self.template)
+        self.assertIn("vehicleLogs.filter", self.script)
+        self.assertNotIn("slice(0,8)", self.script)
+
+    def test_chat_search_filters_loaded_messages_and_reports_match_count(self):
+        self.assertIn('id="chat-message-search"', self.template)
+        self.assertIn('id="chat-message-search-count"', self.template)
+        self.assertIn("applyChatMessageSearch", self.script)
+        self.assertIn("загруженных сообщений", self.script)
+
+    def test_medication_courses_filter_by_member_and_active_state(self):
+        self.assertIn('id="medication-member-filter"', self.template)
+        self.assertIn('id="medication-state-filter"', self.template)
+        self.assertIn("visibleCourses", self.script)
+        self.assertIn("course.is_active", self.script)
