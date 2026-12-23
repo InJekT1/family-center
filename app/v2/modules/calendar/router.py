@@ -7,7 +7,7 @@ from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
 from . import service
-from .schemas import EventCreate, EventUpdate, EventBatchComplete
+from .schemas import EventCreate, EventUpdate, EventBatchComplete, EventBatchDelete
 
 
 def build_calendar_router(session_dependency):
@@ -81,6 +81,17 @@ def build_calendar_router(session_dependency):
         if items is None:
             raise HTTPException(status_code=404, detail="Одно или несколько событий не найдены или недоступны")
         return {"updated_count": len(items), "items": items}
+
+    @router.post("/delete-batch")
+    def post_delete_batch(payload: EventBatchDelete, _csrf=Depends(require_csrf),
+                          user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        try:
+            deleted = service.delete_events_batch(db, user, payload.event_ids)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        if deleted is None:
+            raise HTTPException(status_code=404, detail="Одно или несколько событий не найдены или недоступны")
+        return {"deleted_count": deleted}
 
     @router.post("/{event_id}/complete")
     def post_complete(event_id: int, _csrf=Depends(require_csrf),

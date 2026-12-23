@@ -8,6 +8,13 @@ class V2ExtendedUiAssetTests(unittest.TestCase):
         self.template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
         self.script = (self.root / "static/v2/extended.js").read_text(encoding="utf-8")
 
+    def test_medication_courses_can_be_edited_and_dose_marks_undone(self):
+        self.assertIn('@router.patch("/api/v2/health/medication-courses/{course_id}")', (self.root / "app/v2/modules/extended/router.py").read_text(encoding="utf-8"))
+        self.assertIn('@router.delete("/api/v2/health/medication-courses/{course_id}/doses/{dose_id}"', (self.root / "app/v2/modules/extended/router.py").read_text(encoding="utf-8"))
+        self.assertIn("form.dataset.editId", self.script)
+        self.assertIn("can_delete", self.script)
+        self.assertIn("Удалить отметку о приёме", self.script)
+
     def test_vehicle_profile_and_log_are_connected(self):
         for element_id in ("vehicle-card", "vehicle-form", "vehicle-log-form", "vehicle-summary", "vehicle-log-list"):
             self.assertIn(f'id="{element_id}"', self.template)

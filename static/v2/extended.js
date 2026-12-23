@@ -71,7 +71,7 @@
     if(activeVehicleId&&ctx?.apiRequest){
       const monthKey=new Date().toLocaleDateString("sv-SE").slice(0,7);
       ctx.apiRequest("/api/v2/vehicles/"+activeVehicleId+"/logs/summary?date_from="+monthKey+"-01&date_to="+new Date().toLocaleDateString("sv-SE"))
-        .then(result=>{if(costSummary&&Number(activeVehicleId)===Number(v.id))costSummary.textContent="Записей в этом месяце: "+Number(result.total_count||0)+" · расходы по журналу: "+Number(result.total_amount||0).toLocaleString("ru-RU")+" ₽ · учтено в бюджете: "+Number(result.budgeted_amount||0).toLocaleString("ru-RU")+" ₽"+(result.cost_per_100km==null?" · стоимость на 100 км: недостаточно данных":" · ориентир на 100 км: "+Number(result.cost_per_100km).toLocaleString("ru-RU")+" ₽ ("+Number(result.mileage_delta_km).toLocaleString("ru-RU")+" км по журналу)");})
+        .then(result=>{if(costSummary&&Number(activeVehicleId)===Number(v.id)){const types={fuel:"Топливо",service:"ТО",repair:"Ремонт",insurance:"Страхование",other:"Прочее"};const byType=Object.entries(result.by_type||{}).map(([type,value])=>(types[type]||type)+": "+Number(value.count||0)+" · "+Number(value.amount||0).toLocaleString("ru-RU")+" ₽").join(" / ");costSummary.textContent="Записей в этом месяце: "+Number(result.total_count||0)+" · расходы по журналу: "+Number(result.total_amount||0).toLocaleString("ru-RU")+" ₽ · учтено в бюджете: "+Number(result.budgeted_amount||0).toLocaleString("ru-RU")+" ₽"+(byType?" · "+byType:"")+(result.cost_per_100km==null?" · стоимость на 100 км: недостаточно данных":" · ориентир на 100 км: "+Number(result.cost_per_100km).toLocaleString("ru-RU")+" ₽ ("+Number(result.mileage_delta_km).toLocaleString("ru-RU")+" км по журналу)");}})
         .catch(error=>{if(costSummary)costSummary.textContent="Не удалось загрузить сводку расходов: "+error.message;});
     }
   }
@@ -190,7 +190,9 @@
       const title=document.createElement("strong");title.textContent=course.medicine_name;
       const meta=document.createElement("small");meta.textContent=course.member_name+" · "+dateLabel(course.start_date)+(course.end_date?" — "+dateLabel(course.end_date):" · без даты окончания")+(course.schedule?.length?" · "+course.schedule.join(", "):"");
       copy.append(title,meta);if(course.instructions){const p=document.createElement("p");p.textContent=course.instructions;copy.append(p);}
-      const b=document.createElement("button");b.type="button";b.className="fc-small-button";b.textContent="История";b.addEventListener("click",()=>openCourse(course.id));row.append(copy,b);list.append(row);
+      const b=document.createElement("button");b.type="button";b.className="fc-small-button";b.textContent="История";b.addEventListener("click",()=>openCourse(course.id));row.append(copy,b);
+      if(course.can_edit){const edit=document.createElement("button");edit.type="button";edit.className="fc-text-button";edit.textContent="Изменить";edit.addEventListener("click",()=>{const form=$("medication-course-form");if(!form)return;form.elements.member_name.value=course.member_name;form.elements.medicine_name.value=course.medicine_name;form.elements.instructions.value=course.instructions||"";form.elements.start_date.value=course.start_date;form.elements.end_date.value=course.end_date||"";form.elements.schedule.value=(course.schedule||[]).join(", ");form.elements.is_shared.checked=Boolean(course.is_shared);form.dataset.editId=String(course.id);form.querySelector("button[type=submit]").textContent="Сохранить изменения";form.closest("details").open=true;form.scrollIntoView({behavior:"smooth",block:"center"});});row.append(edit);}
+      list.append(row);
     });
     if(!visibleCourses.length)empty(list,courses.length?"По выбранным условиям курсов нет.":"Добавьте курс, чтобы отмечать приёмы и видеть историю.");
   }
@@ -201,7 +203,9 @@
     try{const data=await ctx.apiRequest("/api/v2/health/medication-courses/"+id+"/doses");if(courseId!==id)return;
       const list=$("medication-dose-list");list.replaceChildren();
       (data.items||[]).forEach(dose=>{const row=document.createElement("div");row.className="fc-finance-row";const copy=document.createElement("span"),title=document.createElement("strong"),meta=document.createElement("small");
-        title.textContent=dose.state==="taken"?"Принято":"Пропущено";meta.textContent=new Date(dose.scheduled_at).toLocaleString("ru-RU")+(dose.note?" · "+dose.note:"");copy.append(title,meta);row.append(copy);list.append(row);});
+        title.textContent=dose.state==="taken"?"Принято":"Пропущено";meta.textContent=new Date(dose.scheduled_at).toLocaleString("ru-RU")+(dose.note?" · "+dose.note:"");copy.append(title,meta);row.append(copy);
+        if(dose.can_delete){const remove=document.createElement("button");remove.type="button";remove.className="fc-text-button";remove.textContent="Отменить";remove.setAttribute("aria-label","Удалить отметку о приёме");remove.addEventListener("click",async()=>{if(!window.confirm("Удалить эту отметку о приёме?"))return;remove.disabled=true;try{await ctx.apiRequest("/api/v2/health/medication-courses/"+id+"/doses/"+dose.id,{method:"DELETE"});await openCourse(id);}catch(error){note(error.message);remove.disabled=false;}});row.append(remove);}
+        list.append(row);});
       const doses=data.items||[];const taken=doses.filter(x=>x.state==="taken").length;const skipped=doses.filter(x=>x.state==="skipped").length;
       const summary=$("medication-dose-summary");if(summary)summary.textContent="Всего отметок: "+doses.length+" · принято: "+taken+" · пропущено: "+skipped;
       if(!data.items?.length)empty(list,"Отметок пока нет.");
@@ -266,7 +270,8 @@
   $("medication-course-form")?.addEventListener("submit",async e=>{
     e.preventDefault();const form=e.currentTarget,b=form.querySelector("button[type=submit]");b.disabled=true;
     const data=Object.fromEntries(new FormData(form));data.schedule=data.schedule.split(",").map(x=>x.trim()).filter(Boolean);data.end_date=data.end_date||null;data.is_shared=form.elements.is_shared.checked;
-    try{await ctx.apiRequest("/api/v2/health/medication-courses",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});form.reset();await loadAll();note("Курс добавлен.");}
+    const editId=form.dataset.editId;const method=editId?"PATCH":"POST";const url=editId?"/api/v2/health/medication-courses/"+editId:"/api/v2/health/medication-courses";
+    try{await ctx.apiRequest(url,{method,headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});form.reset();delete form.dataset.editId;form.querySelector("button[type=submit]").textContent="Сохранить курс";await loadAll();note(editId?"Курс обновлён.":"Курс добавлен.");}
     catch(error){note(error.message);}finally{b.disabled=false;}
   });
   $("medication-dose-form")?.addEventListener("submit",async e=>{

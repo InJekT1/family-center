@@ -301,6 +301,40 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         self.assertEqual(duplicate.status_code, 409)
         self.assertEqual(len(self.owner.get(f"/api/v2/health/medication-courses/{course_id}/doses").json()["items"]), 1)
 
+    def test_medication_course_can_be_edited_only_by_owner_or_admin(self):
+        created = self.owner.post("/api/v2/health/medication-courses", json={
+            "member_name": "Synthetic member", "medicine_name": "Example medicine",
+            "start_date": "2026-12-20", "end_date": "2026-12-25",
+            "schedule": ["08:00"], "is_shared": True,
+        }, headers=self._headers(self.owner))
+        self.assertEqual(created.status_code, 201, created.text)
+        course_id = created.json()["id"]
+        payload = {"member_name": "Synthetic member", "medicine_name": "Updated medicine",
+                   "instructions": "Updated instructions", "start_date": "2026-12-21",
+                   "end_date": "2026-12-26", "schedule": ["09:00"], "is_shared": True}
+        denied = self.member.patch(f"/api/v2/health/medication-courses/{course_id}", json=payload, headers=self._headers(self.member))
+        self.assertEqual(denied.status_code, 403)
+        updated = self.owner.patch(f"/api/v2/health/medication-courses/{course_id}", json=payload, headers=self._headers(self.owner))
+        self.assertEqual(updated.status_code, 200, updated.text)
+        self.assertEqual(updated.json()["medicine_name"], "Updated medicine")
+        self.assertEqual(updated.json()["schedule"], ["09:00"])
+
+    def test_medication_dose_can_be_undone_by_author_but_not_another_member(self):
+        created = self.owner.post("/api/v2/health/medication-courses", json={
+            "member_name": "Synthetic member", "medicine_name": "Example medicine",
+            "start_date": "2026-12-20", "schedule": ["08:00"], "is_shared": True,
+        }, headers=self._headers(self.owner))
+        course_id = created.json()["id"]
+        dose = self.owner.post(f"/api/v2/health/medication-courses/{course_id}/doses", json={
+            "scheduled_at": "2026-12-23T08:00", "state": "taken",
+        }, headers=self._headers(self.owner))
+        dose_id = dose.json()["id"]
+        denied = self.member.delete(f"/api/v2/health/medication-courses/{course_id}/doses/{dose_id}", headers=self._headers(self.member))
+        self.assertEqual(denied.status_code, 403)
+        removed = self.owner.delete(f"/api/v2/health/medication-courses/{course_id}/doses/{dose_id}", headers=self._headers(self.owner))
+        self.assertEqual(removed.status_code, 204)
+        self.assertEqual(self.owner.get(f"/api/v2/health/medication-courses/{course_id}/doses").json()["items"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -21,6 +21,8 @@ class V2FinanceUiAssetTests(unittest.TestCase):
         self.assertIn('role", "progressbar"', finance)
         self.assertIn('aria-valuenow', finance)
         self.assertIn('style.width = share + "%"', finance)
+        self.assertIn("Сравнение с предыдущим периодом", finance)
+        self.assertIn("data.comparison.previous_start", finance)
 
     def test_account_transfer_and_history_are_available_in_the_funds_panel(self):
         root = Path(__file__).resolve().parents[1]

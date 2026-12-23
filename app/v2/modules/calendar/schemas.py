@@ -79,6 +79,17 @@ class EventUpdate(BaseModel):
         return self
 
 
+class EventBatchDelete(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    event_ids: list[int] = Field(min_length=1, max_length=100)
+
+    @model_validator(mode="after")
+    def validate_ids(self):
+        if len(set(self.event_ids)) != len(self.event_ids) or any(event_id <= 0 for event_id in self.event_ids):
+            raise ValueError("Список событий содержит некорректные или повторяющиеся ID")
+        return self
+
+
 class EventBatchComplete(BaseModel):
     model_config = ConfigDict(extra="forbid")
     event_ids: list[int] = Field(min_length=1, max_length=100)

@@ -226,6 +226,24 @@ def complete_events_batch(db: Session, user: User, event_ids: list[int]) -> list
     return updated
 
 
+def delete_events_batch(db: Session, user: User, event_ids: list[int]) -> int | None:
+    if not user.family_id:
+        return None
+    events = [repository.get_event(db, user.family_id, event_id) for event_id in event_ids]
+    if any(event is None or not can_view_event(event, user) for event in events):
+        return None
+    if any(event.created_by != user.id and not user.is_admin for event in events):
+        raise PermissionError("Удалить все выбранные события может только их автор или администратор семьи")
+    try:
+        for event in events:
+            db.delete(event)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return len(events)
+
+
 def remove_event(db: Session, user: User, event_id: int) -> bool:
     if not user.family_id:
         return False

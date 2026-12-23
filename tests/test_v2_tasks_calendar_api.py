@@ -10,6 +10,7 @@ from app.v2.main import create_app
 from app.v2.modules.family.models import Family
 from app.v2.modules.identity.models import User
 from app.v2.modules.tasks.models import Task
+from app.v2.modules.calendar.models import CalendarEvent
 
 
 class V2TaskCalendarApiTests(unittest.TestCase):
@@ -188,6 +189,31 @@ class V2TaskCalendarApiTests(unittest.TestCase):
             204,
         )
 
+
+    def test_calendar_batch_delete_is_atomic_for_missing_or_foreign_events(self):
+        first = self.client.post("/api/v2/calendar/events", json={
+            "title": "Первое событие", "starts_at": "2026-12-24T09:00:00",
+        }, headers=self.headers())
+        self.assertEqual(first.status_code, 201)
+        with Session(self.engine) as db:
+            foreign = CalendarEvent(family_id=2, created_by=1, title="Чужое событие",
+                                    starts_at=__import__("datetime").datetime(2026, 12, 24, 10, 0),
+                                    is_shared=True, allowed_users="")
+            db.add(foreign)
+            db.commit()
+            foreign_id = foreign.id
+        denied = self.client.post("/api/v2/calendar/events/delete-batch",
+                                  json={"event_ids": [first.json()["id"], foreign_id]}, headers=self.headers())
+        self.assertEqual(denied.status_code, 404)
+        self.assertEqual(len(self.client.get("/api/v2/calendar/events").json()["items"]), 1)
+        second = self.client.post("/api/v2/calendar/events", json={
+            "title": "Второе событие", "starts_at": "2026-12-25T09:00:00",
+        }, headers=self.headers())
+        deleted = self.client.post("/api/v2/calendar/events/delete-batch",
+                                   json={"event_ids": [first.json()["id"], second.json()["id"]]}, headers=self.headers())
+        self.assertEqual(deleted.status_code, 200, deleted.text)
+        self.assertEqual(deleted.json()["deleted_count"], 2)
+        self.assertEqual(self.client.get("/api/v2/calendar/events").json()["items"], [])
 
     def test_calendar_recurrence_advances_month_end_and_custom_becomes_one_time(self):
         created = self.client.post(

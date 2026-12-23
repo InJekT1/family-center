@@ -127,6 +127,22 @@
             node.append(line, track);
           });
       });
+      if (data.comparison) {
+        const heading = document.createElement("strong");
+        heading.textContent = "Сравнение с предыдущим периодом";
+        const range = document.createElement("p");
+        range.textContent = "Предыдущий период: " + data.comparison.previous_start + " — " + data.comparison.previous_end;
+        node.append(heading, range);
+        [["shared", "Общий бюджет"], ["personal", "Личные операции"]].forEach(([key, title]) => {
+          const previous = data.comparison[key] || {};
+          const current = data[key] || {};
+          const delta = Number(current.expense || 0) - Number(previous.expense || 0);
+          const line = document.createElement("p");
+          line.textContent = title + ": расходы " + money(current.expense) + " против " + money(previous.expense) +
+            " (" + (delta > 0 ? "+" : "") + money(delta) + ")";
+          node.append(line);
+        });
+      }
       const members = Object.values(data.by_member || {});
       if (members.length) {
         const heading = document.createElement("strong");

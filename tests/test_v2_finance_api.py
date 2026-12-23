@@ -12,7 +12,7 @@ from app.v2.core.passwords import hash_password
 from app.v2.main import create_app
 from app.v2.modules.family.models import Family
 from app.v2.modules.identity.models import User
-from app.v2.modules.finance.models import FinanceAccount, FinanceAccountEntry, FinanceAccountTransfer
+from app.v2.modules.finance.models import FinanceAccount, FinanceAccountEntry, FinanceAccountTransfer, FinancePeriod, FinanceTransaction
 from app.v2.modules.finance.schemas import FinanceAccountTransferCreate
 from app.v2.modules.finance import service as finance_service
 
@@ -498,6 +498,34 @@ class V2FinanceApiTests(unittest.TestCase):
         self.assertEqual(data["shared"]["by_category"]["Продукты"]["expense_share_percent"], 100.0)
         self.assertEqual(data["personal"]["by_category"]["Кофе"]["expense_share_percent"], 100.0)
         self.assertEqual(data["personal"]["by_category"]["Кофе"]["expense"], 180)
+
+    def test_breakdown_compares_selected_period_with_previous_equal_length_window(self):
+        summary = self.client.get("/api/v2/finance/summary").json()
+        period = summary["period"]
+        start = date.fromisoformat(period["start_date"])
+        end = date.fromisoformat(period["end_date"])
+        previous_end = start - timedelta(days=1)
+        previous_start = previous_end - (end - start)
+        with Session(self.engine) as db:
+            previous_period = FinancePeriod(family_id=self.family_id, start_date=previous_start,
+                                            end_date=previous_end, status="closed")
+            db.add(previous_period)
+            db.flush()
+            db.add(FinanceTransaction(family_id=self.family_id, period_id=previous_period.id,
+                user_id=1, entry_type="expense", category="Продукты", amount=900,
+                comment="Предыдущий период", is_personal=False,
+                occurred_at=datetime.combine(previous_start, datetime.min.time())))
+            db.commit()
+        current = self.client.post("/api/v2/finance/transactions", json={
+            "entry_type": "expense", "category": "Продукты", "amount": 1200,
+        }, headers=self.headers())
+        self.assertEqual(current.status_code, 201, current.text)
+        report = self.client.get("/api/v2/finance/breakdown?period_id="+str(period["id"]))
+        self.assertEqual(report.status_code, 200, report.text)
+        comparison = report.json()["comparison"]
+        self.assertEqual(comparison["shared"]["expense"], 900)
+        self.assertEqual(comparison["previous_start"], previous_start.isoformat())
+        self.assertEqual(report.json()["shared"]["expense"], 1200)
 
     def test_spending_forecast_subtracts_unpaid_bills_and_excludes_personal_spending(self):
         for payload in (

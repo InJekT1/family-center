@@ -129,6 +129,7 @@
     const rescheduleDate = document.getElementById("calendar-task-reschedule-date");
     const selectedCount = document.getElementById("calendar-task-selected-count");
     const completeEventsSelected = document.getElementById("calendar-event-complete-selected");
+    const deleteEventsSelected = document.getElementById("calendar-event-delete-selected");
     const selectedEventCount = document.getElementById("calendar-event-selected-count");
     const updateBatchControls = () => {
       const available = Array.from(selectedBatchTaskIds).filter((id) =>
@@ -144,6 +145,7 @@
       if (rescheduleSelected) rescheduleSelected.disabled = available.length === 0;
       if (selectedCount) selectedCount.textContent = available.length ? "Задачи: " + available.length : "";
       if (completeEventsSelected) completeEventsSelected.disabled = availableEvents.length === 0;
+      if (deleteEventsSelected) deleteEventsSelected.disabled = availableEvents.length === 0;
       if (selectedEventCount) selectedEventCount.textContent = availableEvents.length ? "События: " + availableEvents.length : "";
     };
     if (completeSelected && !completeSelected.dataset.initialized) {
@@ -232,6 +234,25 @@
         }
       });
       completeEventsSelected.dataset.initialized = "true";
+    }
+    if (deleteEventsSelected && !deleteEventsSelected.dataset.initialized) {
+      deleteEventsSelected.addEventListener("click", async () => {
+        const ids = Array.from(selectedBatchEventIds);
+        if (!ids.length || !window.confirm("Удалить выбранные события? Это действие нельзя отменить.")) return;
+        deleteEventsSelected.disabled = true;
+        try {
+          await latestRenderArgs.apiRequest("/api/v2/calendar/events/delete-batch", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ event_ids: ids })
+          });
+          selectedBatchEventIds.clear();
+          await latestRenderArgs.refreshDashboard();
+        } catch (error) {
+          document.getElementById("dashboard-note").textContent = error.message;
+          deleteEventsSelected.disabled = false;
+        }
+      });
+      deleteEventsSelected.dataset.initialized = "true";
     }
     if (!visibleItems.length) {
       const empty = document.createElement("p");

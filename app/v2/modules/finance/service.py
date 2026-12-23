@@ -1,5 +1,5 @@
 import json
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 from sqlalchemy import update, func
 from sqlalchemy.orm import Session
@@ -258,6 +258,27 @@ def period_breakdown(db: Session, user: User, period_id: int | None = None) -> d
         result[scope]["balance"] = round(
             result[scope]["income"] - result[scope]["expense"], 2
         )
+    period = db.query(FinancePeriod).filter(
+        FinancePeriod.id == period_id, FinancePeriod.family_id == user.family_id
+    ).first() if period_id is not None else None
+    if period is not None:
+        previous_end = period.start_date - timedelta(days=1)
+        previous_start = previous_end - (period.end_date - period.start_date)
+        previous_rows = db.query(FinanceTransaction).filter(
+            FinanceTransaction.family_id == user.family_id,
+            FinanceTransaction.occurred_at >= datetime.combine(previous_start, datetime.min.time()),
+            FinanceTransaction.occurred_at < datetime.combine(period.start_date, datetime.min.time()),
+        ).all()
+        previous_visible = [row for row in previous_rows if not row.is_personal or row.user_id == user.id]
+        previous = {"shared": {"income": 0.0, "expense": 0.0},
+                    "personal": {"income": 0.0, "expense": 0.0}}
+        for row in previous_visible:
+            scope = "personal" if row.is_personal else "shared"
+            previous[scope][row.entry_type] = round(previous[scope][row.entry_type] + row.amount, 2)
+        result["comparison"] = {
+            "previous_start": previous_start.isoformat(), "previous_end": previous_end.isoformat(),
+            "shared": previous["shared"], "personal": previous["personal"],
+        }
     return result
 
 
