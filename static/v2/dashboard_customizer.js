@@ -25,7 +25,7 @@
     const originalOrder = cards().map(keyOf);
     const toolbar = document.createElement("section");
     toolbar.className = "fc-dashboard-customizer";
-    toolbar.innerHTML = '<div class="fc-customizer-top"><div><strong>Моя главная</strong><small>Скрывайте лишнее и меняйте порядок карточек</small></div><button type="button" class="fc-small-button" aria-expanded="false">Настроить</button></div><div class="fc-customizer-panel" hidden><div class="fc-customizer-presets"><button type="button" class="fc-small-button" data-layout="essential">Только важное</button><button type="button" class="fc-small-button" data-layout="all">Показать всё</button></div><div class="fc-customizer-items"></div><button type="button" class="fc-small-button fc-customizer-reset">Сбросить расположение</button></div>';
+    toolbar.innerHTML = '<div class="fc-customizer-top"><div><strong>Моя главная</strong><small>Скрывайте лишнее и меняйте порядок карточек</small></div><button type="button" class="fc-small-button" aria-expanded="false">Настроить</button></div><div class="fc-customizer-panel" hidden><div class="fc-customizer-presets"><button type="button" class="fc-small-button" data-layout="essential">Только важное</button><button type="button" class="fc-small-button" data-layout="all">Показать всё</button><button type="button" class="fc-small-button" data-collapse="all">Свернуть карточки</button><button type="button" class="fc-small-button" data-collapse="none">Развернуть карточки</button></div><div class="fc-customizer-items"></div><button type="button" class="fc-small-button fc-customizer-reset">Сбросить расположение</button></div>';
     grid.parentNode.insertBefore(toolbar, grid);
     const panel = toolbar.querySelector(".fc-customizer-panel");
     const trigger = toolbar.querySelector(".fc-customizer-top button");
@@ -54,6 +54,19 @@
       cards().forEach(card => { const key = card.id || card.dataset.fcUxKey; card.classList.toggle("fc-user-hidden", Boolean(state.hidden?.includes(key))); card.classList.toggle("fc-user-collapsed", Boolean(state.collapsed?.includes(key))); });
       if (Array.isArray(state.order)) state.order.forEach(id => { const card=cards().find(c=>(c.id || c.dataset.fcUxKey)===id); if(card)grid.appendChild(card); });
     };
+    toolbar.querySelectorAll("[data-collapse]").forEach(button => button.addEventListener("click", () => {
+      const collapse = button.dataset.collapse === "all";
+      state.collapsed = collapse ? cards().map(keyOf) : [];
+      cards().forEach(card => {
+        card.classList.toggle("fc-user-collapsed", collapse);
+        const control = card.querySelector(".fc-card-collapse");
+        if (control) {
+          control.textContent = collapse ? "＋" : "−";
+          control.setAttribute("aria-expanded", String(!collapse));
+        }
+      });
+      save(state);
+    }));
     toolbar.querySelectorAll("[data-layout]").forEach(button => button.addEventListener("click", () => {
       if (button.dataset.layout === "essential") {
         state.hidden = cards().filter(card => !(card.dataset.section === "today" || ["tasks-card", "finance-card", "shopping-card"].includes(card.id))).map(keyOf);
