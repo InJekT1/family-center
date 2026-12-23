@@ -217,7 +217,7 @@
           <select id="finance-transaction-type" aria-label="Тип финансовых операций"><option value="all">Все операции</option><option value="income">Доходы</option><option value="expense">Расходы</option></select>
           <button type="button" class="fc-small-button" id="finance-transaction-reset">Сбросить</button>
         </div>
-        <p id="finance-filter-summary" class="fc-form-hint" aria-live="polite"></p><div class="fc-data-list" id="finance-transactions"><p class="fc-list-empty">Операций пока нет.</p></div>
+        <p id="finance-filter-summary" class="fc-form-hint" role="status" aria-live="polite"></p><div class="fc-data-list" id="finance-transactions"><p class="fc-list-empty">Операций пока нет.</p></div><button type="button" class="fc-text-button" id="finance-transactions-toggle" aria-controls="finance-transactions" aria-expanded="false" hidden>Показать ещё операции</button>
         <details class="fc-meal-tools" id="finance-breakdown-tools">
           <summary>Аналитика текущего периода</summary>
           <div class="fc-data-list" id="finance-breakdown" aria-live="polite"><p class="fc-list-empty">Загрузка аналитики…</p></div>
