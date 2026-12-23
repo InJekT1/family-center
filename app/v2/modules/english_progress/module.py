@@ -1,7 +1,8 @@
 import json
-from datetime import datetime
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -62,7 +63,7 @@ def build_english_progress_router(session_dependency):
         }
 
     @router.get("/summary")
-    def get_summary(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+    def get_summary(request: Request, user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         row = db.scalar(select(EnglishProgress).where(EnglishProgress.user_id == user.id))
         records = read_records(row)
         progress_key = f"fc-v2-english-progress-v3:{user.id}"
@@ -78,10 +79,41 @@ def build_english_progress_router(session_dependency):
         lessons = progress.get("lessons", 0) if isinstance(progress, dict) else 0
         if isinstance(lessons, bool) or not isinstance(lessons, (int, float)):
             lessons = 0
+        daily = progress.get("daily", {}) if isinstance(progress, dict) else {}
+        completed_dates = daily.get("completedDates", []) if isinstance(daily, dict) else []
+        study_dates = set()
+        if isinstance(completed_dates, list):
+            for value in completed_dates:
+                if not isinstance(value, str):
+                    continue
+                try:
+                    parsed = date.fromisoformat(value)
+                    if parsed.isoformat() == value:
+                        study_dates.add(parsed)
+                except ValueError:
+                    continue
+        today = datetime.now(ZoneInfo(request.app.state.settings.timezone_name)).date()
+        ordered_dates = sorted(day for day in study_dates if day <= today)
+        longest_streak = current_run = 0
+        previous = None
+        for day in ordered_dates:
+            current_run = current_run + 1 if previous and day == previous + timedelta(days=1) else 1
+            longest_streak = max(longest_streak, current_run)
+            previous = day
+        anchor = today if today in study_dates else today - timedelta(days=1)
+        current_streak = 0
+        cursor = anchor
+        while cursor in study_dates:
+            current_streak += 1
+            cursor -= timedelta(days=1)
         return {
             "level": progress.get("level", "A1") if isinstance(progress, dict) else "A1",
             "unique_words_learned": len(unique_words),
             "completed_lessons": max(0, int(lessons)),
+            "study_days_total": len(study_dates),
+            "current_streak": current_streak,
+            "best_streak": longest_streak,
+            "last_study_date": max(study_dates).isoformat() if study_dates else None,
             "revision": row.revision if row else 0,
             "updated_at": row.updated_at.isoformat() if row else None,
         }

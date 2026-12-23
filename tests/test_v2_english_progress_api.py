@@ -92,6 +92,25 @@ class V2EnglishProgressApiTests(unittest.TestCase):
         self.assertEqual(summary.json()["unique_words_learned"], 3)
         self.assertEqual(summary.json()["completed_lessons"], 7)
 
+    def test_server_summary_calculates_study_streak_from_completed_dates(self):
+        from datetime import date, timedelta
+        today = date.today()
+        dates = [(today - timedelta(days=offset)).isoformat() for offset in (0, 1, 2, 4)]
+        saved = self.client.put("/api/v2/english/progress", json={
+            "revision": 0,
+            "records": {"fc-v2-english-progress-v3:1": json.dumps({
+                "level": "B1", "known": [1, 2], "lessons": 5,
+                "daily": {"completedDates": dates},
+            })},
+        }, headers={"x-csrf-token": self._csrf(self.client)})
+        self.assertEqual(saved.status_code, 200, saved.text)
+        summary = self.client.get("/api/v2/english/progress/summary")
+        self.assertEqual(summary.status_code, 200, summary.text)
+        self.assertEqual(summary.json()["study_days_total"], 4)
+        self.assertEqual(summary.json()["current_streak"], 3)
+        self.assertEqual(summary.json()["best_streak"], 3)
+        self.assertEqual(summary.json()["last_study_date"], today.isoformat())
+
     def test_records_cannot_be_written_under_another_profile_key(self):
         with Session(self.engine) as db:
             other_id = db.scalar(select(User.id).where(User.username == "english-other"))

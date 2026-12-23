@@ -229,7 +229,9 @@
       const updated = summary.updated_at ? new Date(summary.updated_at).toLocaleString("ru-RU") : "ещё не синхронизирован";
       node.textContent = "На сервере: " + summary.unique_words_learned +
         " уникальных слов · " + summary.completed_lessons + " уроков · уровень " +
-        (summary.level || "A1") + " · обновлено: " + updated + ".";
+        (summary.level || "A1") + " · серия " + Number(summary.current_streak || 0) +
+        " дн. · рекорд " + Number(summary.best_streak || 0) + " дн. · дней занятий " +
+        Number(summary.study_days_total || 0) + " · обновлено: " + updated + ".";
     } catch (_) {
       node.textContent = "Серверная сводка временно недоступна. Локальный прогресс продолжает сохраняться.";
     }
