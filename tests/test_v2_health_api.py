@@ -196,7 +196,9 @@ class V2HealthApiTests(unittest.TestCase):
             "weight_kg": 12, "is_shared": False,
         }, headers=headers)
         self.assertEqual(hidden.status_code, 201, hidden.text)
-        self.assertEqual(len(self.member.get("/api/v2/health/records/measurements").json()["items"]), 2)
+        visible_after_private = self.member.get("/api/v2/health/records/measurements").json()["items"]
+        self.assertEqual(len(visible_after_private), 3)
+        self.assertNotIn("Личная запись", {item["member_name"] for item in visible_after_private})
         invalid = self.owner.post("/api/v2/health/records/measurements", json={
             "member_name": "Дочь", "measured_on": "2026-07-01",
         }, headers=headers)
