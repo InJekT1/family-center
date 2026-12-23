@@ -497,6 +497,27 @@ class V2FinanceApiTests(unittest.TestCase):
         self.assertEqual(data["shared"]["by_category"]["Продукты"]["expense"], 1250)
         self.assertEqual(data["personal"]["by_category"]["Кофе"]["expense"], 180)
 
+    def test_spending_forecast_subtracts_unpaid_bills_and_excludes_personal_spending(self):
+        for payload in (
+            {"entry_type": "income", "category": "Зарплата", "amount": 50000},
+            {"entry_type": "expense", "category": "Продукты", "amount": 10000},
+            {"entry_type": "expense", "category": "Личное", "amount": 3000, "is_personal": True},
+        ):
+            response = self.client.post("/api/v2/finance/transactions", json=payload, headers=self.headers())
+            self.assertEqual(response.status_code, 201, response.text)
+        bill = self.client.post("/api/v2/finance/mandatory", json={
+            "title": "Интернет", "expected_amount": 2000, "due_day": 28,
+        }, headers=self.headers())
+        self.assertEqual(bill.status_code, 201, bill.text)
+        response = self.client.get("/api/v2/finance/forecast")
+        self.assertEqual(response.status_code, 200, response.text)
+        data = response.json()
+        self.assertEqual(data["recorded_balance"], 40000)
+        self.assertEqual(data["mandatory_remaining"], 2000)
+        self.assertEqual(data["available_after_mandatory"], 38000)
+        self.assertGreaterEqual(data["days_remaining"], 1)
+        self.assertAlmostEqual(data["daily_spending_limit"], 38000 / data["days_remaining"], places=2)
+
     def test_mandatory_overview_reports_paid_and_overdue_items(self):
         paid = self.client.post("/api/v2/finance/mandatory", json={
             "title": "Интернет", "expected_amount": 900, "due_day": 1,

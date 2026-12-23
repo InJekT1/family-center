@@ -558,6 +558,34 @@ def mandatory_overview(
         "overdue_count": sum(item["status"] == "overdue" for item in items),
     }
 
+def spending_forecast(db: Session, user: User, timezone_name: str = "Europe/Moscow") -> dict:
+    """Calculate a conservative daily spending guide from recorded balance and unpaid bills."""
+    if not user.family_id:
+        return {"period": None, "recorded_balance": 0.0, "mandatory_remaining": 0.0,
+                "available_after_mandatory": 0.0, "days_remaining": 0,
+                "daily_spending_limit": 0.0, "is_shortfall": False}
+    today = datetime.now(ZoneInfo(timezone_name)).date()
+    period = get_or_create_current_period(db, user.family_id, today, timezone_name)
+    transactions = list_transactions(db, user, period.id)
+    shared = [item for item in transactions if not item.is_personal]
+    balance = round(sum(item.amount if item.entry_type == "income" else -item.amount
+                        for item in shared), 2)
+    bills = mandatory_overview(db, user, timezone_name)
+    mandatory_remaining = round(float(bills.get("remaining_total", 0)), 2)
+    available = round(balance - mandatory_remaining, 2)
+    days_remaining = max(0, (period.end_date - today).days + 1)
+    daily_limit = round(max(0.0, available) / days_remaining, 2) if days_remaining else 0.0
+    return {
+        "period": serialize_period(period),
+        "recorded_balance": balance,
+        "mandatory_remaining": mandatory_remaining,
+        "available_after_mandatory": available,
+        "days_remaining": days_remaining,
+        "daily_spending_limit": daily_limit,
+        "is_shortfall": available < 0,
+    }
+
+
 def list_mandatory_runs(db: Session, user: User, period_id: int | None = None):
     """Return payment runs only for mandatory definitions visible to this member."""
     if not user.family_id:
