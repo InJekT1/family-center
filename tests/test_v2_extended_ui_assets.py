@@ -72,8 +72,8 @@ class V2ProfileAndNotificationWorkflowTests(unittest.TestCase):
         script = (root / "static/v2/extended.js").read_text(encoding="utf-8")
         self.assertIn('id="notification-categories-all"', template)
         self.assertIn('id="notification-categories-none"', template)
-        self.assertIn('getElementById("notification-categories-all")', script)
-        self.assertIn('getElementById("notification-categories-none")', script)
+        self.assertIn('$("notification-categories-all")?.addEventListener("click"', script)
+        self.assertIn('$("notification-categories-none")?.addEventListener("click"', script)
 
     def test_english_lesson_has_slow_pronunciation_option(self):
         root = Path(__file__).resolve().parents[1]
