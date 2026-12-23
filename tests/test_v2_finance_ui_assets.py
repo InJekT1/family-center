@@ -41,3 +41,13 @@ class V2FinanceUiAssetTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_spending_forecast_is_loaded_and_rendered(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        today = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        finance = (root / "static/v2/finance.js").read_text(encoding="utf-8")
+        self.assertIn('id="finance-spending-forecast"', template)
+        self.assertIn('"/api/v2/finance/forecast"', today)
+        self.assertIn("daily_spending_limit", finance)
+        self.assertIn("available_after_mandatory", finance)

@@ -194,6 +194,22 @@
     document.getElementById("finance-expense").textContent = money(summary.expense);
     document.getElementById("finance-balance").textContent = money(summary.balance);
     document.getElementById("finance-personal").textContent = money(summary.personal_expense);
+    const forecast = finance?.forecast || {};
+    const forecastNode = document.getElementById("finance-spending-forecast");
+    if (forecastNode) {
+      if (!forecast.period) {
+        forecastNode.textContent = "Ориентир расходов появится после загрузки бюджета.";
+      } else if (forecast.is_shortfall) {
+        forecastNode.textContent = "После обязательных платежей не хватает " +
+          money(Math.abs(Number(forecast.available_after_mandatory || 0))) +
+          ". Проверьте предстоящие расходы и поступления.";
+      } else {
+        forecastNode.textContent = "После обязательных платежей доступно " +
+          money(forecast.available_after_mandatory) + " на " +
+          Number(forecast.days_remaining || 0) + " дн. · ориентир " +
+          money(forecast.daily_spending_limit) + " в день. Расчёт по уже записанным операциям.";
+      }
+    }
     const period = summary.period || {};
     loadFinanceBreakdown(period.id, apiRequest);
     document.getElementById("finance-period").textContent =
