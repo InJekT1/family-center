@@ -697,3 +697,8 @@ input, select, textarea { color-scheme: inherit; }
   #medication-member-filter { flex: 1 1 100%; }
   #medication-state-filter { flex: 1 1 auto; min-width: 0; }
 }
+
+/* Recurring task controls stay compact until the user expands them. */
+.fc-task-create-repeat{margin-top:4px;padding:7px 9px;border:1px solid var(--fc-border);border-radius:10px}
+.fc-task-create-repeat select{margin:5px 0;width:100%}
+.fc-task-repeat-label{color:var(--fc-accent,#9bb8ff);font-size:11px}
