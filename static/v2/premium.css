@@ -626,3 +626,21 @@ input, select, textarea { color-scheme: inherit; }
   .fc-customizer-row { padding: 6px; }
   #task-filters-reset { width: 100%; }
 }
+
+
+/* User-controlled compact density for the dashboard. */
+.fc-grid.fc-compact-mode { gap: 7px !important; }
+.fc-grid.fc-compact-mode .fc-card { padding: 9px !important; border-radius: 12px !important; }
+.fc-grid.fc-compact-mode .fc-card-head { margin-bottom: 6px !important; }
+.fc-grid.fc-compact-mode .fc-card-icon { width: 25px; height: 25px; flex-basis: 25px; border-radius: 8px; }
+.fc-grid.fc-compact-mode .fc-card-title { font-size: 11px; gap: 5px; }
+.fc-grid.fc-compact-mode .fc-metric { padding: 9px; border-radius: 11px; }
+.fc-grid.fc-compact-mode .fc-metric-value { font-size: 18px !important; }
+.fc-grid.fc-compact-mode .fc-data-row { padding-block: 6px; }
+.fc-grid.fc-compact-mode .fc-empty { min-height: 42px; padding: 9px; }
+.fc-customizer-presets [data-compact-toggle][aria-pressed="true"] { border-color: var(--fc-accent); color: var(--fc-accent); }
+.fc-card-head .fc-card-collapse { flex-shrink: 0; }
+@media (max-width: 390px) {
+  .fc-grid.fc-compact-mode .fc-card { padding: 7px !important; }
+  .fc-grid.fc-compact-mode .fc-card-title { font-size: 10px; }
+}
