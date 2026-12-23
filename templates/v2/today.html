@@ -96,7 +96,7 @@
         <select id="task-assignee-filter" aria-label="Фильтр задач по исполнителю">
           <option value="">Все исполнители</option>
         </select>
-        <button type="button" class="fc-small-button" id="task-assignee-reset">Сбросить фильтр</button>
+        <button type="button" class="fc-small-button" id="task-assignee-reset">Сбросить фильтр</button><button type="button" class="fc-small-button" id="task-filters-reset">Очистить все фильтры</button>
         <input id="task-search-filter" type="search" maxlength="120" placeholder="Найти задачу" aria-label="Поиск задач">
         <select id="task-due-filter" aria-label="Фильтр задач по сроку"><option value="all">Все сроки</option><option value="overdue">Просроченные</option><option value="upcoming">Предстоящие</option><option value="undated">Без срока</option></select>
         <div class="fc-data-list" id="tasks-list"><p class="fc-list-empty">Пока нет задач.</p></div>
@@ -276,8 +276,8 @@
         <div class="fc-shopping-count" id="shopping-count">0 товаров</div>
         <div class="fc-calendar-task-tools fc-shopping-filters"><input id="shopping-search" type="search" maxlength="120" placeholder="Найти товар" aria-label="Поиск товара"><select id="shopping-store-filter" aria-label="Фильтр по магазину"><option value="">Все магазины</option></select><button type="button" class="fc-small-button" id="shopping-filter-reset">Сбросить</button></div>
         <p id="shopping-filter-summary" class="fc-form-hint" aria-live="polite"></p>
-        <div class="fc-data-list" id="shopping-store-summary" aria-live="polite"><p class="fc-list-empty">Сводка по магазинам появится здесь.</p></div>
-        <div class="fc-data-list" id="shopping-list"><p class="fc-list-empty">Список пока пуст.</p></div>
+        <div class="fc-data-list" id="shopping-store-summary" aria-live="polite"><p class="fc-list-empty">Сводка по магазинам появится здесь.</p></div><button type="button" class="fc-text-button" id="shopping-stores-toggle" hidden aria-expanded="false">Показать все магазины</button>
+        <div class="fc-data-list" id="shopping-list"><p class="fc-list-empty">Список пока пуст.</p></div><button type="button" class="fc-text-button" id="shopping-items-toggle" hidden aria-expanded="false">Показать все товары</button>
         <button type="button" class="fc-small-button" id="shopping-purchase-all" hidden>Отметить список купленным</button>
         <button type="button" class="fc-text-button" id="shopping-history-toggle" aria-expanded="false">История покупок</button>
         <div class="fc-data-list" id="shopping-history-list" hidden></div>
