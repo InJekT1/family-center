@@ -79,7 +79,7 @@
           title: "Календарь",
           detail: calendarDetail(agenda),
           action: "К календарю",
-          run: () => sectionTarget("today", "calendar-card"),
+          run: () => { document.querySelectorAll("[data-section-target]").forEach((button) => { if (button.dataset.sectionTarget === "family") button.click(); }); document.getElementById("calendar-date")?.closest("article")?.scrollIntoView({ behavior: "smooth", block: "start" }); },
         },
         {
           title: "Покупки",
