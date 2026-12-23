@@ -181,6 +181,27 @@ class V2ShoppingApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertEqual(self.client.get("/api/v2/shopping/items?include_purchased=false").json()["items"][0]["title"], "Активный")
 
+    def test_repeat_store_copies_all_matching_history_rows_without_touching_other_stores(self):
+        created = []
+        for title, store in (("Молоко", "Супермаркет"), ("Хлеб", "супермаркет"), ("Кофе", "Кофейня")):
+            response = self.client.post("/api/v2/shopping/items", json={
+                "title": title, "store_name": store, "quantity": "1",
+            }, headers=self.headers())
+            self.assertEqual(response.status_code, 201, response.text)
+            created.append(response.json())
+            self.client.patch(f"/api/v2/shopping/items/{response.json()['id']}",
+                json={"is_purchased": True}, headers=self.headers())
+        repeated = self.client.post("/api/v2/shopping/items/history/repeat-store",
+            json={"store_name": " СУПЕРМАРКЕТ "}, headers=self.headers())
+        self.assertEqual(repeated.status_code, 201, repeated.text)
+        self.assertEqual(repeated.json()["created_count"], 2)
+        self.assertEqual({row["title"] for row in repeated.json()["items"]}, {"Молоко", "Хлеб"})
+        self.assertTrue(all(not row["is_purchased"] for row in repeated.json()["items"]))
+        self.assertEqual(self.client.get("/api/v2/shopping/items/history").json()["total"], 3)
+        missing = self.client.post("/api/v2/shopping/items/history/repeat-store",
+            json={"store_name": "Несуществующий"}, headers=self.headers())
+        self.assertEqual(missing.status_code, 404)
+
     def test_patch_rejects_null_for_required_columns(self):
         created = self.client.post("/api/v2/shopping/items", json={"title": "Хлеб"}, headers=self.headers())
         self.assertEqual(created.status_code, 201)

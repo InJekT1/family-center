@@ -66,6 +66,16 @@ def build_shopping_router(session_dependency):
             raise HTTPException(status_code=404, detail="Одна или несколько покупок не найдены в истории")
         return {"items": [service.serialize_item(item) for item in items], "created_count": len(items)}
 
+    @router.post("/history/repeat-store", status_code=status.HTTP_201_CREATED)
+    def repeat_history_store(
+        payload: ShoppingRepeatStorePayload, _csrf=Depends(require_csrf),
+        user: User = Depends(current_user), db: Session = Depends(session_dependency),
+    ):
+        items = service.repeat_purchased_store(db, user, payload.store_name)
+        if items is None:
+            raise HTTPException(status_code=404, detail="В истории этого магазина нет покупок")
+        return {"items": [service.serialize_item(item) for item in items], "created_count": len(items)}
+
     @router.post("/purchase-batch")
     def post_purchase_batch(payload: ShoppingBatchPurchase, _csrf=Depends(require_csrf),
                             user: User = Depends(current_user), db: Session = Depends(session_dependency)):

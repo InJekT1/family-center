@@ -58,6 +58,7 @@
         grouped.get(item.member_name).push(item);
       });
       grouped.forEach((items, member) => {
+        items.sort((a, b) => String(b.measured_on).localeCompare(String(a.measured_on)) || Number(b.id) - Number(a.id));
         const heading = document.createElement("strong");
         heading.textContent = member;
         target.append(heading);
@@ -72,7 +73,18 @@
             item.weight_kg != null ? item.weight_kg + " кг" : ""
           ].filter(Boolean).join(" · ");
           const meta = document.createElement("small");
-          meta.textContent = item.measured_on.split("-").reverse().join(".");
+          const previous = items[items.indexOf(item) + 1];
+          const deltas = [];
+          if (previous && item.height_cm != null && previous.height_cm != null) {
+            const delta = Number(item.height_cm) - Number(previous.height_cm);
+            deltas.push((delta > 0 ? "+" : "") + delta.toFixed(1) + " см");
+          }
+          if (previous && item.weight_kg != null && previous.weight_kg != null) {
+            const delta = Number(item.weight_kg) - Number(previous.weight_kg);
+            deltas.push((delta > 0 ? "+" : "") + delta.toFixed(1) + " кг");
+          }
+          meta.textContent = item.measured_on.split("-").reverse().join(".") +
+            (deltas.length ? " · к предыдущему: " + deltas.join(" / ") : "");
           copy.append(title, meta);
           if (item.notes) {
             const note = document.createElement("p");

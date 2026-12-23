@@ -176,3 +176,31 @@ def serialize_item(item: ShoppingItem) -> dict:
         "purchased_at": item.purchased_at.isoformat() if item.purchased_at else None,
         "created_at": item.created_at.isoformat(),
     }
+
+
+def repeat_purchased_store(db: Session, user: User, store_name: str) -> list[ShoppingItem] | None:
+    """Repeat all purchased rows from one store without modifying purchase history."""
+    if user.family_id is None:
+        return None
+    store_key = store_name.strip().casefold()
+    history = list(db.scalars(select(ShoppingItem).where(
+        ShoppingItem.family_id == user.family_id,
+        ShoppingItem.is_purchased.is_(True),
+    ).order_by(ShoppingItem.id.asc())).all())
+    originals = [item for item in history if item.store_name.strip().casefold() == store_key]
+    if not originals:
+        return None
+    now = datetime.utcnow()
+    copies = [
+        ShoppingItem(
+            family_id=user.family_id, created_by=user.id, title=item.title,
+            quantity=item.quantity, store_name=item.store_name, notes=item.notes,
+            is_purchased=False, purchased_at=None, created_at=now, updated_at=now,
+        )
+        for item in originals
+    ]
+    db.add_all(copies)
+    db.commit()
+    for item in copies:
+        db.refresh(item)
+    return copies

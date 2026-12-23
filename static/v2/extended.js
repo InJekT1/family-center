@@ -49,6 +49,18 @@
     summary.append(title,mileage,oil);
     if(!form.contains(document.activeElement))["name","make_model","plate","current_mileage","oil_interval","last_oil_mileage"].forEach(k=>{form.elements[k].value=v[k]??"";});
     vehicleLogs=data.logs||[];
+    const serviceRows=vehicleLogs.filter(item=>item.log_type==="service").sort((a,b)=>
+      String(b.event_date||"").localeCompare(String(a.event_date||""))||Number(b.mileage||0)-Number(a.mileage||0));
+    const lastService=serviceRows[0];
+    const yearAgo=new Date();yearAgo.setDate(yearAgo.getDate()-365);
+    const serviceSpend=vehicleLogs.filter(item=>["service","repair"].includes(item.log_type)&&
+      String(item.event_date||"")>=yearAgo.toLocaleDateString("sv-SE")).reduce((sum,item)=>sum+Number(item.amount||0),0);
+    const serviceInsight=document.createElement("p");serviceInsight.className="fc-form-hint";
+    serviceInsight.textContent=(lastService
+      ? "Последнее ТО: "+dateLabel(lastService.event_date)+" · "+Number(lastService.mileage).toLocaleString("ru-RU")+" км"
+      : "История ТО пока не заполнена")+
+      " · ТО и ремонт за 12 месяцев: "+serviceSpend.toLocaleString("ru-RU")+" ₽";
+    summary.append(serviceInsight);
     const logFilter=$("vehicle-log-filter");
     if(logFilter&&!logFilter.dataset.initialized){logFilter.addEventListener("change",renderVehicleLogs);logFilter.dataset.initialized="true";}
     renderVehicleLogs();

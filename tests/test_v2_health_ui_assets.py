@@ -13,6 +13,8 @@ class V2HealthUiAssetTests(unittest.TestCase):
         self.assertIn('id="growth-list"', template)
         self.assertIn("/api/v2/health/records/measurements", script)
         self.assertIn("Измерение сохранено.", script)
+        self.assertIn("к предыдущему:", script)
+        self.assertIn("delta.toFixed(1)", script)
 
 
 if __name__ == "__main__":

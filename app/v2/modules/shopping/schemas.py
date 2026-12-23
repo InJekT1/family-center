@@ -89,3 +89,16 @@ class ShoppingBatchPurchase(BaseModel):
         if any(item_id <= 0 for item_id in self.item_ids) or len(set(self.item_ids)) != len(self.item_ids):
             raise ValueError("Список товаров содержит некорректные или повторяющиеся ID")
         return self
+
+
+class ShoppingRepeatStorePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    store_name: str = Field(min_length=1, max_length=100)
+
+    @field_validator("store_name")
+    @classmethod
+    def clean_store_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Укажите магазин")
+        return value
