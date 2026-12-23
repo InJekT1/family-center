@@ -99,7 +99,7 @@ class V2ExtendedFilteringWorkflowTests(unittest.TestCase):
 
     def test_vehicle_picker_supports_multiple_profiles_and_scoped_logs(self):
         self.assertIn('"/api/v2/vehicles"', self.script)
-        self.assertIn('"/api/v2/vehicles/"+selected.id+"/logs"', self.script)
+        self.assertIn('"/api/v2/vehicles/"+selected.id+"/logs?"+params.toString()', self.script)
         self.assertIn('"/api/v2/vehicles/"+activeVehicleId+"/logs"', self.script)
         self.assertIn('Добавить автомобиль', self.script)
         self.assertIn('Выбрать автомобиль', self.script)
