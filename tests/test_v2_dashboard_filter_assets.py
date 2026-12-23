@@ -167,3 +167,7 @@ class V2DailyInsightsAssetTests(unittest.TestCase):
         self.assertIn('token !== requestToken', self.script)
         self.assertIn('button.dataset.sectionTarget === "family"', self.script)
         self.assertIn(".fc-insight-row{display:flex", self.script)
+        self.assertIn('panel.dataset.section = "today"', self.script)
+        self.assertIn('panel.hidden = document.querySelector(\'[data-section-target="today"][aria-current="page"]\') == null', self.script)
+        self.assertIn('" на сегодня · "', self.script)
+        self.assertIn('" на 7 дней"', self.script)

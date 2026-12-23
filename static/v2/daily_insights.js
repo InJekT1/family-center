@@ -22,6 +22,8 @@
       panel.id = "fc-daily-insights";
       panel.className = "fc-card fc-card-wide";
       panel.setAttribute("aria-label", "План действий по пяти направлениям");
+      panel.dataset.section = "today";
+      panel.hidden = document.querySelector('[data-section-target="today"][aria-current="page"]') == null;
       const style = document.createElement("style");
       style.textContent = ".fc-insights-list{display:grid;gap:0}.fc-insight-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--fc-border,rgba(128,128,128,.2))}.fc-insight-row:last-child{border-bottom:0}.fc-insight-row>div{min-width:0}.fc-insight-row strong{display:block}.fc-insight-row p{margin:4px 0 0;font-size:.88rem;opacity:.8}.fc-insight-row button{flex:0 0 auto;max-width:45%;white-space:normal}@media(max-width:520px){.fc-insight-row{align-items:flex-start;flex-direction:column}.fc-insight-row button{max-width:100%}}";
       panel.append(style);
@@ -131,16 +133,22 @@
     return balance + (dates.length ? " · ближайшее поступление: " + dates[0].title + " " + dateLabel(dates[0].date) : "");
   }
   function taskDetail(items, todayValue) {
-    const today = safeDate(todayValue + "T23:59:59");
+    const start = safeDate(todayValue + "T00:00:00");
+    const todayEnd = safeDate(todayValue + "T23:59:59");
+    const weekEnd = safeDate(addDays(todayValue, 7) + "T23:59:59");
     const overdue = items.filter((item) => {
       const due = safeDate(item.due_at);
-      return due && todayValue && due < safeDate(todayValue + "T00:00:00");
+      return due && start && due < start;
     }).length;
     const next7 = items.filter((item) => {
       const due = safeDate(item.due_at);
-      return due && today && due <= today && due >= safeDate(todayValue + "T00:00:00");
+      return due && start && todayEnd && due >= start && due <= todayEnd;
     }).length;
-    return items.length + " открытых · " + overdue + " просрочено · " + next7 + " срок сегодня";
+    const upcoming7 = items.filter((item) => {
+      const due = safeDate(item.due_at);
+      return due && start && weekEnd && due > todayEnd && due <= weekEnd;
+    }).length;
+    return items.length + " открытых · " + overdue + " просрочено · " + next7 + " на сегодня · " + upcoming7 + " на 7 дней";
   }
   function calendarDetail(data) {
     if (!data) return "Календарная повестка пока недоступна";
