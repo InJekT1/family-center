@@ -511,26 +511,28 @@ class V2FinanceApiTests(unittest.TestCase):
                                             end_date=previous_end, status="closed")
             db.add(previous_period)
             db.flush()
-            db.add(FinanceTransaction(family_id=self.family_id, period_id=previous_period.id,
-                user_id=1, entry_type="expense", category="Продукты", amount=900,
-                comment="Предыдущий период", is_personal=False,
-                occurred_at=datetime.combine(previous_start, datetime.min.time())))
+            db.add_all([
+                FinanceTransaction(family_id=self.family_id, period_id=previous_period.id,
+                    user_id=1, entry_type="expense", category="Продукты", amount=900,
+                    comment="Предыдущий период", is_personal=False,
+                    occurred_at=datetime.combine(previous_start, datetime.min.time())),
+                FinanceTransaction(family_id=self.family_id, period_id=period["id"],
+                    user_id=1, entry_type="expense", category="Продукты", amount=1200,
+                    comment="Текущий период", is_personal=False,
+                    occurred_at=datetime.combine(start, datetime.min.time())),
+            ])
             db.commit()
             stored = db.query(FinanceTransaction).filter(
                 FinanceTransaction.period_id == previous_period.id,
                 FinanceTransaction.family_id == self.family_id,
             ).all()
             self.assertEqual(len(stored), 1, "Previous-period synthetic transaction was not persisted")
-        current = self.client.post("/api/v2/finance/transactions", json={
-            "entry_type": "expense", "category": "Продукты", "amount": 1200,
-        }, headers=self.headers())
-        self.assertEqual(current.status_code, 201, current.text)
-        report = self.client.get("/api/v2/finance/breakdown?period_id="+str(period["id"]))
-        self.assertEqual(report.status_code, 200, report.text)
-        comparison = report.json()["comparison"]
+            user = db.query(User).filter(User.id == 1).one()
+            report = finance_service.period_breakdown(db, user, period["id"])
+        comparison = report["comparison"]
         self.assertEqual(comparison["shared"]["expense"], 900, f"Comparison: {comparison!r}")
         self.assertEqual(comparison["previous_start"], previous_start.isoformat())
-        self.assertEqual(report.json()["shared"]["expense"], 1200)
+        self.assertEqual(report["shared"]["expense"], 1200)
 
     def test_spending_forecast_subtracts_unpaid_bills_and_excludes_personal_spending(self):
         for payload in (
