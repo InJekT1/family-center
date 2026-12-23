@@ -669,3 +669,17 @@ input, select, textarea { color-scheme: inherit; }
   .fc-meal-tools > summary { min-height: 38px; padding: 7px 9px; }
   .fc-card-link { max-width: 38%; font-size: 10px; }
 }
+
+
+/* Finance history: compact rows with readable dates and progressive disclosure. */
+.fc-finance-row { align-items: flex-start; }
+.fc-finance-row-copy { display: flex; flex: 1 1 auto; min-width: 0; flex-direction: column; gap: 3px; }
+.fc-finance-row-copy > span { overflow-wrap: anywhere; }
+.fc-finance-row-date { color: var(--fc-muted); font-size: 10px; line-height: 1.3; }
+#finance-transactions-toggle { margin-top: 6px; }
+#finance-filter-summary { margin-block: 5px 8px; }
+@media (max-width: 390px) {
+  .fc-finance-row { gap: 6px; }
+  .fc-finance-row strong { font-size: 11px; }
+  .fc-finance-row-copy > span { font-size: 11px; }
+}
