@@ -272,14 +272,19 @@
   async function openCourse(id) {
     if(!ctx)return;courseId=id;const course=courses.find(x=>x.id===id);$("medication-dose-panel").hidden=false;
     $("medication-active-title").textContent=(course?.medicine_name||"Курс")+" · "+(course?.member_name||"");
-    try{const data=await ctx.apiRequest("/api/v2/health/medication-courses/"+id+"/doses");if(courseId!==id)return;
+    try{const [data,adherence]=await Promise.all([
+      ctx.apiRequest("/api/v2/health/medication-courses/"+id+"/doses"),
+      ctx.apiRequest("/api/v2/health/medication-courses/"+id+"/adherence")
+    ]);if(courseId!==id)return;
       const list=$("medication-dose-list");list.replaceChildren();
       (data.items||[]).forEach(dose=>{const row=document.createElement("div");row.className="fc-finance-row";const copy=document.createElement("span"),title=document.createElement("strong"),meta=document.createElement("small");
         title.textContent=dose.state==="taken"?"Принято":"Пропущено";meta.textContent=new Date(dose.scheduled_at).toLocaleString("ru-RU")+(dose.note?" · "+dose.note:"");copy.append(title,meta);row.append(copy);
         if(dose.can_delete){const remove=document.createElement("button");remove.type="button";remove.className="fc-text-button";remove.textContent="Отменить";remove.setAttribute("aria-label","Удалить отметку о приёме");remove.addEventListener("click",async()=>{if(!window.confirm("Удалить эту отметку о приёме?"))return;remove.disabled=true;try{await ctx.apiRequest("/api/v2/health/medication-courses/"+id+"/doses/"+dose.id,{method:"DELETE"});await openCourse(id);}catch(error){note(error.message);remove.disabled=false;}});row.append(remove);}
         list.append(row);});
       const doses=data.items||[];const taken=doses.filter(x=>x.state==="taken").length;const skipped=doses.filter(x=>x.state==="skipped").length;
-      const summary=$("medication-dose-summary");if(summary)summary.textContent="Всего отметок: "+doses.length+" · принято: "+taken+" · пропущено: "+skipped;
+      const summary=$("medication-dose-summary");if(summary)summary.textContent="Отметок: "+doses.length+" · принято: "+taken+" · пропущено: "+skipped+
+        " · просрочено без отметки: "+Number(adherence.unrecorded_overdue_count||0)+
+        " · выполнение: "+(adherence.adherence_percent===null?"пока нет данных":adherence.adherence_percent+"%");
       if(!data.items?.length)empty(list,"Отметок пока нет.");
     }catch(error){note(error.message);}
   }

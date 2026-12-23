@@ -238,6 +238,60 @@
           money(forecast.projected_period_end_balance) + ". Расчёт по записанным операциям, без учёта будущих доходов.";
       }
     }
+
+    let trendPanel = document.getElementById("finance-trend-panel");
+    if (!trendPanel) {
+      trendPanel = document.createElement("section");
+      trendPanel.id = "finance-trend-panel";
+      trendPanel.className = "fc-finance-trend";
+      const heading = document.createElement("strong");
+      heading.textContent = "Динамика семейного бюджета";
+      const controls = document.createElement("div");
+      controls.className = "fc-finance-trend-controls";
+      const periodSelect = document.createElement("select");
+      periodSelect.setAttribute("aria-label", "Период финансовой аналитики");
+      [[6,"6 месяцев"],[12,"12 месяцев"],[24,"2 года"],[36,"3 года"]].forEach(([value,label]) => {
+        const option = document.createElement("option"); option.value = String(value); option.textContent = label; periodSelect.append(option);
+      });
+      const result = document.createElement("div"); result.id = "finance-trend-results";
+      controls.append(periodSelect); trendPanel.append(heading, controls, result);
+      const anchor = document.getElementById("finance-spending-forecast");
+      if (anchor?.parentNode) anchor.parentNode.insertBefore(trendPanel, anchor.nextSibling);
+      else document.getElementById("finance-period")?.parentNode?.append(trendPanel);
+      periodSelect.addEventListener("change", () => loadTrend(Number(periodSelect.value)));
+    }
+    function loadTrend(months = 12) {
+      const result = document.getElementById("finance-trend-results");
+      if (!result || !apiRequest) return;
+      result.textContent = "Загружаем динамику…";
+      apiRequest("/api/v2/finance/trend?months=" + months).then(data => {
+        result.replaceChildren();
+        (data.months || []).forEach(month => {
+          const row = document.createElement("div"); row.className = "fc-finance-row";
+          const label = document.createElement("span");
+          const date = month.month.split("-");
+          label.textContent = date[1] + "." + date[0];
+          const values = document.createElement("small");
+          values.textContent = "Доход " + money(month.income) + " · расходы " + money(month.expense) + " · итог " + money(month.balance);
+          row.append(label, values); result.append(row);
+        });
+        if (!(data.months || []).length) {
+          const empty = document.createElement("p"); empty.className = "fc-list-empty"; empty.textContent = "Пока нет операций за выбранный период."; result.append(empty);
+        }
+        const categories = data.category_expenses || [];
+        if (categories.length) {
+          const heading = document.createElement("strong"); heading.textContent = "Расходы по категориям за период"; result.append(heading);
+          categories.slice(0, 8).forEach(item => {
+            const row = document.createElement("div"); row.className = "fc-finance-row";
+            const name = document.createElement("span"); name.textContent = item.category;
+            const amount = document.createElement("strong"); amount.textContent = money(item.amount);
+            row.append(name, amount); result.append(row);
+          });
+        }
+      }).catch(error => { result.textContent = error.message; });
+    }
+    loadTrend(Number(trendPanel.querySelector("select")?.value || 12));
+
     const period = summary.period || {};
     loadFinanceBreakdown(period.id, apiRequest);
     document.getElementById("finance-period").textContent =
@@ -321,88 +375,6 @@
         if (transactionSearch) transactionSearch.value = "";
         if (transactionType) transactionType.value = "all";
         renderTransactionList();
-
-    const transactionNode = document.getElementById("finance-transactions");
-    if (transactionNode && apiRequest) {
-      let trendPanel = document.getElementById("finance-monthly-trend");
-      if (!trendPanel) {
-        trendPanel = document.createElement("section");
-        trendPanel.id = "finance-monthly-trend";
-        trendPanel.className = "fc-finance-trend";
-        transactionNode.parentElement.insertBefore(trendPanel, transactionNode);
-      }
-      const trendHeading = document.createElement("strong");
-      trendHeading.textContent = "Динамика семейного бюджета";
-      const trendControls = document.createElement("div");
-      trendControls.className = "fc-finance-trend-controls";
-      const range = document.createElement("select");
-      range.setAttribute("aria-label", "Период финансовой аналитики");
-      [6, 12, 24, 36].forEach((months) => {
-        const option = document.createElement("option");
-        option.value = String(months);
-        option.textContent = months + " мес.";
-        range.append(option);
-      });
-      range.value = trendPanel.dataset.months || "12";
-      const trendBody = document.createElement("div");
-      trendBody.className = "fc-finance-trend-body";
-      trendControls.append(range);
-      trendPanel.replaceChildren(trendHeading, trendControls, trendBody);
-      const loadTrend = async () => {
-        range.disabled = true;
-        trendBody.textContent = "Загружаю динамику…";
-        try {
-          const result = await apiRequest("/api/v2/finance/trend?months=" + encodeURIComponent(range.value));
-          trendPanel.dataset.months = range.value;
-          trendBody.replaceChildren();
-          const months = result.months || [];
-          const maxValue = Math.max(1, ...months.flatMap((item) => [Number(item.income || 0), Number(item.expense || 0)]));
-          months.forEach((item) => {
-            const row = document.createElement("div");
-            row.className = "fc-finance-trend-month";
-            const label = document.createElement("strong");
-            label.textContent = item.month;
-            const values = document.createElement("div");
-            values.className = "fc-finance-trend-values";
-            [["Доходы", item.income], ["Расходы", item.expense]].forEach(([name, value]) => {
-              const line = document.createElement("div");
-              line.className = "fc-finance-trend-line";
-              const caption = document.createElement("small");
-              caption.textContent = name + " · " + money(value);
-              const track = document.createElement("span");
-              track.className = "fc-finance-trend-track";
-              const fill = document.createElement("i");
-              fill.style.width = Math.max(0, Math.min(100, Number(value || 0) / maxValue * 100)) + "%";
-              track.append(fill);
-              line.append(caption, track);
-              values.append(line);
-            });
-            const balance = document.createElement("small");
-            balance.textContent = "Баланс: " + money(item.balance);
-            row.append(label, values, balance);
-            trendBody.append(row);
-          });
-          const categories = result.category_expenses || [];
-          if (categories.length) {
-            const categoryTitle = document.createElement("strong");
-            categoryTitle.textContent = "Расходы по категориям за период";
-            trendBody.append(categoryTitle);
-            categories.slice(0, 8).forEach((item) => {
-              const line = document.createElement("p");
-              line.textContent = item.category + " · " + money(item.amount);
-              trendBody.append(line);
-            });
-          }
-          if (!months.length) trendBody.textContent = "За выбранный период операций нет.";
-        } catch (error) {
-          trendBody.textContent = "Не удалось загрузить аналитику: " + error.message;
-        } finally {
-          range.disabled = false;
-        }
-      };
-      range.addEventListener("change", loadTrend);
-      loadTrend();
-    }
       });
       transactionSearch.dataset.initialized = "true";
     }
