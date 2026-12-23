@@ -94,6 +94,25 @@ class V2CalendarAgendaApiTests(unittest.TestCase):
         finally:
             outsider.close()
 
+    def test_agenda_sorts_mixed_timezone_timestamps_by_absolute_time(self):
+        later_task = self.client.post(
+            "/api/v2/tasks",
+            json={"title": "Позже", "due_at": "2026-12-24T08:00:00Z"},
+            headers=self.headers,
+        )
+        earlier_event = self.client.post(
+            "/api/v2/calendar/events",
+            json={"title": "Раньше", "starts_at": "2026-12-24T10:00:00+03:00"},
+            headers=self.headers,
+        )
+        self.assertEqual(later_task.status_code, 201, later_task.text)
+        self.assertEqual(earlier_event.status_code, 201, earlier_event.text)
+        agenda = self.client.get("/api/v2/calendar/events/agenda").json()
+        self.assertEqual(
+            [(item["item_type"], item["title"]) for item in agenda["items"]],
+            [("event", "Раньше"), ("task", "Позже")],
+        )
+
     def test_agenda_can_return_only_events_or_only_tasks(self):
         task = self.client.post("/api/v2/tasks", json={"title": "Оплатить счета", "due_at": "2026-12-22T09:00:00"}, headers=self.headers)
         event = self.client.post("/api/v2/calendar/events", json={"title": "Врач", "starts_at": "2026-12-22T10:00:00"}, headers=self.headers)
