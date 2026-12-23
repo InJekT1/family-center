@@ -907,7 +907,7 @@ def build_extended_router(session_dependency):
             "skipped_count": skipped,
             "unrecorded_overdue_count": overdue_unrecorded,
             "future_pending_count": future_pending,
-            "adherence_percent": round(taken / denominator * 100, 1) if denominator else None,
+            "adherence_percent": round(taken / len(due_slots) * 100, 1) if due_slots else None,
             "recorded_count": denominator,
         }
 

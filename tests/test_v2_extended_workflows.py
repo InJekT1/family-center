@@ -362,6 +362,27 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         self.assertEqual(self.outsider.get(f"/api/v2/health/medication-courses/{course_id}/adherence").status_code, 409)
 
 
+    def test_medication_adherence_counts_unrecorded_overdue_doses_as_missed(self):
+        yesterday = (date.today() - timedelta(days=1)).isoformat()
+        created = self.owner.post("/api/v2/health/medication-courses", json={
+            "member_name": "Synthetic member", "medicine_name": "Example medicine",
+            "start_date": yesterday, "end_date": yesterday,
+            "schedule": ["00:01", "00:02"], "is_shared": True,
+        }, headers=self._headers(self.owner))
+        self.assertEqual(created.status_code, 201, created.text)
+        course_id = created.json()["id"]
+        taken = self.owner.post(f"/api/v2/health/medication-courses/{course_id}/doses", json={
+            "scheduled_at": f"{yesterday}T00:01", "state": "taken",
+        }, headers=self._headers(self.owner))
+        self.assertEqual(taken.status_code, 201, taken.text)
+        summary = self.owner.get(f"/api/v2/health/medication-courses/{course_id}/adherence")
+        self.assertEqual(summary.status_code, 200, summary.text)
+        self.assertEqual(summary.json()["expected_due_count"], 2)
+        self.assertEqual(summary.json()["taken_count"], 1)
+        self.assertEqual(summary.json()["unrecorded_overdue_count"], 1)
+        self.assertEqual(summary.json()["adherence_percent"], 50.0)
+
+
     def test_vehicle_maintenance_rule_supports_mileage_and_date_due_states(self):
         vehicle = self.owner.post("/api/v2/vehicles", json={
             "name": "Maintenance car", "make_model": "Model", "current_mileage": 50000,
