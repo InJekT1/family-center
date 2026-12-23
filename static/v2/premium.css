@@ -683,3 +683,17 @@ input, select, textarea { color-scheme: inherit; }
   .fc-finance-row strong { font-size: 11px; }
   .fc-finance-row-copy > span { font-size: 11px; }
 }
+
+
+/* Compact filter rows for vehicle history and family medication courses. */
+#vehicle-log-page-size { min-width: 112px; }
+#medication-filter-reset { flex: 0 0 auto; }
+#medication-course-count { flex: 1 1 100%; }
+#vehicle-log-count { min-width: 110px; }
+@media (max-width: 600px) {
+  #vehicle-log-page-size { flex: 1 1 100%; }
+  #vehicle-log-filter { flex: 1 1 100%; }
+  #vehicle-log-count { flex: 1 1 100%; }
+  #medication-member-filter { flex: 1 1 100%; }
+  #medication-state-filter { flex: 1 1 auto; min-width: 0; }
+}
