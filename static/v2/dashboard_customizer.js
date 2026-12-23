@@ -25,15 +25,23 @@
     const originalOrder = cards().map(keyOf);
     const toolbar = document.createElement("section");
     toolbar.className = "fc-dashboard-customizer";
-    toolbar.innerHTML = '<div class="fc-customizer-top"><div><strong>Моя главная</strong><small>Скрывайте лишнее и меняйте порядок карточек</small></div><button type="button" class="fc-small-button" aria-expanded="false">Настроить</button></div><div class="fc-customizer-panel" hidden><div class="fc-customizer-presets"><button type="button" class="fc-small-button" data-layout="essential">Только важное</button><button type="button" class="fc-small-button" data-layout="all">Показать всё</button><button type="button" class="fc-small-button" data-collapse="all">Свернуть карточки</button><button type="button" class="fc-small-button" data-collapse="none">Развернуть карточки</button></div><div class="fc-customizer-items"></div><button type="button" class="fc-small-button fc-customizer-reset">Сбросить расположение</button></div>';
+    toolbar.innerHTML = '<div class="fc-customizer-top"><div><strong>Моя главная</strong><small>Скрывайте лишнее и меняйте порядок карточек</small></div><button type="button" class="fc-small-button" aria-expanded="false">Настроить</button></div><div class="fc-customizer-panel" hidden><div class="fc-customizer-presets"><button type="button" class="fc-small-button" data-layout="essential">Только важное</button><button type="button" class="fc-small-button" data-layout="all">Показать всё</button><button type="button" class="fc-small-button" data-collapse="all">Свернуть карточки</button><button type="button" class="fc-small-button" data-collapse="none">Развернуть карточки</button></div><label class="fc-customizer-search-label">Найти карточку<input class="fc-customizer-search" type="search" maxlength="80" placeholder="Например, финансы или здоровье"></label><p class="fc-customizer-count" aria-live="polite"></p><div class="fc-customizer-items"></div><button type="button" class="fc-small-button fc-customizer-reset">Сбросить расположение</button></div>';
     grid.parentNode.insertBefore(toolbar, grid);
     const panel = toolbar.querySelector(".fc-customizer-panel");
     const trigger = toolbar.querySelector(".fc-customizer-top button");
     trigger.addEventListener("click", () => { panel.hidden = !panel.hidden; trigger.setAttribute("aria-expanded", String(!panel.hidden)); trigger.textContent = panel.hidden ? "Настроить" : "Готово"; });
+    let cardSearch = "";
+    const searchInput = toolbar.querySelector(".fc-customizer-search");
+    searchInput.addEventListener("input", () => { cardSearch = searchInput.value.trim().toLocaleLowerCase("ru-RU"); renderOptions(); });
     const renderOptions = () => {
       const holder = toolbar.querySelector(".fc-customizer-items");
+      const allCards = cards();
+      const filteredCards = allCards.filter(card => (labels[card.id] || card.querySelector(".fc-card-title")?.textContent?.trim() || "Карточка").toLocaleLowerCase("ru-RU").includes(cardSearch));
+      const count = toolbar.querySelector(".fc-customizer-count");
+      if (count) count.textContent = "Найдено " + filteredCards.length + " из " + allCards.length + " карточек · скрыто " + state.hidden.length;
       holder.replaceChildren();
-      cards().forEach((card, index) => {
+      filteredCards.forEach((card) => {
+        const index = allCards.indexOf(card);
         const id = keyOf(card) || "card-" + index;
         const name = labels[card.id] || card.querySelector(".fc-card-title")?.textContent?.trim() || "Карточка";
         const row = document.createElement("div"); row.className = "fc-customizer-row";
