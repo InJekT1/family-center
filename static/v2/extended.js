@@ -4,7 +4,7 @@
   const empty = (node, value) => { node.replaceChildren(); const p=document.createElement("p"); p.className="fc-list-empty"; p.textContent=value; node.append(p); };
   const dateLabel = (value) => value ? String(value).slice(0,10).split("-").reverse().join(".") : "—";
   let ctx=null, rooms=[], courses=[], members=[], roomId=null, courseId=null;
-  let vehicleLogs=[], activeVehicleId=null, vehicleLogTotal=0, vehicleLogOffset=0, vehicleLogLimit=20, medicationMemberFilter="", medicationStateFilter="all", chatMessageSearch="";
+  let vehicleLogs=[], activeVehicleId=null, vehicleLogTotal=0, vehicleLogOffset=0, vehicleLogLimit=20, medicationMemberFilter="", medicationStateFilter="all", medicationCoursesExpanded=false, chatMessageSearch="";
 
   function renderVehicle(data) {
     const summary=$("vehicle-summary"), logs=$("vehicle-log-list"), form=$("vehicle-form");
@@ -250,9 +250,9 @@
   function renderCourses(data) {
     courses=data.items||[];const list=$("medication-course-list");if(!list)return;
     const memberInput=$("medication-member-filter"),stateSelect=$("medication-state-filter");
-    if(memberInput&&!memberInput.dataset.initialized){memberInput.addEventListener("input",()=>{medicationMemberFilter=memberInput.value.trim().toLocaleLowerCase("ru-RU");renderCourses({items:courses});});memberInput.dataset.initialized="true";}
-    if(stateSelect&&!stateSelect.dataset.initialized){stateSelect.addEventListener("change",()=>{medicationStateFilter=stateSelect.value;renderCourses({items:courses});});stateSelect.dataset.initialized="true";}
-    const medicationReset=$("medication-filter-reset");if(medicationReset&&!medicationReset.dataset.initialized){medicationReset.addEventListener("click",()=>{medicationMemberFilter="";medicationStateFilter="all";if(memberInput)memberInput.value="";if(stateSelect)stateSelect.value="all";renderCourses({items:courses});});medicationReset.dataset.initialized="true";}
+    if(memberInput&&!memberInput.dataset.initialized){memberInput.addEventListener("input",()=>{medicationMemberFilter=memberInput.value.trim().toLocaleLowerCase("ru-RU");medicationCoursesExpanded=false;renderCourses({items:courses});});memberInput.dataset.initialized="true";}
+    if(stateSelect&&!stateSelect.dataset.initialized){stateSelect.addEventListener("change",()=>{medicationStateFilter=stateSelect.value;medicationCoursesExpanded=false;renderCourses({items:courses});});stateSelect.dataset.initialized="true";}
+    const medicationReset=$("medication-filter-reset");if(medicationReset&&!medicationReset.dataset.initialized){medicationReset.addEventListener("click",()=>{medicationMemberFilter="";medicationStateFilter="all";medicationCoursesExpanded=false;if(memberInput)memberInput.value="";if(stateSelect)stateSelect.value="all";renderCourses({items:courses});});medicationReset.dataset.initialized="true";}
     if(memberInput)memberInput.value=medicationMemberFilter;if(stateSelect)stateSelect.value=medicationStateFilter;
     const today=new Date().toLocaleDateString("sv-SE");
     const visibleCourses=courses.filter(course=>{
@@ -260,9 +260,13 @@
       const active=Boolean(course.is_active)&&(!course.end_date||course.end_date>=today);
       return matchesMember&&(medicationStateFilter==="all"||(medicationStateFilter==="active"?active:!active));
     });
-    const count=$("medication-course-count");if(count)count.textContent="Показано "+visibleCourses.length+" из "+courses.length;
+    const count=$("medication-course-count");
+    const toggle=$("medication-courses-toggle");
+    const displayedCourses=medicationCoursesExpanded?visibleCourses:visibleCourses.slice(0,6);
+    if(count)count.textContent="Курсов: "+visibleCourses.length+" · показано "+displayedCourses.length;
+    if(toggle){toggle.hidden=visibleCourses.length<=6;toggle.textContent=medicationCoursesExpanded?"Свернуть курсы":"Показать все ("+visibleCourses.length+")";toggle.setAttribute("aria-expanded",String(medicationCoursesExpanded));}
     list.replaceChildren();
-    visibleCourses.forEach(course=>{
+    displayedCourses.forEach(course=>{
       const row=document.createElement("article");row.className="fc-medication-course";const copy=document.createElement("div");
       const title=document.createElement("strong");title.textContent=course.medicine_name;
       const meta=document.createElement("small");meta.textContent=course.member_name+" · "+dateLabel(course.start_date)+(course.end_date?" — "+dateLabel(course.end_date):" · без даты окончания")+(course.schedule?.length?" · "+course.schedule.join(", "):"");
@@ -293,6 +297,8 @@
       if(!data.items?.length)empty(list,"Отметок пока нет.");
     }catch(error){note(error.message);}
   }
+
+  $("medication-courses-toggle")?.addEventListener("click",()=>{medicationCoursesExpanded=!medicationCoursesExpanded;renderCourses({items:courses});});
 
   async function loadAll() {
     if(!ctx?.apiRequest)return;
