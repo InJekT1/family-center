@@ -12,6 +12,8 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         self.assertIn("Копия добавлена в текущий список покупок.", script)
         self.assertIn("/api/v2/shopping/items/history/repeat-store", script)
         self.assertIn("Повторить покупки магазина", script)
+        self.assertIn("/api/v2/shopping/items/history/repeat-latest-store", script)
+        self.assertIn("Повторить последний чек", script)
 
 
 if __name__ == "__main__":

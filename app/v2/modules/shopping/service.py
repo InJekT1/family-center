@@ -204,3 +204,38 @@ def repeat_purchased_store(db: Session, user: User, store_name: str) -> list[Sho
     for item in copies:
         db.refresh(item)
     return copies
+
+
+def repeat_latest_store_purchase(db: Session, user: User, store_name: str) -> list[ShoppingItem] | None:
+    """Copy the most recent calendar-day purchase batch for one store."""
+    if user.family_id is None:
+        return None
+    store_key = store_name.strip().casefold()
+    if not store_key:
+        return None
+    history = list(db.scalars(select(ShoppingItem).where(
+        ShoppingItem.family_id == user.family_id,
+        ShoppingItem.is_purchased.is_(True),
+    )).all())
+    matching = [
+        item for item in history
+        if item.store_name.strip().casefold() == store_key and item.purchased_at is not None
+    ]
+    if not matching:
+        return None
+    latest_day = max(item.purchased_at.date() for item in matching)
+    originals = [item for item in matching if item.purchased_at.date() == latest_day]
+    now = datetime.utcnow()
+    copies = [
+        ShoppingItem(
+            family_id=user.family_id, created_by=user.id, title=item.title,
+            quantity=item.quantity, store_name=item.store_name, notes=item.notes,
+            is_purchased=False, purchased_at=None, created_at=now, updated_at=now,
+        )
+        for item in originals
+    ]
+    db.add_all(copies)
+    db.commit()
+    for item in copies:
+        db.refresh(item)
+    return copies

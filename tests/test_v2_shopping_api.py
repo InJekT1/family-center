@@ -202,6 +202,30 @@ class V2ShoppingApiTests(unittest.TestCase):
             json={"store_name": "Несуществующий"}, headers=self.headers())
         self.assertEqual(missing.status_code, 404)
 
+    def test_repeat_latest_store_copies_only_the_latest_purchase_day(self):
+        created = []
+        for title in ("Старое молоко", "Новый хлеб", "Новый сыр"):
+            response = self.client.post("/api/v2/shopping/items", json={
+                "title": title, "store_name": "Супермаркет", "quantity": "1",
+            }, headers=self.headers())
+            self.assertEqual(response.status_code, 201, response.text)
+            created.append(response.json()["id"])
+            self.client.patch(f"/api/v2/shopping/items/{response.json()['id']}",
+                json={"is_purchased": True}, headers=self.headers())
+        with Session(self.engine) as db:
+            rows = {item.id: item for item in db.query(ShoppingItem).filter(ShoppingItem.id.in_(created)).all()}
+            rows[created[0]].purchased_at = datetime(2026, 12, 1, 10, 0)
+            rows[created[1]].purchased_at = datetime(2026, 12, 20, 10, 0)
+            rows[created[2]].purchased_at = datetime(2026, 12, 20, 10, 5)
+            db.commit()
+        repeated = self.client.post("/api/v2/shopping/items/history/repeat-latest-store",
+            json={"store_name": " СУПЕРМАРКЕТ "}, headers=self.headers())
+        self.assertEqual(repeated.status_code, 201, repeated.text)
+        self.assertEqual(repeated.json()["created_count"], 2)
+        self.assertEqual({row["title"] for row in repeated.json()["items"]}, {"Новый хлеб", "Новый сыр"})
+        self.assertTrue(all(not row["is_purchased"] for row in repeated.json()["items"]))
+        self.assertEqual(self.client.get("/api/v2/shopping/items/history").json()["total"], 3)
+
     def test_patch_rejects_null_for_required_columns(self):
         created = self.client.post("/api/v2/shopping/items", json={"title": "Хлеб"}, headers=self.headers())
         self.assertEqual(created.status_code, 201)

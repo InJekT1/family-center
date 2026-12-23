@@ -1230,6 +1230,29 @@
         storeRepeat.append(storeSelect, repeatStore);
         historyList.append(storeRepeat);
       }
+        const repeatLatest = document.createElement("button");
+        repeatLatest.type = "button";
+        repeatLatest.className = "fc-small-button";
+        repeatLatest.textContent = "Повторить последний чек";
+        repeatLatest.addEventListener("click", async () => {
+          repeatLatest.disabled = true;
+          try {
+            const repeated = await apiRequest("/api/v2/shopping/items/history/repeat-latest-store", {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ store_name: storeSelect.value })
+            });
+            historyList.hidden = true;
+            historyToggle.setAttribute("aria-expanded", "false");
+            historyToggle.textContent = "История покупок";
+            await showDashboard();
+            document.getElementById("dashboard-note").textContent =
+              "Из последнего чека «" + storeSelect.value + "» добавлено товаров: " + repeated.created_count + ".";
+          } catch (error) {
+            document.getElementById("dashboard-note").textContent = error.message;
+            repeatLatest.disabled = false;
+          }
+        });
+        storeRepeat.append(repeatLatest);
       const clearHistory = document.getElementById("shopping-history-clear");
       if (clearHistory) clearHistory.hidden = result.items.length === 0;
       if (result.total > result.items.length) {
