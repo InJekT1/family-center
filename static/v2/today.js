@@ -1193,6 +1193,43 @@
         row.append(copy, restore, repeat);
         historyList.append(row);
       });
+      const repeatableStores = [...new Set(result.items.map(entry => (entry.store_name || "").trim()).filter(Boolean))];
+      if (repeatableStores.length) {
+        const storeRepeat = document.createElement("div");
+        storeRepeat.className = "fc-shopping-history-repeat-store";
+        const storeSelect = document.createElement("select");
+        storeSelect.setAttribute("aria-label", "Магазин для повторения покупок");
+        repeatableStores.forEach(storeName => {
+          const option = document.createElement("option");
+          option.value = storeName;
+          option.textContent = storeName;
+          storeSelect.append(option);
+        });
+        const repeatStore = document.createElement("button");
+        repeatStore.type = "button";
+        repeatStore.className = "fc-small-button";
+        repeatStore.textContent = "Повторить покупки магазина";
+        repeatStore.addEventListener("click", async () => {
+          repeatStore.disabled = true;
+          try {
+            const repeated = await apiRequest("/api/v2/shopping/items/history/repeat-store", {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ store_name: storeSelect.value })
+            });
+            historyList.hidden = true;
+            historyToggle.setAttribute("aria-expanded", "false");
+            historyToggle.textContent = "История покупок";
+            await showDashboard();
+            document.getElementById("dashboard-note").textContent =
+              "Добавлено товаров из магазина «" + storeSelect.value + "»: " + repeated.created_count + ".";
+          } catch (error) {
+            document.getElementById("dashboard-note").textContent = error.message;
+            repeatStore.disabled = false;
+          }
+        });
+        storeRepeat.append(storeSelect, repeatStore);
+        historyList.append(storeRepeat);
+      }
       const clearHistory = document.getElementById("shopping-history-clear");
       if (clearHistory) clearHistory.hidden = result.items.length === 0;
       if (result.total > result.items.length) {
