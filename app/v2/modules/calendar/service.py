@@ -38,14 +38,16 @@ def list_family_events(db: Session, user: User, from_at: datetime | None = None,
 
 def list_agenda(db: Session, user: User, from_at: datetime | None = None,
                 to_at: datetime | None = None, include_completed: bool = True,
-                item_type: str = "all") -> dict:
+                item_type: str = "all", include_undated: bool = False) -> dict:
     if not user.family_id:
         return {"events": [], "tasks": [], "items": []}
     events = [serialize_event(event) for event in list_family_events(db, user, from_at, to_at)]
     if not include_completed:
         events = [event for event in events if not event["is_completed"]]
     tasks = serialize_tasks(
-        task_repository.list_calendar_tasks(db, user.family_id, user.id, from_at, to_at, include_completed), db
+        task_repository.list_calendar_tasks(
+            db, user.family_id, user.id, from_at, to_at, include_completed, include_undated
+        ), db
     )
     progress = task_repository.get_subtask_progress(
         db, user.family_id, user.id, [task["id"] for task in tasks if task["parent_task_id"] is None]
@@ -63,7 +65,9 @@ def list_agenda(db: Session, user: User, from_at: datetime | None = None,
         **task, "item_type": "task", "source_id": task["id"],
         "starts_at": task["due_at"], "ends_at": None, "all_day": False,
     } for task in tasks]
-    items = sorted(event_items + task_items, key=lambda item: (item["starts_at"], item["item_type"], item["source_id"]))
+    items = sorted(event_items + task_items, key=lambda item: (
+        item["starts_at"] or "9999-12-31T23:59:59", item["item_type"], item["source_id"]
+    ))
     if item_type == "events":
         events, tasks, items = events, [], event_items
     elif item_type == "tasks":

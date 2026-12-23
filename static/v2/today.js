@@ -790,7 +790,8 @@
         pad(value.getSeconds());
     };
     const agendaQuery = "?from_at=" + encodeURIComponent(formatLocalDateTime(agendaStart)) +
-      "&to_at=" + encodeURIComponent(formatLocalDateTime(agendaEnd));
+      "&to_at=" + encodeURIComponent(formatLocalDateTime(agendaEnd)) +
+      "&include_undated=" + (calendarViewMode === "week" ? "true" : "false");
     const [financeSummary, financeAccounts, financeMandatory, financeRuns, calendarAgenda, financeCycle, financeMandatoryOverview, shoppingStores] = await Promise.all([
       apiRequest("/api/v2/finance/summary").catch(() => ({})),
       apiRequest("/api/v2/finance/accounts").catch(() => ({ items: [] })),

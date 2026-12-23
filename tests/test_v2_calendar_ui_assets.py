@@ -32,6 +32,10 @@ class V2CalendarUiAssetTests(unittest.TestCase):
         self.assertIn('const mondayOffset = (agendaStart.getDay() + 6) % 7', script)
         self.assertIn('agendaEnd.setDate(agendaEnd.getDate() + 6)', script)
 
+    def test_week_view_requests_undated_tasks_as_backlog_but_day_view_does_not(self):
+        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn('"&include_undated=" + (calendarViewMode === "week" ? "true" : "false")', script)
+
     def test_dated_menu_shopping_form_calls_bulk_add_api(self):
         template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
         script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
