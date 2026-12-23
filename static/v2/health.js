@@ -13,6 +13,8 @@
   let growthSequence = 0;
   let growthDateFrom = "";
   let growthDateTo = "";
+  let showAllHealthRecords = false;
+  const HEALTH_INITIAL_ROWS = 8;
   const renderGrowth = async (context) => {
     const target = document.getElementById("growth-list");
     const growthForm = document.getElementById("growth-form");
@@ -63,6 +65,10 @@
     const sequence = ++growthSequence;
     try {
       const growthParams = new URLSearchParams();
+      if (growthDateFrom && growthDateTo && growthDateFrom > growthDateTo) {
+        target.textContent = "Начальная дата измерений не может быть позже конечной.";
+        return;
+      }
       if (growthDateFrom) growthParams.set("date_from", growthDateFrom);
       if (growthDateTo) growthParams.set("date_to", growthDateTo);
       const growthQuery = growthParams.toString();
@@ -180,8 +186,13 @@
     if (member) params.set("member", member);
     if (type) params.set("record_type", type);
     if (status) params.set("status", status);
+    if (dateFrom && dateTo && dateFrom > dateTo) {
+      document.getElementById("health-filter-summary").textContent = "Начальная дата не может быть позже конечной.";
+      return;
+    }
     if (dateFrom) params.set("date_from", dateFrom);
     if (dateTo) params.set("date_to", dateTo);
+    showAllHealthRecords = false;
     const sequence = ++filterSequence;
     try {
       const result = await activeContext.apiRequest("/api/v2/health/records" +
@@ -201,6 +212,14 @@
     if (searchInput && !searchInput.dataset.initialized) {
       searchInput.addEventListener("input", () => {
         activeHealthSearch = searchInput.value.trim().toLocaleLowerCase("ru");
+        showAllHealthRecords = false;
+        render(latestHealthItems, activeContext);
+      });
+      searchInput.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || !searchInput.value) return;
+        searchInput.value = "";
+        activeHealthSearch = "";
+        showAllHealthRecords = false;
         render(latestHealthItems, activeContext);
       });
       searchInput.dataset.initialized = "true";
@@ -210,7 +229,7 @@
     const horizonFilter = document.getElementById("health-reminder-horizon");
     if (horizonFilter && !horizonFilter.dataset.initialized) {
       horizonFilter.value = activeHealthHorizon;
-      horizonFilter.addEventListener("change", () => { activeHealthHorizon = horizonFilter.value; render(latestHealthItems, activeContext); });
+      horizonFilter.addEventListener("change", () => { activeHealthHorizon = horizonFilter.value; showAllHealthRecords = false; render(latestHealthItems, activeContext); });
       horizonFilter.dataset.initialized = "true";
     }
     if (horizonFilter) horizonFilter.value = activeHealthHorizon;
@@ -252,6 +271,17 @@
       });
       memberFilter.dataset.initialized = "true";
     }
+    const healthCount = document.getElementById("health-visible-count");
+    const healthToggle = document.getElementById("health-show-all");
+    const displayedItems = showAllHealthRecords ? visibleItems : visibleItems.slice(0, HEALTH_INITIAL_ROWS);
+    if (healthCount) healthCount.textContent = visibleItems.length
+      ? "Записей: " + visibleItems.length + " · показано " + displayedItems.length
+      : "Записей не найдено";
+    if (healthToggle) {
+      healthToggle.hidden = visibleItems.length <= HEALTH_INITIAL_ROWS;
+      healthToggle.textContent = showAllHealthRecords ? "Свернуть записи" : "Показать все (" + visibleItems.length + ")";
+      healthToggle.setAttribute("aria-expanded", String(showAllHealthRecords));
+    }
     list.replaceChildren();
     if (!visibleItems.length) {
       const empty = document.createElement("p");
@@ -259,7 +289,7 @@
       empty.textContent = "Пока нет записей. Добавьте визит, курс или напоминание.";
       list.append(empty);
     }
-    visibleItems.sort((a, b) => {
+    displayedItems.sort((a, b) => {
       const rawA = a.reminder_date ? new Date(a.reminder_date + "T00:00:00").getTime() : Number.POSITIVE_INFINITY;
       const rawB = b.reminder_date ? new Date(b.reminder_date + "T00:00:00").getTime() : Number.POSITIVE_INFINITY;
       const aReminder = Number.isFinite(rawA) ? rawA : Number.POSITIVE_INFINITY;
@@ -351,6 +381,10 @@
       list.append(row);
     });
   };
+  document.getElementById("health-show-all")?.addEventListener("click", () => {
+    showAllHealthRecords = !showAllHealthRecords;
+    render(latestHealthItems, activeContext);
+  });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const button = form.querySelector("button[type=submit]");
