@@ -136,11 +136,15 @@
     const tasksList = document.getElementById("tasks-list");
     const renderTaskRows = (items) => {
       const dueFilter = document.getElementById("task-due-filter")?.value || "all";
+      const repeatFilter = document.getElementById("task-repeat-filter")?.value || "all";
       const now = Date.now();
       const search = (document.getElementById("task-search-filter")?.value || "").trim().toLocaleLowerCase("ru-RU");
       items = items.filter((task) => {
         if (search && !String(task.title || "").toLocaleLowerCase("ru-RU").includes(search) &&
             !String(task.notes || "").toLocaleLowerCase("ru-RU").includes(search)) return false;
+        const recurring = Boolean(task.repeat_interval && task.repeat_interval !== "once");
+        if (repeatFilter === "recurring" && !recurring) return false;
+        if (repeatFilter === "once" && recurring) return false;
         if (task.is_completed) return dueFilter === "all";
         const due = task.due_at ? new Date(task.due_at).getTime() : NaN;
         if (dueFilter === "undated") return !task.due_at;
@@ -243,6 +247,16 @@
         else renderTaskRows(latestDashboardSnapshot?.tasks?.items || []);
       });
       dueFilter.dataset.initialized = "true";
+    }
+    const repeatFilterControl = document.getElementById("task-repeat-filter");
+    if (repeatFilterControl && !repeatFilterControl.dataset.initialized) {
+      repeatFilterControl.addEventListener("change", () => {
+        showAllDashboardTasks = false;
+        const selected = document.getElementById("task-assignee-filter")?.value;
+        if (selected) document.getElementById("task-assignee-filter").dispatchEvent(new Event("change", { bubbles: true }));
+        else renderTaskRows(latestDashboardSnapshot?.tasks?.items || []);
+      });
+      repeatFilterControl.dataset.initialized = "true";
     }
     const tasksShowAll = document.getElementById("tasks-show-all");
     if (tasksShowAll && !tasksShowAll.dataset.initialized) {
