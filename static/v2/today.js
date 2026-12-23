@@ -27,10 +27,6 @@
   let csrfToken = "";
   const sectionTargets = new Set(["today", "family", "shopping", "finance", "development"]);
   let activeSection = "today";
-  try {
-    const savedSection = window.localStorage.getItem("fc-v2-section");
-    if (sectionTargets.has(savedSection)) activeSection = savedSection;
-  } catch (_) {}
   const setSection = (section) => {
     if (!sectionTargets.has(section)) return;
     activeSection = section;
@@ -50,7 +46,9 @@
     loginPanel.hidden = authenticated;
     dashboard.hidden = !authenticated;
     logoutButton.hidden = !authenticated;
-    if (authenticated) setSection(activeSection);
+    const bottomNav = document.querySelector(".fc-bottom-nav");
+    if (bottomNav) bottomNav.hidden = !authenticated;
+    if (authenticated) setSection("today");
   };
   const getCsrf = async () => {
     const response = await fetch("/api/v2/auth/csrf", { credentials: "same-origin" });
