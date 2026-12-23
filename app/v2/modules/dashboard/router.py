@@ -88,7 +88,7 @@ def build_dashboard_router(session_dependency):
             "finance": None,
             "shopping": {
                 "active_count": len(shopping_items),
-                "items": [serialize_item(item) for item in shopping_items[:8]],
+                "items": [serialize_item(item) for item in shopping_items],
             },
             "meals": {
                 "week": weekly_meals,
@@ -102,7 +102,11 @@ def build_dashboard_router(session_dependency):
             "home": {"items": home_items[:30]},
             "home_reminders": home_reminders[:8],
             "family": family,
-            "empty_state": not bool(open_tasks or events or family),
+            "empty_state": not bool(
+                open_tasks or events or shopping_items or weekly_meals or dated_meals
+                or recipes or birthday_items or health_items or health_reminders
+                or home_items or home_reminders
+            ),
         }
 
     return router

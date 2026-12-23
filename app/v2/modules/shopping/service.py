@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from ...modules.identity.models import User
@@ -154,6 +154,27 @@ def delete_item(db: Session, user: User, item_id: int) -> bool:
     db.delete(item)
     db.commit()
     return True
+
+
+def purchase_all_active_items(db: Session, user: User) -> int | None:
+    """Mark every active item in the current family as purchased in one statement."""
+    if user.family_id is None:
+        return None
+    now = datetime.utcnow()
+    try:
+        result = db.execute(
+            update(ShoppingItem)
+            .where(
+                ShoppingItem.family_id == user.family_id,
+                ShoppingItem.is_purchased.is_(False),
+            )
+            .values(is_purchased=True, purchased_at=now, updated_at=now)
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return int(result.rowcount or 0)
 
 
 def repeat_purchased_items(db: Session, user: User, item_ids: list[int]) -> list[ShoppingItem] | None:

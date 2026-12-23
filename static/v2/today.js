@@ -74,6 +74,7 @@
 
   let latestDashboardSnapshot = null;
   let showAllDashboardTasks = false;
+  let showAllDatedMeals = false;
 
   let shoppingSearch = "";
   let shoppingStoreFilter = "";
@@ -352,14 +353,10 @@
       purchaseAllButton.disabled = false;
       if (!purchaseAllButton.dataset.initialized) {
         purchaseAllButton.addEventListener("click", async () => {
-          const ids = (latestDashboardSnapshot?.shopping?.items || []).map((item) => Number(item.id));
-          if (!ids.length) return;
+          if (!(latestDashboardSnapshot?.shopping?.active_count > 0)) return;
           purchaseAllButton.disabled = true;
           try {
-            await apiRequest("/api/v2/shopping/items/purchase-batch", {
-              method: "POST", headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ item_ids: ids, is_purchased: true })
-            });
+            await apiRequest("/api/v2/shopping/items/purchase-all", { method: "POST" });
             await showDashboard();
           } catch (error) {
             document.getElementById("dashboard-note").textContent = error.message;
@@ -755,18 +752,35 @@
     applyRecipeFilters();
     const datedList = document.getElementById("dated-meals-list");
     datedList.replaceChildren();
-    (mealData.dated || []).slice(0, 8).forEach((item) => {
+    const datedMeals = mealData.dated || [];
+    const datedMealsToggle = document.getElementById("dated-meals-show-all");
+    if (datedMealsToggle) {
+      datedMealsToggle.hidden = datedMeals.length <= 8;
+      datedMealsToggle.textContent = showAllDatedMeals ? "Свернуть список" : "Показать все (" + datedMeals.length + ")";
+      datedMealsToggle.setAttribute("aria-expanded", String(showAllDatedMeals));
+      if (!datedMealsToggle.dataset.initialized) {
+        datedMealsToggle.addEventListener("click", () => {
+          showAllDatedMeals = !showAllDatedMeals;
+          if (latestDashboardSnapshot) renderDashboard(latestDashboardSnapshot);
+        });
+        datedMealsToggle.dataset.initialized = "true";
+      }
+    }
+    const mealTypeLabels = { breakfast: "Завтрак", lunch: "Обед", dinner: "Ужин" };
+    const visibleDatedMeals = showAllDatedMeals ? datedMeals : datedMeals.slice(0, 8);
+    visibleDatedMeals.forEach((item) => {
       const row = document.createElement("div");
       row.className = "fc-dated-meal-row";
       const date = document.createElement("span");
-      date.textContent = new Date(item.plan_date + "T12:00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
+      date.textContent = new Date(item.plan_date + "T12:00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "short" }) +
+        " · " + (mealTypeLabels[item.meal_type] || "Приём пищи");
       const title = document.createElement("strong");
       title.textContent = item.recipe_title || item.custom_title || "Блюдо";
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "fc-text-button";
       remove.textContent = "×";
-      remove.setAttribute("aria-label", "Удалить блюдо");
+      remove.setAttribute("aria-label", "Удалить блюдо: " + date.textContent + " — " + title.textContent);
       remove.addEventListener("click", async () => {
         remove.disabled = true;
         try {

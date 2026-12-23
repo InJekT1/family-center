@@ -52,8 +52,15 @@ class V2DashboardFilterAssetTests(unittest.TestCase):
     def test_shopping_list_supports_batch_purchase(self):
         script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
         self.assertIn('id="shopping-purchase-all"', self.template)
-        self.assertIn('/api/v2/shopping/items/purchase-batch', script)
-        self.assertIn('is_purchased: true', script)
+        self.assertIn('/api/v2/shopping/items/purchase-all', script)
+        self.assertNotIn('latestDashboardSnapshot?.shopping?.items || []).map', script)
+
+    def test_dated_meal_preview_can_expand_and_labels_each_meal_type(self):
+        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn('id="dated-meals-show-all"', self.template)
+        self.assertIn("showAllDatedMeals ? datedMeals : datedMeals.slice(0, 8)", script)
+        self.assertIn('breakfast: "Завтрак", lunch: "Обед", dinner: "Ужин"', script)
+        self.assertIn('aria-expanded', script)
 
     def test_weekly_meal_slots_can_be_removed_from_the_week_view(self):
         script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")

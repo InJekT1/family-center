@@ -302,6 +302,44 @@ class V2ShoppingApiTests(unittest.TestCase):
         self.assertEqual(combined.json()["items"], [])
 
 
+    def test_dashboard_returns_all_active_items_and_purchase_all_handles_more_than_batch_limit(self):
+        with Session(self.engine) as db:
+            db.add_all([
+                ShoppingItem(
+                    family_id=self.family_id, created_by=1, title=f"Товар {index}",
+                    is_purchased=False,
+                )
+                for index in range(105)
+            ])
+            db.commit()
+
+        snapshot = self.client.get("/api/v2/dashboard/snapshot")
+        self.assertEqual(snapshot.status_code, 200)
+        self.assertEqual(snapshot.json()["shopping"]["active_count"], 105)
+        self.assertEqual(len(snapshot.json()["shopping"]["items"]), 105)
+
+        purchased = self.client.post(
+            "/api/v2/shopping/items/purchase-all", headers=self.headers()
+        )
+        self.assertEqual(purchased.status_code, 200, purchased.text)
+        self.assertEqual(purchased.json()["updated_count"], 105)
+        self.assertEqual(self.client.get("/api/v2/shopping/items/history").json()["total"], 105)
+        self.assertEqual(self.client.get("/api/v2/shopping/items?include_purchased=false").json()["items"], [])
+        with Session(self.engine) as db:
+            foreign = db.get(ShoppingItem, self.foreign_item_id)
+            self.assertTrue(foreign.is_purchased)
+            self.assertEqual(foreign.title, "Чужой товар")
+
+    def test_dashboard_empty_state_ignores_family_metadata_without_user_content(self):
+        empty = self.client.get("/api/v2/dashboard/snapshot").json()
+        self.assertTrue(empty["empty_state"])
+        created = self.client.post(
+            "/api/v2/shopping/items", json={"title": "Первый товар"}, headers=self.headers()
+        )
+        self.assertEqual(created.status_code, 201)
+        populated = self.client.get("/api/v2/dashboard/snapshot").json()
+        self.assertFalse(populated["empty_state"])
+
     def test_batch_purchase_and_restore_are_atomic_and_family_scoped(self):
         first = self.client.post("/api/v2/shopping/items", json={"title": "Молоко"}, headers=self.headers()).json()
         second = self.client.post("/api/v2/shopping/items", json={"title": "Хлеб"}, headers=self.headers()).json()

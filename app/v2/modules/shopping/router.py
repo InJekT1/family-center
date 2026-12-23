@@ -104,6 +104,15 @@ def build_shopping_router(session_dependency):
             raise HTTPException(status_code=404, detail="Один или несколько товаров не найдены")
         return {"updated_count": count, "is_purchased": payload.is_purchased}
 
+
+    @router.post("/purchase-all")
+    def post_purchase_all(_csrf=Depends(require_csrf),
+                          user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        count = service.purchase_all_active_items(db, user)
+        if count is None:
+            raise HTTPException(status_code=404, detail="Семейный список покупок недоступен")
+        return {"updated_count": count, "is_purchased": True}
+
     @router.patch("/{item_id}")
     def patch_item(
         item_id: int,
