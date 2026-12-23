@@ -256,7 +256,7 @@ def repeat_purchase_date(db: Session, user: User, purchase_date: date, store_nam
     )
     originals = list(db.scalars(query.order_by(ShoppingItem.store_name.asc(), ShoppingItem.id.asc())).all())
     if store_name:
-        store_key = store_name.casefold()
+        store_key = store_name.strip().casefold()
         originals = [item for item in originals if item.store_name.strip().casefold() == store_key]
     if not originals:
         return None
