@@ -347,10 +347,10 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         course_id = created.json()["id"]
         taken = self.owner.post(f"/api/v2/health/medication-courses/{course_id}/doses", json={
             "scheduled_at": f"{yesterday}T00:01", "state": "taken",
-        }, headers=self._headers(self.owner)})
+        }, headers=self._headers(self.owner))
         skipped = self.member.post(f"/api/v2/health/medication-courses/{course_id}/doses", json={
             "scheduled_at": f"{yesterday}T00:02", "state": "skipped",
-        }, headers=self._headers(self.member)})
+        }, headers=self._headers(self.member))
         self.assertEqual(taken.status_code, 201, taken.text)
         self.assertEqual(skipped.status_code, 201, skipped.text)
         summary = self.owner.get(f"/api/v2/health/medication-courses/{course_id}/adherence")
