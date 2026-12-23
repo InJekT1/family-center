@@ -263,7 +263,7 @@ class DosePayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     scheduled_at: str = Field(
         min_length=16, max_length=16,
-        pattern=r"^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d$",
+        pattern=r"^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$",
     )
     state: str = Field(pattern="^(taken|skipped)$")
     note: str = Field(default="", max_length=240)
