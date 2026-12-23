@@ -16,6 +16,9 @@ class V2ExtendedUiAssetTests(unittest.TestCase):
         self.assertIn("last_oil_mileage", self.script)
         self.assertIn("vehicle-cost-summary", self.template)
         self.assertIn("monthTotal", self.script)
+        self.assertIn("add_to_budget", self.script)
+        self.assertIn("Учесть расход в семейном бюджете", self.template)
+        self.assertIn("budgetedTotal", self.script)
 
     def test_family_statuses_can_be_published_and_seen(self):
         self.assertIn('id="family-status-form"', self.template)

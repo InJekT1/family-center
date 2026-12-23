@@ -53,8 +53,9 @@
     const monthKey=new Date().toLocaleDateString("sv-SE").slice(0,7);
     const monthLogs=(data.logs||[]).filter(item=>String(item.event_date||"").startsWith(monthKey));
     const monthTotal=monthLogs.reduce((sum,item)=>sum+Number(item.amount||0),0);
+    const budgetedTotal=monthLogs.filter(item=>item.is_budgeted).reduce((sum,item)=>sum+Number(item.amount||0),0);
     const costSummary=$("vehicle-cost-summary");
-    if(costSummary)costSummary.textContent="Записей в этом месяце: "+monthLogs.length+" · расходы по журналу: "+monthTotal.toLocaleString("ru-RU")+" ₽";
+    if(costSummary)costSummary.textContent="Записей в этом месяце: "+monthLogs.length+" · расходы по журналу: "+monthTotal.toLocaleString("ru-RU")+" ₽ · учтено в бюджете: "+budgetedTotal.toLocaleString("ru-RU")+" ₽";
   }
 
   function renderVehicleLogs() {
@@ -68,7 +69,7 @@
     visible.forEach(item=>{
       const row=document.createElement("div");row.className="fc-finance-row";
       const copy=document.createElement("span"),name=document.createElement("strong"),meta=document.createElement("small");
-      name.textContent=item.title;meta.textContent=(labels[item.log_type]||"Запись")+" · "+dateLabel(item.event_date)+" · "+Number(item.mileage).toLocaleString("ru-RU")+" км"+(item.notes?" · "+item.notes:"");
+      name.textContent=item.title;meta.textContent=(labels[item.log_type]||"Запись")+" · "+dateLabel(item.event_date)+" · "+Number(item.mileage).toLocaleString("ru-RU")+" км"+(item.is_budgeted?" · учтено в бюджете":"")+(item.notes?" · "+item.notes:"");
       copy.append(name,meta);const amount=document.createElement("strong");amount.textContent=Number(item.amount||0).toLocaleString("ru-RU")+" ₽";
       const remove=document.createElement("button");remove.type="button";remove.className="fc-text-button";remove.textContent="Удалить";remove.setAttribute("aria-label","Удалить запись: "+item.title);
       remove.addEventListener("click",async()=>{
@@ -202,7 +203,7 @@
   });
   $("vehicle-log-form")?.addEventListener("submit",async e=>{
     e.preventDefault();const form=e.currentTarget,b=form.querySelector("button[type=submit]");b.disabled=true;
-    const data=Object.fromEntries(new FormData(form));data.mileage=Number(data.mileage);data.amount=Number(data.amount||0);
+    const data=Object.fromEntries(new FormData(form));data.mileage=Number(data.mileage);data.amount=Number(data.amount||0);data.add_to_budget=form.elements.add_to_budget.checked;
     try{const endpoint=activeVehicleId?"/api/v2/vehicles/"+activeVehicleId+"/logs":"/api/v2/vehicle/logs";await ctx.apiRequest(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});form.reset();await loadAll();note("Запись автомобиля добавлена.");}
     catch(error){note(error.message);}finally{b.disabled=false;}
   });

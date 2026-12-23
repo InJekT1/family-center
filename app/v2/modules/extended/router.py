@@ -12,6 +12,9 @@ from ...core.database import Base
 from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
+from ..finance.models import FinanceTransaction
+from ..finance.schemas import FinanceTransactionCreate
+from ..finance import service as finance_service
 
 
 class VehicleProfile(Base):
@@ -32,6 +35,8 @@ class VehicleLog(Base):
     __tablename__ = "vehicle_logs_v2"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     vehicle_id: Mapped[int | None] = mapped_column(ForeignKey("vehicle_profiles_v2.id", ondelete="SET NULL"), nullable=True, index=True)
+    finance_transaction_id: Mapped[int | None] = mapped_column(ForeignKey("finance_transactions_v2.id", ondelete="SET NULL"), nullable=True, index=True)
+    is_budgeted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     log_type: Mapped[str] = mapped_column(String(24), nullable=False)
@@ -128,6 +133,19 @@ class VehicleLogPayload(BaseModel):
     amount: float = Field(default=0, ge=0, le=100_000_000)
     event_date: date
     notes: str = Field(default="", max_length=4000)
+    add_to_budget: bool = False
+
+    @field_validator("amount")
+    @classmethod
+    def validate_amount_precision(cls, value):
+        from decimal import Decimal, InvalidOperation
+        try:
+            amount = Decimal(str(value))
+            if amount != amount.quantize(Decimal("0.01")):
+                raise ValueError("Сумма должна быть указана с точностью до копеек")
+        except (InvalidOperation, ValueError) as exc:
+            raise ValueError("Сумма должна быть указана с точностью до копеек") from exc
+        return float(amount)
 
 
 class StatusPayload(BaseModel):
@@ -221,7 +239,7 @@ def build_extended_router(session_dependency):
         return {k: getattr(item, k) for k in ("id", "name", "make_model", "plate", "current_mileage", "oil_interval", "last_oil_mileage")}
 
     def _vehicle_log_dict(item):
-        return {"id": item.id, "vehicle_id": item.vehicle_id, "log_type": item.log_type, "title": item.title, "mileage": item.mileage, "amount": item.amount, "event_date": item.event_date, "notes": item.notes}
+        return {"id": item.id, "vehicle_id": item.vehicle_id, "log_type": item.log_type, "title": item.title, "mileage": item.mileage, "amount": item.amount, "event_date": item.event_date, "notes": item.notes, "is_budgeted": item.is_budgeted}
 
     def _get_vehicle(db, family_id, vehicle_id):
         return db.scalar(select(VehicleProfile).where(VehicleProfile.id == vehicle_id, VehicleProfile.family_id == family_id))
@@ -264,9 +282,15 @@ def build_extended_router(session_dependency):
         vehicle = _get_vehicle(db, user.family_id, vehicle_id)
         if vehicle is None:
             raise HTTPException(status_code=404, detail="Автомобиль не найден")
-        db.query(VehicleLog).filter(
+        logs = db.scalars(select(VehicleLog).where(
             VehicleLog.family_id == user.family_id, VehicleLog.vehicle_id == vehicle.id
-        ).delete(synchronize_session=False)
+        )).all()
+        for log in logs:
+            if log.finance_transaction_id:
+                transaction = db.get(FinanceTransaction, log.finance_transaction_id)
+                if transaction is not None and transaction.family_id == user.family_id:
+                    db.delete(transaction)
+            db.delete(log)
         db.delete(vehicle)
         db.commit()
         return Response(status_code=204)
@@ -282,6 +306,10 @@ def build_extended_router(session_dependency):
         ))
         if item is None:
             raise HTTPException(status_code=404, detail="Запись журнала не найдена")
+        if item.finance_transaction_id:
+            transaction = db.get(FinanceTransaction, item.finance_transaction_id)
+            if transaction is not None and transaction.family_id == user.family_id:
+                db.delete(transaction)
         db.delete(item)
         db.commit()
         return Response(status_code=204)
@@ -295,18 +323,37 @@ def build_extended_router(session_dependency):
         return {"items": [_vehicle_log_dict(item) for item in logs]}
 
     @router.post("/api/v2/vehicles/{vehicle_id}/logs", status_code=201)
-    def create_vehicle_log(vehicle_id: int, payload: VehicleLogPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+    def create_vehicle_log(vehicle_id: int, payload: VehicleLogPayload, request: Request, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         _family(user)
         vehicle = _get_vehicle(db, user.family_id, vehicle_id)
         if vehicle is None:
             raise HTTPException(status_code=404, detail="Автомобиль не найден")
         if payload.mileage < vehicle.current_mileage and payload.log_type != "fuel":
             raise HTTPException(status_code=422, detail="Пробег записи не может быть меньше текущего")
-        item = VehicleLog(vehicle_id=vehicle.id, family_id=user.family_id, owner_id=user.id, **{**payload.model_dump(), "event_date": payload.event_date.isoformat()})
+        if payload.add_to_budget and payload.amount <= 0:
+            raise HTTPException(status_code=422, detail="Для учёта в бюджете укажите сумму больше нуля")
+        values = payload.model_dump(exclude={"add_to_budget"})
+        item = VehicleLog(vehicle_id=vehicle.id, family_id=user.family_id, owner_id=user.id,
+                          **{**values, "event_date": payload.event_date.isoformat()})
         db.add(item)
         if payload.mileage > vehicle.current_mileage:
             vehicle.current_mileage = payload.mileage
-        db.commit()
+        if payload.add_to_budget:
+            try:
+                transaction = finance_service.create_transaction(
+                    db, user,
+                    FinanceTransactionCreate(entry_type="expense", category="Автомобиль",
+                        amount=payload.amount, comment=payload.title, occurred_on=payload.event_date),
+                    request.app.state.settings.timezone_name,
+                )
+            except ValueError as exc:
+                db.rollback()
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
+            item.finance_transaction_id = transaction.id
+            item.is_budgeted = True
+            db.commit()
+        else:
+            db.commit()
         db.refresh(item)
         return _vehicle_log_dict(item)
 

@@ -97,6 +97,40 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         self.assertEqual(self.outsider.get(f"/api/v2/vehicles/{first_id}/logs").status_code, 409)
         self.assertEqual(self.owner.get("/api/v2/vehicles/999999/logs").status_code, 404)
 
+    def test_vehicle_log_can_create_linked_shared_budget_expense_and_remove_it(self):
+        created = self.owner.put("/api/v2/vehicle", json={
+            "name": "Budget car", "make_model": "Model", "current_mileage": 1000,
+            "oil_interval": 10000, "last_oil_mileage": 0,
+        }, headers=self._headers(self.owner))
+        vehicle_id = created.json()["id"]
+        log = self.member.post(f"/api/v2/vehicles/{vehicle_id}/logs", json={
+            "log_type": "fuel", "title": "Fuel fill", "mileage": 1050,
+            "amount": 2500.50, "event_date": "2026-12-22", "add_to_budget": True,
+        }, headers=self._headers(self.member))
+        self.assertEqual(log.status_code, 201, log.text)
+        self.assertTrue(log.json()["is_budgeted"])
+        self.assertEqual(self.owner.get("/api/v2/finance/summary").json()["expense"], 2500.5)
+        self.assertEqual(self.member.get("/api/v2/finance/summary").json()["expense"], 2500.5)
+        removed = self.member.delete(f"/api/v2/vehicles/{vehicle_id}/logs/{log.json()['id']}", headers=self._headers(self.member))
+        self.assertEqual(removed.status_code, 204)
+        self.assertEqual(self.owner.get("/api/v2/finance/summary").json()["expense"], 0)
+
+    def test_budgeted_vehicle_log_rejects_zero_and_out_of_period_amounts_without_partial_records(self):
+        created = self.owner.put("/api/v2/vehicle", json={
+            "name": "Budget car", "make_model": "Model", "current_mileage": 1000,
+            "oil_interval": 10000, "last_oil_mileage": 0,
+        }, headers=self._headers(self.owner))
+        vehicle_id = created.json()["id"]
+        payload = {"log_type": "fuel", "title": "Fuel", "mileage": 1050,
+                   "amount": 0, "event_date": "2026-12-22", "add_to_budget": True}
+        zero = self.member.post(f"/api/v2/vehicles/{vehicle_id}/logs", json=payload, headers=self._headers(self.member))
+        self.assertEqual(zero.status_code, 422)
+        self.assertEqual(self.owner.get(f"/api/v2/vehicles/{vehicle_id}/logs").json()["items"], [])
+        payload.update({"amount": 100, "event_date": "2020-01-01"})
+        old = self.member.post(f"/api/v2/vehicles/{vehicle_id}/logs", json=payload, headers=self._headers(self.member))
+        self.assertEqual(old.status_code, 409)
+        self.assertEqual(self.owner.get(f"/api/v2/vehicles/{vehicle_id}/logs").json()["items"], [])
+
     def test_vehicle_log_and_vehicle_deletion_are_scoped_and_clean_up_history(self):
         created = self.owner.put("/api/v2/vehicle", json={
             "name": "Temporary", "make_model": "Model", "current_mileage": 1000,
