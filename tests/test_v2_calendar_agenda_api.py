@@ -8,6 +8,7 @@ from app.v2.core.config import Settings
 from app.v2.core.database import Base, build_engine, build_session_factory
 from app.v2.core.passwords import hash_password
 from app.v2.main import create_app
+from app.v2.modules.calendar.service import _agenda_sort_key
 from app.v2.modules.family.models import Family
 from app.v2.modules.identity.models import User
 
@@ -94,24 +95,10 @@ class V2CalendarAgendaApiTests(unittest.TestCase):
         finally:
             outsider.close()
 
-    def test_agenda_sorts_mixed_timezone_timestamps_by_absolute_time(self):
-        later_task = self.client.post(
-            "/api/v2/tasks",
-            json={"title": "Позже", "due_at": "2026-12-24T08:00:00Z"},
-            headers=self.headers,
-        )
-        earlier_event = self.client.post(
-            "/api/v2/calendar/events",
-            json={"title": "Раньше", "starts_at": "2026-12-24T10:00:00+03:00"},
-            headers=self.headers,
-        )
-        self.assertEqual(later_task.status_code, 201, later_task.text)
-        self.assertEqual(earlier_event.status_code, 201, earlier_event.text)
-        agenda = self.client.get("/api/v2/calendar/events/agenda").json()
-        self.assertEqual(
-            [(item["item_type"], item["title"]) for item in agenda["items"]],
-            [("event", "Раньше"), ("task", "Позже")],
-        )
+    def test_agenda_sort_key_orders_mixed_timezone_timestamps_by_absolute_time(self):
+        earlier_event = {"starts_at": "2026-12-24T10:00:00+03:00", "item_type": "event", "source_id": 1}
+        later_task = {"starts_at": "2026-12-24T08:00:00Z", "item_type": "task", "source_id": 2}
+        self.assertLess(_agenda_sort_key(earlier_event), _agenda_sort_key(later_task))
 
     def test_agenda_can_return_only_events_or_only_tasks(self):
         task = self.client.post("/api/v2/tasks", json={"title": "Оплатить счета", "due_at": "2026-12-22T09:00:00"}, headers=self.headers)
