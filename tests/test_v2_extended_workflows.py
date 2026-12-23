@@ -469,13 +469,13 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         vehicle = self.owner.post("/api/v2/vehicles", json={
             "name": "Chronology car", "make_model": "Model", "current_mileage": 50000,
             "oil_interval": 10000, "last_oil_mileage": 45000,
-        }, headers=self.headers())
+        }, headers=self._headers(self.owner))
         vehicle_id = vehicle.json()["id"]
         rule = self.owner.post(f"/api/v2/vehicles/{vehicle_id}/maintenance", json={
             "item_name": "Замена масла", "interval_km": 10000,
             "interval_months": 12, "last_service_mileage": 49000,
             "last_service_date": (date.today() - timedelta(days=2)).isoformat(),
-        }, headers=self.headers())
+        }, headers=self._headers(self.owner))
         self.assertEqual(rule.status_code, 201, rule.text)
         rule_id = rule.json()["id"]
 
@@ -483,7 +483,7 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
             f"/api/v2/vehicles/{vehicle_id}/maintenance/{rule_id}/complete",
             json={"serviced_on": (date.today() - timedelta(days=3)).isoformat(),
                   "mileage": 50500, "notes": "Не должно сохраниться"},
-            headers=self.headers(),
+            headers=self._headers(self.owner),
         )
         self.assertEqual(backdated.status_code, 422)
         current = self.owner.get(f"/api/v2/vehicles/{vehicle_id}/maintenance").json()["items"][0]
@@ -493,7 +493,7 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         future_rule = self.owner.post(f"/api/v2/vehicles/{vehicle_id}/maintenance", json={
             "item_name": "Будущее ТО", "interval_months": 12,
             "last_service_date": (date.today() + timedelta(days=1)).isoformat(),
-        }, headers=self.headers())
+        }, headers=self._headers(self.owner))
         self.assertEqual(future_rule.status_code, 422)
 
     def test_vehicle_maintenance_validates_intervals_and_rule_ownership(self):

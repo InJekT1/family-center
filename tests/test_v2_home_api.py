@@ -97,6 +97,10 @@ class V2HomeApiTests(unittest.TestCase):
             "item_name": "Неверная дата", "purchase_date": "31.12.2026",
         }, headers=headers)
         self.assertEqual(invalid.status_code, 422)
+        compact_date = self.owner.post("/api/v2/home/items", json={
+            "item_name": "Компактная дата", "purchase_date": "20261223",
+        }, headers=headers)
+        self.assertEqual(compact_date.status_code, 422)
         no_csrf = self.owner.post("/api/v2/home/items", json={"item_name": "No CSRF"})
         self.assertEqual(no_csrf.status_code, 403)
 
