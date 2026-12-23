@@ -128,7 +128,7 @@ def run_browser_checks(base_url: str) -> None:
 
         page.locator('[data-section-target="family"]').click()
         page.locator("#birthdays-card").wait_for(state="visible")
-        assert page.locator("#finance-card").is_hidden()
+        page.locator("#finance-card").wait_for(state="hidden", timeout=10000)
         page.locator('[data-section-target="development"]').click()
         page.locator("#health-card").wait_for(state="visible")
 
