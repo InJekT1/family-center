@@ -41,9 +41,11 @@
     if(!v){const emptyState=document.createElement("p");emptyState.className="fc-list-empty";emptyState.textContent="Добавьте автомобиль, чтобы вести пробег, расходы и обслуживание.";summary.append(emptyState);empty(logs,"История заправок и обслуживания появится здесь.");return;}
     const title=document.createElement("strong");title.textContent=[v.name,v.make_model].filter(Boolean).join(" · ");
     const mileage=document.createElement("p");mileage.textContent="Пробег: "+Number(v.current_mileage).toLocaleString("ru-RU")+" км";
-    const left=Number(v.last_oil_mileage)+Number(v.oil_interval)-Number(v.current_mileage);
-    const oil=document.createElement("p");oil.className=left<=0?"fc-extended-warning":"fc-form-hint";
-    oil.textContent=left<=0?"Замена масла просрочена на "+Math.abs(left).toLocaleString("ru-RU")+" км":"До замены масла: "+left.toLocaleString("ru-RU")+" км";
+    const left=Number(v.oil_remaining_km ?? (Number(v.last_oil_mileage)+Number(v.oil_interval)-Number(v.current_mileage)));
+    const overdue=Boolean(v.oil_overdue) || left<0;
+    const dueSoon=Boolean(v.oil_due_soon) || (!overdue && left<=1000);
+    const oil=document.createElement("p");oil.className=overdue||dueSoon?"fc-extended-warning":"fc-form-hint";
+    oil.textContent=overdue?"Замена масла просрочена на "+Math.max(0,Number(v.current_mileage)-Number(v.oil_due_at ?? (Number(v.last_oil_mileage)+Number(v.oil_interval)))).toLocaleString("ru-RU")+" км":dueSoon?"Скоро замена масла · осталось "+left.toLocaleString("ru-RU")+" км":"До замены масла: "+left.toLocaleString("ru-RU")+" км";
     summary.append(title,mileage,oil);
     if(!form.contains(document.activeElement))["name","make_model","plate","current_mileage","oil_interval","last_oil_mileage"].forEach(k=>{form.elements[k].value=v[k]??"";});
     vehicleLogs=data.logs||[];
