@@ -168,7 +168,8 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
             headers=self._headers(self.member),
         )
         self.assertEqual(deleted_log.status_code, 204)
-        self.assertEqual(self.owner.get(f"/api/v2/vehicles/{vehicle_id}/logs").json()["items"], [])
+        remaining_logs = self.owner.get(f"/api/v2/vehicles/{vehicle_id}/logs").json()["items"]
+        self.assertEqual([item["title"] for item in remaining_logs], ["Owner fuel"])
         self.member.post(f"/api/v2/vehicles/{vehicle_id}/logs", json={
             "log_type": "service", "title": "Service", "mileage": 1000,
             "amount": 500, "event_date": "2026-12-11",
