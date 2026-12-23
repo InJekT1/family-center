@@ -283,6 +283,7 @@
         if (taskFilter) taskFilter.value = "";
         if (taskSearch) taskSearch.value = "";
         if (dueFilter) dueFilter.value = "all";
+        if (repeatFilterControl) repeatFilterControl.value = "all";
         showAllDashboardTasks = false;
         if (taskFilter) taskFilter.dispatchEvent(new Event("change", { bubbles: true }));
         else renderTaskRows(latestDashboardSnapshot?.tasks?.items || []);
