@@ -267,3 +267,25 @@ class V2FilterResetAndOrderingTests(unittest.TestCase):
         script = (self.root / "static/v2/health.js").read_text(encoding="utf-8")
         self.assertIn("Number.isFinite(rawA) ? rawA : Number.POSITIVE_INFINITY", script)
         self.assertIn('String(a.title || "").localeCompare(String(b.title || ""), "ru")', script)
+
+
+class V2FilterResetRegressionTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(__file__).resolve().parents[1]
+        self.template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+
+    def test_calendar_reset_restores_all_default_filters(self):
+        script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
+        self.assertIn('id="calendar-filter-reset"', self.template)
+        for value in ['activeTaskFilter = "all"', 'activeItemTypeFilter = "all"', 'activeCalendarSearch = ""', 'activeCalendarSort = "soonest"']:
+            self.assertIn(value, script)
+
+    def test_task_assignee_filter_has_one_tap_reset(self):
+        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn('id="task-assignee-reset"', self.template)
+        self.assertIn('taskFilter.dispatchEvent(new Event("change", { bubbles: true }))', script)
+
+    def test_health_reset_invalidates_pending_debounced_filter_request(self):
+        script = (self.root / "static/v2/health.js").read_text(encoding="utf-8")
+        self.assertIn("clearTimeout(filterTimer);", script)
+        self.assertIn("filterSequence += 1;", script)

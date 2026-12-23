@@ -156,6 +156,15 @@
       });
     };
     const taskFilter = document.getElementById("task-assignee-filter");
+    const taskFilterReset = document.getElementById("task-assignee-reset");
+    if (taskFilterReset && !taskFilterReset.dataset.initialized) {
+      taskFilterReset.addEventListener("click", () => {
+        if (!taskFilter) return;
+        taskFilter.value = "";
+        taskFilter.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      taskFilterReset.dataset.initialized = "true";
+    }
     if (taskFilter) {
       const selectedAssignee = taskFilter.value;
       taskFilter.replaceChildren();

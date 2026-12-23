@@ -71,6 +71,17 @@
     }
     if (searchInput) searchInput.value = activeCalendarSearch;
     const searchTerm = activeCalendarSearch;
+    const resetFilters = document.getElementById("calendar-filter-reset");
+    if (resetFilters && !resetFilters.dataset.initialized) {
+      resetFilters.addEventListener("click", () => {
+        activeTaskFilter = "all";
+        activeItemTypeFilter = "all";
+        activeCalendarSearch = "";
+        activeCalendarSort = "soonest";
+        render(latestRenderArgs);
+      });
+      resetFilters.dataset.initialized = "true";
+    }
     const sortControl = document.getElementById("calendar-sort");
     if (sortControl) {
       sortControl.value = activeCalendarSort;

@@ -70,6 +70,8 @@
       });
       [typeFilter, statusFilter].forEach((control) => control?.addEventListener("change", applyHealthFilters));
       document.getElementById("health-filter-reset")?.addEventListener("click", () => {
+        clearTimeout(filterTimer);
+        filterSequence += 1;
         memberFilter.value = "";
         typeFilter.value = "";
         statusFilter.value = "";

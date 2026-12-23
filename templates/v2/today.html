@@ -96,6 +96,7 @@
         <select id="task-assignee-filter" aria-label="Фильтр задач по исполнителю">
           <option value="">Все исполнители</option>
         </select>
+        <button type="button" class="fc-small-button" id="task-assignee-reset">Сбросить фильтр</button>
         <div class="fc-data-list" id="tasks-list"><p class="fc-list-empty">Пока нет задач.</p></div>
         <form class="fc-quick-form" id="quick-task-form">
           <input name="title" maxlength="200" placeholder="Новая задача" aria-label="Новая задача" required>
@@ -162,6 +163,7 @@
           <span id="calendar-event-selected-count" aria-live="polite"></span>
           <select id="calendar-sort" aria-label="Порядок записей"><option value="soonest">Сначала ближайшие</option><option value="latest">Сначала поздние</option></select>
           <input id="calendar-search" type="search" maxlength="120" placeholder="Поиск по событиям и задачам" aria-label="Поиск по календарю">
+          <button type="button" class="fc-small-button" id="calendar-filter-reset">Сбросить фильтры</button>
         </div>
         <div class="fc-data-list" id="calendar-list"><p class="fc-list-empty">Ближайших событий пока нет.</p></div>
         <form class="fc-quick-form fc-event-form" id="quick-event-form">
