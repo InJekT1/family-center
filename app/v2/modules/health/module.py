@@ -224,9 +224,22 @@ def build_health_router(session_dependency):
         term = member.strip().casefold()
         if term:
             items = [item for item in items if term in item.member_name.casefold()]
+        grouped = {}
+        for item in items:
+            grouped.setdefault(item.member_name.casefold(), []).append(item)
+        trends = {}
+        for member_items in grouped.values():
+            for index, item in enumerate(member_items):
+                earlier = member_items[index + 1:]
+                old_height = next((row for row in earlier if row.height_cm is not None), None)
+                old_weight = next((row for row in earlier if row.weight_kg is not None), None)
+                height_delta = round(item.height_cm - old_height.height_cm, 1) if item.height_cm is not None and old_height else None
+                weight_delta = round(item.weight_kg - old_weight.weight_kg, 2) if item.weight_kg is not None and old_weight else None
+                trends[item.id] = (height_delta, weight_delta)
         return {"items": [{
             "id": item.id, "member_name": item.member_name, "measured_on": item.measured_on,
             "height_cm": item.height_cm, "weight_kg": item.weight_kg, "notes": item.notes,
+            "height_delta_cm": trends[item.id][0], "weight_delta_kg": trends[item.id][1],
             "is_shared": item.is_shared, "is_owner": item.owner_id == user.id,
         } for item in items]}
 

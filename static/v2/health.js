@@ -73,15 +73,14 @@
             item.weight_kg != null ? item.weight_kg + " кг" : ""
           ].filter(Boolean).join(" · ");
           const meta = document.createElement("small");
-          const previous = items[items.indexOf(item) + 1];
           const deltas = [];
-          if (previous && item.height_cm != null && previous.height_cm != null) {
-            const delta = Number(item.height_cm) - Number(previous.height_cm);
+          if (item.height_delta_cm != null) {
+            const delta = Number(item.height_delta_cm);
             deltas.push((delta > 0 ? "+" : "") + delta.toFixed(1) + " см");
           }
-          if (previous && item.weight_kg != null && previous.weight_kg != null) {
-            const delta = Number(item.weight_kg) - Number(previous.weight_kg);
-            deltas.push((delta > 0 ? "+" : "") + delta.toFixed(1) + " кг");
+          if (item.weight_delta_kg != null) {
+            const delta = Number(item.weight_delta_kg);
+            deltas.push((delta > 0 ? "+" : "") + delta.toFixed(2) + " кг");
           }
           meta.textContent = item.measured_on.split("-").reverse().join(".") +
             (deltas.length ? " · к предыдущему: " + deltas.join(" / ") : "");

@@ -143,15 +143,23 @@ class V2HealthApiTests(unittest.TestCase):
             "member_name": "Дочь", "measured_on": "2026-01-10",
             "height_cm": 80.5, "weight_kg": 10.2, "is_shared": True,
         }, headers=headers)
+        middle = self.owner.post("/api/v2/health/records/measurements", json={
+            "member_name": "Дочь", "measured_on": "2026-03-10",
+            "weight_kg": 10.6, "is_shared": True,
+        }, headers=headers)
         second = self.owner.post("/api/v2/health/records/measurements", json={
             "member_name": "Дочь", "measured_on": "2026-06-10",
             "height_cm": 86.0, "weight_kg": 11.1, "is_shared": True,
         }, headers=headers)
         self.assertEqual(first.status_code, 201, first.text)
+        self.assertEqual(middle.status_code, 201, middle.text)
         self.assertEqual(second.status_code, 201, second.text)
         rows = self.member.get("/api/v2/health/records/measurements").json()["items"]
-        self.assertEqual([row["measured_on"] for row in rows], ["2026-06-10", "2026-01-10"])
+        self.assertEqual([row["measured_on"] for row in rows], ["2026-06-10", "2026-03-10", "2026-01-10"])
         self.assertEqual(rows[0]["height_cm"], 86.0)
+        self.assertEqual(rows[0]["height_delta_cm"], 5.5)
+        self.assertEqual(rows[0]["weight_delta_kg"], 0.5)
+        self.assertIsNone(rows[1]["height_delta_cm"])
         hidden = self.owner.post("/api/v2/health/records/measurements", json={
             "member_name": "Личная запись", "measured_on": "2026-07-01",
             "weight_kg": 12, "is_shared": False,
