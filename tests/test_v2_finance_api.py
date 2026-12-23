@@ -14,6 +14,7 @@ from app.v2.modules.family.models import Family
 from app.v2.modules.identity.models import User
 from app.v2.modules.finance.models import FinanceAccount, FinanceAccountEntry, FinanceAccountTransfer, FinancePeriod, FinanceTransaction
 from app.v2.modules.finance.schemas import FinanceAccountTransferCreate
+from app.v2.modules.finance.schemas import FinanceTransactionCreate
 from app.v2.modules.finance import service as finance_service
 
 
@@ -106,6 +107,22 @@ class V2FinanceApiTests(unittest.TestCase):
             self.assertIn(shared.json()["id"], {item["id"] for item in summary["transactions"]})
         finally:
             spouse.close()
+
+    def test_default_transaction_timestamp_uses_family_local_date(self):
+        class FixedDateTime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                value = cls(2026, 1, 1, 1, 15)
+                return value.replace(tzinfo=tz) if tz else value
+
+        with Session(self.engine) as db:
+            user = db.get(User, 1)
+            payload = FinanceTransactionCreate(
+                entry_type="expense", category="Продукты", amount=10,
+            )
+            with patch.object(finance_service, "datetime", FixedDateTime):
+                item = finance_service.create_transaction(db, user, payload)
+            self.assertEqual(item.occurred_at, datetime(2026, 1, 1, 1, 15))
 
     def test_transaction_date_can_be_backdated_inside_open_cycle_only(self):
         period = self.client.get("/api/v2/finance/cycle").json()["period"]
