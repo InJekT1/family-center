@@ -517,6 +517,14 @@ class V2FinanceApiTests(unittest.TestCase):
         self.assertEqual(data["available_after_mandatory"], 38000)
         self.assertGreaterEqual(data["days_remaining"], 1)
         self.assertAlmostEqual(data["daily_spending_limit"], 38000 / data["days_remaining"], places=2)
+        self.assertEqual(data["shared_expense"], 10000)
+        self.assertGreaterEqual(data["elapsed_days"], 1)
+        self.assertAlmostEqual(data["average_daily_expense"], 10000 / data["elapsed_days"], places=2)
+        self.assertAlmostEqual(
+            data["projected_period_end_balance"],
+            38000 - data["average_daily_expense"] * data["days_remaining"],
+            places=2,
+        )
 
     def test_mandatory_overview_reports_paid_and_overdue_items(self):
         paid = self.client.post("/api/v2/finance/mandatory", json={

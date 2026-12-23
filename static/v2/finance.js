@@ -207,7 +207,8 @@
         forecastNode.textContent = "После обязательных платежей доступно " +
           money(forecast.available_after_mandatory) + " на " +
           Number(forecast.days_remaining || 0) + " дн. · ориентир " +
-          money(forecast.daily_spending_limit) + " в день. Расчёт по уже записанным операциям.";
+          money(forecast.daily_spending_limit) + " в день. При текущем темпе расходов остаток к концу периода — " +
+          money(forecast.projected_period_end_balance) + ". Расчёт по записанным операциям, без учёта будущих доходов.";
       }
     }
     const period = summary.period || {};
