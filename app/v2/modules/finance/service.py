@@ -264,11 +264,22 @@ def period_breakdown(db: Session, user: User, period_id: int | None = None) -> d
     if period is not None:
         previous_end = period.start_date - timedelta(days=1)
         previous_start = previous_end - (period.end_date - period.start_date)
-        previous_rows = db.query(FinanceTransaction).filter(
-            FinanceTransaction.family_id == user.family_id,
-            FinanceTransaction.occurred_at >= datetime.combine(previous_start, datetime.min.time()),
-            FinanceTransaction.occurred_at < datetime.combine(period.start_date, datetime.min.time()),
-        ).all()
+        previous_period = db.query(FinancePeriod).filter(
+            FinancePeriod.family_id == user.family_id,
+            FinancePeriod.start_date == previous_start,
+            FinancePeriod.end_date == previous_end,
+        ).first()
+        if previous_period is not None:
+            previous_rows = db.query(FinanceTransaction).filter(
+                FinanceTransaction.family_id == user.family_id,
+                FinanceTransaction.period_id == previous_period.id,
+            ).all()
+        else:
+            previous_rows = db.query(FinanceTransaction).filter(
+                FinanceTransaction.family_id == user.family_id,
+                FinanceTransaction.occurred_at >= datetime.combine(previous_start, datetime.min.time()),
+                FinanceTransaction.occurred_at < datetime.combine(period.start_date, datetime.min.time()),
+            ).all()
         previous_visible = [row for row in previous_rows if not row.is_personal or row.user_id == user.id]
         previous = {"shared": {"income": 0.0, "expense": 0.0},
                     "personal": {"income": 0.0, "expense": 0.0}}
