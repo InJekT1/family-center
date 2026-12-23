@@ -316,6 +316,24 @@
       name.textContent = account.name;
       const balance = document.createElement("span");
       balance.textContent = money(account.balance) + (account.target_amount ? " / " + money(account.target_amount) : "");
+      const goal = document.createElement("div");
+      goal.className = "fc-finance-goal-progress";
+      if (account.target_amount > 0) {
+        const progress = document.createElement("div");
+        progress.className = "fc-finance-goal-track";
+        progress.setAttribute("role", "progressbar");
+        progress.setAttribute("aria-label", "Накоплено на цель «" + account.name + "»");
+        progress.setAttribute("aria-valuemin", "0");
+        progress.setAttribute("aria-valuemax", "100");
+        progress.setAttribute("aria-valuenow", String(account.target_progress_percent || 0));
+        const fill = document.createElement("span");
+        fill.style.width = String(account.target_progress_percent || 0) + "%";
+        progress.append(fill);
+        const caption = document.createElement("small");
+        caption.textContent = account.target_reached ? "Цель достигнута" :
+          "Осталось " + money(account.target_remaining) + " · " + Number(account.target_progress_percent || 0) + "%";
+        goal.append(progress, caption);
+      }
       const amount = document.createElement("input");
       amount.type = "number"; amount.min = "0.01"; amount.step = "0.01";
       amount.placeholder = "Сумма"; amount.setAttribute("aria-label", "Сумма для " + account.name);
@@ -391,7 +409,9 @@
           historyButton.disabled = false;
         }
       });
-      block.append(row, historyButton, history);
+      block.append(row);
+      if (account.target_amount > 0) block.append(goal);
+      block.append(historyButton, history);
       accounts.append(block);
     });
 
