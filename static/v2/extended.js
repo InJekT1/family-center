@@ -215,6 +215,7 @@
     const count=$("chat-message-search-count");if(count)count.textContent=term?"Найдено "+visible+" из "+total+" загруженных сообщений":"Сообщений загружено: "+total;
   }
   $("chat-message-search")?.addEventListener("input",event=>{chatMessageSearch=event.currentTarget.value;applyChatMessageSearch();});
+  $("chat-message-search")?.addEventListener("keydown",event=>{if(event.key!=="Escape"||!event.currentTarget.value)return;event.currentTarget.value="";chatMessageSearch="";applyChatMessageSearch();});
 
   async function openRoom(id) {
     if(!ctx)return;roomId=id;const room=rooms.find(x=>x.id===id);
@@ -251,6 +252,7 @@
     const memberInput=$("medication-member-filter"),stateSelect=$("medication-state-filter");
     if(memberInput&&!memberInput.dataset.initialized){memberInput.addEventListener("input",()=>{medicationMemberFilter=memberInput.value.trim().toLocaleLowerCase("ru-RU");renderCourses({items:courses});});memberInput.dataset.initialized="true";}
     if(stateSelect&&!stateSelect.dataset.initialized){stateSelect.addEventListener("change",()=>{medicationStateFilter=stateSelect.value;renderCourses({items:courses});});stateSelect.dataset.initialized="true";}
+    const medicationReset=$("medication-filter-reset");if(medicationReset&&!medicationReset.dataset.initialized){medicationReset.addEventListener("click",()=>{medicationMemberFilter="";medicationStateFilter="all";if(memberInput)memberInput.value="";if(stateSelect)stateSelect.value="all";renderCourses({items:courses});});medicationReset.dataset.initialized="true";}
     if(memberInput)memberInput.value=medicationMemberFilter;if(stateSelect)stateSelect.value=medicationStateFilter;
     const today=new Date().toLocaleDateString("sv-SE");
     const visibleCourses=courses.filter(course=>{
