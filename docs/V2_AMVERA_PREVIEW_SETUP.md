@@ -1,114 +1,100 @@
-# Family Center V2 — isolated Amvera Preview setup
+# Family Center V2 — existing Amvera service cutover
 
-This runbook is for a **new, separate Preview service**. It must not replace or reconfigure the existing production service.
+This runbook uses the **already-paid Amvera service**. It does not create another service or change the repository's `main` branch. It is a controlled technical cutover with rollback, not a claim of full legacy feature or data parity.
 
-## 1. Create an isolated service
+## Important limitations before switching
 
-In Amvera, create a new service from repository `InJekT1/family-center` and branch `rewrite/family-center-v2`.
+- The legacy application stores its SQLite database at `/data/family.db`.
+- V2 must use a different file: `/data/family-center-v2.db`. Never point `FC_DATABASE_URL` at `family.db`.
+- V2 currently starts with a new, empty database. Existing users, family records, finance records, shopping data, tasks and other legacy data are **not automatically imported**. Existing credentials will not work until a reviewed migration/import is implemented.
+- Chat/realtime and vehicle workflows remain unported; finance, tasks and shopping have parity gaps. Do not treat this deployment as a fully migrated replacement.
+- Switching the branch temporarily replaces the old app at the existing service URL. Rollback is possible by restoring the previous branch and its configuration, provided the old database file is left untouched.
 
-- Give it a distinct name such as `family-center-v2-preview`.
-- Do not select `main` or the production service.
-- Do not attach the production database, production volume, or production secrets.
-- Keep the existing service and its `uvicorn app.main:app` command unchanged.
-- For this Preview service only, set the start command to:
+If continued access to existing family data is required immediately, do not switch the service yet. Complete and rehearse the legacy-to-V2 data import first.
+
+## 1. Confirm the current service and make a verified backup
+
+Before changing the repository branch in Amvera:
+
+1. Record the current repository, branch, start command, environment variables, domain and persistent mount.
+2. Confirm the existing persistent storage is mounted at `/data`.
+3. Confirm the legacy database is `/data/family.db`. Do not assume; verify the actual deployment configuration.
+4. Create and verify a non-overwriting backup from the Amvera terminal:
 
 ```bash
-uvicorn app.v2.main:app --host 0.0.0.0 --port 80
+python scripts/v2_sqlite_backup.py backup /data/family.db /data/backups/family-legacy-before-v2.db
+python scripts/v2_sqlite_backup.py verify /data/backups/family-legacy-before-v2.db
 ```
 
-The repository's current `amvera.yml` intentionally remains configured for the legacy production app. Do not edit it as part of this Preview setup.
+If that backup filename already exists, choose a new destination. Keep the backup on persistent storage and, ideally, download an independent copy. Do not proceed if backup or integrity verification fails.
 
-## 2. Configure persistent storage
+## 2. Configure the existing Amvera service
 
-Mount a **new Preview-only persistent volume** at `/data`. The V2 SQLite database must live on that volume, not in the container's temporary filesystem.
-
-Set the Preview database URL to:
+Keep the existing project and tariff. In its repository settings, change only the branch to:
 
 ```text
-sqlite:////data/family-center-v2-preview.db
+rewrite/family-center-v2
 ```
 
-Do not reuse, copy over, or point to the legacy production database. Do not use the same volume for production and Preview.
+The V2 branch's `amvera.yml` now runs:
 
-## 3. Set Preview environment variables
+```bash
+alembic upgrade head && uvicorn app.v2.main:app --host 0.0.0.0 --port 80
+```
 
-Configure these in the Preview service's environment settings. Generate a unique random secret in the hosting dashboard; never commit it to Git or paste it into chat.
+Keep the persistent mount at `/data`. Do not delete, reformat, or replace the existing volume. The legacy database `/data/family.db` must remain present and untouched.
 
-| Variable | Preview value |
+## 3. Set V2 environment variables
+
+Set these in the existing Amvera service's environment settings. Do not put secrets in Git or chat.
+
+| Variable | Value |
 |---|---|
-| `FC_ENV` | `staging` |
-| `FC_DATABASE_URL` | `sqlite:////data/family-center-v2-preview.db` |
-| `FC_SESSION_SECRET` | Unique cryptographically random value, at least 32 bytes |
+| `FC_ENV` | `production` |
+| `FC_DATABASE_URL` | `sqlite:////data/family-center-v2.db` |
+| `FC_SESSION_SECRET` | Unique cryptographically random secret, at least 32 bytes |
 | `FC_TIMEZONE` | `Europe/Moscow` |
 | `FC_COOKIE_SECURE` | `1` |
 | `FC_SESSION_TTL_SECONDS` | `1209600` |
 
-HTTPS must be enabled for the Preview hostname because secure session cookies are required in staging. If HTTPS is not active, do not weaken the cookie setting to make the app start.
+Generate the secret in a trusted terminal or password manager and enter it directly in Amvera. Do not reuse the legacy `SESSION_SECRET`. HTTPS must be active on the service hostname. Do not disable secure cookies to bypass a startup error.
 
-## 4. Run the Preview preflight
+Do not remove legacy environment variables during the first V2 launch; they are needed if the service is rolled back to the old branch. V2 reads only the `FC_*` settings above.
 
-After the environment variables and persistent volume are configured, run:
+## 4. Start and verify V2
 
-```bash
-python scripts/v2_preview_preflight.py
-```
+On deployment, the configured command applies Alembic migrations to the separate V2 database file before starting Uvicorn. The app must fail closed if the secret, secure-cookie setting or explicit database URL is missing.
 
-The check must pass before starting the service. It verifies staging mode, secret length without displaying the secret, secure cookies, a database path under `/data`, and writable persistent storage.
+Check:
 
-The V2 service exposes two distinct probes:
+- `/healthz` — HTTP 200 and V2 version.
+- `/readyz` — HTTP 200 with database ready.
+- `/api/v2/meta` — version `2.0.0`, environment `production`.
+- `/` — V2 Today/login page.
 
-- `/healthz` — process liveness.
-- `/readyz` — readiness; returns HTTP 200 only when a database query succeeds, otherwise HTTP 503.
+Then use a private browser session and synthetic data only:
 
-## 5. Apply V2 migrations
+1. Register a **new V2 test account** (legacy credentials are not imported).
+2. Sign in and verify the Today dashboard.
+3. Switch light/dark theme.
+4. Open Today, Family, Shopping, Finance and Development.
+5. Create a test task, reload, and confirm persistence.
+6. Verify iPhone-width layout and no horizontal overflow.
+7. Log out and confirm the session is revoked.
 
-Run from the repository root, against the Preview environment only:
+Do not enter real family, financial, health or child information until the data migration and privacy review are complete.
 
-```bash
-alembic upgrade head
-```
+## 5. Rollback
 
-The migration environment reads `FC_DATABASE_URL`. Confirm that it resolves to the Preview-only database on `/data` before running the command.
+If V2 fails or is not accepted:
 
-Do not run `Base.metadata.create_all()` in a hosted environment. Do not run migrations against the production database.
+1. In Amvera, switch the repository branch back to the exact branch recorded before cutover (normally `main`).
+2. Restore the original start command/configuration from that branch.
+3. Keep the same persistent `/data` mount.
+4. Confirm the legacy app reads its unchanged `/data/family.db`.
 
-## 6. Verify the service before sharing the link
+Do not restore the old database over the V2 database or vice versa. Do not delete either file. The legacy app should resume using its original database.
 
-Check these endpoints on the Preview hostname:
+## 6. Full production acceptance remains blocked
 
-- `/healthz` — should return a healthy status and V2 version.
-- `/` — should show the V2 login page.
-- `/api/v2/meta` — should identify version `2.0.0` and environment `staging`.
-
-Then verify in a private browser session:
-
-1. Registration and login work.
-2. Theme switching works.
-3. Bottom navigation opens Today, Family, Shopping, Finance, and Development.
-4. Create a test task and verify it remains after refresh.
-5. Check the mobile layout at iPhone width; no horizontal page overflow.
-6. Logout hides the dashboard and invalidates the session.
-
-Use synthetic Preview data only. Do not enter real family, financial, health, or child information until privacy and data handling have been reviewed.
-
-## 7. Backup, restore and rollback
-
-This is a limited functional preview, not a full replacement for the legacy Family Center. V2 includes health-record/reminder, home-inventory and English-progress components, but they are not yet accepted as complete legacy parity. Chat/realtime and vehicle workflows remain unported; finance, tasks and shopping also have parity gaps.
-
-Before any Preview database migration, create a backup on the Preview volume (choose a new destination path; existing files are never overwritten):
-
-```bash
-python scripts/v2_sqlite_backup.py backup /data/family-center-v2-preview.db /data/backups/preview-before-migration.db
-python scripts/v2_sqlite_backup.py verify /data/backups/preview-before-migration.db
-```
-
-A restore rehearsal must target a new file, never the active database:
-
-```bash
-python scripts/v2_sqlite_backup.py restore /data/backups/preview-before-migration.db /data/restore-check/preview-restored.db
-python scripts/v2_sqlite_backup.py verify /data/restore-check/preview-restored.db
-```
-
-This is a SQLite file backup utility, not a backup scheduler. Keep backup copies on storage with an independent failure domain before relying on them.
-
-Keep the production service, database, and branch untouched. If Preview fails, stop or roll back the Preview service only. Do not switch production traffic. Production cutover requires separate migration mapping, import dry-run, reconciliation, verified backup/restore, full mobile checks, and explicit owner approval.
+A technically healthy V2 process is not proof of a complete replacement. Before calling the migration complete, implement and rehearse explicit legacy-to-V2 mappings, import users/family data and module data, reconcile counts and balances, test backup/restore, close feature-parity gaps (including vehicle and chat/realtime), and repeat full mobile E2E checks. Production data migration requires a separate reviewed plan and explicit approval.
