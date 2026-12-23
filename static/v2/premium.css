@@ -480,3 +480,43 @@ input, select, textarea { color-scheme: inherit; }
 .fc-english-example-translation{margin-top:-8px;color:var(--fc-muted);font-size:12px;line-height:1.5}
 
 .fc-task-create-assignees[open] { padding-bottom: 4px; }
+
+
+/* Compact, user-configurable premium dashboard */
+.fc-dashboard-customizer{margin:0 0 12px;padding:10px 12px;border:1px solid var(--fc-border,rgba(255,255,255,.09));border-radius:16px;background:var(--fc-surface,rgba(255,255,255,.035))}
+.fc-customizer-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.fc-customizer-top strong{display:block;font-size:13px;font-weight:650}
+.fc-customizer-top small{display:block;margin-top:3px;font-size:11px;opacity:.68}
+.fc-customizer-panel{padding-top:10px}
+.fc-customizer-items{display:grid;grid-template-columns:1fr;gap:5px}
+.fc-customizer-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 8px;border-radius:10px;background:rgba(127,127,127,.06)}
+.fc-customizer-row label{display:flex;align-items:center;gap:8px;font-size:12px;min-width:0}
+.fc-customizer-row input{accent-color:var(--fc-accent,#8b9cff)}
+.fc-customizer-move{display:flex;gap:4px}
+.fc-customizer-move button,.fc-card-collapse{display:inline-flex;align-items:center;justify-content:center;min-width:28px;min-height:28px;border:1px solid var(--fc-border,rgba(255,255,255,.1));border-radius:8px;background:transparent;color:inherit;font-size:13px;cursor:pointer}
+.fc-customizer-move button:disabled{opacity:.25}
+.fc-customizer-reset{margin-top:9px}
+.fc-card-collapse{margin-left:auto;flex:0 0 28px}
+.fc-card-head{gap:8px}
+.fc-card-title{font-size:13px}
+.fc-card{padding:clamp(10px,2.4vw,16px)!important;border-radius:16px!important}
+.fc-card.fc-user-hidden{display:none!important}
+.fc-card.fc-user-collapsed>*:not(.fc-card-head){display:none!important}
+.fc-card.fc-user-collapsed{min-height:0!important}
+.fc-card.fc-user-collapsed .fc-card-head{margin-bottom:0!important}
+.fc-grid{gap:10px!important}
+@media(max-width:600px){
+ .fc-heading{margin-bottom:12px!important}
+ .fc-heading h1{font-size:24px!important}
+ .fc-heading p{font-size:12px!important}
+ .fc-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+ .fc-card-wide{grid-column:1/-1}
+ .fc-card-side,.fc-card-half{grid-column:span 1}
+ .fc-card{padding:10px!important}
+ .fc-card-head{align-items:flex-start}
+ .fc-card-title{font-size:12px;line-height:1.35}
+ .fc-card-icon{margin-right:4px}
+ .fc-card-collapse{min-width:25px;min-height:25px;flex-basis:25px}
+ .fc-metric-value{font-size:20px!important}
+ .fc-customizer-top small{max-width:210px}
+}
