@@ -332,6 +332,44 @@ class V2TaskCalendarApiTests(unittest.TestCase):
         self.assertEqual(remaining[0]["id"], root_id)
 
 
+    def test_calendar_deleting_single_recurring_occurrence_preserves_future_schedule(self):
+        root = self.client.post("/api/v2/calendar/events", json={
+            "title": "Еженедельный осмотр", "starts_at": "2026-01-01T10:00:00",
+            "repeat_interval": "weekly",
+        }, headers=self.headers())
+        self.assertEqual(root.status_code, 201, root.text)
+        root_id = root.json()["id"]
+
+        deleted = self.client.delete(
+            f"/api/v2/calendar/events/{root_id}?scope=single",
+            headers=self.headers(),
+        )
+        self.assertEqual(deleted.status_code, 204)
+        events = self.client.get("/api/v2/calendar/events").json()["items"]
+        self.assertEqual(len(events), 1)
+        successor = events[0]
+        self.assertEqual(successor["starts_at"], "2026-01-08T10:00:00")
+        self.assertEqual(successor["repeat_interval"], "weekly")
+        self.assertIsNone(successor["recurrence_root_id"])
+
+    def test_calendar_skipping_last_generated_occurrence_creates_following_one(self):
+        root = self.client.post("/api/v2/calendar/events", json={
+            "title": "Контрольный визит", "starts_at": "2026-01-01T10:00:00",
+            "repeat_interval": "weekly",
+        }, headers=self.headers())
+        root_id = root.json()["id"]
+        self.client.post(f"/api/v2/calendar/events/{root_id}/complete", headers=self.headers())
+        series = self.client.get(f"/api/v2/calendar/events/{root_id}/series").json()["items"]
+        current_id = series[-1]["id"]
+        deleted = self.client.delete(
+            f"/api/v2/calendar/events/{current_id}?scope=single",
+            headers=self.headers(),
+        )
+        self.assertEqual(deleted.status_code, 204)
+        series = self.client.get(f"/api/v2/calendar/events/{root_id}/series").json()["items"]
+        self.assertEqual(len(series), 2)
+        self.assertEqual(series[-1]["starts_at"], "2026-01-15T10:00:00")
+
     def test_calendar_rejects_invalid_custom_repeat_and_unknown_member(self):
         invalid = self.client.post(
             "/api/v2/calendar/events",

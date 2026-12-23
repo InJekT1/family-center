@@ -78,6 +78,8 @@ class VehicleMaintenancePayload(BaseModel):
             raise ValueError("Укажите интервал по пробегу, по времени или оба")
         if not self.item_name.strip():
             raise ValueError("Укажите название обслуживания")
+        if self.last_service_date is not None and self.last_service_date > date.today():
+            raise ValueError("Дата последнего обслуживания не может быть в будущем")
         return self
 
 
@@ -257,6 +259,12 @@ class MedicationPayload(BaseModel):
         if len(set(value)) != len(value):
             raise ValueError("В расписании есть повторяющееся время")
         return sorted(value)
+
+    @model_validator(mode="after")
+    def validate_course_dates(self):
+        if self.end_date is not None and self.end_date < self.start_date:
+            raise ValueError("Дата окончания курса не может быть раньше даты начала")
+        return self
 
 
 class DosePayload(BaseModel):
@@ -637,6 +645,8 @@ def build_extended_router(session_dependency):
             raise HTTPException(status_code=403, detail="Отметить обслуживание может его автор или администратор")
         if payload.serviced_on > date.today():
             raise HTTPException(status_code=422, detail="Дата выполненного обслуживания не может быть в будущем")
+        if item.last_service_date and payload.serviced_on < date.fromisoformat(item.last_service_date):
+            raise HTTPException(status_code=422, detail="Дата обслуживания не может быть раньше предыдущего обслуживания")
         if payload.mileage < vehicle.current_mileage:
             raise HTTPException(status_code=422, detail="Пробег обслуживания не может быть меньше текущего")
         item.last_service_mileage = payload.mileage if item.interval_km is not None else None

@@ -555,6 +555,10 @@ class V2FinanceApiTests(unittest.TestCase):
             38000 - data["average_daily_expense"] * data["days_remaining"],
             places=2,
         )
+        self.assertEqual(
+            data["projected_is_shortfall"],
+            data["projected_period_end_balance"] < 0,
+        )
 
     def test_mandatory_overview_reports_paid_and_overdue_items(self):
         paid = self.client.post("/api/v2/finance/mandatory", json={

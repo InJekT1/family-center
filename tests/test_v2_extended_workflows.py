@@ -336,6 +336,14 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         self.assertEqual(self.owner.get(f"/api/v2/health/medication-courses/{course_id}/doses").json()["items"], [])
 
 
+    def test_medication_course_rejects_end_date_before_start_date(self):
+        response = self.owner.post("/api/v2/health/medication-courses", json={
+            "member_name": "Участник", "medicine_name": "Тестовый препарат",
+            "start_date": "2026-12-20", "end_date": "2026-12-19",
+            "schedule": ["08:00"],
+        }, headers=self.headers())
+        self.assertEqual(response.status_code, 422, response.text)
+
     def test_medication_adherence_counts_taken_skipped_and_unrecorded_doses(self):
         yesterday = (date.today() - timedelta(days=1)).isoformat()
         created = self.owner.post("/api/v2/health/medication-courses", json={
@@ -456,6 +464,37 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         logs = self.owner.get(f"/api/v2/vehicles/{vehicle_id}/logs").json()["items"]
         self.assertEqual(logs[0]["title"], "Воздушный фильтр")
         self.assertEqual(logs[0]["log_type"], "service")
+
+    def test_vehicle_maintenance_rejects_backdated_completion_and_future_last_service_date(self):
+        vehicle = self.owner.post("/api/v2/vehicles", json={
+            "name": "Chronology car", "make_model": "Model", "current_mileage": 50000,
+            "oil_interval": 10000, "last_oil_mileage": 45000,
+        }, headers=self.headers())
+        vehicle_id = vehicle.json()["id"]
+        rule = self.owner.post(f"/api/v2/vehicles/{vehicle_id}/maintenance", json={
+            "item_name": "Замена масла", "interval_km": 10000,
+            "interval_months": 12, "last_service_mileage": 49000,
+            "last_service_date": (date.today() - timedelta(days=2)).isoformat(),
+        }, headers=self.headers())
+        self.assertEqual(rule.status_code, 201, rule.text)
+        rule_id = rule.json()["id"]
+
+        backdated = self.owner.post(
+            f"/api/v2/vehicles/{vehicle_id}/maintenance/{rule_id}/complete",
+            json={"serviced_on": (date.today() - timedelta(days=3)).isoformat(),
+                  "mileage": 50500, "notes": "Не должно сохраниться"},
+            headers=self.headers(),
+        )
+        self.assertEqual(backdated.status_code, 422)
+        current = self.owner.get(f"/api/v2/vehicles/{vehicle_id}/maintenance").json()["items"][0]
+        self.assertEqual(current["last_service_mileage"], 49000)
+        self.assertEqual(current["last_service_date"], (date.today() - timedelta(days=2)).isoformat())
+
+        future_rule = self.owner.post(f"/api/v2/vehicles/{vehicle_id}/maintenance", json={
+            "item_name": "Будущее ТО", "interval_months": 12,
+            "last_service_date": (date.today() + timedelta(days=1)).isoformat(),
+        }, headers=self.headers())
+        self.assertEqual(future_rule.status_code, 422)
 
     def test_vehicle_maintenance_validates_intervals_and_rule_ownership(self):
         vehicle = self.owner.post("/api/v2/vehicles", json={

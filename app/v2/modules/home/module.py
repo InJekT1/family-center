@@ -121,7 +121,9 @@ class HomeItemPayload(BaseModel):
     def validate_date(cls, value: str) -> str:
         if value:
             try:
-                date.fromisoformat(value)
+                parsed = date.fromisoformat(value)
+                if parsed.isoformat() != value:
+                    raise ValueError("Дата должна быть в формате ГГГГ-ММ-ДД")
             except ValueError as exc:
                 raise ValueError("Дата должна быть в формате ГГГГ-ММ-ДД") from exc
         return value
@@ -165,7 +167,9 @@ class HomeItemUpdate(BaseModel):
         if value is None or not value:
             return value
         try:
-            date.fromisoformat(value)
+            parsed = date.fromisoformat(value)
+            if parsed.isoformat() != value:
+                raise ValueError("Дата должна быть в формате ГГГГ-ММ-ДД")
         except ValueError as exc:
             raise ValueError("Дата должна быть в формате ГГГГ-ММ-ДД") from exc
         return value

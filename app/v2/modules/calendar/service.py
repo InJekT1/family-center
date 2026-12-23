@@ -337,6 +337,21 @@ def remove_event(db: Session, user: User, event_id: int, scope: str = "single") 
     series = repository.list_series(db, user.family_id, root_id)
     if scope == "single":
         targets = [event]
+        # Removing an uncompleted recurring occurrence means "skip this one",
+        # not "silently terminate the series". Materialize its successor first.
+        if event.repeat_interval != "once" and not event.is_completed:
+            later_occurrences = [
+                item for item in series
+                if item.id != event.id and item.starts_at > event.starts_at
+            ]
+            if not later_occurrences:
+                next_event = _create_next_event(db, event)
+                # If the deleted occurrence is the root, promote its successor
+                # to a new root so the self-reference never points at a deleted row.
+                if next_event is not None and event.id == root_id:
+                    next_event.recurrence_root_id = None
+                if next_event is not None:
+                    db.add(next_event)
     elif scope == "following":
         targets = [item for item in series if item.starts_at >= event.starts_at]
     else:

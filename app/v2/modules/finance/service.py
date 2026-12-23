@@ -600,7 +600,8 @@ def spending_forecast(db: Session, user: User, timezone_name: str = "Europe/Mosc
                 "available_after_mandatory": 0.0, "days_remaining": 0,
                 "elapsed_days": 0, "shared_expense": 0.0,
                 "average_daily_expense": 0.0, "projected_period_end_balance": 0.0,
-                "daily_spending_limit": 0.0, "is_shortfall": False}
+                "daily_spending_limit": 0.0, "is_shortfall": False,
+                "projected_is_shortfall": False}
     today = datetime.now(ZoneInfo(timezone_name)).date()
     period = get_or_create_current_period(db, user.family_id, today, timezone_name)
     transactions = list_transactions(db, user, period.id)
@@ -628,6 +629,7 @@ def spending_forecast(db: Session, user: User, timezone_name: str = "Europe/Mosc
         "projected_period_end_balance": projected_end_balance,
         "daily_spending_limit": daily_limit,
         "is_shortfall": available < 0,
+        "projected_is_shortfall": projected_end_balance < 0,
     }
 
 
