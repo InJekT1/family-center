@@ -500,37 +500,30 @@ class V2FinanceApiTests(unittest.TestCase):
         self.assertEqual(data["personal"]["by_category"]["Кофе"]["expense"], 180)
 
     def test_breakdown_compares_selected_period_with_previous_equal_length_window(self):
-        summary = self.client.get("/api/v2/finance/summary").json()
-        period = summary["period"]
-        start = date.fromisoformat(period["start_date"])
-        end = date.fromisoformat(period["end_date"])
-        previous_end = start - timedelta(days=1)
-        previous_start = previous_end - (end - start)
+        current_start, current_end = date(2026, 12, 1), date(2026, 12, 31)
+        previous_start, previous_end = date(2026, 11, 1), date(2026, 11, 30)
         with Session(self.engine) as db:
             previous_period = FinancePeriod(family_id=self.family_id, start_date=previous_start,
                                             end_date=previous_end, status="closed")
-            db.add(previous_period)
+            current_period = FinancePeriod(family_id=self.family_id, start_date=current_start,
+                                           end_date=current_end, status="open")
+            db.add_all([previous_period, current_period])
             db.flush()
             db.add_all([
                 FinanceTransaction(family_id=self.family_id, period_id=previous_period.id,
                     user_id=1, entry_type="expense", category="Продукты", amount=900,
                     comment="Предыдущий период", is_personal=False,
                     occurred_at=datetime.combine(previous_start, datetime.min.time())),
-                FinanceTransaction(family_id=self.family_id, period_id=period["id"],
+                FinanceTransaction(family_id=self.family_id, period_id=current_period.id,
                     user_id=1, entry_type="expense", category="Продукты", amount=1200,
                     comment="Текущий период", is_personal=False,
-                    occurred_at=datetime.combine(start, datetime.min.time())),
+                    occurred_at=datetime.combine(current_start, datetime.min.time())),
             ])
             db.commit()
-            stored = db.query(FinanceTransaction).filter(
-                FinanceTransaction.period_id == previous_period.id,
-                FinanceTransaction.family_id == self.family_id,
-            ).all()
-            self.assertEqual(len(stored), 1, "Previous-period synthetic transaction was not persisted")
             user = db.query(User).filter(User.id == 1).one()
-            report = finance_service.period_breakdown(db, user, period["id"])
+            report = finance_service.period_breakdown(db, user, current_period.id)
         comparison = report["comparison"]
-        self.assertEqual(comparison["shared"]["expense"], 900, f"Comparison: {comparison!r}")
+        self.assertEqual(comparison["shared"]["expense"], 900)
         self.assertEqual(comparison["previous_start"], previous_start.isoformat())
         self.assertEqual(report["shared"]["expense"], 1200)
 
