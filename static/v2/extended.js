@@ -135,6 +135,8 @@
     }).catch(error=>{empty(maintenanceList,"Не удалось загрузить регламент: "+error.message);});
     const logFilter=$("vehicle-log-filter");
     if(logFilter&&!logFilter.dataset.initialized){logFilter.addEventListener("change",()=>{vehicleLogOffset=0;loadVehicleLogPage();});logFilter.dataset.initialized="true";}
+    const pageSize=$("vehicle-log-page-size");
+    if(pageSize&&!pageSize.dataset.initialized){pageSize.value=String(vehicleLogLimit);pageSize.addEventListener("change",()=>{const next=Number(pageSize.value);if(![20,50,100].includes(next))return;vehicleLogLimit=next;vehicleLogOffset=0;loadVehicleLogPage();});pageSize.dataset.initialized="true";}
     ["vehicle-log-from","vehicle-log-to"].forEach(id=>{const control=$(id);if(control&&!control.dataset.initialized){control.addEventListener("change",()=>{vehicleLogOffset=0;loadVehicleLogPage();});control.dataset.initialized="true";}});
     ["vehicle-log-prev","vehicle-log-next"].forEach(id=>{const control=$(id);if(control&&!control.dataset.initialized){control.addEventListener("click",()=>{vehicleLogOffset=Math.max(0,vehicleLogOffset+(id==="vehicle-log-next"?vehicleLogLimit:-vehicleLogLimit));loadVehicleLogPage();});control.dataset.initialized="true";}});
     renderVehicleLogs();
@@ -177,6 +179,7 @@
     const params=new URLSearchParams({limit:String(vehicleLogLimit),offset:String(vehicleLogOffset)});
     const kind=$("vehicle-log-filter")?.value||"all";
     const from=$("vehicle-log-from")?.value||"",to=$("vehicle-log-to")?.value||"";
+    if(from&&to&&from>to){note("Дата «С» не может быть позже даты «По».");return;}
     if(kind!=="all")params.set("log_type",kind);
     if(from)params.set("date_from",from);
     if(to)params.set("date_to",to);
