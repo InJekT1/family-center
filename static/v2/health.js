@@ -123,9 +123,13 @@
     const member = document.getElementById("health-filter-member")?.value.trim();
     const type = document.getElementById("health-filter-type")?.value;
     const status = document.getElementById("health-filter-status")?.value;
+    const dateFrom = document.getElementById("health-filter-from")?.value;
+    const dateTo = document.getElementById("health-filter-to")?.value;
     if (member) params.set("member", member);
     if (type) params.set("record_type", type);
     if (status) params.set("status", status);
+    if (dateFrom) params.set("date_from", dateFrom);
+    if (dateTo) params.set("date_to", dateTo);
     const sequence = ++filterSequence;
     try {
       const result = await activeContext.apiRequest("/api/v2/health/records" +
@@ -175,13 +179,18 @@
         clearTimeout(filterTimer);
         filterTimer = setTimeout(applyHealthFilters, 250);
       });
-      [typeFilter, statusFilter].forEach((control) => control?.addEventListener("change", applyHealthFilters));
+      [typeFilter, statusFilter, document.getElementById("health-filter-from"),
+        document.getElementById("health-filter-to")].forEach((control) => control?.addEventListener("change", applyHealthFilters));
       document.getElementById("health-filter-reset")?.addEventListener("click", () => {
         clearTimeout(filterTimer);
         filterSequence += 1;
         memberFilter.value = "";
         typeFilter.value = "";
         statusFilter.value = "";
+        const dateFrom = document.getElementById("health-filter-from");
+        const dateTo = document.getElementById("health-filter-to");
+        if (dateFrom) dateFrom.value = "";
+        if (dateTo) dateTo.value = "";
         activeHealthHorizon = "all";
         const horizon = document.getElementById("health-reminder-horizon");
         if (horizon) horizon.value = "all";

@@ -138,7 +138,8 @@ def _serialize(item: HealthRecord, user_id: int) -> dict:
 
 
 def list_health_records(db: Session, user: User, record_type: str = "",
-                        member_name: str = "", status_filter: str = "") -> list[dict]:
+                        member_name: str = "", status_filter: str = "",
+                        date_from: str = "", date_to: str = "") -> list[dict]:
     if not user.family_id:
         return []
     query = select(HealthRecord).where(
@@ -150,7 +151,9 @@ def list_health_records(db: Session, user: User, record_type: str = "",
     return [item for item in items
             if (not type_key or item["record_type"].casefold() == type_key)
             and (not member_key or member_key in item["member_name"].casefold())
-            and (not status_key or item["status"].casefold() == status_key)]
+            and (not status_key or item["status"].casefold() == status_key)
+            and (not date_from or (item["event_date"] and item["event_date"] >= date_from))
+            and (not date_to or (item["event_date"] and item["event_date"] <= date_to))]
 
 
 def list_upcoming_reminders(
@@ -202,13 +205,25 @@ def build_health_router(session_dependency):
         record_type: str = Query(default="", max_length=24),
         member: str = Query(default="", max_length=120),
         status_filter: str = Query(default="", alias="status", max_length=20),
+        date_from: str = Query(default="", max_length=10),
+        date_to: str = Query(default="", max_length=10),
         user: User = Depends(current_user), db: Session = Depends(session_dependency),
     ):
         if record_type and record_type not in _TYPES:
             raise HTTPException(status_code=422, detail="Неизвестный тип медицинской записи")
         if status_filter and status_filter not in _STATUSES:
             raise HTTPException(status_code=422, detail="Неизвестный статус записи")
-        return {"items": list_health_records(db, user, record_type, member, status_filter)}
+        for value in (date_from, date_to):
+            if value:
+                try:
+                    parsed = date.fromisoformat(value)
+                except ValueError as exc:
+                    raise HTTPException(status_code=422, detail="Дата должна быть в формате ГГГГ-ММ-ДД") from exc
+                if parsed.isoformat() != value:
+                    raise HTTPException(status_code=422, detail="Дата должна быть в формате ГГГГ-ММ-ДД")
+        if date_from and date_to and date_from > date_to:
+            raise HTTPException(status_code=422, detail="Начальная дата не может быть позже конечной")
+        return {"items": list_health_records(db, user, record_type, member, status_filter, date_from, date_to)}
 
     @router.get("/measurements")
     def get_measurements(

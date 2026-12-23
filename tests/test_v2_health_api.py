@@ -177,6 +177,19 @@ class V2HealthApiTests(unittest.TestCase):
         self.assertEqual(forbidden.status_code, 403)
         self.assertEqual(self.outsider.get("/api/v2/health/records/measurements").status_code, 409)
 
+    def test_health_records_support_date_range_and_reject_invalid_ranges(self):
+        headers = {"x-csrf-token": self._csrf(self.owner)}
+        for title, event_date in (("Осмотр", "2026-01-10"), ("Вакцинация", "2026-02-15"), ("Заметка", "2026-03-20")):
+            response = self.owner.post("/api/v2/health/records", json={
+                "member_name": "Дочь", "record_type": "note", "title": title,
+                "event_date": event_date, "is_shared": True,
+            }, headers=headers)
+            self.assertEqual(response.status_code, 201, response.text)
+        filtered = self.owner.get("/api/v2/health/records?date_from=2026-02-01&date_to=2026-03-01")
+        self.assertEqual([item["title"] for item in filtered.json()["items"]], ["Вакцинация"])
+        self.assertEqual(self.owner.get("/api/v2/health/records?date_from=2026-03-01&date_to=2026-02-01").status_code, 422)
+        self.assertEqual(self.owner.get("/api/v2/health/records?date_from=not-a-date").status_code, 422)
+
     def test_csrf_and_no_family_guard(self):
         response = self.owner.post("/api/v2/health/records", json={
             "member_name": "Дочь", "title": "Визит",
