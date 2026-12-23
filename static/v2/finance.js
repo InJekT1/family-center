@@ -54,7 +54,7 @@
       empty.textContent = financeTransactionsRows.length ? "По фильтру операций нет." : "Операций пока нет.";
       node.append(empty);
     }
-    rows.forEach((item) => {
+    visibleRows.forEach((item) => {
       const row = document.createElement("div");
       row.className = "fc-finance-row";
       const copy = document.createElement("span");
