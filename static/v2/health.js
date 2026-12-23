@@ -83,6 +83,19 @@
         const heading = document.createElement("strong");
         heading.textContent = member;
         target.append(heading);
+        const latestHeight = items.find((item) => item.height_cm != null);
+        const latestWeight = items.find((item) => item.weight_kg != null);
+        if (latestHeight || latestWeight) {
+          const summary = document.createElement("p");
+          summary.className = "fc-form-hint fc-growth-latest-summary";
+          const parts = [];
+          if (latestHeight) parts.push("рост " + latestHeight.height_cm + " см" +
+            (latestHeight.height_delta_cm == null ? "" : " (" + (latestHeight.height_delta_cm > 0 ? "+" : "") + Number(latestHeight.height_delta_cm).toFixed(1) + " см)"));
+          if (latestWeight) parts.push("вес " + latestWeight.weight_kg + " кг" +
+            (latestWeight.weight_delta_kg == null ? "" : " (" + (latestWeight.weight_delta_kg > 0 ? "+" : "") + Number(latestWeight.weight_delta_kg).toFixed(2) + " кг)"));
+          summary.textContent = "Последние измерения: " + parts.join(" · ") + ". Изменение — относительно предыдущей записи, не прогноз.";
+          target.append(summary);
+        }
         items.forEach((item) => {
           const row = document.createElement("article");
           row.className = "fc-health-row";

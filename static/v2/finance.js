@@ -111,9 +111,20 @@
           .sort((a, b) => b[1].expense - a[1].expense)
           .forEach(([category, values]) => {
             const line = document.createElement("p");
+            const share = Math.max(0, Math.min(100, Number(values.expense_share_percent || 0)));
             line.textContent = category + ": доход " + money(values.income) +
-              " · расход " + money(values.expense) + " · " + Number(values.expense_share_percent || 0).toLocaleString("ru-RU") + "% расходов";
-            node.append(line);
+              " · расход " + money(values.expense) + " · " + share.toLocaleString("ru-RU") + "% расходов";
+            const track = document.createElement("div");
+            track.className = "fc-english-progress fc-finance-category-track";
+            track.setAttribute("role", "progressbar");
+            track.setAttribute("aria-label", "Доля расходов категории " + category);
+            track.setAttribute("aria-valuemin", "0");
+            track.setAttribute("aria-valuemax", "100");
+            track.setAttribute("aria-valuenow", String(share));
+            const progress = document.createElement("span");
+            progress.style.width = share + "%";
+            track.append(progress);
+            node.append(line, track);
           });
       });
       const members = Object.values(data.by_member || {});

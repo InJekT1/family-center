@@ -20,6 +20,11 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn("summary.review_mistake_count", self.script)
         self.assertIn("к повторению:", self.script)
 
+    def test_daily_review_statistics_show_accuracy_when_attempts_exist(self):
+        self.assertIn("todayAccuracy", self.script)
+        self.assertIn("точность появится после ответа", self.script)
+        self.assertIn('" · точность " + todayAccuracy + "%"', self.script)
+
     def test_statistics_include_a_rolling_seven_day_activity_count(self):
         self.assertIn("const weeklyStudyDays", self.script)
         self.assertIn("weeklyStudyDays()", self.script)

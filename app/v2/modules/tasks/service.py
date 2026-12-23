@@ -100,6 +100,21 @@ def create_task(db: Session, user: User, payload: TaskCreate) -> Task:
     return task
 
 
+def duplicate_task(db: Session, user: User, task_id: int) -> Task | None:
+    if not user.family_id:
+        return None
+    source = repository.get_task(db, user.family_id, task_id)
+    if source is None or not can_mutate_task(user, source):
+        return None
+    assigned = repository.get_assignee_ids(db, source.id)
+    payload = TaskCreate(
+        title=source.title, notes=source.notes, due_at=source.due_at,
+        repeat_interval="once", custom_next_at=None, is_shared=source.is_shared,
+        parent_task_id=None, assigned_user_ids=assigned,
+    )
+    return create_task(db, user, payload)
+
+
 def can_mutate_task(user: User, task: Task) -> bool:
     if task.created_by == user.id:
         return True

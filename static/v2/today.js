@@ -1147,6 +1147,7 @@
 
   const historyToggle = document.getElementById("shopping-history-toggle");
   const historyList = document.getElementById("shopping-history-list");
+  const selectedHistoryIds = new Set();
   historyToggle?.addEventListener("click", async () => {
     const opening = historyList.hidden;
     historyList.hidden = !opening;
@@ -1168,6 +1169,7 @@
         historyList.append(empty);
         return;
       }
+      selectedHistoryIds.clear();
       result.items.forEach((entry) => {
         const row = document.createElement("div");
         row.className = "fc-data-row fc-shopping-history-row";
@@ -1181,6 +1183,18 @@
           : "";
         meta.textContent = [entry.quantity, entry.store_name, purchasedDate].filter(Boolean).join(" · ");
         copy.append(title, meta);
+        const selectLabel = document.createElement("label");
+        selectLabel.className = "fc-task-select";
+        const selectItem = document.createElement("input");
+        selectItem.type = "checkbox";
+        selectItem.setAttribute("aria-label", "Выбрать покупку " + entry.title);
+        selectItem.addEventListener("change", () => {
+          if (selectItem.checked) selectedHistoryIds.add(Number(entry.id));
+          else selectedHistoryIds.delete(Number(entry.id));
+          bulkRepeat.textContent = "Повторить выбранные (" + selectedHistoryIds.size + ")";
+          bulkRepeat.disabled = selectedHistoryIds.size === 0;
+        });
+        selectLabel.append(selectItem, document.createTextNode(" Выбрать"));
         const restore = document.createElement("button");
         restore.type = "button";
         restore.className = "fc-small-button";
@@ -1224,9 +1238,34 @@
             repeat.disabled = false;
           }
         });
-        row.append(copy, restore, repeat);
+        row.append(selectLabel, copy, restore, repeat);
         historyList.append(row);
       });
+      const bulkRepeat = document.createElement("button");
+      bulkRepeat.type = "button";
+      bulkRepeat.className = "fc-small-button";
+      bulkRepeat.textContent = "Повторить выбранные (0)";
+      bulkRepeat.disabled = true;
+      bulkRepeat.addEventListener("click", async () => {
+        if (!selectedHistoryIds.size) return;
+        bulkRepeat.disabled = true;
+        try {
+          const repeated = await apiRequest("/api/v2/shopping/items/history/repeat", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ item_ids: [...selectedHistoryIds] })
+          });
+          selectedHistoryIds.clear();
+          historyList.hidden = true;
+          historyToggle.setAttribute("aria-expanded", "false");
+          historyToggle.textContent = "История покупок";
+          await showDashboard();
+          document.getElementById("dashboard-note").textContent = "В список добавлено товаров: " + repeated.created_count + ".";
+        } catch (error) {
+          document.getElementById("dashboard-note").textContent = error.message;
+          bulkRepeat.disabled = selectedHistoryIds.size === 0;
+        }
+      });
+      historyList.prepend(bulkRepeat);
       const repeatableStores = [...new Set(result.items.map(entry => (entry.store_name || "").trim()).filter(Boolean))];
       if (repeatableStores.length) {
         const storeRepeat = document.createElement("div");

@@ -18,6 +18,9 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         self.assertIn("Повторить чек за дату", script)
         self.assertIn("latest_purchase_at", script)
         self.assertIn("latest_purchase_count", script)
+        self.assertIn("Повторить выбранные (", script)
+        self.assertIn("selectedHistoryIds", script)
+        self.assertIn("item_ids: [...selectedHistoryIds]", script)
 
 
 if __name__ == "__main__":

@@ -88,6 +88,14 @@ def build_tasks_router(session_dependency):
             raise HTTPException(status_code=404, detail="Серия задач не найдена")
         return {"archived_count": count}
 
+    @router.post("/{task_id}/duplicate", status_code=status.HTTP_201_CREATED)
+    def post_duplicate_task(task_id: int, _csrf=Depends(require_csrf),
+                            user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        task = service.duplicate_task(db, user, task_id)
+        if task is None:
+            raise HTTPException(status_code=404, detail="Задача не найдена")
+        return service.serialize_task(task, db)
+
     @router.patch("/{task_id}")
     def patch_task(task_id: int, payload: TaskUpdate, _csrf=Depends(require_csrf),
                    user: User = Depends(current_user), db: Session = Depends(session_dependency)):

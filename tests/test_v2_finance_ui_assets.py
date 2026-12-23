@@ -14,6 +14,14 @@ class V2FinanceUiAssetTests(unittest.TestCase):
         self.assertIn(".fc-finance-goal-track", styles)
         self.assertIn(".fc-finance-goal-progress", styles)
 
+    def test_category_spending_shares_have_accessible_progress_bars(self):
+        root = Path(__file__).resolve().parents[1]
+        finance = (root / "static/v2/finance.js").read_text(encoding="utf-8")
+        self.assertIn("fc-finance-category-track", finance)
+        self.assertIn('role", "progressbar"', finance)
+        self.assertIn('aria-valuenow', finance)
+        self.assertIn('style.width = share + "%"', finance)
+
     def test_account_transfer_and_history_are_available_in_the_funds_panel(self):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates/v2/today.html").read_text(encoding="utf-8")

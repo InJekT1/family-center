@@ -332,6 +332,25 @@
           row.append(restore);
         }
 
+        if (item.created_by === snapshot.current_user_id) {
+          const duplicateTask = document.createElement("button");
+          duplicateTask.type = "button";
+          duplicateTask.className = "fc-text-button";
+          duplicateTask.textContent = "Копировать";
+          duplicateTask.setAttribute("aria-label", "Создать копию задачи: " + item.title);
+          duplicateTask.addEventListener("click", async () => {
+            duplicateTask.disabled = true;
+            try {
+              await apiRequest("/api/v2/tasks/" + item.id + "/duplicate", { method: "POST" });
+              await refreshDashboard();
+            } catch (error) {
+              document.getElementById("dashboard-note").textContent = error.message;
+              duplicateTask.disabled = false;
+            }
+          });
+          row.append(duplicateTask);
+        }
+
         if (item.parent_task_id) {
           const parentLabel = document.createElement("span");
           parentLabel.className = "fc-subtask-parent-label";

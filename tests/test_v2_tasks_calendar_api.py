@@ -91,6 +91,21 @@ class V2TaskCalendarApiTests(unittest.TestCase):
             204,
         )
 
+    def test_task_duplicate_copies_content_and_recurrence_becomes_one_off(self):
+        created = self.client.post("/api/v2/tasks", json={
+            "title": "Подготовить поездку", "notes": "Проверить документы",
+            "due_at": "2026-12-30T09:00:00", "repeat_interval": "weekly",
+        }, headers=self.headers())
+        self.assertEqual(created.status_code, 201, created.text)
+        copied = self.client.post(f"/api/v2/tasks/{created.json()['id']}/duplicate", headers=self.headers())
+        self.assertEqual(copied.status_code, 201, copied.text)
+        self.assertNotEqual(copied.json()["id"], created.json()["id"])
+        self.assertEqual(copied.json()["title"], created.json()["title"])
+        self.assertEqual(copied.json()["notes"], created.json()["notes"])
+        self.assertEqual(copied.json()["due_at"], created.json()["due_at"])
+        self.assertEqual(copied.json()["repeat_interval"], "once")
+        self.assertFalse(copied.json()["is_completed"])
+
     def test_task_list_can_filter_overdue_upcoming_and_undated_open_tasks(self):
         from datetime import datetime, timedelta
         overdue = self.client.post("/api/v2/tasks", json={"title": "Просрочена", "due_at": "2020-01-01T09:00:00"}, headers=self.headers())
