@@ -586,7 +586,7 @@
           <select id="health-reminder-horizon" aria-label="Показывать напоминания"><option value="all">Все записи</option><option value="7">Напоминания на 7 дней</option><option value="30">Напоминания на 30 дней</option></select>
           <button type="button" class="fc-small-button" id="health-filter-reset">Сбросить</button>
         </div>
-        <div class="fc-health-list" id="health-list"><p class="fc-list-empty">Загрузка медицинских записей…</p></div>
+        <p id="health-filter-summary" class="fc-form-hint" role="status" aria-live="polite"></p><div class="fc-calendar-task-tools"><span id="health-visible-count" class="fc-form-hint" role="status" aria-live="polite"></span><button type="button" class="fc-small-button" id="health-show-all" aria-controls="health-list" aria-expanded="false" hidden>Показать все записи</button></div><div class="fc-health-list" id="health-list"><p class="fc-list-empty">Загрузка медицинских записей…</p></div>
         <details class="fc-meal-tools">
           <summary>Добавить запись</summary>
           <form class="fc-meal-form" id="health-form">
