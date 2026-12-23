@@ -93,8 +93,9 @@ class V2EnglishProgressApiTests(unittest.TestCase):
         self.assertEqual(summary.json()["completed_lessons"], 7)
 
     def test_server_summary_calculates_study_streak_from_completed_dates(self):
-        from datetime import date, timedelta
-        today = date.today()
+        from datetime import datetime, timedelta
+        from zoneinfo import ZoneInfo
+        today = datetime.now(ZoneInfo(self.app.state.settings.timezone_name)).date()
         dates = [(today - timedelta(days=offset)).isoformat() for offset in (0, 1, 2, 4)]
         saved = self.client.put("/api/v2/english/progress", json={
             "revision": 0,

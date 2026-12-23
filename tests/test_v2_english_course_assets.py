@@ -321,3 +321,8 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_server_progress_summary_displays_study_streak(self):
+        self.assertIn("summary.current_streak", self.script)
+        self.assertIn("summary.best_streak", self.script)
+        self.assertIn("summary.study_days_total", self.script)
