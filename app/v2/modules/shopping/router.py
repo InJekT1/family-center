@@ -5,7 +5,7 @@ from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
 from . import service
-from .schemas import ShoppingItemCreate, ShoppingItemUpdate, ShoppingBatchPurchase, ShoppingRepeatPayload
+from .schemas import ShoppingItemCreate, ShoppingItemUpdate, ShoppingBatchPurchase, ShoppingRepeatPayload, ShoppingRepeatStorePayload
 
 
 def build_shopping_router(session_dependency):
