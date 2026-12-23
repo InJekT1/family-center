@@ -72,7 +72,29 @@ def list_agenda(db: Session, user: User, from_at: datetime | None = None,
         events, tasks, items = events, [], event_items
     elif item_type == "tasks":
         events, tasks, items = [], tasks, task_items
-    return {"events": events, "tasks": tasks, "items": items}
+    now = datetime.now()
+    overdue_tasks = undated_tasks = 0
+    for task in tasks:
+        raw_due = task.get("due_at")
+        if not raw_due:
+            undated_tasks += 1
+            continue
+        try:
+            due = datetime.fromisoformat(raw_due.replace("Z", "+00:00"))
+            reference_now = datetime.now(due.tzinfo) if due.tzinfo else now
+            overdue_tasks += int(not task.get("is_completed") and due < reference_now)
+        except (TypeError, ValueError):
+            continue
+    task_open = sum(not bool(item.get("is_completed")) for item in tasks)
+    event_open = sum(not bool(item.get("is_completed")) for item in events)
+    stats = {
+        "tasks_total": len(tasks), "tasks_open": task_open,
+        "tasks_completed": len(tasks) - task_open, "tasks_overdue": overdue_tasks,
+        "tasks_undated": undated_tasks, "events_total": len(events),
+        "events_open": event_open, "events_completed": len(events) - event_open,
+        "items_total": len(items),
+    }
+    return {"events": events, "tasks": tasks, "items": items, "stats": stats}
 
 
 def create_event(db: Session, user: User, payload: EventCreate) -> CalendarEvent:

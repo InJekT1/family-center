@@ -46,6 +46,18 @@ class V2CalendarAgendaApiTests(unittest.TestCase):
         self.client.close()
         self.engine.dispose()
 
+    def test_agenda_includes_compact_workload_stats(self):
+        self.client.post("/api/v2/tasks", json={"title": "Просроченная", "due_at": "2020-01-01T09:00:00"}, headers=self.headers)
+        self.client.post("/api/v2/tasks", json={"title": "Без срока"}, headers=self.headers)
+        self.client.post("/api/v2/calendar/events", json={"title": "Событие", "starts_at": "2035-01-01T10:00:00"}, headers=self.headers)
+        stats = self.client.get("/api/v2/calendar/events/agenda?include_undated=true").json()["stats"]
+        self.assertEqual(stats["tasks_total"], 2)
+        self.assertEqual(stats["tasks_open"], 2)
+        self.assertEqual(stats["tasks_overdue"], 1)
+        self.assertEqual(stats["tasks_undated"], 1)
+        self.assertEqual(stats["events_total"], 1)
+        self.assertEqual(stats["items_total"], 3)
+
     def test_agenda_can_return_only_events_or_only_tasks(self):
         task = self.client.post("/api/v2/tasks", json={"title": "Оплатить счета", "due_at": "2026-12-22T09:00:00"}, headers=self.headers)
         event = self.client.post("/api/v2/calendar/events", json={"title": "Врач", "starts_at": "2026-12-22T10:00:00"}, headers=self.headers)
