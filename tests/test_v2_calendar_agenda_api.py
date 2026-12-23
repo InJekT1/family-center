@@ -293,7 +293,12 @@ class V2CalendarAgendaApiTests(unittest.TestCase):
         current = self.client.get("/api/v2/calendar/events").json()["items"]
         recurring = next(row for row in current if row["id"] == one["id"])
         single = next(row for row in current if row["id"] == two["id"])
-        self.assertTrue(recurring["starts_at"].startswith("2026-12-29"))
+        self.assertTrue(recurring["starts_at"].startswith("2026-12-22"))
+        self.assertTrue(recurring["is_completed"])
+        series = self.client.get(f"/api/v2/calendar/events/{one['id']}/series").json()["items"]
+        self.assertEqual(len(series), 2)
+        self.assertTrue(series[1]["starts_at"].startswith("2026-12-29"))
+        self.assertFalse(series[1]["is_completed"])
         self.assertTrue(single["is_completed"])
         invalid = self.client.post("/api/v2/calendar/events/complete-batch", json={
             "event_ids": [one["id"], 999999],
