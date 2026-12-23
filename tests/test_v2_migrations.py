@@ -153,5 +153,36 @@ class V2MigrationTests(unittest.TestCase):
             engine.dispose()
 
 
+
+    def test_initial_migration_bootstraps_completely_empty_database(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "empty-v2.sqlite"
+            url = f"sqlite:///{database_path.as_posix()}"
+            engine = create_engine(url)
+            config = Config(str(root / "alembic.ini"))
+            config.set_main_option("script_location", str(root / "migrations"))
+            config.set_main_option("sqlalchemy.url", url)
+
+            command.upgrade(config, "head")
+
+            inspector = inspect(engine)
+            tables = set(inspector.get_table_names())
+            self.assertIn("families", tables)
+            self.assertIn("users", tables)
+            self.assertIn("tasks", tables)
+            family_columns = {column["name"] for column in inspector.get_columns("families")}
+            user_columns = {column["name"] for column in inspector.get_columns("users")}
+            self.assertTrue({"id", "name", "invite_code", "food_fund_budget",
+                             "household_fund_budget"} <= family_columns)
+            self.assertTrue({"id", "username", "hashed_password", "family_id",
+                             "theme", "salary_day"} <= user_columns)
+            task_columns = {column["name"] for column in inspector.get_columns("tasks")}
+            self.assertTrue({"parent_task_id", "recurrence_root_id"} <= task_columns)
+            task_fks = inspector.get_foreign_keys("tasks")
+            self.assertTrue(any(fk.get("referred_table") == "families" for fk in task_fks))
+            self.assertTrue(any(fk.get("referred_table") == "users" for fk in task_fks))
+            engine.dispose()
+
 if __name__ == "__main__":
     unittest.main()
