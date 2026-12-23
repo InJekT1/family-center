@@ -341,7 +341,7 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
             "member_name": "Участник", "medicine_name": "Тестовый препарат",
             "start_date": "2026-12-20", "end_date": "2026-12-19",
             "schedule": ["08:00"],
-        }, headers=self.headers())
+        }, headers=self._headers(self.owner))
         self.assertEqual(response.status_code, 422, response.text)
 
     def test_medication_adherence_counts_taken_skipped_and_unrecorded_doses(self):
