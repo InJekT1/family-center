@@ -53,6 +53,21 @@ def create_recipe(db: Session, user: User, payload: RecipeCreate) -> Recipe:
     return recipe
 
 
+def duplicate_recipe(db: Session, user: User, recipe_id: int) -> Recipe | None:
+    source = get_recipe(db, user, recipe_id)
+    if source is None:
+        return None
+    duplicate = Recipe(
+        family_id=user.family_id, owner_id=user.id, category=source.category,
+        title=("Копия: " + source.title)[:200], ingredients=source.ingredients,
+        instructions=source.instructions, is_shared=False,
+    )
+    db.add(duplicate)
+    db.commit()
+    db.refresh(duplicate)
+    return duplicate
+
+
 def update_recipe(
     db: Session, user: User, recipe_id: int, payload: RecipeUpdate
 ) -> Recipe | None:

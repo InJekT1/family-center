@@ -358,9 +358,15 @@ def build_extended_router(session_dependency):
         budgeted_amount = db.scalar(select(func.coalesce(func.sum(VehicleLog.amount), 0)).where(
             *filters, VehicleLog.is_budgeted.is_(True)
         )) or 0
+        mileage_min, mileage_max = db.execute(select(
+            func.min(VehicleLog.mileage), func.max(VehicleLog.mileage)
+        ).where(*filters)).one()
+        mileage_delta = max(0, int(mileage_max) - int(mileage_min)) if mileage_min is not None and mileage_max is not None else 0
+        cost_per_100km = round(total_amount / mileage_delta * 100, 2) if mileage_delta > 0 else None
         return {
             "total_count": total_count, "total_amount": total_amount,
             "budgeted_amount": round(float(budgeted_amount), 2),
+            "mileage_delta_km": mileage_delta, "cost_per_100km": cost_per_100km,
             "by_type": {str(kind): {"count": int(count), "amount": round(float(amount or 0), 2)}
                         for kind, count, amount in rows},
         }

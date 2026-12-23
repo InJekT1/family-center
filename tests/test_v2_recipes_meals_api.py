@@ -116,6 +116,23 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         )
         self.assertEqual(deleted.status_code, 204)
 
+    def test_shared_recipe_can_be_duplicated_as_private_copy_for_current_user(self):
+        source = self.create_recipe(title="Паста", ingredients="Макароны, сыр")
+        recipe_id = source["id"]
+        copied = self.client.post(f"/api/v2/recipes/{recipe_id}/duplicate", headers=self.headers())
+        self.assertEqual(copied.status_code, 201, copied.text)
+        self.assertEqual(copied.json()["title"], "Копия: Паста")
+        self.assertFalse(copied.json()["is_shared"])
+        self.assertEqual(copied.json()["owner_id"], 1)
+        self.assertEqual(copied.json()["ingredients"], source["ingredients"])
+        spouse = TestClient(self.app)
+        try:
+            self.login(spouse, "spouse")
+            visible = spouse.get("/api/v2/recipes").json()["recipes"]
+            self.assertNotIn(copied.json()["id"], {item["id"] for item in visible})
+        finally:
+            spouse.close()
+
     def test_recipe_list_searches_title_ingredients_and_category(self):
         self.create_recipe(title="Сырники", category="Завтраки", ingredients="Творог, яйцо")
         self.create_recipe(title="Овощной суп", category="Обеды", ingredients="Морковь, картофель")

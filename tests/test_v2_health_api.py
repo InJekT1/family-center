@@ -137,6 +137,25 @@ class V2HealthApiTests(unittest.TestCase):
             items = list_upcoming_reminders(db, owner, today=date(2027, 1, 10))
             self.assertEqual({item["title"] for item in items}, {"Сегодня", "Через 30 дней"})
 
+    def test_growth_measurements_can_be_edited_with_visibility_and_ownership_checks(self):
+        headers = {"x-csrf-token": self._csrf(self.owner)}
+        created = self.owner.post("/api/v2/health/records/measurements", json={
+            "member_name": "Дочь", "measured_on": "2026-10-01", "height_cm": 90,
+            "weight_kg": 12, "notes": "Первое", "is_shared": True,
+        }, headers=headers)
+        self.assertEqual(created.status_code, 201, created.text)
+        measurement_id = created.json()["id"]
+        payload = {"member_name": "Дочь", "measured_on": "2026-10-02", "height_cm": 91,
+                   "weight_kg": 12.2, "notes": "Исправлено", "is_shared": True}
+        denied = self.member.patch(f"/api/v2/health/records/measurements/{measurement_id}", json=payload,
+                                   headers={"x-csrf-token": self._csrf(self.member)})
+        self.assertEqual(denied.status_code, 403)
+        changed = self.owner.patch(f"/api/v2/health/records/measurements/{measurement_id}", json=payload, headers=headers)
+        self.assertEqual(changed.status_code, 200, changed.text)
+        self.assertEqual(changed.json()["height_cm"], 91)
+        self.assertEqual(changed.json()["measured_on"], "2026-10-02")
+        self.assertEqual(self.member.get("/api/v2/health/records/measurements").json()["items"][0]["notes"], "Исправлено")
+
     def test_growth_measurements_support_validated_date_range_without_breaking_trend_baseline(self):
         headers = {"x-csrf-token": self._csrf(self.owner)}
         for measured_on, height in (("2026-10-01", 90), ("2026-11-01", 92), ("2026-12-01", 94)):

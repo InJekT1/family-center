@@ -112,6 +112,22 @@
         const role = document.createElement("small");
         role.textContent = member.is_admin ? "Администратор" : (member.role || "Участник");
         row.append(name, role);
+        if (family.is_admin && member.id !== family.current_user_id) {
+          const adminToggle = document.createElement("button");
+          adminToggle.type = "button"; adminToggle.className = "fc-small-button";
+          adminToggle.textContent = member.is_admin ? "Снять права" : "Сделать администратором";
+          adminToggle.addEventListener("click", async () => {
+            const action = member.is_admin ? "revoke" : "grant";
+            if (!window.confirm(member.is_admin ? "Снять права администратора у «" + (member.display_name || "участника") + "»?" : "Добавить «" + (member.display_name || "участника") + "» в администраторы семьи?")) return;
+            adminToggle.disabled = true;
+            try {
+              await apiRequest("/api/v2/family/admin/" + action, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ member_id: member.id }) });
+              await loadSettings(); await refreshDashboard();
+              document.getElementById("dashboard-note").textContent = member.is_admin ? "Права администратора сняты." : "Добавлен администратор семьи.";
+            } catch (error) { document.getElementById("dashboard-note").textContent = error.message; adminToggle.disabled = false; }
+          });
+          row.append(adminToggle);
+        }
         if (family.is_admin && !member.is_admin) {
           const transfer = document.createElement("button");
           transfer.type = "button";

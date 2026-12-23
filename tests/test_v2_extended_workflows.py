@@ -145,6 +145,8 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         self.assertEqual(summary["total_amount"], 300)
         self.assertEqual(summary["by_type"]["fuel"]["count"], 2)
         self.assertEqual(summary["by_type"]["service"]["amount"], 100)
+        self.assertEqual(summary["mileage_delta_km"], 500)
+        self.assertEqual(summary["cost_per_100km"], 60.0)
         self.assertEqual(all_rows["limit"], 100)
         service = self.owner.get(f"/api/v2/vehicles/{vehicle_id}/logs?log_type=service")
         self.assertEqual([row["title"] for row in service.json()["items"]], ["Service one"])

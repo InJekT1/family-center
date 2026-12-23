@@ -46,6 +46,14 @@ def build_recipes_router(session_dependency):
             raise HTTPException(status_code=404, detail="Рецепт не найден")
         return result
 
+    @router.post("/{recipe_id}/duplicate", status_code=status.HTTP_201_CREATED)
+    def post_duplicate_recipe(recipe_id: int, _csrf=Depends(require_csrf),
+                              user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        item = service.duplicate_recipe(db, user, recipe_id)
+        if item is None:
+            raise HTTPException(status_code=404, detail="Рецепт не найден")
+        return service.serialize_recipe(item)
+
     @router.patch("/{recipe_id}")
     def patch_recipe(recipe_id: int, payload: RecipeUpdate, _csrf=Depends(require_csrf),
                      user: User = Depends(current_user), db: Session = Depends(session_dependency)):

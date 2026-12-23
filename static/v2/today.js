@@ -601,7 +601,17 @@
           add.disabled = false;
         }
       });
-      row.append(copy, add);
+      const duplicate = document.createElement("button");
+      duplicate.type = "button"; duplicate.className = "fc-text-button"; duplicate.textContent = "Копировать";
+      duplicate.addEventListener("click", async () => {
+        duplicate.disabled = true;
+        try {
+          await apiRequest("/api/v2/recipes/" + recipe.id + "/duplicate", { method: "POST" });
+          await showDashboard();
+          document.getElementById("dashboard-note").textContent = "Создана личная копия рецепта.";
+        } catch (error) { document.getElementById("dashboard-note").textContent = error.message; duplicate.disabled = false; }
+      });
+      row.append(copy, add, duplicate);
       recipeList.append(row);
 
       const ingredientTools = document.createElement("details");

@@ -27,6 +27,7 @@ def get_family_overview(db: Session, user: User) -> dict | None:
             for member in members
         ],
         "is_admin": bool(user.is_admin),
+        "current_user_id": user.id,
     }
     if user.is_admin:
         result["invite_code"] = family.invite_code
@@ -96,6 +97,34 @@ def transfer_admin(db: Session, user: User, member_id: int) -> dict:
     user.is_admin = False
     db.commit()
     db.refresh(user)
+    return get_family_overview(db, user)
+
+
+def grant_admin(db: Session, user: User, member_id: int) -> dict:
+    _require_admin_family(db, user)
+    if member_id == user.id:
+        raise HTTPException(status_code=422, detail="Вы уже являетесь администратором")
+    target = repository.get_member(db, user.family_id, member_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Участник семьи не найден")
+    if target.is_admin:
+        raise HTTPException(status_code=409, detail="Этот участник уже администратор")
+    target.is_admin = True
+    db.commit()
+    return get_family_overview(db, user)
+
+
+def revoke_admin(db: Session, user: User, member_id: int) -> dict:
+    _require_admin_family(db, user)
+    if member_id == user.id:
+        raise HTTPException(status_code=409, detail="Нельзя снять собственные права этим способом")
+    target = repository.get_member(db, user.family_id, member_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Участник семьи не найден")
+    if not target.is_admin:
+        raise HTTPException(status_code=409, detail="Участник не является администратором")
+    target.is_admin = False
+    db.commit()
     return get_family_overview(db, user)
 
 

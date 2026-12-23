@@ -332,6 +332,10 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
+    def test_server_summary_shows_last_seven_day_activity(self):
+        self.assertIn("summary.study_days_last_7", self.script)
+        self.assertIn("за 7 дней:", self.script)
+
     def test_server_progress_summary_displays_study_streak(self):
         self.assertIn("summary.current_streak", self.script)
         self.assertIn("summary.best_streak", self.script)

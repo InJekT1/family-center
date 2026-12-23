@@ -43,11 +43,14 @@
         values.height_cm = values.height_cm ? Number(values.height_cm) : null;
         values.weight_kg = values.weight_kg ? Number(values.weight_kg) : null;
         values.is_shared = growthForm.elements.is_shared.checked;
+        const measurementId = values.measurement_id;
+        delete values.measurement_id;
         try {
-          await context.apiRequest("/api/v2/health/records/measurements", {
-            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(values)
+          await context.apiRequest("/api/v2/health/records/measurements" + (measurementId ? "/" + measurementId : ""), {
+            method: measurementId ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(values)
           });
           growthForm.reset();
+          growthForm.querySelector("button[type=submit]").textContent = "Сохранить измерение";
           growthForm.elements.measured_on.value = new Date().toISOString().slice(0, 10);
           growthForm.elements.is_shared.checked = true;
           await renderGrowth(context);
@@ -126,6 +129,21 @@
           }
           row.append(copy);
           if (item.is_owner || context.isAdmin) {
+            const edit = document.createElement("button");
+            edit.type = "button"; edit.className = "fc-small-button"; edit.textContent = "Изменить";
+            edit.addEventListener("click", () => {
+              const growthForm = document.getElementById("growth-form");
+              growthForm.elements.measurement_id.value = String(item.id);
+              growthForm.elements.member_name.value = item.member_name;
+              growthForm.elements.measured_on.value = item.measured_on;
+              growthForm.elements.height_cm.value = item.height_cm ?? "";
+              growthForm.elements.weight_kg.value = item.weight_kg ?? "";
+              growthForm.elements.notes.value = item.notes || "";
+              growthForm.elements.is_shared.checked = Boolean(item.is_shared);
+              growthForm.querySelector("button[type=submit]").textContent = "Сохранить изменения";
+              growthForm.scrollIntoView({ behavior: "smooth", block: "center" });
+            });
+            row.append(edit);
             const remove = document.createElement("button");
             remove.type = "button";
             remove.className = "fc-small-button";

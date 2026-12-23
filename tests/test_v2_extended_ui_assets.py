@@ -24,6 +24,8 @@ class V2ExtendedUiAssetTests(unittest.TestCase):
         self.assertIn("Учесть расход в семейном бюджете", self.template)
         self.assertIn("result.total_amount", self.script)
         self.assertIn("result.total_count", self.script)
+        self.assertIn("result.cost_per_100km", self.script)
+        self.assertIn("mileage_delta_km", self.script)
         self.assertIn("Последнее ТО:", self.script)
         self.assertIn("ТО и ремонт за 12 месяцев:", self.script)
         self.assertIn('/logs/summary?date_from=', self.script)

@@ -71,7 +71,7 @@
     if(activeVehicleId&&ctx?.apiRequest){
       const monthKey=new Date().toLocaleDateString("sv-SE").slice(0,7);
       ctx.apiRequest("/api/v2/vehicles/"+activeVehicleId+"/logs/summary?date_from="+monthKey+"-01&date_to="+new Date().toLocaleDateString("sv-SE"))
-        .then(result=>{if(costSummary&&Number(activeVehicleId)===Number(v.id))costSummary.textContent="Записей в этом месяце: "+Number(result.total_count||0)+" · расходы по журналу: "+Number(result.total_amount||0).toLocaleString("ru-RU")+" ₽ · учтено в бюджете: "+Number(result.budgeted_amount||0).toLocaleString("ru-RU")+" ₽";})
+        .then(result=>{if(costSummary&&Number(activeVehicleId)===Number(v.id))costSummary.textContent="Записей в этом месяце: "+Number(result.total_count||0)+" · расходы по журналу: "+Number(result.total_amount||0).toLocaleString("ru-RU")+" ₽ · учтено в бюджете: "+Number(result.budgeted_amount||0).toLocaleString("ru-RU")+" ₽"+(result.cost_per_100km==null?" · стоимость на 100 км: недостаточно данных":" · ориентир на 100 км: "+Number(result.cost_per_100km).toLocaleString("ru-RU")+" ₽ ("+Number(result.mileage_delta_km).toLocaleString("ru-RU")+" км по журналу)");})
         .catch(error=>{if(costSummary)costSummary.textContent="Не удалось загрузить сводку расходов: "+error.message;});
     }
   }

@@ -154,6 +154,19 @@ class V2ProfileFamilyApiTests(unittest.TestCase):
         self.assertEqual(rotated.status_code, 200)
         self.assertNotEqual(rotated.json()["invite_code"], "family-invite-original")
 
+    def test_admin_can_grant_and_revoke_co_admin_without_transferring_own_role(self):
+        csrf = self.admin.cookies.get("fc_v2_csrf")
+        granted = self.admin.post("/api/v2/family/admin/grant", json={"member_id": 2}, headers={"x-csrf-token": csrf})
+        self.assertEqual(granted.status_code, 200, granted.text)
+        self.assertTrue(granted.json()["is_admin"])
+        self.assertTrue(next(x for x in granted.json()["members"] if x["id"] == 2)["is_admin"])
+        revoked = self.admin.post("/api/v2/family/admin/revoke", json={"member_id": 2}, headers={"x-csrf-token": csrf})
+        self.assertEqual(revoked.status_code, 200, revoked.text)
+        self.assertTrue(revoked.json()["is_admin"])
+        self.assertFalse(next(x for x in revoked.json()["members"] if x["id"] == 2)["is_admin"])
+        denied = self.member.post("/api/v2/family/admin/grant", json={"member_id": 1}, headers={"x-csrf-token": self.member.cookies.get("fc_v2_csrf")})
+        self.assertEqual(denied.status_code, 403)
+
     def test_admin_can_transfer_family_administration_to_another_member(self):
         csrf = self.admin.cookies.get("fc_v2_csrf")
         response = self.admin.post(

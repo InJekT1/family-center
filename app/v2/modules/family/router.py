@@ -8,7 +8,7 @@ from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
 from .schemas import FamilyAdminTransfer, FamilyPatch, JoinFamilyPayload
 from .service import (create_family, get_family_overview, join_family, leave_family, remove_member,
-                      rotate_invite_code, transfer_admin, update_family_name)
+                      rotate_invite_code, transfer_admin, grant_admin, revoke_admin, update_family_name)
 
 
 def build_family_router(session_dependency):
@@ -48,6 +48,16 @@ def build_family_router(session_dependency):
         db: Session = Depends(session_dependency),
     ):
         return transfer_admin(db, user, payload.member_id)
+
+    @router.post("/admin/grant")
+    def post_admin_grant(payload: FamilyAdminTransfer, _csrf: Annotated[None, Depends(require_csrf)],
+                         user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        return grant_admin(db, user, payload.member_id)
+
+    @router.post("/admin/revoke")
+    def post_admin_revoke(payload: FamilyAdminTransfer, _csrf: Annotated[None, Depends(require_csrf)],
+                          user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        return revoke_admin(db, user, payload.member_id)
 
     @router.delete("/members/{member_id}")
     def delete_member(

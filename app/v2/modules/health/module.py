@@ -292,6 +292,32 @@ def build_health_router(session_dependency):
                 "height_cm": item.height_cm, "weight_kg": item.weight_kg, "notes": item.notes,
                 "is_shared": item.is_shared, "is_owner": True}
 
+    @router.patch("/measurements/{measurement_id}")
+    def patch_measurement(
+        measurement_id: int, payload: ChildMeasurementPayload,
+        _csrf: Annotated[None, Depends(require_csrf)],
+        user: User = Depends(current_user), db: Session = Depends(session_dependency),
+    ):
+        _require_family(user)
+        item = db.scalar(select(ChildMeasurement).where(
+            ChildMeasurement.id == measurement_id, ChildMeasurement.family_id == user.family_id,
+        ))
+        if item is None:
+            raise HTTPException(status_code=404, detail="Измерение не найдено")
+        if item.owner_id != user.id and (not user.is_admin or not item.is_shared):
+            raise HTTPException(status_code=403, detail="Изменить измерение может его автор или администратор общей записи")
+        item.member_name = payload.member_name
+        item.measured_on = payload.measured_on
+        item.height_cm = payload.height_cm
+        item.weight_kg = payload.weight_kg
+        item.notes = payload.notes.strip()
+        item.is_shared = payload.is_shared
+        db.commit()
+        db.refresh(item)
+        return {"id": item.id, "member_name": item.member_name, "measured_on": item.measured_on,
+                "height_cm": item.height_cm, "weight_kg": item.weight_kg, "notes": item.notes,
+                "is_shared": item.is_shared, "is_owner": item.owner_id == user.id}
+
     @router.delete("/measurements/{measurement_id}", status_code=status.HTTP_204_NO_CONTENT)
     def delete_measurement(
         measurement_id: int, _csrf: Annotated[None, Depends(require_csrf)],

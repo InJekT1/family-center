@@ -137,6 +137,12 @@ def build_english_progress_router(session_dependency):
             "current_streak": current_streak,
             "best_streak": longest_streak,
             "last_study_date": max(ordered_dates).isoformat() if ordered_dates else None,
+            "last_7_days": [
+                {"date": (today - timedelta(days=offset)).isoformat(),
+                 "studied": (today - timedelta(days=offset)) in study_dates}
+                for offset in range(6, -1, -1)
+            ],
+            "study_days_last_7": sum(1 for offset in range(7) if today - timedelta(days=offset) in study_dates),
             "revision": row.revision if row else 0,
             "updated_at": row.updated_at.isoformat() if row else None,
         }

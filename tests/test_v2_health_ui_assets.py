@@ -22,6 +22,9 @@ class V2HealthUiAssetTests(unittest.TestCase):
         self.assertIn('id="growth-filter-to"', template)
         self.assertIn('date_from', script)
         self.assertIn('growth-filter-reset', script)
+        self.assertIn('name="measurement_id"', template)
+        self.assertIn('method: measurementId ? "PATCH" : "POST"', script)
+        self.assertIn('Сохранить изменения', script)
 
 
 if __name__ == "__main__":

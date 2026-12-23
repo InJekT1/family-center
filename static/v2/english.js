@@ -237,7 +237,7 @@
         " уникальных слов · " + summary.completed_lessons + " уроков · уровень " +
         (summary.level || "A1") + " · серия " + Number(summary.current_streak || 0) +
         " дн. · рекорд " + Number(summary.best_streak || 0) + " дн. · дней занятий " +
-        Number(summary.study_days_total || 0) + " · к повторению: " +
+        Number(summary.study_days_total || 0) + " · за 7 дней: " + Number(summary.study_days_last_7 || 0) + "/7 · к повторению: " +
          Number(summary.review_due_count || 0) + " · слов с ошибками: " +
          Number(summary.review_mistake_count || 0) + " · обновлено: " + updated + ".";
     } catch (_) {
