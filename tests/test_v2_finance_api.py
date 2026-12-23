@@ -516,6 +516,11 @@ class V2FinanceApiTests(unittest.TestCase):
                 comment="Предыдущий период", is_personal=False,
                 occurred_at=datetime.combine(previous_start, datetime.min.time())))
             db.commit()
+            stored = db.query(FinanceTransaction).filter(
+                FinanceTransaction.period_id == previous_period.id,
+                FinanceTransaction.family_id == self.family_id,
+            ).all()
+            self.assertEqual(len(stored), 1, "Previous-period synthetic transaction was not persisted")
         current = self.client.post("/api/v2/finance/transactions", json={
             "entry_type": "expense", "category": "Продукты", "amount": 1200,
         }, headers=self.headers())
@@ -523,7 +528,7 @@ class V2FinanceApiTests(unittest.TestCase):
         report = self.client.get("/api/v2/finance/breakdown?period_id="+str(period["id"]))
         self.assertEqual(report.status_code, 200, report.text)
         comparison = report.json()["comparison"]
-        self.assertEqual(comparison["shared"]["expense"], 900)
+        self.assertEqual(comparison["shared"]["expense"], 900, f"Comparison: {comparison!r}")
         self.assertEqual(comparison["previous_start"], previous_start.isoformat())
         self.assertEqual(report.json()["shared"]["expense"], 1200)
 
