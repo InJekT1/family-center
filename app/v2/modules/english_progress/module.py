@@ -110,10 +110,10 @@ def build_english_progress_router(session_dependency):
             "level": progress.get("level", "A1") if isinstance(progress, dict) else "A1",
             "unique_words_learned": len(unique_words),
             "completed_lessons": max(0, int(lessons)),
-            "study_days_total": len(study_dates),
+            "study_days_total": len(ordered_dates),
             "current_streak": current_streak,
             "best_streak": longest_streak,
-            "last_study_date": max(study_dates).isoformat() if study_dates else None,
+            "last_study_date": max(ordered_dates).isoformat() if ordered_dates else None,
             "revision": row.revision if row else 0,
             "updated_at": row.updated_at.isoformat() if row else None,
         }
