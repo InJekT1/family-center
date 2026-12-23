@@ -198,6 +198,13 @@
         const title = document.createElement("span");
         title.textContent = task.title;
         copy.append(title);
+        const repeatLabels = { daily: "Каждый день", weekly: "Каждую неделю", monthly: "Каждый месяц", "3months": "Каждые 3 месяца", "6months": "Каждые 6 месяцев", yearly: "Каждый год", custom: "По своей дате" };
+        if (task.repeat_interval && task.repeat_interval !== "once") {
+          const repeat = document.createElement("small");
+          repeat.className = "fc-task-repeat-label";
+          repeat.textContent = "↻ " + (repeatLabels[task.repeat_interval] || "Повторяется");
+          copy.append(repeat);
+        }
         if (task.due_at) {
           const due = document.createElement("small");
           const dueDate = new Date(task.due_at);
@@ -406,7 +413,7 @@
       shoppingReset.dataset.initialized = "true";
     }
     const filteredShoppingItems = shoppingItems.filter((item) => {
-      const text = [item.title, item.quantity, item.store_name].join(" ").toLocaleLowerCase("ru-RU");
+      const text = [item.title, item.quantity, item.store_name, item.notes].join(" ").toLocaleLowerCase("ru-RU");
       return (!shoppingSearch || text.includes(shoppingSearch)) && (!shoppingStoreFilter || item.store_name === shoppingStoreFilter);
     });
     const shoppingFilterSummary = document.getElementById("shopping-filter-summary");
@@ -1235,33 +1242,68 @@
     } finally { button.disabled = false; }
   });
 
-  document.getElementById("quick-task-form")?.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const input = form.elements.title;
-    const button = form.querySelector("button");
-    button.disabled = true;
-    try {
-      await apiRequest("/api/v2/tasks", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: input.value,
-          due_at: form.elements.due_at.value || null,
-          assigned_user_ids: Array.from(
-            form.querySelectorAll('input[name="assigned_user_ids"]:checked'),
-            (checkbox) => Number(checkbox.value)
-          )
-        })
-      });
-      form.reset();
-      await showDashboard();
-    } catch (error) {
-      document.getElementById("dashboard-note").textContent = error.message;
-    } finally {
-      button.disabled = false;
-    }
-  });
+  const quickTaskForm = document.getElementById("quick-task-form");
+  if (quickTaskForm) {
+    const repeatSelect = quickTaskForm.elements.repeat_interval;
+    const dueInput = quickTaskForm.elements.due_at;
+    const customNextInput = quickTaskForm.elements.custom_next_at;
+    const customNextLabel = document.getElementById("quick-task-custom-next-wrap");
+    const syncRepeatFields = () => {
+      const recurring = repeatSelect?.value !== "once";
+      if (dueInput) dueInput.required = recurring;
+      const custom = repeatSelect?.value === "custom";
+      if (customNextInput) {
+        customNextInput.hidden = !custom;
+        customNextInput.required = custom;
+      }
+      if (customNextLabel) customNextLabel.hidden = !custom;
+    };
+    repeatSelect?.addEventListener("change", syncRepeatFields);
+    syncRepeatFields();
+    quickTaskForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const input = form.elements.title;
+      const button = form.querySelector('button[type="submit"]');
+      const repeatInterval = form.elements.repeat_interval?.value || "once";
+      const dueAt = form.elements.due_at.value || null;
+      const customNextAt = form.elements.custom_next_at?.value || null;
+      if (repeatInterval !== "once" && !dueAt) {
+        dueInput.reportValidity();
+        document.getElementById("dashboard-note").textContent = "Для повторяющейся задачи укажите срок.";
+        return;
+      }
+      if (repeatInterval === "custom" && (!customNextAt || Date.parse(customNextAt) <= Date.parse(dueAt))) {
+        customNextInput?.reportValidity();
+        document.getElementById("dashboard-note").textContent = "Следующее выполнение должно быть позже текущего срока.";
+        return;
+      }
+      button.disabled = true;
+      try {
+        await apiRequest("/api/v2/tasks", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: input.value,
+            due_at: dueAt,
+            repeat_interval: repeatInterval,
+            custom_next_at: repeatInterval === "custom" ? customNextAt : null,
+            assigned_user_ids: Array.from(
+              form.querySelectorAll('input[name="assigned_user_ids"]:checked'),
+              (checkbox) => Number(checkbox.value)
+            )
+          })
+        });
+        form.reset();
+        syncRepeatFields();
+        await showDashboard();
+      } catch (error) {
+        document.getElementById("dashboard-note").textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
 
   const historyToggle = document.getElementById("shopping-history-toggle");
   const historyList = document.getElementById("shopping-history-list");
