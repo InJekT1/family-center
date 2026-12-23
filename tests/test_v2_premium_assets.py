@@ -149,6 +149,11 @@ class PremiumDashboardAssetTests(unittest.TestCase):
         self.assertIn("custom_next_at:", self.script)
         self.assertIn('task.repeat_interval !== "once"', self.script)
 
+    def test_dashboard_can_filter_tasks_by_recurrence(self):
+        self.assertIn('id="task-repeat-filter"', self.template)
+        self.assertIn('repeatFilter === "recurring"', self.script)
+        self.assertIn('repeatFilter === "once"', self.script)
+
     def test_shopping_search_includes_item_notes(self):
         self.assertIn("[item.title, item.quantity, item.store_name, item.notes]", self.script)
 
