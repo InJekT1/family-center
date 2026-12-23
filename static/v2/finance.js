@@ -321,6 +321,88 @@
         if (transactionSearch) transactionSearch.value = "";
         if (transactionType) transactionType.value = "all";
         renderTransactionList();
+
+    const transactionNode = document.getElementById("finance-transactions");
+    if (transactionNode && apiRequest) {
+      let trendPanel = document.getElementById("finance-monthly-trend");
+      if (!trendPanel) {
+        trendPanel = document.createElement("section");
+        trendPanel.id = "finance-monthly-trend";
+        trendPanel.className = "fc-finance-trend";
+        transactionNode.parentElement.insertBefore(trendPanel, transactionNode);
+      }
+      const trendHeading = document.createElement("strong");
+      trendHeading.textContent = "Динамика семейного бюджета";
+      const trendControls = document.createElement("div");
+      trendControls.className = "fc-finance-trend-controls";
+      const range = document.createElement("select");
+      range.setAttribute("aria-label", "Период финансовой аналитики");
+      [6, 12, 24, 36].forEach((months) => {
+        const option = document.createElement("option");
+        option.value = String(months);
+        option.textContent = months + " мес.";
+        range.append(option);
+      });
+      range.value = trendPanel.dataset.months || "12";
+      const trendBody = document.createElement("div");
+      trendBody.className = "fc-finance-trend-body";
+      trendControls.append(range);
+      trendPanel.replaceChildren(trendHeading, trendControls, trendBody);
+      const loadTrend = async () => {
+        range.disabled = true;
+        trendBody.textContent = "Загружаю динамику…";
+        try {
+          const result = await apiRequest("/api/v2/finance/trend?months=" + encodeURIComponent(range.value));
+          trendPanel.dataset.months = range.value;
+          trendBody.replaceChildren();
+          const months = result.months || [];
+          const maxValue = Math.max(1, ...months.flatMap((item) => [Number(item.income || 0), Number(item.expense || 0)]));
+          months.forEach((item) => {
+            const row = document.createElement("div");
+            row.className = "fc-finance-trend-month";
+            const label = document.createElement("strong");
+            label.textContent = item.month;
+            const values = document.createElement("div");
+            values.className = "fc-finance-trend-values";
+            [["Доходы", item.income], ["Расходы", item.expense]].forEach(([name, value]) => {
+              const line = document.createElement("div");
+              line.className = "fc-finance-trend-line";
+              const caption = document.createElement("small");
+              caption.textContent = name + " · " + money(value);
+              const track = document.createElement("span");
+              track.className = "fc-finance-trend-track";
+              const fill = document.createElement("i");
+              fill.style.width = Math.max(0, Math.min(100, Number(value || 0) / maxValue * 100)) + "%";
+              track.append(fill);
+              line.append(caption, track);
+              values.append(line);
+            });
+            const balance = document.createElement("small");
+            balance.textContent = "Баланс: " + money(item.balance);
+            row.append(label, values, balance);
+            trendBody.append(row);
+          });
+          const categories = result.category_expenses || [];
+          if (categories.length) {
+            const categoryTitle = document.createElement("strong");
+            categoryTitle.textContent = "Расходы по категориям за период";
+            trendBody.append(categoryTitle);
+            categories.slice(0, 8).forEach((item) => {
+              const line = document.createElement("p");
+              line.textContent = item.category + " · " + money(item.amount);
+              trendBody.append(line);
+            });
+          }
+          if (!months.length) trendBody.textContent = "За выбранный период операций нет.";
+        } catch (error) {
+          trendBody.textContent = "Не удалось загрузить аналитику: " + error.message;
+        } finally {
+          range.disabled = false;
+        }
+      };
+      range.addEventListener("change", loadTrend);
+      loadTrend();
+    }
       });
       transactionSearch.dataset.initialized = "true";
     }

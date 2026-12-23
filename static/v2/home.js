@@ -63,7 +63,90 @@
         });
         actions.append(edit, remove);
       }
-      row.append(copy, actions);
+      const expenseHistory = document.createElement("button");
+      expenseHistory.type = "button";
+      expenseHistory.className = "fc-small-button";
+      expenseHistory.textContent = "Расходы";
+      const expensePanel = document.createElement("div");
+      expensePanel.className = "fc-home-expense-history";
+      expensePanel.hidden = true;
+      expenseHistory.addEventListener("click", async () => {
+        expensePanel.hidden = !expensePanel.hidden;
+        if (expensePanel.hidden) return;
+        expensePanel.replaceChildren();
+        const heading = document.createElement("strong");
+        heading.textContent = "Финансовая история · " + item.item_name;
+        const addExpense = document.createElement("button");
+        addExpense.type = "button";
+        addExpense.className = "fc-small-button";
+        addExpense.textContent = "＋ Добавить расход";
+        addExpense.addEventListener("click", async () => {
+          const title = window.prompt("Что за расход? Например: покупка, ремонт, обслуживание");
+          if (!title || !title.trim()) return;
+          const amountRaw = window.prompt("Сумма в рублях");
+          if (amountRaw === null) return;
+          const amount = Number(amountRaw.replace(",", "."));
+          if (!Number.isFinite(amount) || amount <= 0 || Math.round(amount * 100) !== amount * 100) {
+            document.getElementById("dashboard-note").textContent = "Укажите положительную сумму с точностью до копеек.";
+            return;
+          }
+          const typeRaw = window.prompt("Тип: purchase / repair / maintenance / upgrade / other", "repair");
+          if (typeRaw === null) return;
+          const expense_type = typeRaw.trim().toLowerCase();
+          if (!["purchase", "repair", "maintenance", "upgrade", "other"].includes(expense_type)) {
+            document.getElementById("dashboard-note").textContent = "Неизвестный тип расхода.";
+            return;
+          }
+          try {
+            await context.apiRequest("/api/v2/home/items/" + item.id + "/expenses", {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ expense_type, title: title.trim(), amount: amount.toFixed(2),
+                occurred_on: new Date().toLocaleDateString("sv-SE"), notes: "" })
+            });
+            expensePanel.hidden = true;
+            expenseHistory.click();
+            document.getElementById("dashboard-note").textContent = "Расход добавлен в историю вещи.";
+          } catch (error) {
+            document.getElementById("dashboard-note").textContent = error.message;
+          }
+        });
+        expensePanel.append(heading, addExpense);
+        try {
+          const history = await context.apiRequest("/api/v2/home/items/" + item.id + "/expenses");
+          (history.items || []).forEach((expense) => {
+            const entry = document.createElement("div");
+            entry.className = "fc-home-expense-row";
+            const label = document.createElement("span");
+            const name = document.createElement("strong");
+            name.textContent = expense.title;
+            const meta = document.createElement("small");
+            const kinds = { purchase: "Покупка", repair: "Ремонт", maintenance: "Обслуживание", upgrade: "Улучшение", other: "Другое" };
+            meta.textContent = (kinds[expense.expense_type] || expense.expense_type) + " · " + formatDate(expense.occurred_on);
+            label.append(name, meta);
+            const value = document.createElement("strong");
+            value.textContent = Number(expense.amount).toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₽";
+            entry.append(label, value);
+            expensePanel.append(entry);
+          });
+          if (!(history.items || []).length) {
+            const emptyHistory = document.createElement("p");
+            emptyHistory.className = "fc-list-empty";
+            emptyHistory.textContent = "Расходов пока нет.";
+            expensePanel.append(emptyHistory);
+          }
+          const total = (history.items || []).reduce((sum, expense) => sum + Number(expense.amount || 0), 0);
+          const totalLine = document.createElement("p");
+          totalLine.textContent = "Всего учтено: " + total.toLocaleString("ru-RU", { style: "currency", currency: "RUB" });
+          expensePanel.append(totalLine);
+        } catch (error) {
+          const message = document.createElement("p");
+          message.className = "fc-list-empty";
+          message.textContent = "Не удалось загрузить историю: " + error.message;
+          expensePanel.append(message);
+        }
+      });
+      actions.append(expenseHistory);
+      row.append(copy, actions, expensePanel);
       list.append(row);
     });
   };
