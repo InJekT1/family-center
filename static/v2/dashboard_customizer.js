@@ -14,7 +14,9 @@
     const grid = document.querySelector(".fc-grid");
     if (!grid || grid.dataset.compactUxReady) return;
     grid.dataset.compactUxReady = "1";
-    const cards = () => Array.from(grid.querySelectorAll(":scope > article.fc-card")).map((card, index) => {\n      if (!card.id && !card.dataset.fcUxKey) { const title=card.querySelector(".fc-card-title")?.textContent?.trim() || "card"; card.dataset.fcUxKey="fc-card-"+index+"-"+title.toLowerCase().replace(/[^a-zа-я0-9]+/gi,"-").replace(/^-|-$/g,""); } return card;\n    });
+    const cards = () => Array.from(grid.querySelectorAll(":scope > article.fc-card")).map((card, index) => {
+      if (!card.id && !card.dataset.fcUxKey) { const title=card.querySelector(".fc-card-title")?.textContent?.trim() || "card"; card.dataset.fcUxKey="fc-card-"+index+"-"+title.toLowerCase().replace(/[^a-zа-я0-9]+/gi,"-").replace(/^-|-$/g,""); } return card;
+    });
     const state = read();
     const toolbar = document.createElement("section");
     toolbar.className = "fc-dashboard-customizer";
