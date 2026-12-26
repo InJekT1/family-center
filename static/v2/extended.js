@@ -251,6 +251,7 @@
     courses=data.items||[];const list=$("medication-course-list");if(!list)return;
     const memberInput=$("medication-member-filter"),stateSelect=$("medication-state-filter");
     if(memberInput&&!memberInput.dataset.initialized){memberInput.addEventListener("input",()=>{medicationMemberFilter=memberInput.value.trim().toLocaleLowerCase("ru-RU");medicationCoursesExpanded=false;renderCourses({items:courses});});memberInput.dataset.initialized="true";}
+    if(memberInput&&!memberInput.dataset.escapeReady){memberInput.addEventListener("keydown",event=>{if(event.key!=="Escape"||!memberInput.value)return;memberInput.value="";medicationMemberFilter="";medicationCoursesExpanded=false;renderCourses({items:courses});});memberInput.dataset.escapeReady="true";}
     if(stateSelect&&!stateSelect.dataset.initialized){stateSelect.addEventListener("change",()=>{medicationStateFilter=stateSelect.value;medicationCoursesExpanded=false;renderCourses({items:courses});});stateSelect.dataset.initialized="true";}
     const medicationReset=$("medication-filter-reset");if(medicationReset&&!medicationReset.dataset.initialized){medicationReset.addEventListener("click",()=>{medicationMemberFilter="";medicationStateFilter="all";medicationCoursesExpanded=false;if(memberInput)memberInput.value="";if(stateSelect)stateSelect.value="all";renderCourses({items:courses});});medicationReset.dataset.initialized="true";}
     if(memberInput)memberInput.value=medicationMemberFilter;if(stateSelect)stateSelect.value=medicationStateFilter;
