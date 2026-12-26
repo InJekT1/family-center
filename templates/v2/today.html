@@ -402,6 +402,7 @@
         </div>
         <p class="fc-form-hint">Короткие занятия, слова, игры и понятная статистика. Начните с нуля или определите свой уровень.</p>
         <button type="button" class="fc-primary-button" id="english-open">Открыть обучение</button>
+        <p id="english-loader-status" class="fc-form-hint" role="status" aria-live="polite" hidden></p>
       </article>
       <section class="fc-english-app" id="english-app" hidden aria-label="Изучение английского">
         <header class="fc-english-app-head">
@@ -818,20 +819,12 @@
   <script src="/assets/v2/birthdays.js" defer></script>
   <script src="/assets/v2/health.js" defer></script>
   <script src="/assets/v2/home.js" defer></script>
-  <script src="/assets/v2/english_a1_full.js" defer></script>
-  <script src="/assets/v2/english_grammar_a1.js" defer></script>
-  <script src="/assets/v2/imported/english_vocabulary_registry.js" defer></script>
-  <script src="/assets/v2/english_content_a2.js" defer></script>
-  <script src="/assets/v2/english_content_b1.js" defer></script>
-  <script src="/assets/v2/english_content_b2.js" defer></script>
-  <script src="/assets/v2/english_content_c1.js" defer></script>
-  <script src="/assets/v2/english_content_c2.js" defer></script>
-  <script src="/assets/v2/english_practice.js" defer></script>
-  <script src="/assets/v2/english_practice_levels.js" defer></script>
-  <script src="/assets/v2/english.js" defer></script>
-  <script src="/assets/v2/english_assessment.js" defer></script>
-  <script src="/assets/v2/english_study_plan.js" defer></script>
-  <script src="/assets/v2/english_sync.js" defer></script>
+  <!-- English is loaded on demand; keep dependency order in english_loader.js:
+       english_a1_full.js, english_grammar_a1.js, imported/english_vocabulary_registry.js,
+       english_content_a2.js, english_content_b1.js, english_content_b2.js, english_content_c1.js, english_content_c2.js,
+       english_practice.js, english_practice_levels.js, english.js, english_assessment.js, english_study_plan.js, english_sync.js
+  -->
+  <script src="/assets/v2/english_loader.js" defer></script>
   <script src="/assets/v2/daily_insights.js" defer></script>
   <script src="/assets/v2/today.js" defer></script>
   <script src="/assets/v2/dashboard_customizer.js" defer></script>
