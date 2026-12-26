@@ -56,7 +56,7 @@ class LazyEnglishAssetsTests(unittest.TestCase):
     def test_browser_smoke_matches_the_intentional_essential_layout(self):
         self.assertIn('page.locator("#meals-card").wait_for(state="hidden")', self.e2e)
         self.assertIn("first-visit essential layout deliberately hides", self.e2e)
-        self.assertIn('assert not any("/assets/v2/english_" in url', self.e2e)
+        self.assertIn('not url.endswith("/english_loader.js")', self.e2e)
 
 
 if __name__ == "__main__":
