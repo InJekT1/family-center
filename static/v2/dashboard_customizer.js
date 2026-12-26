@@ -17,7 +17,7 @@
     const cards = () => Array.from(grid.querySelectorAll(":scope > article.fc-card")).map((card, index) => {
       if (!card.id && !card.dataset.fcUxKey) { const title=card.querySelector(".fc-card-title")?.textContent?.trim() || "card"; card.dataset.fcUxKey="fc-card-"+index+"-"+title.toLowerCase().replace(/[^a-zа-я0-9]+/gi,"-").replace(/^-|-$/g,""); } return card;
     });
-    const hasSavedLayout = localStorage.getItem(KEY) !== null;
+    const hasSavedLayout = (() => { try { return localStorage.getItem(KEY) !== null; } catch (_) { return false; } })();
     const state = read();
     state.hidden = Array.isArray(state.hidden) ? state.hidden : [];
     state.collapsed = Array.isArray(state.collapsed) ? state.collapsed : [];
