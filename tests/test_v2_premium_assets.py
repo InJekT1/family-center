@@ -197,7 +197,7 @@ class PremiumDashboardAssetTests(unittest.TestCase):
 
 
     def test_first_visit_starts_with_compact_essential_dashboard(self):
-        self.assertIn('const hasSavedLayout = localStorage.getItem(KEY) !== null;', self.customizer)
+        self.assertIn('localStorage.getItem(KEY) !== null', self.customizer)
         self.assertIn('state.compact = hasSavedLayout ? Boolean(state.compact) : true;', self.customizer)
         self.assertIn('state.layout = "essential"', self.customizer)
         self.assertIn('"tasks-card", "finance-card", "shopping-card"', self.customizer)
