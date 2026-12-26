@@ -726,3 +726,17 @@ input, select, textarea { color-scheme: inherit; }
   .fc-grid { gap: 8px !important; }
   .fc-card-title { font-size: 12px !important; }
 }
+
+
+/* Dashboard customization: make the default experience quiet and controls easy to reach. */
+.fc-user-hidden { display: none !important; }
+.fc-dashboard-customizer { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--fc-border); border-radius: 14px; background: color-mix(in srgb, var(--fc-surface) 86%, transparent); }
+.fc-customizer-top button[aria-expanded="true"] { border-color: var(--fc-accent); color: var(--fc-accent); }
+.fc-customizer-presets button[aria-pressed="true"] { border-color: var(--fc-accent); color: var(--fc-accent); background: color-mix(in srgb, var(--fc-accent) 9%, transparent); }
+.fc-customizer-row:focus-within { outline: 1px solid var(--fc-accent); outline-offset: 1px; }
+.fc-card-collapse:focus-visible, .fc-customizer-presets button:focus-visible, .fc-customizer-row button:focus-visible { outline: 2px solid var(--fc-accent); outline-offset: 2px; }
+@media (max-width: 600px) {
+  .fc-dashboard-customizer { margin-bottom: 9px; padding: 8px 9px; border-radius: 12px; }
+  .fc-customizer-panel { max-height: 52vh; }
+  .fc-customizer-presets button { min-height: 34px; }
+}
