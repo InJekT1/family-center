@@ -148,6 +148,9 @@ def run_browser_checks(base_url: str) -> None:
         )
         assert any(item["title"] == "Тестовая прививка" for item in health_records["items"])
 
+        # Home inventory belongs to Family; navigate before opening its collapsed form.
+        page.locator('[data-section-target="family"]').click()
+        page.locator("#home-card").wait_for(state="visible", timeout=10000)
         # The home inventory supports a searchable shared item and warranty metadata.
         home_form = page.locator("#home-form")
         home_form.evaluate("(node) => { node.closest('details').open = true }")
