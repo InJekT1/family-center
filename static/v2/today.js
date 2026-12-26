@@ -669,6 +669,16 @@
         control.dataset.initialized = "true";
       }
     });
+    [recipeSearch, recipeCategoryFilter].forEach((control) => {
+      if (control && !control.dataset.escapeReady) {
+        control.addEventListener("keydown", (event) => {
+          if (event.key !== "Escape" || !control.value) return;
+          control.value = "";
+          applyRecipeFilters();
+        });
+        control.dataset.escapeReady = "true";
+      }
+    });
     const recipes = mealData.recipes || [];
     if (!recipes.length) {
       const empty = document.createElement("p");
