@@ -150,7 +150,7 @@ def run_browser_checks(base_url: str) -> None:
 
         # Home inventory belongs to Family; navigate before opening its collapsed form.
         page.locator('[data-section-target="family"]').click()
-        page.locator("#home-card").wait_for(state="visible", timeout=10000)
+        page.locator("#storage-card").wait_for(state="visible", timeout=10000)
         # The home inventory supports a searchable shared item and warranty metadata.
         home_form = page.locator("#home-form")
         home_form.evaluate("(node) => { node.closest('details').open = true }")
