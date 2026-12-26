@@ -251,6 +251,12 @@
   [search, document.getElementById("home-category-filter"),
     document.getElementById("home-room-filter")].forEach((control) =>
       control?.addEventListener("input", scheduleHomeFilter));
+  search?.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !search.value) return;
+    search.value = "";
+    clearTimeout(searchTimer);
+    applyHomeFilters();
+  });
   document.getElementById("home-shared-filter")?.addEventListener("change", applyHomeFilters);
   document.getElementById("home-filter-reset")?.addEventListener("click", () => {
     search.value = "";
