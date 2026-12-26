@@ -67,6 +67,12 @@
         activeCalendarSearch = searchInput.value.trim().toLocaleLowerCase("ru");
         render(latestRenderArgs);
       });
+      searchInput.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || !searchInput.value) return;
+        searchInput.value = "";
+        activeCalendarSearch = "";
+        render(latestRenderArgs);
+      });
       searchInput.dataset.initialized = "true";
     }
     if (searchInput) searchInput.value = activeCalendarSearch;
