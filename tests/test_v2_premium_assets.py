@@ -11,6 +11,7 @@ class PremiumDashboardAssetTests(unittest.TestCase):
         cls.css = (ROOT / "static/v2/premium.css").read_text(encoding="utf-8")
         cls.template = (ROOT / "templates/v2/today.html").read_text(encoding="utf-8")
         cls.script = (ROOT / "static/v2/today.js").read_text(encoding="utf-8")
+        cls.customizer = (ROOT / "static/v2/dashboard_customizer.js").read_text(encoding="utf-8")
 
     def test_premium_styles_load_after_base_styles(self):
         base = self.template.index("/assets/v2/family-center.css")
@@ -193,6 +194,28 @@ class PremiumDashboardAssetTests(unittest.TestCase):
         )[0]
         self.assertIn("recipeSearchText", recipe_renderer)
         self.assertIn("recipeCategoryText", recipe_renderer)
+
+
+    def test_first_visit_starts_with_compact_essential_dashboard(self):
+        self.assertIn('const hasSavedLayout = localStorage.getItem(KEY) !== null;', self.customizer)
+        self.assertIn('state.compact = hasSavedLayout ? Boolean(state.compact) : true;', self.customizer)
+        self.assertIn('state.layout = "essential"', self.customizer)
+        self.assertIn('"tasks-card", "finance-card", "shopping-card"', self.customizer)
+
+    def test_dashboard_customizer_supports_search_by_card_content_and_accessible_presets(self):
+        self.assertIn('card.textContent || ""', self.customizer)
+        self.assertIn('button.setAttribute("aria-pressed", String(state.layout === button.dataset.layout))', self.customizer)
+        self.assertIn('aria-pressed="false"', self.customizer)
+
+    def test_dashboard_customizer_persists_layout_and_updates_collapse_labels(self):
+        self.assertIn('apply(); renderOptions(); save(state);', self.customizer)
+        self.assertIn('control.setAttribute("aria-label"', self.customizer)
+        self.assertIn('state.collapsed = collapse ? cards().map(keyOf) : [];', self.customizer)
+
+    def test_compact_customizer_controls_have_mobile_and_focus_styles(self):
+        self.assertIn('.fc-user-hidden { display: none !important; }', self.css)
+        self.assertIn('.fc-customizer-presets button:focus-visible', self.css)
+        self.assertIn('@media (max-width: 600px)', self.css)
 
 
 if __name__ == "__main__":
