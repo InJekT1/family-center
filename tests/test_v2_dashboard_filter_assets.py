@@ -112,6 +112,34 @@ class V2UrgencyAndGroupingEnhancementTests(unittest.TestCase):
         self.assertIn('heading.className = "fc-calendar-day-heading"', script)
         self.assertIn('heading.textContent = calendarDay', script)
 
+    def test_calendar_search_can_be_cleared_with_escape(self):
+        script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
+        self.assertIn('event.key !== "Escape"', script)
+        self.assertIn('activeCalendarSearch = ""', script)
+
+    def test_home_inventory_search_can_be_cleared_without_waiting_for_debounce(self):
+        script = (self.root / "static/v2/home.js").read_text(encoding="utf-8")
+        self.assertIn('search?.addEventListener("keydown"', script)
+        self.assertIn("clearTimeout(searchTimer);", script)
+        self.assertIn("applyHomeFilters();", script)
+
+    def test_medication_member_filter_can_be_cleared_with_escape(self):
+        script = (self.root / "static/v2/extended.js").read_text(encoding="utf-8")
+        self.assertIn('memberInput.dataset.escapeReady', script)
+        self.assertIn('medicationMemberFilter=""', script)
+
+    def test_recipe_search_and_category_filters_can_be_cleared_with_escape(self):
+        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn('control.dataset.escapeReady', script)
+        self.assertIn('control.value = ""', script)
+        self.assertIn("applyRecipeFilters();", script)
+
+    def test_browser_smoke_test_targets_the_actual_home_inventory_card(self):
+        script = (self.root / "scripts/v2_browser_e2e.py").read_text(encoding="utf-8")
+        self.assertIn('page.locator("#storage-card").wait_for(state="visible", timeout=10000)', script)
+        self.assertNotIn('page.locator("#home-card").wait_for(state="visible"', script)
+
+
 if __name__ == "__main__":
     unittest.main()
 
