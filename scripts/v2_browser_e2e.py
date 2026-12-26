@@ -78,7 +78,9 @@ def run_browser_checks(base_url: str) -> None:
         browser = playwright.chromium.launch()
         page = browser.new_page(viewport={"width": 1440, "height": 1000})
         page_errors: list[str] = []
+        requested_urls: list[str] = []
         page.on("pageerror", lambda error: page_errors.append(str(error)))
+        page.on("request", lambda request: requested_urls.append(request.url))
 
         page.goto(base_url, wait_until="domcontentloaded")
         page.locator("#login-panel").wait_for(state="visible")
@@ -96,6 +98,8 @@ def run_browser_checks(base_url: str) -> None:
         page.locator("#logout-button").wait_for(state="visible")
         page.locator("#today-priority-list").wait_for(state="visible")
         page.locator("#tasks-card").wait_for(state="visible")
+        assert any("/assets/v2/english_loader.js" in url for url in requested_urls)
+        assert not any("/assets/v2/english_" in url or "/assets/v2/english.js" in url for url in requested_urls)
 
         # Exercise a real write through the browser UI, then verify the refreshed snapshot.
         task_title = "V2 browser smoke task"
