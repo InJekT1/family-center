@@ -702,3 +702,27 @@ input, select, textarea { color-scheme: inherit; }
 .fc-task-create-repeat{margin-top:4px;padding:7px 9px;border:1px solid var(--fc-border);border-radius:10px}
 .fc-task-create-repeat select{margin:5px 0;width:100%}
 .fc-task-repeat-label{color:var(--fc-accent,#9bb8ff);font-size:11px}
+
+
+/* Premium compact mobile pass: reduce visual bulk without removing module features. */
+@media (max-width: 600px) {
+  .fc-app { padding: 12px 12px calc(78px + env(safe-area-inset-bottom)) !important; }
+  .fc-topbar { margin-bottom: 14px !important; gap: 8px !important; }
+  .fc-card { padding: 13px !important; border-radius: 16px !important; }
+  .fc-card-head { margin-bottom: 9px !important; gap: 8px !important; }
+  .fc-card-title { font-size: 13px !important; line-height: 1.25 !important; }
+  .fc-card-icon { width: 30px !important; height: 30px !important; flex-basis: 30px !important; }
+  .fc-grid { gap: 10px !important; }
+  .fc-metric { padding: 10px !important; border-radius: 12px !important; }
+  .fc-metric-value { font-size: 20px !important; }
+  .fc-data-row { padding-block: 8px !important; }
+  .fc-card input, .fc-card select, .fc-card textarea { min-height: 38px; padding: 8px 10px !important; font-size: 13px !important; }
+  .fc-card button { min-height: 36px; padding: 8px 11px !important; font-size: 12px !important; }
+  .fc-card details > summary { min-height: 38px; padding: 8px 10px !important; }
+}
+@media (max-width: 390px) {
+  .fc-app { padding-inline: 9px !important; }
+  .fc-card { padding: 10px !important; }
+  .fc-grid { gap: 8px !important; }
+  .fc-card-title { font-size: 12px !important; }
+}
