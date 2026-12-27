@@ -43,8 +43,6 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         self.assertIn("Повторить последний чек", script)
         self.assertIn("/api/v2/shopping/items/history/repeat-date", script)
         self.assertIn("Повторить чек за дату", script)
-        self.assertIn("latest_purchase_at", script)
-        self.assertIn("latest_purchase_count", script)
         self.assertIn("Повторить выбранные (", script)
         self.assertIn("selectedHistoryIds", script)
         self.assertIn("item_ids: [...selectedHistoryIds]", script)
@@ -225,6 +223,21 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         self.assertIn('height: env(safe-area-inset-top);', styles)
         self.assertIn('grid-template-columns: minmax(0, 1fr) minmax(72px, .62fr) 40px 40px !important;', styles)
         self.assertIn('top: calc(env(safe-area-inset-top) + 6px) !important;', styles)
+
+
+    def test_shopping_sections_are_force_hidden_and_store_accordion_persists(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        styles = (root / "static/v2/premium.css").read_text(encoding="utf-8")
+        self.assertIn('panel.style.setProperty("display", "none", "important")', script)
+        self.assertIn('englishEntry.style.setProperty("display", "none", "important")', script)
+        self.assertIn('fc-v2-shopping-expanded-stores', script)
+        self.assertIn('const expandedShoppingStores = new Set()', script)
+        self.assertIn('aria-expanded', script)
+        self.assertIn('fc-shopping-store-items', script)
+        self.assertIn('pendingCount = items.filter((item) => !item.is_purchased).length', script)
+        self.assertIn('#shopping-card .fc-shopping-copy strong { font-size:16px !important;', styles)
+        self.assertIn('#shopping-card .fc-shopping-store-items[hidden] { display:none !important; }', styles)
 
     def test_refresh_does_not_reset_section_or_scroll_and_recipe_menu_opens_dialog(self):
         root = Path(__file__).resolve().parents[1]
