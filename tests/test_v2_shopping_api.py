@@ -95,6 +95,9 @@ class V2ShoppingApiTests(unittest.TestCase):
                 json={"name": "  Магнит  "}, headers=headers)
             self.assertEqual(store.status_code, 201, store.text)
             store_id = store.json()["id"]
+            dashboard = solo.get("/api/v2/dashboard/snapshot")
+            self.assertEqual(dashboard.status_code, 200, dashboard.text)
+            self.assertIn("Магнит", {row["store_name"] for row in dashboard.json()["shopping"]["stores"]})
             renamed = solo.patch(f"/api/v2/shopping/items/stores/{store_id}",
                 json={"name": "Магнит у дома"}, headers=headers)
             self.assertEqual(renamed.status_code, 200)
