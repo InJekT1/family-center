@@ -1156,3 +1156,63 @@ input, select, textarea { color-scheme: inherit; }
 .fc-shopping-store-group { display:inline-flex; align-items:center; min-height:38px; margin:0 6px 6px 0; padding:8px 12px; border:1px solid var(--fc-border); border-radius:11px; background:var(--fc-surface-soft); color:var(--fc-text); cursor:pointer; }
 .fc-shopping-store-group.is-expanded { border-color:var(--fc-accent); background:color-mix(in srgb,var(--fc-accent) 13%,var(--fc-surface)); }
 .fc-shopping-trash-button { width:38px; height:38px; min-width:38px; padding:0; }
+
+
+/* iPhone notch/status-bar background and compact four-control shopping entry. */
+@media (max-width: 768px) {
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    height: env(safe-area-inset-top);
+    z-index: 19;
+    background: var(--fc-bg);
+    pointer-events: none;
+  }
+  .fc-topbar {
+    top: calc(env(safe-area-inset-top) + 6px) !important;
+    background: var(--fc-surface) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .fc-app { padding-top: calc(12px + env(safe-area-inset-top)) !important; }
+}
+#shopping-entry .fc-shopping-form {
+  box-sizing: border-box;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) minmax(72px, .62fr) 40px 40px !important;
+  gap: 5px !important;
+  padding: 6px !important;
+}
+#shopping-entry .fc-shopping-form input[name="title"] {
+  min-width: 0 !important;
+  width: 100%;
+  padding-inline: 8px;
+  font-size: 14px;
+}
+#shopping-entry .fc-shopping-form select {
+  min-width: 0 !important;
+  width: 100%;
+  padding-inline: 4px;
+  font-size: 12px;
+}
+#shopping-entry .fc-shopping-form button {
+  width: 40px !important;
+  min-width: 40px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+}
+#shopping-entry .fc-shopping-form .fc-shopping-voice-stop[hidden] { display: none !important; }
+#shopping-card #shopping-list .fc-shopping-store-group {
+  display: block;
+  width: 100%;
+  margin: 8px 0 2px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--fc-surface-soft);
+  color: var(--fc-text);
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1.3;
+}
