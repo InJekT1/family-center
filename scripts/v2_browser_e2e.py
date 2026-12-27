@@ -446,6 +446,7 @@ def run_browser_checks(base_url: str) -> None:
             )
 
         print("English browser checks passed: A1-C2 20-question exams, error recovery, persistence, A2/B1 four skills.")
+        page.locator("#english-close").click()
         page.locator('[data-section-target="today"]').click()
         assert page.locator("#english-app").is_hidden()
         assert page.locator("#english-card").is_hidden()

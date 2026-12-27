@@ -401,6 +401,10 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn('page.locator("#english-hub-back").click()', browser)
         self.assertIn('second_page.locator(\'[data-english-hub-target="stats"]\').click()', browser)
 
+    def test_browser_smoke_closes_fullscreen_english_workspace_before_dashboard_navigation(self):
+        browser = (ROOT / "scripts/v2_browser_e2e.py").read_text(encoding="utf-8")
+        self.assertIn('page.locator("#english-close").click()', browser)
+
     def test_returning_c1_c2_learners_wait_for_deferred_course_packs(self):
         self.assertIn('window.FCV2EnglishEnsureDeferred = ensureDeferred', self.loader)
         self.assertIn('if (state.level === "C1" || state.level === "C2")', self.script)
