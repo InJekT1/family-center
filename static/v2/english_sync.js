@@ -23,6 +23,16 @@
     if (left && right && typeof left === "object" && typeof right === "object") {
       if (Array.isArray(left) && Array.isArray(right)) {
         if (path === "completedDates") return normalizeCompletedDates([...left, ...right]);
+        if (path === "readingDictionary") {
+          const values = new Map();
+          [...left, ...right].forEach((item) => {
+            if (!item || typeof item.en !== "string") return;
+            const key = item.en.trim().toLowerCase();
+            const previous = values.get(key);
+            if (!previous || String(item.savedAt || "") >= String(previous.savedAt || "")) values.set(key, item);
+          });
+          return [...values.values()].slice(-1000);
+        }
         const values = [...left];
         const seen = new Set(values.map((item) => JSON.stringify(item)));
         right.forEach((item) => {
