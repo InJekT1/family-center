@@ -5,7 +5,8 @@ from sqlalchemy.orm import Session
 
 from ...modules.identity.models import User
 from ...modules.finance.models import FinanceTransaction
-from ...modules.finance.service import get_or_create_current_period\nfrom .models import ShoppingItem, ShoppingReceipt
+from ...modules.finance.service import get_or_create_current_period
+from .models import ShoppingItem, ShoppingReceipt
 from .schemas import ShoppingItemCreate, ShoppingItemUpdate
 
 
