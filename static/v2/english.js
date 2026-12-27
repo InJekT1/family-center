@@ -829,10 +829,11 @@
     state.completedLevels = Array.isArray(state.completedLevels) ? state.completedLevels : [];
     state.completedLessons = Array.isArray(state.completedLessons) ? state.completedLessons : [];
     const levelIndex = levels.indexOf(level);
-    levels.slice(1, levelIndex + 1).forEach((previousLevel) => {
+    levels.slice(0, levelIndex).forEach((previousLevel) => {
       if (!state.completedLevels.includes(previousLevel)) state.completedLevels.push(previousLevel);
       state.completedLessons.push(previousLevel + ":placement-complete");
-      words.filter((word) => word.level === previousLevel).forEach((word) => {
+      const priorWords = previousLevel === "A0" ? alphabet : words.filter((word) => word.level === previousLevel);
+      priorWords.forEach((word) => {
         if (!state.known.includes(word.id)) state.known.push(word.id);
       });
     });
