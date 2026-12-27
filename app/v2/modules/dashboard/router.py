@@ -41,7 +41,11 @@ def build_dashboard_router(session_dependency):
         )
         open_tasks = [task for task in tasks if not task.is_completed]
         completed_tasks = [task for task in tasks if task.is_completed]
-        shopping_items = list_items(db, user, include_purchased=False)
+        shopping_items = [
+        item for item in list_items(db, user, include_purchased=True)
+        if item.receipt_id is None
+    ]
+    shopping_active_count = sum(1 for item in shopping_items if not item.is_purchased)
         weekly_meals = list_week(db, user)
         dated_meals = list_dated_slots(db, user, today, today + timedelta(days=30))
         recipes = list_recipes(db, user)
@@ -88,7 +92,7 @@ def build_dashboard_router(session_dependency):
             },
             "finance": None,
             "shopping": {
-                "active_count": len(shopping_items),
+                "active_count": shopping_active_count,
                 "items": [serialize_item(item) for item in shopping_items],
                 "stores": store_summary(db, user),
             },
