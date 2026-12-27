@@ -1,20 +1,37 @@
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from ...modules.identity.models import User
 from ..recipes.service import _ingredient_parts, get_recipe
 from ..shopping.models import ShoppingItem
+from ..shopping.service import shopping_scope_clause
 from .models import DatedMealPlan, WeeklyMealPlan
 from .schemas import MEAL_TYPES, MealSlotUpdate
 
 
+
+def _meal_scope_clause(model, user: User):
+    personal = and_(model.family_id.is_(None), model.user_id == user.id)
+    if user.family_id is not None:
+        return or_(model.family_id == user.family_id, personal)
+    return personal
+
+
+def _meal_write_scope(model, user: User):
+    if user.family_id is not None:
+        return model.family_id == user.family_id
+    return and_(model.family_id.is_(None), model.user_id == user.id)
+
+
+def _new_meal_owner(user: User) -> dict:
+    return {"family_id": user.family_id, "user_id": None if user.family_id is not None else user.id}
+
+
 def list_week(db: Session, user: User) -> list[dict]:
-    if user.family_id is None:
-        return []
     rows = db.scalars(select(WeeklyMealPlan).where(
-        WeeklyMealPlan.family_id == user.family_id
+        _meal_scope_clause(WeeklyMealPlan, user)
     ).order_by(WeeklyMealPlan.day_index, WeeklyMealPlan.meal_type)).all()
     return [_serialize_weekly(db, row, user) for row in rows]
 
@@ -50,19 +67,17 @@ def _validated_recipe(db: Session, user: User, recipe_id: int | None):
 def set_weekly_slot(
     db: Session, user: User, day_index: int, meal_type: str, payload: MealSlotUpdate
 ) -> dict:
-    if user.family_id is None:
-        raise ValueError("Пользователь не состоит в семье")
     if day_index not in range(7) or meal_type not in MEAL_TYPES:
         raise ValueError("Некорректный день или приём пищи")
     recipe = _validated_recipe(db, user, payload.recipe_id)
     row = db.scalar(select(WeeklyMealPlan).where(
-        WeeklyMealPlan.family_id == user.family_id,
+        _meal_write_scope(WeeklyMealPlan, user),
         WeeklyMealPlan.day_index == day_index,
         WeeklyMealPlan.meal_type == meal_type,
     ))
     if row is None:
         row = WeeklyMealPlan(
-            family_id=user.family_id, day_index=day_index, meal_type=meal_type
+            **_new_meal_owner(user), day_index=day_index, meal_type=meal_type
         )
         db.add(row)
     row.recipe_id = recipe.id if recipe else None
@@ -74,10 +89,10 @@ def set_weekly_slot(
 
 
 def delete_weekly_slot(db: Session, user: User, day_index: int, meal_type: str) -> bool:
-    if user.family_id is None or day_index not in range(7) or meal_type not in MEAL_TYPES:
+    if day_index not in range(7) or meal_type not in MEAL_TYPES:
         return False
     row = db.scalar(select(WeeklyMealPlan).where(
-        WeeklyMealPlan.family_id == user.family_id,
+        _meal_write_scope(WeeklyMealPlan, user),
         WeeklyMealPlan.day_index == day_index,
         WeeklyMealPlan.meal_type == meal_type,
     ))
@@ -91,10 +106,8 @@ def delete_weekly_slot(db: Session, user: User, day_index: int, meal_type: str) 
 def list_dated_slots(
     db: Session, user: User, from_date: date, to_date: date
 ) -> list[dict]:
-    if user.family_id is None:
-        return []
     rows = db.scalars(select(DatedMealPlan).where(
-        DatedMealPlan.family_id == user.family_id,
+        _meal_scope_clause(DatedMealPlan, user),
         DatedMealPlan.plan_date >= from_date,
         DatedMealPlan.plan_date <= to_date,
     ).order_by(DatedMealPlan.plan_date, DatedMealPlan.meal_type)).all()
@@ -104,19 +117,17 @@ def list_dated_slots(
 def set_dated_slot(
     db: Session, user: User, plan_date: date, meal_type: str, payload: MealSlotUpdate
 ) -> dict:
-    if user.family_id is None:
-        raise ValueError("Пользователь не состоит в семье")
     if meal_type not in MEAL_TYPES:
         raise ValueError("Некорректный приём пищи")
     recipe = _validated_recipe(db, user, payload.recipe_id)
     row = db.scalar(select(DatedMealPlan).where(
-        DatedMealPlan.family_id == user.family_id,
+        _meal_write_scope(DatedMealPlan, user),
         DatedMealPlan.plan_date == plan_date,
         DatedMealPlan.meal_type == meal_type,
     ))
     if row is None:
         row = DatedMealPlan(
-            family_id=user.family_id, plan_date=plan_date, meal_type=meal_type
+            **_new_meal_owner(user), plan_date=plan_date, meal_type=meal_type
         )
         db.add(row)
     row.recipe_id = recipe.id if recipe else None
@@ -128,10 +139,10 @@ def set_dated_slot(
 
 
 def delete_dated_slot(db: Session, user: User, plan_date: date, meal_type: str) -> bool:
-    if user.family_id is None or meal_type not in MEAL_TYPES:
+    if meal_type not in MEAL_TYPES:
         return False
     row = db.scalar(select(DatedMealPlan).where(
-        DatedMealPlan.family_id == user.family_id,
+        _meal_write_scope(DatedMealPlan, user),
         DatedMealPlan.plan_date == plan_date,
         DatedMealPlan.meal_type == meal_type,
     ))
@@ -182,10 +193,8 @@ def dated_ingredients(
 def _add_ingredients_to_shopping(
     db: Session, user: User, ingredients: list[str], store_name: str, notes: str
 ) -> dict:
-    if user.family_id is None:
-        raise ValueError("Пользователь не состоит в семье")
     existing = db.scalars(select(ShoppingItem).where(
-        ShoppingItem.family_id == user.family_id,
+        shopping_scope_clause(ShoppingItem, user),
         ShoppingItem.is_purchased.is_(False),
     )).all()
     existing_keys = {" ".join(item.title.split()).casefold() for item in existing}
@@ -243,8 +252,6 @@ def apply_weekly_template(
     replace_existing: bool = False
 ) -> dict:
     """Repeat the weekly template over a bounded date range without accidental overwrites."""
-    if user.family_id is None:
-        raise ValueError("Пользователь не состоит в семье")
     if not 1 <= days <= 31:
         raise ValueError("Количество дней должно быть от 1 до 31")
     template = list_week(db, user)
@@ -263,7 +270,7 @@ def apply_weekly_template(
                 if source is None:
                     continue
                 existing = db.scalar(select(DatedMealPlan).where(
-                    DatedMealPlan.family_id == user.family_id,
+                    _meal_write_scope(DatedMealPlan, user),
                     DatedMealPlan.plan_date == plan_date,
                     DatedMealPlan.meal_type == meal_type,
                 ))
@@ -273,7 +280,7 @@ def apply_weekly_template(
                 recipe = _validated_recipe(db, user, source["recipe_id"])
                 if existing is None:
                     existing = DatedMealPlan(
-                        family_id=user.family_id, plan_date=plan_date,
+                        **_new_meal_owner(user), plan_date=plan_date,
                         meal_type=meal_type,
                     )
                     db.add(existing)
