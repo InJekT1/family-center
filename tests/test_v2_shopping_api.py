@@ -597,9 +597,19 @@ class V2ShoppingApiTests(unittest.TestCase):
         after_checkout = self.client.get("/api/v2/dashboard/snapshot").json()["shopping"]
         self.assertEqual([row["title"] for row in after_checkout["items"]], ["Яблоки"])
     def test_receipt_checkout_debits_selected_target_fund(self):
+        income = self.client.post("/api/v2/finance/transactions", json={
+            "entry_type": "income", "category": "Зарплата", "amount": 500,
+        }, headers=self.headers())
+        self.assertEqual(income.status_code, 201, income.text)
         funds = self.client.get("/api/v2/finance/accounts/shopping-funds")
         self.assertEqual(funds.status_code, 200, funds.text)
         products = next(row for row in funds.json()["items"] if row["name"] == "Продукты")
+        topup = self.client.post(
+            f"/api/v2/finance/accounts/shopping-funds/{products['id']}/topup",
+            json={"action": "add", "amount": 200, "comment": "Пополнение"},
+            headers=self.headers(),
+        )
+        self.assertEqual(topup.status_code, 200, topup.text)
         item = self.client.post("/api/v2/shopping/items", json={"title": "Молоко"}, headers=self.headers()).json()
         self.client.patch(f"/api/v2/shopping/items/{item['id']}", json={"is_purchased": True}, headers=self.headers())
         checkout = self.client.post("/api/v2/shopping/items/checkout", json={
@@ -609,8 +619,11 @@ class V2ShoppingApiTests(unittest.TestCase):
         self.assertEqual(checkout.status_code, 201, checkout.text)
         refreshed = self.client.get("/api/v2/finance/accounts/shopping-funds").json()
         balance = next(row["balance"] for row in refreshed["items"] if row["name"] == "Продукты")
-        self.assertEqual(balance, -120)
-        self.assertEqual(self.client.get("/api/v2/finance/summary").json()["expense"], 120)
+        self.assertEqual(balance, 80)
+        summary = self.client.get("/api/v2/finance/summary").json()
+        self.assertEqual(summary["income"], 500)
+        self.assertEqual(summary["expense"], 120)
+        self.assertEqual(refreshed["general_budget_balance"], 300)
 
 
 
