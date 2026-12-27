@@ -219,6 +219,12 @@
       if (button.dataset.englishTab === name) button.setAttribute("aria-current", "page");
       else button.removeAttribute("aria-current");
     });
+    const tabs = app.querySelector(".fc-english-tabs");
+    if (tabs) tabs.hidden = name === "hub";
+    const hubBack = $("#english-hub-back");
+    if (hubBack) hubBack.hidden = name === "hub";
+    const hub = $("#english-hub");
+    if (hub) hub.hidden = name !== "hub";
     if (name === "stats") updateStats();
   };
   const updateLevel = () => {
@@ -284,6 +290,12 @@
     }).join(" · ");
     $("#english-stat-skills").textContent = "Навыки: " + skillSummary;
     updateLevel();
+    const hubWords = $("#english-hub-words");
+    const hubStreak = $("#english-hub-streak");
+    const hubMistakes = $("#english-hub-mistakes");
+    if (hubWords) hubWords.textContent = state.known.length;
+    if (hubStreak) hubStreak.textContent = dailyStreak();
+    if (hubMistakes) hubMistakes.textContent = Object.keys(state.mistakes || {}).length;
     renderDailyPlan();
     $("#english-stat-minutes").textContent = state.daily.totalMinutes;
     $("#english-stat-days").textContent = state.daily.completedDates.length;
@@ -733,7 +745,7 @@
       await loadServerProgressSummary();
       app.hidden = false;
       document.getElementById("english-card").hidden = true;
-      showView("learn");
+      showView(state.level ? "hub" : "learn");
       $("#english-onboarding").hidden = !!state.level;
       $("#english-daily-plan").hidden = !state.level;
       $("#english-lesson").hidden = !state.level;
@@ -751,6 +763,7 @@
   $("#english-close").addEventListener("click", () => {
     app.hidden = true;
     document.getElementById("english-card").hidden = false;
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
   });
   document.querySelectorAll("[data-section-target]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -760,6 +773,35 @@
       }
     });
   });
+  $("#english-hub-back").addEventListener("click", () => { showView("hub"); updateStats(); });
+  app.querySelectorAll("[data-english-hub-target]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const target = button.dataset.englishHubTarget;
+      if (target === "mistakes") {
+        reviewFilter = "mistakes";
+        app.querySelectorAll("[data-english-review-filter]").forEach((filter) => {
+          const active = filter.dataset.englishReviewFilter === "mistakes";
+          filter.setAttribute("aria-pressed", String(active));
+        });
+        showView("words");
+        renderWord();
+      } else {
+        showView(target);
+        if (target === "words") renderWord();
+        if (target === "games") renderGame();
+        if (target === "learn" && state.level) { renderLesson(); renderGrammar(); }
+        if (target === "stats") updateStats();
+      }
+    });
+  });
+  app.querySelectorAll("[data-read-word]").forEach((button) => {
+    button.addEventListener("click", () => {
+      $("#english-reading-term").textContent = button.dataset.readWord;
+      $("#english-reading-translation").textContent = button.dataset.readTranslation;
+      $("#english-reading-word-card").hidden = false;
+    });
+  });
+  $("#english-reading-speak").addEventListener("click", () => speak($("#english-reading-term").textContent, 0.82));
   $("#english-grammar-topic").addEventListener("change", () => { grammarIndex = Number($("#english-grammar-topic").value) || 0; renderGrammar(); });
   $("#english-grammar-next").addEventListener("click", () => { grammarIndex = (grammarIndex + 1) % grammarCatalog().length; renderGrammar(); });
   app.querySelectorAll("[data-english-tab]").forEach((button) => {
