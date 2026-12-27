@@ -577,6 +577,7 @@
           const count = Number(store.active_count || 0) + Number(store.purchased_count || 0);
           line.className = "fc-shopping-store-group";
           line.dataset.latestPurchaseAt = store.latest_purchase_at || "";
+          line.dataset.latestPurchaseCount = String(store.latest_purchase_count || 0);
           line.textContent = store.store_name + " (" + count + ")";
           storeSummary.append(line);
         });
