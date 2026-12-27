@@ -123,6 +123,7 @@
     });
     // Keep the viewport stable during dashboard data refreshes.
   };
+  window.FCV2SetSection = setSection;
   document.querySelectorAll("[data-section-target]").forEach((button) => {
     button.addEventListener("click", () => setSection(button.dataset.sectionTarget));
   });
@@ -985,6 +986,7 @@
     window.FCV2Birthdays.render(snapshot, { apiRequest, showDashboard });
 
     window.FamilyCenterCalendar?.render({ snapshot, apiRequest, refreshDashboard: showDashboard });
+    setSection(activeSection);
   };
 
   let selectedCalendarDate = "";
@@ -1054,6 +1056,8 @@
     const title = document.getElementById("today-title");
     if (snapshot.family?.name) title.textContent = "Сегодня · " + snapshot.family.name;
     renderDashboard(snapshot);
+    // Reassert section isolation after the complete data refresh.
+    setSection(activeSection);
     if (settingsController) {
       await settingsController.load().catch((error) => {
         document.getElementById("dashboard-note").textContent = error.message;
@@ -1954,7 +1958,7 @@
     const splitAtConjunctions = (value) => value.split(/\s+и\s+/i).map((part) => part.trim()).filter(Boolean);
     const clean = (value) => value.trim().replace(/^\s*(?:и|а)\s+/i, "").replace(/\s+/g, " ");
     if (hasExplicitSeparators) {
-      return normalized.split(/[,;\n]+/).flatMap(splitAtConjunctions).map(clean).filter((item) => item.length > 1);
+      return normalized.split(/[,;\n]+|\s+и\s+/i).map(clean).filter((item) => item.length > 1);
     }
     const products = [];
     const adjectiveEndings = /(?:ая|яя|ое|ее|ый|ий|ой|ые|ие|ого|его|ому|ему|ую|юю)$/i;
