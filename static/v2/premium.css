@@ -1005,3 +1005,74 @@ input, select, textarea { color-scheme: inherit; }
   .fc-shopping-store-row input { grid-column:1 / -1; }
   .fc-card-actions { gap:5px; }
 }
+
+
+/* iPhone safe-area and one-handed shopping layout refinements. */
+@media (max-width: 768px) {
+  .fc-app { padding-top: calc(12px + env(safe-area-inset-top)) !important; }
+  .fc-topbar {
+    top: env(safe-area-inset-top) !important;
+    margin-bottom: 16px !important;
+    background: var(--fc-surface) !important;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .fc-shopping-tabs { top: calc(74px + env(safe-area-inset-top)) !important; }
+}
+.fc-shopping-entry { position: relative; z-index: 9; min-width: 0; }
+.fc-shopping-entry[hidden] { display: none !important; }
+#shopping-entry .fc-shopping-form {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(92px,.55fr) 44px 44px;
+  gap: 7px;
+  align-items: center;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--fc-border);
+  border-radius: 17px;
+  background: var(--fc-surface);
+  box-shadow: var(--fc-shadow);
+}
+#shopping-entry .fc-shopping-form input[name="title"] { min-width: 0; }
+#shopping-entry .fc-shopping-form select { min-width: 0; width: 100%; }
+#shopping-entry .fc-shopping-form button { width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0 !important; }
+.fc-shopping-voice { border: 1px solid var(--fc-border); border-radius: 13px; background: var(--fc-surface-soft); color: var(--fc-text); font-size: 17px !important; }
+.fc-shopping-voice.is-listening { color: var(--fc-accent-strong); border-color: var(--fc-accent); animation: fc-mic-pulse 1.15s ease-in-out infinite; }
+.fc-shopping-voice-status { min-height: 1.1em; margin: 4px 5px 0; color: var(--fc-muted); font-size: 11px; }
+@keyframes fc-mic-pulse { 0%,100% { box-shadow: 0 0 0 0 color-mix(in srgb,var(--fc-accent) 28%,transparent); } 50% { box-shadow: 0 0 0 7px transparent; } }
+#shopping-card .fc-shopping-filters, #shopping-card #shopping-history-toggle, #shopping-card #shopping-receipts-toggle { display: none !important; }
+#shopping-card .fc-card-head { display: none !important; }
+#shopping-card .fc-shopping-view-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
+#shopping-card #shopping-filter-summary:empty { display:none; }
+#shopping-card #shopping-store-summary { margin-bottom:8px; }
+#meals-card > .fc-card-head { display:none !important; }
+.fc-meal-day-switch { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; padding:5px; border:1px solid var(--fc-border); border-radius:14px; background:var(--fc-surface); }
+.fc-meal-day-switch button { min-width:0; min-height:38px; padding:6px 2px; border:0; border-radius:10px; background:transparent; color:var(--fc-muted); font-size:12px; font-weight:700; }
+.fc-meal-day-switch button[aria-pressed="true"] { background:var(--fc-surface-soft); color:var(--fc-accent); box-shadow:inset 0 0 0 1px var(--fc-border); }
+.fc-meal-day-slots-selected { display:grid; grid-template-columns:1fr; gap:10px; margin:12px 0 14px; }
+.fc-meal-slot-card { display:grid; gap:7px; width:100%; min-height:90px; padding:17px; border:1px solid var(--fc-border); border-radius:17px; background:var(--fc-surface); color:var(--fc-text); text-align:left; box-shadow:var(--fc-shadow); }
+.fc-meal-slot-card strong { color:var(--fc-muted); font-size:12px; }
+.fc-meal-slot-card span { font-size:16px; font-weight:650; overflow-wrap:anywhere; }
+.fc-meal-slot-card:not(.is-filled) span { color:var(--fc-muted); font-weight:500; }
+#weekly-menu-ingredients-open { width:100%; min-height:46px; font-size:12px; }
+.fc-archive-recipes, .fc-archive-history { display:none; }
+#shopping-workspace[data-shopping-tab="archive"] .fc-archive-recipes,
+#shopping-workspace[data-shopping-tab="archive"] .fc-archive-history { display:block; }
+#shopping-workspace[data-shopping-tab="archive"] #meals-card { display:grid; gap:14px; }
+#shopping-workspace[data-shopping-tab="archive"] .fc-meal-day-switch,
+#shopping-workspace[data-shopping-tab="archive"] #meal-week-summary,
+#shopping-workspace[data-shopping-tab="archive"] #meal-week-list,
+#shopping-workspace[data-shopping-tab="archive"] #weekly-menu-ingredients-open { display:none !important; }
+.fc-shopping-section-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:2px 0 9px; }
+.fc-shopping-section-head h2 { margin:0; font-size:15px; font-weight:700; }
+#shopping-history-archive-list, #shopping-receipts-archive-list { display:grid; gap:5px; }
+#shopping-history-archive-list:empty::after, #shopping-receipts-archive-list:empty::after { content:"История загрузится при открытии вкладки."; color:var(--fc-muted); font-size:12px; }
+#meal-slot-dialog .fc-meal-form { display:grid; gap:12px; }
+#meal-slot-clear { width:100%; }
+@media (max-width: 390px) {
+  #shopping-entry .fc-shopping-form { grid-template-columns:minmax(0,1fr) 42px 42px; }
+  #shopping-entry .fc-shopping-form select { grid-column:1 / -1; grid-row:2; }
+  #shopping-entry .fc-shopping-form .fc-shopping-voice { grid-column:2; grid-row:1; }
+  #shopping-entry .fc-shopping-form button[type="submit"] { grid-column:3; grid-row:1; }
+}
+@media (prefers-reduced-motion: reduce) { .fc-shopping-voice.is-listening { animation:none; } }
