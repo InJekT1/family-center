@@ -184,6 +184,8 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         self.assertNotIn('window.scrollTo({ top: 0, behavior: "smooth" });', script)
         self.assertIn('document.getElementById("meal-slot-dialog").showModal();', script)
         self.assertIn('id="meal-slot-type"', template)
+        self.assertIn('id="meal-slot-day"', template)
+        self.assertIn('hiddenForm.elements.day_index.value = document.getElementById("meal-slot-day").value;', script)
         self.assertIn('initial-scale=1.0', template)
         self.assertIn('font-size: 16px;', styles)
 
