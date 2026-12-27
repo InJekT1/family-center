@@ -172,21 +172,48 @@ def run_browser_checks(base_url: str) -> None:
         page.locator("#home-list").get_by_text("Тестовый пылесос", exact=True).wait_for(timeout=10000)
         assert page.locator("#home-list").get_by_text("Тестовый пылесос", exact=True).count() == 1
 
-        # Compact English course: zero-level path, saved progress, vocabulary, and listening game.
+        # English: beginner path, five-word lesson, placement transition, dictionary and games.
         page.locator("#english-open").click()
         page.locator("#english-app").wait_for(state="visible")
         page.locator("#english-onboarding").wait_for(state="visible")
         page.locator("#english-start-zero").click()
-        assert page.locator("#english-lesson-term").inner_text() == "A"
-        page.locator("#english-lesson-known").click()
-        assert page.locator("#english-lesson-term").inner_text() == "B"
+        assert page.locator("#english-lesson-words .fc-english-lesson-word").count() == 5
+        assert page.locator("#english-lesson-exercises .fc-english-lesson-exercise").count() == 5
+        page.evaluate("""() => {
+          document.querySelectorAll('#english-lesson-exercises .fc-english-lesson-exercise').forEach((group, index) => {
+            const wordId = document.querySelectorAll('#english-lesson-words .fc-english-lesson-word')[index].dataset.wordId;
+            group.querySelector('[data-lesson-answer="' + wordId + '"]').click();
+          });
+        }""")
+        page.locator("#english-lesson-complete").click()
+        page.locator("#english-change-level").click()
+        page.locator("#english-start-test").click()
+        for question_number in range(16):
+            page.locator("#english-answers button").first.click()
+            page.locator("#english-test-next").click()
+        page.locator("#english-placement-result").wait_for(state="visible")
+        assert "A1" in page.locator("#english-result-title").inner_text()
+        page.locator("#english-result-start").click()
+        assert "A1" in page.locator("#english-lesson-level").inner_text()
+        assert "Урок 1" in page.locator("#english-lesson-level").inner_text()
+        placement_state = page.evaluate(
+            "(key) => JSON.parse(localStorage.getItem(key) || '{}')",
+            "fc-v2-english-progress-v3:" + str(page.evaluate("() => fetch('/api/v2/auth/me').then(r => r.json()).then(d => d.user.id)")),
+        )
+        assert "A0" in placement_state.get("completedLevels", [])
+        assert len(placement_state.get("known", [])) >= 26
+
         page.locator('[data-english-tab="words"]').click()
         page.locator("#english-word-favorite").click()
         page.locator('[data-english-tab="games"]').click()
-        page.locator('[data-english-game-mode="listen"]').click()
-        assert page.locator("#english-game-term").inner_text() == "Прослушай слово"
+        assert page.locator("#english-pairs-grid [data-pair-index]").count() == 8
+        page.locator('[data-english-game="builder"]').click()
+        assert page.locator("#english-game-stage [data-builder-index]").count() >= 3
+        page.locator('[data-english-game="sprint"]').click()
+        page.locator('[data-game-action="sprint-start"]').click()
+        assert page.locator("#english-sprint-timer").inner_text().endswith("сек.")
         page.locator('[data-english-tab="stats"]').click()
-        assert page.locator("#english-stat-words").inner_text() == "1"
+        assert int(page.locator("#english-stat-words").inner_text()) >= 26
 
         # Full assessment lifecycle: answer all 20 questions, persist errors, retry one correctly.
         # The exam lives inside the Learn view; opening its details element is not enough
