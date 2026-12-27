@@ -21,7 +21,7 @@ def build_shopping_router(session_dependency):
             result = service.checkout_active_items(
                 db, user, payload.store_name, payload.receipt_total,
                 payload.add_to_budget, request.app.state.settings.timezone_name,
-                item_ids=payload.item_ids,
+                item_ids=payload.item_ids, fund_account_id=payload.fund_account_id,
             )
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
