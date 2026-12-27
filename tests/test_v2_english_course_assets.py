@@ -375,8 +375,13 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertLess(open_handler.index('app.hidden = false'), open_handler.index('await loadProgressForCurrentUser()'))
         self.assertIn('$("#english-sync-status").textContent = error.message', open_handler)
 
-    def test_english_module_downloads_in_parallel_and_prefetches_after_first_paint(self):
+    def test_english_module_downloads_core_in_parallel_and_defers_large_advanced_packs(self):
         self.assertIn('Promise.all(sources.filter((src) => !loaded.has(src)).map(loadScript))', self.loader)
+        self.assertIn('const deferredSources = [', self.loader)
+        self.assertIn('"/assets/v2/english_content_c1.js"', self.loader)
+        self.assertIn('"/assets/v2/english_content_c2.js"', self.loader)
+        self.assertIn('ensureDeferred().catch', self.loader)
+        self.assertIn('deferredSources.every((src) => loaded.has(src))', self.loader)
         self.assertIn('link.rel = "prefetch"', self.loader)
         self.assertIn('requestIdleCallback(prefetch', self.loader)
 
