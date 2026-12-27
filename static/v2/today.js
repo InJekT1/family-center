@@ -547,53 +547,42 @@
     const storeSummary = document.getElementById("shopping-store-summary");
     if (storeSummary) {
       storeSummary.replaceChildren();
-      const stores = (snapshot.shopping?.stores || []).filter((store) => Number(store.active_count || 0) + Number(store.purchased_count || 0) > 0).concat((snapshot.shopping?.items || []).some((item) => !item.store_name) ? [{ store_name: "Без магазина", active_count: (snapshot.shopping?.items || []).filter((item) => !item.store_name && !item.is_purchased).length, purchased_count: (snapshot.shopping?.items || []).filter((item) => !item.store_name && item.is_purchased).length }] : []).sort((a, b) => (Number(b.active_count || 0) + Number(b.purchased_count || 0)) - (Number(a.active_count || 0) + Number(a.purchased_count || 0)) || String(a.store_name).localeCompare(String(b.store_name), "ru"));
-      if (!stores.some((store) => store.store_name === activeShoppingStoreGroup)) activeShoppingStoreGroup = "";
-      if (!stores.length) {
-        const empty = document.createElement("p");
-        empty.className = "fc-list-empty";
-        empty.textContent = "Пока нет товаров, сгруппированных по магазинам.";
-        storeSummary.append(empty);
-      } else {
-        stores.forEach((store) => {
-          const count = Number(store.active_count || 0) + Number(store.purchased_count || 0);
-          const line = document.createElement("button");
-          line.type = "button";
-          line.className = "fc-shopping-store-group" + (activeShoppingStoreGroup === store.store_name ? " is-expanded" : "");
-          line.setAttribute("aria-expanded", String(activeShoppingStoreGroup === store.store_name));
-          line.textContent = store.store_name + " (" + count + ")";
-          line.addEventListener("click", () => {
-            activeShoppingStoreGroup = activeShoppingStoreGroup === store.store_name ? "" : store.store_name;
-            showAllShoppingItems = false;
-            if (latestDashboardSnapshot) renderDashboard(latestDashboardSnapshot);
-          });
-          storeSummary.append(line);
-        });
-      }
+      storeSummary.hidden = true;
     }
-    if (!activeShoppingStoreGroup || !filteredShoppingItems.length) {
+    const groupedStores = new Map();
+    filteredShoppingItems.forEach((item) => {
+      const storeName = (item.store_name || "").trim() || "Без магазина";
+      if (!groupedStores.has(storeName)) groupedStores.set(storeName, []);
+      groupedStores.get(storeName).push(item);
+    });
+    const orderedStoreGroups = [...groupedStores.entries()].sort((a, b) =>
+      b[1].length - a[1].length || a[0].localeCompare(b[0], "ru")
+    );
+    const visibleShoppingItems = orderedStoreGroups.flatMap(([, items]) => items);
+    const shoppingItemsToggle = document.getElementById("shopping-items-toggle");
+    if (shoppingItemsToggle) {
+      shoppingItemsToggle.hidden = true;
+      shoppingItemsToggle.setAttribute("aria-expanded", "true");
+    }
+    if (!visibleShoppingItems.length) {
       const empty = document.createElement("p");
       empty.className = "fc-list-empty";
-      empty.textContent = !shoppingItems.length ? "Список пока пуст." : (activeShoppingStoreGroup ? "В этом магазине пока нет товаров." : "Выберите магазин выше, чтобы открыть его список товаров.");
+      empty.textContent = "Список пока пуст.";
       shoppingList.append(empty);
     }
-    const shoppingItemsToggle = document.getElementById("shopping-items-toggle");
-    const groupedShoppingItems = activeShoppingStoreGroup ? filteredShoppingItems.filter((item) => activeShoppingStoreGroup === "Без магазина" ? !item.store_name : item.store_name === activeShoppingStoreGroup) : [];
-    const visibleShoppingItems = activeShoppingStoreGroup ? (showAllShoppingItems ? groupedShoppingItems : groupedShoppingItems.slice(0, 8)) : [];
-    if (shoppingItemsToggle) {
-      shoppingItemsToggle.hidden = !activeShoppingStoreGroup || groupedShoppingItems.length <= 8;
-      shoppingItemsToggle.textContent = showAllShoppingItems ? "Свернуть список" : "Показать все товары (" + groupedShoppingItems.length + ")";
-      shoppingItemsToggle.setAttribute("aria-expanded", String(showAllShoppingItems));
-      if (!shoppingItemsToggle.dataset.initialized) {
-        shoppingItemsToggle.addEventListener("click", () => {
-          showAllShoppingItems = !showAllShoppingItems;
-          if (latestDashboardSnapshot) renderDashboard(latestDashboardSnapshot);
-        });
-        shoppingItemsToggle.dataset.initialized = "true";
-      }
-    }
     if (shoppingFilterSummary) { shoppingFilterSummary.textContent = ""; shoppingFilterSummary.hidden = true; }
+    let renderedStoreName = "";
     visibleShoppingItems.forEach((item) => {
+      const itemStoreName = (item.store_name || "").trim() || "Без магазина";
+      if (itemStoreName !== renderedStoreName) {
+        renderedStoreName = itemStoreName;
+        const groupHeading = document.createElement("div");
+        groupHeading.className = "fc-shopping-store-group";
+        groupHeading.setAttribute("role", "heading");
+        groupHeading.setAttribute("aria-level", "3");
+        groupHeading.textContent = renderedStoreName + " (" + groupedStores.get(renderedStoreName).length + ")";
+        shoppingList.append(groupHeading);
+      }
       const row = document.createElement("div");
       row.className = "fc-data-row fc-shopping-row" + (item.is_purchased ? " is-purchased" : "");
       const checkbox = document.createElement("input");
@@ -1615,7 +1604,6 @@
         });
         storeRepeat.append(repeatDateInput, repeatDate);
         historyList.append(storeRepeat);
-      }
         const repeatLatest = document.createElement("button");
         repeatLatest.type = "button";
         repeatLatest.className = "fc-small-button";
@@ -1639,6 +1627,7 @@
           }
         });
         storeRepeat.append(repeatLatest);
+      }
       const clearHistory = document.getElementById("shopping-history-clear");
       if (clearHistory) clearHistory.hidden = result.items.length === 0;
       if (result.total > result.items.length) {
