@@ -46,7 +46,7 @@ class FinanceTransaction(Base):
 class FinanceAccount(Base):
     __tablename__ = "finance_accounts_v2"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    family_id: Mapped[int | None] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=True, index=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     balance: Mapped[float] = mapped_column(Float, nullable=False, default=0)
@@ -82,8 +82,8 @@ class FinanceAccountTransfer(Base):
 
 class FinanceAccountEntry(Base):
     __tablename__ = "finance_account_entries_v2"
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    id: Mapped[int | None] = mapped_column(Integer, primary_key=True)
+    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=True, index=True)
     account_id: Mapped[int] = mapped_column(ForeignKey("finance_accounts_v2.id", ondelete="CASCADE"), nullable=False, index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     action: Mapped[str] = mapped_column(String(12), nullable=False)
