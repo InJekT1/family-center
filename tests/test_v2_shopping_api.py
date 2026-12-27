@@ -176,15 +176,6 @@ class V2ShoppingApiTests(unittest.TestCase):
         self.assertEqual(created.status_code, 201)
         original_id = created.json()["id"]
         self.client.patch(f"/api/v2/shopping/items/{original_id}", json={"is_purchased": True}, headers=self.headers())
-        restored = self.client.patch(
-            f"/api/v2/shopping/items/{first.json()['id']}",
-            json={"is_purchased": False}, headers=self.headers(),
-        )
-        self.assertEqual(restored.status_code, 200)
-        # Receipt lines are immutable snapshots; restoring a source item does not rewrite the old receipt.
-        unchanged = self.client.get(f"/api/v2/shopping/items/receipts/{receipt['id']}").json()
-        self.assertEqual(unchanged["item_count"], 2)
-        self.assertEqual({item["title"] for item in unchanged["items"]}, {"Молоко", "Хлеб"})
         repeated = self.client.post("/api/v2/shopping/items/history/repeat",
             json={"item_ids": [original_id]}, headers=self.headers())
         self.assertEqual(repeated.status_code, 201, repeated.text)
@@ -410,6 +401,15 @@ class V2ShoppingApiTests(unittest.TestCase):
         self.assertEqual(finance.status_code, 200)
         self.assertEqual(finance.json()["expense"], 425.50)
 
+        restored = self.client.patch(
+            f"/api/v2/shopping/items/{first.json()['id']}",
+            json={"is_purchased": False}, headers=self.headers(),
+        )
+        self.assertEqual(restored.status_code, 200)
+        # Receipt lines are immutable snapshots; restoring a source item does not rewrite the old receipt.
+        unchanged = self.client.get(f"/api/v2/shopping/items/receipts/{receipt['id']}").json()
+        self.assertEqual(unchanged["item_count"], 2)
+        self.assertEqual({item["title"] for item in unchanged["items"]}, {"Молоко", "Хлеб"})
         repeated = self.client.post(
             f"/api/v2/shopping/items/receipts/{receipt['id']}/repeat",
             headers=self.headers(),
