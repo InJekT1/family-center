@@ -184,7 +184,7 @@ class V2ShoppingAccordionAndVoiceRegressionTests(unittest.TestCase):
         self.assertNotIn('id="shopping-history-toggle"', shopping_card)
         self.assertNotIn('id="shopping-receipts-toggle"', shopping_card)
         self.assertNotIn('id="shopping-history-clear"', shopping_card)
-        self.assertIn('id="shopping-history-toggle"', self.template.split('id="shopping-history-archive"', 1)[1])
+        self.assertIn('id="shopping-receipts-clear"', self.template.split('id="shopping-history-archive"', 1)[1])
 
     def test_dashboard_renderer_has_no_orphaned_legacy_shopping_loop_tail(self):
         renderer = self.script.split("const renderDashboard = (snapshot) => {", 1)[1].split("const mealData = snapshot.meals || {};", 1)[0]
