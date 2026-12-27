@@ -57,9 +57,16 @@
     });
     return output;
   };
-  const words = (window.FC_ENGLISH_A1_FULL || []).map(([id, en, ru, pronunciation, example, exampleRu, topic]) => ({
+  const buildWordCatalog = () => (window.FC_ENGLISH_A1_FULL || []).map(([id, en, ru, pronunciation, example, exampleRu, topic]) => ({
     id, en, ru, pronunciation, example, exampleRu, topic, level: "A1"
   })).concat(legacyLevelWords, importedVocabulary());
+  let words = buildWordCatalog();
+  // Deferred C1/C2 packs arrive after the initial workspace boot; rebuild the lesson catalog
+  // so advanced-level lessons and SRS see the same vocabulary as exams and statistics.
+  window.FCV2EnglishRefreshVocabulary = () => {
+    words = buildWordCatalog();
+    return words.length;
+  };
   const questions = [
     ["A1","Choose the correct word: «яблоко»",["apple","apply","April"],0],
     ["A1","Complete: I ___ a student.",["am","is","are"],0],
@@ -905,6 +912,7 @@
       await loadServerProgressSummary();
       if (state.level === "C1" || state.level === "C2") {
         await window.FCV2EnglishEnsureDeferred?.();
+        window.FCV2EnglishRefreshVocabulary?.();
       }
       renderReadingDictionary();
       showView(state.level ? "hub" : "learn");

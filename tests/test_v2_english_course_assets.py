@@ -405,6 +405,12 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         browser = (ROOT / "scripts/v2_browser_e2e.py").read_text(encoding="utf-8")
         self.assertIn('page.locator("#english-close").click()', browser)
 
+    def test_deferred_advanced_packs_refresh_the_live_lesson_word_catalog(self):
+        self.assertIn("const buildWordCatalog = () =>", self.script)
+        self.assertIn("window.FCV2EnglishRefreshVocabulary = () =>", self.script)
+        self.assertIn("window.FCV2EnglishRefreshVocabulary?.();", self.script)
+        self.assertIn("window.FCV2EnglishRefreshVocabulary?.();", self.loader)
+
     def test_returning_c1_c2_learners_wait_for_deferred_course_packs(self):
         self.assertIn('window.FCV2EnglishEnsureDeferred = ensureDeferred', self.loader)
         self.assertIn('if (state.level === "C1" || state.level === "C2")', self.script)

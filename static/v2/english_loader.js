@@ -126,6 +126,7 @@
     trigger.disabled = true;
     try {
       await ensureDeferred();
+      window.FCV2EnglishRefreshVocabulary?.();
       trigger.click();
     } catch (error) {
       const syncStatus = document.getElementById("english-sync-status");
