@@ -202,14 +202,19 @@ class V2ShoppingAccordionAndVoiceRegressionTests(unittest.TestCase):
         self.assertIn('content:"▾"', self.css)
 
     def test_shopping_rows_are_compact_with_sixteen_pixel_product_names(self):
-        self.assertRegex(self.css, r"fc-shopping-row[^}]*padding:2px 5px")
+        self.assertIn("min-height: 38px !important", self.css)
+        self.assertIn("padding: 6px 8px !important", self.css)
+        self.assertIn("font-size: 16px !important", self.css)
+        self.assertIn("font-size: 15px !important", self.css)
+        self.assertIn("background: var(--fc-surface-soft) !important", self.css)
         self.assertIn("font-size:16px !important", self.css)
 
     def test_voice_parser_splits_unpunctuated_words_and_keeps_clear_phrases(self):
-        self.assertIn("splitAtConjunctions(normalized)", self.script)
+        self.assertIn("flatMap(splitAtConjunctions)", self.script)
         self.assertIn("adjectiveEndings", self.script)
         self.assertIn('units.has(words[index].toLocaleLowerCase("ru-RU"))', self.script)
         self.assertIn("normalized.split(/[,;\\n]+/)", self.script)
+        self.assertIn("explicitParts.flatMap((part) => splitWordsSmartly(part))", self.script)
 
 
 class V2DashboardAdditionalWorkflowTests(unittest.TestCase):
