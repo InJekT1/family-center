@@ -164,6 +164,54 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class V2ShoppingAccordionAndVoiceRegressionTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(__file__).resolve().parents[1]
+        self.template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        self.script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.css = (self.root / "static/v2/premium.css").read_text(encoding="utf-8")
+
+    def test_shopping_section_marker_exists_only_on_workspace_parent(self):
+        self.assertIn('id="shopping-workspace" data-section="shopping"', self.template)
+        self.assertIn('id="shopping-card"', self.template)
+        self.assertIn('id="meals-card"', self.template)
+        self.assertNotIn('id="shopping-card" data-section="shopping"', self.template)
+        self.assertNotIn('id="meals-card" data-section="shopping"', self.template)
+
+    def test_shopping_archive_controls_are_outside_active_list_card(self):
+        shopping_card = self.template.split('id="shopping-card"', 1)[1].split('id="meals-card"', 1)[0]
+        self.assertNotIn('id="shopping-store-summary"', shopping_card)
+        self.assertNotIn('id="shopping-history-toggle"', shopping_card)
+        self.assertNotIn('id="shopping-receipts-toggle"', shopping_card)
+        self.assertNotIn('id="shopping-history-clear"', shopping_card)
+        self.assertIn('id="shopping-history-toggle"', self.template.split('id="shopping-history-archive"', 1)[1])
+
+    def test_dashboard_renderer_has_no_orphaned_legacy_shopping_loop_tail(self):
+        renderer = self.script.split("const renderDashboard = (snapshot) => {", 1)[1].split("const mealData = snapshot.meals || {};", 1)[0]
+        self.assertIn("orderedStoreGroups.forEach", renderer)
+        self.assertIn("updateShoppingSelectionControls();", renderer)
+        self.assertNotIn("checkbox.disabled = true;", renderer[renderer.find("updateShoppingSelectionControls();"):])
+        self.assertNotIn("row.append(checkbox, copy, edit);", renderer[renderer.find("updateShoppingSelectionControls();"):])
+
+    def test_shopping_accordion_opens_first_store_by_default_and_persists_choice(self):
+        self.assertIn("shoppingAccordionInitialized", self.script)
+        self.assertIn("expandedShoppingStores.add(orderedStoreGroups[0][0])", self.script)
+        self.assertIn('aria-expanded', self.script)
+        self.assertIn('localStorage.setItem("fc-v2-shopping-expanded-stores"', self.script)
+        self.assertIn('content:"▸"', self.css)
+        self.assertIn('content:"▾"', self.css)
+
+    def test_shopping_rows_are_compact_with_sixteen_pixel_product_names(self):
+        self.assertRegex(self.css, r"fc-shopping-row[^}]*padding:2px 5px")
+        self.assertIn("font-size:16px !important", self.css)
+
+    def test_voice_parser_splits_unpunctuated_words_and_keeps_clear_phrases(self):
+        self.assertIn("splitAtConjunctions(normalized)", self.script)
+        self.assertIn("adjectiveEndings", self.script)
+        self.assertIn('units.has(words[index].toLocaleLowerCase("ru-RU"))', self.script)
+        self.assertIn("normalized.split(/[,;\\n]+/)", self.script)
+
+
 class V2DashboardAdditionalWorkflowTests(unittest.TestCase):
     def test_task_dashboard_prioritizes_overdue_and_soon_due_items(self):
         script = (Path(__file__).resolve().parents[1] / "static/v2/today.js").read_text(encoding="utf-8")
