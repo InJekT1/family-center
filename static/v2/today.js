@@ -472,7 +472,7 @@
     if (shoppingFilterSummary) shoppingFilterSummary.textContent = "Показано " + filteredShoppingItems.length + " из " + shoppingItems.length + " товаров";
     const purchaseAllButton = document.getElementById("shopping-purchase-all");
     if (purchaseAllButton) {
-      purchaseAllButton.hidden = shoppingItems.length === 0;
+      purchaseAllButton.hidden = !(snapshot.shopping?.active_count > 0);
       purchaseAllButton.disabled = false;
       if (!purchaseAllButton.dataset.initialized) {
         purchaseAllButton.addEventListener("click", () => {
