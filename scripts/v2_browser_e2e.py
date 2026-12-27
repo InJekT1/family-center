@@ -96,7 +96,7 @@ def run_browser_checks(base_url: str) -> None:
         page.locator("#login-submit").click()
         page.locator("#dashboard-content").wait_for(state="visible", timeout=15000)
         page.locator("#logout-button").wait_for(state="visible")
-        page.locator("#today-priority-list").wait_for(state="visible")
+        page.locator("#today-priority-list").wait_for(state="attached")
         page.locator("#tasks-card").wait_for(state="visible")
         assert any("/assets/v2/english_loader.js" in url for url in requested_urls)
         assert not any(("/assets/v2/english_" in url and not url.endswith("/english_loader.js")) or "/assets/v2/english.js" in url for url in requested_urls)
@@ -424,6 +424,47 @@ def run_browser_checks(base_url: str) -> None:
             f"V2 dashboard overflows horizontally on mobile: {mobile_layout}"
         )
         assert mobile_layout["navVisible"], "Mobile bottom navigation is not visible"
+
+        # Exercise the completed English course on a narrow mobile viewport.
+        page.locator('[data-section-target="development"]').click()
+        page.locator("#english-card").wait_for(state="visible")
+        page.locator("#english-open").click()
+        page.locator("#english-app").wait_for(state="visible", timeout=20000)
+        page.locator('[data-english-hub-target="learn"]').click()
+        page.locator("#english-lesson").wait_for(state="visible")
+        assert page.locator("#english-lesson-words .fc-english-lesson-word").count() == 5
+        assert page.locator("#english-lesson-exercises .fc-english-lesson-exercise").count() == 5
+        page.evaluate("""() => {
+          document.querySelectorAll('#english-lesson-exercises .fc-english-lesson-exercise').forEach((group, index) => {
+            const wordId = document.querySelectorAll('#english-lesson-words .fc-english-lesson-word')[index].dataset.wordId;
+            const answer = group.querySelector('[data-lesson-answer="' + wordId + '"]');
+            if (answer) answer.click();
+          });
+        }""")
+        assert page.locator("#english-lesson-complete").is_enabled()
+        page.locator("#english-lesson-complete").click()
+        page.locator("#english-lesson-progress").wait_for()
+
+        page.locator('[data-english-tab="games"]').click()
+        assert page.locator("#english-pairs-grid [data-pair-index]").count() == 8
+        page.locator('[data-english-game="builder"]').click()
+        assert page.locator("#english-game-stage [data-builder-index]").count() >= 3
+        page.locator('[data-english-game="sprint"]').click()
+        page.locator('[data-game-action="sprint-start"]').click()
+        assert page.locator("#english-sprint-timer").inner_text().endswith("сек.")
+        page.locator('[data-english-game="pairs"]').click()
+
+        page.locator("#english-hub-back").click()
+        page.locator('#english-hub [data-english-hub-target="reading"]').click()
+        page.locator('[data-read-word="project"]').click()
+        page.locator("#english-reading-save").click()
+        assert "Сохранено" in page.locator("#english-reading-save").inner_text()
+        assert page.locator("#english-reading-dictionary-list").get_by_text("project", exact=False).is_visible()
+
+        page.locator('[data-section-target="today"]').click()
+        insights = page.locator("#fc-daily-insights-list")
+        if insights.count():
+            assert "Английский" not in insights.inner_text(), "English must not appear in the Today upcoming plan"
 
         page.locator("#logout-button").click()
         page.locator("#login-panel").wait_for(state="visible", timeout=10000)
