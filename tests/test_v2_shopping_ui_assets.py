@@ -77,7 +77,7 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         self.assertIn('/api/v2/shopping/items/checkout', script)
         self.assertIn('/api/v2/shopping/items/receipts?limit=50', script)
         self.assertIn('shopping-receipt-dialog', template)
-        self.assertIn('shopping-receipts-toggle', template)
+        self.assertIn('shopping-receipts-clear', template)
         self.assertIn('.fc-shopping-dialog::backdrop', styles)
         self.assertIn('var(--fc-surface)', styles)
 
@@ -244,15 +244,13 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         self.assertIn('class="fc-text-button fc-dialog-close"', template)
         self.assertIn('document.getElementById("meal-slot-error")', script)
 
-    def test_store_repeat_button_stays_inside_its_declared_container_scope(self):
+    def test_receipt_history_clear_is_wired_to_the_receipts_endpoint(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static/v2/today.js").read_text(encoding="utf-8")
-        start = script.index('const storeRepeat = document.createElement("div")')
-        end = script.index('const clearHistory = document.getElementById("shopping-history-clear")', start)
-        block = script[start:end]
-        self.assertIn('storeRepeat.append(repeatLatest);', block)
-        self.assertLess(block.index('const repeatLatest'), block.index('storeRepeat.append(repeatLatest);'))
-        self.assertIn('if (repeatableStores.length)', script[:start])
+        self.assertIn('const receiptsClear = document.getElementById("shopping-receipts-clear")', script)
+        self.assertIn('"/api/v2/shopping/items/receipts"', script)
+        self.assertIn('method: "DELETE"', script)
+        self.assertNotIn('shopping-history-clear', script)
 
     def test_shopping_template_nesting_and_mobile_entry_are_valid(self):
         root = Path(__file__).resolve().parents[1]
