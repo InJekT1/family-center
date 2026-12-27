@@ -52,6 +52,10 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         self.assertIn('name="receipt_total"', template)
         self.assertIn('/api/v2/shopping/items/" + id', script)
         self.assertIn('/api/v2/finance/transactions', script)
+        self.assertIn('/api/v2/shopping/items/checkout', script)
+        self.assertIn('/api/v2/shopping/items/receipts?limit=50', script)
+        self.assertIn('shopping-receipt-dialog', template)
+        self.assertIn('shopping-receipts-toggle', template)
         self.assertIn('/api/v2/shopping/items/purchase-all', script)
         self.assertIn('.fc-shopping-dialog::backdrop', styles)
         self.assertIn('var(--fc-surface)', styles)
@@ -66,6 +70,9 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         self.assertIn('id="quick-recipe-form"', template)
         self.assertIn('document.getElementById("recipe-editor-dialog")?.close()', script)
         self.assertIn('document.getElementById("recipe-create-open")?.addEventListener', script)
+        self.assertIn('recipe-detail-dialog', template)
+        self.assertIn('selected_ingredients: selected', script)
+        self.assertIn('weekly-ingredients-dialog', template)
 
 
 if __name__ == "__main__":
