@@ -365,6 +365,12 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn('16 вопросов по лексике и грамматике от A1 до B2', self.template)
 
 
+    def test_english_workspace_opens_before_profile_loading_and_shows_auth_errors(self):
+        open_handler = self.script.split('document.getElementById("english-open").addEventListener("click", async () => {', 1)[1].split('$("#english-close")', 1)[0]
+        self.assertLess(open_handler.index('app.hidden = false'), open_handler.index('await loadProgressForCurrentUser()'))
+        self.assertIn('$("#english-sync-status").textContent = error.message', open_handler)
+
+
 if __name__ == "__main__":
     unittest.main()
 
