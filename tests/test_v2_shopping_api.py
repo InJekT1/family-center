@@ -553,5 +553,44 @@ class V2ShoppingApiTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/v2/shopping/items/receipts").json()["total"], 0)
 
 
+
+    def test_checkout_closes_only_checked_items_and_leaves_unchecked_cart_items(self):
+        checked_ids = []
+        for title in ("Молоко", "Хлеб"):
+            created = self.client.post(
+                "/api/v2/shopping/items", json={"title": title, "store_name": "Магазин"},
+                headers=self.headers(),
+            )
+            self.assertEqual(created.status_code, 201, created.text)
+            item_id = created.json()["id"]
+            checked_ids.append(item_id)
+            marked = self.client.patch(
+                f"/api/v2/shopping/items/{item_id}", json={"is_purchased": True},
+                headers=self.headers(),
+            )
+            self.assertEqual(marked.status_code, 200, marked.text)
+
+        untouched = self.client.post(
+            "/api/v2/shopping/items", json={"title": "Яблоки"}, headers=self.headers()
+        )
+        self.assertEqual(untouched.status_code, 201, untouched.text)
+
+        checkout = self.client.post(
+            "/api/v2/shopping/items/checkout",
+            json={"store_name": "Магазин", "receipt_total": 321.50,
+                  "add_to_budget": False, "item_ids": checked_ids},
+            headers=self.headers(),
+        )
+        self.assertEqual(checkout.status_code, 201, checkout.text)
+        self.assertEqual(checkout.json()["item_count"], 2)
+        receipt = self.client.get(
+            f"/api/v2/shopping/items/receipts/{checkout.json()['id']}"
+        )
+        self.assertEqual({row["title"] for row in receipt.json()["items"]}, {"Молоко", "Хлеб"})
+        active = self.client.get(
+            "/api/v2/shopping/items?include_purchased=false"
+        ).json()["items"]
+        self.assertEqual([row["title"] for row in active], ["Яблоки"])
+
 if __name__ == "__main__":
     unittest.main()
