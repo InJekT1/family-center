@@ -104,11 +104,14 @@ class V2RecipesMealsApiTests(unittest.TestCase):
             listed = solo.get("/api/v2/recipes")
             self.assertEqual([item["id"] for item in listed.json()["recipes"]], [recipe["id"]])
             added = solo.post(f"/api/v2/recipes/{recipe['id']}/add-to-shopping",
-                json={}, headers=headers)
+                json={"store_name": "Магнит"}, headers=headers)
             self.assertEqual(added.status_code, 200, added.text)
             self.assertEqual(added.json()["created_count"], 3)
             items = solo.get("/api/v2/shopping/items?include_purchased=false").json()["items"]
             self.assertEqual({item["title"] for item in items}, {"Молоко", "яйца", "сыр"})
+            self.assertIn("Магнит", {
+                store["store_name"] for store in solo.get("/api/v2/shopping/items/stores").json()["items"]
+            })
 
             family_user = TestClient(self.app)
             try:
