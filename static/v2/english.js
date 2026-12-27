@@ -3,7 +3,8 @@
   if (!app) return;
   const $ = (selector) => app.querySelector(selector);
   const storagePrefix = "fc-v2-english-progress-v3";
-  const levels = ["A1", "A2", "B1", "B2", "C1", "C2"];
+  const levels = ["A0", "A1", "A2", "B1", "B2", "C1", "C2"];
+  const placementLevels = ["A1", "A2", "B1", "B2"];
   const alphabet = [
     ["A","эй","apple","яблоко"],["B","би","book","книга"],["C","си","cat","кот"],["D","ди","dog","собака"],
     ["E","и","egg","яйцо"],["F","эф","fish","рыба"],["G","джи","girl","девочка"],["H","эйч","house","дом"],
@@ -85,7 +86,7 @@
     ["C2","Choose the correct phrase.",["a foregone conclusion","a forgone conclude","a forego conclusion"],0],
     ["C2","«To gainsay» most nearly means:",["to deny or contradict","to praise","to postpone"],0]
   ];
-  const placementQuestions = questions.filter(([level]) => ["A1", "A2", "B1", "B2"].includes(level));
+  const placementQuestions = questions.filter(([level]) => placementLevels.includes(level));
   const emptyState = () => ({
     level: null, mode: "level", known: [], favorites: [], lessons: 0,
     correct: 0, answered: 0, placement: null, lessonCursor: 0, review: {}, mistakes: {},
@@ -264,7 +265,7 @@
     $("#english-stat-mistakes").textContent = reviewCounts.mistakes;
     $("#english-stat-streak").textContent = dailyStreak();
     const registry = window.FamilyEnglishWordRegistry;
-    const cumulative = registry ? registry.cumulativeCount((state.level || "A1").toLowerCase()) : a1UniqueWordCount();
+    const cumulative = registry ? registry.cumulativeCount((state.level === "A0" ? "a1" : (state.level || "A1").toLowerCase())) : a1UniqueWordCount();
     $("#english-a1-count").textContent = "Словарь A1: " + a1UniqueWordCount() + " из " + A1_WORD_TARGET + " · накопительно до " + (state.level || "A1") + ": " + cumulative + " уникальных единиц";
     const extraPractice = supplementaryPracticeStats();
     const baseNote = state.placement
@@ -408,11 +409,11 @@
   const a1UniqueWordCount = () => uniqueCatalog(words.filter((word) => word.level === "A1")).length;
   const lessonCatalog = () => {
     const catalog = uniqueCatalog(words.filter((word) => levels.indexOf(word.level) <= levels.indexOf(state.level || "A1")));
-    return uniqueCatalog(state.level === "A1" && state.mode === "zero" ? alphabet.concat(catalog) : catalog);
+    return uniqueCatalog(state.mode === "zero" ? alphabet.concat(catalog) : catalog);
   };
   const wordCatalog = () => {
     const catalog = uniqueCatalog(words.filter((word) => levels.indexOf(word.level) <= levels.indexOf(state.level || "A1")));
-    return uniqueCatalog(state.level === "A1" && state.mode === "zero" ? alphabet.concat(catalog) : catalog);
+    return uniqueCatalog(state.mode === "zero" ? alphabet.concat(catalog) : catalog);
   };
   let reviewFilter = "all", wordRevealed = false;
   const getReviewCounts = () => {
@@ -691,7 +692,7 @@
   };
   const finishPlacement = () => {
     let level = "A1";
-    for (const candidate of levels) {
+    for (const candidate of placementLevels) {
       if ((placementCorrectByLevel[candidate] || 0) >= 2) level = candidate;
       else break;
     }
@@ -842,7 +843,7 @@
     persist();
     if (state.daily.step >= 4) showView("learn");
   });
-  $("#english-start-zero").addEventListener("click", () => setLevel("A1", "zero"));
+  $("#english-start-zero").addEventListener("click", () => setLevel("A0", "zero"));
   $("#english-start-test").addEventListener("click", () => {
     placementIndex = 0;
     placementScore = 0;
