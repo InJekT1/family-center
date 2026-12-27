@@ -1,5 +1,32 @@
 import unittest
+from html.parser import HTMLParser
 from pathlib import Path
+
+
+class _BalancedMarkupParser(HTMLParser):
+    VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
+
+    def __init__(self):
+        super().__init__()
+        self.stack = []
+        self.errors = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag not in self.VOID_TAGS:
+            self.stack.append(tag)
+
+    def handle_startendtag(self, tag, attrs):
+        return
+
+    def handle_endtag(self, tag):
+        if tag in self.VOID_TAGS:
+            return
+        if not self.stack or self.stack[-1] != tag:
+            self.errors.append((tag, tuple(self.stack[-4:])))
+            if tag in self.stack:
+                self.stack = self.stack[:len(self.stack) - 1 - self.stack[::-1].index(tag)]
+            return
+        self.stack.pop()
 
 
 class V2ShoppingUiAssetTests(unittest.TestCase):
@@ -166,14 +193,38 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         self.assertIn('Удалить всю корзину', template)
         self.assertIn('deleteShoppingItems(ids)', script)
 
-    def test_store_groups_expand_independently_and_sort_by_count(self):
+    def test_store_groups_render_all_products_open_and_without_duplicates(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static/v2/today.js").read_text(encoding="utf-8")
-        self.assertIn('activeShoppingStoreGroup', script)
-        self.assertIn('aria-expanded', script)
-        self.assertIn('groupedShoppingItems', script)
-        self.assertIn('Number(b.active_count || 0)', script)
-        self.assertIn('Выберите магазин выше, чтобы открыть его список товаров.', script)
+        self.assertIn('const groupedStores = new Map();', script)
+        self.assertIn('const visibleShoppingItems = orderedStoreGroups.flatMap(([, items]) => items);', script)
+        self.assertIn('groupedStores.get(renderedStoreName).length', script)
+        self.assertNotIn('Выберите магазин выше, чтобы открыть его список товаров.', script)
+        self.assertNotIn('activeShoppingStoreGroup ? filteredShoppingItems', script)
+
+    def test_store_repeat_button_stays_inside_its_declared_container_scope(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        start = script.index('const storeRepeat = document.createElement("div")')
+        end = script.index('const clearHistory = document.getElementById("shopping-history-clear")', start)
+        block = script[start:end]
+        self.assertIn('storeRepeat.append(repeatLatest);', block)
+        self.assertLess(block.index('const repeatLatest'), block.index('storeRepeat.append(repeatLatest);'))
+        self.assertIn('if (repeatableStores.length)', script[:start])
+
+    def test_shopping_template_nesting_and_mobile_entry_are_valid(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        styles = (root / "static/v2/premium.css").read_text(encoding="utf-8")
+        parser = _BalancedMarkupParser()
+        parser.feed(template)
+        parser.close()
+        self.assertEqual(parser.errors, [])
+        self.assertEqual(parser.stack, [])
+        self.assertIn('placeholder="Что купить..."', template)
+        self.assertIn('height: env(safe-area-inset-top);', styles)
+        self.assertIn('grid-template-columns: minmax(0, 1fr) minmax(72px, .62fr) 40px 40px !important;', styles)
+        self.assertIn('top: calc(env(safe-area-inset-top) + 6px) !important;', styles)
 
     def test_refresh_does_not_reset_section_or_scroll_and_recipe_menu_opens_dialog(self):
         root = Path(__file__).resolve().parents[1]
