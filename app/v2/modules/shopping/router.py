@@ -5,7 +5,7 @@ from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
 from . import service
-from .schemas import ShoppingItemCreate, ShoppingItemUpdate, ShoppingBatchPurchase, ShoppingRepeatPayload, ShoppingRepeatDatePayload, ShoppingRepeatStorePayload, ShoppingCheckoutPayload
+from .schemas import ShoppingItemCreate, ShoppingItemUpdate, ShoppingBatchPurchase, ShoppingRepeatPayload, ShoppingRepeatDatePayload, ShoppingRepeatStorePayload, ShoppingCheckoutPayload, ShoppingStoreCreate, ShoppingStoreUpdate
 
 
 def build_shopping_router(session_dependency):
@@ -67,6 +67,49 @@ def build_shopping_router(session_dependency):
     ):
         items = service.list_items(db, user, include_purchased, q, store)
         return {"items": [service.serialize_item(item) for item in items]}
+
+    @router.get("/suggestions")
+    def get_product_suggestions(
+        q: str = Query(default="", min_length=1, max_length=80),
+        user: User = Depends(current_user), db: Session = Depends(session_dependency),
+    ):
+        return {"items": service.suggest_products(db, user, q)}
+
+    @router.get("/stores")
+    def get_stores(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        return {"items": service.list_stores(db, user)}
+
+    @router.post("/stores", status_code=status.HTTP_201_CREATED)
+    def post_store(
+        payload: ShoppingStoreCreate, _csrf=Depends(require_csrf),
+        user: User = Depends(current_user), db: Session = Depends(session_dependency),
+    ):
+        try:
+            return service.create_store(db, user, payload.name)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    @router.patch("/stores/{store_id}")
+    def patch_store(
+        store_id: int, payload: ShoppingStoreUpdate, _csrf=Depends(require_csrf),
+        user: User = Depends(current_user), db: Session = Depends(session_dependency),
+    ):
+        try:
+            result = service.update_store(db, user, store_id, payload.name)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        if result is None:
+            raise HTTPException(status_code=404, detail="Магазин не найден")
+        return result
+
+    @router.delete("/stores/{store_id}", status_code=status.HTTP_204_NO_CONTENT)
+    def remove_store(
+        store_id: int, _csrf=Depends(require_csrf),
+        user: User = Depends(current_user), db: Session = Depends(session_dependency),
+    ):
+        if not service.delete_store(db, user, store_id):
+            raise HTTPException(status_code=404, detail="Магазин не найден")
+        return None
 
     @router.get("/stores/summary")
     def get_store_summary(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
