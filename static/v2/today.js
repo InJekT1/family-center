@@ -1920,7 +1920,9 @@
         option.className = "fc-product-suggestion";
         option.setAttribute("role", "option");
         option.textContent = name;
-        option.addEventListener("pointerdown", (event) => event.preventDefault());
+        option.addEventListener("pointerdown", (event) => {
+          if (event.pointerType === "mouse") event.preventDefault();
+        });
         option.addEventListener("click", async (event) => {
           event.preventDefault();
           const submit = quickShoppingForm.querySelector('button[type="submit"]');
