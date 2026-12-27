@@ -1311,3 +1311,82 @@ html[data-fc-section="shopping"] #family-status-card {
 @media (prefers-reduced-motion: reduce) {
   #shopping-card #shopping-list .fc-shopping-store-group::after { transition: none; }
 }
+
+
+/* Mobile-first shopping workspace refinements. */
+@media (max-width: 768px) {
+  .fc-heading { display: none !important; }
+}
+#shopping-card #shopping-list .fc-shopping-row,
+#shopping-list .fc-shopping-row {
+  min-height: 40px !important;
+  margin: 0 !important;
+  padding: 6px 10px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--fc-border) !important;
+  border-radius: 0 !important;
+}
+#shopping-card #shopping-list .fc-shopping-copy strong,
+#shopping-list .fc-shopping-copy strong {
+  font-size: 17px !important;
+  font-weight: 600 !important;
+}
+#quick-shopping-form .fc-shopping-trash-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0;
+  border-radius: 11px;
+}
+#recipe-list .fc-recipe-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+#recipe-list .fc-recipe-row .fc-shopping-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#recipe-list .fc-recipe-row .fc-shopping-copy strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+#recipe-list .fc-recipe-row .fc-shopping-copy small {
+  display: block;
+  margin-top: 2px;
+  color: var(--fc-muted);
+  font-size: 12px;
+}
+.fc-dialog-close {
+  display: inline-flex !important;
+  flex: 0 0 36px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 36px !important;
+  min-width: 36px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 !important;
+  border-radius: 10px !important;
+  line-height: 1 !important;
+  writing-mode: horizontal-tb !important;
+}
+#recipe-editor-dialog #recipe-form-error,
+#meal-slot-dialog #meal-slot-error {
+  margin: 4px 0 0;
+  padding: 9px 11px;
+  border: 1px solid var(--fc-border);
+  border-radius: 10px;
+  color: var(--fc-danger, #e06b6b);
+  background: var(--fc-surface-soft);
+}
+#recipe-detail-dialog .fc-shopping-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
