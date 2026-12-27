@@ -140,6 +140,15 @@ class V2UrgencyAndGroupingEnhancementTests(unittest.TestCase):
         self.assertNotIn('page.locator("#home-card").wait_for(state="visible"', script)
 
 
+    def test_english_tile_is_visible_only_in_development_and_not_customizable_on_today(self):
+        dashboard = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        customizer = (self.root / "static/v2/dashboard_customizer.js").read_text(encoding="utf-8")
+        self.assertIn('id="english-card" data-section="development"', self.template)
+        self.assertIn('englishEntry.hidden = section !== "development"', dashboard)
+        self.assertIn('englishEntry.classList.remove("fc-user-hidden")', dashboard)
+        self.assertIn(':scope > article.fc-card:not(#english-card)', customizer)
+
+
 if __name__ == "__main__":
     unittest.main()
 
