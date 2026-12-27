@@ -385,7 +385,7 @@ def ensure_shopping_funds(db: Session, user: User, timezone_name: str = "Europe/
     accounts = list_accounts(db, user)
     by_name = {account.name: account for account in accounts}
     changed = False
-    for name in SHOPPING_FUND_NAMES:
+    for name in (*SHOPPING_FUND_NAMES, "Общий бюджет"):
         if name not in by_name:
             account = FinanceAccount(
                 family_id=user.family_id, owner_id=user.id, name=name,
@@ -399,19 +399,40 @@ def ensure_shopping_funds(db: Session, user: User, timezone_name: str = "Europe/
         db.commit()
         for account in by_name.values():
             db.refresh(account)
+
     today = datetime.now(ZoneInfo(timezone_name)).date()
-    if today.day <= 10:
+    if today.day < 10:
         payout = today.replace(day=10)
-    elif today.day <= 25:
+    elif today.day < 25:
         payout = today.replace(day=25)
     else:
-        from calendar import monthrange
         year, month = (today.year + 1, 1) if today.month == 12 else (today.year, today.month + 1)
         payout = date(year, month, 10)
     days_left = max(1, (payout - today).days)
+
+    budget_balance = 0.0
+    if user.family_id:
+        period = get_or_create_current_period(db, user.family_id, today, timezone_name)
+        transactions = db.query(FinanceTransaction).filter(
+            FinanceTransaction.family_id == user.family_id,
+            FinanceTransaction.period_id == period.id,
+            FinanceTransaction.is_personal.is_(False),
+        ).all()
+        budget_balance = sum(
+            item.amount if item.entry_type == "income" else -item.amount
+            for item in transactions
+        )
+    fund_total = sum(by_name[name].balance for name in SHOPPING_FUND_NAMES)
+    general_balance = round(budget_balance - fund_total, 2)
+    if round(by_name["Общий бюджет"].balance, 2) != general_balance:
+        by_name["Общий бюджет"].balance = general_balance
+        db.commit()
+        db.refresh(by_name["Общий бюджет"])
+
     return {
         "days_until_salary": days_left,
         "next_salary_date": payout.isoformat(),
+        "general_budget_balance": general_balance,
         "items": [{
             "id": by_name[name].id, "name": name,
             "balance": round(by_name[name].balance, 2),
@@ -419,6 +440,65 @@ def ensure_shopping_funds(db: Session, user: User, timezone_name: str = "Europe/
             "status": "ok" if by_name[name].balance > 0 else "empty",
         } for name in SHOPPING_FUND_NAMES],
     }
+
+
+def transfer_general_budget_to_fund(
+    db: Session, user: User, account_id: int, amount: float,
+    timezone_name: str = "Europe/Moscow",
+):
+    if not isinstance(amount, (int, float)) or not 0 < amount < float("inf"):
+        raise ValueError("Сумма должна быть положительной")
+    overview = ensure_shopping_funds(db, user, timezone_name)
+    destination = next((item for item in list_accounts(db, user)
+                        if item.id == account_id and item.name in SHOPPING_FUND_NAMES), None)
+    source = next((item for item in list_accounts(db, user)
+                   if item.name == "Общий бюджет"), None)
+    if destination is None or source is None:
+        return None
+    amount = round(amount, 2)
+    if source.balance < amount:
+        raise ValueError("Недостаточно средств в общем бюджете для пополнения фонда")
+    source_scope = FinanceAccount.family_id == user.family_id if user.family_id else FinanceAccount.family_id.is_(None)
+    try:
+        source_after = db.execute(
+            update(FinanceAccount).where(
+                FinanceAccount.id == source.id, source_scope,
+                FinanceAccount.owner_id == source.owner_id,
+                FinanceAccount.balance >= amount,
+            ).values(balance=func.round(FinanceAccount.balance - amount, 2))
+            .returning(FinanceAccount.balance).execution_options(synchronize_session=False)
+        ).scalar_one_or_none()
+        if source_after is None:
+            raise ValueError("Недостаточно средств в общем бюджете для пополнения фонда")
+        destination_after = db.execute(
+            update(FinanceAccount).where(
+                FinanceAccount.id == destination.id, source_scope,
+                FinanceAccount.owner_id == destination.owner_id,
+                FinanceAccount.is_active.is_(True),
+            ).values(balance=func.round(FinanceAccount.balance + amount, 2))
+            .returning(FinanceAccount.balance).execution_options(synchronize_session=False)
+        ).scalar_one_or_none()
+        if destination_after is None:
+            raise ValueError("Не удалось пополнить выбранный фонд")
+        db.add_all([
+            FinanceAccountEntry(
+                family_id=user.family_id, account_id=source.id, user_id=user.id,
+                action="subtract", amount=amount, balance_after=source_after,
+                comment="Перевод в фонд " + destination.name,
+            ),
+            FinanceAccountEntry(
+                family_id=user.family_id, account_id=destination.id, user_id=user.id,
+                action="add", amount=amount, balance_after=destination_after,
+                comment="Пополнение из общего бюджета",
+            ),
+        ])
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return {"account_id": destination.id, "name": destination.name,
+            "balance": round(destination_after, 2),
+            "general_budget_balance": round(source_after, 2)}
 
 
 def spend_shopping_fund(db: Session, user: User, account_id: int, amount: float, comment: str = ""):
