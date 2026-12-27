@@ -94,8 +94,14 @@ class V2MigrationTests(unittest.TestCase):
                 column["name"] for column in inspect(engine).get_columns("dated_meal_plans_v2")
             }
             self.assertTrue({"family_id", "owner_id", "ingredients", "is_shared"} <= recipe_columns)
-            self.assertTrue({"family_id", "day_index", "meal_type", "recipe_id"} <= weekly_columns)
-            self.assertTrue({"family_id", "plan_date", "meal_type", "recipe_id"} <= dated_columns)
+            self.assertTrue({"family_id", "user_id", "day_index", "meal_type", "recipe_id"} <= weekly_columns)
+            self.assertTrue({"family_id", "user_id", "plan_date", "meal_type", "recipe_id"} <= dated_columns)
+            for table in ("weekly_meal_plans_v2", "dated_meal_plans_v2"):
+                family_column = next(column for column in inspect(engine).get_columns(table) if column["name"] == "family_id")
+                self.assertTrue(family_column["nullable"])
+                self.assertIn("user_id", {column["name"] for column in inspect(engine).get_columns(table)})
+                indexes = {index["name"] for index in inspect(engine).get_indexes(table)}
+                self.assertIn("uq_" + ("weekly_meal_v2_personal_slot" if table.startswith("weekly") else "dated_meal_v2_personal_slot"), indexes)
             account_entry_columns = {
                 column["name"] for column in inspect(engine).get_columns("finance_account_entries_v2")
             }
