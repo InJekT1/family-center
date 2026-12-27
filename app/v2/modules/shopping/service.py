@@ -172,7 +172,8 @@ def store_summary(db: Session, user: User) -> list[dict]:
     grouped: dict[str, dict] = {}
     no_store = {"store_name": "Без магазина", "active_count": 0,
                 "purchased_count": 0, "total_count": 0,
-                "latest_purchase_at": None, "latest_purchase_count": 0}
+                "latest_purchase_at": None, "latest_purchase_count": 0,
+                "_latest_purchase_day": None}
     for item in items:
         key = item.store_name.strip().casefold()
         if not key:
@@ -213,6 +214,7 @@ def store_summary(db: Session, user: User) -> list[dict]:
             "latest_purchase_count": stats.get("latest_purchase_count", 0),
         })
     if no_store["total_count"]:
+        no_store.pop("_latest_purchase_day", None)
         result.append(no_store)
     return result
 
