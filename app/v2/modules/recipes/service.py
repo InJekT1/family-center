@@ -1,4 +1,4 @@
-from sqlalchemy import and_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from ...modules.identity.models import User
@@ -15,7 +15,8 @@ def _visible_to_user(recipe: Recipe, user: User) -> bool:
 
 
 def list_recipes(db: Session, user: User, search: str = "", category: str = "") -> list[Recipe]:
-    scope = Recipe.family_id == user.family_id if user.family_id is not None else and_(Recipe.family_id.is_(None), Recipe.owner_id == user.id)
+    personal_scope = and_(Recipe.family_id.is_(None), Recipe.owner_id == user.id)
+    scope = or_(Recipe.family_id == user.family_id, personal_scope) if user.family_id is not None else personal_scope
     statement = select(Recipe).where(scope)
     statement = statement.where(
         (Recipe.is_shared.is_(True)) | (Recipe.owner_id == user.id)
