@@ -132,6 +132,14 @@ class V2ShoppingApiTests(unittest.TestCase):
         self.assertEqual(created.status_code, 201)
         item_id = created.json()["id"]
         self.assertEqual(created.json()["store_name"], "Перекрёсток")
+        renamed_store_item = self.client.patch(
+            f"/api/v2/shopping/items/{item_id}", json={"store_name": "Перекрёсток Экспресс"},
+            headers=self.headers(),
+        )
+        self.assertEqual(renamed_store_item.status_code, 200)
+        self.assertIn("Перекрёсток Экспресс", {
+            store["store_name"] for store in self.client.get("/api/v2/shopping/items/stores").json()["items"]
+        })
 
         dashboard = self.client.get("/api/v2/dashboard/snapshot")
         self.assertEqual(dashboard.status_code, 200)
