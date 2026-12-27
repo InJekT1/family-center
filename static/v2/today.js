@@ -1954,18 +1954,14 @@
   const splitDictatedProducts = (phrase) => {
     const normalized = String(phrase || "").replace(/[.!?]+$/g, "").trim();
     if (!normalized) return [];
-    const hasExplicitSeparators = /[,;\n]/.test(normalized);
     const splitAtConjunctions = (value) => value.split(/\s+и\s+/i).map((part) => part.trim()).filter(Boolean);
     const clean = (value) => value.trim().replace(/^\s*(?:и|а)\s+/i, "").replace(/\s+/g, " ");
-    if (hasExplicitSeparators) {
-      return normalized.split(/[,;\n]+|\s+и\s+/i).map(clean).filter((item) => item.length > 1);
-    }
-    const products = [];
     const adjectiveEndings = /(?:ая|яя|ое|ее|ый|ий|ой|ые|ие|ого|его|ому|ему|ую|юю)$/i;
     const units = new Set(["г", "гр", "грамм", "грамма", "граммов", "кг", "килограмм", "килограмма", "л", "литр", "литра", "литров", "мл", "миллилитр", "шт", "штук", "уп", "упаковка"]);
     const connectors = new Set(["без", "с", "со", "для", "из", "от", "до", "на", "в", "во", "к", "по", "под", "над", "при"]);
-    splitAtConjunctions(normalized).forEach((part) => {
-      const words = part.split(/\s+/).filter(Boolean);
+    const splitWordsSmartly = (part) => {
+      const words = clean(part).split(/\s+/).filter(Boolean);
+      const products = [];
       for (let index = 0; index < words.length;) {
         let item = words[index++];
         const lower = item.toLocaleLowerCase("ru-RU");
@@ -1979,8 +1975,10 @@
         }
         products.push(clean(item));
       }
-    });
-    return products.filter((item) => item.length > 1);
+      return products.filter((item) => item.length > 1);
+    };
+    const explicitParts = normalized.split(/[,;\n]+/).flatMap(splitAtConjunctions).map(clean).filter(Boolean);
+    return explicitParts.flatMap((part) => splitWordsSmartly(part));
   };
   const stopVoiceMeter = () => {
     if (voiceAnimationFrame) cancelAnimationFrame(voiceAnimationFrame);
