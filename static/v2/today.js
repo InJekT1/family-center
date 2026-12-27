@@ -79,8 +79,18 @@
     logoutButton.hidden = !authenticated;
     const bottomNav = document.querySelector(".fc-bottom-nav");
     if (bottomNav) bottomNav.hidden = !authenticated;
-    // Every fresh app entry starts on Today, even if the previous session ended in Development.
-    if (authenticated) setSection("today");
+    if (authenticated) {
+      // Start a new authenticated browser session on Today, but preserve navigation on reload.
+      let initialized = false;
+      try { initialized = window.sessionStorage.getItem("fc-v2-session-initialized") === "1"; } catch (_) {}
+      let savedSection = "today";
+      try { savedSection = window.localStorage.getItem("fc-v2-section") || "today"; } catch (_) {}
+      if (!sectionTargets.has(savedSection)) savedSection = "today";
+      setSection(initialized ? savedSection : "today");
+      try { window.sessionStorage.setItem("fc-v2-session-initialized", "1"); } catch (_) {}
+    } else {
+      try { window.sessionStorage.removeItem("fc-v2-session-initialized"); } catch (_) {}
+    }
   };
   const getCsrf = async () => {
     const response = await fetch("/api/v2/auth/csrf", { credentials: "same-origin" });
