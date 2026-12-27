@@ -96,10 +96,10 @@ def update_store(db: Session, user: User, store_id: int, name: str) -> dict | No
         raise ValueError("Такой магазин уже есть")
     old_name = row.name
     row.name = name
-    active = db.scalars(select(ShoppingItem).where(
-        shopping_scope_clause(ShoppingItem, user), ShoppingItem.is_purchased.is_(False)
+    matching = db.scalars(select(ShoppingItem).where(
+        shopping_scope_clause(ShoppingItem, user)
     )).all()
-    for item in active:
+    for item in matching:
         if item.store_name.casefold() == old_name.casefold():
             item.store_name = name
     db.commit()
@@ -114,10 +114,10 @@ def delete_store(db: Session, user: User, store_id: int) -> bool:
     if row is None:
         return False
     old_name = row.name
-    active = db.scalars(select(ShoppingItem).where(
-        shopping_scope_clause(ShoppingItem, user), ShoppingItem.is_purchased.is_(False)
+    matching = db.scalars(select(ShoppingItem).where(
+        shopping_scope_clause(ShoppingItem, user)
     )).all()
-    for item in active:
+    for item in matching:
         if item.store_name.casefold() == old_name.casefold():
             item.store_name = ""
     db.delete(row)
@@ -170,31 +170,40 @@ def store_summary(db: Session, user: User) -> list[dict]:
         shopping_scope_clause(ShoppingItem, user)
     )).all())
     grouped: dict[str, dict] = {}
+    no_store = {"store_name": "Без магазина", "active_count": 0,
+                "purchased_count": 0, "total_count": 0,
+                "latest_purchase_at": None, "latest_purchase_count": 0}
     for item in items:
         key = item.store_name.strip().casefold()
         if not key:
-            continue
-        row = grouped.setdefault(key, {
-            "store_name": item.store_name.strip(), "active_count": 0,
-            "purchased_count": 0, "total_count": 0,
-            "latest_purchase_at": None, "latest_purchase_count": 0,
-        })
+            row = no_store
+        else:
+            row = grouped.setdefault(key, {
+                "store_name": item.store_name.strip(), "active_count": 0,
+                "purchased_count": 0, "total_count": 0,
+                "latest_purchase_at": None, "latest_purchase_count": 0,
+                "_latest_purchase_day": None,
+            })
         row["total_count"] += 1
         row["purchased_count" if item.is_purchased else "active_count"] += 1
         if item.is_purchased and item.purchased_at is not None:
-            current = row["latest_purchase_at"]
-            if current is None or item.purchased_at > datetime.fromisoformat(current):
+            day = item.purchased_at.date()
+            latest_day = row.get("_latest_purchase_day")
+            if latest_day is None or day > latest_day:
+                row["_latest_purchase_day"] = day
                 row["latest_purchase_at"] = item.purchased_at.isoformat()
                 row["latest_purchase_count"] = 1
-            elif item.purchased_at.date().isoformat() == current[:10]:
+            elif day == latest_day:
                 row["latest_purchase_count"] += 1
+                current = row["latest_purchase_at"]
+                if item.purchased_at > datetime.fromisoformat(current):
+                    row["latest_purchase_at"] = item.purchased_at.isoformat()
 
     stores = db.scalars(select(ShoppingStore).where(store_scope_clause(user))
                         .order_by(ShoppingStore.name.asc())).all()
     result = []
     for store in stores:
-        key = store.name.casefold()
-        stats = grouped.get(key, {})
+        stats = grouped.get(store.name.casefold(), {})
         result.append({
             "store_id": store.id, "store_name": store.name,
             "active_count": stats.get("active_count", 0),
@@ -203,6 +212,8 @@ def store_summary(db: Session, user: User) -> list[dict]:
             "latest_purchase_at": stats.get("latest_purchase_at"),
             "latest_purchase_count": stats.get("latest_purchase_count", 0),
         })
+    if no_store["total_count"]:
+        result.append(no_store)
     return result
 
 
