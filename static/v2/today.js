@@ -2185,9 +2185,11 @@
   document.getElementById("meal-slot-clear")?.addEventListener("click", async () => {
     const form = document.getElementById("quick-meal-form");
     const button = document.getElementById("meal-slot-clear");
+    const day = form.elements.day_index.value;
+    const mealType = form.elements.meal_type.value;
     button.disabled = true;
     try {
-      await apiRequest("/api/v2/meals/week/" + form.elements.day_index.value + "/" + form.elements.meal_type.value, { method: "DELETE" });
+      await apiRequest("/api/v2/meals/week/" + day + "/" + mealType, { method: "DELETE" });
       document.getElementById("meal-slot-dialog").close();
       await showDashboard();
     } catch (error) { document.getElementById("dashboard-note").textContent = error.message; }
