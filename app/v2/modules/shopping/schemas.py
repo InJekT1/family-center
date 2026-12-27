@@ -123,6 +123,14 @@ class ShoppingCheckoutPayload(BaseModel):
     store_name: str = Field(default="", max_length=100)
     receipt_total: float = Field(gt=0, allow_inf_nan=False)
     add_to_budget: bool = True
+    item_ids: list[int] | None = Field(default=None, min_length=1, max_length=100)
+
+    @field_validator("item_ids")
+    @classmethod
+    def validate_item_ids(cls, value: list[int] | None) -> list[int] | None:
+        if value is not None and (any(item_id <= 0 for item_id in value) or len(set(value)) != len(value)):
+            raise ValueError("Список товаров содержит некорректные или повторяющиеся ID")
+        return value
 
     @field_validator("store_name")
     @classmethod
