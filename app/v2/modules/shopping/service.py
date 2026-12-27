@@ -154,7 +154,7 @@ def list_history(
     db: Session, user: User, limit: int = 30, offset: int = 0
 ) -> tuple[list[ShoppingItem], int]:
     base = select(ShoppingItem).where(
-        ShoppingItem.family_id == user.family_id,
+        shopping_scope_clause(ShoppingItem, user),
         ShoppingItem.is_purchased.is_(True),
     )
     total = db.scalar(select(func.count()).select_from(base.subquery())) or 0
@@ -227,7 +227,7 @@ def update_item(
 ) -> ShoppingItem | None:
     item = db.scalar(
         select(ShoppingItem).where(
-            ShoppingItem.id == item_id, ShoppingItem.family_id == user.family_id
+            ShoppingItem.id == item_id, shopping_scope_clause(ShoppingItem, user)
         )
     )
     if item is None:
@@ -245,7 +245,7 @@ def update_item(
 
 def update_purchase_batch(db: Session, user: User, item_ids: list[int], is_purchased: bool) -> int | None:
     rows = list(db.scalars(select(ShoppingItem).where(
-        ShoppingItem.family_id == user.family_id,
+        shopping_scope_clause(ShoppingItem, user),
         ShoppingItem.id.in_(item_ids),
     )).all())
     if len(rows) != len(item_ids):
@@ -262,7 +262,7 @@ def update_purchase_batch(db: Session, user: User, item_ids: list[int], is_purch
 def delete_item(db: Session, user: User, item_id: int) -> bool:
     item = db.scalar(
         select(ShoppingItem).where(
-            ShoppingItem.id == item_id, ShoppingItem.family_id == user.family_id
+            ShoppingItem.id == item_id, shopping_scope_clause(ShoppingItem, user)
         )
     )
     if item is None:
@@ -274,14 +274,12 @@ def delete_item(db: Session, user: User, item_id: int) -> bool:
 
 def purchase_all_active_items(db: Session, user: User) -> int | None:
     """Mark every active item in the current family as purchased in one statement."""
-    if user.family_id is None:
-        return None
     now = datetime.utcnow()
     try:
         result = db.execute(
             update(ShoppingItem)
             .where(
-                ShoppingItem.family_id == user.family_id,
+                shopping_scope_clause(ShoppingItem, user),
                 ShoppingItem.is_purchased.is_(False),
             )
             .values(is_purchased=True, purchased_at=now, updated_at=now)
@@ -295,10 +293,8 @@ def purchase_all_active_items(db: Session, user: User) -> int | None:
 
 def repeat_purchased_items(db: Session, user: User, item_ids: list[int]) -> list[ShoppingItem] | None:
     """Copy selected family purchase-history rows into the active list atomically."""
-    if user.family_id is None:
-        return None
     originals = list(db.scalars(select(ShoppingItem).where(
-        ShoppingItem.family_id == user.family_id,
+        shopping_scope_clause(ShoppingItem, user),
         ShoppingItem.id.in_(item_ids),
         ShoppingItem.is_purchased.is_(True),
     )).all())
@@ -335,11 +331,9 @@ def serialize_item(item: ShoppingItem) -> dict:
 
 def repeat_purchased_store(db: Session, user: User, store_name: str) -> list[ShoppingItem] | None:
     """Repeat all purchased rows from one store without modifying purchase history."""
-    if user.family_id is None:
-        return None
     store_key = store_name.strip().casefold()
     history = list(db.scalars(select(ShoppingItem).where(
-        ShoppingItem.family_id == user.family_id,
+        shopping_scope_clause(ShoppingItem, user),
         ShoppingItem.is_purchased.is_(True),
     ).order_by(ShoppingItem.id.asc())).all())
     originals = [item for item in history if item.store_name.strip().casefold() == store_key]
@@ -363,10 +357,8 @@ def repeat_purchased_store(db: Session, user: User, store_name: str) -> list[Sho
 
 def repeat_purchase_date(db: Session, user: User, purchase_date: date, store_name: str | None = None) -> list[ShoppingItem] | None:
     """Copy all purchased items from a selected day, optionally narrowed to a store."""
-    if user.family_id is None:
-        return None
     query = select(ShoppingItem).where(
-        ShoppingItem.family_id == user.family_id,
+        shopping_scope_clause(ShoppingItem, user),
         ShoppingItem.is_purchased.is_(True),
         func.date(ShoppingItem.purchased_at) == purchase_date.isoformat(),
     )
@@ -391,13 +383,11 @@ def repeat_purchase_date(db: Session, user: User, purchase_date: date, store_nam
 
 def repeat_latest_store_purchase(db: Session, user: User, store_name: str) -> list[ShoppingItem] | None:
     """Copy the most recent calendar-day purchase batch for one store."""
-    if user.family_id is None:
-        return None
     store_key = store_name.strip().casefold()
     if not store_key:
         return None
     history = list(db.scalars(select(ShoppingItem).where(
-        ShoppingItem.family_id == user.family_id,
+        shopping_scope_clause(ShoppingItem, user),
         ShoppingItem.is_purchased.is_(True),
     )).all())
     matching = [
@@ -432,10 +422,8 @@ def checkout_active_items(
     """Persist receipt, purchase state and optional finance expense in one DB transaction."""
     from zoneinfo import ZoneInfo
 
-    if user.family_id is None:
-        return None
     active = list(db.scalars(select(ShoppingItem).where(
-        ShoppingItem.family_id == user.family_id,
+        shopping_scope_clause(ShoppingItem, user),
         ShoppingItem.is_purchased.is_(False),
     ).order_by(ShoppingItem.created_at, ShoppingItem.id)).all())
     if not active:
@@ -507,9 +495,7 @@ def serialize_receipt(db: Session, receipt: ShoppingReceipt, include_items: bool
 
 
 def list_receipts(db: Session, user: User, limit: int = 30, offset: int = 0) -> tuple[list[dict], int]:
-    if user.family_id is None:
-        return [], 0
-    base = select(ShoppingReceipt).where(ShoppingReceipt.family_id == user.family_id)
+    base = select(ShoppingReceipt).where(_receipt_scope_clause(user))
     total = db.scalar(select(func.count()).select_from(base.subquery())) or 0
     rows = db.scalars(base.order_by(ShoppingReceipt.purchased_at.desc(), ShoppingReceipt.id.desc())
                      .limit(limit).offset(offset)).all()
@@ -517,19 +503,15 @@ def list_receipts(db: Session, user: User, limit: int = 30, offset: int = 0) -> 
 
 
 def get_receipt(db: Session, user: User, receipt_id: int) -> dict | None:
-    if user.family_id is None:
-        return None
     receipt = db.scalar(select(ShoppingReceipt).where(
-        ShoppingReceipt.id == receipt_id, ShoppingReceipt.family_id == user.family_id
+        ShoppingReceipt.id == receipt_id, _receipt_scope_clause(user)
     ))
     return serialize_receipt(db, receipt, include_items=True) if receipt else None
 
 
 def repeat_receipt(db: Session, user: User, receipt_id: int) -> list[ShoppingItem] | None:
-    if user.family_id is None:
-        return None
     receipt = db.scalar(select(ShoppingReceipt).where(
-        ShoppingReceipt.id == receipt_id, ShoppingReceipt.family_id == user.family_id
+        ShoppingReceipt.id == receipt_id, _receipt_scope_clause(user)
     ))
     if receipt is None:
         return None
