@@ -99,10 +99,10 @@ def update_store(db: Session, user: User, store_id: int, name: str) -> dict | No
         raise ValueError("Такой магазин уже есть")
     old_name = row.name
     row.name = name
-    matching = db.scalars(select(ShoppingItem).where(
-        shopping_scope_clause(ShoppingItem, user)
+    active = db.scalars(select(ShoppingItem).where(
+        shopping_scope_clause(ShoppingItem, user), ShoppingItem.is_purchased.is_(False)
     )).all()
-    for item in matching:
+    for item in active:
         if item.store_name.casefold() == old_name.casefold():
             item.store_name = name
     db.commit()
@@ -117,10 +117,10 @@ def delete_store(db: Session, user: User, store_id: int) -> bool:
     if row is None:
         return False
     old_name = row.name
-    matching = db.scalars(select(ShoppingItem).where(
-        shopping_scope_clause(ShoppingItem, user)
+    active = db.scalars(select(ShoppingItem).where(
+        shopping_scope_clause(ShoppingItem, user), ShoppingItem.is_purchased.is_(False)
     )).all()
-    for item in matching:
+    for item in active:
         if item.store_name.casefold() == old_name.casefold():
             item.store_name = ""
     db.delete(row)
