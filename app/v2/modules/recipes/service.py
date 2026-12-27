@@ -1,22 +1,22 @@
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 from ...modules.identity.models import User
 from .models import Recipe
 from .schemas import RecipeCreate, RecipeUpdate, RecipeShoppingRequest
 from ...modules.shopping.models import ShoppingItem
+from ...modules.shopping.service import shopping_scope_clause
 
 
 def _visible_to_user(recipe: Recipe, user: User) -> bool:
-    return recipe.family_id == user.family_id and (
-        recipe.is_shared or recipe.owner_id == user.id
-    )
+    if user.family_id is None:
+        return recipe.family_id is None and recipe.owner_id == user.id
+    return recipe.family_id == user.family_id and (recipe.is_shared or recipe.owner_id == user.id)
 
 
 def list_recipes(db: Session, user: User, search: str = "", category: str = "") -> list[Recipe]:
-    statement = select(Recipe).where(Recipe.family_id == user.family_id)
-    if user.family_id is None:
-        return []
+    scope = Recipe.family_id == user.family_id if user.family_id is not None else and_(Recipe.family_id.is_(None), Recipe.owner_id == user.id)
+    statement = select(Recipe).where(scope)
     statement = statement.where(
         (Recipe.is_shared.is_(True)) | (Recipe.owner_id == user.id)
     ).order_by(Recipe.category.asc(), Recipe.title.asc())
@@ -30,22 +30,17 @@ def list_recipes(db: Session, user: User, search: str = "", category: str = "") 
 
 
 def get_recipe(db: Session, user: User, recipe_id: int) -> Recipe | None:
-    if user.family_id is None:
-        return None
-    recipe = db.scalar(select(Recipe).where(
-        Recipe.id == recipe_id, Recipe.family_id == user.family_id
-    ))
+    scope = Recipe.family_id == user.family_id if user.family_id is not None else and_(Recipe.family_id.is_(None), Recipe.owner_id == user.id)
+    recipe = db.scalar(select(Recipe).where(Recipe.id == recipe_id, scope))
     return recipe if recipe and _visible_to_user(recipe, user) else None
 
 
 def create_recipe(db: Session, user: User, payload: RecipeCreate) -> Recipe:
-    if user.family_id is None:
-        raise ValueError("Пользователь не состоит в семье")
     recipe = Recipe(
         family_id=user.family_id, owner_id=user.id,
         category=payload.category or "Другое", title=payload.title,
         ingredients=payload.ingredients, instructions=payload.instructions,
-        is_shared=payload.is_shared,
+        is_shared=payload.is_shared if user.family_id is not None else False,
     )
     db.add(recipe)
     db.commit()
@@ -131,7 +126,7 @@ def add_recipe_ingredients_to_shopping(
         selected = [item for item in available if item.casefold() in requested]
 
     existing = db.scalars(select(ShoppingItem).where(
-        ShoppingItem.family_id == user.family_id,
+        shopping_scope_clause(ShoppingItem, user),
         ShoppingItem.is_purchased.is_(False),
     )).all()
     existing_keys = {" ".join(item.title.split()).casefold() for item in existing}
