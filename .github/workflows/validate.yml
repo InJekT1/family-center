@@ -82,7 +82,9 @@ jobs:
         env:
           SESSION_SECRET: ci-only-session-secret
           VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_v2_auth_api -v
+        run: |
+          python -m unittest tests.test_v2_auth_api -v
+          python -m unittest tests.test_v2_auth_ui_assets -v
 
       - name: Run v2 birthday API tests
         env:
