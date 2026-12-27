@@ -41,6 +41,12 @@
   let csrfToken = "";
   const sectionTargets = new Set(["today", "family", "shopping", "finance", "development"]);
   let activeSection = "today";
+  // Read the persisted section before the first dashboard render; otherwise
+  // its initial refresh could overwrite the section restored on page reload.
+  try {
+    const savedSection = window.localStorage.getItem("fc-v2-section");
+    if (sectionTargets.has(savedSection)) activeSection = savedSection;
+  } catch (_) {}
 
   // Shopping stays a single section with three compact views. The existing
   // AJAX handlers and API endpoints remain the source of truth for all data.
