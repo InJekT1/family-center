@@ -1390,3 +1390,32 @@ html[data-fc-section="shopping"] #family-status-card {
   gap: 8px;
   margin-top: 16px;
 }
+
+
+/* Four compact controls on the iPhone quick-add row: voice, trash, add. */
+@media (max-width: 768px) {
+  #shopping-entry .fc-shopping-form {
+    grid-template-columns: minmax(0, 1fr) 40px 40px 40px !important;
+    column-gap: 6px !important;
+  }
+  #shopping-entry .fc-shopping-form select {
+    grid-column: 1 / -1 !important;
+    grid-row: 2 !important;
+  }
+  #shopping-entry .fc-shopping-form .fc-shopping-voice {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+  }
+  #shopping-entry .fc-shopping-form .fc-shopping-trash-button {
+    grid-column: 3 !important;
+    grid-row: 1 !important;
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+  }
+  #shopping-entry .fc-shopping-form button[type="submit"] {
+    grid-column: 4 !important;
+    grid-row: 1 !important;
+  }
+}
