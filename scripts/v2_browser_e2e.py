@@ -117,7 +117,19 @@ def run_browser_checks(base_url: str) -> None:
         # Shopping has explicit list/menu tabs; select Menu before asserting its panel is visible.
         page.locator('[data-shopping-tab="menu"]').click()
         page.locator("#meals-card").wait_for(state="visible")
+        # Verify recipe creation opens, saves, closes, and leaves the rest of the UI interactive.
+        recipe_title = "V2 browser smoke recipe"
+        page.locator("#recipe-create-open").click()
+        recipe_dialog = page.locator("#recipe-editor-dialog")
+        recipe_dialog.wait_for(state="visible")
+        recipe_form = page.locator("#quick-recipe-form")
+        recipe_form.locator('input[name="title"]').fill(recipe_title)
+        recipe_form.locator('textarea[name="ingredients"]').fill("Тестовые ингредиенты")
+        recipe_form.locator('button[type="submit"]').click()
+        recipe_dialog.wait_for(state="hidden", timeout=10000)
+        page.locator("#recipe-list").get_by_text(recipe_title, exact=True).wait_for(timeout=10000)
         page.locator('[data-shopping-tab="list"]').click()
+        page.locator("#shopping-card").wait_for(state="visible")
         page.locator("#shopping-card").wait_for(state="visible")
         assert page.locator("#finance-card").is_hidden()
         page.locator('[data-section-target="finance"]').click()
