@@ -85,6 +85,7 @@
     ["C2","Choose the correct phrase.",["a foregone conclusion","a forgone conclude","a forego conclusion"],0],
     ["C2","«To gainsay» most nearly means:",["to deny or contradict","to praise","to postpone"],0]
   ];
+  const placementQuestions = questions.filter(([level]) => ["A1", "A2", "B1", "B2"].includes(level));
   const emptyState = () => ({
     level: null, mode: "level", known: [], favorites: [], lessons: 0,
     correct: 0, answered: 0, placement: null, lessonCursor: 0, review: {}, mistakes: {},
@@ -509,7 +510,7 @@
     let correctStreak = Number(previous.correctStreak) || 0;
     let intervalMs;
     if (quality === "again") {
-      intervalMs = 10 * 60 * 1000;
+      intervalMs = 60 * 1000;
       intervalDays = 0;
       repetitions = 0;
       lapses += 1;
@@ -519,7 +520,7 @@
       state.reviewStats.lapses += 1;
     } else {
       const multiplier = quality === "easy" ? 2.5 : quality === "hard" ? 1.2 : 2;
-      const firstInterval = quality === "easy" ? 3 : 1;
+      const firstInterval = quality === "easy" ? 4 : 1;
       intervalDays = repetitions === 0 ? firstInterval : Math.min(180, Math.max(firstInterval, intervalDays * multiplier));
       repetitions += 1;
       correctStreak += 1;
@@ -702,13 +703,13 @@
     $("#english-placement").hidden = true;
     $("#english-placement-result").hidden = false;
     $("#english-result-title").textContent = "Предварительный уровень " + level;
-    $("#english-result-description").textContent = "Результат " + placementScore + " из 24. Это ориентировочная оценка по короткому тесту, а не официальный экзамен. Начните с этого уровня — его можно изменить в любой момент.";
+    $("#english-result-description").textContent = "Результат " + placementScore + " из " + placementQuestions.length + ". Тест охватывает лексику и грамматику A1–B2. Начните с определённого уровня — его можно изменить позже.";
   };
   const renderQuestion = () => {
-    const question = questions[placementIndex];
+    const question = placementQuestions[placementIndex];
     selectedAnswer = null;
-    $("#english-test-progress").textContent = "Вопрос " + (placementIndex + 1) + " из " + questions.length + " · " + question[0];
-    $("#english-test-bar").style.width = (placementIndex / questions.length * 100) + "%";
+    $("#english-test-progress").textContent = "Вопрос " + (placementIndex + 1) + " из " + placementQuestions.length + " · " + question[0];
+    $("#english-test-bar").style.width = (placementIndex / placementQuestions.length * 100) + "%";
     $("#english-question").textContent = question[1];
     $("#english-test-feedback").textContent = "";
     $("#english-test-next").hidden = true;
@@ -856,7 +857,7 @@
   });
   $("#english-test-next").addEventListener("click", () => {
     placementIndex += 1;
-    if (placementIndex >= questions.length) finishPlacement();
+    if (placementIndex >= placementQuestions.length) finishPlacement();
     else renderQuestion();
   });
   $("#english-result-start").addEventListener("click", () => setLevel(state.level || "A1", "placement"));
