@@ -662,6 +662,8 @@
         hiddenForm.elements.meal_type.value = mealType;
         document.getElementById("meal-slot-type").value = mealType;
         document.getElementById("meal-slot-title").textContent = mealLabels[mealType] + " · " + dayNames[selectedWeekDay];
+        const mealError = document.getElementById("meal-slot-error");
+        if (mealError) { mealError.hidden = true; mealError.textContent = ""; }
         document.getElementById("meal-slot-clear").hidden = !value;
         document.getElementById("meal-slot-clear").setAttribute("aria-label", "Убрать блюдо: " + mealLabels[mealType] + " · " + dayNames[selectedWeekDay]);
         document.getElementById("meal-slot-dialog").showModal();
@@ -741,7 +743,7 @@
         .filter(Boolean).join(" ").toLocaleLowerCase("ru-RU");
       const recipeCategoryText = String(recipe.category || "").toLocaleLowerCase("ru-RU");
       const row = document.createElement("div");
-      row.className = "fc-data-row";
+      row.className = "fc-data-row fc-recipe-row";
       row.dataset.recipeSearchText = recipeSearchText;
       row.dataset.recipeCategory = recipeCategoryText;
       const copy = document.createElement("span");
@@ -749,193 +751,29 @@
       const title = document.createElement("strong");
       title.textContent = recipe.title;
       const meta = document.createElement("small");
-      meta.textContent = [recipe.category, recipe.ingredients].filter(Boolean).join(" · ");
+      meta.textContent = recipe.category || "Другое";
       copy.append(title, meta);
       const openRecipe = document.createElement("button");
-      openRecipe.type = "button"; openRecipe.className = "fc-text-button"; openRecipe.textContent = "Открыть";
+      openRecipe.type = "button";
+      openRecipe.className = "fc-small-button";
+      openRecipe.textContent = "Открыть";
       openRecipe.addEventListener("click", () => {
         document.getElementById("recipe-detail-title").textContent = recipe.title;
         document.getElementById("recipe-detail-category").textContent = recipe.category || "Другое";
         document.getElementById("recipe-detail-ingredients").textContent = recipe.ingredients || "Ингредиенты не указаны.";
         document.getElementById("recipe-detail-instructions").textContent = recipe.instructions || "Приготовление не добавлено.";
-        const editButton = document.getElementById("recipe-detail-edit"); editButton.hidden = recipe.owner_id !== snapshot.current_user_id; editButton.dataset.recipeId = String(recipe.id);
+        const editButton = document.getElementById("recipe-detail-edit");
+        editButton.hidden = recipe.owner_id !== snapshot.current_user_id;
+        editButton.dataset.recipeId = String(recipe.id);
+        const deleteButton = document.getElementById("recipe-detail-delete");
+        deleteButton.hidden = recipe.owner_id !== snapshot.current_user_id;
+        deleteButton.dataset.recipeId = String(recipe.id);
+        document.getElementById("recipe-detail-shopping").dataset.recipeId = String(recipe.id);
         document.getElementById("recipe-detail-menu").dataset.recipeId = String(recipe.id);
         document.getElementById("recipe-detail-dialog").showModal();
       });
       row.append(copy, openRecipe);
-      const add = document.createElement("button");
-      add.type = "button";
-      add.className = "fc-text-button";
-      add.textContent = "В покупки";
-      add.addEventListener("click", async () => {
-        add.disabled = true;
-        try {
-          const result = await apiRequest("/api/v2/recipes/" + recipe.id + "/add-to-shopping", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({})
-          });
-          const note = document.getElementById("dashboard-note");
-          note.textContent = result.created_count
-            ? "Добавлено в покупки: " + result.created_count + (result.skipped_count ? ", уже есть: " + result.skipped_count : "") + "."
-            : "Все ингредиенты этого рецепта уже есть в списке покупок.";
-          await showDashboard();
-        } catch (error) {
-          document.getElementById("dashboard-note").textContent = error.message;
-        } finally {
-          add.disabled = false;
-        }
-      });
-      const duplicate = document.createElement("button");
-      duplicate.type = "button"; duplicate.className = "fc-text-button"; duplicate.textContent = "Копировать";
-      duplicate.addEventListener("click", async () => {
-        duplicate.disabled = true;
-        try {
-          await apiRequest("/api/v2/recipes/" + recipe.id + "/duplicate", { method: "POST" });
-          await showDashboard();
-          document.getElementById("dashboard-note").textContent = "Создана личная копия рецепта.";
-        } catch (error) { document.getElementById("dashboard-note").textContent = error.message; duplicate.disabled = false; }
-      });
-      row.append(add, duplicate);
       recipeList.append(row);
-
-      const ingredientTools = document.createElement("details");
-      ingredientTools.className = "fc-recipe-select";
-      ingredientTools.dataset.recipeSearchText = recipeSearchText;
-      ingredientTools.dataset.recipeCategory = recipeCategoryText;
-      const ingredientSummary = document.createElement("summary");
-      ingredientSummary.textContent = "Выбрать ингредиенты";
-      const ingredientForm = document.createElement("form");
-      ingredientForm.className = "fc-recipe-ingredients";
-      const ingredientNames = (recipe.ingredients || "").split(/[\n;,]+/).map((value) => value.trim()).filter(Boolean);
-      const uniqueIngredients = [...new Map(ingredientNames.map((value) => [value.toLocaleLowerCase("ru-RU"), value])).values()];
-      uniqueIngredients.forEach((ingredient) => {
-        const label = document.createElement("label");
-        label.className = "fc-check-line";
-        const checkbox = document.createElement("input");
-        checkbox.type = "checkbox";
-        checkbox.name = "ingredient";
-        checkbox.value = ingredient;
-        checkbox.checked = true;
-        label.append(checkbox, document.createTextNode(" " + ingredient));
-        ingredientForm.append(label);
-      });
-      const storeInput = document.createElement("input");
-      storeInput.name = "store_name";
-      storeInput.maxLength = 100;
-      storeInput.placeholder = "Магазин (необязательно)";
-      ingredientForm.append(storeInput);
-      const selectedButton = document.createElement("button");
-      selectedButton.type = "submit";
-      selectedButton.className = "fc-small-button";
-      selectedButton.textContent = "Добавить выбранное";
-      ingredientForm.append(selectedButton);
-      ingredientForm.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        const selected = [...ingredientForm.querySelectorAll('input[name="ingredient"]:checked')].map((input) => input.value);
-        if (!selected.length) {
-          document.getElementById("dashboard-note").textContent = "Выберите хотя бы один ингредиент.";
-          return;
-        }
-        selectedButton.disabled = true;
-        try {
-          const result = await apiRequest("/api/v2/recipes/" + recipe.id + "/add-to-shopping", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ selected_ingredients: selected, store_name: storeInput.value })
-          });
-          document.getElementById("dashboard-note").textContent =
-            "Добавлено: " + result.created_count + ", уже было в списке: " + result.skipped_count + ".";
-          await showDashboard();
-        } catch (error) {
-          document.getElementById("dashboard-note").textContent = error.message;
-        } finally {
-          selectedButton.disabled = false;
-        }
-      });
-      ingredientTools.append(ingredientSummary, ingredientForm);
-      recipeList.append(ingredientTools);
-
-      if (recipe.owner_id === snapshot.current_user_id) {
-        const tools = document.createElement("details");
-        tools.className = "fc-recipe-edit";
-        tools.dataset.recipeSearchText = recipeSearchText;
-        tools.dataset.recipeCategory = recipeCategoryText;
-        const summary = document.createElement("summary");
-        summary.textContent = "Изменить рецепт";
-        const editForm = document.createElement("form");
-        editForm.className = "fc-meal-form";
-        const field = (name, value, placeholder, multiline = false) => {
-          const control = document.createElement(multiline ? "textarea" : "input");
-          control.name = name;
-          control.value = value || "";
-          control.placeholder = placeholder;
-          if (multiline) control.rows = 3;
-          else control.maxLength = name === "title" ? 200 : 80;
-          return control;
-        };
-        const titleInput = field("title", recipe.title, "Название", false);
-        titleInput.required = true;
-        const categoryInput = field("category", recipe.category, "Категория", false);
-        const ingredientsInput = field("ingredients", recipe.ingredients, "Ингредиенты", true);
-        ingredientsInput.required = true;
-        const instructionsInput = field("instructions", recipe.instructions, "Приготовление", true);
-        const sharedLabel = document.createElement("label");
-        sharedLabel.className = "fc-check-line";
-        const sharedInput = document.createElement("input");
-        sharedInput.type = "checkbox";
-        sharedInput.name = "is_shared";
-        sharedInput.checked = Boolean(recipe.is_shared);
-        sharedLabel.append(sharedInput, document.createTextNode(" Общий рецепт семьи"));
-        const actions = document.createElement("div");
-        actions.className = "fc-recipe-actions";
-        const save = document.createElement("button");
-        save.type = "submit";
-        save.className = "fc-small-button";
-        save.textContent = "Сохранить";
-        const remove = document.createElement("button");
-        remove.type = "button";
-        remove.className = "fc-text-button";
-        remove.textContent = "Удалить";
-        remove.setAttribute("aria-label", "Удалить рецепт " + recipe.title);
-        actions.append(save, remove);
-        editForm.append(titleInput, categoryInput, ingredientsInput, instructionsInput, sharedLabel, actions);
-        editForm.addEventListener("submit", async (event) => {
-          event.preventDefault();
-          save.disabled = true;
-          try {
-            await apiRequest("/api/v2/recipes/" + recipe.id, {
-              method: "PATCH",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                title: titleInput.value,
-                category: categoryInput.value || "Другое",
-                ingredients: ingredientsInput.value,
-                instructions: instructionsInput.value,
-                is_shared: sharedInput.checked
-              })
-            });
-            await showDashboard();
-          } catch (error) {
-            document.getElementById("dashboard-note").textContent = error.message;
-          } finally {
-            save.disabled = false;
-          }
-        });
-        remove.addEventListener("click", async () => {
-          if (!window.confirm("Удалить рецепт «" + recipe.title + "»?")) return;
-          remove.disabled = true;
-          try {
-            await apiRequest("/api/v2/recipes/" + recipe.id, { method: "DELETE" });
-            await showDashboard();
-          } catch (error) {
-            document.getElementById("dashboard-note").textContent = error.message;
-            remove.disabled = false;
-          }
-        });
-        tools.append(summary, editForm);
-        recipeList.append(tools);
-      }
     });
     applyRecipeFilters();
     const datedList = document.getElementById("dated-meals-list");
@@ -1410,7 +1248,7 @@
   }
 
   const historyToggle = document.getElementById("shopping-history-toggle");
-  const historyList = document.getElementById("shopping-history-list");
+  const historyList = document.getElementById("shopping-history-archive-list");
   const selectedHistoryIds = new Set();
   historyToggle?.addEventListener("click", async () => {
     const opening = historyList.hidden;
@@ -1633,7 +1471,7 @@
   });
 
   const receiptsToggle = document.getElementById("shopping-receipts-toggle");
-  const receiptsList = document.getElementById("shopping-receipts-list");
+  const receiptsList = document.getElementById("shopping-receipts-archive-list");
   receiptsToggle?.addEventListener("click", async () => {
     const opening = receiptsList.hidden; receiptsList.hidden = !opening;
     receiptsToggle.setAttribute("aria-expanded", String(opening)); receiptsToggle.textContent = opening ? "Скрыть историю чеков" : "История чеков";
@@ -1671,17 +1509,6 @@
     if (historyList && historyList.hidden) historyToggle?.click();
     if (receiptsList && receiptsList.hidden) receiptsToggle?.click();
   });
-  const syncShoppingArchive = () => {
-    const historyArchive = document.getElementById("shopping-history-archive-list");
-    const receiptsArchive = document.getElementById("shopping-receipts-archive-list");
-    if (historyArchive && historyList) historyArchive.replaceChildren(...[...historyList.children].map((node) => node.cloneNode(true)));
-    if (receiptsArchive && receiptsList) receiptsArchive.replaceChildren(...[...receiptsList.children].map((node) => node.cloneNode(true)));
-  };
-  if (typeof MutationObserver !== "undefined") {
-    if (historyList) new MutationObserver(syncShoppingArchive).observe(historyList, { childList: true, subtree: true });
-    if (receiptsList) new MutationObserver(syncShoppingArchive).observe(receiptsList, { childList: true, subtree: true });
-  }
-
   document.getElementById("shopping-receipt-repeat")?.addEventListener("click", async (event) => {
     const button = event.currentTarget; const receiptId = button.dataset.receiptId; if (!receiptId) return; button.disabled = true;
     try {
@@ -2141,7 +1968,6 @@
         recipeError.textContent = error.message || "Не удалось сохранить рецепт. Проверьте поля и повторите попытку.";
         recipeError.hidden = false;
       }
-      document.getElementById("dashboard-note").textContent = error.message;
     } finally {
       button.disabled = false;
     }
@@ -2177,6 +2003,8 @@
     const hiddenForm = document.getElementById("quick-meal-form");
     const recipeId = document.getElementById("meal-slot-recipe").value;
     const customTitle = document.getElementById("meal-slot-custom-title").value.trim();
+    const mealError = document.getElementById("meal-slot-error");
+    if (mealError) { mealError.hidden = true; mealError.textContent = ""; }
     hiddenForm.elements.day_index.value = document.getElementById("meal-slot-day").value;
     hiddenForm.elements.meal_type.value = document.getElementById("meal-slot-type").value;
     const submit = event.currentTarget.querySelector('button[type="submit"]');
@@ -2195,7 +2023,7 @@
       const savedMeal = { breakfast: "завтрак", lunch: "обед", dinner: "ужин" }[hiddenForm.elements.meal_type.value];
       document.getElementById("dashboard-note").textContent = "Сохранено в меню: " + savedDay + " · " + savedMeal + ".";
     } catch (error) {
-      document.getElementById("dashboard-note").textContent = "Не удалось сохранить меню: " + error.message;
+      if (mealError) { mealError.textContent = "Не удалось сохранить меню: " + error.message; mealError.hidden = false; }
     } finally { submit.disabled = false; }
   });
   document.getElementById("meal-slot-clear")?.addEventListener("click", async () => {
@@ -2389,6 +2217,39 @@
       if (recipeError) { recipeError.textContent = error.message; recipeError.hidden = false; }
     }
   });
+  document.getElementById("recipe-detail-shopping")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    const recipeId = button.dataset.recipeId;
+    if (!recipeId) return;
+    button.disabled = true;
+    try {
+      const result = await apiRequest("/api/v2/recipes/" + recipeId + "/add-to-shopping", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({})
+      });
+      document.getElementById("recipe-detail-dialog").close();
+      await showDashboard();
+      document.getElementById("dashboard-note").textContent =
+        "Добавлено в покупки: " + result.created_count + (result.skipped_count ? ", уже есть: " + result.skipped_count : "") + ".";
+    } catch (error) {
+      const note = document.getElementById("recipe-detail-category");
+      if (note) note.textContent = error.message;
+    } finally { button.disabled = false; }
+  });
+  document.getElementById("recipe-detail-delete")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    const recipeId = button.dataset.recipeId;
+    const recipe = (latestDashboardSnapshot?.meals?.recipes || []).find((item) => String(item.id) === recipeId);
+    if (!recipe || recipe.owner_id !== latestDashboardSnapshot?.current_user_id) return;
+    if (!window.confirm("Удалить рецепт «" + recipe.title + "»?")) return;
+    button.disabled = true;
+    try {
+      await apiRequest("/api/v2/recipes/" + recipeId, { method: "DELETE" });
+      document.getElementById("recipe-detail-dialog").close();
+      await showDashboard();
+    } catch (error) {
+      document.getElementById("recipe-detail-category").textContent = error.message;
+    } finally { button.disabled = false; }
+  });
   document.getElementById("recipe-detail-edit")?.addEventListener("click", () => {
     const recipeId = document.getElementById("recipe-detail-edit").dataset.recipeId;
     const recipe = (latestDashboardSnapshot?.meals?.recipes || []).find((item) => String(item.id) === recipeId);
@@ -2414,6 +2275,8 @@
     document.getElementById("meal-slot-custom-title").value = "";
     document.getElementById("meal-slot-type").value = "breakfast";
     document.getElementById("meal-slot-title").textContent = "Добавить рецепт · " + ["Понедельник","Вторник","Среда","Четверг","Пятница","Суббота","Воскресенье"][selectedWeekDay];
+    const mealError = document.getElementById("meal-slot-error");
+    if (mealError) { mealError.hidden = true; mealError.textContent = ""; }
     document.getElementById("recipe-detail-dialog").close();
     setShoppingTab("menu");
     document.getElementById("meal-slot-dialog").showModal();
