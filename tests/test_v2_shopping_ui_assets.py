@@ -57,5 +57,16 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         self.assertIn('var(--fc-surface)', styles)
 
 
+    def test_recipe_editor_is_a_theme_aware_modal(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn('id="recipe-editor-dialog"', template)
+        self.assertIn('id="recipe-create-open"', template)
+        self.assertIn('id="quick-recipe-form"', template)
+        self.assertIn('recipe-editor-dialog').close()', script)
+        self.assertIn('recipe-create-open').addEventListener', script)
+
+
 if __name__ == "__main__":
     unittest.main()
