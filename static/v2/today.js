@@ -1956,24 +1956,26 @@
     if (hasExplicitSeparators) {
       return normalized.split(/[,;\n]+/).flatMap(splitAtConjunctions).map(clean).filter((item) => item.length > 1);
     }
-    const words = normalized.split(/\s+/).filter(Boolean);
     const products = [];
     const adjectiveEndings = /(?:ая|яя|ое|ее|ый|ий|ой|ые|ие|ого|его|ому|ему|ую|юю)$/i;
-    const units = new Set(["г", "гр", "грамм", "грамма", "граммов", "кг", "килограмм", "л", "литр", "литра", "мл", "миллилитр", "шт", "штук", "уп", "упаковка"]);
+    const units = new Set(["г", "гр", "грамм", "грамма", "граммов", "кг", "килограмм", "килограмма", "л", "литр", "литра", "литров", "мл", "миллилитр", "шт", "штук", "уп", "упаковка"]);
     const connectors = new Set(["без", "с", "со", "для", "из", "от", "до", "на", "в", "во", "к", "по", "под", "над", "при"]);
-    for (let index = 0; index < words.length;) {
-      let item = words[index++];
-      const lower = item.toLocaleLowerCase("ru-RU");
-      if (/^\d+(?:[.,]\d+)?$/.test(item) && index < words.length && units.has(words[index].toLocaleLowerCase("ru-RU"))) {
-        item += " " + words[index++];
-        if (index < words.length && !connectors.has(words[index].toLocaleLowerCase("ru-RU"))) item += " " + words[index++];
-      } else if (adjectiveEndings.test(lower) && index < words.length) {
-        item += " " + words[index++];
-      } else if (connectors.has(lower) && index < words.length) {
-        item += " " + words[index++];
+    splitAtConjunctions(normalized).forEach((part) => {
+      const words = part.split(/\s+/).filter(Boolean);
+      for (let index = 0; index < words.length;) {
+        let item = words[index++];
+        const lower = item.toLocaleLowerCase("ru-RU");
+        if (/^\d+(?:[.,]\d+)?$/.test(item) && index < words.length && units.has(words[index].toLocaleLowerCase("ru-RU"))) {
+          item += " " + words[index++];
+          if (index < words.length && !connectors.has(words[index].toLocaleLowerCase("ru-RU"))) item += " " + words[index++];
+        } else if (adjectiveEndings.test(lower) && index < words.length) {
+          item += " " + words[index++];
+        } else if (connectors.has(lower) && index < words.length) {
+          item += " " + words[index++];
+        }
+        products.push(clean(item));
       }
-      products.push(clean(item));
-    }
+    });
     return products.filter((item) => item.length > 1);
   };
   const stopVoiceMeter = () => {
