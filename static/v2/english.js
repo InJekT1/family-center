@@ -65,6 +65,13 @@
   // so advanced-level lessons and SRS see the same vocabulary as exams and statistics.
   window.FCV2EnglishRefreshVocabulary = () => {
     words = buildWordCatalog();
+    validIds = new Set([...alphabet, ...words].map((word) => word.id));
+    canonicalIdById = buildCanonicalIdMap();
+    state.known = canonicalizeWordIds(state.known);
+    state.favorites = canonicalizeWordIds(state.favorites);
+    state.review = remapVocabularyRecords(state.review);
+    state.mistakes = remapVocabularyRecords(state.mistakes);
+    registerVocabularyLevels();
     return words.length;
   };
   const questions = [
@@ -114,7 +121,7 @@
   let pairCards = [], pairOpen = [], pairMatched = new Set(), builderSentence = [], builderSelection = [];
   let currentBuilderWord = null, currentSprintWord = null;
 
-  const validIds = new Set([...alphabet, ...words].map((word) => word.id));
+  let validIds = new Set([...alphabet, ...words].map((word) => word.id));
   const persist = () => {
     if (storageKey) {
       try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch (_) {}
@@ -146,8 +153,8 @@
         state = { ...emptyState(), ...saved };
         state.level = levels.includes(state.level) ? state.level : null;
         state.mode = ["zero", "placement", "level"].includes(state.mode) ? state.mode : "level";
-        state.known = canonicalizeWordIds(Array.isArray(state.known) ? state.known.filter((id) => validIds.has(id)) : []);
-        state.favorites = canonicalizeWordIds(Array.isArray(state.favorites) ? state.favorites.filter((id) => validIds.has(id)) : []);
+        state.known = canonicalizeWordIds(Array.isArray(state.known) ? state.known.filter((id) => validIds.has(id) || isDeferredVocabularyId(id)) : []);
+        state.favorites = canonicalizeWordIds(Array.isArray(state.favorites) ? state.favorites.filter((id) => validIds.has(id) || isDeferredVocabularyId(id)) : []);
         state.lessons = Number.isSafeInteger(state.lessons) && state.lessons >= 0 ? state.lessons : 0;
         state.correct = Number.isSafeInteger(state.correct) && state.correct >= 0 ? state.correct : 0;
         state.answered = Number.isSafeInteger(state.answered) && state.answered >= 0 ? state.answered : 0;
@@ -169,11 +176,11 @@
           state.reviewStats.todayCorrect = 0;
         }
         Object.keys(state.review).forEach((id) => {
-          if (!validIds.has(Number(id)) || !state.review[id] || !Number.isFinite(Number(state.review[id].dueAt))) delete state.review[id];
+          if ((!validIds.has(Number(id)) && !isDeferredVocabularyId(id)) || !state.review[id] || !Number.isFinite(Number(state.review[id].dueAt))) delete state.review[id];
         });
         const canonicalReview = {};
         Object.entries(state.review).forEach(([rawId, item]) => {
-          const id = canonicalIdById.get(Number(rawId));
+          const id = canonicalIdById.get(Number(rawId)) || (isDeferredVocabularyId(rawId) ? Number(rawId) : null);
           if (!id || !item || !Number.isFinite(Number(item.dueAt))) return;
           const previous = canonicalReview[id];
           if (!previous || Number(item.dueAt) < Number(previous.dueAt)) {
@@ -184,7 +191,7 @@
         state.review = canonicalReview;
         const canonicalMistakes = {};
         Object.entries(state.mistakes).forEach(([rawId, item]) => {
-          const id = canonicalIdById.get(Number(rawId));
+          const id = canonicalIdById.get(Number(rawId)) || (isDeferredVocabularyId(rawId) ? Number(rawId) : null);
           if (!id || !item || !Number.isSafeInteger(item.count) || item.count < 1) return;
           const previous = canonicalMistakes[id];
           canonicalMistakes[id] = {
@@ -325,7 +332,11 @@
     if (grammarLabel) grammarLabel.textContent = "Темы грамматики " + (state.level || "A1");
   };
   const normalizeTerm = (value) => String(value || "").trim().toLocaleLowerCase("en").replace(/\s+/g, " ");
-  const canonicalIdById = (() => {
+  const isDeferredVocabularyId = (id) => {
+    const value = Number(id);
+    return Number.isSafeInteger(value) && value >= 50000 && value < 70000;
+  };
+  const buildCanonicalIdMap = () => {
     const firstByTerm = new Map();
     const byId = new Map();
     [...alphabet, ...words].forEach((word) => {
@@ -334,7 +345,28 @@
       byId.set(word.id, firstByTerm.get(term));
     });
     return byId;
-  })();
+  };
+  let canonicalIdById = buildCanonicalIdMap();
+  const remapVocabularyRecords = (records) => {
+    const output = {};
+    Object.entries(records || {}).forEach(([rawId, item]) => {
+      const numericId = Number(rawId);
+      const id = canonicalIdById.get(numericId);
+      if (!id || !validIds.has(numericId) || !item) return;
+      const previous = output[id];
+      if (!previous) { output[id] = { ...item }; return; }
+      ["count", "repetitions", "lapses", "correctStreak"].forEach((key) => {
+        if (key in item || key in previous) output[id][key] = Math.max(Number(item[key]) || 0, Number(previous[key]) || 0);
+      });
+      if ("dueAt" in item || "dueAt" in previous) {
+        const dates = [Number(item.dueAt), Number(previous.dueAt)].filter(Number.isFinite);
+        if (dates.length) output[id].dueAt = Math.min(...dates);
+      }
+      if ("lastAt" in item || "lastAt" in previous) output[id].lastAt = Math.max(Number(item.lastAt) || 0, Number(previous.lastAt) || 0);
+      if (item.lastTranscript && !previous.lastTranscript) output[id].lastTranscript = item.lastTranscript;
+    });
+    return output;
+  };
   const canonicalizeWordIds = (ids) => {
     const seen = new Set();
     return ids.map((id) => canonicalIdById.get(id) || id).filter((id) => {

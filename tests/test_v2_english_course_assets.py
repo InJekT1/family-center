@@ -416,6 +416,14 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn('if (deferredSources.every((src) => loaded.has(src))) {', self.loader)
         self.assertIn('window.FCV2EnglishRefreshVocabulary?.();', self.loader)
 
+    def test_deferred_vocabulary_refresh_rebuilds_progress_indexes_and_registry(self):
+        self.assertIn("validIds = new Set([...alphabet, ...words].map((word) => word.id))", self.script)
+        self.assertIn("canonicalIdById = buildCanonicalIdMap()", self.script)
+        self.assertIn("state.known = canonicalizeWordIds(state.known)", self.script)
+        self.assertIn("state.review = remapVocabularyRecords(state.review)", self.script)
+        self.assertIn("registerVocabularyLevels()", self.script)
+        self.assertIn("isDeferredVocabularyId(id)", self.script)
+
     def test_returning_c1_c2_learners_wait_for_deferred_course_packs(self):
         self.assertIn('window.FCV2EnglishEnsureDeferred = ensureDeferred', self.loader)
         self.assertIn('if (state.level === "C1" || state.level === "C2")', self.script)
