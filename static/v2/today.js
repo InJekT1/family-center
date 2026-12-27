@@ -48,11 +48,24 @@
   const shoppingCard = document.getElementById("shopping-card");
   const mealsCard = document.getElementById("meals-card");
   const shoppingTabs = [...document.querySelectorAll("[data-shopping-tab]")].filter((node) => node.tagName === "BUTTON");
+  let selectedWeekDay = (new Date().getDay() + 6) % 7;
+  const mealDayButtons = [...document.querySelectorAll("[data-meal-day]")];
+  mealDayButtons.forEach((button) => button.addEventListener("click", async () => {
+    selectedWeekDay = Number(button.dataset.mealDay);
+    mealDayButtons.forEach((node) => node.setAttribute("aria-pressed", String(node === button)));
+    await showDashboard();
+  }));
   const setShoppingTab = (tab) => {
     if (!shoppingWorkspace || !["list", "menu", "archive"].includes(tab)) return;
     shoppingWorkspace.dataset.shoppingTab = tab;
-    shoppingCard.hidden = tab === "menu";
+    shoppingCard.hidden = tab !== "list";
     mealsCard.hidden = tab === "list";
+    const entry = document.getElementById("shopping-entry");
+    if (entry) entry.hidden = tab !== "list";
+    const archiveRecipes = document.getElementById("shopping-recipes-archive");
+    const archiveHistory = document.getElementById("shopping-history-archive");
+    if (archiveRecipes) archiveRecipes.hidden = tab !== "archive";
+    if (archiveHistory) archiveHistory.hidden = tab !== "archive";
     shoppingTabs.forEach((button) => {
       if (button.dataset.shoppingTab === tab) button.setAttribute("aria-current", "page");
       else button.removeAttribute("aria-current");
@@ -632,75 +645,44 @@
 
     const mealData = snapshot.meals || {};
     const dayNames = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"];
-    const mealNames = { breakfast: "З", lunch: "О", dinner: "У" };
+    const mealLabels = { breakfast: "Завтрак", lunch: "Обед", dinner: "Ужин" };
     const weekList = document.getElementById("meal-week-list");
     weekList.replaceChildren();
     const weekItems = mealData.week || [];
     const filledSlots = weekItems.filter((item) => Boolean(item.recipe_title || item.custom_title)).length;
     const mealSummary = document.getElementById("meal-week-summary");
-    if (mealSummary) mealSummary.textContent = "Заполнено " + filledSlots + " из 21 приёма пищи на неделю · свободно " + (21 - filledSlots);
-    const mealProgress = document.getElementById("meal-week-progress");
-    if (mealProgress) mealProgress.style.width = Math.min(100, (filledSlots / 21) * 100) + "%";
+    if (mealSummary) mealSummary.textContent = dayNames[selectedWeekDay] + " · заполнено " + filledSlots + " из 21 приёма пищи за неделю";
+    mealDayButtons.forEach((button) => {
+      const active = Number(button.dataset.mealDay) === selectedWeekDay;
+      button.setAttribute("aria-pressed", String(active));
+    });
     const recipeMap = new Map((mealData.recipes || []).map((recipe) => [String(recipe.id), recipe]));
-    for (let day = 0; day < 7; day += 1) {
-      const row = document.createElement("div");
-      row.className = "fc-meal-day";
-      const dayTitle = document.createElement("strong");
-      dayTitle.textContent = dayNames[day];
-      const slots = document.createElement("div");
-      slots.className = "fc-meal-day-slots";
-      ["breakfast", "lunch", "dinner"].forEach((mealType) => {
-        const slot = weekItems.find((item) => item.day_index === day && item.meal_type === mealType);
-        const value = slot?.recipe_title || slot?.custom_title || "";
-        const item = document.createElement("button");
-        item.type = "button";
-        item.className = "fc-meal-slot" + (value ? " is-filled" : "");
-        item.textContent = mealNames[mealType] + ": " + (value || "—");
-        item.title = (mealType === "breakfast" ? "Завтрак" : mealType === "lunch" ? "Обед" : "Ужин") + (value ? ": " + value : ": не заполнено") + " · Нажмите, чтобы изменить";
-        item.setAttribute("aria-label", dayNames[day] + ", " + item.title);
-        item.addEventListener("click", () => {
-          const form = document.getElementById("quick-meal-form");
-          if (!form) return;
-          form.elements.day_index.value = String(day);
-          form.elements.meal_type.value = mealType;
-          form.elements.recipe_id.value = slot?.recipe_id ? String(slot.recipe_id) : "";
-          form.elements.custom_title.value = slot?.custom_title || "";
-          form.scrollIntoView({ behavior: "smooth", block: "nearest" });
-          const picker = form.elements.recipe_id;
-          if (picker.options.length > 1) {
-            picker.focus({ preventScroll: true });
-            if (typeof picker.showPicker === "function") {
-              try { picker.showPicker(); } catch (_) { picker.click(); }
-            } else {
-              picker.click();
-            }
-          } else {
-            form.elements.custom_title.focus({ preventScroll: true });
-          }
-        });
-        slots.append(item);
-        if (slot && value) {
-          const clear = document.createElement("button");
-          clear.type = "button";
-          clear.className = "fc-text-button";
-          clear.textContent = "Убрать";
-          clear.setAttribute("aria-label", "Убрать блюдо: " + dayNames[day] + ", " + mealNames[mealType]);
-          clear.addEventListener("click", async () => {
-            clear.disabled = true;
-            try {
-              await apiRequest("/api/v2/meals/week/" + day + "/" + mealType, { method: "DELETE" });
-              await showDashboard();
-            } catch (error) {
-              document.getElementById("dashboard-note").textContent = error.message;
-              clear.disabled = false;
-            }
-          });
-          slots.append(clear);
-        }
+    ["breakfast", "lunch", "dinner"].forEach((mealType) => {
+      const slot = weekItems.find((item) => item.day_index === selectedWeekDay && item.meal_type === mealType);
+      const value = slot?.recipe_title || slot?.custom_title || "";
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "fc-meal-slot-card" + (value ? " is-filled" : "");
+      const title = document.createElement("strong");
+      title.textContent = mealLabels[mealType];
+      const detail = document.createElement("span");
+      detail.textContent = value || "＋ Добавить блюдо";
+      item.append(title, detail);
+      item.addEventListener("click", () => {
+        const hiddenForm = document.getElementById("quick-meal-form");
+        const recipeSelect = document.getElementById("meal-slot-recipe");
+        const recipeOptions = [...(document.getElementById("meal-recipe-select")?.options || [])].map((option) => option.cloneNode(true));
+        recipeSelect.replaceChildren(...recipeOptions);
+        recipeSelect.value = slot?.recipe_id ? String(slot.recipe_id) : "";
+        document.getElementById("meal-slot-custom-title").value = slot?.custom_title || "";
+        hiddenForm.elements.day_index.value = String(selectedWeekDay);
+        hiddenForm.elements.meal_type.value = mealType;
+        document.getElementById("meal-slot-title").textContent = mealLabels[mealType] + " · " + dayNames[selectedWeekDay];
+        document.getElementById("meal-slot-clear").hidden = !value;
+        document.getElementById("meal-slot-dialog").showModal();
       });
-      row.append(dayTitle, slots);
-      weekList.append(row);
-    }
+      weekList.append(item);
+    });
     const fillRecipeSelect = (selectId) => {
       const select = document.getElementById(selectId);
       const selected = select.value;
@@ -715,7 +697,7 @@
         option.textContent = recipe.title;
         select.append(option);
       });
-      if (recipeMap.has(selected)) select.value = selected;
+      if ([...select.options].some((option) => option.value === selected)) select.value = selected;
     };
     fillRecipeSelect("meal-recipe-select");
     fillRecipeSelect("dated-recipe-select");
