@@ -95,7 +95,12 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         for level in ("a2", "b1", "b2", "c1", "c2"):
             asset = f"english_content_{level}.js"
             self.assertIn(asset, self.template)
-            self.assertLess(self.loader.index(asset), self.loader.index("/assets/v2/english.js"))
+            if level in ("a2", "b1", "b2"):
+                self.assertLess(self.loader.index(asset), self.loader.index("/assets/v2/english.js"))
+            else:
+                self.assertIn(f"/assets/v2/{asset}", self.loader)
+                self.assertLess(self.loader.index("/assets/v2/english.js"), self.loader.index(f"/assets/v2/{asset}"))
+                self.assertIn(f'"/assets/v2/{asset}"', self.loader.split("const deferredSources = [", 1)[1].split("];", 1)[0])
             source = (ROOT / "static/v2" / asset).read_text(encoding="utf-8")
             self.assertIn(f"FC_ENGLISH_CONTENT.{level.upper()}", source)
             self.assertIn("window.FC_ENGLISH_CONTENT", source)
@@ -245,8 +250,11 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
                        "fc-v2-english-practice-skills", "/api/v2/auth/me"):
             self.assertIn(marker, practice)
         self.assertIn("english_practice_levels.js", self.loader)
-        self.assertLess(self.loader.index("english_content_c2.js"), self.loader.index("english_practice_levels.js"))
         self.assertLess(self.loader.index("english_practice_levels.js"), self.loader.index("/assets/v2/english.js"))
+        deferred = self.loader.split("const deferredSources = [", 1)[1].split("];", 1)[0]
+        self.assertIn('"/assets/v2/english_content_c1.js"', deferred)
+        self.assertIn('"/assets/v2/english_content_c2.js"', deferred)
+        self.assertIn("const getContent = () => (window.FC_ENGLISH_CONTENT || {})[level] || {};", practice)
         self.assertIn("B1|B2|C1|C2", practice)
         for level in ("B1", "B2", "C1", "C2"):
             source = (ROOT / f"static/v2/english_content_{level.lower()}.js").read_text(encoding="utf-8")
