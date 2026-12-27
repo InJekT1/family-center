@@ -113,7 +113,7 @@ def build_finance_router(session_dependency):
              "target_remaining": round(max(0, x.target_amount - x.balance), 2) if x.target_amount > 0 else None,
              "target_reached": bool(x.target_amount > 0 and x.balance >= x.target_amount),
              "is_shared": x.is_shared, "owner_id": x.owner_id}
-            for x in service.list_accounts(db, user)
+            for x in service.list_accounts(db, user) if x.name != "Общий бюджет"
         ]}
 
     @router.get("/accounts/shopping-funds")
