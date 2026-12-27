@@ -171,6 +171,7 @@
   let shoppingSearch = "";
   let shoppingStoreFilter = "";
   let showAllShoppingItems = false;
+  const selectedShoppingIds = new Set();
   let showAllShoppingStores = false;
   const renderDashboard = (snapshot) => {
     latestDashboardSnapshot = snapshot;
@@ -491,7 +492,11 @@
         option.value = store.store_name; option.textContent = store.store_name;
         quickStoreSelect.append(option);
       });
-      quickStoreSelect.value = currentStore;
+      const manageStoresOption = document.createElement("option");
+      manageStoresOption.value = "__manage_stores__";
+      manageStoresOption.textContent = "＋ Добавить / изменить магазины";
+      quickStoreSelect.append(manageStoresOption);
+      quickStoreSelect.value = currentStore === "__manage_stores__" ? "" : currentStore;
     }
     const shoppingReset = document.getElementById("shopping-filter-reset");
     if (shoppingReset && !shoppingReset.dataset.initialized) {
@@ -513,16 +518,20 @@
     const shoppingFilterSummary = document.getElementById("shopping-filter-summary");
     if (shoppingFilterSummary) shoppingFilterSummary.textContent = "Показано " + filteredShoppingItems.length + " из " + shoppingItems.length + " товаров";
     const purchaseAllButton = document.getElementById("shopping-purchase-all");
+    const checkedForCheckout = shoppingItems.filter((item) => item.is_purchased);
     if (purchaseAllButton) {
-      purchaseAllButton.hidden = !(snapshot.shopping?.active_count > 0);
+      purchaseAllButton.hidden = checkedForCheckout.length === 0;
+      purchaseAllButton.textContent = "Закрыть покупку (" + checkedForCheckout.length + ")";
       purchaseAllButton.disabled = false;
       if (!purchaseAllButton.dataset.initialized) {
         purchaseAllButton.addEventListener("click", () => {
-          if (!(latestDashboardSnapshot?.shopping?.active_count > 0)) return;
+          const checked = (latestDashboardSnapshot?.shopping?.items || []).filter((item) => item.is_purchased);
+          if (!checked.length) return;
           const dialog = document.getElementById("shopping-checkout-dialog");
           const form = document.getElementById("shopping-checkout-form");
-          document.getElementById("shopping-checkout-count").textContent = "В чеке будет " + latestDashboardSnapshot.shopping.active_count + " товаров.";
-          form.elements.store_name.value = "";
+          document.getElementById("shopping-checkout-count").textContent = "В чеке будет " + checked.length + " отмеченных товаров.";
+          form.elements.item_ids.value = JSON.stringify(checked.map((item) => item.id));
+          form.elements.store_name.value = quickShoppingForm?.elements.store_name.value || checked[0]?.store_name || "";
           form.elements.receipt_total.value = "";
           const hasFamilyBudget = Boolean(latestDashboardSnapshot?.family?.id || latestDashboardSnapshot?.family?.name);
           form.elements.add_to_budget.disabled = !hasFamilyBudget;
@@ -597,6 +606,16 @@
     visibleShoppingItems.forEach((item) => {
       const row = document.createElement("div");
       row.className = "fc-data-row fc-shopping-row" + (item.is_purchased ? " is-purchased" : "");
+      const selection = document.createElement("input");
+      selection.type = "checkbox";
+      selection.className = "fc-shopping-select";
+      selection.checked = selectedShoppingIds.has(item.id);
+      selection.setAttribute("aria-label", "Выбрать для удаления: " + item.title);
+      selection.addEventListener("change", () => {
+        if (selection.checked) selectedShoppingIds.add(item.id);
+        else selectedShoppingIds.delete(item.id);
+        updateShoppingSelectionControls();
+      });
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
       checkbox.checked = Boolean(item.is_purchased);
@@ -639,7 +658,7 @@
         if (typeof dialog.showModal === "function") dialog.showModal();
         else document.getElementById("dashboard-note").textContent = "Ваш браузер не поддерживает диалог редактирования."; 
       });
-      row.append(checkbox, copy, edit);
+      row.append(selection, checkbox, copy, edit);
       shoppingList.append(row);
     });
 
@@ -1816,18 +1835,68 @@
     }
   });
 
-  const quickShoppingForm = document.getElementById("quick-shopping-form");
+  const updateShoppingSelectionControls = () => {
+    const count = selectedShoppingIds.size;
+    const countNode = document.getElementById("shopping-selected-count");
+    const deleteButton = document.getElementById("shopping-delete-selected");
+    const selectAll = document.getElementById("shopping-select-all");
+    if (countNode) countNode.textContent = "Выбрано: " + count;
+    if (deleteButton) deleteButton.disabled = count === 0;
+    const visible = latestDashboardSnapshot?.shopping?.items || [];
+    if (selectAll) {
+      selectAll.checked = visible.length > 0 && visible.every((item) => selectedShoppingIds.has(item.id));
+      selectAll.indeterminate = count > 0 && !selectAll.checked;
+    }
+  };
+  document.getElementById("shopping-select-all")?.addEventListener("change", (event) => {
+    const items = latestDashboardSnapshot?.shopping?.items || [];
+    if (event.currentTarget.checked) items.forEach((item) => selectedShoppingIds.add(item.id));
+    else selectedShoppingIds.clear();
+    if (latestDashboardSnapshot) renderDashboard(latestDashboardSnapshot);
+    updateShoppingSelectionControls();
+  });
+  const deleteShoppingItems = async (ids) => {
+    if (!ids.length) return;
+    const button = document.getElementById("shopping-delete-selected");
+    if (button) button.disabled = true;
+    try {
+      for (const id of ids) await apiRequest("/api/v2/shopping/items/" + id, { method: "DELETE" });
+      ids.forEach((id) => selectedShoppingIds.delete(id));
+      await showDashboard();
+      updateShoppingSelectionControls();
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = "Удалено не всё: " + error.message;
+      await showDashboard();
+    } finally { if (button) button.disabled = selectedShoppingIds.size === 0; }
+  };
+  document.getElementById("shopping-delete-selected")?.addEventListener("click", () => {
+    const ids = [...selectedShoppingIds];
+    if (ids.length && window.confirm("Удалить выбранные товары (" + ids.length + ")?")) deleteShoppingItems(ids);
+  });
+  document.getElementById("shopping-clear-all")?.addEventListener("click", () => {
+    const ids = (latestDashboardSnapshot?.shopping?.items || []).map((item) => item.id);
+    if (ids.length && window.confirm("Полностью очистить список покупок (" + ids.length + " товаров)?")) deleteShoppingItems(ids);
+  });
+
   const productInput = quickShoppingForm?.elements.title;
   const productSuggestions = document.getElementById("shopping-product-suggestions");
   let productSuggestionSequence = 0;
+  const clearProductEntry = () => {
+    if (productInput) productInput.value = "";
+    if (productSuggestions) { productSuggestions.hidden = true; productSuggestions.replaceChildren(); }
+    productInput?.focus({ preventScroll: true });
+  };
+  const addShoppingProduct = async (title, quantity = "") => {
+    const storeName = quickStorePicker?.value === "__manage_stores__" ? "" : (quickStorePicker?.value || "");
+    return apiRequest("/api/v2/shopping/items", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: String(title || "").trim(), quantity, store_name: storeName })
+    });
+  };
   productInput?.addEventListener("input", async () => {
     const query = productInput.value.trim();
     const sequence = ++productSuggestionSequence;
-    if (!query) {
-      productSuggestions.hidden = true;
-      productSuggestions.replaceChildren();
-      return;
-    }
+    if (!query) { productSuggestions.hidden = true; productSuggestions.replaceChildren(); return; }
     try {
       const result = await apiRequest("/api/v2/shopping/items/suggestions?q=" + encodeURIComponent(query));
       if (sequence !== productSuggestionSequence || productInput.value.trim() !== query) return;
@@ -1838,94 +1907,154 @@
         option.className = "fc-product-suggestion";
         option.setAttribute("role", "option");
         option.textContent = name;
-        option.addEventListener("click", async () => {
+        option.addEventListener("pointerdown", (event) => event.preventDefault());
+        option.addEventListener("click", async (event) => {
+          event.preventDefault();
           const submit = quickShoppingForm.querySelector('button[type="submit"]');
           submit.disabled = true;
           productSuggestions.hidden = true;
           try {
-            await apiRequest("/api/v2/shopping/items", {
-              method: "POST", headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                title: name,
-                quantity: quickShoppingForm.elements.quantity.value || "",
-                store_name: quickShoppingForm.elements.store_name.value || ""
-              })
-            });
-            quickShoppingForm.reset();
-            productInput.focus();
+            await addShoppingProduct(name, "");
+            clearProductEntry();
             await showDashboard();
+            productInput?.focus({ preventScroll: true });
           } catch (error) {
-            document.getElementById("dashboard-note").textContent = error.message;
-          } finally {
-            submit.disabled = false;
-          }
+            document.getElementById("dashboard-note").textContent = "Не удалось добавить «" + name + "»: " + error.message;
+          } finally { submit.disabled = false; }
         });
         productSuggestions.append(option);
       });
       productSuggestions.hidden = !(result.items || []).length;
-    } catch (_) {
-      productSuggestions.hidden = true;
-    }
+    } catch (_) { productSuggestions.hidden = true; }
   });
+
   const voiceButton = document.getElementById("shopping-voice-button");
+  const voiceStopButton = document.getElementById("shopping-voice-stop");
+  const voicePanel = document.getElementById("shopping-voice-panel");
   const voiceStatus = document.getElementById("shopping-voice-status");
+  const voiceTranscript = document.getElementById("shopping-voice-transcript");
+  const voiceMeter = document.getElementById("shopping-voice-meter");
   const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let activeRecognition = null;
+  let voiceFinalTranscript = "";
+  let voiceStream = null;
+  let voiceAudioContext = null;
+  let voiceAnimationFrame = 0;
+  let voiceFinalizing = false;
   const splitDictatedProducts = (phrase) => phrase
     .replace(/[.!?]+$/g, "")
-    .split(/[,;]+|\\s+и\\s+/i)
+    .split(/[,;\\n]+|\\s+и\\s+/i)
     .map((item) => item.trim().replace(/^(?:и|а)\\s+/i, "").replace(/\\s+/g, " "))
     .filter((item) => item.length > 1);
-  voiceButton?.addEventListener("click", () => {
+  const stopVoiceMeter = () => {
+    if (voiceAnimationFrame) cancelAnimationFrame(voiceAnimationFrame);
+    voiceAnimationFrame = 0;
+    voiceStream?.getTracks().forEach((track) => track.stop());
+    voiceStream = null;
+    if (voiceAudioContext && voiceAudioContext.state !== "closed") voiceAudioContext.close().catch(() => {});
+    voiceAudioContext = null;
+    voiceMeter?.style.setProperty("--voice-level", "0.12");
+  };
+  const startVoiceMeter = async () => {
+    if (!navigator.mediaDevices?.getUserMedia || !(window.AudioContext || window.webkitAudioContext)) return;
+    try {
+      voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      voiceAudioContext = new AudioContextClass();
+      const source = voiceAudioContext.createMediaStreamSource(voiceStream);
+      const analyser = voiceAudioContext.createAnalyser();
+      analyser.fftSize = 128;
+      source.connect(analyser);
+      const samples = new Uint8Array(analyser.frequencyBinCount);
+      const draw = () => {
+        analyser.getByteTimeDomainData(samples);
+        let energy = 0;
+        for (const sample of samples) { const delta = (sample - 128) / 128; energy += delta * delta; }
+        const level = Math.min(1, Math.max(0.08, Math.sqrt(energy / samples.length) * 4.5));
+        voiceMeter?.style.setProperty("--voice-level", String(level));
+        voiceAnimationFrame = requestAnimationFrame(draw);
+      };
+      draw();
+    } catch (_) {
+      // Speech recognition can still work even when the browser denies the separate meter stream.
+    }
+  };
+  const finishVoiceCapture = async () => {
+    if (voiceFinalizing) return;
+    voiceFinalizing = true;
+    stopVoiceMeter();
+    const phrase = voiceFinalTranscript.trim();
+    const products = splitDictatedProducts(phrase);
+    if (voicePanel) voicePanel.hidden = true;
+    if (voiceButton) voiceButton.hidden = false;
+    if (voiceStopButton) voiceStopButton.hidden = true;
+    if (!products.length) {
+      if (voiceStatus) voiceStatus.textContent = phrase ? "Не удалось разделить диктовку на товары." : "Ничего не распознано. Попробуйте ещё раз.";
+      voiceFinalizing = false;
+      return;
+    }
+    let added = 0;
+    try {
+      for (const title of products) { await addShoppingProduct(title); added += 1; }
+      if (voiceStatus) voiceStatus.textContent = "Добавлено отдельных товаров: " + added + ".";
+      clearProductEntry();
+      await showDashboard();
+      productInput?.focus({ preventScroll: true });
+    } catch (error) {
+      if (voiceStatus) voiceStatus.textContent = "Добавлено " + added + " из " + products.length + ". " + error.message;
+      await showDashboard();
+    } finally { voiceFinalizing = false; }
+  };
+  voiceButton?.addEventListener("click", async () => {
     if (!SpeechRecognitionAPI) {
-      if (voiceStatus) voiceStatus.textContent = "Голосовой ввод недоступен в этом браузере. Попробуйте Safari с разрешённым доступом к микрофону.";
+      if (voiceStatus) voiceStatus.textContent = "Голосовой ввод недоступен в этом браузере. Введите товары вручную.";
       return;
     }
     const recognition = new SpeechRecognitionAPI();
+    activeRecognition = recognition;
+    voiceFinalTranscript = "";
+    voiceFinalizing = false;
     recognition.lang = "ru-RU";
-    recognition.interimResults = false;
+    recognition.interimResults = true;
+    recognition.continuous = true;
     recognition.maxAlternatives = 1;
-    voiceButton.classList.add("is-listening");
-    voiceButton.disabled = true;
-    if (voiceStatus) voiceStatus.textContent = "Слушаю…";
-    recognition.onresult = async (event) => {
-      const phrase = event.results?.[0]?.[0]?.transcript || "";
-      const products = splitDictatedProducts(phrase);
-      if (!products.length) {
-        if (voiceStatus) voiceStatus.textContent = "Не удалось распознать названия продуктов.";
-        return;
+    recognition.onresult = (event) => {
+      let interim = "";
+      for (let index = event.resultIndex; index < event.results.length; index += 1) {
+        const result = event.results[index];
+        const transcript = result[0]?.transcript || "";
+        if (result.isFinal) voiceFinalTranscript += " " + transcript;
+        else interim += transcript;
       }
-      const storeName = quickShoppingForm?.elements.store_name.value || "";
-      let added = 0;
-      try {
-        for (const title of products) {
-          await apiRequest("/api/v2/shopping/items", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ title, quantity: "", store_name: storeName })
-          });
-          added += 1;
-        }
-        if (voiceStatus) voiceStatus.textContent = "Добавлено продуктов: " + added + ".";
-        await showDashboard();
-      } catch (error) {
-        if (voiceStatus) voiceStatus.textContent = "Добавлено " + added + " из " + products.length + ". " + error.message;
-        await showDashboard();
-      }
+      if (voiceTranscript) voiceTranscript.textContent = (voiceFinalTranscript + " " + interim).trim() || "Слушаю вас…";
+      if (voiceStatus) voiceStatus.textContent = "Идёт запись голосового списка.";
     };
     recognition.onerror = (event) => {
       if (voiceStatus) voiceStatus.textContent = event.error === "not-allowed"
         ? "Разрешите доступ к микрофону в настройках браузера."
-        : "Не удалось распознать речь. Попробуйте ещё раз.";
+        : "Проблема распознавания: " + event.error;
     };
     recognition.onend = () => {
-      voiceButton.classList.remove("is-listening");
-      voiceButton.disabled = false;
+      activeRecognition = null;
+      finishVoiceCapture();
     };
+    if (voicePanel) voicePanel.hidden = false;
+    if (voiceButton) voiceButton.hidden = true;
+    if (voiceStopButton) voiceStopButton.hidden = false;
+    if (voiceTranscript) voiceTranscript.textContent = "Слушаю вас…";
+    if (voiceStatus) voiceStatus.textContent = "Идёт запись. Нажмите «Стоп», когда закончите.";
+    startVoiceMeter();
     try { recognition.start(); }
     catch (_) {
-      voiceButton.classList.remove("is-listening");
-      voiceButton.disabled = false;
       if (voiceStatus) voiceStatus.textContent = "Не удалось запустить микрофон. Повторите попытку.";
+      if (voicePanel) voicePanel.hidden = true;
+      if (voiceButton) voiceButton.hidden = false;
+      if (voiceStopButton) voiceStopButton.hidden = true;
+      stopVoiceMeter();
     }
+  });
+  voiceStopButton?.addEventListener("click", () => {
+    if (activeRecognition) activeRecognition.stop();
   });
 
   productInput?.addEventListener("keydown", (event) => {
@@ -1940,30 +2069,18 @@
   document.getElementById("quick-shopping-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
-    const values = new FormData(form);
-    const button = form.querySelector("button");
-    button.disabled = true;
+    const title = String(form.elements.title.value || "").trim();
+    if (!title) return;
+    const submit = form.querySelector('button[type="submit"]');
+    submit.disabled = true;
     try {
-      await apiRequest("/api/v2/shopping/items", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: values.get("title"),
-          quantity: values.get("quantity") || "",
-          store_name: values.get("store_name") || ""
-        })
-      });
-      form.reset();
-      if (productSuggestions) {
-        productSuggestions.hidden = true;
-        productSuggestions.replaceChildren();
-      }
+      await addShoppingProduct(title, "");
+      clearProductEntry();
       await showDashboard();
+      productInput?.focus({ preventScroll: true });
     } catch (error) {
       document.getElementById("dashboard-note").textContent = error.message;
-    } finally {
-      button.disabled = false;
-    }
+    } finally { submit.disabled = false; }
   });
 
   document.getElementById("quick-recipe-form")?.addEventListener("submit", async (event) => {
@@ -2257,6 +2374,11 @@
     const form = event.currentTarget;
     const values = new FormData(form);
     const amount = String(values.get("receipt_total") || "").trim();
+    const itemIds = JSON.parse(values.get("item_ids") || "[]");
+    if (!Array.isArray(itemIds) || !itemIds.length) {
+      document.getElementById("dashboard-note").textContent = "Сначала отметьте купленные товары галочками.";
+      return;
+    }
     const store = String(values.get("store_name") || "").trim();
     const addToBudget = values.get("add_to_budget") === "on";
     const submit = form.querySelector('button[type="submit"]');
@@ -2266,7 +2388,8 @@
     submit.disabled = true;
     try {
       const receipt = await apiRequest("/api/v2/shopping/items/checkout", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ store_name: store, receipt_total: Number(Number(amount).toFixed(2)), add_to_budget: addToBudget }) });
+        body: JSON.stringify({ store_name: store, receipt_total: Number(Number(amount).toFixed(2)), add_to_budget: addToBudget,
+          item_ids: JSON.parse(values.get("item_ids") || "[]") }) });
       document.getElementById("shopping-checkout-dialog").close();
       await showDashboard();
       document.getElementById("dashboard-note").textContent = addToBudget
