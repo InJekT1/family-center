@@ -3,8 +3,9 @@ from datetime import date, datetime
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from ...modules.identity.models import User\nfrom ...modules.finance.models import FinanceTransaction\nfrom ...modules.finance.service import get_or_create_current_period\nfrom .models import ShoppingReceipt
-from .models import ShoppingItem
+from ...modules.identity.models import User
+from ...modules.finance.models import FinanceTransaction
+from ...modules.finance.service import get_or_create_current_period\nfrom .models import ShoppingItem, ShoppingReceipt
 from .schemas import ShoppingItemCreate, ShoppingItemUpdate
 
 
