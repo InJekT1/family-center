@@ -104,5 +104,46 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         self.assertIn('form.elements.is_shared.checked = hasFamily', script)
 
 
+
+    def test_shopping_entry_keeps_store_and_focus_after_each_addition(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn('value="__manage_stores__"', template)
+        self.assertIn("Добавить / изменить магазины", template)
+        self.assertIn("quickStorePicker.value !== \"__manage_stores__\"", script)
+        self.assertIn("await addShoppingProduct(name, \"\")", script)
+        self.assertIn("clearProductEntry();", script)
+        self.assertIn('productInput?.focus({ preventScroll: true })', script)
+        self.assertIn('button[type="submit"]', script)
+
+    def test_voice_capture_shows_live_transcript_meter_and_stop_control(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        styles = (root / "static/v2/premium.css").read_text(encoding="utf-8")
+        for marker in ('id="shopping-voice-panel"', 'id="shopping-voice-stop"',
+                       'id="shopping-voice-transcript"', 'id="shopping-voice-meter"'):
+            self.assertIn(marker, template)
+        self.assertIn("recognition.interimResults = true", script)
+        self.assertIn("recognition.continuous = true", script)
+        self.assertIn("activeRecognition.stop()", script)
+        self.assertIn("navigator.mediaDevices.getUserMedia", script)
+        self.assertIn(r".split(/[,;\\n]+|\\s+и\\s+/i)", script)
+        self.assertIn(".fc-shopping-voice-meter", styles)
+
+    def test_checked_items_can_be_checked_out_and_cart_can_be_cleared_selectively(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn('id="shopping-select-all"', template)
+        self.assertIn('id="shopping-delete-selected"', template)
+        self.assertIn('id="shopping-clear-all"', template)
+        self.assertIn('name="item_ids"', template)
+        self.assertIn("selectedShoppingIds", script)
+        self.assertIn("item_ids: JSON.parse(values.get(\"item_ids\") || \"[]\")", script)
+        self.assertIn("checkedForCheckout", script)
+        self.assertIn("Закрыть покупку", script)
+
 if __name__ == "__main__":
     unittest.main()
