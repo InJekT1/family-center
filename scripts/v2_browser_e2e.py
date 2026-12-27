@@ -472,6 +472,13 @@ def run_browser_checks(base_url: str) -> None:
         page.locator("#english-card").wait_for(state="visible")
         page.locator("#english-open").click()
         page.locator("#english-app").wait_for(state="visible", timeout=20000)
+        page.locator('[data-english-hub-target="stats"]').click()
+        page.locator("#english-change-level").click()
+        manual_level = page.locator(".fc-english-manual")
+        manual_level.evaluate("(node) => { node.open = true }")
+        page.locator("#english-manual-level").select_option("A2")
+        page.locator("#english-set-level").click()
+        assert "A2" in page.locator("#english-current-level").inner_text()
         page.locator('[data-english-hub-target="learn"]').click()
         page.locator("#english-lesson").wait_for(state="visible")
         assert page.locator("#english-lesson-words .fc-english-lesson-word").count() == 5
