@@ -309,7 +309,10 @@
         <form class="fc-quick-form fc-shopping-form" id="quick-shopping-form">
           <input name="title" maxlength="200" placeholder="Что купить?" aria-label="Что купить" required>
           <input name="quantity" maxlength="60" placeholder="Количество (необязательно)" aria-label="Количество">
-          <input name="store_name" maxlength="100" placeholder="Магазин" aria-label="Магазин">
+          <select name="store_name" aria-label="Магазин">
+            <option value="">Все</option><option value="Пятёрочка">Пятёрочка</option><option value="Магнит">Магнит</option>
+            <option value="Ozon">Ozon</option><option value="Мегамаркет">Мегамаркет</option><option value="Другой">Другой</option>
+          </select>
           <button type="submit" aria-label="Добавить товар">＋</button>
         </form>
       </article>
