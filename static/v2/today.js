@@ -1187,10 +1187,13 @@
       loginForm.reset();
       await showDashboard();
     } catch (error) {
-      loginMessage.textContent = error.message || "Не удалось выполнить вход.";
+      const invalidCredentials = error.message === "Неверный логин или пароль";
+      loginMessage.textContent = invalidCredentials
+        ? "Неверный логин или пароль. Если вы входили в старую версию Family Center, аккаунт ещё нужно перенести в новую базу."
+        : (error.message || "Не удалось выполнить вход.");
       // Keep both fields intact. On credential errors, put the cursor back in
       // the password field and select it so the user can correct it immediately.
-      if (error.message === "Неверный логин или пароль") {
+      if (invalidCredentials) {
         loginPassword?.focus();
         loginPassword?.select();
       }
