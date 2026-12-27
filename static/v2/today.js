@@ -576,6 +576,7 @@
           const line = document.createElement("p");
           const count = Number(store.active_count || 0) + Number(store.purchased_count || 0);
           line.className = "fc-shopping-store-group";
+          line.dataset.latestPurchaseAt = store.latest_purchase_at || "";
           line.textContent = store.store_name + " (" + count + ")";
           storeSummary.append(line);
         });
@@ -2342,8 +2343,8 @@
       const recipeError = document.getElementById("recipe-form-error");
       if (recipeError) { recipeError.hidden = true; recipeError.textContent = ""; }
       const hasFamily = Boolean(latestDashboardSnapshot?.family?.id || latestDashboardSnapshot?.family?.name);
-      const shared = form.elements.namedItem("is_shared");
-      if (shared) { shared.disabled = !hasFamily; shared.checked = hasFamily; }
+      form.elements.is_shared.disabled = !hasFamily;
+      form.elements.is_shared.checked = hasFamily;
       const title = document.getElementById("recipe-editor-title");
       if (title) title.textContent = "Новый рецепт";
       const submit = form.querySelector('button[type="submit"]');
