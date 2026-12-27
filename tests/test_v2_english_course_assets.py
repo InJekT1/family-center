@@ -122,7 +122,7 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertEqual(len(headwords), 224)
         self.assertEqual(len(set(headwords)), 224)
         for word in ("colleague", "wallet", "reservation", "traffic jam", "boarding pass",
-                     "workload", "postpone", "lost property office"):
+                     "salary", "postpone", "lost property office"):
             self.assertIn(word, headwords)
 
     def test_a2_extension_and_pronunciation_practice_are_migrated_as_data(self):
