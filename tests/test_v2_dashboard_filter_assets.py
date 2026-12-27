@@ -232,12 +232,14 @@ class V2DailyInsightsAssetTests(unittest.TestCase):
         self.assertIn('/assets/v2/daily_insights.js', self.template)
         self.assertIn('window.FCV2Insights?.render(snapshot, { apiRequest, refresh: showDashboard })', self.dashboard)
 
-    def test_five_modules_have_live_summary_and_action_paths(self):
-        for marker in ('/api/v2/english/progress/summary', '/api/v2/tasks?include_completed=false',
+    def test_four_modules_have_live_summary_and_action_paths_without_english(self):
+        for marker in ('/api/v2/tasks?include_completed=false',
                        '/api/v2/calendar/events/agenda', '/api/v2/shopping/items/history?limit=100',
                        'financeDetail(snapshot.finance)', 'taskDetail(tasks, snapshot.date)',
                        'calendarDetail(agenda)', 'shoppingDetail(history)', 'repeatFrequent'):
             self.assertIn(marker, self.script)
+        self.assertNotIn('/api/v2/english/progress/summary', self.script)
+        self.assertNotIn('title: "Английский"', self.script)
 
     def test_repeat_purchase_reuses_history_fields_and_posts_to_active_list(self):
         self.assertIn('method: "POST"', self.script)
