@@ -140,7 +140,7 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertLess(self.loader.index("english_vocabulary_registry.js"), self.loader.index("english_content_a2.js"))
         self.assertIn("registerVocabularyLevels", self.script)
         self.assertIn("registry.registerLevel(level.toLowerCase(), items)", self.script)
-        self.assertIn('registry.cumulativeCount((state.level || "A1").toLowerCase())', self.script)
+        self.assertIn('registry.cumulativeCount((state.level === "A0" ? "a1" : (state.level || "A1").toLowerCase()))', self.script)
         self.assertIn("canonicalId: registry.identity(word.en, word.ru)", self.script)
 
     def test_imported_vocabulary_is_level_scoped_and_deduplicated_in_priority_order(self):
