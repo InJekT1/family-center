@@ -20,7 +20,7 @@ def shopping_scope_clause(model, user: User):
 
 def _receipt_scope_clause(user: User):
     if user.family_id is not None:
-        return _receipt_scope_clause(user)
+        return ShoppingReceipt.family_id == user.family_id
     return and_(ShoppingReceipt.family_id.is_(None), ShoppingReceipt.created_by == user.id)
 
 
@@ -167,37 +167,43 @@ def list_history(
 
 def store_summary(db: Session, user: User) -> list[dict]:
     items = list(db.scalars(select(ShoppingItem).where(
-        ShoppingItem.family_id == user.family_id
+        shopping_scope_clause(ShoppingItem, user)
     )).all())
     grouped: dict[str, dict] = {}
     for item in items:
-        name = item.store_name.strip() or "Без магазина"
-        key = name.casefold()
+        key = item.store_name.strip().casefold()
+        if not key:
+            continue
         row = grouped.setdefault(key, {
-            "store_name": name, "active_count": 0, "purchased_count": 0,
-            "total_count": 0,
+            "store_name": item.store_name.strip(), "active_count": 0,
+            "purchased_count": 0, "total_count": 0,
+            "latest_purchase_at": None, "latest_purchase_count": 0,
         })
         row["total_count"] += 1
         row["purchased_count" if item.is_purchased else "active_count"] += 1
         if item.is_purchased and item.purchased_at is not None:
-            latest_day = row.get("_latest_purchase_day")
-            item_day = item.purchased_at.date()
-            if latest_day is None or item_day > latest_day:
-                row["_latest_purchase_day"] = item_day
-                row["latest_purchase_at"] = item.purchased_at
+            current = row["latest_purchase_at"]
+            if current is None or item.purchased_at > datetime.fromisoformat(current):
+                row["latest_purchase_at"] = item.purchased_at.isoformat()
                 row["latest_purchase_count"] = 1
-            elif item_day == latest_day:
-                row["latest_purchase_count"] = row.get("latest_purchase_count", 0) + 1
-                if item.purchased_at > row["latest_purchase_at"]:
-                    row["latest_purchase_at"] = item.purchased_at
-    for row in grouped.values():
-        row.pop("_latest_purchase_day", None)
-        if row.get("latest_purchase_at") is not None:
-            row["latest_purchase_at"] = row["latest_purchase_at"].isoformat()
-        else:
-            row["latest_purchase_at"] = None
-            row["latest_purchase_count"] = 0
-    return sorted(grouped.values(), key=lambda row: row["store_name"].casefold())
+            elif item.purchased_at.date().isoformat() == current[:10]:
+                row["latest_purchase_count"] += 1
+
+    stores = db.scalars(select(ShoppingStore).where(store_scope_clause(user))
+                        .order_by(ShoppingStore.name.asc())).all()
+    result = []
+    for store in stores:
+        key = store.name.casefold()
+        stats = grouped.get(key, {})
+        result.append({
+            "store_id": store.id, "store_name": store.name,
+            "active_count": stats.get("active_count", 0),
+            "purchased_count": stats.get("purchased_count", 0),
+            "total_count": stats.get("total_count", 0),
+            "latest_purchase_at": stats.get("latest_purchase_at"),
+            "latest_purchase_count": stats.get("latest_purchase_count", 0),
+        })
+    return result
 
 
 def create_item(db: Session, user: User, payload: ShoppingItemCreate) -> ShoppingItem:
