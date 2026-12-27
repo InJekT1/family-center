@@ -1980,11 +1980,33 @@
   let voiceAudioContext = null;
   let voiceAnimationFrame = 0;
   let voiceFinalizing = false;
-  const splitDictatedProducts = (phrase) => phrase
-    .replace(/[.!?]+$/g, "")
-    .split(/[,;\n]+|\s+и\s+/i)
-    .map((item) => item.trim().replace(/^(?:и|а)\s+/i, "").replace(/\s+/g, " "))
-    .filter((item) => item.length > 1);
+  const splitDictatedProducts = (phrase) => {
+    const normalized = String(phrase || "").replace(/[.!?]+$/g, "").trim();
+    if (!normalized) return [];
+    const explicitParts = normalized.split(/[,;\n]+|\s+и\s+/i).map((part) => part.trim()).filter(Boolean);
+    const splitWordsSmartly = (part) => {
+      const words = part.replace(/^(?:и|а)\s+/i, "").split(/\s+/).filter(Boolean);
+      if (words.length < 2) return words;
+      const connectors = new Set(["без", "с", "со", "для", "из", "от", "до", "на", "в", "во", "к", "по", "под", "над", "при"]);
+      const products = [];
+      let pending = "";
+      words.forEach((word) => {
+        if (connectors.has(word.toLocaleLowerCase("ru-RU"))) {
+          pending = pending ? pending + " " + word : word;
+          return;
+        }
+        const item = pending ? pending + " " + word : word;
+        products.push(item);
+        pending = "";
+      });
+      if (pending && products.length) products[products.length - 1] += " " + pending;
+      else if (pending) products.push(pending);
+      return products;
+    };
+    return explicitParts.flatMap((part) => splitWordsSmartly(part))
+      .map((item) => item.trim().replace(/\s+/g, " "))
+      .filter((item) => item.length > 1);
+  };
   const stopVoiceMeter = () => {
     if (voiceAnimationFrame) cancelAnimationFrame(voiceAnimationFrame);
     voiceAnimationFrame = 0;
