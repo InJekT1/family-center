@@ -130,6 +130,7 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         for marker in ("const expansion =", "const pronunciationDrills =", "const soundPairs =", "const branchingScenarios ="):
             self.assertIn(marker, source)
         self.assertIn("append(\"A2\", 20000 + a2Index, a2.expansion || []", self.script)
+        self.assertNotIn("recoveredA2Expansion", source)
         self.assertIn("a2VocabularyExtension", source)
         self.assertIn("FamilyEnglishA2Expansion", (ROOT / "static/v2/imported/english_a2_expansion.js").read_text(encoding="utf-8"))
 
