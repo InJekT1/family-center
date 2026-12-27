@@ -98,7 +98,7 @@
       button.click();
       // C1/C2 course packs are large and not needed for the initial A1–B2 experience.
       // Load them in the background so the learning workspace opens sooner.
-      ensureDeferred().catch((error) => {
+      ensureDeferred().then(() => window.FCV2EnglishRefreshVocabulary?.()).catch((error) => {
         const syncStatus = document.getElementById("english-sync-status");
         if (syncStatus) {
           syncStatus.hidden = false;
@@ -120,7 +120,11 @@
     const trigger = event.target.closest?.("#english-set-level");
     if (!trigger) return;
     const level = document.getElementById("english-manual-level")?.value;
-    if ((level !== "C1" && level !== "C2") || deferredSources.every((src) => loaded.has(src))) return;
+    if (level !== "C1" && level !== "C2") return;
+    if (deferredSources.every((src) => loaded.has(src))) {
+      window.FCV2EnglishRefreshVocabulary?.();
+      return;
+    }
     event.preventDefault();
     event.stopImmediatePropagation();
     trigger.disabled = true;

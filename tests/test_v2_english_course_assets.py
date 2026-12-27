@@ -411,6 +411,11 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn("window.FCV2EnglishRefreshVocabulary?.();", self.script)
         self.assertIn("window.FCV2EnglishRefreshVocabulary?.();", self.loader)
 
+    def test_deferred_pack_completion_and_cached_manual_selection_refresh_vocabulary(self):
+        self.assertIn('ensureDeferred().then(() => window.FCV2EnglishRefreshVocabulary?.())', self.loader)
+        self.assertIn('if (deferredSources.every((src) => loaded.has(src))) {', self.loader)
+        self.assertIn('window.FCV2EnglishRefreshVocabulary?.();', self.loader)
+
     def test_returning_c1_c2_learners_wait_for_deferred_course_packs(self):
         self.assertIn('window.FCV2EnglishEnsureDeferred = ensureDeferred', self.loader)
         self.assertIn('if (state.level === "C1" || state.level === "C2")', self.script)
