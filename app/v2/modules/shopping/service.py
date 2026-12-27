@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import and_, func, select, update
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from ...modules.identity.models import User
@@ -13,21 +13,24 @@ from .schemas import ShoppingItemCreate, ShoppingItemUpdate, ShoppingStoreCreate
 
 
 def shopping_scope_clause(model, user: User):
+    personal = and_(model.family_id.is_(None), model.created_by == user.id)
     if user.family_id is not None:
-        return model.family_id == user.family_id
-    return and_(model.family_id.is_(None), model.created_by == user.id)
+        return or_(model.family_id == user.family_id, personal)
+    return personal
 
 
 def _receipt_scope_clause(user: User):
+    personal = and_(ShoppingReceipt.family_id.is_(None), ShoppingReceipt.created_by == user.id)
     if user.family_id is not None:
-        return ShoppingReceipt.family_id == user.family_id
-    return and_(ShoppingReceipt.family_id.is_(None), ShoppingReceipt.created_by == user.id)
+        return or_(ShoppingReceipt.family_id == user.family_id, personal)
+    return personal
 
 
 def store_scope_clause(user: User):
+    personal = and_(ShoppingStore.family_id.is_(None), ShoppingStore.owner_id == user.id)
     if user.family_id is not None:
-        return ShoppingStore.family_id == user.family_id
-    return and_(ShoppingStore.family_id.is_(None), ShoppingStore.owner_id == user.id)
+        return or_(ShoppingStore.family_id == user.family_id, personal)
+    return personal
 
 
 PRODUCT_CATALOG = [
