@@ -465,6 +465,21 @@
       stores.forEach((store) => { if (!store.store_name) return; const option = document.createElement("option"); option.value = store.store_name; option.textContent = store.store_name; shoppingStoreSelect.append(option); });
       shoppingStoreSelect.value = current;
     }
+    const quickStoreSelect = document.querySelector('#quick-shopping-form select[name="store_name"]');
+    if (quickStoreSelect) {
+      const currentStore = quickStoreSelect.value;
+      quickStoreSelect.replaceChildren();
+      const emptyStore = document.createElement("option");
+      emptyStore.value = ""; emptyStore.textContent = "Магазин";
+      quickStoreSelect.append(emptyStore);
+      stores.forEach((store) => {
+        if (!store.store_name) return;
+        const option = document.createElement("option");
+        option.value = store.store_name; option.textContent = store.store_name;
+        quickStoreSelect.append(option);
+      });
+      quickStoreSelect.value = currentStore;
+    }
     const shoppingReset = document.getElementById("shopping-filter-reset");
     if (shoppingReset && !shoppingReset.dataset.initialized) {
       shoppingReset.addEventListener("click", () => {
@@ -1709,6 +1724,152 @@
       document.getElementById("dashboard-note").textContent = error.message;
     } finally {
       button.disabled = false;
+    }
+  });
+
+  const shoppingStoreDialog = document.getElementById("shopping-stores-dialog");
+  const shoppingStoreManagerList = document.getElementById("shopping-stores-manage-list");
+
+  async function renderShoppingStoreManager() {
+    if (!shoppingStoreManagerList) return;
+    shoppingStoreManagerList.replaceChildren();
+    try {
+      const result = await apiRequest("/api/v2/shopping/items/stores");
+      if (!result.items?.length) {
+        const empty = document.createElement("p");
+        empty.className = "fc-list-empty";
+        empty.textContent = "Магазинов пока нет. Добавьте первый выше.";
+        shoppingStoreManagerList.append(empty);
+        return;
+      }
+      result.items.forEach((store) => {
+        const row = document.createElement("div");
+        row.className = "fc-shopping-store-row";
+        const input = document.createElement("input");
+        input.value = store.store_name;
+        input.maxLength = 100;
+        input.setAttribute("aria-label", "Название магазина " + store.store_name);
+        const save = document.createElement("button");
+        save.type = "button"; save.className = "fc-small-button"; save.textContent = "Сохранить";
+        save.addEventListener("click", async () => {
+          save.disabled = true;
+          try {
+            await apiRequest("/api/v2/shopping/items/stores/" + store.id, {
+              method: "PATCH", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ name: input.value })
+            });
+            await renderShoppingStoreManager();
+            await showDashboard();
+          } catch (error) {
+            document.getElementById("dashboard-note").textContent = error.message;
+            save.disabled = false;
+          }
+        });
+        const remove = document.createElement("button");
+        remove.type = "button"; remove.className = "fc-text-button"; remove.textContent = "Удалить";
+        remove.addEventListener("click", async () => {
+          if (!window.confirm("Удалить магазин «" + store.store_name + "»? История чеков сохранится.")) return;
+          remove.disabled = true;
+          try {
+            await apiRequest("/api/v2/shopping/items/stores/" + store.id, { method: "DELETE" });
+            await renderShoppingStoreManager();
+            await showDashboard();
+          } catch (error) {
+            document.getElementById("dashboard-note").textContent = error.message;
+            remove.disabled = false;
+          }
+        });
+        row.append(input, save, remove);
+        shoppingStoreManagerList.append(row);
+      });
+    } catch (error) {
+      shoppingStoreManagerList.textContent = error.message;
+    }
+  }
+
+  document.getElementById("shopping-stores-manage")?.addEventListener("click", async () => {
+    if (typeof shoppingStoreDialog?.showModal === "function") shoppingStoreDialog.showModal();
+    await renderShoppingStoreManager();
+  });
+
+  document.getElementById("shopping-store-create-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const input = form.elements.name;
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      await apiRequest("/api/v2/shopping/items/stores", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: input.value })
+      });
+      form.reset();
+      await renderShoppingStoreManager();
+      await showDashboard();
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  const quickShoppingForm = document.getElementById("quick-shopping-form");
+  const productInput = quickShoppingForm?.elements.title;
+  const productSuggestions = document.getElementById("shopping-product-suggestions");
+  let productSuggestionSequence = 0;
+  productInput?.addEventListener("input", async () => {
+    const query = productInput.value.trim();
+    const sequence = ++productSuggestionSequence;
+    if (!query) {
+      productSuggestions.hidden = true;
+      productSuggestions.replaceChildren();
+      return;
+    }
+    try {
+      const result = await apiRequest("/api/v2/shopping/items/suggestions?q=" + encodeURIComponent(query));
+      if (sequence !== productSuggestionSequence || productInput.value.trim() !== query) return;
+      productSuggestions.replaceChildren();
+      (result.items || []).forEach((name) => {
+        const option = document.createElement("button");
+        option.type = "button";
+        option.className = "fc-product-suggestion";
+        option.setAttribute("role", "option");
+        option.textContent = name;
+        option.addEventListener("click", async () => {
+          const submit = quickShoppingForm.querySelector('button[type="submit"]');
+          submit.disabled = true;
+          productSuggestions.hidden = true;
+          try {
+            await apiRequest("/api/v2/shopping/items", {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                title: name,
+                quantity: quickShoppingForm.elements.quantity.value || "",
+                store_name: quickShoppingForm.elements.store_name.value || ""
+              })
+            });
+            quickShoppingForm.reset();
+            productInput.focus();
+            await showDashboard();
+          } catch (error) {
+            document.getElementById("dashboard-note").textContent = error.message;
+          } finally {
+            submit.disabled = false;
+          }
+        });
+        productSuggestions.append(option);
+      });
+      productSuggestions.hidden = !(result.items || []).length;
+    } catch (_) {
+      productSuggestions.hidden = true;
+    }
+  });
+  productInput?.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") productSuggestions.hidden = true;
+  });
+  document.addEventListener("click", (event) => {
+    if (!quickShoppingForm?.contains(event.target) && !productSuggestions?.contains(event.target)) {
+      if (productSuggestions) productSuggestions.hidden = true;
     }
   });
 
