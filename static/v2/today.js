@@ -2125,6 +2125,9 @@
   });
   document.getElementById("recipe-create-open")?.addEventListener("click", () => {
     const form = document.getElementById("quick-recipe-form"); form.reset(); form.dataset.recipeId = "";
+    const hasFamily = Boolean(latestDashboardSnapshot?.family?.id || latestDashboardSnapshot?.family?.name);
+    form.elements.is_shared.disabled = !hasFamily;
+    form.elements.is_shared.checked = hasFamily;
     document.getElementById("recipe-editor-title").textContent = "Новый рецепт";
     form.querySelector('button[type="submit"]').textContent = "Сохранить рецепт";
     document.getElementById("recipe-editor-dialog").showModal();
@@ -2137,6 +2140,7 @@
     form.elements.title.value = recipe.title || ""; form.elements.category.value = recipe.category || "";
     form.elements.ingredients.value = recipe.ingredients || ""; form.elements.instructions.value = recipe.instructions || "";
     form.elements.is_shared.checked = Boolean(recipe.is_shared);
+    form.elements.is_shared.disabled = !Boolean(latestDashboardSnapshot?.family?.id || latestDashboardSnapshot?.family?.name);
     document.getElementById("recipe-editor-title").textContent = "Редактировать рецепт";
     form.querySelector('button[type="submit"]').textContent = "Сохранить изменения";
     document.getElementById("recipe-detail-dialog").close(); document.getElementById("recipe-editor-dialog").showModal();
