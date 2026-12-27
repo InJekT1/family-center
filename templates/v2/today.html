@@ -333,15 +333,19 @@
           <div class="fc-data-list" id="recipe-list"><p class="fc-list-empty">Рецептов пока нет.</p></div>
         </details>
         <details class="fc-meal-tools">
-          <summary>Добавить рецепт</summary>
+          <summary>Рецепты</summary>
+          <button type="button" class="fc-small-button" id="recipe-create-open">＋ Создать рецепт</button>
+          <dialog class="fc-shopping-dialog" id="recipe-editor-dialog" aria-labelledby="recipe-editor-title">
           <form class="fc-meal-form" id="quick-recipe-form">
+            <div class="fc-card-head"><h2 id="recipe-editor-title">Новый рецепт</h2><button type="button" class="fc-text-button" data-dialog-close="recipe-editor-dialog" aria-label="Закрыть">✕</button></div>
             <input name="title" maxlength="200" placeholder="Название блюда" required>
             <input name="category" maxlength="80" placeholder="Категория">
             <textarea name="ingredients" rows="2" maxlength="12000" placeholder="Ингредиенты через запятую" required></textarea>
             <textarea name="instructions" rows="2" maxlength="20000" placeholder="Приготовление (необязательно)"></textarea>
             <label class="fc-check-line"><input name="is_shared" type="checkbox" checked> Общий рецепт семьи</label>
-            <button type="submit" class="fc-small-button">Сохранить рецепт</button>
+            <button type="submit" class="fc-primary-button">Сохранить рецепт</button>
           </form>
+          </dialog>
         </details>
         <form class="fc-meal-form fc-meal-slot-form" id="quick-meal-form">
           <div class="fc-meal-form-title">Заполнить день недели</div>
