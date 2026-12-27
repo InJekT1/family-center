@@ -42,6 +42,10 @@ class V2RecipesMealsApiTests(unittest.TestCase):
                     id=4, username="solo-cook", display_name="Личный повар",
                     hashed_password=hash_password("family password"), family_id=None,
                 ),
+                User(
+                    id=5, username="solo-other", display_name="Другой личный повар",
+                    hashed_password=hash_password("family password"), family_id=None,
+                ),
             ])
             db.commit()
         settings = Settings(
@@ -126,6 +130,57 @@ class V2RecipesMealsApiTests(unittest.TestCase):
                 family_user.close()
         finally:
             solo.close()
+
+    def test_standalone_user_can_save_personal_weekly_and_dated_meals(self):
+        solo = TestClient(self.app)
+        other = TestClient(self.app)
+        try:
+            csrf = self.login(solo, "solo-cook")
+            other_csrf = self.login(other, "solo-other")
+            headers = {"x-csrf-token": csrf}
+            created = solo.post("/api/v2/recipes", json={
+                "category": "Обеды", "title": "Личный суп",
+                "ingredients": "Морковь, картофель, вода",
+                "instructions": "Сварить", "is_shared": False,
+            }, headers=headers)
+            self.assertEqual(created.status_code, 201, created.text)
+            recipe_id = created.json()["id"]
+
+            saved = solo.put("/api/v2/meals/week/1/lunch", json={
+                "recipe_id": recipe_id, "custom_title": "",
+            }, headers=headers)
+            self.assertEqual(saved.status_code, 200, saved.text)
+            self.assertEqual(saved.json()["recipe_title"], "Личный суп")
+            week = solo.get("/api/v2/meals/week")
+            self.assertEqual(week.status_code, 200)
+            self.assertEqual(len(week.json()["items"]), 1)
+            self.assertEqual(other.get("/api/v2/meals/week").json()["items"], [])
+
+            dated = solo.put("/api/v2/meals/dated/2026-12-28/dinner", json={
+                "recipe_id": recipe_id, "custom_title": "",
+            }, headers=headers)
+            self.assertEqual(dated.status_code, 200, dated.text)
+            self.assertEqual(len(solo.get("/api/v2/meals/dated?from_date=2026-12-28&to_date=2026-12-28").json()["items"]), 1)
+            self.assertEqual(other.get("/api/v2/meals/dated?from_date=2026-12-28&to_date=2026-12-28").json()["items"], [])
+
+            exported = solo.post("/api/v2/meals/week/add-to-shopping", json={
+                "selected_ingredients": ["Морковь", "картофель"], "store_name": "Личный магазин",
+            }, headers=headers)
+            self.assertEqual(exported.status_code, 200, exported.text)
+            self.assertEqual(exported.json()["created_count"], 2)
+            shopping = solo.get("/api/v2/shopping/items").json()["items"]
+            self.assertEqual({item["title"] for item in shopping}, {"Морковь", "картофель"})
+
+            with Session(self.engine) as db:
+                from app.v2.modules.meals.models import WeeklyMealPlan, DatedMealPlan
+                weekly_row = db.query(WeeklyMealPlan).filter_by(user_id=4, family_id=None).one()
+                dated_row = db.query(DatedMealPlan).filter_by(user_id=4, family_id=None).one()
+                self.assertEqual(weekly_row.recipe_id, recipe_id)
+                self.assertEqual(dated_row.recipe_id, recipe_id)
+        finally:
+            solo.close()
+            other.close()
+
 
     def test_personal_recipe_remains_available_after_user_joins_family(self):
         solo = TestClient(self.app)
