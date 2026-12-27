@@ -253,6 +253,8 @@ def update_item(
         setattr(item, field, value)
     if "is_purchased" in changes:
         item.purchased_at = datetime.utcnow() if item.is_purchased else None
+    if "store_name" in changes:
+        _ensure_store(db, user, item.store_name)
     item.updated_at = datetime.utcnow()
     db.commit()
     db.refresh(item)
