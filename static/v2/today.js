@@ -27,6 +27,31 @@
   let csrfToken = "";
   const sectionTargets = new Set(["today", "family", "shopping", "finance", "development"]);
   let activeSection = "today";
+
+  // Shopping stays a single section with three compact views. The existing
+  // AJAX handlers and API endpoints remain the source of truth for all data.
+  const shoppingWorkspace = document.getElementById("shopping-workspace");
+  const shoppingCard = document.getElementById("shopping-card");
+  const mealsCard = document.getElementById("meals-card");
+  const shoppingTabs = [...document.querySelectorAll("[data-shopping-tab]")].filter((node) => node.tagName === "BUTTON");
+  const setShoppingTab = (tab) => {
+    if (!shoppingWorkspace || !["list", "menu", "archive"].includes(tab)) return;
+    shoppingWorkspace.dataset.shoppingTab = tab;
+    shoppingCard.hidden = tab === "menu";
+    mealsCard.hidden = tab === "list";
+    shoppingTabs.forEach((button) => {
+      if (button.dataset.shoppingTab === tab) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    });
+    try { window.localStorage.setItem("fc-v2-shopping-tab", tab); } catch (_) {}
+  };
+  shoppingTabs.forEach((button) => button.addEventListener("click", () => setShoppingTab(button.dataset.shoppingTab)));
+  let initialShoppingTab = "list";
+  try {
+    const candidate = window.localStorage.getItem("fc-v2-shopping-tab");
+    if (["list", "menu", "archive"].includes(candidate)) initialShoppingTab = candidate;
+  } catch (_) {}
+  setShoppingTab(initialShoppingTab);
   const sectionMeta = {
     today: { title: "Сегодня", eyebrow: "Семейная панель", description: "Самое важное — коротко и на одном экране.", label: "Главное за сегодня" },
     family: { title: "Семья", eyebrow: "Близкие и дом", description: "Семейные события, автомобиль и общие настройки.", label: "Раздел семьи" },
