@@ -1956,8 +1956,8 @@
   let voiceFinalizing = false;
   const splitDictatedProducts = (phrase) => phrase
     .replace(/[.!?]+$/g, "")
-    .split(/[,;\\n]+|\\s+и\\s+/i)
-    .map((item) => item.trim().replace(/^(?:и|а)\\s+/i, "").replace(/\\s+/g, " "))
+    .split(/[,;\n]+|\s+и\s+/i)
+    .map((item) => item.trim().replace(/^(?:и|а)\s+/i, "").replace(/\s+/g, " "))
     .filter((item) => item.length > 1);
   const stopVoiceMeter = () => {
     if (voiceAnimationFrame) cancelAnimationFrame(voiceAnimationFrame);
