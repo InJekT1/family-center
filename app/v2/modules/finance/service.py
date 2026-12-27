@@ -141,10 +141,8 @@ def list_categories(db: Session, family_id: int):
 
 
 def create_account(db: Session, user: User, payload: FinanceAccountCreate):
-    if not user.family_id:
-        raise ValueError("Пользователь не состоит в семье")
     item = FinanceAccount(family_id=user.family_id, owner_id=user.id, name=payload.name.strip(),
-                          target_amount=payload.target_amount, is_shared=payload.is_shared)
+                          target_amount=payload.target_amount, is_shared=bool(user.family_id and payload.is_shared))
     db.add(item)
     db.commit()
     db.refresh(item)
@@ -362,27 +360,111 @@ def reopen_period(db: Session, user: User, timezone_name: str = "Europe/Moscow")
     return period
 
 
+def _account_scope(user: User):
+    if user.family_id:
+        return FinanceAccount.family_id == user.family_id
+    return FinanceAccount.family_id.is_(None), FinanceAccount.owner_id == user.id
+
+
 def list_accounts(db: Session, user: User):
-    if not user.family_id:
-        return []
+    if user.family_id:
+        scope = FinanceAccount.family_id == user.family_id
+        visibility = (FinanceAccount.is_shared.is_(True)) | (FinanceAccount.owner_id == user.id)
+    else:
+        scope = FinanceAccount.family_id.is_(None)
+        visibility = FinanceAccount.owner_id == user.id
     return db.query(FinanceAccount).filter(
-        FinanceAccount.family_id == user.family_id,
-        FinanceAccount.is_active.is_(True),
-        ((FinanceAccount.is_shared.is_(True)) | (FinanceAccount.owner_id == user.id)),
+        scope, visibility, FinanceAccount.is_active.is_(True)
     ).order_by(FinanceAccount.id).all()
 
 
-def adjust_account(db: Session, user: User, account_id: int, action: str, amount: float, comment: str = ""):
-    if not user.family_id:
+SHOPPING_FUND_NAMES = ("Продукты", "Дом и быт")
+
+
+def ensure_shopping_funds(db: Session, user: User):
+    accounts = list_accounts(db, user)
+    by_name = {account.name: account for account in accounts}
+    changed = False
+    for name in SHOPPING_FUND_NAMES:
+        if name not in by_name:
+            account = FinanceAccount(
+                family_id=user.family_id, owner_id=user.id, name=name,
+                balance=0, target_amount=0, is_shared=bool(user.family_id),
+            )
+            db.add(account)
+            db.flush()
+            by_name[name] = account
+            changed = True
+    if changed:
+        db.commit()
+        for account in by_name.values():
+            db.refresh(account)
+    today = datetime.now(ZoneInfo("Europe/Moscow")).date()
+    if today.day <= 10:
+        payout = today.replace(day=10)
+    elif today.day <= 25:
+        payout = today.replace(day=25)
+    else:
+        from calendar import monthrange
+        year, month = (today.year + 1, 1) if today.month == 12 else (today.year, today.month + 1)
+        payout = date(year, month, 10)
+    days_left = max(1, (payout - today).days)
+    return {
+        "days_until_salary": days_left,
+        "next_salary_date": payout.isoformat(),
+        "items": [{
+            "id": by_name[name].id, "name": name,
+            "balance": round(by_name[name].balance, 2),
+            "daily_limit": int(by_name[name].balance // days_left),
+            "status": "ok" if by_name[name].balance > 0 else "empty",
+        } for name in SHOPPING_FUND_NAMES],
+    }
+
+
+def spend_shopping_fund(db: Session, user: User, account_id: int, amount: float, comment: str = ""):
+    if amount <= 0 or amount >= float("inf"):
+        raise ValueError("Сумма списания должна быть положительной")
+    account = next((item for item in list_accounts(db, user) if item.id == account_id and item.name in SHOPPING_FUND_NAMES), None)
+    if account is None:
         return None
+    if user.family_id:
+        scope = FinanceAccount.family_id == user.family_id
+    else:
+        scope = FinanceAccount.family_id.is_(None)
+    try:
+        balance_after = db.execute(
+            update(FinanceAccount).where(
+                FinanceAccount.id == account_id, scope,
+                FinanceAccount.owner_id == account.owner_id,
+                FinanceAccount.is_active.is_(True),
+            ).values(balance=func.round(FinanceAccount.balance - round(amount, 2), 2))
+            .returning(FinanceAccount.balance).execution_options(synchronize_session=False)
+        ).scalar_one_or_none()
+        if balance_after is None:
+            return None
+        db.add(FinanceAccountEntry(
+            family_id=user.family_id, account_id=account_id, user_id=user.id,
+            action="subtract", amount=round(amount, 2), balance_after=balance_after,
+            comment=comment[:300],
+        ))
+        db.flush()
+        return round(balance_after, 2)
+    except Exception:
+        db.rollback()
+        raise
+
+
+def adjust_account(db: Session, user: User, account_id: int, action: str, amount: float, comment: str = ""):
     if action not in {"add", "subtract"}:
         raise ValueError("Недопустимое действие")
     if not isinstance(amount, (int, float)) or not 0 < amount < float("inf"):
         raise ValueError("Сумма должна быть положительным конечным числом")
 
+    scope = FinanceAccount.family_id == user.family_id if user.family_id else FinanceAccount.family_id.is_(None)
     account = db.query(FinanceAccount).filter(
-        FinanceAccount.id == account_id, FinanceAccount.family_id == user.family_id,
+        FinanceAccount.id == account_id, scope,
         FinanceAccount.is_active.is_(True),
+        FinanceAccount.owner_id == user.id if not user.family_id else True,
     ).first()
     if account is None or (not account.is_shared and account.owner_id != user.id):
         return None
@@ -393,9 +475,11 @@ def adjust_account(db: Session, user: User, account_id: int, action: str, amount
     amount_rounded = round(amount, 2)
     conditions = [
         FinanceAccount.id == account_id,
-        FinanceAccount.family_id == user.family_id,
+        scope,
         FinanceAccount.is_active.is_(True),
     ]
+    if not user.family_id:
+        conditions.append(FinanceAccount.owner_id == user.id)
     if action == "subtract":
         conditions.append(FinanceAccount.balance >= amount_rounded)
         new_balance = func.round(FinanceAccount.balance - amount_rounded, 2)
@@ -517,12 +601,11 @@ def transfer_between_accounts(db: Session, user: User, payload: FinanceAccountTr
 
 
 def list_account_entries(db: Session, user: User, account_id: int):
-    if not user.family_id:
-        return []
+    scope = FinanceAccount.family_id == user.family_id if user.family_id else FinanceAccount.family_id.is_(None)
     account = db.query(FinanceAccount).filter(
-        FinanceAccount.id == account_id, FinanceAccount.family_id == user.family_id,
+        FinanceAccount.id == account_id, scope,
         FinanceAccount.is_active.is_(True),
-        ((FinanceAccount.is_shared.is_(True)) | (FinanceAccount.owner_id == user.id)),
+        (FinanceAccount.is_shared.is_(True) | (FinanceAccount.owner_id == user.id)) if user.family_id else (FinanceAccount.owner_id == user.id),
     ).first()
     if account is None:
         return None
