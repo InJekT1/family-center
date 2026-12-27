@@ -935,3 +935,20 @@ input, select, textarea { color-scheme: inherit; }
   #shopping-card .fc-shopping-form { grid-template-columns: minmax(0, 1fr) 44px; }
   #shopping-card .fc-shopping-form select { grid-column: 1 / -1; }
 }
+
+/* Shopping edit and checkout bottom sheets; inherit the active global theme. */
+.fc-shopping-dialog { width:min(520px,calc(100% - 24px)); max-width:520px; max-height:min(82dvh,760px); margin:auto 12px 12px auto; padding:20px; border:1px solid var(--fc-border); border-radius:24px; background:var(--fc-surface); color:var(--fc-text); box-shadow:0 24px 80px #0005; }
+.fc-shopping-dialog::backdrop { background:#05070bb8; backdrop-filter:blur(5px); }
+.fc-shopping-dialog[open] { animation:fc-shopping-sheet-in .2s ease-out; }
+.fc-shopping-dialog .fc-card-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.fc-shopping-dialog h2 { margin:0; font-size:19px; }
+.fc-shopping-dialog label:not(.fc-check-line) { display:grid; gap:6px; color:var(--fc-muted); font-size:12px; }
+.fc-shopping-dialog input,.fc-shopping-dialog textarea { width:100%; min-width:0; }
+.fc-shopping-dialog-actions { display:grid; grid-template-columns:1fr auto; gap:8px; }
+.fc-shopping-row.is-purchased { opacity:.66; }
+.fc-shopping-row.is-purchased .fc-shopping-copy strong { text-decoration:line-through; }
+.fc-shopping-edit { flex:0 0 auto; }
+#shopping-purchase-all { width:100%; margin-top:12px; }
+@keyframes fc-shopping-sheet-in { from { transform:translateY(16px); opacity:.6; } to { transform:translateY(0); opacity:1; } }
+@media (max-width:600px) { .fc-shopping-dialog { width:100%; max-width:none; margin:auto 0 0; border-radius:22px 22px 0 0; padding:20px 16px calc(18px + env(safe-area-inset-bottom)); } }
+@media (prefers-reduced-motion:reduce) { .fc-shopping-dialog[open] { animation:none; } }
