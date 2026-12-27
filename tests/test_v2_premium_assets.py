@@ -123,10 +123,10 @@ class PremiumDashboardAssetTests(unittest.TestCase):
         self.assertIn("recipe.ingredients", self.script)
         self.assertIn("recipe.instructions", self.script)
 
-    def test_selected_section_is_restored_from_local_storage(self):
-        self.assertIn('localStorage.getItem("fc-v2-section")', self.script)
+    def test_authenticated_app_starts_on_today_after_every_fresh_entry(self):
         self.assertIn('localStorage.setItem("fc-v2-section", section)', self.script)
-        self.assertIn('sectionTargets.has(savedSection)', self.script)
+        self.assertIn('if (authenticated) setSection("today")', self.script)
+        self.assertNotIn('localStorage.getItem("fc-v2-section")', self.script)
 
     def test_bottom_navigation_has_real_accessible_destinations(self):
         for section in ("today", "family", "shopping", "finance", "development"):
