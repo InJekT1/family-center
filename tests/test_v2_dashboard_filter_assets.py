@@ -7,10 +7,11 @@ class V2DashboardFilterAssetTests(unittest.TestCase):
         self.root = Path(__file__).resolve().parents[1]
         self.template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
 
-    def test_authenticated_app_always_starts_on_today(self):
+    def test_authenticated_app_defaults_to_today_and_restores_current_session(self):
         script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
-        self.assertIn('if (authenticated) setSection("today")', script)
-        self.assertNotIn('setSection(savedSection)', script)
+        self.assertIn('setSection(initialized ? savedSection : "today")', script)
+        self.assertIn('window.sessionStorage.getItem("fc-v2-session-initialized")', script)
+        self.assertIn('window.localStorage.getItem("fc-v2-section")', script)
 
     def test_calendar_search_filters_tasks_events_and_assignees(self):
         script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
