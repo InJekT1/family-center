@@ -216,6 +216,15 @@ class V2ShoppingAccordionAndVoiceRegressionTests(unittest.TestCase):
         self.assertIn("normalized.split(/[,;\\n]+/)", self.script)
         self.assertIn("explicitParts.flatMap((part) => splitWordsSmartly(part))", self.script)
 
+    def test_active_section_is_reapplied_after_dashboard_and_customizer_updates(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        customizer = (root / "static/v2/dashboard_customizer.js").read_text(encoding="utf-8")
+        self.assertIn("window.FCV2SetSection = setSection", script)
+        self.assertIn("setSection(activeSection);", script)
+        self.assertIn("window.FCV2SetSection(activeSection)", customizer)
+        self.assertIn("document.documentElement.dataset.fcSection", customizer)
+
 
 class V2DashboardAdditionalWorkflowTests(unittest.TestCase):
     def test_task_dashboard_prioritizes_overdue_and_soon_due_items(self):
