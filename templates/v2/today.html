@@ -395,20 +395,32 @@
         </details>
       </article>
 
-      <article class="fc-card fc-card-wide fc-english-entry" id="english-card" data-section="development">
-        <div class="fc-card-head">
-          <div class="fc-card-title"><span class="fc-card-icon">A</span> Английский</div>
-          <span class="fc-status" id="english-level-badge">Ещё не начат</span>
-        </div>
-        <p class="fc-form-hint">Короткие занятия, слова, игры и понятная статистика. Начните с нуля или определите свой уровень.</p>
-        <button type="button" class="fc-primary-button" id="english-open">Открыть обучение</button>
+      <article class="fc-card fc-card-half fc-english-entry" id="english-card" data-section="development">
+        <button type="button" class="fc-english-launch" id="english-open" aria-label="Открыть английский">
+          <span class="fc-english-launch-icon" aria-hidden="true">A</span>
+          <span class="fc-english-launch-copy"><strong>Английский</strong><small>Обучение и практика</small></span>
+          <span class="fc-english-launch-arrow" aria-hidden="true">↗</span>
+        </button>
+        <span class="fc-status" id="english-level-badge">Ещё не начат</span>
         <p id="english-loader-status" class="fc-form-hint" role="status" aria-live="polite" hidden></p>
       </article>
       <section class="fc-english-app" id="english-app" hidden aria-label="Изучение английского">
         <header class="fc-english-app-head">
           <button type="button" class="fc-text-button" id="english-close">← Развитие</button>
-          <span id="english-current-level" class="fc-status">Английский</span>
+          <div class="fc-english-app-heading"><strong>Английский</strong><span id="english-current-level" class="fc-status">Уровень не выбран</span></div>
+          <button type="button" class="fc-text-button" id="english-hub-back" hidden>Все разделы</button>
         </header>
+        <div id="english-hub" class="fc-english-hub" hidden>
+          <div class="fc-english-hub-summary"><span><strong id="english-hub-words">0</strong><small>слов изучено</small></span><span><strong id="english-hub-streak">0</strong><small>дней подряд</small></span></div>
+          <div class="fc-english-hub-grid">
+            <button type="button" class="fc-english-hub-tile" data-english-hub-target="learn"><span>▣</span><strong>Обучение</strong><small>Уроки и грамматика</small></button>
+            <button type="button" class="fc-english-hub-tile" data-english-hub-target="words"><span>✧</span><strong>Умные карточки</strong><small>Повторение слов</small></button>
+            <button type="button" class="fc-english-hub-tile" data-english-hub-target="mistakes"><span>!</span><strong>Работа над ошибками</strong><small><b id="english-hub-mistakes">0</b> слов требуют внимания</small></button>
+            <button type="button" class="fc-english-hub-tile" data-english-hub-target="games"><span>◈</span><strong>Мини-игры</strong><small>Закрепление материала</small></button>
+            <button type="button" class="fc-english-hub-tile" data-english-hub-target="reading"><span>⌘</span><strong>Чтение и IT-словарь</strong><small>Тексты и термины</small></button>
+            <button type="button" class="fc-english-hub-tile" data-english-hub-target="stats"><span>▥</span><strong>Мой прогресс</strong><small>Результаты и уровень</small></button>
+          </div>
+        </div>
         <nav class="fc-english-tabs" aria-label="Разделы английского">
           <button type="button" data-english-tab="learn" aria-current="page">Обучение</button>
           <button type="button" data-english-tab="words">Слова</button>
@@ -538,6 +550,19 @@
           <div class="fc-english-word-card"><div class="fc-english-letter" id="english-game-term">water</div><button type="button" class="fc-small-button" id="english-game-speak">Прослушать</button></div>
           <div class="fc-english-answer-list" id="english-game-answers"></div><p id="english-game-feedback" role="status" aria-live="polite"></p>
           <button type="button" class="fc-small-button" id="english-game-next">Следующее слово</button>
+        </div>
+        <div class="fc-english-view" data-english-view="reading" hidden>
+          <h2>Чтение и IT-словарь</h2>
+          <p>Короткий текст адаптирован под начальный уровень. Нажмите на выделенное слово, чтобы посмотреть значение.</p>
+          <article class="fc-english-reading-card">
+            <h3>A small software project</h3>
+            <p>Every <button type="button" class="fc-english-inline-word" data-read-word="project" data-read-translation="проект">project</button> starts with an idea. A <button type="button" class="fc-english-inline-word" data-read-word="developer" data-read-translation="разработчик">developer</button> writes <button type="button" class="fc-english-inline-word" data-read-word="code" data-read-translation="код">code</button> and tests the result. If an <button type="button" class="fc-english-inline-word" data-read-word="error" data-read-translation="ошибка">error</button> appears, the team finds the cause and fixes it. Good <button type="button" class="fc-english-inline-word" data-read-word="documentation" data-read-translation="документация">documentation</button> helps everyone understand the system.</p>
+            <div id="english-reading-word-card" class="fc-english-reading-word" hidden><strong id="english-reading-term"></strong><span id="english-reading-translation"></span><button type="button" class="fc-small-button" id="english-reading-speak">Прослушать</button></div>
+          </article>
+          <h3>IT-словарь</h3>
+          <div class="fc-english-it-terms">
+            <span>bug — ошибка</span><span>feature — функция</span><span>database — база данных</span><span>deploy — развернуть</span><span>request — запрос</span><span>framework — фреймворк</span>
+          </div>
         </div>
         <div class="fc-english-view" data-english-view="stats" hidden>
           <h2>Мой прогресс</h2>
