@@ -99,7 +99,8 @@ def run_browser_checks(base_url: str) -> None:
         page.locator("#today-priority-list").wait_for(state="attached")
         page.locator("#tasks-card").wait_for(state="visible")
         assert any("/assets/v2/english_loader.js" in url for url in requested_urls)
-        assert not any(("/assets/v2/english_" in url and not url.endswith("/english_loader.js")) or "/assets/v2/english.js" in url for url in requested_urls)
+        # Idle prefetch may download assets, but must not execute the English bundle before opening it.
+        assert page.locator('script[data-fc-english-module="true"]').count() == 0
 
         # Exercise a real write through the browser UI, then verify the refreshed snapshot.
         task_title = "V2 browser smoke task"
