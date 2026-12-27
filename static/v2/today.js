@@ -464,7 +464,7 @@
       });
       shoppingReset.dataset.initialized = "true";
     }
-    const filteredShoppingItems = shoppingItems.filter((item) => {
+    const filteredShoppingItems = shoppingItems.slice().sort((a, b) => Number(Boolean(a.is_purchased)) - Number(Boolean(b.is_purchased))).filter((item) => {
       const text = [item.title, item.quantity, item.store_name, item.notes].join(" ").toLocaleLowerCase("ru-RU");
       return (!shoppingSearch || text.includes(shoppingSearch)) && (!shoppingStoreFilter || item.store_name === shoppingStoreFilter);
     });
@@ -475,16 +475,15 @@
       purchaseAllButton.hidden = shoppingItems.length === 0;
       purchaseAllButton.disabled = false;
       if (!purchaseAllButton.dataset.initialized) {
-        purchaseAllButton.addEventListener("click", async () => {
+        purchaseAllButton.addEventListener("click", () => {
           if (!(latestDashboardSnapshot?.shopping?.active_count > 0)) return;
-          purchaseAllButton.disabled = true;
-          try {
-            await apiRequest("/api/v2/shopping/items/purchase-all", { method: "POST" });
-            await showDashboard();
-          } catch (error) {
-            document.getElementById("dashboard-note").textContent = error.message;
-            purchaseAllButton.disabled = false;
-          }
+          const dialog = document.getElementById("shopping-checkout-dialog");
+          const form = document.getElementById("shopping-checkout-form");
+          document.getElementById("shopping-checkout-count").textContent = "В чеке будет " + latestDashboardSnapshot.shopping.active_count + " товаров.";
+          form.elements.store_name.value = "";
+          form.elements.receipt_total.value = "";
+          form.elements.add_to_budget.checked = true;
+          if (typeof dialog.showModal === "function") dialog.showModal();
         });
         purchaseAllButton.dataset.initialized = "true";
       }
@@ -553,7 +552,7 @@
     if (shoppingFilterSummary) shoppingFilterSummary.textContent = "Показано " + visibleShoppingItems.length + " из " + filteredShoppingItems.length + " найденных · всего " + shoppingItems.length;
     visibleShoppingItems.forEach((item) => {
       const row = document.createElement("label");
-      row.className = "fc-data-row fc-shopping-row";
+      row.className = "fc-data-row fc-shopping-row" + (item.is_purchased ? " is-purchased" : "");
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
       checkbox.checked = Boolean(item.is_purchased);
@@ -579,7 +578,23 @@
       const meta = document.createElement("small");
       meta.textContent = [item.quantity, item.store_name].filter(Boolean).join(" · ");
       copy.append(title, meta);
-      row.append(checkbox, copy);
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "fc-text-button fc-shopping-edit";
+      edit.textContent = "Изменить";
+      edit.setAttribute("aria-label", "Редактировать: " + item.title);
+      edit.addEventListener("click", () => {
+        const dialog = document.getElementById("shopping-item-dialog");
+        const form = document.getElementById("shopping-item-edit-form");
+        form.elements.item_id.value = String(item.id);
+        form.elements.title.value = item.title || "";
+        form.elements.quantity.value = item.quantity || "";
+        form.elements.store_name.value = item.store_name || "";
+        form.elements.notes.value = item.notes || "";
+        if (typeof dialog.showModal === "function") dialog.showModal();
+        else document.getElementById("dashboard-note").textContent = "Ваш браузер не поддерживает диалог редактирования."; 
+      });
+      row.append(checkbox, copy, edit);
       shoppingList.append(row);
     });
 
@@ -1868,5 +1883,63 @@
     } finally {
       logoutButton.disabled = false;
     }
+  });
+  document.querySelectorAll("[data-dialog-close]").forEach((button) => {
+    button.addEventListener("click", () => document.getElementById(button.dataset.dialogClose)?.close());
+  });
+  document.getElementById("shopping-item-edit-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const id = Number(values.get("item_id"));
+    const submit = form.querySelector('button[type="submit"]');
+    submit.disabled = true;
+    try {
+      await apiRequest("/api/v2/shopping/items/" + id, { method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: values.get("title"), quantity: values.get("quantity") || "", store_name: values.get("store_name") || "", notes: values.get("notes") || "" }) });
+      document.getElementById("shopping-item-dialog").close();
+      await showDashboard();
+    } catch (error) { document.getElementById("dashboard-note").textContent = error.message; }
+    finally { submit.disabled = false; }
+  });
+  document.getElementById("shopping-item-delete")?.addEventListener("click", async () => {
+    const form = document.getElementById("shopping-item-edit-form");
+    const id = Number(form.elements.item_id.value);
+    const button = document.getElementById("shopping-item-delete");
+    if (!id || !window.confirm("Удалить этот товар из списка?")) return;
+    button.disabled = true;
+    try { await apiRequest("/api/v2/shopping/items/" + id, { method: "DELETE" }); document.getElementById("shopping-item-dialog").close(); await showDashboard(); }
+    catch (error) { document.getElementById("dashboard-note").textContent = error.message; }
+    finally { button.disabled = false; }
+  });
+  document.getElementById("shopping-checkout-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const amount = String(values.get("receipt_total") || "").trim();
+    const store = String(values.get("store_name") || "").trim();
+    const addToBudget = values.get("add_to_budget") === "on";
+    const submit = form.querySelector('button[type="submit"]');
+    if (addToBudget && (!amount || !Number.isFinite(Number(amount)) || Number(amount) <= 0)) {
+      document.getElementById("dashboard-note").textContent = "Укажите корректную сумму чека или отключите запись в бюджет.";
+      form.elements.receipt_total.focus(); return;
+    }
+    submit.disabled = true;
+    try {
+      await apiRequest("/api/v2/shopping/items/purchase-all", { method: "POST" });
+      if (addToBudget) {
+        await apiRequest("/api/v2/finance/transactions", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ entry_type: "expense", category: "Продукты", amount: Number(Number(amount).toFixed(2)), comment: "Покупка" + (store ? " · " + store : "") + " · чек Family Center" }) });
+      }
+      document.getElementById("shopping-checkout-dialog").close();
+      await showDashboard();
+      document.getElementById("dashboard-note").textContent = addToBudget ? "Покупка закрыта. Расход " + Number(amount).toFixed(2) + " ₽ добавлен в семейный бюджет." : "Покупка закрыта. Товары перемещены в историю.";
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = "Не удалось полностью завершить операцию: " + error.message + ". Если список уже закрылся, добавьте расход в разделе «Финансы»."; 
+      await showDashboard();
+    } finally { submit.disabled = false; }
+  });
+  [document.getElementById("shopping-item-dialog"), document.getElementById("shopping-checkout-dialog")].forEach((dialog) => {
+    dialog?.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });
   });
 })();
