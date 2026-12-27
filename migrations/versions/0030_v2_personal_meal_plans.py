@@ -16,11 +16,11 @@ def upgrade():
     for table in ("weekly_meal_plans_v2", "dated_meal_plans_v2"):
         with op.batch_alter_table(table, recreate="auto") as batch_op:
             batch_op.alter_column("family_id", existing_type=sa.Integer(), nullable=True)
-            batch_op.add_column(sa.Column(
-                "user_id", sa.Integer(),
-                sa.ForeignKey("users.id", ondelete="CASCADE"),
-                nullable=True,
-            ))
+            batch_op.add_column(sa.Column("user_id", sa.Integer(), nullable=True))
+            batch_op.create_foreign_key(
+                f"fk_{table}_user_id", "users", ["user_id"], ["id"],
+                ondelete="CASCADE",
+            )
         op.create_index(f"ix_{table}_user_id", table, ["user_id"])
 
     op.create_index(
@@ -50,5 +50,6 @@ def downgrade():
     for table in ("dated_meal_plans_v2", "weekly_meal_plans_v2"):
         op.drop_index(f"ix_{table}_user_id", table_name=table)
         with op.batch_alter_table(table, recreate="auto") as batch_op:
+            batch_op.drop_constraint(f"fk_{table}_user_id", type_="foreignkey")
             batch_op.drop_column("user_id")
             batch_op.alter_column("family_id", existing_type=sa.Integer(), nullable=False)
