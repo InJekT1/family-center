@@ -39,17 +39,33 @@
   const ensureLoaded = () => {
     if (ready) return Promise.resolve();
     if (loading) return loading;
-    loading = (async () => {
-      for (const src of sources) {
-        if (!loaded.has(src)) await loadScript(src);
-      }
+    loading = Promise.all(sources.filter((src) => !loaded.has(src)).map(loadScript)).then(() => {
       ready = true;
-    })().catch((error) => {
+    }).catch((error) => {
       loading = null;
       throw error;
     });
     return loading;
   };
+
+
+  // Warm the cache after the first paint. The full module remains unexecuted
+  // until the user opens English, so the dashboard does not pay its parse cost.
+  const prefetch = () => {
+    sources.forEach((src) => {
+      if (document.querySelector('link[rel="prefetch"][href="' + src + '"]')) return;
+      const link = document.createElement("link");
+      link.rel = "prefetch";
+      link.as = "script";
+      link.href = src;
+      document.head.append(link);
+    });
+  };
+  if ("requestIdleCallback" in window) {
+    window.requestIdleCallback(prefetch, { timeout: 2500 });
+  } else {
+    window.setTimeout(prefetch, 1200);
+  }
 
   document.addEventListener("click", async (event) => {
     const trigger = event.target.closest?.("#english-open");
