@@ -525,5 +525,27 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         self.assertEqual(self.client.delete("/api/v2/meals/week/7/breakfast", headers=self.headers()).status_code, 422)
 
 
+    def test_weekly_menu_adds_only_selected_ingredients(self):
+        recipe = self.create_recipe(ingredients="Творог, яйцо, мука")
+        self.client.put(
+            "/api/v2/meals/week/0/breakfast",
+            json={"recipe_id": recipe["id"]}, headers=self.headers(),
+        )
+        selected = self.client.post(
+            "/api/v2/meals/week/add-to-shopping",
+            json={"store_name": "Ашан", "selected_ingredients": ["яйцо", "Мука"]},
+            headers=self.headers(),
+        )
+        self.assertEqual(selected.status_code, 200, selected.text)
+        self.assertEqual(set(selected.json()["created"]), {"яйцо", "мука"})
+        active = self.client.get("/api/v2/shopping/items?include_purchased=false").json()["items"]
+        self.assertEqual({item["title"] for item in active}, {"яйцо", "мука"})
+        invalid = self.client.post(
+            "/api/v2/meals/week/add-to-shopping",
+            json={"selected_ingredients": ["Икра"]}, headers=self.headers(),
+        )
+        self.assertEqual(invalid.status_code, 422)
+
+
 if __name__ == "__main__":
     unittest.main()
