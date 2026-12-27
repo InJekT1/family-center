@@ -28,7 +28,7 @@ class V2MigrationTests(unittest.TestCase):
             created = set(inspect(engine).get_table_names())
             self.assertTrue({
                 "families", "users", "auth_sessions", "login_attempts",
-                "tasks", "calendar_events", "shopping_items_v2", "recipes_v2",
+                "tasks", "calendar_events", "shopping_items_v2", "shopping_stores_v2", "recipes_v2",
                 "weekly_meal_plans_v2", "dated_meal_plans_v2", "finance_categories_v2",
                 "finance_periods_v2", "finance_transactions_v2", "finance_accounts_v2",
                 "finance_mandatory_payments_v2", "finance_income_schedules_v2", "finance_account_entries_v2",
@@ -65,6 +65,25 @@ class V2MigrationTests(unittest.TestCase):
             self.assertTrue(
                 {"family_id", "store_name", "is_purchased", "purchased_at"} <= shopping_columns
             )
+            shopping_family_column = next(
+                column for column in inspect(engine).get_columns("shopping_items_v2")
+                if column["name"] == "family_id"
+            )
+            self.assertTrue(shopping_family_column["nullable"])
+            receipt_family_column = next(
+                column for column in inspect(engine).get_columns("shopping_receipts_v2")
+                if column["name"] == "family_id"
+            )
+            self.assertTrue(receipt_family_column["nullable"])
+            recipe_family_column = next(
+                column for column in inspect(engine).get_columns("recipes_v2")
+                if column["name"] == "family_id"
+            )
+            self.assertTrue(recipe_family_column["nullable"])
+            store_columns = {
+                column["name"] for column in inspect(engine).get_columns("shopping_stores_v2")
+            }
+            self.assertTrue({"family_id", "owner_id", "name"} <= store_columns)
             recipe_columns = {
                 column["name"] for column in inspect(engine).get_columns("recipes_v2")
             }
