@@ -686,6 +686,7 @@
         document.getElementById("meal-slot-custom-title").value = slot?.custom_title || "";
         hiddenForm.elements.day_index.value = String(selectedWeekDay);
         hiddenForm.elements.meal_type.value = mealType;
+        document.getElementById("meal-slot-type").value = mealType;
         document.getElementById("meal-slot-title").textContent = mealLabels[mealType] + " · " + dayNames[selectedWeekDay];
         document.getElementById("meal-slot-clear").hidden = !value;
         document.getElementById("meal-slot-clear").setAttribute("aria-label", "Убрать блюдо: " + mealLabels[mealType] + " · " + dayNames[selectedWeekDay]);
@@ -2156,6 +2157,7 @@
     const hiddenForm = document.getElementById("quick-meal-form");
     const recipeId = document.getElementById("meal-slot-recipe").value;
     const customTitle = document.getElementById("meal-slot-custom-title").value.trim();
+    hiddenForm.elements.meal_type.value = document.getElementById("meal-slot-type").value;
     const submit = event.currentTarget.querySelector('button[type="submit"]');
     submit.disabled = true;
     try {
@@ -2377,9 +2379,16 @@
   });
   document.getElementById("recipe-detail-menu")?.addEventListener("click", () => {
     const recipeId = document.getElementById("recipe-detail-menu").dataset.recipeId;
-    const form = document.getElementById("quick-meal-form"); form.elements.recipe_id.value = recipeId; form.elements.custom_title.value = "";
-    document.getElementById("recipe-detail-dialog").close(); setShoppingTab("menu");
-    form.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    const hiddenForm = document.getElementById("quick-meal-form");
+    hiddenForm.elements.day_index.value = String(selectedWeekDay);
+    hiddenForm.elements.meal_type.value = "breakfast";
+    document.getElementById("meal-slot-recipe").value = recipeId;
+    document.getElementById("meal-slot-custom-title").value = "";
+    document.getElementById("meal-slot-type").value = "breakfast";
+    document.getElementById("meal-slot-title").textContent = "Добавить рецепт · " + ["Понедельник","Вторник","Среда","Четверг","Пятница","Суббота","Воскресенье"][selectedWeekDay];
+    document.getElementById("recipe-detail-dialog").close();
+    setShoppingTab("menu");
+    document.getElementById("meal-slot-dialog").showModal();
   });
   document.querySelectorAll("[data-dialog-close]").forEach((button) => {
     button.addEventListener("click", () => {
