@@ -1921,6 +1921,11 @@
       document.getElementById("recipe-editor-dialog")?.close();
       await showDashboard();
     } catch (error) {
+      const recipeError = document.getElementById("recipe-form-error");
+      if (recipeError) {
+        recipeError.textContent = error.message || "Не удалось сохранить рецепт. Проверьте поля и повторите попытку.";
+        recipeError.hidden = false;
+      }
       document.getElementById("dashboard-note").textContent = error.message;
     } finally {
       button.disabled = false;
@@ -2129,6 +2134,8 @@
   });
   document.getElementById("recipe-create-open")?.addEventListener("click", () => {
     const form = document.getElementById("quick-recipe-form"); form.reset(); form.dataset.recipeId = "";
+    const recipeError = document.getElementById("recipe-form-error");
+    if (recipeError) { recipeError.hidden = true; recipeError.textContent = ""; }
     const hasFamily = Boolean(latestDashboardSnapshot?.family?.id || latestDashboardSnapshot?.family?.name);
     form.elements.is_shared.disabled = !hasFamily;
     form.elements.is_shared.checked = hasFamily;
@@ -2141,6 +2148,8 @@
     const recipe = (latestDashboardSnapshot?.meals?.recipes || []).find((item) => String(item.id) === recipeId);
     if (!recipe || recipe.owner_id !== latestDashboardSnapshot?.current_user_id) return;
     const form = document.getElementById("quick-recipe-form"); form.dataset.recipeId = String(recipe.id);
+    const recipeError = document.getElementById("recipe-form-error");
+    if (recipeError) { recipeError.hidden = true; recipeError.textContent = ""; }
     form.elements.title.value = recipe.title || ""; form.elements.category.value = recipe.category || "";
     form.elements.ingredients.value = recipe.ingredients || ""; form.elements.instructions.value = recipe.instructions || "";
     form.elements.is_shared.checked = Boolean(recipe.is_shared);
