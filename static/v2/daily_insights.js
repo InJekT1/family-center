@@ -47,24 +47,16 @@
     status.textContent = "Обновляем сводку…";
     list.append(status);
     Promise.allSettled([
-      context.apiRequest("/api/v2/english/progress/summary"),
       context.apiRequest("/api/v2/tasks?include_completed=false&include_archived=false"),
       context.apiRequest("/api/v2/calendar/events/agenda?from_at=" + encodeURIComponent(snapshot.date + "T00:00:00") + "&to_at=" + encodeURIComponent(addDays(snapshot.date, 7) + "T23:59:59") + "&include_completed=false"),
       context.apiRequest("/api/v2/shopping/items/history?limit=100"),
     ]).then((results) => {
       if (token !== requestToken || !list.isConnected) return;
       list.replaceChildren();
-      const english = results[0].status === "fulfilled" ? results[0].value : null;
-      const tasks = results[1].status === "fulfilled" ? (results[1].value.items || []) : [];
-      const agenda = results[2].status === "fulfilled" ? results[2].value : null;
-      const history = results[3].status === "fulfilled" ? (results[3].value.items || []) : [];
+      const tasks = results[0].status === "fulfilled" ? (results[0].value.items || []) : [];
+      const agenda = results[1].status === "fulfilled" ? results[1].value : null;
+      const history = results[2].status === "fulfilled" ? (results[2].value.items || []) : [];
       const rows = [
-        {
-          title: "Английский",
-          detail: english ? english.level + " · " + (english.unique_words_learned || 0) + " уникальных слов · " + (english.completed_lessons || 0) + " уроков" : "Прогресс пока недоступен",
-          action: "Продолжить обучение",
-          run: () => sectionTarget("development", "english-app"),
-        },
         {
           title: "Финансы",
           detail: financeDetail(snapshot.finance),
