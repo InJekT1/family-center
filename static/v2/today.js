@@ -2009,7 +2009,7 @@
         ? "Чек №" + receipt.id + " сохранён. Расход " + Number(amount).toFixed(2) + " ₽ записан в бюджет."
         : "Чек №" + receipt.id + " сохранён. Покупка закрыта без записи в бюджет.";
     } catch (error) { document.getElementById("dashboard-note").textContent = error.message; }
-    } finally { submit.disabled = false; }
+    finally { submit.disabled = false; }
   });
   document.querySelectorAll(".fc-shopping-dialog").forEach((dialog) => {
     dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });
