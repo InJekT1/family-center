@@ -1430,3 +1430,13 @@ html[data-fc-section="shopping"] #family-status-card {
   #shopping-entry .fc-shopping-form .fc-shopping-trash-button { grid-column: 4; }
   #shopping-entry .fc-shopping-form button[type="submit"] { grid-column: 5; }
 }
+
+
+/* iOS Safari zooms focused controls below 16px; keep every mobile form control at 16px. */
+@media (max-width: 768px) {
+  input, select, textarea,
+  input[type="text"], input[type="search"], input[type="number"], input[type="date"],
+  .fc-shopping-form input, .fc-quick-form input {
+    font-size: 16px !important;
+  }
+}
