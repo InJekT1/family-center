@@ -389,6 +389,9 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn('deferredSources.every((src) => loaded.has(src))', self.loader)
         self.assertIn('link.rel = "prefetch"', self.loader)
         self.assertIn('requestIdleCallback(prefetch', self.loader)
+        prefetch_block = self.loader.split('const prefetch = () => {', 1)[1].split('};', 1)[0]
+        self.assertIn('sources.forEach((src)', prefetch_block)
+        self.assertNotIn('deferredSources', prefetch_block)
 
     def test_lessons_have_five_words_rule_and_five_interactive_exercises(self):
         for marker in ('id="english-lesson-rule-title"', 'id="english-lesson-words"',
