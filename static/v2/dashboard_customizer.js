@@ -26,7 +26,7 @@
     state.layout = ["essential", "all", "custom"].includes(state.layout) ? state.layout : (hasSavedLayout ? "custom" : "essential");
     const keyOf = (card) => card.id || card.dataset.fcUxKey;
     if (!hasSavedLayout) {
-      state.hidden = cards().filter(card => !(card.dataset.section === "today" || ["tasks-card", "finance-card", "shopping-card"].includes(card.id))).map(keyOf);
+      state.hidden = cards().filter(card => card.dataset.section === "today" && !["tasks-card", "finance-card", "shopping-card"].includes(card.id)).map(keyOf);
     }
     const originalOrder = cards().map(keyOf);
     const toolbar = document.createElement("section");
@@ -99,7 +99,7 @@
     });
     toolbar.querySelectorAll("[data-layout]").forEach(button => button.addEventListener("click", () => {
       if (button.dataset.layout === "essential") {
-        state.hidden = cards().filter(card => !(card.dataset.section === "today" || ["tasks-card", "finance-card", "shopping-card"].includes(card.id))).map(keyOf);
+        state.hidden = cards().filter(card => card.dataset.section === "today" && !["tasks-card", "finance-card", "shopping-card"].includes(card.id)).map(keyOf);
         state.layout = "essential";
       } else {
         state.hidden = [];
