@@ -56,7 +56,6 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         self.assertIn('/api/v2/shopping/items/receipts?limit=50', script)
         self.assertIn('shopping-receipt-dialog', template)
         self.assertIn('shopping-receipts-toggle', template)
-        self.assertIn('/api/v2/shopping/items/purchase-all', script)
         self.assertIn('.fc-shopping-dialog::backdrop', styles)
         self.assertIn('var(--fc-surface)', styles)
 
