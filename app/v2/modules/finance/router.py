@@ -116,6 +116,13 @@ def build_finance_router(session_dependency):
             for x in service.list_accounts(db, user)
         ]}
 
+    @router.get("/accounts/shopping-funds")
+    def get_shopping_funds(request: Request, user: User = Depends(current_user),
+                           db: Session = Depends(session_dependency)):
+        return service.ensure_shopping_funds(
+            db, user, request.app.state.settings.timezone_name
+        )
+
     @router.post("/accounts/transfer")
     def post_account_transfer(payload: FinanceAccountTransferCreate, _csrf=Depends(require_csrf),
                               user: User = Depends(current_user), db: Session = Depends(session_dependency)):
@@ -156,8 +163,6 @@ def build_finance_router(session_dependency):
     @router.post("/accounts", status_code=status.HTTP_201_CREATED)
     def post_account(payload: FinanceAccountCreate, _csrf=Depends(require_csrf),
                      user: User = Depends(current_user), db: Session = Depends(session_dependency)):
-        if not user.family_id:
-            raise HTTPException(status_code=403, detail="Пользователь не состоит в семье")
         item = service.create_account(db, user, payload)
         return {"id": item.id, "name": item.name, "balance": item.balance,
                 "target_amount": item.target_amount, "is_shared": item.is_shared}
