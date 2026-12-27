@@ -2042,8 +2042,10 @@
       await apiRequest("/api/v2/meals/week/" + day + "/" + mealType, { method: "DELETE" });
       document.getElementById("meal-slot-dialog").close();
       await showDashboard();
-    } catch (error) { document.getElementById("dashboard-note").textContent = error.message; }
-    finally { button.disabled = false; }
+    } catch (error) {
+      const mealError = document.getElementById("meal-slot-error");
+      if (mealError) { mealError.textContent = "Не удалось удалить блюдо из меню: " + error.message; mealError.hidden = false; }
+    } finally { button.disabled = false; }
   });
 
   document.getElementById("quick-dated-meal-form")?.addEventListener("submit", async (event) => {
