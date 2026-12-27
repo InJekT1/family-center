@@ -8,11 +8,22 @@ MEAL_TYPES = {"breakfast", "lunch", "dinner"}
 
 class WeeklyMealShoppingRequest(BaseModel):
     store_name: str = Field(default="", max_length=100)
+    selected_ingredients: list[str] | None = Field(default=None, max_length=200)
 
     @field_validator("store_name")
     @classmethod
     def trim_store_name(cls, value: str) -> str:
         return value.strip()
+
+    @field_validator("selected_ingredients")
+    @classmethod
+    def clean_selected_ingredients(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        cleaned = [" ".join(item.split()) for item in value if item.strip()]
+        if not cleaned or len(cleaned) != len(set(item.casefold() for item in cleaned)):
+            raise ValueError("Выберите неповторяющиеся ингредиенты")
+        return cleaned
 
 
 class DatedMealShoppingRequest(BaseModel):
