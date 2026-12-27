@@ -574,6 +574,9 @@ class V2ShoppingApiTests(unittest.TestCase):
             "/api/v2/shopping/items", json={"title": "Яблоки"}, headers=self.headers()
         )
         self.assertEqual(untouched.status_code, 201, untouched.text)
+        before_checkout = self.client.get("/api/v2/dashboard/snapshot").json()["shopping"]
+        self.assertEqual(before_checkout["active_count"], 1)
+        self.assertEqual({row["title"] for row in before_checkout["items"]}, {"Молоко", "Хлеб", "Яблоки"})
 
         checkout = self.client.post(
             "/api/v2/shopping/items/checkout",
@@ -591,6 +594,8 @@ class V2ShoppingApiTests(unittest.TestCase):
             "/api/v2/shopping/items?include_purchased=false"
         ).json()["items"]
         self.assertEqual([row["title"] for row in active], ["Яблоки"])
+        after_checkout = self.client.get("/api/v2/dashboard/snapshot").json()["shopping"]
+        self.assertEqual([row["title"] for row in after_checkout["items"]], ["Яблоки"])
 
 if __name__ == "__main__":
     unittest.main()
