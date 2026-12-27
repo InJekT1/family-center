@@ -381,7 +381,7 @@ def list_accounts(db: Session, user: User):
 SHOPPING_FUND_NAMES = ("Продукты", "Дом и быт")
 
 
-def ensure_shopping_funds(db: Session, user: User):
+def ensure_shopping_funds(db: Session, user: User, timezone_name: str = "Europe/Moscow"):
     accounts = list_accounts(db, user)
     by_name = {account.name: account for account in accounts}
     changed = False
@@ -399,7 +399,7 @@ def ensure_shopping_funds(db: Session, user: User):
         db.commit()
         for account in by_name.values():
             db.refresh(account)
-    today = datetime.now(ZoneInfo("Europe/Moscow")).date()
+    today = datetime.now(ZoneInfo(timezone_name)).date()
     if today.day <= 10:
         payout = today.replace(day=10)
     elif today.day <= 25:
