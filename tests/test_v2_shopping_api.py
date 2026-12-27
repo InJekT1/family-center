@@ -626,6 +626,42 @@ class V2ShoppingApiTests(unittest.TestCase):
         self.assertEqual(refreshed["general_budget_balance"], 300)
 
 
+    def test_standalone_user_can_top_up_and_spend_personal_shopping_fund(self):
+        solo = TestClient(create_app(
+            Settings(session_secret="shopping-solo-fund-secret-more-than-32-bytes",
+                     database_url="sqlite://", cookie_secure=False),
+            session_factory=self.factory,
+        ))
+        try:
+            csrf = solo.get("/api/v2/auth/csrf").json()["csrf_token"]
+            login = solo.post("/api/v2/auth/login",
+                json={"username": "solo-shopper", "password": "family password"},
+                headers={"x-csrf-token": csrf})
+            self.assertEqual(login.status_code, 200, login.text)
+            headers = {"x-csrf-token": csrf}
+            funds = solo.get("/api/v2/finance/accounts/shopping-funds").json()["items"]
+            products = next(row for row in funds if row["name"] == "Продукты")
+            topup = solo.post(
+                f"/api/v2/finance/accounts/shopping-funds/{products['id']}/topup",
+                json={"action": "add", "amount": 400}, headers=headers,
+            )
+            self.assertEqual(topup.status_code, 200, topup.text)
+            item = solo.post("/api/v2/shopping/items", json={"title": "Хлеб"}, headers=headers).json()
+            solo.patch(f"/api/v2/shopping/items/{item['id']}",
+                json={"is_purchased": True}, headers=headers)
+            checkout = solo.post("/api/v2/shopping/items/checkout", json={
+                "receipt_total": 120, "add_to_budget": False,
+                "fund_account_id": products["id"], "item_ids": [item["id"]],
+            }, headers=headers)
+            self.assertEqual(checkout.status_code, 201, checkout.text)
+            balance = next(row["balance"] for row in solo.get(
+                "/api/v2/finance/accounts/shopping-funds"
+            ).json()["items"] if row["name"] == "Продукты")
+            self.assertEqual(balance, 280)
+        finally:
+            solo.close()
+
+
 
 if __name__ == "__main__":
     unittest.main()
