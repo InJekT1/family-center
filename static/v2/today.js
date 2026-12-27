@@ -2355,8 +2355,17 @@
       if (title) title.textContent = "Новый рецепт";
       const submit = form.querySelector('button[type="submit"]');
       if (submit) { submit.disabled = false; submit.textContent = "Сохранить рецепт"; }
-      if (typeof dialog.showModal === "function") dialog.showModal();
-      else dialog.setAttribute("open", "");
+      if (dialog.parentElement !== document.body) document.body.append(dialog);
+      try {
+        if (typeof dialog.showModal === "function") dialog.showModal();
+        else throw new Error("Native dialog API is unavailable");
+      } catch (_) {
+        dialog.setAttribute("open", "");
+        dialog.style.display = "block";
+        dialog.style.position = "fixed";
+        dialog.style.zIndex = "1000";
+        dialog.style.inset = "auto 12px 12px auto";
+      }
     } catch (error) {
       const note = document.getElementById("dashboard-note");
       if (note) note.textContent = error.message || "Не удалось открыть форму рецепта.";
@@ -2386,7 +2395,12 @@
     form.scrollIntoView({ behavior: "smooth", block: "nearest" });
   });
   document.querySelectorAll("[data-dialog-close]").forEach((button) => {
-    button.addEventListener("click", () => document.getElementById(button.dataset.dialogClose)?.close());
+    button.addEventListener("click", () => {
+      const dialog = document.getElementById(button.dataset.dialogClose);
+      if (!dialog) return;
+      if (typeof dialog.close === "function") dialog.close();
+      else { dialog.removeAttribute("open"); dialog.style.display = ""; dialog.style.position = ""; dialog.style.zIndex = ""; dialog.style.inset = ""; }
+    });
   });
   document.getElementById("shopping-item-edit-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
