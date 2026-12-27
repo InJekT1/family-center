@@ -701,6 +701,7 @@
         hiddenForm.elements.meal_type.value = mealType;
         document.getElementById("meal-slot-title").textContent = mealLabels[mealType] + " · " + dayNames[selectedWeekDay];
         document.getElementById("meal-slot-clear").hidden = !value;
+        document.getElementById("meal-slot-clear").setAttribute("aria-label", "Убрать блюдо: " + mealLabels[mealType] + " · " + dayNames[selectedWeekDay]);
         document.getElementById("meal-slot-dialog").showModal();
       });
       weekList.append(item);
@@ -1885,8 +1886,8 @@
     if (ids.length && window.confirm("Удалить выбранные товары (" + ids.length + ")?")) deleteShoppingItems(ids);
   });
   document.getElementById("shopping-clear-all")?.addEventListener("click", () => {
-    const ids = (latestDashboardSnapshot?.shopping?.items || []).map((item) => item.id);
-    if (ids.length && window.confirm("Полностью очистить список покупок (" + ids.length + " товаров)?")) deleteShoppingItems(ids);
+    const ids = [...selectedShoppingIds];
+    if (ids.length && window.confirm("Удалить выбранные товары (" + ids.length + ")?")) deleteShoppingItems(ids);
   });
 
   const quickShoppingForm = document.getElementById("quick-shopping-form");
