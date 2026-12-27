@@ -206,7 +206,7 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static/v2/today.js").read_text(encoding="utf-8")
         self.assertIn('const splitDictatedProducts = (phrase) => {', script)
-        self.assertIn('normalized.split(/[,;\\n]+|\\s+и\\s+/i)', script)
+        self.assertIn("const explicitParts = normalized.split(/[,;\\\\n]+/).flatMap(splitAtConjunctions)", script)
         self.assertIn('const connectors = new Set(["без", "с", "со", "для", "из", "от", "до", "на", "в", "во", "к", "по", "под", "над", "при"])', script)
         self.assertIn('explicitParts.flatMap((part) => splitWordsSmartly(part))', script)
 
