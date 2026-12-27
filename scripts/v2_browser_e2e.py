@@ -189,6 +189,7 @@ def run_browser_checks(base_url: str) -> None:
           });
         }""")
         page.locator("#english-lesson-complete").click()
+        page.locator("#english-hub-back").click()
         page.locator('[data-english-hub-target="stats"]').click()
         page.locator("#english-change-level").click()
         page.locator("#english-start-test").click()
