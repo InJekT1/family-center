@@ -1697,8 +1697,10 @@
     if (historyArchive && historyList) historyArchive.replaceChildren(...[...historyList.children].map((node) => node.cloneNode(true)));
     if (receiptsArchive && receiptsList) receiptsArchive.replaceChildren(...[...receiptsList.children].map((node) => node.cloneNode(true)));
   };
-  historyList?.addEventListener("DOMSubtreeModified", syncShoppingArchive);
-  receiptsList?.addEventListener("DOMSubtreeModified", syncShoppingArchive);
+  if (typeof MutationObserver !== "undefined") {
+    if (historyList) new MutationObserver(syncShoppingArchive).observe(historyList, { childList: true, subtree: true });
+    if (receiptsList) new MutationObserver(syncShoppingArchive).observe(receiptsList, { childList: true, subtree: true });
+  }
 
   document.getElementById("shopping-receipt-repeat")?.addEventListener("click", async (event) => {
     const button = event.currentTarget; const receiptId = button.dataset.receiptId; if (!receiptId) return; button.disabled = true;
@@ -2079,8 +2081,7 @@
     const options = document.getElementById("weekly-ingredients-options"); options.replaceChildren();
     if (!ingredients.length) { const empty = document.createElement("p"); empty.className = "fc-list-empty"; empty.textContent = "Сначала добавьте блюда в недельное меню."; options.append(empty); return; }
     ingredients.forEach((ingredient) => { const label = document.createElement("label"); label.className = "fc-check-line"; const checkbox = document.createElement("input"); checkbox.type = "checkbox"; checkbox.name = "ingredient"; checkbox.value = ingredient; checkbox.checked = true; label.append(checkbox, document.createTextNode(" " + ingredient)); options.append(label); });
-    const source = document.getElementById("weekly-menu-shopping-form");
-    document.getElementById("weekly-ingredients-form").elements.store_name.value = source.elements.store_name.value || "";
+    document.getElementById("weekly-ingredients-form").elements.store_name.value = quickShoppingForm?.elements.store_name.value || "";
     document.getElementById("weekly-ingredients-dialog").showModal();
   });
   document.getElementById("weekly-ingredients-form")?.addEventListener("submit", async (event) => {
