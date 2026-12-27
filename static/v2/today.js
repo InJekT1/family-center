@@ -171,6 +171,7 @@
   let shoppingSearch = "";
   let shoppingStoreFilter = "";
   let showAllShoppingItems = false;
+  let shoppingSelectionMode = false;
   const selectedShoppingIds = new Set();
   let showAllShoppingStores = false;
   const renderDashboard = (snapshot) => {
@@ -545,7 +546,7 @@
     const calendarStatsNode = document.getElementById("calendar-stats-summary");
     if (calendarStatsNode) calendarStatsNode.textContent = "Задач просрочено: " + Number(calendarStats.tasks_overdue || 0) + " · без срока: " + Number(calendarStats.tasks_undated || 0) + " · событий просрочено: " + Number(calendarStats.events_overdue || 0) + " · событий на 7 дней: " + Number(calendarStats.events_upcoming_7d || 0);
     const shoppingCount = document.getElementById("shopping-count");
-    shoppingCount.textContent = (snapshot.shopping?.active_count ?? 0) + " товаров";
+    if (shoppingCount) shoppingCount.hidden = true;
     const storeSummary = document.getElementById("shopping-store-summary");
     if (storeSummary) {
       storeSummary.replaceChildren();
@@ -558,9 +559,6 @@
         empty.textContent = "Пока нет товаров, сгруппированных по магазинам.";
         storeSummary.append(empty);
       } else {
-        const heading = document.createElement("strong");
-        heading.textContent = "По магазинам";
-        storeSummary.append(heading);
         const storesToggle = document.getElementById("shopping-stores-toggle");
         if (storesToggle) {
           storesToggle.hidden = stores.length <= 6;
@@ -576,8 +574,9 @@
         }
         stores.slice(0, showAllShoppingStores ? stores.length : 6).forEach((store) => {
           const line = document.createElement("p");
-          const latest = store.latest_purchase_at ? new Date(store.latest_purchase_at).toLocaleDateString("ru-RU", { day: "numeric", month: "short" }) : "покупок пока нет";
-          line.textContent = store.store_name + ": " + store.active_count + " купить · " + store.purchased_count + " куплено · последняя закупка: " + latest + (store.latest_purchase_count ? " (" + store.latest_purchase_count + " поз.)" : "");
+          const count = Number(store.active_count || 0) + Number(store.purchased_count || 0);
+          line.className = "fc-shopping-store-group";
+          line.textContent = store.store_name + " (" + count + ")";
           storeSummary.append(line);
         });
       }
@@ -602,7 +601,7 @@
         shoppingItemsToggle.dataset.initialized = "true";
       }
     }
-    if (shoppingFilterSummary) shoppingFilterSummary.textContent = "Показано " + visibleShoppingItems.length + " из " + filteredShoppingItems.length + " найденных · всего " + shoppingItems.length;
+    if (shoppingFilterSummary) { shoppingFilterSummary.textContent = ""; shoppingFilterSummary.hidden = true; }
     visibleShoppingItems.forEach((item) => {
       const row = document.createElement("div");
       row.className = "fc-data-row fc-shopping-row" + (item.is_purchased ? " is-purchased" : "");
@@ -610,6 +609,7 @@
       selection.type = "checkbox";
       selection.className = "fc-shopping-select";
       selection.checked = selectedShoppingIds.has(item.id);
+      selection.hidden = !shoppingSelectionMode;
       selection.setAttribute("aria-label", "Выбрать для удаления: " + item.title);
       selection.addEventListener("change", () => {
         if (selection.checked) selectedShoppingIds.add(item.id);
@@ -645,7 +645,7 @@
       const edit = document.createElement("button");
       edit.type = "button";
       edit.className = "fc-text-button fc-shopping-edit";
-      edit.textContent = "Изменить";
+      edit.textContent = "✎";
       edit.setAttribute("aria-label", "Редактировать: " + item.title);
       edit.addEventListener("click", () => {
         const dialog = document.getElementById("shopping-item-dialog");
@@ -1838,6 +1838,14 @@
 
   const updateShoppingSelectionControls = () => {
     const count = selectedShoppingIds.size;
+    const selectionBar = document.getElementById("shopping-selection-bar");
+    if (selectionBar) selectionBar.hidden = !shoppingSelectionMode && count === 0;
+    const selectionToggle = document.getElementById("shopping-selection-toggle");
+    if (selectionToggle) {
+      selectionToggle.textContent = shoppingSelectionMode || count ? "Готово" : "Выбрать";
+      selectionToggle.setAttribute("aria-expanded", String(shoppingSelectionMode || count > 0));
+    }
+    document.querySelectorAll(".fc-shopping-select").forEach((input) => { input.hidden = !shoppingSelectionMode && count === 0; });
     const countNode = document.getElementById("shopping-selected-count");
     const deleteButton = document.getElementById("shopping-delete-selected");
     const selectAll = document.getElementById("shopping-select-all");
@@ -1849,6 +1857,12 @@
       selectAll.indeterminate = count > 0 && !selectAll.checked;
     }
   };
+  document.getElementById("shopping-selection-toggle")?.addEventListener("click", () => {
+    shoppingSelectionMode = !shoppingSelectionMode;
+    if (!shoppingSelectionMode && selectedShoppingIds.size === 0) { const bar = document.getElementById("shopping-selection-bar"); if (bar) bar.hidden = true; }
+    if (latestDashboardSnapshot) renderDashboard(latestDashboardSnapshot);
+    updateShoppingSelectionControls();
+  });
   document.getElementById("shopping-select-all")?.addEventListener("change", (event) => {
     const items = latestDashboardSnapshot?.shopping?.items || [];
     if (event.currentTarget.checked) items.forEach((item) => selectedShoppingIds.add(item.id));
