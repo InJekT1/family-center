@@ -38,6 +38,13 @@ def build_shopping_router(session_dependency):
         items, total = service.list_receipts(db, user, limit, offset)
         return {"items": items, "total": total, "limit": limit, "offset": offset}
 
+    @router.delete("/receipts")
+    def delete_receipts(
+        _csrf=Depends(require_csrf), user: User = Depends(current_user),
+        db: Session = Depends(session_dependency),
+    ):
+        return {"deleted_count": service.delete_receipts(db, user)}
+
     @router.get("/receipts/{receipt_id}")
     def get_receipt(
         receipt_id: int, user: User = Depends(current_user),
