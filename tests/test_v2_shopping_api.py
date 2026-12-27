@@ -110,11 +110,13 @@ class V2ShoppingApiTests(unittest.TestCase):
                 headers=headers)
             self.assertEqual(checkout.status_code, 201, checkout.text)
             self.assertEqual(solo.get("/api/v2/shopping/items/receipts").json()["total"], 1)
+            solo.post("/api/v2/shopping/items", json={"title": "Соль"}, headers=headers)
 
             blocked_budget = solo.post("/api/v2/shopping/items/checkout",
                 json={"store_name": "Магнит", "receipt_total": 10.00, "add_to_budget": True},
                 headers=headers)
             self.assertEqual(blocked_budget.status_code, 409)
+            self.assertEqual(len(solo.get("/api/v2/shopping/items?include_purchased=false").json()["items"]), 1)
         finally:
             solo.close()
 
