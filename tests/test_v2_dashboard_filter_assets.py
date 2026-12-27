@@ -190,8 +190,9 @@ class V2ShoppingAccordionAndVoiceRegressionTests(unittest.TestCase):
         renderer = self.script.split("const renderDashboard = (snapshot) => {", 1)[1].split("const mealData = snapshot.meals || {};", 1)[0]
         self.assertIn("orderedStoreGroups.forEach", renderer)
         self.assertIn("updateShoppingSelectionControls();", renderer)
-        self.assertNotIn("checkbox.disabled = true;", renderer[renderer.find("updateShoppingSelectionControls();"):])
-        self.assertNotIn("row.append(checkbox, copy, edit);", renderer[renderer.find("updateShoppingSelectionControls();"):])
+        renderer_tail = renderer.rsplit("updateShoppingSelectionControls();", 1)[1]
+        self.assertNotIn("checkbox.disabled = true;", renderer_tail)
+        self.assertNotIn("row.append(checkbox, copy, edit);", renderer_tail)
 
     def test_shopping_accordion_opens_first_store_by_default_and_persists_choice(self):
         self.assertIn("shoppingAccordionInitialized", self.script)
