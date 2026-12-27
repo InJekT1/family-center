@@ -225,7 +225,7 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
 
         self.assertNotIn('id="shopping-history-list"', template)
         self.assertNotIn('id="shopping-receipts-list"', template)
-        self.assertEqual(template.count('id="shopping-history-archive-list"'), 1)
+        self.assertEqual(template.count('id="shopping-history-archive-list"'), 0)
         self.assertEqual(template.count('id="shopping-receipts-archive-list"'), 1)
         self.assertNotIn('id="shopping-history-archive-list"', template)
         self.assertIn('const receiptsList = document.getElementById("shopping-receipts-archive-list")', script)
