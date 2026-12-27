@@ -362,5 +362,89 @@ class V2ShoppingApiTests(unittest.TestCase):
         self.assertEqual({row["id"] for row in current}, {first["id"], second["id"]})
 
 
+    def test_checkout_creates_receipt_and_finance_expense_in_one_operation(self):
+        first = self.client.post(
+            "/api/v2/shopping/items",
+            json={"title": "Молоко", "quantity": "2 л", "store_name": "Ашан"},
+            headers=self.headers(),
+        )
+        second = self.client.post(
+            "/api/v2/shopping/items",
+            json={"title": "Хлеб", "store_name": "Ашан"},
+            headers=self.headers(),
+        )
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(second.status_code, 201)
+
+        checkout = self.client.post(
+            "/api/v2/shopping/items/checkout",
+            json={"store_name": "Ашан", "receipt_total": 425.50, "add_to_budget": True},
+            headers=self.headers(),
+        )
+        self.assertEqual(checkout.status_code, 201, checkout.text)
+        receipt = checkout.json()
+        self.assertEqual(receipt["total"], 425.50)
+        self.assertEqual(receipt["item_count"], 2)
+        self.assertIsNotNone(receipt["finance_transaction_id"])
+
+        detail = self.client.get(f"/api/v2/shopping/items/receipts/{receipt['id']}")
+        self.assertEqual(detail.status_code, 200)
+        self.assertEqual({item["title"] for item in detail.json()["items"]}, {"Молоко", "Хлеб"})
+        self.assertTrue(all(item["is_purchased"] for item in detail.json()["items"]))
+
+        receipts = self.client.get("/api/v2/shopping/items/receipts")
+        self.assertEqual(receipts.status_code, 200)
+        self.assertEqual(receipts.json()["total"], 1)
+        self.assertEqual(receipts.json()["items"][0]["total"], 425.50)
+
+        finance = self.client.get("/api/v2/finance/summary")
+        self.assertEqual(finance.status_code, 200)
+        self.assertEqual(finance.json()["expense"], 425.50)
+
+        repeated = self.client.post(
+            f"/api/v2/shopping/items/receipts/{receipt['id']}/repeat",
+            headers=self.headers(),
+        )
+        self.assertEqual(repeated.status_code, 201)
+        self.assertEqual(repeated.json()["created_count"], 2)
+        active = self.client.get("/api/v2/shopping/items?include_purchased=false").json()["items"]
+        self.assertEqual({item["title"] for item in active}, {"Молоко", "Хлеб"})
+
+    def test_checkout_without_budget_still_saves_receipt_without_finance_entry(self):
+        created = self.client.post(
+            "/api/v2/shopping/items", json={"title": "Яблоки"}, headers=self.headers()
+        )
+        checkout = self.client.post(
+            "/api/v2/shopping/items/checkout",
+            json={"store_name": "Рынок", "receipt_total": 99.99, "add_to_budget": False},
+            headers=self.headers(),
+        )
+        self.assertEqual(checkout.status_code, 201, checkout.text)
+        self.assertIsNone(checkout.json()["finance_transaction_id"])
+        self.assertEqual(checkout.json()["total"], 99.99)
+        finance = self.client.get("/api/v2/finance/summary").json()
+        self.assertEqual(finance["expense"], 0)
+
+    def test_checkout_closed_finance_period_rolls_back_purchase_and_receipt(self):
+        from app.v2.modules.finance.service import get_or_create_current_period
+        with Session(self.engine) as db:
+            user = db.query(User).filter(User.username == "shopper").one()
+            period = get_or_create_current_period(db, user.family_id)
+            period.status = "closed"
+            db.commit()
+        self.client.post(
+            "/api/v2/shopping/items", json={"title": "Крупа"}, headers=self.headers()
+        )
+        checkout = self.client.post(
+            "/api/v2/shopping/items/checkout",
+            json={"receipt_total": 100, "add_to_budget": True},
+            headers=self.headers(),
+        )
+        self.assertEqual(checkout.status_code, 409)
+        active = self.client.get("/api/v2/shopping/items?include_purchased=false").json()["items"]
+        self.assertEqual([item["title"] for item in active], ["Крупа"])
+        self.assertEqual(self.client.get("/api/v2/shopping/items/receipts").json()["total"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
