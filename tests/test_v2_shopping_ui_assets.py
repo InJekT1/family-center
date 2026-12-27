@@ -22,6 +22,24 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         self.assertIn("selectedHistoryIds", script)
         self.assertIn("item_ids: [...selectedHistoryIds]", script)
 
+    def test_shopping_workspace_has_three_persistent_views_and_mobile_layout(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        styles = (root / "static/v2/premium.css").read_text(encoding="utf-8")
+
+        self.assertIn('id="shopping-workspace"', template)
+        self.assertIn('data-shopping-tab="list"', template)
+        self.assertIn('data-shopping-tab="menu"', template)
+        self.assertIn('data-shopping-tab="archive"', template)
+        self.assertIn('select name="store_name"', template)
+        self.assertIn('fc-v2-shopping-tab', script)
+        self.assertIn('setShoppingTab', script)
+        self.assertIn('@media (max-width: 768px)', styles)
+        self.assertIn('.fc-app { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }', styles)
+        self.assertIn(':root[data-theme="light"]', styles)
+        self.assertIn('--fc-bg: #101318', styles)
+
 
 if __name__ == "__main__":
     unittest.main()
