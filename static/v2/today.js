@@ -1842,6 +1842,16 @@
       selectAll.indeterminate = count > 0 && !selectAll.checked;
     }
   };
+  const shoppingTrashDialog = document.getElementById("shopping-trash-dialog");
+  document.getElementById("shopping-trash-open")?.addEventListener("click", () => {
+    if (typeof shoppingTrashDialog?.showModal === "function") shoppingTrashDialog.showModal();
+  });
+  document.getElementById("shopping-trash-select")?.addEventListener("click", () => {
+    shoppingSelectionMode = true;
+    shoppingTrashDialog?.close();
+    if (latestDashboardSnapshot) renderDashboard(latestDashboardSnapshot);
+    updateShoppingSelectionControls();
+  });
   document.getElementById("shopping-selection-toggle")?.addEventListener("click", () => {
     shoppingSelectionMode = !shoppingSelectionMode;
     if (!shoppingSelectionMode) selectedShoppingIds.clear();
@@ -1873,9 +1883,18 @@
     const ids = [...selectedShoppingIds];
     if (ids.length && window.confirm("Удалить выбранные товары (" + ids.length + ")?")) deleteShoppingItems(ids);
   });
-  document.getElementById("shopping-clear-all")?.addEventListener("click", () => {
-    const ids = [...selectedShoppingIds];
-    if (ids.length && window.confirm("Удалить выбранные товары (" + ids.length + ")?")) deleteShoppingItems(ids);
+  document.getElementById("shopping-trash-delete-all")?.addEventListener("click", () => {
+    const ids = (latestDashboardSnapshot?.shopping?.items || []).map((item) => item.id);
+    if (!ids.length) {
+      document.getElementById("dashboard-note").textContent = "Корзина уже пуста.";
+      shoppingTrashDialog?.close();
+      return;
+    }
+    if (!window.confirm("Удалить всю корзину (" + ids.length + " товаров)? Это действие нельзя отменить.")) return;
+    shoppingTrashDialog?.close();
+    selectedShoppingIds.clear();
+    shoppingSelectionMode = false;
+    deleteShoppingItems(ids);
   });
 
   const quickShoppingForm = document.getElementById("quick-shopping-form");
