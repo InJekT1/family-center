@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from ...modules.identity.models import User
 from ...modules.finance.models import FinanceTransaction
 from ...modules.finance.service import get_or_create_current_period
-from .models import ShoppingItem, ShoppingReceipt
+from .models import ShoppingItem, ShoppingReceipt, ShoppingReceiptLine
 from .schemas import ShoppingItemCreate, ShoppingItemUpdate
 
 
@@ -354,6 +354,10 @@ def checkout_active_items(
         )
         db.add(receipt)
         db.flush()
+        db.add_all([ShoppingReceiptLine(
+            receipt_id=receipt.id, source_item_id=item.id, title=item.title,
+            quantity=item.quantity, store_name=item.store_name, notes=item.notes,
+        ) for item in active])
         for item in active:
             item.is_purchased = True
             item.purchased_at = now
@@ -368,18 +372,20 @@ def checkout_active_items(
 
 
 def serialize_receipt(db: Session, receipt: ShoppingReceipt, include_items: bool = False) -> dict:
-    items = list(db.scalars(select(ShoppingItem).where(
-        ShoppingItem.family_id == receipt.family_id,
-        ShoppingItem.receipt_id == receipt.id,
-    ).order_by(ShoppingItem.id)).all())
+    lines = list(db.scalars(select(ShoppingReceiptLine).where(
+        ShoppingReceiptLine.receipt_id == receipt.id,
+    ).order_by(ShoppingReceiptLine.id)).all())
     result = {
         "id": receipt.id, "store_name": receipt.store_name, "total": round(receipt.total, 2),
         "finance_transaction_id": receipt.finance_transaction_id,
         "purchased_at": receipt.purchased_at.isoformat(),
-        "item_count": len(items),
+        "item_count": len(lines),
     }
     if include_items:
-        result["items"] = [serialize_item(item) for item in items]
+        result["items"] = [{
+            "id": line.source_item_id, "title": line.title, "quantity": line.quantity,
+            "store_name": line.store_name, "notes": line.notes, "is_purchased": True,
+        } for line in lines]
     return result
 
 
@@ -410,20 +416,18 @@ def repeat_receipt(db: Session, user: User, receipt_id: int) -> list[ShoppingIte
     ))
     if receipt is None:
         return None
-    originals = list(db.scalars(select(ShoppingItem).where(
-        ShoppingItem.family_id == user.family_id,
-        ShoppingItem.receipt_id == receipt.id,
-        ShoppingItem.is_purchased.is_(True),
-    ).order_by(ShoppingItem.id)).all())
-    if not originals:
+    lines = list(db.scalars(select(ShoppingReceiptLine).where(
+        ShoppingReceiptLine.receipt_id == receipt.id,
+    ).order_by(ShoppingReceiptLine.id)).all())
+    if not lines:
         return []
     now = datetime.utcnow()
     copies = [ShoppingItem(
-        family_id=user.family_id, created_by=user.id, title=item.title,
-        quantity=item.quantity, store_name=item.store_name, notes=item.notes,
+        family_id=user.family_id, created_by=user.id, title=line.title,
+        quantity=line.quantity, store_name=line.store_name, notes=line.notes,
         is_purchased=False, purchased_at=None, receipt_id=None,
         created_at=now, updated_at=now,
-    ) for item in originals]
+    ) for line in lines]
     db.add_all(copies)
     db.commit()
     for item in copies:
