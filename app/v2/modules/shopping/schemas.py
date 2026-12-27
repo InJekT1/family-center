@@ -123,6 +123,7 @@ class ShoppingCheckoutPayload(BaseModel):
     store_name: str = Field(default="", max_length=100)
     receipt_total: float = Field(gt=0, allow_inf_nan=False)
     add_to_budget: bool = True
+    fund_account_id: int | None = Field(default=None, gt=0)
     item_ids: list[int] | None = Field(default=None, min_length=1, max_length=100)
 
     @field_validator("item_ids")
