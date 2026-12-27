@@ -176,6 +176,8 @@
   const selectedShoppingIds = new Set();
   let showAllShoppingStores = false;
   let activeShoppingStoreGroup = "";
+  const expandedShoppingStores = new Set();
+  try { const savedStores = JSON.parse(localStorage.getItem("fc-v2-shopping-expanded-stores") || "[]"); if (Array.isArray(savedStores)) savedStores.forEach((name) => expandedShoppingStores.add(String(name))); } catch (_) {}
   const renderDashboard = (snapshot) => {
     latestDashboardSnapshot = snapshot;
     window.FCV2Priorities.render(snapshot);
@@ -560,46 +562,55 @@
       if (!groupedStores.has(storeName)) groupedStores.set(storeName, []);
       groupedStores.get(storeName).push(item);
     });
-    const orderedStoreGroups = [...groupedStores.entries()].sort((a, b) =>
-      b[1].length - a[1].length || a[0].localeCompare(b[0], "ru")
-    );
+    const orderedStoreGroups = [...groupedStores.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], "ru"));
     const visibleShoppingItems = orderedStoreGroups.flatMap(([, items]) => items);
     const shoppingItemsToggle = document.getElementById("shopping-items-toggle");
-    if (shoppingItemsToggle) {
-      shoppingItemsToggle.hidden = true;
-      shoppingItemsToggle.setAttribute("aria-expanded", "true");
-    }
+    if (shoppingItemsToggle) { shoppingItemsToggle.hidden = true; shoppingItemsToggle.setAttribute("aria-expanded", "true"); }
     if (!visibleShoppingItems.length) {
-      const empty = document.createElement("p");
-      empty.className = "fc-list-empty";
-      empty.textContent = "Список пока пуст.";
-      shoppingList.append(empty);
+      const empty = document.createElement("p"); empty.className = "fc-list-empty"; empty.textContent = "Список пока пуст."; shoppingList.append(empty);
     }
     if (shoppingFilterSummary) { shoppingFilterSummary.textContent = ""; shoppingFilterSummary.hidden = true; }
-    let renderedStoreName = "";
-    visibleShoppingItems.forEach((item) => {
-      const itemStoreName = (item.store_name || "").trim() || "Без магазина";
-      if (itemStoreName !== renderedStoreName) {
-        renderedStoreName = itemStoreName;
-        const groupHeading = document.createElement("div");
-        groupHeading.className = "fc-shopping-store-group";
-        groupHeading.setAttribute("role", "heading");
-        groupHeading.setAttribute("aria-level", "3");
-        groupHeading.textContent = renderedStoreName + " (" + groupedStores.get(renderedStoreName).length + ")";
-        shoppingList.append(groupHeading);
-      }
-      const row = document.createElement("div");
-      row.className = "fc-data-row fc-shopping-row" + (item.is_purchased ? " is-purchased" : "");
-      const checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.className = "fc-shopping-select";
-      checkbox.checked = shoppingSelectionMode ? selectedShoppingIds.has(item.id) : Boolean(item.is_purchased);
-      checkbox.setAttribute("aria-label", shoppingSelectionMode ? "Выбрать для удаления: " + item.title : (item.is_purchased ? "Снять отметку покупки: " : "Отметить купленным: ") + item.title);
-      checkbox.addEventListener("change", async () => {
-        if (shoppingSelectionMode) {
-          if (checkbox.checked) selectedShoppingIds.add(item.id);
-          else selectedShoppingIds.delete(item.id);
-          updateShoppingSelectionControls();
+    orderedStoreGroups.forEach(([storeName, items]) => {
+      const section = document.createElement("section"); section.className = "fc-shopping-store-accordion";
+      const expanded = expandedShoppingStores.has(storeName);
+      const pendingCount = items.filter((item) => !item.is_purchased).length;
+      const heading = document.createElement("button"); heading.type = "button";
+      heading.className = "fc-shopping-store-group" + (expanded ? " is-expanded" : "");
+      heading.setAttribute("aria-expanded", String(expanded)); heading.textContent = storeName + " (" + pendingCount + ")";
+      const rows = document.createElement("div"); rows.className = "fc-shopping-store-items"; rows.hidden = !expanded;
+      heading.addEventListener("click", () => {
+        const open = !expandedShoppingStores.has(storeName);
+        if (open) expandedShoppingStores.add(storeName); else expandedShoppingStores.delete(storeName);
+        try { localStorage.setItem("fc-v2-shopping-expanded-stores", JSON.stringify([...expandedShoppingStores])); } catch (_) {}
+        heading.setAttribute("aria-expanded", String(open)); heading.classList.toggle("is-expanded", open); rows.hidden = !open;
+      });
+      section.append(heading, rows); shoppingList.append(section);
+      items.forEach((item) => {
+        const row = document.createElement("div"); row.className = "fc-data-row fc-shopping-row" + (item.is_purchased ? " is-purchased" : "");
+        const checkbox = document.createElement("input"); checkbox.type = "checkbox"; checkbox.className = "fc-shopping-select";
+        checkbox.checked = shoppingSelectionMode ? selectedShoppingIds.has(item.id) : Boolean(item.is_purchased);
+        checkbox.setAttribute("aria-label", shoppingSelectionMode ? "Выбрать для удаления: " + item.title : (item.is_purchased ? "Снять отметку покупки: " : "Отметить купленным: ") + item.title);
+        checkbox.addEventListener("change", async () => {
+          if (shoppingSelectionMode) { if (checkbox.checked) selectedShoppingIds.add(item.id); else selectedShoppingIds.delete(item.id); updateShoppingSelectionControls(); return; }
+          checkbox.disabled = true;
+          try {
+            await apiRequest("/api/v2/shopping/items/" + item.id, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_purchased: checkbox.checked }) });
+            await showDashboard();
+          } catch (error) { checkbox.checked = !checkbox.checked; document.getElementById("dashboard-note").textContent = error.message; checkbox.disabled = false; }
+        });
+        const copy = document.createElement("span"); copy.className = "fc-shopping-copy";
+        const title = document.createElement("strong"); title.textContent = item.title;
+        const meta = document.createElement("small"); meta.textContent = [item.quantity, item.store_name].filter(Boolean).join(" · "); copy.append(title, meta);
+        const edit = document.createElement("button"); edit.type = "button"; edit.className = "fc-text-button fc-shopping-edit"; edit.textContent = "✎"; edit.setAttribute("aria-label", "Редактировать: " + item.title);
+        edit.addEventListener("click", () => {
+          const dialog = document.getElementById("shopping-item-dialog"); const form = document.getElementById("shopping-item-edit-form");
+          form.elements.item_id.value = String(item.id); form.elements.title.value = item.title || ""; form.elements.quantity.value = item.quantity || ""; form.elements.store_name.value = item.store_name || ""; form.elements.notes.value = item.notes || "";
+          if (typeof dialog.showModal === "function") dialog.showModal(); else document.getElementById("dashboard-note").textContent = "Ваш браузер не поддерживает диалог редактирования.";
+        });
+        row.append(checkbox, copy, edit); rows.append(row);
+      });
+    });
+    updateShoppingSelectionControls();
           return;
         }
         checkbox.disabled = true;
