@@ -120,6 +120,35 @@ class V2ShoppingApiTests(unittest.TestCase):
         finally:
             solo.close()
 
+    def test_store_edits_change_active_items_without_rewriting_purchase_history(self):
+        active = self.client.post("/api/v2/shopping/items", json={
+            "title": "Активный товар", "store_name": "Магнит",
+        }, headers=self.headers()).json()
+        purchased = self.client.post("/api/v2/shopping/items", json={
+            "title": "Купленный товар", "store_name": "Магнит",
+        }, headers=self.headers()).json()
+        self.client.patch(f"/api/v2/shopping/items/{purchased['id']}",
+            json={"is_purchased": True}, headers=self.headers())
+
+        stores = self.client.get("/api/v2/shopping/items/stores").json()["items"]
+        store_id = next(item["id"] for item in stores if item["store_name"] == "Магнит")
+        renamed = self.client.patch(f"/api/v2/shopping/items/stores/{store_id}",
+            json={"name": "Магнит у дома"}, headers=self.headers())
+        self.assertEqual(renamed.status_code, 200, renamed.text)
+
+        items = {item["id"]: item for item in self.client.get(
+            "/api/v2/shopping/items?include_purchased=true").json()["items"]}
+        self.assertEqual(items[active["id"]]["store_name"], "Магнит у дома")
+        self.assertEqual(items[purchased["id"]]["store_name"], "Магнит")
+
+        deleted = self.client.delete(f"/api/v2/shopping/items/stores/{store_id}",
+            headers=self.headers())
+        self.assertEqual(deleted.status_code, 204)
+        items = {item["id"]: item for item in self.client.get(
+            "/api/v2/shopping/items?include_purchased=true").json()["items"]}
+        self.assertEqual(items[active["id"]]["store_name"], "")
+        self.assertEqual(items[purchased["id"]]["store_name"], "Магнит")
+
     def test_create_update_purchase_history_and_delete(self):
         created = self.client.post(
             "/api/v2/shopping/items",
