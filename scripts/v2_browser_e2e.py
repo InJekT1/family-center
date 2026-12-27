@@ -90,12 +90,14 @@ def run_browser_checks(base_url: str) -> None:
         # Theme control must work without authentication or a stored preference.
         page.locator("#theme-toggle").click()
         assert page.locator("html").get_attribute("data-theme") == "light"
+        page.evaluate("() => localStorage.setItem('fc-v2-section', 'development')")
 
         page.locator("#login-username").fill(USERNAME)
         page.locator("#login-password").fill(PASSWORD)
         page.locator("#login-submit").click()
         page.locator("#dashboard-content").wait_for(state="visible", timeout=15000)
         page.locator("#logout-button").wait_for(state="visible")
+        page.locator("#english-card").wait_for(state="hidden")
         page.locator("#today-priority-list").wait_for(state="attached")
         page.locator("#tasks-card").wait_for(state="visible")
         assert any("/assets/v2/english_loader.js" in url for url in requested_urls)
