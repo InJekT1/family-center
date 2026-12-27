@@ -506,18 +506,17 @@ def transfer_general_budget_to_fund(
         ).scalar_one_or_none()
         if destination_after is None:
             raise ValueError("Не удалось пополнить выбранный фонд")
-        db.add_all([
-            FinanceAccountEntry(
-                family_id=user.family_id, account_id=source.id, user_id=user.id,
-                action="subtract", amount=amount, balance_after=source_after,
-                comment="Перевод в фонд " + destination.name,
-            ),
-            FinanceAccountEntry(
-                family_id=user.family_id, account_id=destination.id, user_id=user.id,
-                action="add", amount=amount, balance_after=destination_after,
-                comment="Пополнение из общего бюджета",
-            ),
-        ])
+        db.add(FinanceAccountEntry(
+            family_id=user.family_id, account_id=source.id, user_id=user.id,
+            action="subtract", amount=amount, balance_after=source_after,
+            comment="Перевод в фонд " + destination.name,
+        ))
+        db.flush()
+        db.add(FinanceAccountEntry(
+            family_id=user.family_id, account_id=destination.id, user_id=user.id,
+            action="add", amount=amount, balance_after=destination_after,
+            comment="Пополнение из общего бюджета",
+        ))
         db.commit()
     except Exception:
         db.rollback()
