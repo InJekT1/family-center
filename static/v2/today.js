@@ -2214,9 +2214,15 @@
         body: JSON.stringify({ recipe_id: recipeId ? Number(recipeId) : null, custom_title: customTitle })
       });
       document.getElementById("meal-slot-dialog").close();
+      // Keep the user inside the Menu tab after a successful save and make the
+      // server-confirmed result visible rather than appearing to reset the app.
+      setShoppingTab("menu");
       await showDashboard();
+      const savedDay = ["Понедельник","Вторник","Среда","Четверг","Пятница","Суббота","Воскресенье"][Number(hiddenForm.elements.day_index.value)];
+      const savedMeal = { breakfast: "завтрак", lunch: "обед", dinner: "ужин" }[hiddenForm.elements.meal_type.value];
+      document.getElementById("dashboard-note").textContent = "Сохранено в меню: " + savedDay + " · " + savedMeal + ".";
     } catch (error) {
-      document.getElementById("dashboard-note").textContent = error.message;
+      document.getElementById("dashboard-note").textContent = "Не удалось сохранить меню: " + error.message;
     } finally { submit.disabled = false; }
   });
   document.getElementById("meal-slot-clear")?.addEventListener("click", async () => {
