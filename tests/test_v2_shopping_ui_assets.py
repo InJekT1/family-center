@@ -64,8 +64,8 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         self.assertIn('id="recipe-editor-dialog"', template)
         self.assertIn('id="recipe-create-open"', template)
         self.assertIn('id="quick-recipe-form"', template)
-        self.assertIn('recipe-editor-dialog').close()', script)
-        self.assertIn('recipe-create-open').addEventListener', script)
+        self.assertIn('document.getElementById("recipe-editor-dialog")?.close()', script)
+        self.assertIn('document.getElementById("recipe-create-open")?.addEventListener', script)
 
 
 if __name__ == "__main__":
