@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .models import AuthSession, User
@@ -11,12 +11,10 @@ def get_user_by_id(db: Session, user_id: int) -> User | None:
 
 
 def get_user_by_username(db: Session, username: str) -> User | None:
-    normalized = (username or "").strip().casefold()
+    normalized = (username or "").strip()
     if not normalized:
         return None
-    # Legacy registration stores normalized usernames; compare case-insensitively
-    # so capitalization on the login screen cannot reject a valid account.
-    return db.scalar(select(User).where(func.lower(User.username) == normalized))
+    return db.scalar(select(User).where(User.username == normalized))
 
 
 def add_auth_session(db: Session, session_id: str, user_id: int,
