@@ -505,6 +505,7 @@
     currentLessonWords.forEach((word, index) => {
       const row = document.createElement("article");
       row.className = "fc-english-lesson-word";
+      row.dataset.wordId = String(word.id);
       const copy = document.createElement("div");
       const term = document.createElement("strong");
       term.textContent = (index + 1) + ". " + word.en;
