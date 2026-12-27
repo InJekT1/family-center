@@ -114,9 +114,8 @@ def run_browser_checks(base_url: str) -> None:
         # A section is intentionally visible only after its navigation destination is selected.
         page.locator('[data-section-target="shopping"]').click()
         page.locator("#shopping-list").wait_for(state="visible")
-        # The first-visit essential layout deliberately hides the separate weekly-menu card.
-        # It remains available through the dashboard customizer; its absence is not a navigation failure.
-        page.locator("#meals-card").wait_for(state="hidden")
+        # Weekly menu is part of the Shopping section and remains available beside the list.
+        page.locator("#meals-card").wait_for(state="visible")
         assert page.locator("#finance-card").is_hidden()
         page.locator('[data-section-target="finance"]').click()
         page.locator("#finance-card").wait_for(state="visible")
