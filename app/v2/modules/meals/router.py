@@ -61,7 +61,12 @@ def build_meals_router(session_dependency):
         user: User = Depends(current_user),
         db: Session = Depends(session_dependency),
     ):
-        return service.add_weekly_ingredients_to_shopping(db, user, payload.store_name)
+        try:
+            return service.add_weekly_ingredients_to_shopping(
+                db, user, payload.store_name, payload.selected_ingredients
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @router.get("/dated")
     def get_dated(request: Request, from_date: date | None = None,
