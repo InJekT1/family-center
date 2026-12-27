@@ -58,7 +58,8 @@ class V2DashboardFilterAssetTests(unittest.TestCase):
     def test_shopping_list_supports_batch_purchase(self):
         script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
         self.assertIn('id="shopping-purchase-all"', self.template)
-        self.assertIn('/api/v2/shopping/items/purchase-all', script)
+        self.assertIn('/api/v2/shopping/items/checkout', script)
+        self.assertIn('/api/v2/shopping/items/receipts?limit=50', script)
         self.assertNotIn('latestDashboardSnapshot?.shopping?.items || []).map', script)
 
     def test_dated_meal_preview_can_expand_and_labels_each_meal_type(self):
