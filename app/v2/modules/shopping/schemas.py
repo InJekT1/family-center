@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime\nfrom decimal import Decimal, InvalidOperation
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -114,3 +114,27 @@ class ShoppingRepeatStorePayload(BaseModel):
         if not value:
             raise ValueError("Укажите магазин")
         return value
+
+
+
+class ShoppingCheckoutPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    store_name: str = Field(default="", max_length=100)
+    receipt_total: float = Field(gt=0, allow_inf_nan=False)
+    add_to_budget: bool = True
+
+    @field_validator("store_name")
+    @classmethod
+    def clean_checkout_store(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("receipt_total")
+    @classmethod
+    def validate_receipt_total(cls, value: float) -> float:
+        try:
+            amount = Decimal(str(value))
+            if not amount.is_finite() or amount != amount.quantize(Decimal("0.01")):
+                raise ValueError("Сумма чека должна быть указана с точностью до копеек")
+        except (InvalidOperation, ValueError) as exc:
+            raise ValueError("Сумма чека должна быть указана с точностью до копеек") from exc
+        return float(amount)
