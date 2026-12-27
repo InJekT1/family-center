@@ -9,9 +9,9 @@ from ...modules.shopping.service import shopping_scope_clause, _ensure_store
 
 
 def _visible_to_user(recipe: Recipe, user: User) -> bool:
-    if user.family_id is None:
-        return recipe.family_id is None and recipe.owner_id == user.id
-    return recipe.family_id == user.family_id and (recipe.is_shared or recipe.owner_id == user.id)
+    if recipe.family_id is None:
+        return recipe.owner_id == user.id
+    return user.family_id == recipe.family_id and (recipe.is_shared or recipe.owner_id == user.id)
 
 
 def list_recipes(db: Session, user: User, search: str = "", category: str = "") -> list[Recipe]:
