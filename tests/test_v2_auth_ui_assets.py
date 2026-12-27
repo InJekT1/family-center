@@ -25,7 +25,9 @@ class V2AuthUiAssetsTests(unittest.TestCase):
         script = (ROOT / "static/v2/today.js").read_text(encoding="utf-8")
         login_handler = script[script.index('loginForm?.addEventListener("submit"'):]
         login_handler = login_handler[:login_handler.index('document.getElementById("finance-add-income-date")')]
-        self.assertIn("loginMessage.textContent = error.message", login_handler)
+        self.assertIn("loginMessage.textContent = invalidCredentials", login_handler)
+        self.assertIn("Проверьте раскладку, регистр букв и пароль", login_handler)
+        self.assertIn("дождитесь окончания блокировки", login_handler)
         self.assertIn("loginPassword?.focus()", login_handler)
         self.assertIn("loginPassword?.select()", login_handler)
         self.assertNotIn("loginForm.reset()", login_handler.split("} catch (error) {", 1)[1])
