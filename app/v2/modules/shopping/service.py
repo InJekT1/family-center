@@ -435,16 +435,18 @@ def repeat_latest_store_purchase(db: Session, user: User, store_name: str) -> li
 
 def checkout_active_items(
     db: Session, user: User, store_name: str, total: float, add_to_budget: bool,
-    timezone_name: str = "Europe/Moscow",
+    timezone_name: str = "Europe/Moscow", item_ids: list[int] | None = None,
 ) -> dict | None:
-    """Persist receipt, purchase state and optional finance expense in one DB transaction."""
+    """Persist a receipt for the selected checked items (or all active items for legacy callers)."""
     from zoneinfo import ZoneInfo
 
-    active = list(db.scalars(select(ShoppingItem).where(
-        shopping_scope_clause(ShoppingItem, user),
-        ShoppingItem.is_purchased.is_(False),
-    ).order_by(ShoppingItem.created_at, ShoppingItem.id)).all())
-    if not active:
+    query = select(ShoppingItem).where(shopping_scope_clause(ShoppingItem, user))
+    if item_ids is not None:
+        query = query.where(ShoppingItem.id.in_(item_ids), ShoppingItem.is_purchased.is_(True))
+    else:
+        query = query.where(ShoppingItem.is_purchased.is_(False))
+    active = list(db.scalars(query.order_by(ShoppingItem.created_at, ShoppingItem.id)).all())
+    if not active or (item_ids is not None and len(active) != len(item_ids)):
         return None
 
     now_local = datetime.now(ZoneInfo(timezone_name))
@@ -483,7 +485,7 @@ def checkout_active_items(
         ) for item in active])
         for item in active:
             item.is_purchased = True
-            item.purchased_at = now
+            item.purchased_at = item.purchased_at or now
             item.receipt_id = receipt.id
             item.updated_at = now
         db.commit()
