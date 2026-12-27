@@ -1,16 +1,61 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
 from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
 from . import service
-from .schemas import ShoppingItemCreate, ShoppingItemUpdate, ShoppingBatchPurchase, ShoppingRepeatPayload, ShoppingRepeatDatePayload, ShoppingRepeatStorePayload
+from .schemas import ShoppingItemCreate, ShoppingItemUpdate, ShoppingBatchPurchase, ShoppingRepeatPayload, ShoppingRepeatDatePayload, ShoppingRepeatStorePayload, ShoppingCheckoutPayload
 
 
 def build_shopping_router(session_dependency):
     router = APIRouter(prefix="/api/v2/shopping/items", tags=["shopping"])
     current_user = build_current_user_dependency(session_dependency)
+
+    @router.post("/checkout", status_code=status.HTTP_201_CREATED)
+    def checkout_items(
+        request: Request, payload: ShoppingCheckoutPayload, _csrf=Depends(require_csrf),
+        user: User = Depends(current_user), db: Session = Depends(session_dependency),
+    ):
+        try:
+            result = service.checkout_active_items(
+                db, user, payload.store_name, payload.receipt_total,
+                payload.add_to_budget, request.app.state.settings.timezone_name,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        if result is None:
+            raise HTTPException(status_code=409, detail="В активном списке нет товаров для закрытия")
+        return result
+
+    @router.get("/receipts")
+    def get_receipts(
+        limit: int = Query(default=30, ge=1, le=100),
+        offset: int = Query(default=0, ge=0),
+        user: User = Depends(current_user), db: Session = Depends(session_dependency),
+    ):
+        items, total = service.list_receipts(db, user, limit, offset)
+        return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+    @router.get("/receipts/{receipt_id}")
+    def get_receipt(
+        receipt_id: int, user: User = Depends(current_user),
+        db: Session = Depends(session_dependency),
+    ):
+        result = service.get_receipt(db, user, receipt_id)
+        if result is None:
+            raise HTTPException(status_code=404, detail="Чек не найден")
+        return result
+
+    @router.post("/receipts/{receipt_id}/repeat", status_code=status.HTTP_201_CREATED)
+    def repeat_receipt(
+        receipt_id: int, _csrf=Depends(require_csrf),
+        user: User = Depends(current_user), db: Session = Depends(session_dependency),
+    ):
+        items = service.repeat_receipt(db, user, receipt_id)
+        if items is None:
+            raise HTTPException(status_code=404, detail="Чек не найден")
+        return {"items": [service.serialize_item(item) for item in items], "created_count": len(items)}
 
     @router.get("")
     def get_items(
