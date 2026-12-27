@@ -1718,7 +1718,7 @@
     event.preventDefault();
     const form = event.currentTarget;
     const values = new FormData(form);
-    const button = form.querySelector("button");
+    const button = form.querySelector('button[type="submit"]');
     button.disabled = true;
     try {
       const recipeId = form.dataset.recipeId;
