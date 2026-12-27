@@ -49,3 +49,23 @@ class ShoppingReceipt(Base):
         ForeignKey("finance_transactions_v2.id", ondelete="SET NULL"), nullable=True, unique=True
     )
     purchased_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+
+
+
+class ShoppingReceiptLine(Base):
+    __tablename__ = "shopping_receipt_lines_v2"
+    __table_args__ = (
+        Index("ix_shopping_receipt_lines_v2_receipt", "receipt_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    receipt_id: Mapped[int] = mapped_column(
+        ForeignKey("shopping_receipts_v2.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    source_item_id: Mapped[int | None] = mapped_column(
+        ForeignKey("shopping_items_v2.id", ondelete="SET NULL"), nullable=True
+    )
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    quantity: Mapped[str] = mapped_column(String(60), nullable=False, default="")
+    store_name: Mapped[str] = mapped_column(String(100), nullable=False, default="")
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
