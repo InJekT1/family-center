@@ -100,8 +100,9 @@ class V2ProfileAndNotificationWorkflowTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
         script = (root / "static/v2/english.js").read_text(encoding="utf-8")
-        self.assertIn('id="english-lesson-speak-slow"', template)
-        self.assertIn('speak(lessonCatalog()[lessonIndex].en, 0.62)', script)
+        self.assertIn('data-lesson-speak-slow', script)
+        self.assertIn('button.dataset.lessonSpeakSlow ? 0.62 : 0.82', script)
+        self.assertIn('textContent = "Медленно"', script)
 
 
 class V2ExtendedFilteringWorkflowTests(unittest.TestCase):
