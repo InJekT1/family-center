@@ -173,6 +173,7 @@ def run_browser_checks(base_url: str) -> None:
         assert page.locator("#home-list").get_by_text("Тестовый пылесос", exact=True).count() == 1
 
         # English: beginner path, five-word lesson, placement transition, dictionary and games.
+        page.locator('[data-section-target="development"]').click()
         page.locator("#english-open").click()
         page.locator("#english-app").wait_for(state="visible")
         page.locator("#english-onboarding").wait_for(state="visible")
@@ -186,6 +187,7 @@ def run_browser_checks(base_url: str) -> None:
           });
         }""")
         page.locator("#english-lesson-complete").click()
+        page.locator('[data-english-tab="stats"]').click()
         page.locator("#english-change-level").click()
         page.locator("#english-start-test").click()
         for question_number in range(16):
