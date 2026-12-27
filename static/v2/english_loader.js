@@ -119,7 +119,7 @@
     const trigger = event.target.closest?.("#english-set-level");
     if (!trigger) return;
     const level = document.getElementById("english-manual-level")?.value;
-    if (level !== "C1" && level !== "C2") return;
+    if ((level !== "C1" && level !== "C2") || deferredSources.every((src) => loaded.has(src))) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     trigger.disabled = true;
