@@ -75,5 +75,32 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         self.assertIn('weekly-ingredients-dialog', template)
 
 
+
+    def test_product_autocomplete_and_store_manager_are_present(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        styles = (root / "static/v2/premium.css").read_text(encoding="utf-8")
+
+        self.assertIn('id="shopping-stores-manage"', template)
+        self.assertIn('id="shopping-stores-dialog"', template)
+        self.assertIn('id="shopping-store-create-form"', template)
+        self.assertIn('id="shopping-product-suggestions"', template)
+        self.assertIn('autocomplete="off"', template)
+        self.assertIn('/api/v2/shopping/items/suggestions?q=', script)
+        self.assertIn('/api/v2/shopping/items/stores/', script)
+        self.assertIn('body: JSON.stringify({ name: input.value })', script)
+        self.assertIn('fc-product-suggestion', script)
+        self.assertIn('fc-shopping-store-row', script)
+        self.assertIn('.fc-product-suggestions', styles)
+        self.assertIn('.fc-shopping-store-row', styles)
+
+    def test_personal_mode_disables_family_budget_and_recipe_sharing(self):
+        script = (Path(__file__).resolve().parents[1] / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn('form.elements.add_to_budget.disabled = !hasFamilyBudget', script)
+        self.assertIn('form.elements.is_shared.disabled = !hasFamily', script)
+        self.assertIn('form.elements.is_shared.checked = hasFamily', script)
+
+
 if __name__ == "__main__":
     unittest.main()
