@@ -91,12 +91,17 @@
     activeSection = section;
     try { window.localStorage.setItem("fc-v2-section", section); } catch (_) {}
     document.querySelectorAll("[data-section]").forEach((panel) => {
-      panel.hidden = panel.dataset.section !== section;
+      const isActive = panel.dataset.section === section;
+      panel.hidden = !isActive;
+      if (isActive) panel.style.removeProperty("display");
+      else panel.style.setProperty("display", "none", "important");
     });
     // English belongs exclusively to Development; keep it outside dashboard customization.
     const englishEntry = document.getElementById("english-card");
     if (englishEntry) {
       englishEntry.hidden = section !== "development";
+      if (section === "development") englishEntry.style.removeProperty("display");
+      else englishEntry.style.setProperty("display", "none", "important");
       englishEntry.classList.remove("fc-user-hidden");
     }
     const meta = sectionMeta[section];
