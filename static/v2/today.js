@@ -1458,13 +1458,7 @@
     try {
       const result = await apiRequest("/api/v2/shopping/items/history?limit=30");
       historyList.replaceChildren();
-      if (!result.items.length) {
-        const empty = document.createElement("p");
-        empty.className = "fc-list-empty";
-        empty.textContent = "Покупок пока нет.";
-        historyList.append(empty);
-        return;
-      }
+      if (!result.items.length) return;
       selectedHistoryIds.clear();
       result.items.forEach((entry) => {
         const row = document.createElement("div");
@@ -1679,7 +1673,7 @@
     receiptsList.replaceChildren();
     try {
       const result = await apiRequest("/api/v2/shopping/items/receipts?limit=50");
-      if (!result.items.length) { const empty = document.createElement("p"); empty.className = "fc-list-empty"; empty.textContent = "Сохранённых чеков пока нет."; receiptsList.append(empty); return; }
+      if (!result.items.length) return;
       result.items.forEach((receipt) => {
         const row = document.createElement("div"); row.className = "fc-data-row fc-shopping-receipt-row";
         const copy = document.createElement("span"); copy.className = "fc-shopping-copy";
@@ -2339,15 +2333,29 @@
     }
   });
   document.getElementById("recipe-create-open")?.addEventListener("click", () => {
-    const form = document.getElementById("quick-recipe-form"); form.reset(); form.dataset.recipeId = "";
-    const recipeError = document.getElementById("recipe-form-error");
-    if (recipeError) { recipeError.hidden = true; recipeError.textContent = ""; }
-    const hasFamily = Boolean(latestDashboardSnapshot?.family?.id || latestDashboardSnapshot?.family?.name);
-    form.elements.is_shared.disabled = !hasFamily;
-    form.elements.is_shared.checked = hasFamily;
-    document.getElementById("recipe-editor-title").textContent = "Новый рецепт";
-    form.querySelector('button[type="submit"]').textContent = "Сохранить рецепт";
-    document.getElementById("recipe-editor-dialog").showModal();
+    const form = document.getElementById("quick-recipe-form");
+    const dialog = document.getElementById("recipe-editor-dialog");
+    try {
+      if (!form || !dialog) throw new Error("Форма создания рецепта не найдена. Обновите страницу.");
+      form.reset();
+      form.dataset.recipeId = "";
+      const recipeError = document.getElementById("recipe-form-error");
+      if (recipeError) { recipeError.hidden = true; recipeError.textContent = ""; }
+      const hasFamily = Boolean(latestDashboardSnapshot?.family?.id || latestDashboardSnapshot?.family?.name);
+      const shared = form.elements.namedItem("is_shared");
+      if (shared) { shared.disabled = !hasFamily; shared.checked = hasFamily; }
+      const title = document.getElementById("recipe-editor-title");
+      if (title) title.textContent = "Новый рецепт";
+      const submit = form.querySelector('button[type="submit"]');
+      if (submit) { submit.disabled = false; submit.textContent = "Сохранить рецепт"; }
+      if (typeof dialog.showModal === "function") dialog.showModal();
+      else dialog.setAttribute("open", "");
+    } catch (error) {
+      const note = document.getElementById("dashboard-note");
+      if (note) note.textContent = error.message || "Не удалось открыть форму рецепта.";
+      const recipeError = document.getElementById("recipe-form-error");
+      if (recipeError) { recipeError.textContent = error.message; recipeError.hidden = false; }
+    }
   });
   document.getElementById("recipe-detail-edit")?.addEventListener("click", () => {
     const recipeId = document.getElementById("recipe-detail-edit").dataset.recipeId;
