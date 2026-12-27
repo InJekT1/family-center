@@ -537,7 +537,8 @@
       purchaseAllButton.textContent = "Закрыть покупку (" + checkedForCheckout.length + ")";
       purchaseAllButton.disabled = false;
       if (!purchaseAllButton.dataset.initialized) {
-        purchaseAllButton.addEventListener("click", () => {
+        purchaseAllButton.addEventListener("click", async () => {
+          await loadShoppingFunds();
           const checked = (latestDashboardSnapshot?.shopping?.items || []).filter((item) => item.is_purchased);
           if (!checked.length) return;
           const dialog = document.getElementById("shopping-checkout-dialog");
