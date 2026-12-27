@@ -1253,246 +1253,33 @@
     });
   }
 
-  const historyToggle = document.getElementById("shopping-history-toggle");
-  const historyList = document.getElementById("shopping-history-archive-list");
-  const selectedHistoryIds = new Set();
-  historyToggle?.addEventListener("click", async () => {
-    const opening = historyList.hidden;
-    historyList.hidden = !opening;
-    historyToggle.setAttribute("aria-expanded", String(opening));
-    historyToggle.textContent = opening ? "Скрыть историю покупок" : "История покупок";
-    if (!opening) return;
-    historyList.replaceChildren();
-    const loading = document.createElement("p");
-    loading.className = "fc-list-empty";
-    loading.textContent = "Загружаем историю…";
-    historyList.append(loading);
-    try {
-      const result = await apiRequest("/api/v2/shopping/items/history?limit=30");
-      historyList.replaceChildren();
-      if (!result.items.length) return;
-      selectedHistoryIds.clear();
-      result.items.forEach((entry) => {
-        const row = document.createElement("div");
-        row.className = "fc-data-row fc-shopping-history-row";
-        const copy = document.createElement("span");
-        copy.className = "fc-shopping-copy";
-        const title = document.createElement("strong");
-        title.textContent = entry.title;
-        const meta = document.createElement("small");
-        const purchasedDate = entry.purchased_at
-          ? new Date(entry.purchased_at).toLocaleDateString("ru-RU")
-          : "";
-        meta.textContent = [entry.quantity, entry.store_name, purchasedDate].filter(Boolean).join(" · ");
-        copy.append(title, meta);
-        const selectLabel = document.createElement("label");
-        selectLabel.className = "fc-task-select";
-        const selectItem = document.createElement("input");
-        selectItem.type = "checkbox";
-        selectItem.setAttribute("aria-label", "Выбрать покупку " + entry.title);
-        selectItem.addEventListener("change", () => {
-          if (selectItem.checked) selectedHistoryIds.add(Number(entry.id));
-          else selectedHistoryIds.delete(Number(entry.id));
-          bulkRepeat.textContent = "Повторить выбранные (" + selectedHistoryIds.size + ")";
-          bulkRepeat.disabled = selectedHistoryIds.size === 0;
-        });
-        selectLabel.append(selectItem, document.createTextNode(" Выбрать"));
-        const restore = document.createElement("button");
-        restore.type = "button";
-        restore.className = "fc-small-button";
-        restore.textContent = "Вернуть";
-        restore.addEventListener("click", async () => {
-          restore.disabled = true;
-          try {
-            await apiRequest("/api/v2/shopping/items/" + entry.id, {
-              method: "PATCH",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ is_purchased: false })
-            });
-            historyList.hidden = true;
-            historyToggle.click();
-            await showDashboard();
-          } catch (error) {
-            document.getElementById("dashboard-note").textContent = error.message;
-            restore.disabled = false;
-          }
-        });
-        const repeat = document.createElement("button");
-        repeat.type = "button";
-        repeat.className = "fc-small-button";
-        repeat.textContent = "Повторить";
-        repeat.setAttribute("aria-label", "Добавить копию в список: " + entry.title);
-        repeat.addEventListener("click", async () => {
-          repeat.disabled = true;
-          try {
-            const repeated = await apiRequest("/api/v2/shopping/items/history/repeat", {
-              method: "POST", headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ item_ids: [entry.id] })
-            });
-            historyList.hidden = true;
-            historyToggle.setAttribute("aria-expanded", "false");
-            historyToggle.textContent = "История покупок";
-            await showDashboard();
-            document.getElementById("dashboard-note").textContent =
-              repeated.created_count === 1 ? "Копия добавлена в текущий список покупок." : "Покупки добавлены.";
-          } catch (error) {
-            document.getElementById("dashboard-note").textContent = error.message;
-            repeat.disabled = false;
-          }
-        });
-        row.append(selectLabel, copy, restore, repeat);
-        historyList.append(row);
-      });
-      const bulkRepeat = document.createElement("button");
-      bulkRepeat.type = "button";
-      bulkRepeat.className = "fc-small-button";
-      bulkRepeat.textContent = "Повторить выбранные (0)";
-      bulkRepeat.disabled = true;
-      bulkRepeat.addEventListener("click", async () => {
-        if (!selectedHistoryIds.size) return;
-        bulkRepeat.disabled = true;
-        try {
-          const repeated = await apiRequest("/api/v2/shopping/items/history/repeat", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ item_ids: [...selectedHistoryIds] })
-          });
-          selectedHistoryIds.clear();
-          historyList.hidden = true;
-          historyToggle.setAttribute("aria-expanded", "false");
-          historyToggle.textContent = "История покупок";
-          await showDashboard();
-          document.getElementById("dashboard-note").textContent = "В список добавлено товаров: " + repeated.created_count + ".";
-        } catch (error) {
-          document.getElementById("dashboard-note").textContent = error.message;
-          bulkRepeat.disabled = selectedHistoryIds.size === 0;
-        }
-      });
-      historyList.prepend(bulkRepeat);
-      const repeatableStores = [...new Set(result.items.map(entry => (entry.store_name || "").trim()).filter(Boolean))];
-      if (repeatableStores.length) {
-        const storeRepeat = document.createElement("div");
-        storeRepeat.className = "fc-shopping-history-repeat-store";
-        const storeSelect = document.createElement("select");
-        storeSelect.setAttribute("aria-label", "Магазин для повторения покупок");
-        repeatableStores.forEach(storeName => {
-          const option = document.createElement("option");
-          option.value = storeName;
-          option.textContent = storeName;
-          storeSelect.append(option);
-        });
-        const repeatStore = document.createElement("button");
-        repeatStore.type = "button";
-        repeatStore.className = "fc-small-button";
-        repeatStore.textContent = "Повторить покупки магазина";
-        repeatStore.addEventListener("click", async () => {
-          repeatStore.disabled = true;
-          try {
-            const repeated = await apiRequest("/api/v2/shopping/items/history/repeat-store", {
-              method: "POST", headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ store_name: storeSelect.value })
-            });
-            historyList.hidden = true;
-            historyToggle.setAttribute("aria-expanded", "false");
-            historyToggle.textContent = "История покупок";
-            await showDashboard();
-            document.getElementById("dashboard-note").textContent =
-              "Добавлено товаров из магазина «" + storeSelect.value + "»: " + repeated.created_count + ".";
-          } catch (error) {
-            document.getElementById("dashboard-note").textContent = error.message;
-            repeatStore.disabled = false;
-          }
-        });
-        storeRepeat.append(storeSelect, repeatStore);
-        const repeatDateInput = document.createElement("input");
-        repeatDateInput.type = "date";
-        repeatDateInput.setAttribute("aria-label", "Дата чека для повторения");
-        const repeatDate = document.createElement("button");
-        repeatDate.type = "button";
-        repeatDate.className = "fc-small-button";
-        repeatDate.textContent = "Повторить чек за дату";
-        repeatDate.addEventListener("click", async () => {
-          if (!repeatDateInput.value) {
-            document.getElementById("dashboard-note").textContent = "Выберите дату покупки.";
-            repeatDateInput.focus();
-            return;
-          }
-          repeatDate.disabled = true;
-          try {
-            const repeated = await apiRequest("/api/v2/shopping/items/history/repeat-date", {
-              method: "POST", headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ purchase_date: repeatDateInput.value, store_name: storeSelect.value })
-            });
-            historyList.hidden = true;
-            historyToggle.setAttribute("aria-expanded", "false");
-            historyToggle.textContent = "История покупок";
-            await showDashboard();
-            document.getElementById("dashboard-note").textContent =
-              "Из чека «" + storeSelect.value + "» за " + repeatDateInput.value + " добавлено товаров: " + repeated.created_count + ".";
-          } catch (error) {
-            document.getElementById("dashboard-note").textContent = error.message;
-            repeatDate.disabled = false;
-          }
-        });
-        storeRepeat.append(repeatDateInput, repeatDate);
-        historyList.append(storeRepeat);
-        const repeatLatest = document.createElement("button");
-        repeatLatest.type = "button";
-        repeatLatest.className = "fc-small-button";
-        repeatLatest.textContent = "Повторить последний чек";
-        repeatLatest.addEventListener("click", async () => {
-          repeatLatest.disabled = true;
-          try {
-            const repeated = await apiRequest("/api/v2/shopping/items/history/repeat-latest-store", {
-              method: "POST", headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ store_name: storeSelect.value })
-            });
-            historyList.hidden = true;
-            historyToggle.setAttribute("aria-expanded", "false");
-            historyToggle.textContent = "История покупок";
-            await showDashboard();
-            document.getElementById("dashboard-note").textContent =
-              "Из последнего чека «" + storeSelect.value + "» добавлено товаров: " + repeated.created_count + ".";
-          } catch (error) {
-            document.getElementById("dashboard-note").textContent = error.message;
-            repeatLatest.disabled = false;
-          }
-        });
-        storeRepeat.append(repeatLatest);
-      }
-      const clearHistory = document.getElementById("shopping-history-clear");
-      if (clearHistory) clearHistory.hidden = result.items.length === 0;
-      if (result.total > result.items.length) {
-        const more = document.createElement("p");
-        more.className = "fc-list-empty";
-        more.textContent = "Показаны последние 30 из " + result.total + " покупок.";
-        historyList.append(more);
-      }
-    } catch (error) {
-      historyList.replaceChildren();
-      const failed = document.createElement("p");
-      failed.className = "fc-list-empty";
-      failed.textContent = error.message;
-      historyList.append(failed);
-    }
-  });
-
-  const receiptsToggle = document.getElementById("shopping-receipts-toggle");
   const receiptsList = document.getElementById("shopping-receipts-archive-list");
-  receiptsToggle?.addEventListener("click", async () => {
-    const opening = receiptsList.hidden; receiptsList.hidden = !opening;
-    receiptsToggle.setAttribute("aria-expanded", String(opening)); receiptsToggle.textContent = opening ? "Скрыть историю чеков" : "История чеков";
-    if (!opening) return;
+  const receiptsClear = document.getElementById("shopping-receipts-clear");
+  let receiptsLoaded = false;
+  async function loadShoppingReceipts(force = false) {
+    if (!receiptsList || (receiptsLoaded && !force)) return;
     receiptsList.replaceChildren();
+    const loading = document.createElement("p");
+    loading.className = "fc-list-empty"; loading.textContent = "Загружаем чеки…";
+    receiptsList.append(loading);
     try {
       const result = await apiRequest("/api/v2/shopping/items/receipts?limit=50");
-      if (!result.items.length) return;
+      receiptsList.replaceChildren();
+      receiptsLoaded = true;
+      if (!result.items.length) {
+        const empty = document.createElement("p");
+        empty.className = "fc-list-empty"; empty.textContent = "Закрытых чеков пока нет.";
+        receiptsList.append(empty);
+      }
       result.items.forEach((receipt) => {
         const row = document.createElement("div"); row.className = "fc-data-row fc-shopping-receipt-row";
         const copy = document.createElement("span"); copy.className = "fc-shopping-copy";
         const title = document.createElement("strong"); title.textContent = receipt.store_name || "Покупка без магазина";
-        const meta = document.createElement("small"); meta.textContent = new Date(receipt.purchased_at).toLocaleString("ru-RU") + " · " + receipt.item_count + " позиций";
-        const total = document.createElement("strong"); total.className = "fc-shopping-receipt-amount"; total.textContent = Number(receipt.total).toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₽";
-        const open = document.createElement("button"); open.type = "button"; open.className = "fc-small-button"; open.textContent = "Чек";
+        const meta = document.createElement("small");
+        meta.textContent = new Date(receipt.purchased_at).toLocaleDateString("ru-RU") + " · " + receipt.item_count + " позиций";
+        const total = document.createElement("strong"); total.className = "fc-shopping-receipt-amount";
+        total.textContent = Number(receipt.total).toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₽";
+        const open = document.createElement("button"); open.type = "button"; open.className = "fc-small-button"; open.textContent = "Открыть чек";
         open.addEventListener("click", async () => {
           open.disabled = true;
           try {
@@ -1500,23 +1287,34 @@
             document.getElementById("shopping-receipt-title").textContent = "Чек №" + detail.id;
             document.getElementById("shopping-receipt-meta").textContent = (detail.store_name || "Без магазина") + " · " + new Date(detail.purchased_at).toLocaleString("ru-RU");
             const items = document.getElementById("shopping-receipt-items"); items.replaceChildren();
-            detail.items.forEach((entry) => { const line = document.createElement("p"); line.className = "fc-data-row"; line.textContent = entry.title + (entry.quantity ? " · " + entry.quantity : ""); items.append(line); });
+            detail.items.forEach((entry) => {
+              const line = document.createElement("p"); line.className = "fc-data-row";
+              line.textContent = entry.title + (entry.quantity ? " · " + entry.quantity : ""); items.append(line);
+            });
             document.getElementById("shopping-receipt-total").textContent = "Итого: " + Number(detail.total).toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₽";
-            document.getElementById("shopping-receipt-repeat").dataset.receiptId = String(detail.id); document.getElementById("shopping-receipt-dialog").showModal();
+            document.getElementById("shopping-receipt-repeat").dataset.receiptId = String(detail.id);
+            document.getElementById("shopping-receipt-dialog").showModal();
           } catch (error) { document.getElementById("dashboard-note").textContent = error.message; }
           finally { open.disabled = false; }
         });
         copy.append(title, meta); row.append(copy, total, open); receiptsList.append(row);
       });
-      if (result.total > result.items.length) { const more = document.createElement("p"); more.className = "fc-list-empty"; more.textContent = "Показаны последние " + result.items.length + " из " + result.total + " чеков."; receiptsList.append(more); }
-    } catch (error) { const failed = document.createElement("p"); failed.className = "fc-list-empty"; failed.textContent = error.message; receiptsList.append(failed); }
-  });
-  document.querySelector('[data-shopping-tab="archive"]')?.addEventListener("click", () => {
-    if (historyList && historyList.hidden) historyToggle?.click();
-    if (receiptsList && receiptsList.hidden) receiptsToggle?.click();
-  });
+      if (receiptsClear) receiptsClear.hidden = result.items.length === 0;
+      if (result.total > result.items.length) {
+        const more = document.createElement("p"); more.className = "fc-list-empty";
+        more.textContent = "Показаны последние " + result.items.length + " из " + result.total + " чеков.";
+        receiptsList.append(more);
+      }
+    } catch (error) {
+      receiptsLoaded = false; receiptsList.replaceChildren();
+      const failed = document.createElement("p"); failed.className = "fc-list-empty";
+      failed.textContent = error.message; receiptsList.append(failed);
+    }
+  }
+  document.querySelector('[data-shopping-tab="archive"]')?.addEventListener("click", () => loadShoppingReceipts());
   document.getElementById("shopping-receipt-repeat")?.addEventListener("click", async (event) => {
-    const button = event.currentTarget; const receiptId = button.dataset.receiptId; if (!receiptId) return; button.disabled = true;
+    const button = event.currentTarget; const receiptId = button.dataset.receiptId;
+    if (!receiptId) return; button.disabled = true;
     try {
       const result = await apiRequest("/api/v2/shopping/items/receipts/" + receiptId + "/repeat", { method: "POST" });
       document.getElementById("shopping-receipt-dialog").close(); await showDashboard();
@@ -1524,25 +1322,15 @@
     } catch (error) { document.getElementById("dashboard-note").textContent = error.message; }
     finally { button.disabled = false; }
   });
-
-  document.getElementById("shopping-history-clear")?.addEventListener("click", async (event) => {
-    const button = event.currentTarget;
-    if (!window.confirm("Удалить всю историю купленных товаров этой семьи? Активный список не изменится.")) return;
-    button.disabled = true;
+  receiptsClear?.addEventListener("click", async () => {
+    if (!window.confirm("Очистить историю чеков? Список покупок и финансовые операции останутся без изменений.")) return;
+    receiptsClear.disabled = true;
     try {
-      const result = await apiRequest("/api/v2/shopping/items/purchased", { method: "DELETE" });
-      historyList.replaceChildren();
-      const empty = document.createElement("p");
-      empty.className = "fc-list-empty";
-      empty.textContent = "История очищена. Удалено товаров: " + result.deleted_count + ".";
-      historyList.append(empty);
-      button.hidden = true;
-      await showDashboard();
-    } catch (error) {
-      document.getElementById("dashboard-note").textContent = error.message;
-    } finally {
-      button.disabled = false;
-    }
+      const result = await apiRequest("/api/v2/shopping/items/receipts", { method: "DELETE" });
+      receiptsLoaded = false; await loadShoppingReceipts(true);
+      document.getElementById("dashboard-note").textContent = "История чеков очищена. Удалено: " + result.deleted_count + ".";
+    } catch (error) { document.getElementById("dashboard-note").textContent = error.message; }
+    finally { receiptsClear.disabled = false; }
   });
 
   const shoppingStoreDialog = document.getElementById("shopping-stores-dialog");
