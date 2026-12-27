@@ -741,23 +741,29 @@
 
   document.getElementById("english-open").addEventListener("click", async () => {
     const openButton = document.getElementById("english-open");
+    if (openButton.disabled) return;
     openButton.disabled = true;
+    // Open the workspace immediately; profile loading must not make the tile appear dead.
+    app.hidden = false;
+    document.getElementById("english-card").hidden = true;
+    showView(state.level ? "hub" : "learn");
+    $("#english-onboarding").hidden = !!state.level;
+    $("#english-daily-plan").hidden = !state.level;
+    $("#english-lesson").hidden = !state.level;
+    $("#english-placement").hidden = true;
+    $("#english-placement-result").hidden = true;
+    $("#english-sync-status").textContent = "Загружаем ваш прогресс…";
     try {
       await loadProgressForCurrentUser();
       await loadServerProgressSummary();
-      app.hidden = false;
-      document.getElementById("english-card").hidden = true;
       showView(state.level ? "hub" : "learn");
       $("#english-onboarding").hidden = !!state.level;
       $("#english-daily-plan").hidden = !state.level;
       $("#english-lesson").hidden = !state.level;
-      $("#english-placement").hidden = true;
-      $("#english-placement-result").hidden = true;
       updateStats();
       if (state.level) { renderLesson(); renderGrammar(); }
     } catch (error) {
-      document.getElementById("english-level-badge").textContent = "Ошибка профиля";
-      openButton.title = error.message;
+      $("#english-sync-status").textContent = error.message || "Не удалось загрузить профиль. Проверьте вход и повторите попытку.";
     } finally {
       openButton.disabled = false;
     }
