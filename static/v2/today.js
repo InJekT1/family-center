@@ -1333,6 +1333,67 @@
     finally { receiptsClear.disabled = false; }
   });
 
+  let shoppingFundItems = [];
+  let shoppingFundDays = 1;
+  const moneyText = (value) => Number(value || 0).toLocaleString("ru-RU", { maximumFractionDigits: 0 }) + " ₽";
+  async function loadShoppingFunds() {
+    try {
+      const result = await apiRequest("/api/v2/finance/accounts/shopping-funds");
+      shoppingFundItems = result.items || [];
+      shoppingFundDays = Math.max(1, Number(result.days_until_salary || 1));
+      const ids = { "Продукты": "products", "Дом и быт": "home" };
+      shoppingFundItems.forEach((fund) => {
+        const key = ids[fund.name]; if (!key) return;
+        const card = document.querySelector('.fc-shopping-fund[data-fund-name="' + fund.name + '"]');
+        const balance = document.getElementById("shopping-fund-" + key + "-balance");
+        const limit = document.getElementById("shopping-fund-" + key + "-limit");
+        if (balance) balance.textContent = Number(fund.balance).toLocaleString("ru-RU", { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + " ₽";
+        if (limit) limit.textContent = "Лимит: ~" + moneyText(fund.daily_limit) + "/день · осталось " + shoppingFundDays + " дн.";
+        card?.classList.toggle("is-empty", fund.status !== "ok");
+      });
+      const select = document.getElementById("shopping-checkout-fund");
+      if (select) {
+        const selected = select.value;
+        select.replaceChildren(new Option("Общий бюджет", ""));
+        shoppingFundItems.forEach((fund) => select.add(new Option(fund.name, String(fund.id))));
+        select.value = selected && shoppingFundItems.some((fund) => String(fund.id) === selected)
+          ? selected : String(shoppingFundItems.find((fund) => fund.name === "Продукты")?.id || "");
+      }
+    } catch (error) {
+      document.querySelectorAll(".fc-shopping-fund-limit").forEach((node) => { node.textContent = error.message; });
+    }
+  }
+  document.querySelectorAll("[data-fund-topup]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      await loadShoppingFunds();
+      const fund = shoppingFundItems.find((item) => item.name === button.dataset.fundTopup);
+      if (!fund) { document.getElementById("dashboard-note").textContent = "Не удалось загрузить фонд."; return; }
+      const form = document.getElementById("shopping-fund-topup-form");
+      form.reset(); form.elements.account_id.value = String(fund.id);
+      document.getElementById("shopping-fund-topup-title").textContent = "Пополнить · " + fund.name;
+      const error = document.getElementById("shopping-fund-topup-error"); error.hidden = true;
+      document.getElementById("shopping-fund-topup-dialog").showModal();
+    });
+  });
+  document.getElementById("shopping-fund-topup-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget, values = new FormData(form);
+    const accountId = Number(values.get("account_id")), amount = Number(values.get("amount"));
+    const button = form.querySelector('button[type="submit"]'), error = document.getElementById("shopping-fund-topup-error");
+    if (!accountId || !Number.isFinite(amount) || amount <= 0) { error.textContent = "Укажите сумму больше нуля."; error.hidden = false; return; }
+    button.disabled = true; error.hidden = true;
+    try {
+      await apiRequest("/api/v2/finance/accounts/" + accountId + "/adjust", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "add", amount: Number(amount.toFixed(2)), comment: "Пополнение фонда из общего бюджета" })
+      });
+      document.getElementById("shopping-fund-topup-dialog").close();
+      await loadShoppingFunds();
+    } catch (failure) { error.textContent = failure.message; error.hidden = false; }
+    finally { button.disabled = false; }
+  });
+  loadShoppingFunds();
+
   const shoppingStoreDialog = document.getElementById("shopping-stores-dialog");
   const shoppingStoreManagerList = document.getElementById("shopping-stores-manage-list");
 
