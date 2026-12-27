@@ -302,7 +302,7 @@
         <p id="shopping-filter-summary" class="fc-form-hint" aria-live="polite"></p>
         <div class="fc-data-list" id="shopping-store-summary" aria-live="polite"><p class="fc-list-empty">Сводка по магазинам появится здесь.</p></div><button type="button" class="fc-text-button" id="shopping-stores-toggle" aria-controls="shopping-store-summary" hidden aria-expanded="false">Показать все магазины</button>
         <div class="fc-data-list" id="shopping-list"><p class="fc-list-empty">Список пока пуст.</p></div><button type="button" class="fc-text-button" id="shopping-items-toggle" aria-controls="shopping-list" hidden aria-expanded="false">Показать все товары</button>
-        <button type="button" class="fc-small-button" id="shopping-purchase-all" hidden>Отметить список купленным</button>
+        <button type="button" class="fc-primary-button" id="shopping-purchase-all" hidden>Завершить покупку</button>
         <button type="button" class="fc-text-button" id="shopping-history-toggle" aria-expanded="false">История покупок</button>
         <div class="fc-data-list" id="shopping-history-list" hidden></div>
         <button type="button" class="fc-small-button fc-shopping-clear" id="shopping-history-clear" hidden>Очистить купленное</button>
@@ -403,6 +403,28 @@
           </form>
         </details>
       </article>
+      <dialog class="fc-shopping-dialog" id="shopping-item-dialog" aria-labelledby="shopping-item-dialog-title">
+        <form id="shopping-item-edit-form" class="fc-meal-form" method="dialog">
+          <div class="fc-card-head"><h2 id="shopping-item-dialog-title">Редактировать товар</h2><button type="button" class="fc-text-button" data-dialog-close="shopping-item-dialog" aria-label="Закрыть">✕</button></div>
+          <input type="hidden" name="item_id">
+          <label>Название<input name="title" maxlength="200" required></label>
+          <label>Количество или вес<input name="quantity" maxlength="60" placeholder="Например: 500 г, 2 шт."></label>
+          <label>Магазин<input name="store_name" maxlength="100" placeholder="Название магазина"></label>
+          <label>Примечание<textarea name="notes" rows="2" maxlength="2000"></textarea></label>
+          <div class="fc-shopping-dialog-actions"><button type="submit" class="fc-primary-button">Сохранить</button><button type="button" id="shopping-item-delete" class="fc-small-button">Удалить товар</button></div>
+        </form>
+      </dialog>
+      <dialog class="fc-shopping-dialog" id="shopping-checkout-dialog" aria-labelledby="shopping-checkout-title">
+        <form id="shopping-checkout-form" class="fc-meal-form" method="dialog">
+          <div class="fc-card-head"><h2 id="shopping-checkout-title">Завершить покупку</h2><button type="button" class="fc-text-button" data-dialog-close="shopping-checkout-dialog" aria-label="Закрыть">✕</button></div>
+          <p id="shopping-checkout-count" class="fc-form-hint"></p>
+          <label>Магазин<input name="store_name" maxlength="100" placeholder="Где покупали"></label>
+          <label>Сумма чека, ₽<input name="receipt_total" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00"></label>
+          <label class="fc-check-line"><input name="add_to_budget" type="checkbox" checked> Записать расход в семейный бюджет</label>
+          <p class="fc-form-hint">Сумма будет записана как расход в категории «Продукты». После закрытия активные товары перейдут в историю.</p>
+          <button type="submit" class="fc-primary-button">Закрыть чек</button>
+        </form>
+      </dialog>
       </section>
 
       <article class="fc-card fc-card-half fc-english-entry" id="english-card" data-section="development">
