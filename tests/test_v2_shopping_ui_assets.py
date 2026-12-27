@@ -163,7 +163,7 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         self.assertIn('id="shopping-trash-select"', template)
         self.assertIn('id="shopping-trash-delete-all"', template)
         self.assertIn('id="shopping-selection-toggle"', template)
-        self.assertIn('Удалить всю корзину', script)
+        self.assertIn('Удалить всю корзину', template)
         self.assertIn('deleteShoppingItems(ids)', script)
 
     def test_store_groups_expand_independently_and_sort_by_count(self):
