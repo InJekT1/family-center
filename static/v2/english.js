@@ -895,6 +895,7 @@
     try {
       await loadProgressForCurrentUser();
       await loadServerProgressSummary();
+      renderReadingDictionary();
       showView(state.level ? "hub" : "learn");
       $("#english-onboarding").hidden = !!state.level;
       $("#english-daily-plan").hidden = !state.level;
