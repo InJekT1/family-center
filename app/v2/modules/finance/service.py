@@ -383,7 +383,7 @@ SHOPPING_FUND_NAMES = ("Продукты", "Дом и быт")
 
 def ensure_shopping_funds(db: Session, user: User, timezone_name: str = "Europe/Moscow"):
     accounts = list_accounts(db, user)
-    by_name = {account.name: account for account in accounts}
+    by_name = {account.name: account for account in accounts if (not user.family_id or account.is_shared)}
     changed = False
     for name in (*SHOPPING_FUND_NAMES, "Общий бюджет"):
         if name not in by_name:
@@ -450,9 +450,9 @@ def transfer_general_budget_to_fund(
         raise ValueError("Сумма должна быть положительной")
     overview = ensure_shopping_funds(db, user, timezone_name)
     destination = next((item for item in list_accounts(db, user)
-                        if item.id == account_id and item.name in SHOPPING_FUND_NAMES), None)
+                        if item.id == account_id and item.name in SHOPPING_FUND_NAMES and (not user.family_id or item.is_shared)), None)
     source = next((item for item in list_accounts(db, user)
-                   if item.name == "Общий бюджет"), None)
+                   if item.name == "Общий бюджет" and (not user.family_id or item.is_shared)), None)
     if destination is None or source is None:
         return None
     amount = round(amount, 2)
