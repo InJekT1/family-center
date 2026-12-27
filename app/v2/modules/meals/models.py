@@ -22,7 +22,7 @@ class WeeklyMealPlan(Base):
         ForeignKey("families.id", ondelete="CASCADE"), nullable=True, index=True
     )
     user_id: Mapped[int | None] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), nullable=True
+        ForeignKey("users.id", ondelete="CASCADE", name="fk_weekly_meal_plans_v2_user_id"), nullable=True
     )
     day_index: Mapped[int] = mapped_column(Integer, nullable=False)
     meal_type: Mapped[str] = mapped_column(String(16), nullable=False)
@@ -49,7 +49,7 @@ class DatedMealPlan(Base):
         ForeignKey("families.id", ondelete="CASCADE"), nullable=True, index=True
     )
     user_id: Mapped[int | None] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), nullable=True
+        ForeignKey("users.id", ondelete="CASCADE", name="fk_dated_meal_plans_v2_user_id"), nullable=True
     )
     plan_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     meal_type: Mapped[str] = mapped_column(String(16), nullable=False, default="dinner")
