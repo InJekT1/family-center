@@ -375,6 +375,11 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertLess(open_handler.index('app.hidden = false'), open_handler.index('await loadProgressForCurrentUser()'))
         self.assertIn('$("#english-sync-status").textContent = error.message', open_handler)
 
+    def test_returning_c1_c2_learners_wait_for_deferred_course_packs(self):
+        self.assertIn('window.FCV2EnglishEnsureDeferred = ensureDeferred', self.loader)
+        self.assertIn('if (state.level === "C1" || state.level === "C2")', self.script)
+        self.assertIn('await window.FCV2EnglishEnsureDeferred?.()', self.script)
+
     def test_english_module_downloads_core_in_parallel_and_defers_large_advanced_packs(self):
         self.assertIn('Promise.all(sources.filter((src) => !loaded.has(src)).map(loadScript))', self.loader)
         self.assertIn('const deferredSources = [', self.loader)
