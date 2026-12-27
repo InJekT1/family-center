@@ -240,7 +240,7 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
                        "fc-v2-english-practice-skills", "/api/v2/auth/me"):
             self.assertIn(marker, practice)
         self.assertIn("english_practice_levels.js", self.loader)
-        self.assertLess(self.template.index("english_content_c2.js"), self.loader.index("english_practice_levels.js"))
+        self.assertLess(self.loader.index("english_content_c2.js"), self.loader.index("english_practice_levels.js"))
         self.assertLess(self.loader.index("english_practice_levels.js"), self.loader.index("/assets/v2/english.js"))
         self.assertIn("B1|B2|C1|C2", practice)
         for level in ("B1", "B2", "C1", "C2"):
@@ -319,9 +319,9 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
                        "english-assessment-review", "english-stat-exams",
                        "english-stat-best-exam", "english-stat-weak-topics"):
             self.assertIn(marker, self.template)
-        self.assertIn("english_assessment.js", self.template)
+        self.assertIn("english_assessment.js", self.loader)
         self.assertLess(self.loader.index("/assets/v2/english.js"),
-                        self.template.index("/assets/v2/english_assessment.js"))
+                        self.loader.index("english_assessment.js"))
         self.assertEqual(len(re.findall(r'data-english-tab="(learn|words|games|stats)"', self.template)), 4)
 
     def test_mobile_styles_and_reduced_motion_are_present(self):
