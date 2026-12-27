@@ -1135,8 +1135,6 @@ input, select, textarea { color-scheme: inherit; }
 #shopping-card #shopping-list { display:grid; gap:4px !important; margin:0 !important; }
 #shopping-card .fc-shopping-row { grid-template-columns:20px minmax(0,1fr) auto !important; gap:7px !important; min-height:40px !important; padding:5px 8px !important; margin:0 !important; border-radius:11px !important; }
 #shopping-card .fc-shopping-row > input[type=checkbox]:not(.fc-shopping-select) { width:18px; height:18px; min-width:18px; margin:0; accent-color:var(--fc-accent); }
-#shopping-card .fc-shopping-select { display:none; }
-#shopping-card .fc-shopping-select:not([hidden]) { display:block; }
 #shopping-card .fc-shopping-copy { min-width:0; gap:1px !important; }
 #shopping-card .fc-shopping-copy strong { font-size:13px !important; line-height:1.2; overflow-wrap:anywhere; }
 #shopping-card .fc-shopping-copy small { font-size:10px !important; line-height:1.2; }
