@@ -6,7 +6,21 @@
   const loginForm = document.getElementById("login-form");
   const loginMessage = document.getElementById("login-message");
   const loginButton = document.getElementById("login-submit");
+  const loginPassword = document.getElementById("login-password");
   const logoutButton = document.getElementById("logout-button");
+
+  document.querySelectorAll("[data-password-toggle]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const input = document.getElementById(button.dataset.passwordToggle);
+      if (!input) return;
+      const reveal = input.type === "password";
+      input.type = reveal ? "text" : "password";
+      button.textContent = reveal ? "Скрыть" : "Показать";
+      button.setAttribute("aria-label", reveal ? "Скрыть пароль" : "Показать пароль");
+      button.setAttribute("aria-pressed", String(reveal));
+      input.focus({ preventScroll: true });
+    });
+  });
   const allowed = new Set(["dark", "light"]);
   let saved = "dark";
   try {
@@ -1174,6 +1188,12 @@
       await showDashboard();
     } catch (error) {
       loginMessage.textContent = error.message || "Не удалось выполнить вход.";
+      // Keep both fields intact. On credential errors, put the cursor back in
+      // the password field and select it so the user can correct it immediately.
+      if (error.message === "Неверный логин или пароль") {
+        loginPassword?.focus();
+        loginPassword?.select();
+      }
     } finally {
       loginButton.disabled = false;
     }
