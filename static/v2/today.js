@@ -1675,6 +1675,7 @@
         })
       });
       form.reset();
+      document.getElementById("recipe-editor-dialog")?.close();
       await showDashboard();
     } catch (error) {
       document.getElementById("dashboard-note").textContent = error.message;
@@ -1883,6 +1884,10 @@
     } finally {
       logoutButton.disabled = false;
     }
+  });
+  document.getElementById("recipe-create-open")?.addEventListener("click", () => {
+    const dialog = document.getElementById("recipe-editor-dialog");
+    if (typeof dialog?.showModal === "function") dialog.showModal();
   });
   document.querySelectorAll("[data-dialog-close]").forEach((button) => {
     button.addEventListener("click", () => document.getElementById(button.dataset.dialogClose)?.close());
