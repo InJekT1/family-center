@@ -753,6 +753,18 @@
       const meta = document.createElement("small");
       meta.textContent = [recipe.category, recipe.ingredients].filter(Boolean).join(" · ");
       copy.append(title, meta);
+      const openRecipe = document.createElement("button");
+      openRecipe.type = "button"; openRecipe.className = "fc-text-button"; openRecipe.textContent = "Открыть";
+      openRecipe.addEventListener("click", () => {
+        document.getElementById("recipe-detail-title").textContent = recipe.title;
+        document.getElementById("recipe-detail-category").textContent = recipe.category || "Другое";
+        document.getElementById("recipe-detail-ingredients").textContent = recipe.ingredients || "Ингредиенты не указаны.";
+        document.getElementById("recipe-detail-instructions").textContent = recipe.instructions || "Приготовление не добавлено.";
+        const editButton = document.getElementById("recipe-detail-edit"); editButton.hidden = recipe.owner_id !== snapshot.current_user_id; editButton.dataset.recipeId = String(recipe.id);
+        document.getElementById("recipe-detail-menu").dataset.recipeId = String(recipe.id);
+        document.getElementById("recipe-detail-dialog").showModal();
+      });
+      row.append(copy, openRecipe);
       const add = document.createElement("button");
       add.type = "button";
       add.className = "fc-text-button";
@@ -786,7 +798,7 @@
           document.getElementById("dashboard-note").textContent = "Создана личная копия рецепта.";
         } catch (error) { document.getElementById("dashboard-note").textContent = error.message; duplicate.disabled = false; }
       });
-      row.append(copy, add, duplicate);
+      row.append(add, duplicate);
       recipeList.append(row);
 
       const ingredientTools = document.createElement("details");
@@ -1611,6 +1623,51 @@
     }
   });
 
+  const receiptsToggle = document.getElementById("shopping-receipts-toggle");
+  const receiptsList = document.getElementById("shopping-receipts-list");
+  receiptsToggle?.addEventListener("click", async () => {
+    const opening = receiptsList.hidden; receiptsList.hidden = !opening;
+    receiptsToggle.setAttribute("aria-expanded", String(opening)); receiptsToggle.textContent = opening ? "Скрыть историю чеков" : "История чеков";
+    if (!opening) return;
+    receiptsList.replaceChildren();
+    try {
+      const result = await apiRequest("/api/v2/shopping/items/receipts?limit=50");
+      if (!result.items.length) { const empty = document.createElement("p"); empty.className = "fc-list-empty"; empty.textContent = "Сохранённых чеков пока нет."; receiptsList.append(empty); return; }
+      result.items.forEach((receipt) => {
+        const row = document.createElement("div"); row.className = "fc-data-row fc-shopping-receipt-row";
+        const copy = document.createElement("span"); copy.className = "fc-shopping-copy";
+        const title = document.createElement("strong"); title.textContent = receipt.store_name || "Покупка без магазина";
+        const meta = document.createElement("small"); meta.textContent = new Date(receipt.purchased_at).toLocaleString("ru-RU") + " · " + receipt.item_count + " позиций";
+        const total = document.createElement("strong"); total.className = "fc-shopping-receipt-amount"; total.textContent = Number(receipt.total).toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₽";
+        const open = document.createElement("button"); open.type = "button"; open.className = "fc-small-button"; open.textContent = "Чек";
+        open.addEventListener("click", async () => {
+          open.disabled = true;
+          try {
+            const detail = await apiRequest("/api/v2/shopping/items/receipts/" + receipt.id);
+            document.getElementById("shopping-receipt-title").textContent = "Чек №" + detail.id;
+            document.getElementById("shopping-receipt-meta").textContent = (detail.store_name || "Без магазина") + " · " + new Date(detail.purchased_at).toLocaleString("ru-RU");
+            const items = document.getElementById("shopping-receipt-items"); items.replaceChildren();
+            detail.items.forEach((entry) => { const line = document.createElement("p"); line.className = "fc-data-row"; line.textContent = entry.title + (entry.quantity ? " · " + entry.quantity : ""); items.append(line); });
+            document.getElementById("shopping-receipt-total").textContent = "Итого: " + Number(detail.total).toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₽";
+            document.getElementById("shopping-receipt-repeat").dataset.receiptId = String(detail.id); document.getElementById("shopping-receipt-dialog").showModal();
+          } catch (error) { document.getElementById("dashboard-note").textContent = error.message; }
+          finally { open.disabled = false; }
+        });
+        copy.append(title, meta); row.append(copy, total, open); receiptsList.append(row);
+      });
+      if (result.total > result.items.length) { const more = document.createElement("p"); more.className = "fc-list-empty"; more.textContent = "Показаны последние " + result.items.length + " из " + result.total + " чеков."; receiptsList.append(more); }
+    } catch (error) { const failed = document.createElement("p"); failed.className = "fc-list-empty"; failed.textContent = error.message; receiptsList.append(failed); }
+  });
+  document.getElementById("shopping-receipt-repeat")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget; const receiptId = button.dataset.receiptId; if (!receiptId) return; button.disabled = true;
+    try {
+      const result = await apiRequest("/api/v2/shopping/items/receipts/" + receiptId + "/repeat", { method: "POST" });
+      document.getElementById("shopping-receipt-dialog").close(); await showDashboard();
+      document.getElementById("dashboard-note").textContent = "В список добавлено товаров из чека: " + result.created_count + ".";
+    } catch (error) { document.getElementById("dashboard-note").textContent = error.message; }
+    finally { button.disabled = false; }
+  });
+
   document.getElementById("shopping-history-clear")?.addEventListener("click", async (event) => {
     const button = event.currentTarget;
     if (!window.confirm("Удалить всю историю купленных товаров этой семьи? Активный список не изменится.")) return;
@@ -1663,18 +1720,13 @@
     const button = form.querySelector("button");
     button.disabled = true;
     try {
-      await apiRequest("/api/v2/recipes", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: values.get("title"),
-          category: values.get("category") || "Другое",
-          ingredients: values.get("ingredients"),
-          instructions: values.get("instructions") || "",
-          is_shared: values.get("is_shared") === "on"
-        })
+      const recipeId = form.dataset.recipeId;
+      await apiRequest(recipeId ? "/api/v2/recipes/" + recipeId : "/api/v2/recipes", {
+        method: recipeId ? "PATCH" : "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: values.get("title"), category: values.get("category") || "Другое",
+          ingredients: values.get("ingredients"), instructions: values.get("instructions") || "", is_shared: values.get("is_shared") === "on" })
       });
-      form.reset();
+      form.reset(); form.dataset.recipeId = "";
       document.getElementById("recipe-editor-dialog")?.close();
       await showDashboard();
     } catch (error) {
@@ -1734,27 +1786,26 @@
     }
   });
 
-  document.getElementById("weekly-menu-shopping-form")?.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const values = new FormData(form);
-    const button = form.querySelector('button[type="submit"]');
-    button.disabled = true;
+  document.getElementById("weekly-menu-ingredients-open")?.addEventListener("click", () => {
+    const ingredients = latestDashboardSnapshot?.meals?.ingredients || [];
+    const options = document.getElementById("weekly-ingredients-options"); options.replaceChildren();
+    if (!ingredients.length) { const empty = document.createElement("p"); empty.className = "fc-list-empty"; empty.textContent = "Сначала добавьте блюда в недельное меню."; options.append(empty); return; }
+    ingredients.forEach((ingredient) => { const label = document.createElement("label"); label.className = "fc-check-line"; const checkbox = document.createElement("input"); checkbox.type = "checkbox"; checkbox.name = "ingredient"; checkbox.value = ingredient; checkbox.checked = true; label.append(checkbox, document.createTextNode(" " + ingredient)); options.append(label); });
+    const source = document.getElementById("weekly-menu-shopping-form");
+    document.getElementById("weekly-ingredients-form").elements.store_name.value = source.elements.store_name.value || "";
+    document.getElementById("weekly-ingredients-dialog").showModal();
+  });
+  document.getElementById("weekly-ingredients-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault(); const form = event.currentTarget;
+    const selected = [...form.querySelectorAll('input[name="ingredient"]:checked')].map((node) => node.value);
+    if (!selected.length) { document.getElementById("dashboard-note").textContent = "Отметьте хотя бы один ингредиент."; return; }
+    const submit = form.querySelector('button[type="submit"]'); submit.disabled = true;
     try {
-      const result = await apiRequest("/api/v2/meals/week/add-to-shopping", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ store_name: values.get("store_name") || "" })
-      });
-      document.getElementById("dashboard-note").textContent =
-        "Из недельного меню добавлено: " + result.created_count
-        + ". Уже было в списке: " + result.skipped_count + ".";
-      await showDashboard();
-    } catch (error) {
-      document.getElementById("dashboard-note").textContent = error.message;
-    } finally {
-      button.disabled = false;
-    }
+      const result = await apiRequest("/api/v2/meals/week/add-to-shopping", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ store_name: form.elements.store_name.value || "", selected_ingredients: selected }) });
+      document.getElementById("weekly-ingredients-dialog").close(); await showDashboard();
+      document.getElementById("dashboard-note").textContent = "Из меню добавлено: " + result.created_count + ". Уже есть в списке: " + result.skipped_count + ".";
+    } catch (error) { document.getElementById("dashboard-note").textContent = error.message; }
+    finally { submit.disabled = false; }
   });
 
   document.getElementById("weekly-menu-copy-form")?.addEventListener("submit", async (event) => {
@@ -1886,8 +1937,28 @@
     }
   });
   document.getElementById("recipe-create-open")?.addEventListener("click", () => {
-    const dialog = document.getElementById("recipe-editor-dialog");
-    if (typeof dialog?.showModal === "function") dialog.showModal();
+    const form = document.getElementById("quick-recipe-form"); form.reset(); form.dataset.recipeId = "";
+    document.getElementById("recipe-editor-title").textContent = "Новый рецепт";
+    form.querySelector('button[type="submit"]').textContent = "Сохранить рецепт";
+    document.getElementById("recipe-editor-dialog").showModal();
+  });
+  document.getElementById("recipe-detail-edit")?.addEventListener("click", () => {
+    const recipeId = document.getElementById("recipe-detail-edit").dataset.recipeId;
+    const recipe = (latestDashboardSnapshot?.meals?.recipes || []).find((item) => String(item.id) === recipeId);
+    if (!recipe || recipe.owner_id !== latestDashboardSnapshot?.current_user_id) return;
+    const form = document.getElementById("quick-recipe-form"); form.dataset.recipeId = String(recipe.id);
+    form.elements.title.value = recipe.title || ""; form.elements.category.value = recipe.category || "";
+    form.elements.ingredients.value = recipe.ingredients || ""; form.elements.instructions.value = recipe.instructions || "";
+    form.elements.is_shared.checked = Boolean(recipe.is_shared);
+    document.getElementById("recipe-editor-title").textContent = "Редактировать рецепт";
+    form.querySelector('button[type="submit"]').textContent = "Сохранить изменения";
+    document.getElementById("recipe-detail-dialog").close(); document.getElementById("recipe-editor-dialog").showModal();
+  });
+  document.getElementById("recipe-detail-menu")?.addEventListener("click", () => {
+    const recipeId = document.getElementById("recipe-detail-menu").dataset.recipeId;
+    const form = document.getElementById("quick-meal-form"); form.elements.recipe_id.value = recipeId; form.elements.custom_title.value = "";
+    document.getElementById("recipe-detail-dialog").close(); setShoppingTab("menu");
+    form.scrollIntoView({ behavior: "smooth", block: "nearest" });
   });
   document.querySelectorAll("[data-dialog-close]").forEach((button) => {
     button.addEventListener("click", () => document.getElementById(button.dataset.dialogClose)?.close());
@@ -1925,26 +1996,22 @@
     const store = String(values.get("store_name") || "").trim();
     const addToBudget = values.get("add_to_budget") === "on";
     const submit = form.querySelector('button[type="submit"]');
-    if (addToBudget && (!amount || !Number.isFinite(Number(amount)) || Number(amount) <= 0)) {
-      document.getElementById("dashboard-note").textContent = "Укажите корректную сумму чека или отключите запись в бюджет.";
-      form.elements.receipt_total.focus(); return;
+    if (!amount || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
+      document.getElementById("dashboard-note").textContent = "Укажите сумму чека больше нуля."; form.elements.receipt_total.focus(); return;
     }
     submit.disabled = true;
     try {
-      await apiRequest("/api/v2/shopping/items/purchase-all", { method: "POST" });
-      if (addToBudget) {
-        await apiRequest("/api/v2/finance/transactions", { method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ entry_type: "expense", category: "Продукты", amount: Number(Number(amount).toFixed(2)), comment: "Покупка" + (store ? " · " + store : "") + " · чек Family Center" }) });
-      }
+      const receipt = await apiRequest("/api/v2/shopping/items/checkout", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ store_name: store, receipt_total: Number(Number(amount).toFixed(2)), add_to_budget: addToBudget }) });
       document.getElementById("shopping-checkout-dialog").close();
       await showDashboard();
-      document.getElementById("dashboard-note").textContent = addToBudget ? "Покупка закрыта. Расход " + Number(amount).toFixed(2) + " ₽ добавлен в семейный бюджет." : "Покупка закрыта. Товары перемещены в историю.";
-    } catch (error) {
-      document.getElementById("dashboard-note").textContent = "Не удалось полностью завершить операцию: " + error.message + ". Если список уже закрылся, добавьте расход в разделе «Финансы»."; 
-      await showDashboard();
+      document.getElementById("dashboard-note").textContent = addToBudget
+        ? "Чек №" + receipt.id + " сохранён. Расход " + Number(amount).toFixed(2) + " ₽ записан в бюджет."
+        : "Чек №" + receipt.id + " сохранён. Покупка закрыта без записи в бюджет.";
+    } catch (error) { document.getElementById("dashboard-note").textContent = error.message; }
     } finally { submit.disabled = false; }
   });
-  [document.getElementById("shopping-item-dialog"), document.getElementById("shopping-checkout-dialog")].forEach((dialog) => {
-    dialog?.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });
+  document.querySelectorAll(".fc-shopping-dialog").forEach((dialog) => {
+    dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });
   });
 })();
