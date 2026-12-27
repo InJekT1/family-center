@@ -454,7 +454,7 @@ def checkout_active_items(
     now = now_local.replace(tzinfo=None)
     transaction = None
     try:
-        if add_to_budget and user.family_id is None:
+        if add_to_budget and user.family_id is None and fund_account_id is None:
             raise ValueError("Личный список не связан с семейным бюджетом. Отключите запись расхода.")
         if add_to_budget and user.family_id:
             period = get_or_create_current_period(
