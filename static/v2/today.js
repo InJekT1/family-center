@@ -511,7 +511,9 @@
           document.getElementById("shopping-checkout-count").textContent = "В чеке будет " + latestDashboardSnapshot.shopping.active_count + " товаров.";
           form.elements.store_name.value = "";
           form.elements.receipt_total.value = "";
-          form.elements.add_to_budget.checked = true;
+          const hasFamilyBudget = Boolean(latestDashboardSnapshot?.family?.id || latestDashboardSnapshot?.family?.name);
+          form.elements.add_to_budget.disabled = !hasFamilyBudget;
+          form.elements.add_to_budget.checked = hasFamilyBudget;
           if (typeof dialog.showModal === "function") dialog.showModal();
         });
         purchaseAllButton.dataset.initialized = "true";
