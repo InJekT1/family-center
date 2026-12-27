@@ -28,7 +28,7 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         script = (root / "static/v2/today.js").read_text(encoding="utf-8")
         styles = (root / "static/v2/premium.css").read_text(encoding="utf-8")
 
-        self.assertIn('id="shopping-workspace"', template)
+        self.assertIn('id="shopping-workspace" data-section="shopping"', template)
         self.assertIn('data-shopping-tab="list"', template)
         self.assertIn('data-shopping-tab="menu"', template)
         self.assertIn('data-shopping-tab="archive"', template)
