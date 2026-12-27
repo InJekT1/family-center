@@ -117,6 +117,8 @@ def run_browser_checks(base_url: str) -> None:
         # Shopping has explicit list/menu tabs; select Menu before asserting its panel is visible.
         page.locator('[data-shopping-tab="menu"]').click()
         page.locator("#meals-card").wait_for(state="visible")
+        page.locator('[data-shopping-tab="archive"]').click()
+        page.locator("#shopping-recipes-archive").wait_for(state="visible")
         # Verify recipe creation opens, saves, closes, and leaves the rest of the UI interactive.
         recipe_title = "V2 browser smoke recipe"
         page.locator("#recipe-create-open").click()
