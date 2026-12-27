@@ -510,6 +510,7 @@ def run_browser_checks(base_url: str) -> None:
         assert "Сохранено" in page.locator("#english-reading-save").inner_text()
         assert page.locator("#english-reading-dictionary-list").get_by_text("project", exact=False).is_visible()
 
+        page.locator("#english-close").click()
         page.locator('[data-section-target="today"]').click()
         insights = page.locator("#fc-daily-insights-list")
         if insights.count():
