@@ -21,7 +21,7 @@
       panel = document.createElement("section");
       panel.id = "fc-daily-insights";
       panel.className = "fc-card fc-card-wide";
-      panel.setAttribute("aria-label", "План действий по пяти направлениям");
+      panel.setAttribute("aria-label", "План ближайших действий");
       panel.dataset.section = "today";
       panel.hidden = document.querySelector('[data-section-target="today"][aria-current="page"]') == null;
       const style = document.createElement("style");
