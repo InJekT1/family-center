@@ -318,10 +318,8 @@
           <p class="fc-shopping-voice-status" id="shopping-voice-status" aria-live="polite"></p>
         </div>
 
-        <article class="fc-card fc-shopping-view" id="shopping-card" data-section="shopping">
+        <article class="fc-card fc-shopping-view" id="shopping-card">
           <div class="fc-calendar-task-tools fc-shopping-filters" hidden><input id="shopping-search" type="search" maxlength="120" placeholder="Найти товар" aria-label="Поиск товара"><select id="shopping-store-filter" aria-label="Фильтр по магазину"><option value="">Все магазины</option></select><button type="button" class="fc-small-button" id="shopping-filter-reset">Сбросить</button></div>
-          <div class="fc-data-list" id="shopping-store-summary" aria-live="polite"></div>
-          <button type="button" class="fc-text-button" id="shopping-stores-toggle" hidden aria-controls="shopping-store-summary" aria-expanded="false">Показать все магазины</button>
           <div class="fc-shopping-list-tools"><button type="button" class="fc-icon-button fc-shopping-trash-button" id="shopping-trash-open" aria-label="Управление корзиной" title="Корзина">🗑</button><button type="button" class="fc-small-button" id="shopping-stores-manage" hidden>Магазины</button></div>
           <dialog class="fc-shopping-dialog" id="shopping-trash-dialog" aria-labelledby="shopping-trash-title"><div class="fc-meal-form"><div class="fc-card-head"><h2 id="shopping-trash-title">Корзина</h2><button type="button" class="fc-text-button" data-dialog-close="shopping-trash-dialog" aria-label="Закрыть">✕</button></div><p class="fc-form-hint">Можно отметить отдельные товары для удаления или очистить всю корзину.</p><button type="button" class="fc-small-button" id="shopping-trash-select">Выбрать отдельные товары</button><button type="button" class="fc-small-button" id="shopping-trash-delete-all">Удалить всю корзину</button></div></dialog>
           <div class="fc-shopping-selection-bar" id="shopping-selection-bar" hidden>
@@ -333,11 +331,6 @@
           <div class="fc-data-list" id="shopping-list"></div>
           <button type="button" class="fc-text-button" id="shopping-items-toggle" aria-controls="shopping-list" hidden aria-expanded="false">Показать все товары</button>
           <button type="button" class="fc-primary-button" id="shopping-purchase-all" hidden>Завершить покупку</button>
-          <button type="button" class="fc-text-button" id="shopping-history-toggle" aria-expanded="false" hidden>История покупок</button>
-          <div class="fc-data-list" id="shopping-history-list" hidden></div>
-          <button type="button" class="fc-text-button" id="shopping-receipts-toggle" aria-expanded="false" hidden>История чеков</button>
-          <div class="fc-data-list" id="shopping-receipts-list" hidden></div>
-          <button type="button" class="fc-small-button fc-shopping-clear" id="shopping-history-clear" hidden>Очистить купленное</button>
           <dialog class="fc-shopping-dialog" id="shopping-stores-dialog" aria-labelledby="shopping-stores-title">
             <div class="fc-meal-form">
               <div class="fc-card-head"><h2 id="shopping-stores-title">Мои магазины</h2><button type="button" class="fc-text-button" data-dialog-close="shopping-stores-dialog" aria-label="Закрыть">✕</button></div>
@@ -350,7 +343,7 @@
           </dialog>
         </article>
 
-        <article class="fc-card fc-shopping-view" id="meals-card" data-section="shopping">
+        <article class="fc-card fc-shopping-view" id="meals-card">
           <div class="fc-meal-day-switch" id="meal-day-switch" role="group" aria-label="День недели">
             <button type="button" data-meal-day="0">Пн</button><button type="button" data-meal-day="1">Вт</button><button type="button" data-meal-day="2">Ср</button><button type="button" data-meal-day="3">Чт</button><button type="button" data-meal-day="4">Пт</button><button type="button" data-meal-day="5">Сб</button><button type="button" data-meal-day="6">Вс</button>
           </div>
@@ -364,9 +357,12 @@
             <div class="fc-data-list" id="recipe-list"><p class="fc-list-empty">Рецептов пока нет.</p></div>
           </div>
           <div class="fc-archive-history" id="shopping-history-archive">
-            <div class="fc-shopping-section-head"><h2>История покупок</h2></div>
+            <div class="fc-shopping-section-head"><h2>История покупок</h2><button type="button" class="fc-text-button" id="shopping-history-toggle" aria-expanded="false" hidden>Загрузить историю</button></div>
+            <div class="fc-data-list" id="shopping-history-list" hidden></div>
             <div class="fc-data-list" id="shopping-history-archive-list"></div>
-            <div class="fc-shopping-section-head"><h2>История чеков</h2></div>
+            <button type="button" class="fc-small-button fc-shopping-clear" id="shopping-history-clear" hidden>Очистить купленное</button>
+            <div class="fc-shopping-section-head"><h2>История чеков</h2><button type="button" class="fc-text-button" id="shopping-receipts-toggle" aria-expanded="false" hidden>Загрузить чеки</button></div>
+            <div class="fc-data-list" id="shopping-receipts-list" hidden></div>
             <div class="fc-data-list" id="shopping-receipts-archive-list"></div>
           </div>
           <dialog class="fc-shopping-dialog" id="recipe-editor-dialog" aria-labelledby="recipe-editor-title">
