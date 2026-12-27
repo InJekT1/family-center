@@ -661,6 +661,7 @@
       row.append(selection, checkbox, copy, edit);
       shoppingList.append(row);
     });
+    updateShoppingSelectionControls();
 
     const mealData = snapshot.meals || {};
     const dayNames = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"];
@@ -1878,6 +1879,18 @@
     if (ids.length && window.confirm("Полностью очистить список покупок (" + ids.length + " товаров)?")) deleteShoppingItems(ids);
   });
 
+  const quickShoppingForm = document.getElementById("quick-shopping-form");
+  const quickStorePicker = quickShoppingForm?.elements.store_name;
+  quickStorePicker?.addEventListener("change", async () => {
+    if (quickStorePicker.value !== "__manage_stores__") {
+      quickStorePicker.dataset.previousValue = quickStorePicker.value;
+      return;
+    }
+    quickStorePicker.value = quickStorePicker.dataset.previousValue || "";
+    const dialog = document.getElementById("shopping-stores-dialog");
+    if (typeof dialog?.showModal === "function") dialog.showModal();
+    await renderShoppingStoreManager();
+  });
   const productInput = quickShoppingForm?.elements.title;
   const productSuggestions = document.getElementById("shopping-product-suggestions");
   let productSuggestionSequence = 0;
