@@ -307,6 +307,7 @@
             <select name="store_name" aria-label="Магазин"><option value="">Без магазина</option><option value="__manage_stores__">＋ Добавить / изменить магазины</option></select>
             <button type="button" class="fc-shopping-voice" id="shopping-voice-button" aria-label="Начать голосовой ввод" title="Надиктовать продукты">🎙</button>
             <button type="button" class="fc-shopping-voice-stop" id="shopping-voice-stop" hidden>Стоп</button>
+            <button type="button" class="fc-icon-button fc-shopping-trash-button" id="shopping-trash-open" aria-label="Управление корзиной" title="Корзина">🗑</button>
             <button type="submit" aria-label="Добавить товар">＋</button>
           </form>
           <div class="fc-product-suggestions" id="shopping-product-suggestions" role="listbox" aria-label="Подходящие товары" hidden></div>
@@ -320,8 +321,8 @@
 
         <article class="fc-card fc-shopping-view" id="shopping-card">
           <div class="fc-calendar-task-tools fc-shopping-filters" hidden><input id="shopping-search" type="search" maxlength="120" placeholder="Найти товар" aria-label="Поиск товара"><select id="shopping-store-filter" aria-label="Фильтр по магазину"><option value="">Все магазины</option></select><button type="button" class="fc-small-button" id="shopping-filter-reset">Сбросить</button></div>
-          <div class="fc-shopping-list-tools"><button type="button" class="fc-icon-button fc-shopping-trash-button" id="shopping-trash-open" aria-label="Управление корзиной" title="Корзина">🗑</button><button type="button" class="fc-small-button" id="shopping-stores-manage" hidden>Магазины</button></div>
-          <dialog class="fc-shopping-dialog" id="shopping-trash-dialog" aria-labelledby="shopping-trash-title"><div class="fc-meal-form"><div class="fc-card-head"><h2 id="shopping-trash-title">Корзина</h2><button type="button" class="fc-text-button" data-dialog-close="shopping-trash-dialog" aria-label="Закрыть">✕</button></div><p class="fc-form-hint">Можно отметить отдельные товары для удаления или очистить всю корзину.</p><button type="button" class="fc-small-button" id="shopping-trash-select">Выбрать отдельные товары</button><button type="button" class="fc-small-button" id="shopping-trash-delete-all">Удалить всю корзину</button></div></dialog>
+          <button type="button" class="fc-small-button" id="shopping-stores-manage" hidden>Магазины</button>
+          <dialog class="fc-shopping-dialog" id="shopping-trash-dialog" aria-labelledby="shopping-trash-title"><div class="fc-meal-form"><div class="fc-card-head"><h2 id="shopping-trash-title">Корзина</h2><button type="button" class="fc-text-button fc-dialog-close" data-dialog-close="shopping-trash-dialog" aria-label="Закрыть">✕</button></div><p class="fc-form-hint">Можно отметить отдельные товары для удаления или очистить всю корзину.</p><button type="button" class="fc-small-button" id="shopping-trash-select">Выбрать отдельные товары</button><button type="button" class="fc-small-button" id="shopping-trash-delete-all">Удалить всю корзину</button></div></dialog>
           <div class="fc-shopping-selection-bar" id="shopping-selection-bar" hidden>
             <label><input type="checkbox" id="shopping-select-all"> Выбрать все</label>
             <span id="shopping-selected-count">Выбрано: 0</span>
@@ -333,7 +334,7 @@
           <button type="button" class="fc-primary-button" id="shopping-purchase-all" hidden>Завершить покупку</button>
           <dialog class="fc-shopping-dialog" id="shopping-stores-dialog" aria-labelledby="shopping-stores-title">
             <div class="fc-meal-form">
-              <div class="fc-card-head"><h2 id="shopping-stores-title">Мои магазины</h2><button type="button" class="fc-text-button" data-dialog-close="shopping-stores-dialog" aria-label="Закрыть">✕</button></div>
+              <div class="fc-card-head"><h2 id="shopping-stores-title">Мои магазины</h2><button type="button" class="fc-text-button fc-dialog-close" data-dialog-close="shopping-stores-dialog" aria-label="Закрыть">✕</button></div>
               <form id="shopping-store-create-form" class="fc-quick-form">
                 <input name="name" maxlength="100" placeholder="Название нового магазина" aria-label="Название нового магазина" required>
                 <button type="submit" class="fc-primary-button">Добавить</button>
@@ -358,16 +359,14 @@
           </div>
           <div class="fc-archive-history" id="shopping-history-archive">
             <div class="fc-shopping-section-head"><h2>История покупок</h2><button type="button" class="fc-text-button" id="shopping-history-toggle" aria-expanded="false" hidden>Загрузить историю</button></div>
-            <div class="fc-data-list" id="shopping-history-list" hidden></div>
-            <div class="fc-data-list" id="shopping-history-archive-list"></div>
+            <div class="fc-data-list" id="shopping-history-archive-list" hidden></div>
             <button type="button" class="fc-small-button fc-shopping-clear" id="shopping-history-clear" hidden>Очистить купленное</button>
             <div class="fc-shopping-section-head"><h2>История чеков</h2><button type="button" class="fc-text-button" id="shopping-receipts-toggle" aria-expanded="false" hidden>Загрузить чеки</button></div>
-            <div class="fc-data-list" id="shopping-receipts-list" hidden></div>
-            <div class="fc-data-list" id="shopping-receipts-archive-list"></div>
+            <div class="fc-data-list" id="shopping-receipts-archive-list" hidden></div>
           </div>
           <dialog class="fc-shopping-dialog" id="recipe-editor-dialog" aria-labelledby="recipe-editor-title">
             <form class="fc-meal-form" id="quick-recipe-form">
-              <div class="fc-card-head"><h2 id="recipe-editor-title">Новый рецепт</h2><button type="button" class="fc-text-button" data-dialog-close="recipe-editor-dialog" aria-label="Закрыть">✕</button></div>
+              <div class="fc-card-head"><h2 id="recipe-editor-title">Новый рецепт</h2><button type="button" class="fc-text-button fc-dialog-close" data-dialog-close="recipe-editor-dialog" aria-label="Закрыть">✕</button></div>
               <input name="title" maxlength="200" placeholder="Название блюда" required>
               <input name="category" maxlength="80" placeholder="Категория">
               <textarea name="ingredients" rows="2" maxlength="12000" placeholder="Ингредиенты через запятую" required></textarea>
@@ -387,10 +386,11 @@
           </form>
           <dialog class="fc-shopping-dialog" id="meal-slot-dialog" aria-labelledby="meal-slot-title">
             <form class="fc-meal-form" id="meal-slot-dialog-form">
-              <div class="fc-card-head"><h2 id="meal-slot-title">Блюдо</h2><button type="button" class="fc-text-button" data-dialog-close="meal-slot-dialog" aria-label="Закрыть">✕</button></div>
+              <div class="fc-card-head"><h2 id="meal-slot-title">Блюдо</h2><button type="button" class="fc-text-button fc-dialog-close" data-dialog-close="meal-slot-dialog" aria-label="Закрыть">✕</button></div>
               <select id="meal-slot-recipe" aria-label="Выбрать рецепт"><option value="">Выбрать рецепт</option></select><select id="meal-slot-day" aria-label="День недели"><option value="0">Понедельник</option><option value="1">Вторник</option><option value="2">Среда</option><option value="3">Четверг</option><option value="4">Пятница</option><option value="5">Суббота</option><option value="6">Воскресенье</option></select><select id="meal-slot-type" aria-label="Приём пищи"><option value="breakfast">Завтрак</option><option value="lunch">Обед</option><option value="dinner">Ужин</option></select>
               <input id="meal-slot-custom-title" maxlength="200" placeholder="Или ввести название блюда">
               <button type="submit" class="fc-primary-button">Сохранить</button>
+              <p id="meal-slot-error" class="fc-form-hint" role="alert" hidden></p>
               <button type="button" class="fc-small-button" id="meal-slot-clear">Убрать блюдо</button>
             </form>
           </dialog>
@@ -398,7 +398,7 @@
       </section>
       <dialog class="fc-shopping-dialog" id="weekly-ingredients-dialog" aria-labelledby="weekly-ingredients-title">
         <form class="fc-meal-form" id="weekly-ingredients-form">
-          <div class="fc-card-head"><h2 id="weekly-ingredients-title">Ингредиенты недели</h2><button type="button" class="fc-text-button" data-dialog-close="weekly-ingredients-dialog" aria-label="Закрыть">✕</button></div>
+          <div class="fc-card-head"><h2 id="weekly-ingredients-title">Ингредиенты недели</h2><button type="button" class="fc-text-button fc-dialog-close" data-dialog-close="weekly-ingredients-dialog" aria-label="Закрыть">✕</button></div>
           <p class="fc-form-hint">Снимите отметки с продуктов, которые уже есть дома.</p>
           <div id="weekly-ingredients-options" class="fc-recipe-ingredients"></div>
           <label>Магазин<input name="store_name" maxlength="100" placeholder="Необязательно"></label>
@@ -406,17 +406,19 @@
         </form>
       </dialog>
       <dialog class="fc-shopping-dialog" id="recipe-detail-dialog" aria-labelledby="recipe-detail-title">
-        <div class="fc-card-head"><h2 id="recipe-detail-title">Рецепт</h2><button type="button" class="fc-text-button" data-dialog-close="recipe-detail-dialog" aria-label="Закрыть">✕</button></div>
+        <div class="fc-card-head"><h2 id="recipe-detail-title">Рецепт</h2><button type="button" class="fc-text-button fc-dialog-close" data-dialog-close="recipe-detail-dialog" aria-label="Закрыть">✕</button></div>
         <p id="recipe-detail-category" class="fc-form-hint"></p>
         <h3>Ингредиенты</h3><div id="recipe-detail-ingredients" class="fc-recipe-ingredients"></div>
         <h3>Приготовление</h3><p id="recipe-detail-instructions" class="fc-recipe-instructions"></p>
         <div class="fc-shopping-dialog-actions">
-          <button type="button" class="fc-primary-button" id="recipe-detail-edit">Редактировать</button>
+          <button type="button" class="fc-primary-button" id="recipe-detail-shopping">В покупки</button>
+          <button type="button" class="fc-small-button" id="recipe-detail-edit">Редактировать</button>
           <button type="button" class="fc-small-button" id="recipe-detail-menu">В меню</button>
+          <button type="button" class="fc-text-button" id="recipe-detail-delete">Удалить рецепт</button>
         </div>
       </dialog>
       <dialog class="fc-shopping-dialog" id="shopping-receipt-dialog" aria-labelledby="shopping-receipt-title">
-        <div class="fc-card-head"><h2 id="shopping-receipt-title">Чек</h2><button type="button" class="fc-text-button" data-dialog-close="shopping-receipt-dialog" aria-label="Закрыть">✕</button></div>
+        <div class="fc-card-head"><h2 id="shopping-receipt-title">Чек</h2><button type="button" class="fc-text-button fc-dialog-close" data-dialog-close="shopping-receipt-dialog" aria-label="Закрыть">✕</button></div>
         <p id="shopping-receipt-meta" class="fc-form-hint"></p>
         <div id="shopping-receipt-items" class="fc-data-list"></div>
         <p id="shopping-receipt-total" class="fc-shopping-receipt-total"></p>
@@ -424,7 +426,7 @@
       </dialog>
       <dialog class="fc-shopping-dialog" id="shopping-item-dialog" aria-labelledby="shopping-item-dialog-title">
         <form id="shopping-item-edit-form" class="fc-meal-form" method="dialog">
-          <div class="fc-card-head"><h2 id="shopping-item-dialog-title">Редактировать товар</h2><button type="button" class="fc-text-button" data-dialog-close="shopping-item-dialog" aria-label="Закрыть">✕</button></div>
+          <div class="fc-card-head"><h2 id="shopping-item-dialog-title">Редактировать товар</h2><button type="button" class="fc-text-button fc-dialog-close" data-dialog-close="shopping-item-dialog" aria-label="Закрыть">✕</button></div>
           <input type="hidden" name="item_id">
           <label>Название<input name="title" maxlength="200" required></label>
           <label>Количество или вес<input name="quantity" maxlength="60" placeholder="Например: 500 г, 2 шт."></label>
@@ -435,7 +437,7 @@
       </dialog>
       <dialog class="fc-shopping-dialog" id="shopping-checkout-dialog" aria-labelledby="shopping-checkout-title">
         <form id="shopping-checkout-form" class="fc-meal-form" method="dialog">
-          <div class="fc-card-head"><h2 id="shopping-checkout-title">Завершить покупку</h2><button type="button" class="fc-text-button" data-dialog-close="shopping-checkout-dialog" aria-label="Закрыть">✕</button></div>
+          <div class="fc-card-head"><h2 id="shopping-checkout-title">Завершить покупку</h2><button type="button" class="fc-text-button fc-dialog-close" data-dialog-close="shopping-checkout-dialog" aria-label="Закрыть">✕</button></div>
           <p id="shopping-checkout-count" class="fc-form-hint"></p>
           <input type="hidden" name="item_ids">
           <label>Магазин<input name="store_name" maxlength="100" placeholder="Где покупали"></label>
