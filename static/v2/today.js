@@ -547,7 +547,7 @@
     const storeSummary = document.getElementById("shopping-store-summary");
     if (storeSummary) {
       storeSummary.replaceChildren();
-      const stores = (snapshot.shopping?.stores || []).filter((store) => Number(store.active_count || 0) + Number(store.purchased_count || 0) > 0).sort((a, b) => (Number(b.active_count || 0) + Number(b.purchased_count || 0)) - (Number(a.active_count || 0) + Number(a.purchased_count || 0)) || String(a.store_name).localeCompare(String(b.store_name), "ru"));
+      const stores = (snapshot.shopping?.stores || []).filter((store) => Number(store.active_count || 0) + Number(store.purchased_count || 0) > 0).concat((snapshot.shopping?.items || []).some((item) => !item.store_name) ? [{ store_name: "Без магазина", active_count: (snapshot.shopping?.items || []).filter((item) => !item.store_name && !item.is_purchased).length, purchased_count: (snapshot.shopping?.items || []).filter((item) => !item.store_name && item.is_purchased).length }] : []).sort((a, b) => (Number(b.active_count || 0) + Number(b.purchased_count || 0)) - (Number(a.active_count || 0) + Number(a.purchased_count || 0)) || String(a.store_name).localeCompare(String(b.store_name), "ru"));
       if (!stores.some((store) => store.store_name === activeShoppingStoreGroup)) activeShoppingStoreGroup = "";
       if (!stores.length) {
         const empty = document.createElement("p");
@@ -571,7 +571,7 @@
         });
       }
     }
-    if (!filteredShoppingItems.length) {
+    if (!activeShoppingStoreGroup || !filteredShoppingItems.length) {
       const empty = document.createElement("p");
       empty.className = "fc-list-empty";
       empty.textContent = !shoppingItems.length ? "Список пока пуст." : (activeShoppingStoreGroup ? "В этом магазине пока нет товаров." : "Выберите магазин выше, чтобы открыть его список товаров.");
