@@ -61,7 +61,7 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         letters = re.findall(r'\["([A-Z])","[^"]+","[^"]+","[^"]+"\]', self.script)
         self.assertEqual(len(letters), 26)
         self.assertEqual(set(letters), set("ABCDEFGHIJKLMNOPQRSTUVWXYZ"))
-        self.assertIn('state.level === "A1" && state.mode === "zero" ? alphabet.concat(catalog) : catalog', self.script)
+        self.assertIn('state.mode === "zero" ? alphabet.concat(catalog) : catalog', self.script)
 
     def test_speech_words_games_and_per_user_progress_are_present(self):
         self.assertIn("SpeechSynthesisUtterance", self.script)
@@ -352,6 +352,17 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn("english-reading-speak", self.template)
         self.assertIn("english-it-terms", self.template)
         self.assertIn('app.querySelectorAll("[data-read-word]")', self.script)
+
+
+    def test_a0_beginner_mode_and_requested_srs_intervals(self):
+        self.assertIn('const levels = ["A0", "A1", "A2", "B1", "B2", "C1", "C2"]', self.script)
+        self.assertIn('setLevel("A0", "zero")', self.script)
+        self.assertIn('const placementLevels = ["A1", "A2", "B1", "B2"]', self.script)
+        self.assertIn('const placementQuestions = questions.filter(([level]) => placementLevels.includes(level))', self.script)
+        self.assertIn('intervalMs = 60 * 1000;', self.script)
+        self.assertIn('const firstInterval = quality === "easy" ? 4 : 1;', self.script)
+        self.assertIn('Не помню · 1 мин', self.template)
+        self.assertIn('16 вопросов по лексике и грамматике от A1 до B2', self.template)
 
 
 if __name__ == "__main__":
