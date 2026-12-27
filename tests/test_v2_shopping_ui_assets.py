@@ -130,7 +130,8 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
 
     def test_personal_mode_disables_family_budget_and_recipe_sharing(self):
         script = (Path(__file__).resolve().parents[1] / "static/v2/today.js").read_text(encoding="utf-8")
-        self.assertIn('form.elements.add_to_budget.disabled = !hasFamilyBudget', script)
+        self.assertIn('form.elements.add_to_budget.disabled = true', script)
+        self.assertIn('const addToBudget = Boolean(latestDashboardSnapshot?.family?.id || latestDashboardSnapshot?.family?.name)', script)
         self.assertIn('form.elements.is_shared.disabled = !hasFamily', script)
         self.assertIn('form.elements.is_shared.checked = hasFamily', script)
 
