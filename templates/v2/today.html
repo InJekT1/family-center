@@ -303,7 +303,7 @@
       <article class="fc-card fc-card-half" id="shopping-card" data-section="shopping">
         <div class="fc-card-head">
           <div class="fc-card-title"><span class="fc-card-icon">⌑</span> Покупки</div>
-          <span class="fc-card-link">Список</span>
+          <div class="fc-card-actions"><span class="fc-card-link">Список</span><button type="button" class="fc-small-button" id="shopping-stores-manage">Магазины</button></div>
         </div>
         <div class="fc-shopping-count" id="shopping-count">0 товаров</div>
         <div class="fc-calendar-task-tools fc-shopping-filters"><input id="shopping-search" type="search" maxlength="120" placeholder="Найти товар" aria-label="Поиск товара"><select id="shopping-store-filter" aria-label="Фильтр по магазину"><option value="">Все магазины</option></select><button type="button" class="fc-small-button" id="shopping-filter-reset">Сбросить</button></div>
@@ -317,7 +317,7 @@
         <div class="fc-data-list" id="shopping-receipts-list" hidden></div>
         <button type="button" class="fc-small-button fc-shopping-clear" id="shopping-history-clear" hidden>Очистить купленное</button>
         <form class="fc-quick-form fc-shopping-form" id="quick-shopping-form">
-          <input name="title" maxlength="200" placeholder="Что купить?" aria-label="Что купить" required>
+          <input name="title" maxlength="200" placeholder="Что купить?" aria-label="Что купить" autocomplete="off" required>
           <input name="quantity" maxlength="60" placeholder="Количество (необязательно)" aria-label="Количество">
           <select name="store_name" aria-label="Магазин">
             <option value="">Все</option><option value="Пятёрочка">Пятёрочка</option><option value="Магнит">Магнит</option>
@@ -325,6 +325,17 @@
           </select>
           <button type="submit" aria-label="Добавить товар">＋</button>
         </form>
+        <div class="fc-product-suggestions" id="shopping-product-suggestions" role="listbox" aria-label="Подходящие товары" hidden></div>
+        <dialog class="fc-shopping-dialog" id="shopping-stores-dialog" aria-labelledby="shopping-stores-title">
+          <div class="fc-meal-form">
+            <div class="fc-card-head"><h2 id="shopping-stores-title">Мои магазины</h2><button type="button" class="fc-text-button" data-dialog-close="shopping-stores-dialog" aria-label="Закрыть">✕</button></div>
+            <form id="shopping-store-create-form" class="fc-quick-form">
+              <input name="name" maxlength="100" placeholder="Название нового магазина" aria-label="Название нового магазина" required>
+              <button type="submit" class="fc-primary-button">Добавить</button>
+            </form>
+            <div id="shopping-stores-manage-list" class="fc-data-list"><p class="fc-list-empty">Загрузка магазинов…</p></div>
+          </div>
+        </dialog>
       </article>
 
       <article class="fc-card fc-card-half" id="meals-card" data-section="shopping">
