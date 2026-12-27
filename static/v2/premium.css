@@ -1151,7 +1151,7 @@ input, select, textarea { color-scheme: inherit; }
 
 /* Prevent iOS Safari from zooming the page when any form control receives focus. */
 @media (max-width: 700px) {
-  input:not([type="checkbox"]):not([type="radio"]), select, textarea, button { font-size: 16px; }
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px; }
 }
 .fc-shopping-store-group { display:inline-flex; align-items:center; min-height:38px; margin:0 6px 6px 0; padding:8px 12px; border:1px solid var(--fc-border); border-radius:11px; background:var(--fc-surface-soft); color:var(--fc-text); cursor:pointer; }
 .fc-shopping-store-group.is-expanded { border-color:var(--fc-accent); background:color-mix(in srgb,var(--fc-accent) 13%,var(--fc-surface)); }
