@@ -1240,3 +1240,25 @@ input, select, textarea { color-scheme: inherit; }
   #shopping-card .fc-shopping-row { min-height:34px !important; padding:2px 5px !important; }
   #shopping-card .fc-shopping-copy strong { font-size:16px !important; }
 }
+
+
+/* Hard isolation for the active top-level section. JS hidden attributes alone can
+   be overridden by legacy feature display rules; these selectors keep Shopping
+   from leaking unrelated cards into the grid on mobile Safari. */
+html[data-fc-section="shopping"] .fc-grid > [data-section]:not([data-section="shopping"]),
+html[data-fc-section="today"] .fc-grid > [data-section]:not([data-section="today"]),
+html[data-fc-section="family"] .fc-grid > [data-section]:not([data-section="family"]),
+html[data-fc-section="finance"] .fc-grid > [data-section]:not([data-section="finance"]),
+html[data-fc-section="development"] .fc-grid > [data-section]:not([data-section="development"]) {
+  display: none !important;
+}
+html[data-fc-section="shopping"] #english-card,
+html[data-fc-section="shopping"] #health-card,
+html[data-fc-section="shopping"] #medication-card,
+html[data-fc-section="shopping"] #vehicle-card,
+html[data-fc-section="shopping"] #finance-card,
+html[data-fc-section="shopping"] #family-chat-card,
+html[data-fc-section="shopping"] #storage-card,
+html[data-fc-section="shopping"] #family-status-card {
+  display: none !important;
+}
