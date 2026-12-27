@@ -300,132 +300,95 @@
           <button type="button" data-shopping-tab="menu">Меню</button>
           <button type="button" data-shopping-tab="archive">Рецепты и история</button>
         </nav>
-      <article class="fc-card fc-card-half" id="shopping-card" data-section="shopping">
-        <div class="fc-card-head">
-          <div class="fc-card-title"><span class="fc-card-icon">⌑</span> Покупки</div>
-          <div class="fc-card-actions"><span class="fc-card-link">Список</span><button type="button" class="fc-small-button" id="shopping-stores-manage">Магазины</button></div>
-        </div>
-        <div class="fc-shopping-count" id="shopping-count">0 товаров</div>
-        <div class="fc-calendar-task-tools fc-shopping-filters"><input id="shopping-search" type="search" maxlength="120" placeholder="Найти товар" aria-label="Поиск товара"><select id="shopping-store-filter" aria-label="Фильтр по магазину"><option value="">Все магазины</option></select><button type="button" class="fc-small-button" id="shopping-filter-reset">Сбросить</button></div>
-        <p id="shopping-filter-summary" class="fc-form-hint" aria-live="polite"></p>
-        <div class="fc-data-list" id="shopping-store-summary" aria-live="polite"><p class="fc-list-empty">Сводка по магазинам появится здесь.</p></div><button type="button" class="fc-text-button" id="shopping-stores-toggle" aria-controls="shopping-store-summary" hidden aria-expanded="false">Показать все магазины</button>
-        <div class="fc-data-list" id="shopping-list"><p class="fc-list-empty">Список пока пуст.</p></div><button type="button" class="fc-text-button" id="shopping-items-toggle" aria-controls="shopping-list" hidden aria-expanded="false">Показать все товары</button>
-        <button type="button" class="fc-primary-button" id="shopping-purchase-all" hidden>Завершить покупку</button>
-        <button type="button" class="fc-text-button" id="shopping-history-toggle" aria-expanded="false">История покупок</button>
-        <div class="fc-data-list" id="shopping-history-list" hidden></div>
-        <button type="button" class="fc-text-button" id="shopping-receipts-toggle" aria-expanded="false">История чеков</button>
-        <div class="fc-data-list" id="shopping-receipts-list" hidden></div>
-        <button type="button" class="fc-small-button fc-shopping-clear" id="shopping-history-clear" hidden>Очистить купленное</button>
-        <form class="fc-quick-form fc-shopping-form" id="quick-shopping-form">
-          <input name="title" maxlength="200" placeholder="Что купить?" aria-label="Что купить" autocomplete="off" required>
-          <input name="quantity" maxlength="60" placeholder="Количество (необязательно)" aria-label="Количество">
-          <select name="store_name" aria-label="Магазин">
-            <option value="">Все</option><option value="Пятёрочка">Пятёрочка</option><option value="Магнит">Магнит</option>
-            <option value="Ozon">Ozon</option><option value="Мегамаркет">Мегамаркет</option><option value="Другой">Другой</option>
-          </select>
-          <button type="submit" aria-label="Добавить товар">＋</button>
-        </form>
-        <div class="fc-product-suggestions" id="shopping-product-suggestions" role="listbox" aria-label="Подходящие товары" hidden></div>
-        <dialog class="fc-shopping-dialog" id="shopping-stores-dialog" aria-labelledby="shopping-stores-title">
-          <div class="fc-meal-form">
-            <div class="fc-card-head"><h2 id="shopping-stores-title">Мои магазины</h2><button type="button" class="fc-text-button" data-dialog-close="shopping-stores-dialog" aria-label="Закрыть">✕</button></div>
-            <form id="shopping-store-create-form" class="fc-quick-form">
-              <input name="name" maxlength="100" placeholder="Название нового магазина" aria-label="Название нового магазина" required>
-              <button type="submit" class="fc-primary-button">Добавить</button>
-            </form>
-            <div id="shopping-stores-manage-list" class="fc-data-list"><p class="fc-list-empty">Загрузка магазинов…</p></div>
-          </div>
-        </dialog>
-      </article>
 
-      <article class="fc-card fc-card-half" id="meals-card" data-section="shopping">
-        <div class="fc-card-head">
-          <div class="fc-card-title"><span class="fc-card-icon">◒</span> Меню недели</div>
-          <span class="fc-card-link">Меню недели</span>
+        <div class="fc-shopping-entry" id="shopping-entry">
+          <form class="fc-quick-form fc-shopping-form" id="quick-shopping-form">
+            <input name="title" maxlength="200" placeholder="Добавить продукт…" aria-label="Добавить продукт" autocomplete="off" required>
+            <select name="store_name" aria-label="Магазин"><option value="">Магазин</option></select>
+            <button type="button" class="fc-shopping-voice" id="shopping-voice-button" aria-label="Голосовой ввод" title="Надиктовать продукты">🎙</button>
+            <button type="submit" aria-label="Добавить товар">＋</button>
+          </form>
+          <div class="fc-product-suggestions" id="shopping-product-suggestions" role="listbox" aria-label="Подходящие товары" hidden></div>
+          <p class="fc-shopping-voice-status" id="shopping-voice-status" aria-live="polite"></p>
         </div>
-        <p id="meal-week-summary" class="fc-form-hint" aria-live="polite"></p><div class="fc-english-progress" aria-hidden="true"><span id="meal-week-progress"></span></div>
-        <div class="fc-meal-week" id="meal-week-list"><p class="fc-list-empty">Меню пока не заполнено.</p></div>
-        <details class="fc-meal-tools">
-          <summary>Мои рецепты и ингредиенты</summary>
-          <div class="fc-calendar-task-tools fc-recipe-filters">
-            <input id="recipe-search" type="search" maxlength="120" placeholder="Поиск по блюду или ингредиентам" aria-label="Поиск рецептов">
-            <input id="recipe-category-filter" type="search" maxlength="80" placeholder="Категория" aria-label="Фильтр рецептов по категории">
+
+        <article class="fc-card fc-shopping-view" id="shopping-card" data-section="shopping">
+          <div class="fc-shopping-view-head">
+            <div class="fc-shopping-count" id="shopping-count">0 товаров</div>
+            <div class="fc-card-actions"><button type="button" class="fc-small-button" id="shopping-stores-manage">Магазины</button></div>
           </div>
-          <div class="fc-data-list" id="recipe-list"><p class="fc-list-empty">Рецептов пока нет.</p></div>
-        </details>
-        <button type="button" class="fc-small-button" id="recipe-create-open">＋ Создать рецепт</button>
-        <dialog class="fc-shopping-dialog" id="recipe-editor-dialog" aria-labelledby="recipe-editor-title">
-          <form class="fc-meal-form" id="quick-recipe-form">
-            <div class="fc-card-head"><h2 id="recipe-editor-title">Новый рецепт</h2><button type="button" class="fc-text-button" data-dialog-close="recipe-editor-dialog" aria-label="Закрыть">✕</button></div>
-            <input name="title" maxlength="200" placeholder="Название блюда" required>
-            <input name="category" maxlength="80" placeholder="Категория">
-            <textarea name="ingredients" rows="2" maxlength="12000" placeholder="Ингредиенты через запятую" required></textarea>
-            <textarea name="instructions" rows="2" maxlength="20000" placeholder="Приготовление (необязательно)"></textarea>
-            <label class="fc-check-line"><input name="is_shared" type="checkbox" checked> Общий рецепт семьи</label>
-            <button type="submit" class="fc-primary-button">Сохранить рецепт</button>
-            <p id="recipe-form-error" class="fc-form-hint" role="alert" hidden></p>
-          </form>
-        </dialog>
-        <form class="fc-meal-form fc-meal-slot-form" id="quick-meal-form">
-          <div class="fc-meal-form-title">Заполнить день недели</div>
-          <div class="fc-meal-form-row">
-            <select name="day_index" aria-label="День недели">
-              <option value="0">Пн</option><option value="1">Вт</option><option value="2">Ср</option>
-              <option value="3">Чт</option><option value="4">Пт</option><option value="5">Сб</option><option value="6">Вс</option>
-            </select>
-            <select name="meal_type" aria-label="Приём пищи">
-              <option value="breakfast">Завтрак</option><option value="lunch">Обед</option><option value="dinner">Ужин</option>
-            </select>
-          </div>
-          <select name="recipe_id" id="meal-recipe-select" aria-label="Рецепт"><option value="">Выбрать рецепт</option></select>
-          <input name="custom_title" maxlength="200" placeholder="Или своё блюдо">
-          <button type="submit" class="fc-small-button">Сохранить в меню</button>
-        </form>
-        <details class="fc-meal-tools">
-          <summary>Добавить ингредиенты недельного меню в покупки</summary>
-          <form class="fc-meal-form" id="weekly-menu-shopping-form">
-            <input name="store_name" maxlength="100" placeholder="Магазин для этих покупок">
-            <button type="button" class="fc-small-button" id="weekly-menu-ingredients-open">Выбрать ингредиенты</button>
-            <p class="fc-form-hint">Отметьте только то, что нужно купить. Уже имеющиеся товары будут пропущены.</p>
-          </form>
-        </details>
-        <details class="fc-meal-tools">
-          <summary>Перенести недельное меню на даты</summary>
-          <form class="fc-meal-form" id="weekly-menu-copy-form">
-            <label>Начать с даты <input name="from_date" type="date" required></label>
-            <label>Количество дней <input name="days" type="number" min="1" max="31" value="7" required></label>
-            <label class="fc-check-line"><input name="replace_existing" type="checkbox"> Заменить уже заполненные блюда</label>
-            <button type="submit" class="fc-small-button">Перенести меню</button>
-            <p class="fc-form-hint">По умолчанию существующие блюда сохраняются. Можно перенести от 1 до 31 дня.</p>
-          </form>
-        </details>
-        <details class="fc-meal-tools">
-          <summary>Добавить блюдо на конкретную дату</summary>
-          <form class="fc-meal-form" id="quick-dated-meal-form">
-            <input name="plan_date" type="date" required>
-            <select name="meal_type" aria-label="Приём пищи">
-              <option value="breakfast">Завтрак</option><option value="lunch">Обед</option><option value="dinner" selected>Ужин</option>
-            </select>
-            <select name="recipe_id" id="dated-recipe-select" aria-label="Рецепт"><option value="">Выбрать рецепт</option></select>
-            <input name="custom_title" maxlength="200" placeholder="Или своё блюдо">
-            <button type="submit" class="fc-small-button">Добавить на дату</button>
-          </form>
-        </details>
-        <div class="fc-dated-meals" id="dated-meals-list"></div>
-        <button type="button" class="fc-small-button" id="dated-meals-show-all" hidden>Показать все</button>
-        <details class="fc-meal-tools">
-          <summary>Добавить ингредиенты меню в покупки</summary>
-          <form class="fc-meal-form" id="dated-menu-shopping-form">
-            <div class="fc-meal-form-row">
-              <label>С даты <input name="from_date" type="date" required></label>
-              <label>По дату <input name="to_date" type="date" required></label>
+          <div class="fc-calendar-task-tools fc-shopping-filters" hidden><input id="shopping-search" type="search" maxlength="120" placeholder="Найти товар" aria-label="Поиск товара"><select id="shopping-store-filter" aria-label="Фильтр по магазину"><option value="">Все магазины</option></select><button type="button" class="fc-small-button" id="shopping-filter-reset">Сбросить</button></div>
+          <p id="shopping-filter-summary" class="fc-form-hint" aria-live="polite"></p>
+          <div class="fc-data-list" id="shopping-store-summary" aria-live="polite"><p class="fc-list-empty">Сводка по магазинам появится здесь.</p></div>
+          <button type="button" class="fc-text-button" id="shopping-stores-toggle" aria-controls="shopping-store-summary" hidden aria-expanded="false">Показать все магазины</button>
+          <div class="fc-data-list" id="shopping-list"><p class="fc-list-empty">Список пока пуст.</p></div>
+          <button type="button" class="fc-text-button" id="shopping-items-toggle" aria-controls="shopping-list" hidden aria-expanded="false">Показать все товары</button>
+          <button type="button" class="fc-primary-button" id="shopping-purchase-all" hidden>Завершить покупку</button>
+          <button type="button" class="fc-text-button" id="shopping-history-toggle" aria-expanded="false" hidden>История покупок</button>
+          <div class="fc-data-list" id="shopping-history-list" hidden></div>
+          <button type="button" class="fc-text-button" id="shopping-receipts-toggle" aria-expanded="false" hidden>История чеков</button>
+          <div class="fc-data-list" id="shopping-receipts-list" hidden></div>
+          <button type="button" class="fc-small-button fc-shopping-clear" id="shopping-history-clear" hidden>Очистить купленное</button>
+          <dialog class="fc-shopping-dialog" id="shopping-stores-dialog" aria-labelledby="shopping-stores-title">
+            <div class="fc-meal-form">
+              <div class="fc-card-head"><h2 id="shopping-stores-title">Мои магазины</h2><button type="button" class="fc-text-button" data-dialog-close="shopping-stores-dialog" aria-label="Закрыть">✕</button></div>
+              <form id="shopping-store-create-form" class="fc-quick-form">
+                <input name="name" maxlength="100" placeholder="Название нового магазина" aria-label="Название нового магазина" required>
+                <button type="submit" class="fc-primary-button">Добавить</button>
+              </form>
+              <div id="shopping-stores-manage-list" class="fc-data-list"><p class="fc-list-empty">Загрузка магазинов…</p></div>
             </div>
-            <input name="store_name" maxlength="100" placeholder="Магазин для этих покупок">
-            <button type="submit" class="fc-small-button">Добавить в список покупок</button>
-            <p class="fc-form-hint">Повторяющиеся ингредиенты и товары, уже находящиеся в активном списке, будут пропущены.</p>
+          </dialog>
+        </article>
+
+        <article class="fc-card fc-shopping-view" id="meals-card" data-section="shopping">
+          <div class="fc-meal-day-switch" id="meal-day-switch" role="group" aria-label="День недели">
+            <button type="button" data-meal-day="0">Пн</button><button type="button" data-meal-day="1">Вт</button><button type="button" data-meal-day="2">Ср</button><button type="button" data-meal-day="3">Чт</button><button type="button" data-meal-day="4">Пт</button><button type="button" data-meal-day="5">Сб</button><button type="button" data-meal-day="6">Вс</button>
+          </div>
+          <p id="meal-week-summary" class="fc-form-hint" aria-live="polite"></p>
+          <div class="fc-meal-day-slots fc-meal-day-slots-selected" id="meal-week-list"><p class="fc-list-empty">Меню пока не заполнено.</p></div>
+          <button type="button" class="fc-primary-button" id="weekly-menu-ingredients-open">Отправить ингредиенты недели в список покупок</button>
+          <div class="fc-archive-recipes" id="shopping-recipes-archive">
+            <div class="fc-shopping-section-head"><h2>Мои рецепты</h2><button type="button" class="fc-small-button" id="recipe-create-open">＋ Создать рецепт</button></div>
+            <div class="fc-calendar-task-tools fc-recipe-filters" hidden><input id="recipe-search" type="search" maxlength="120" placeholder="Поиск по блюду или ингредиентам" aria-label="Поиск рецептов"><input id="recipe-category-filter" type="search" maxlength="80" placeholder="Категория" aria-label="Фильтр рецептов по категории"></div>
+            <div class="fc-data-list" id="recipe-list"><p class="fc-list-empty">Рецептов пока нет.</p></div>
+          </div>
+          <div class="fc-archive-history" id="shopping-history-archive">
+            <div class="fc-shopping-section-head"><h2>История покупок</h2></div>
+            <div class="fc-data-list" id="shopping-history-archive-list"></div>
+            <div class="fc-shopping-section-head"><h2>История чеков</h2></div>
+            <div class="fc-data-list" id="shopping-receipts-archive-list"></div>
+          </div>
+          <dialog class="fc-shopping-dialog" id="recipe-editor-dialog" aria-labelledby="recipe-editor-title">
+            <form class="fc-meal-form" id="quick-recipe-form">
+              <div class="fc-card-head"><h2 id="recipe-editor-title">Новый рецепт</h2><button type="button" class="fc-text-button" data-dialog-close="recipe-editor-dialog" aria-label="Закрыть">✕</button></div>
+              <input name="title" maxlength="200" placeholder="Название блюда" required>
+              <input name="category" maxlength="80" placeholder="Категория">
+              <textarea name="ingredients" rows="2" maxlength="12000" placeholder="Ингредиенты через запятую" required></textarea>
+              <textarea name="instructions" rows="2" maxlength="20000" placeholder="Приготовление (необязательно)"></textarea>
+              <label class="fc-check-line"><input name="is_shared" type="checkbox" checked> Общий рецепт семьи</label>
+              <button type="submit" class="fc-primary-button">Сохранить рецепт</button>
+              <p id="recipe-form-error" class="fc-form-hint" role="alert" hidden></p>
+            </form>
+          </dialog>
+          <form class="fc-meal-form fc-meal-slot-form" id="quick-meal-form" hidden>
+            <select name="day_index" aria-label="День недели"><option value="0">Пн</option><option value="1">Вт</option><option value="2">Ср</option><option value="3">Чт</option><option value="4">Пт</option><option value="5">Сб</option><option value="6">Вс</option></select>
+            <select name="meal_type" aria-label="Приём пищи"><option value="breakfast">Завтрак</option><option value="lunch">Обед</option><option value="dinner">Ужин</option></select>
+            <select name="recipe_id" id="meal-recipe-select" aria-label="Рецепт"><option value="">Выбрать рецепт</option></select>
+            <input name="custom_title" maxlength="200" placeholder="Или своё блюдо">
+            <button type="submit" class="fc-small-button">Сохранить в меню</button>
           </form>
-        </details>
-      </article>
+          <dialog class="fc-shopping-dialog" id="meal-slot-dialog" aria-labelledby="meal-slot-title">
+            <form class="fc-meal-form" id="meal-slot-dialog-form">
+              <div class="fc-card-head"><h2 id="meal-slot-title">Блюдо</h2><button type="button" class="fc-text-button" data-dialog-close="meal-slot-dialog" aria-label="Закрыть">✕</button></div>
+              <select id="meal-slot-recipe" aria-label="Выбрать рецепт"><option value="">Выбрать рецепт</option></select>
+              <input id="meal-slot-custom-title" maxlength="200" placeholder="Или ввести название блюда">
+              <button type="submit" class="fc-primary-button">Сохранить</button>
+              <button type="button" class="fc-small-button" id="meal-slot-clear">Убрать блюдо</button>
+            </form>
+          </dialog>
+        </article>
+      </section>
       <dialog class="fc-shopping-dialog" id="weekly-ingredients-dialog" aria-labelledby="weekly-ingredients-title">
         <form class="fc-meal-form" id="weekly-ingredients-form">
           <div class="fc-card-head"><h2 id="weekly-ingredients-title">Ингредиенты недели</h2><button type="button" class="fc-text-button" data-dialog-close="weekly-ingredients-dialog" aria-label="Закрыть">✕</button></div>
