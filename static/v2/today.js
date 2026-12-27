@@ -607,22 +607,18 @@
     visibleShoppingItems.forEach((item) => {
       const row = document.createElement("div");
       row.className = "fc-data-row fc-shopping-row" + (item.is_purchased ? " is-purchased" : "");
-      const selection = document.createElement("input");
-      selection.type = "checkbox";
-      selection.className = "fc-shopping-select";
-      selection.checked = selectedShoppingIds.has(item.id);
-      selection.hidden = !shoppingSelectionMode;
-      selection.setAttribute("aria-label", "Выбрать для удаления: " + item.title);
-      selection.addEventListener("change", () => {
-        if (selection.checked) selectedShoppingIds.add(item.id);
-        else selectedShoppingIds.delete(item.id);
-        updateShoppingSelectionControls();
-      });
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
-      checkbox.checked = Boolean(item.is_purchased);
-      checkbox.setAttribute("aria-label", (item.is_purchased ? "Снять отметку покупки: " : "Отметить купленным: ") + item.title);
+      checkbox.className = "fc-shopping-select";
+      checkbox.checked = shoppingSelectionMode ? selectedShoppingIds.has(item.id) : Boolean(item.is_purchased);
+      checkbox.setAttribute("aria-label", shoppingSelectionMode ? "Выбрать для удаления: " + item.title : (item.is_purchased ? "Снять отметку покупки: " : "Отметить купленным: ") + item.title);
       checkbox.addEventListener("change", async () => {
+        if (shoppingSelectionMode) {
+          if (checkbox.checked) selectedShoppingIds.add(item.id);
+          else selectedShoppingIds.delete(item.id);
+          updateShoppingSelectionControls();
+          return;
+        }
         checkbox.disabled = true;
         try {
           await apiRequest("/api/v2/shopping/items/" + item.id, {
@@ -660,7 +656,7 @@
         if (typeof dialog.showModal === "function") dialog.showModal();
         else document.getElementById("dashboard-note").textContent = "Ваш браузер не поддерживает диалог редактирования."; 
       });
-      row.append(selection, checkbox, copy, edit);
+      row.append(checkbox, copy, edit);
       shoppingList.append(row);
     });
     updateShoppingSelectionControls();
@@ -1844,7 +1840,7 @@
       selectionToggle.textContent = shoppingSelectionMode || count ? "Готово" : "Выбрать";
       selectionToggle.setAttribute("aria-expanded", String(shoppingSelectionMode || count > 0));
     }
-    document.querySelectorAll(".fc-shopping-select").forEach((input) => { input.hidden = !shoppingSelectionMode && count === 0; });
+
     const countNode = document.getElementById("shopping-selected-count");
     const deleteButton = document.getElementById("shopping-delete-selected");
     const selectAll = document.getElementById("shopping-select-all");
@@ -1858,7 +1854,7 @@
   };
   document.getElementById("shopping-selection-toggle")?.addEventListener("click", () => {
     shoppingSelectionMode = !shoppingSelectionMode;
-    if (!shoppingSelectionMode && selectedShoppingIds.size === 0) { const bar = document.getElementById("shopping-selection-bar"); if (bar) bar.hidden = true; }
+    if (!shoppingSelectionMode) selectedShoppingIds.clear();
     if (latestDashboardSnapshot) renderDashboard(latestDashboardSnapshot);
     updateShoppingSelectionControls();
   });
