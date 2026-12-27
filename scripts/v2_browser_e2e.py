@@ -281,7 +281,7 @@ def run_browser_checks(base_url: str) -> None:
         page.locator("#english-app").wait_for(state="visible")
         page.locator("#english-current-level").wait_for()
         assert "A1" in page.locator("#english-current-level").inner_text()
-        page.locator('[data-english-tab="stats"]').click()
+        page.locator('[data-english-hub-target="stats"]').click()
         restored_exam = page.evaluate(
             "(key) => JSON.parse(localStorage.getItem(key) || '{}')", assessment_key
         )
@@ -331,7 +331,7 @@ def run_browser_checks(base_url: str) -> None:
             second_page.locator('[data-section-target="development"]').click()
             second_page.locator("#english-open").click()
             second_page.locator("#english-app").wait_for(state="visible", timeout=10000)
-        second_page.locator('[data-english-tab="stats"]').click()
+        second_page.locator('[data-english-hub-target="stats"]').click()
         assert second_page.locator("#english-stat-words").is_visible()
         second_context.close()
 

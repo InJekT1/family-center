@@ -398,10 +398,8 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         browser = (ROOT / "scripts/v2_browser_e2e.py").read_text(encoding="utf-8")
         for target in ("words", "games", "stats", "learn"):
             self.assertIn(f'data-english-hub-target="{target}"', browser)
-        self.assertNotIn('data-english-tab="words"', browser)
-        self.assertNotIn('data-english-tab="games"', browser)
-        self.assertNotIn('data-english-tab="stats"', browser)
-        self.assertNotIn('data-english-tab="learn"', browser)
+        self.assertIn('page.locator("#english-hub-back").click()', browser)
+        self.assertIn('second_page.locator(\'[data-english-hub-target="stats"]\').click()', browser)
 
     def test_returning_c1_c2_learners_wait_for_deferred_course_packs(self):
         self.assertIn('window.FCV2EnglishEnsureDeferred = ensureDeferred', self.loader)
