@@ -453,7 +453,15 @@ def checkout_active_items(
     now_local = datetime.now(ZoneInfo(timezone_name))
     now = now_local.replace(tzinfo=None)
     transaction = None
+    expense_category = "Продукты"
     try:
+        if fund_account_id is not None:
+            from ...modules.finance.service import list_accounts, SHOPPING_FUND_NAMES
+            selected_fund = next((account for account in list_accounts(db, user)
+                                  if account.id == fund_account_id and account.name in SHOPPING_FUND_NAMES), None)
+            if selected_fund is None:
+                raise ValueError("Выбранный фонд не найден")
+            expense_category = selected_fund.name
         if add_to_budget and user.family_id is None and fund_account_id is None:
             raise ValueError("Личный список не связан с семейным бюджетом. Отключите запись расхода.")
         if add_to_budget and user.family_id:
@@ -464,7 +472,7 @@ def checkout_active_items(
                 raise ValueError("Финансовый период закрыт. Откройте период или отключите запись расхода.")
             transaction = FinanceTransaction(
                 family_id=user.family_id, period_id=period.id, user_id=user.id,
-                entry_type="expense", category="Продукты", amount=round(total, 2),
+                entry_type="expense", category=expense_category, amount=round(total, 2),
                 comment=("Покупка · " + store_name if store_name else "Покупка · Family Center"),
                 is_personal=False, is_salary_contribution=False, occurred_at=now,
             )
