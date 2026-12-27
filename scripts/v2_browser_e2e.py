@@ -114,8 +114,11 @@ def run_browser_checks(base_url: str) -> None:
         # A section is intentionally visible only after its navigation destination is selected.
         page.locator('[data-section-target="shopping"]').click()
         page.locator("#shopping-list").wait_for(state="visible")
-        # Weekly menu is part of the Shopping section and remains available beside the list.
+        # Shopping has explicit list/menu tabs; select Menu before asserting its panel is visible.
+        page.locator('[data-shopping-tab="menu"]').click()
         page.locator("#meals-card").wait_for(state="visible")
+        page.locator('[data-shopping-tab="list"]').click()
+        page.locator("#shopping-card").wait_for(state="visible")
         assert page.locator("#finance-card").is_hidden()
         page.locator('[data-section-target="finance"]').click()
         page.locator("#finance-card").wait_for(state="visible")
