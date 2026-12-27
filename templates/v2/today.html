@@ -30,7 +30,7 @@
       <p>Ваши семейные данные доступны только после входа.</p>
       <form id="login-form" class="fc-login-form" autocomplete="on">
         <label for="login-username">Логин</label>
-        <input id="login-username" name="username" autocomplete="username" required maxlength="120">
+        <input id="login-username" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required maxlength="120">
         <label for="login-password">Пароль</label>
         <div class="fc-password-field">
           <input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="1024" aria-describedby="login-password-hint">
@@ -46,7 +46,7 @@
         <label for="register-name">Ваше имя</label>
         <input id="register-name" name="display_name" maxlength="60" autocomplete="name" required>
         <label for="register-username">Логин</label>
-        <input id="register-username" name="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_.-]{2,31}" autocomplete="username" required>
+        <input id="register-username" name="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_.-]{2,31}" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
         <label for="register-password">Пароль</label>
         <div class="fc-password-field">
           <input id="register-password" name="password" type="password" minlength="12" maxlength="1024" autocomplete="new-password" aria-describedby="register-password-hint" required>
