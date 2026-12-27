@@ -7,7 +7,7 @@ from ...modules.identity.models import User
 from ...modules.finance.models import FinanceTransaction
 from ...modules.finance.service import get_or_create_current_period
 from .models import ShoppingItem, ShoppingReceipt, ShoppingReceiptLine, ShoppingStore
-from .schemas import ShoppingItemCreate, ShoppingItemUpdate, ShoppingStoreCreate, ShoppingStoreUpdate
+from .schemas import ShoppingItemCreate, ShoppingItemUpdate
 
 
 
