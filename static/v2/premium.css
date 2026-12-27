@@ -793,3 +793,36 @@ input, select, textarea { color-scheme: inherit; }
 .fc-english-it-terms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
 .fc-english-it-terms span{padding:10px;border:1px solid var(--fc-border);border-radius:11px;background:var(--fc-surface);font-size:12px}
 @media(max-width:380px){.fc-english-hub-grid{gap:8px}.fc-english-hub-tile{min-height:124px;padding:12px}}
+
+
+/* Structured English lessons and compact mobile game boards */
+.fc-english-lesson-rule,
+.fc-english-lesson-words,
+.fc-english-lesson-exercises,
+.fc-english-reading-dictionary { margin: 14px 0; min-width: 0; }
+.fc-english-lesson-word,
+.fc-english-dictionary-row {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:12px; margin:8px 0; border:1px solid var(--fc-border, rgba(255,255,255,.1));
+  border-radius:14px; min-width:0;
+}
+.fc-english-lesson-word > div { display:grid; gap:4px; min-width:0; }
+.fc-english-lesson-word strong { overflow-wrap:anywhere; }
+.fc-english-lesson-word span,.fc-english-lesson-word small { color:var(--fc-muted,#9299a8); overflow-wrap:anywhere; }
+.fc-english-lesson-exercise { padding:12px 0; border-top:1px solid var(--fc-border, rgba(255,255,255,.1)); }
+.fc-english-lesson-exercise .fc-english-answer-list { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.fc-english-pairs-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:14px 0; }
+.fc-english-pair-card { min-width:0; min-height:68px; padding:8px 4px; border-radius:12px; overflow-wrap:anywhere; }
+.fc-english-pair-card.is-matched { opacity:.5; }
+.fc-english-builder-target { min-height:54px; padding:12px; margin:12px 0; border:1px dashed var(--fc-border,rgba(255,255,255,.2)); border-radius:12px; overflow-wrap:anywhere; }
+.fc-english-game-stage { min-width:0; }
+.fc-english-game-stage button { max-width:100%; }
+.fc-english-dictionary-row span { min-width:0; overflow-wrap:anywhere; }
+@media (max-width: 480px) {
+  .fc-english-lesson-word { align-items:flex-start; }
+  .fc-english-lesson-word .fc-small-button { flex:0 0 auto; }
+  .fc-english-pairs-grid { gap:6px; }
+  .fc-english-pair-card { min-height:60px; font-size:12px; }
+  .fc-english-game-modes { display:grid; grid-template-columns:1fr; }
+  .fc-english-game-modes button { width:100%; }
+}
