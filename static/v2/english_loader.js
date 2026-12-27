@@ -63,7 +63,7 @@
   // Warm the cache after the first paint. The full module remains unexecuted
   // until the user opens English, so the dashboard does not pay its parse cost.
   const prefetch = () => {
-    [...sources, ...deferredSources].forEach((src) => {
+    sources.forEach((src) => {
       if (document.querySelector('link[rel="prefetch"][href="' + src + '"]')) return;
       const link = document.createElement("link");
       link.rel = "prefetch";
