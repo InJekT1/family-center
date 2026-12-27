@@ -123,6 +123,23 @@ def build_finance_router(session_dependency):
             db, user, request.app.state.settings.timezone_name
         )
 
+    @router.post("/accounts/shopping-funds/{account_id}/topup")
+    def topup_shopping_fund(request: Request, account_id: int, payload: FinanceAccountAdjust,
+                            _csrf=Depends(require_csrf), user: User = Depends(current_user),
+                            db: Session = Depends(session_dependency)):
+        if payload.action != "add":
+            raise HTTPException(status_code=422, detail="Пополнение должно быть зачислением")
+        try:
+            result = service.transfer_general_budget_to_fund(
+                db, user, account_id, payload.amount,
+                request.app.state.settings.timezone_name,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        if result is None:
+            raise HTTPException(status_code=404, detail="Целевой фонд не найден")
+        return result
+
     @router.post("/accounts/transfer")
     def post_account_transfer(payload: FinanceAccountTransferCreate, _csrf=Depends(require_csrf),
                               user: User = Depends(current_user), db: Session = Depends(session_dependency)):
