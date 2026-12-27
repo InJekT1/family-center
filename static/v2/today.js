@@ -170,6 +170,7 @@
   let shoppingSelectionMode = false;
   const selectedShoppingIds = new Set();
   let showAllShoppingStores = false;
+  let activeShoppingStoreGroup = "";
   const renderDashboard = (snapshot) => {
     latestDashboardSnapshot = snapshot;
     window.FCV2Priorities.render(snapshot);
@@ -546,35 +547,26 @@
     const storeSummary = document.getElementById("shopping-store-summary");
     if (storeSummary) {
       storeSummary.replaceChildren();
-      const stores = snapshot.shopping?.stores || [];
-      const storeToggleControl = document.getElementById("shopping-stores-toggle");
-      if (storeToggleControl) storeToggleControl.hidden = stores.length <= 6;
+      const stores = (snapshot.shopping?.stores || []).filter((store) => Number(store.active_count || 0) + Number(store.purchased_count || 0) > 0);
+      if (!stores.some((store) => store.store_name === activeShoppingStoreGroup)) activeShoppingStoreGroup = "";
       if (!stores.length) {
         const empty = document.createElement("p");
         empty.className = "fc-list-empty";
         empty.textContent = "Пока нет товаров, сгруппированных по магазинам.";
         storeSummary.append(empty);
       } else {
-        const storesToggle = document.getElementById("shopping-stores-toggle");
-        if (storesToggle) {
-          storesToggle.hidden = stores.length <= 6;
-          storesToggle.textContent = showAllShoppingStores ? "Свернуть магазины" : "Показать все магазины (" + stores.length + ")";
-          storesToggle.setAttribute("aria-expanded", String(showAllShoppingStores));
-          if (!storesToggle.dataset.initialized) {
-            storesToggle.addEventListener("click", () => {
-              showAllShoppingStores = !showAllShoppingStores;
-              if (latestDashboardSnapshot) renderDashboard(latestDashboardSnapshot);
-            });
-            storesToggle.dataset.initialized = "true";
-          }
-        }
-        stores.slice(0, showAllShoppingStores ? stores.length : 6).forEach((store) => {
-          const line = document.createElement("p");
+        stores.forEach((store) => {
           const count = Number(store.active_count || 0) + Number(store.purchased_count || 0);
-          line.className = "fc-shopping-store-group";
-          line.dataset.latestPurchaseAt = store.latest_purchase_at || "";
-          line.dataset.latestPurchaseCount = String(store.latest_purchase_count || 0);
+          const line = document.createElement("button");
+          line.type = "button";
+          line.className = "fc-shopping-store-group" + (activeShoppingStoreGroup === store.store_name ? " is-expanded" : "");
+          line.setAttribute("aria-expanded", String(activeShoppingStoreGroup === store.store_name));
           line.textContent = store.store_name + " (" + count + ")";
+          line.addEventListener("click", () => {
+            activeShoppingStoreGroup = activeShoppingStoreGroup === store.store_name ? "" : store.store_name;
+            showAllShoppingItems = false;
+            if (latestDashboardSnapshot) renderDashboard(latestDashboardSnapshot);
+          });
           storeSummary.append(line);
         });
       }
@@ -582,14 +574,15 @@
     if (!filteredShoppingItems.length) {
       const empty = document.createElement("p");
       empty.className = "fc-list-empty";
-      empty.textContent = shoppingItems.length ? "По заданным условиям товары не найдены." : "Список пока пуст.";
+      empty.textContent = !shoppingItems.length ? "Список пока пуст." : (activeShoppingStoreGroup ? "В этом магазине пока нет товаров." : "Выберите магазин выше, чтобы открыть его список товаров.");
       shoppingList.append(empty);
     }
     const shoppingItemsToggle = document.getElementById("shopping-items-toggle");
-    const visibleShoppingItems = showAllShoppingItems ? filteredShoppingItems : filteredShoppingItems.slice(0, 8);
+    const groupedShoppingItems = activeShoppingStoreGroup ? filteredShoppingItems.filter((item) => item.store_name === activeShoppingStoreGroup) : [];
+    const visibleShoppingItems = activeShoppingStoreGroup ? (showAllShoppingItems ? groupedShoppingItems : groupedShoppingItems.slice(0, 8)) : [];
     if (shoppingItemsToggle) {
-      shoppingItemsToggle.hidden = filteredShoppingItems.length <= 8;
-      shoppingItemsToggle.textContent = showAllShoppingItems ? "Свернуть список" : "Показать все товары (" + filteredShoppingItems.length + ")";
+      shoppingItemsToggle.hidden = !activeShoppingStoreGroup || groupedShoppingItems.length <= 8;
+      shoppingItemsToggle.textContent = showAllShoppingItems ? "Свернуть список" : "Показать все товары (" + groupedShoppingItems.length + ")";
       shoppingItemsToggle.setAttribute("aria-expanded", String(showAllShoppingItems));
       if (!shoppingItemsToggle.dataset.initialized) {
         shoppingItemsToggle.addEventListener("click", () => {
