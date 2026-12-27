@@ -1076,3 +1076,7 @@ input, select, textarea { color-scheme: inherit; }
   #shopping-entry .fc-shopping-form button[type="submit"] { grid-column:3; grid-row:1; }
 }
 @media (prefers-reduced-motion: reduce) { .fc-shopping-voice.is-listening { animation:none; } }
+
+/* Explicitly reveal the two archive blocks over legacy archive suppression rules. */
+#shopping-workspace[data-shopping-tab="archive"] #meals-card > .fc-archive-recipes,
+#shopping-workspace[data-shopping-tab="archive"] #meals-card > .fc-archive-history { display:block !important; }
