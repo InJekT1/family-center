@@ -462,7 +462,7 @@
       const current = shoppingStoreFilter;
       shoppingStoreSelect.replaceChildren();
       const all = document.createElement("option"); all.value = ""; all.textContent = "Все магазины"; shoppingStoreSelect.append(all);
-      stores.forEach((store) => { if (!store.store_name) return; const option = document.createElement("option"); option.value = store.store_name; option.textContent = store.store_name; shoppingStoreSelect.append(option); });
+      stores.forEach((store) => { if (!store.store_name || store.store_name === "Без магазина") return; const option = document.createElement("option"); option.value = store.store_name; option.textContent = store.store_name; shoppingStoreSelect.append(option); });
       shoppingStoreSelect.value = current;
     }
     const quickStoreSelect = document.querySelector('#quick-shopping-form select[name="store_name"]');
@@ -473,7 +473,7 @@
       emptyStore.value = ""; emptyStore.textContent = "Магазин";
       quickStoreSelect.append(emptyStore);
       stores.forEach((store) => {
-        if (!store.store_name) return;
+        if (!store.store_name || store.store_name === "Без магазина") return;
         const option = document.createElement("option");
         option.value = store.store_name; option.textContent = store.store_name;
         quickStoreSelect.append(option);
