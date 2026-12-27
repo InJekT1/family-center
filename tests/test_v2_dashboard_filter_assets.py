@@ -60,7 +60,8 @@ class V2DashboardFilterAssetTests(unittest.TestCase):
         self.assertIn('id="shopping-purchase-all"', self.template)
         self.assertIn('/api/v2/shopping/items/checkout', script)
         self.assertIn('/api/v2/shopping/items/receipts?limit=50', script)
-        self.assertNotIn('latestDashboardSnapshot?.shopping?.items || []).map', script)
+        self.assertIn('data-section="shopping"', self.template)
+        self.assertIn('html[data-fc-section="shopping"] .fc-grid > [data-section]:not([data-section="shopping"])', (self.root / "static/v2/premium.css").read_text(encoding="utf-8"))
 
     def test_dated_meal_preview_can_expand_and_labels_each_meal_type(self):
         script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
