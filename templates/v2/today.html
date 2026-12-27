@@ -319,6 +319,7 @@
         </div>
 
         <article class="fc-card fc-shopping-view" id="shopping-card" data-section="shopping">
+          <div class="fc-calendar-task-tools fc-shopping-filters" hidden><input id="shopping-search" type="search" maxlength="120" placeholder="Найти товар" aria-label="Поиск товара"><select id="shopping-store-filter" aria-label="Фильтр по магазину"><option value="">Все магазины</option></select><button type="button" class="fc-small-button" id="shopping-filter-reset">Сбросить</button></div>
           <div class="fc-data-list" id="shopping-store-summary" aria-live="polite"></div>
           <button type="button" class="fc-text-button" id="shopping-stores-toggle" hidden aria-controls="shopping-store-summary" aria-expanded="false">Показать все магазины</button>
           <div class="fc-shopping-list-tools"><button type="button" class="fc-small-button" id="shopping-selection-toggle" aria-expanded="false">Выбрать</button><button type="button" class="fc-small-button" id="shopping-stores-manage" hidden>Магазины</button></div>
@@ -326,7 +327,7 @@
             <label><input type="checkbox" id="shopping-select-all"> Выбрать все</label>
             <span id="shopping-selected-count">Выбрано: 0</span>
             <button type="button" class="fc-small-button" id="shopping-delete-selected" disabled>Удалить выбранные</button>
-            <button type="button" class="fc-text-button" id="shopping-clear-all">Очистить корзину</button>
+            <button type="button" class="fc-text-button" id="shopping-clear-all">Удалить выбранные</button>
           </div>
           <div class="fc-data-list" id="shopping-list"></div>
           <button type="button" class="fc-text-button" id="shopping-items-toggle" aria-controls="shopping-list" hidden aria-expanded="false">Показать все товары</button>
