@@ -196,9 +196,19 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         script = (root / "static/v2/today.js").read_text(encoding="utf-8")
         self.assertIn('const groupedStores = new Map();', script)
         self.assertIn('const visibleShoppingItems = orderedStoreGroups.flatMap(([, items]) => items);', script)
-        self.assertIn('groupedStores.get(renderedStoreName).length', script)
+        self.assertIn('pendingCount = items.filter((item) => !item.is_purchased).length', script)
+        self.assertIn('expandedShoppingStores.has(storeName)', script)
         self.assertNotIn('Выберите магазин выше, чтобы открыть его список товаров.', script)
         self.assertNotIn('activeShoppingStoreGroup ? filteredShoppingItems', script)
+
+
+    def test_voice_dictation_splits_words_when_safari_omits_punctuation(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn('const splitDictatedProducts = (phrase) => {', script)
+        self.assertIn('normalized.split(/[,;\\n]+|\\s+и\\s+/i)', script)
+        self.assertIn('const connectors = new Set(["без", "с", "со", "для", "из", "от", "до", "на", "в", "во", "к", "по", "под", "над", "при"])', script)
+        self.assertIn('explicitParts.flatMap((part) => splitWordsSmartly(part))', script)
 
     def test_store_repeat_button_stays_inside_its_declared_container_scope(self):
         root = Path(__file__).resolve().parents[1]
