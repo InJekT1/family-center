@@ -15,6 +15,7 @@ class V2AuthUiAssetsTests(unittest.TestCase):
         self.assertIn('data-password-toggle="register-password"', template)
         self.assertIn('minlength="12"', template)
         self.assertIn("Не менее 12 символов", template)
+        self.assertIn('autocapitalize="none"', template)
         self.assertIn("button.dataset.passwordToggle", script)
         self.assertIn('input.type = reveal ? "text" : "password"', script)
         self.assertIn("loginPassword?.select()", script)
