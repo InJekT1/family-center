@@ -1199,15 +1199,22 @@
       });
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        throw new Error(data.detail || "Неверный логин или пароль.");
+        const failure = new Error(data.detail || "Неверный логин или пароль.");
+        const retryAfter = Number(response.headers.get("Retry-After"));
+        if (Number.isFinite(retryAfter) && retryAfter > 0) failure.retryAfter = retryAfter;
+        throw failure;
       }
       loginForm.reset();
       await showDashboard();
     } catch (error) {
       const invalidCredentials = error.message === "Неверный логин или пароль";
-      loginMessage.textContent = invalidCredentials
-        ? "Неверный логин или пароль. Проверьте раскладку, регистр букв и пароль. Если видите «Слишком много попыток», дождитесь окончания блокировки."
-        : (error.message || "Не удалось выполнить вход.");
+      const rateLimited = Number(error.retryAfter) > 0 || error.message.includes("Слишком много попыток");
+      const waitMinutes = Math.ceil((Number(error.retryAfter) || 900) / 60);
+      loginMessage.textContent = rateLimited
+        ? "Слишком много попыток. Подождите примерно " + waitMinutes + " мин. и попробуйте снова."
+        : (invalidCredentials
+          ? "Неверный логин или пароль. Проверьте раскладку, регистр букв и пароль."
+          : (error.message || "Не удалось выполнить вход."));
       // Keep both fields intact. On credential errors, put the cursor back in
       // the password field and select it so the user can correct it immediately.
       if (invalidCredentials) {
