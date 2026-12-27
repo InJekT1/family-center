@@ -451,11 +451,37 @@ def transfer_general_budget_to_fund(
     overview = ensure_shopping_funds(db, user, timezone_name)
     destination = next((item for item in list_accounts(db, user)
                         if item.id == account_id and item.name in SHOPPING_FUND_NAMES and (not user.family_id or item.is_shared)), None)
-    source = next((item for item in list_accounts(db, user)
-                   if item.name == "Общий бюджет" and (not user.family_id or item.is_shared)), None)
-    if destination is None or source is None:
+    if destination is None:
         return None
     amount = round(amount, 2)
+    if user.family_id is None:
+        try:
+            personal_after = db.execute(
+                update(FinanceAccount).where(
+                    FinanceAccount.id == destination.id,
+                    FinanceAccount.family_id.is_(None),
+                    FinanceAccount.owner_id == user.id,
+                    FinanceAccount.is_active.is_(True),
+                ).values(balance=func.round(FinanceAccount.balance + amount, 2))
+                .returning(FinanceAccount.balance).execution_options(synchronize_session=False)
+            ).scalar_one_or_none()
+            if personal_after is None:
+                return None
+            db.add(FinanceAccountEntry(
+                family_id=None, account_id=destination.id, user_id=user.id,
+                action="add", amount=amount, balance_after=personal_after,
+                comment="Пополнение личного фонда",
+            ))
+            db.commit()
+            return {"account_id": destination.id, "name": destination.name,
+                    "balance": round(personal_after, 2), "general_budget_balance": 0.0}
+        except Exception:
+            db.rollback()
+            raise
+    source = next((item for item in list_accounts(db, user)
+                   if item.name == "Общий бюджет" and item.is_shared), None)
+    if source is None:
+        return None
     if source.balance < amount:
         raise ValueError("Недостаточно средств в общем бюджете для пополнения фонда")
     source_scope = FinanceAccount.family_id == user.family_id if user.family_id else FinanceAccount.family_id.is_(None)
