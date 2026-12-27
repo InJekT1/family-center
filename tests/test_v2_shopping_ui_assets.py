@@ -129,7 +129,7 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         self.assertIn("recognition.continuous = true", script)
         self.assertIn("activeRecognition.stop()", script)
         self.assertIn("navigator.mediaDevices.getUserMedia", script)
-        self.assertIn(r".split(/[,;\\n]+|\\s+и\\s+/i)", script)
+        self.assertIn(r".split(/[,;\n]+|\s+и\s+/i)", script)
         self.assertIn(".fc-shopping-voice-meter", styles)
 
     def test_checked_items_can_be_checked_out_and_cart_can_be_cleared_selectively(self):
