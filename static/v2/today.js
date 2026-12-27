@@ -73,18 +73,14 @@
   document.querySelectorAll("[data-section-target]").forEach((button) => {
     button.addEventListener("click", () => setSection(button.dataset.sectionTarget));
   });
-  let savedSection = "today";
-  try {
-    savedSection = localStorage.getItem("fc-v2-section") || "today";
-    if (!sectionTargets.has(savedSection)) savedSection = "today";
-  } catch (_) { savedSection = "today"; }
   const setView = (authenticated) => {
     loginPanel.hidden = authenticated;
     dashboard.hidden = !authenticated;
     logoutButton.hidden = !authenticated;
     const bottomNav = document.querySelector(".fc-bottom-nav");
     if (bottomNav) bottomNav.hidden = !authenticated;
-    if (authenticated) setSection(savedSection);
+    // Every fresh app entry starts on Today, even if the previous session ended in Development.
+    if (authenticated) setSection("today");
   };
   const getCsrf = async () => {
     const response = await fetch("/api/v2/auth/csrf", { credentials: "same-origin" });
