@@ -471,21 +471,25 @@
             <button type="button" class="fc-primary-button" id="english-test-next" hidden>Дальше</button>
           </div>
           <div id="english-lesson" hidden>
-            <div class="fc-english-lesson-meta"><span id="english-lesson-level">A1 · Урок 1</span><span id="english-lesson-progress">0 из 10</span></div>
+            <div class="fc-english-lesson-meta"><span id="english-lesson-level">A1 · Урок 1</span><span id="english-lesson-progress">0 из 0 слов</span></div>
             <div class="fc-english-progress"><span id="english-lesson-bar"></span></div>
-            <div class="fc-english-word-card">
-              <div class="fc-english-letter" id="english-lesson-term">Hello</div>
-              <div id="english-lesson-translation">Привет</div>
-              <div class="fc-english-pronunciation" id="english-lesson-pronunciation">хэлоу</div>
-              <button type="button" class="fc-small-button" id="english-lesson-speak">Обычная скорость</button><button type="button" class="fc-small-button" id="english-lesson-speak-slow">Медленно</button>
-            </div>
-            <p id="english-lesson-example"></p>
-            <p id="english-lesson-example-ru" class="fc-english-example-translation"></p>
-            <div class="fc-english-lesson-actions">
-              <button type="button" class="fc-small-button" id="english-lesson-again">Повторить</button>
-              <button type="button" class="fc-primary-button" id="english-lesson-known">Знаю это</button>
-            </div>
+            <section class="fc-english-grammar fc-english-lesson-rule">
+              <div class="fc-eyebrow">Правило урока</div>
+              <h3 id="english-lesson-rule-title">Главное правило</h3>
+              <p id="english-lesson-rule-text">Короткое объяснение правила.</p>
+              <p class="fc-english-grammar-rule" id="english-lesson-rule-formula"></p>
+              <p class="fc-english-grammar-example" id="english-lesson-rule-example"></p>
+            </section>
+            <section class="fc-english-lesson-words">
+              <h3>Пять новых слов</h3>
+              <div id="english-lesson-words" class="fc-english-answer-list"></div>
+            </section>
+            <section class="fc-english-lesson-exercises">
+              <h3>Пять упражнений</h3>
+              <div id="english-lesson-exercises"></div>
+            </section>
             <p id="english-lesson-feedback" role="status" aria-live="polite"></p>
+            <button type="button" class="fc-primary-button" id="english-lesson-complete" disabled>Завершить урок</button>
           </div>
           <details class="fc-english-grammar" id="english-grammar">
             <summary><span><strong id="english-grammar-heading">Грамматика</strong><small id="english-grammar-progress">0 из 10 тем изучено</small></span><span aria-hidden="true">⌄</span></summary>
@@ -546,10 +550,15 @@
           <p id="english-word-feedback" role="status" aria-live="polite"></p>
         </div>
         <div class="fc-english-view" data-english-view="games" hidden>
-          <h2>Игры</h2><p>Короткая тренировка слов — без оценок и спешки.</p><div class="fc-english-game-modes"><button type="button" class="fc-small-button" data-english-game-mode="translate" aria-pressed="true">Перевод</button><button type="button" class="fc-small-button" data-english-game-mode="listen" aria-pressed="false">На слух</button></div>
-          <div class="fc-english-word-card"><div class="fc-english-letter" id="english-game-term">water</div><button type="button" class="fc-small-button" id="english-game-speak">Прослушать</button></div>
-          <div class="fc-english-answer-list" id="english-game-answers"></div><p id="english-game-feedback" role="status" aria-live="polite"></p>
-          <button type="button" class="fc-small-button" id="english-game-next">Следующее слово</button>
+          <h2>Игры</h2>
+          <p>Три самостоятельных режима тренировки.</p>
+          <div class="fc-english-game-modes" role="group" aria-label="Выбрать игру">
+            <button type="button" class="fc-small-button" data-english-game="pairs" aria-pressed="true">Найди пару</button>
+            <button type="button" class="fc-small-button" data-english-game="builder" aria-pressed="false">Конструктор фраз</button>
+            <button type="button" class="fc-small-button" data-english-game="sprint" aria-pressed="false">Спринт · 30 секунд</button>
+          </div>
+          <div id="english-game-stage" class="fc-english-game-stage"></div>
+          <p id="english-game-feedback" role="status" aria-live="polite"></p>
         </div>
         <div class="fc-english-view" data-english-view="reading" hidden>
           <h2>Чтение и IT-словарь</h2>
@@ -557,7 +566,8 @@
           <article class="fc-english-reading-card">
             <h3>A small software project</h3>
             <p>Every <button type="button" class="fc-english-inline-word" data-read-word="project" data-read-translation="проект">project</button> starts with an idea. A <button type="button" class="fc-english-inline-word" data-read-word="developer" data-read-translation="разработчик">developer</button> writes <button type="button" class="fc-english-inline-word" data-read-word="code" data-read-translation="код">code</button> and tests the result. If an <button type="button" class="fc-english-inline-word" data-read-word="error" data-read-translation="ошибка">error</button> appears, the team finds the cause and fixes it. Good <button type="button" class="fc-english-inline-word" data-read-word="documentation" data-read-translation="документация">documentation</button> helps everyone understand the system.</p>
-            <div id="english-reading-word-card" class="fc-english-reading-word" hidden><strong id="english-reading-term"></strong><span id="english-reading-translation"></span><button type="button" class="fc-small-button" id="english-reading-speak">Прослушать</button></div>
+            <div id="english-reading-word-card" class="fc-english-reading-word" hidden><strong id="english-reading-term"></strong><span id="english-reading-translation"></span><button type="button" class="fc-small-button" id="english-reading-speak">Прослушать</button><button type="button" class="fc-small-button" id="english-reading-save">Добавить в мой словарь</button></div>
+            <section class="fc-english-reading-dictionary"><h3>Мой словарь из чтения</h3><div id="english-reading-dictionary-list"><p class="fc-form-hint">Здесь появятся сохранённые слова.</p></div></section>
           </article>
           <h3>IT-словарь</h3>
           <div class="fc-english-it-terms">
