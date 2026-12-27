@@ -826,6 +826,17 @@
     state.level = level;
     state.mode = "placement";
     state.lessonCursor = 0;
+    state.completedLevels = Array.isArray(state.completedLevels) ? state.completedLevels : [];
+    state.completedLessons = Array.isArray(state.completedLessons) ? state.completedLessons : [];
+    const levelIndex = levels.indexOf(level);
+    levels.slice(1, levelIndex + 1).forEach((previousLevel) => {
+      if (!state.completedLevels.includes(previousLevel)) state.completedLevels.push(previousLevel);
+      state.completedLessons.push(previousLevel + ":placement-complete");
+      words.filter((word) => word.level === previousLevel).forEach((word) => {
+        if (!state.known.includes(word.id)) state.known.push(word.id);
+      });
+    });
+    state.known = canonicalizeWordIds(state.known);
     persist();
     $("#english-placement").hidden = true;
     $("#english-placement-result").hidden = false;
@@ -897,6 +908,7 @@
   $("#english-close").addEventListener("click", () => {
     app.hidden = true;
     document.getElementById("english-card").hidden = false;
+    stopSprint();
     if ("speechSynthesis" in window) speechSynthesis.cancel();
   });
   document.querySelectorAll("[data-section-target]").forEach((button) => {
@@ -933,9 +945,41 @@
       $("#english-reading-term").textContent = button.dataset.readWord;
       $("#english-reading-translation").textContent = button.dataset.readTranslation;
       $("#english-reading-word-card").hidden = false;
+      $("#english-reading-save").textContent = state.readingDictionary.some((item) => item.en.toLowerCase() === button.dataset.readWord.toLowerCase()) ? "Уже в словаре" : "Добавить в мой словарь";
     });
   });
   $("#english-reading-speak").addEventListener("click", () => speak($("#english-reading-term").textContent, 0.82));
+  const renderReadingDictionary = () => {
+    const area = $("#english-reading-dictionary-list");
+    area.replaceChildren();
+    if (!state.readingDictionary.length) {
+      const empty = document.createElement("p"); empty.className = "fc-form-hint"; empty.textContent = "Здесь появятся сохранённые слова."; area.append(empty); return;
+    }
+    state.readingDictionary.forEach((item, index) => {
+      const row = document.createElement("div"); row.className = "fc-english-dictionary-row";
+      const label = document.createElement("span"); label.textContent = item.en + " — " + item.ru;
+      const remove = document.createElement("button"); remove.type = "button"; remove.className = "fc-small-button"; remove.textContent = "Убрать"; remove.dataset.dictionaryRemove = String(index);
+      row.append(label, remove); area.append(row);
+    });
+  };
+  $("#english-reading-save").addEventListener("click", () => {
+    const en = $("#english-reading-term").textContent.trim();
+    const ru = $("#english-reading-translation").textContent.trim();
+    if (!en || !ru) return;
+    if (!state.readingDictionary.some((item) => item.en.toLowerCase() === en.toLowerCase())) {
+      state.readingDictionary.push({ en, ru, savedAt: new Date().toISOString() });
+      persist();
+    }
+    $("#english-reading-save").textContent = "Сохранено";
+    renderReadingDictionary();
+  });
+  $("#english-reading-dictionary-list").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-dictionary-remove]");
+    if (!button) return;
+    state.readingDictionary.splice(Number(button.dataset.dictionaryRemove), 1);
+    persist(); renderReadingDictionary();
+  });
+  renderReadingDictionary();
   $("#english-grammar-topic").addEventListener("change", () => { grammarIndex = Number($("#english-grammar-topic").value) || 0; renderGrammar(); });
   $("#english-grammar-next").addEventListener("click", () => { grammarIndex = (grammarIndex + 1) % grammarCatalog().length; renderGrammar(); });
   app.querySelectorAll("[data-english-tab]").forEach((button) => {
@@ -1004,19 +1048,45 @@
     $("#english-lesson").hidden = true;
     $("#english-onboarding").hidden = false;
   });
-  $("#english-lesson-speak").addEventListener("click", () => speak(lessonCatalog()[lessonIndex].en, 0.82));
-  $("#english-lesson-speak-slow").addEventListener("click", () => speak(lessonCatalog()[lessonIndex].en, 0.62));
-  $("#english-lesson-known").addEventListener("click", () => {
-    const word = lessonCatalog()[lessonIndex];
-    if (!state.known.includes(word.id)) state.known.push(word.id);
-    scheduleReview(word.id, "good");
+  $("#english-lesson-words").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-lesson-speak]");
+    if (!button) return;
+    const word = currentLessonWords.find((item) => String(item.id) === button.dataset.lessonSpeak);
+    if (word) speak(word.en, 0.82);
+  });
+  $("#english-lesson-exercises").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-lesson-exercise]");
+    if (!button || button.disabled) return;
+    const index = Number(button.dataset.lessonExercise);
+    const word = currentLessonWords[index];
+    if (!word) return;
+    const correct = Number(button.dataset.lessonAnswer) === Number(word.id);
+    lessonExerciseAnswers[index] = correct;
+    const group = button.closest(".fc-english-lesson-exercise");
+    group.querySelectorAll("button").forEach((item) => { item.disabled = true; });
+    const result = group.querySelector("[data-lesson-result]");
+    if (result) result.textContent = correct ? "Верно!" : "Правильный ответ: " + word.ru + ".";
+    const answered = Object.keys(lessonExerciseAnswers).length;
+    $("#english-lesson-feedback").textContent = "Выполнено упражнений: " + answered + " из " + currentLessonWords.length + ".";
+    $("#english-lesson-complete").disabled = answered < currentLessonWords.length;
+  });
+  $("#english-lesson-complete").addEventListener("click", () => {
+    if (Object.keys(lessonExerciseAnswers).length < currentLessonWords.length || !currentLessonWords.length) return;
+    currentLessonWords.forEach((word, index) => {
+      if (!state.known.includes(word.id)) state.known.push(word.id);
+      scheduleReview(word.id, lessonExerciseAnswers[index] ? "good" : "again");
+    });
+    const lessonKey = state.level + ":" + Math.floor(state.lessonCursor / 5);
+    if (!state.completedLessons.includes(lessonKey)) state.completedLessons.push(lessonKey);
     state.lessons += 1;
-    state.lessonCursor = (lessonIndex + 1) % lessonCatalog().length;
+    state.lessonCursor += currentLessonWords.length;
+    const catalog = lessonCatalog();
+    if (state.lessonCursor >= catalog.length && !state.completedLevels.includes(state.level)) state.completedLevels.push(state.level);
+    state.known = canonicalizeWordIds(state.known);
     persist();
     renderLesson();
-    $("#english-lesson-feedback").textContent = "Сохранено. Следующая карточка готова.";
+    $("#english-lesson-feedback").textContent = "Урок сохранён. Правильных ответов: " + Object.values(lessonExerciseAnswers).filter(Boolean).length + " из 5.";
   });
-  $("#english-lesson-again").addEventListener("click", () => speak(lessonCatalog()[lessonIndex].en));
   app.querySelectorAll("[data-english-review-filter]").forEach((button) => {
     button.addEventListener("click", () => {
       reviewFilter = button.dataset.englishReviewFilter;
@@ -1052,17 +1122,59 @@
     persist();
     renderWord();
   });
-  $("#english-game-speak").addEventListener("click", () => {
-    const catalog = wordCatalog();
-    const word = catalog[(gameIndex * 7 + 3) % catalog.length];
-    if (word) speak(word.en);
+  app.querySelectorAll("[data-english-game]").forEach((button) => {
+    button.addEventListener("click", () => setGameMode(button.dataset.englishGame));
   });
-  app.querySelectorAll("[data-english-game-mode]").forEach((button) => {
-    button.addEventListener("click", () => {
-      gameMode = button.dataset.englishGameMode === "listen" ? "listen" : "translate";
-      renderGame();
-    });
+  $("#english-game-stage").addEventListener("click", (event) => {
+    const pair = event.target.closest("[data-pair-index]");
+    if (pair && activeGameMode === "pairs") {
+      const index = Number(pair.dataset.pairIndex);
+      if (pairMatched.has(index) || pairOpen.includes(index) || pairOpen.length >= 2) return;
+      pairOpen.push(index);
+      pair.textContent = pairCards[index].value;
+      if (pairOpen.length === 2) {
+        const [left, right] = pairOpen;
+        if (pairCards[left].id === pairCards[right].id && pairCards[left].side !== pairCards[right].side) {
+          pairMatched.add(left); pairMatched.add(right);
+          pairOpen = [];
+          pairOpen.length = 0;
+          pairMatched.forEach((matched) => { const node = $("#english-pairs-grid").querySelector('[data-pair-index="' + matched + '"]'); if (node) { node.disabled = true; node.classList.add("is-matched"); } });
+          const pairs = pairMatched.size / 2;
+          $("#english-game-feedback").textContent = "Найдено пар: " + pairs + " из 4.";
+          if (pairs === 4) { state.correct += 4; state.answered += 4; persist(); $("#english-game-feedback").textContent = "Отлично! Все четыре пары найдены."; }
+        } else {
+          const wrong = [...pairOpen]; pairOpen = [];
+          window.setTimeout(() => wrong.forEach((item) => { const node = $("#english-pairs-grid")?.querySelector('[data-pair-index="' + item + '"]'); if (node && !pairMatched.has(item)) node.textContent = "？"; }), 650);
+        }
+      }
+      return;
+    }
+    const action = event.target.closest("[data-game-action]")?.dataset.gameAction;
+    if (action === "pairs-next") { gameIndex += 1; renderPairsGame(); return; }
+    if (action === "builder-reset") { renderBuilderGame(); return; }
+    if (action === "builder-check") {
+      const correct = builderSelection.length === builderSentence.length && builderSelection.every((value, index) => value === index);
+      $("#english-game-feedback").textContent = correct ? "Верно! Предложение собрано." : "Пока не совпадает. Попробуй изменить порядок.";
+      if (correct) { state.correct += 1; state.answered += 1; persist(); }
+      return;
+    }
+    if (action === "sprint-start") { startSprint(); return; }
+    const builder = event.target.closest("[data-builder-index]");
+    if (builder && activeGameMode === "builder" && !builder.disabled) {
+      const index = Number(builder.dataset.builderIndex);
+      builderSelection.push(index); builder.disabled = true;
+      $("#english-builder-target").textContent = builderSelection.map((item) => builderSentence[item]).join(" ");
+      return;
+    }
+    const sprintAnswer = event.target.closest("[data-sprint-correct]");
+    if (sprintAnswer && activeGameMode === "sprint" && sprintTimer) {
+      const correct = sprintAnswer.dataset.sprintCorrect === "true";
+      state.answered += 1;
+      if (correct) { sprintScore += 1; state.correct += 1; }
+      $("#english-sprint-score").textContent = "Верных ответов: " + sprintScore;
+      renderSprintQuestion();
+      persist();
+    }
   });
-  $("#english-game-next").addEventListener("click", () => { gameIndex += 1; renderGame(); });
   updateStats();
 })();
