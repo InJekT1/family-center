@@ -963,11 +963,12 @@
     if (!state.readingDictionary.length) {
       const empty = document.createElement("p"); empty.className = "fc-form-hint"; empty.textContent = "Здесь появятся сохранённые слова."; area.append(empty); return;
     }
-    state.readingDictionary.forEach((item, index) => {
+    state.readingDictionary.forEach((item) => {
       const row = document.createElement("div"); row.className = "fc-english-dictionary-row";
       const label = document.createElement("span"); label.textContent = item.en + " — " + item.ru;
-      const remove = document.createElement("button"); remove.type = "button"; remove.className = "fc-small-button"; remove.textContent = "Убрать"; remove.dataset.dictionaryRemove = String(index);
-      row.append(label, remove); area.append(row);
+      const speakButton = document.createElement("button"); speakButton.type = "button"; speakButton.className = "fc-small-button"; speakButton.textContent = "Аудио";
+      speakButton.addEventListener("click", () => speak(item.en, 0.82));
+      row.append(label, speakButton); area.append(row);
     });
   };
   $("#english-reading-save").addEventListener("click", () => {
@@ -980,12 +981,6 @@
     }
     $("#english-reading-save").textContent = "Сохранено";
     renderReadingDictionary();
-  });
-  $("#english-reading-dictionary-list").addEventListener("click", (event) => {
-    const button = event.target.closest("[data-dictionary-remove]");
-    if (!button) return;
-    state.readingDictionary.splice(Number(button.dataset.dictionaryRemove), 1);
-    persist(); renderReadingDictionary();
   });
   renderReadingDictionary();
   $("#english-grammar-topic").addEventListener("change", () => { grammarIndex = Number($("#english-grammar-topic").value) || 0; renderGrammar(); });
