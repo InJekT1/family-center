@@ -165,9 +165,9 @@ class PremiumDashboardAssetTests(unittest.TestCase):
         self.assertIn('event.key !== "Escape"', birthdays)
         self.assertIn('birthdaySearch = ""', birthdays)
 
-    def test_weekly_menu_uses_native_picker_when_available(self):
-        self.assertIn("picker.showPicker()", self.script)
-        self.assertIn("picker.click()", self.script)
+    def test_removed_weekly_menu_copy_form_has_no_dead_frontend_handler(self):
+        self.assertNotIn('id="weekly-menu-copy-form"', self.template)
+        self.assertNotIn('weekly-menu-copy-form', self.script)
 
     def test_mandatory_payments_can_be_filtered_by_status(self):
         finance = (ROOT / "static/v2/finance.js").read_text(encoding="utf-8")
