@@ -155,5 +155,37 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         self.assertIn("checkedForCheckout", script)
         self.assertIn("Закрыть покупку", script)
 
+    def test_trash_menu_supports_selected_and_all_cart_deletion(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn('id="shopping-trash-open"', template)
+        self.assertIn('id="shopping-trash-select"', template)
+        self.assertIn('id="shopping-trash-delete-all"', template)
+        self.assertIn('id="shopping-selection-toggle"', template)
+        self.assertIn('Удалить всю корзину', script)
+        self.assertIn('deleteShoppingItems(ids)', script)
+
+    def test_store_groups_expand_independently_and_sort_by_count(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn('activeShoppingStoreGroup', script)
+        self.assertIn('aria-expanded', script)
+        self.assertIn('groupedShoppingItems', script)
+        self.assertIn('Number(b.active_count || 0)', script)
+        self.assertIn('Выберите магазин выше, чтобы открыть его список товаров.', script)
+
+    def test_refresh_does_not_reset_section_or_scroll_and_recipe_menu_opens_dialog(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        styles = (root / "static/v2/premium.css").read_text(encoding="utf-8")
+        self.assertIn('if (dashboard.hidden) setView(true);', script)
+        self.assertNotIn('window.scrollTo({ top: 0, behavior: "smooth" });', script)
+        self.assertIn('document.getElementById("meal-slot-dialog").showModal();', script)
+        self.assertIn('id="meal-slot-type"', template)
+        self.assertIn('initial-scale=1.0', template)
+        self.assertIn('font-size: 16px;', styles)
+
 if __name__ == "__main__":
     unittest.main()
