@@ -162,7 +162,7 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn("canonicalId: registry.identity(word.en, word.ru)", self.script)
 
     def test_imported_vocabulary_is_level_scoped_and_deduplicated_in_priority_order(self):
-        self.assertIn('const words = (window.FC_ENGLISH_A1_FULL || [])', self.script)
+        self.assertIn('const buildWordCatalog = () => (window.FC_ENGLISH_A1_FULL || [])', self.script)
         self.assertIn('concat(legacyLevelWords, importedVocabulary())', self.script)
         self.assertIn('const seen = new Set()', self.script)
         self.assertIn('if (seen.has(key)) return false;', self.script)
@@ -434,7 +434,7 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn('const deferredSources = [', self.loader)
         self.assertIn('"/assets/v2/english_content_c1.js"', self.loader)
         self.assertIn('"/assets/v2/english_content_c2.js"', self.loader)
-        self.assertIn('ensureDeferred().catch', self.loader)
+        self.assertIn('ensureDeferred().then(() => window.FCV2EnglishRefreshVocabulary?.()).catch', self.loader)
         self.assertIn('deferredSources.every((src) => loaded.has(src))', self.loader)
         self.assertIn('link.rel = "prefetch"', self.loader)
         self.assertIn('requestIdleCallback(prefetch', self.loader)
