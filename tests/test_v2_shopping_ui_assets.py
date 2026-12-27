@@ -210,6 +210,38 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         self.assertIn('const connectors = new Set(["без", "с", "со", "для", "из", "от", "до", "на", "в", "во", "к", "по", "под", "над", "при"])', script)
         self.assertIn('explicitParts.flatMap((part) => splitWordsSmartly(part))', script)
 
+    def test_mobile_shopping_and_recipe_archive_are_compact_and_not_duplicated(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        styles = (root / "static/v2/premium.css").read_text(encoding="utf-8")
+
+        self.assertIn("@media (max-width: 768px) {\n  .fc-heading { display: none !important; }", styles)
+        self.assertIn("min-height: 40px !important;", styles)
+        self.assertIn("padding: 6px 10px !important;", styles)
+        self.assertIn("border-bottom: 1px solid var(--fc-border) !important;", styles)
+        self.assertIn("font-size: 17px !important;", styles)
+        self.assertIn('id="shopping-trash-open"', template)
+        self.assertLess(template.index('id="shopping-trash-open"'), template.index('id="shopping-card"'))
+        self.assertNotIn("fc-shopping-list-tools", template)
+
+        self.assertNotIn('id="shopping-history-list"', template)
+        self.assertNotIn('id="shopping-receipts-list"', template)
+        self.assertEqual(template.count('id="shopping-history-archive-list"'), 1)
+        self.assertEqual(template.count('id="shopping-receipts-archive-list"'), 1)
+        self.assertIn('const historyList = document.getElementById("shopping-history-archive-list")', script)
+        self.assertIn('const receiptsList = document.getElementById("shopping-receipts-archive-list")', script)
+        self.assertNotIn("syncShoppingArchive", script)
+        self.assertIn('row.className = "fc-data-row fc-recipe-row"', script)
+        self.assertIn('openRecipe.textContent = "Открыть"', script)
+        self.assertNotIn('ingredientSummary.textContent = "Выбрать ингредиенты"', script)
+        self.assertNotIn('summary.textContent = "Изменить рецепт"', script)
+        self.assertIn('id="recipe-detail-shopping"', template)
+        self.assertIn('id="recipe-detail-delete"', template)
+        self.assertIn('id="meal-slot-error"', template)
+        self.assertIn('class="fc-text-button fc-dialog-close"', template)
+        self.assertIn('document.getElementById("meal-slot-error")', script)
+
     def test_store_repeat_button_stays_inside_its_declared_container_scope(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static/v2/today.js").read_text(encoding="utf-8")
