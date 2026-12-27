@@ -57,6 +57,7 @@
       .catch((error) => { deferredLoading = null; throw error; });
     return deferredLoading;
   };
+  window.FCV2EnglishEnsureDeferred = ensureDeferred;
 
 
   // Warm the cache after the first paint. The full module remains unexecuted
