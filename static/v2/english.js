@@ -926,7 +926,8 @@
     button.addEventListener("click", () => {
       if (button.dataset.sectionTarget !== "development") {
         app.hidden = true;
-        document.getElementById("english-card").hidden = false;
+        // The section navigator owns tile visibility; never unhide English after it hides Today cards.
+        stopSprint();
       }
     });
   });
