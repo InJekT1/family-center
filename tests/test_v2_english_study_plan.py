@@ -10,6 +10,7 @@ class EnglishStudyPlanTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.template = (ROOT / "templates/v2/today.html").read_text(encoding="utf-8")
+        cls.loader = (ROOT / "static/v2/english_loader.js").read_text(encoding="utf-8")
         cls.planner = (ROOT / "static/v2/english_study_plan.js").read_text(encoding="utf-8")
         cls.a2 = (ROOT / "static/v2/english_content_a2.js").read_text(encoding="utf-8")
         cls.levels = {
@@ -19,9 +20,9 @@ class EnglishStudyPlanTests(unittest.TestCase):
 
     def test_planner_is_loaded_after_all_progress_providers(self):
         for path in ("/assets/v2/english.js", "/assets/v2/english_assessment.js", "/assets/v2/english_study_plan.js"):
-            self.assertIn(path, self.template)
-        self.assertLess(self.template.index("/assets/v2/english.js"), self.template.index("/assets/v2/english_assessment.js"))
-        self.assertLess(self.template.index("/assets/v2/english_assessment.js"), self.template.index("/assets/v2/english_study_plan.js"))
+            self.assertIn(path, self.loader)
+        self.assertLess(self.loader.index("/assets/v2/english.js"), self.loader.index("/assets/v2/english_assessment.js"))
+        self.assertLess(self.loader.index("/assets/v2/english_assessment.js"), self.loader.index("/assets/v2/english_study_plan.js"))
 
     def test_recommendations_cover_due_words_and_both_error_queues(self):
         for marker in ("fc-v2-english-progress-v3:", "fc-v2-english-assessments:", "fc-v2-english-practice-skills:",
