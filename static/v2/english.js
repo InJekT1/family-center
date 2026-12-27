@@ -105,6 +105,7 @@
   let currentLessonWords = [], lessonExerciseAnswers = {};
   let activeGameMode = "pairs", sprintTimer = null, sprintRemaining = 30, sprintScore = 0;
   let pairCards = [], pairOpen = [], pairMatched = new Set(), builderSentence = [], builderSelection = [];
+  let currentBuilderWord = null, currentSprintWord = null;
 
   const validIds = new Set([...alphabet, ...words].map((word) => word.id));
   const persist = () => {
@@ -688,6 +689,7 @@
   const renderBuilderGame = () => {
     const catalog = wordCatalog();
     const word = catalog[(gameIndex * 5 + 2) % Math.max(1, catalog.length)];
+    currentBuilderWord = word || null;
     let sentence = String(word && word.example || "I like learning English.");
     sentence = sentence.replace(/[.!?]+$/, "");
     builderSentence = sentence.split(/\s+/);
@@ -721,6 +723,7 @@
     const catalog = wordCatalog();
     if (!catalog.length) return;
     const word = catalog[Math.floor(Math.random() * catalog.length)];
+    currentSprintWord = word;
     const prompt = $("#english-sprint-prompt"); prompt.textContent = word.en;
     const choices = [word, ...catalog.filter((item) => item.id !== word.id).sort(() => Math.random() - 0.5).slice(0, 3)].sort(() => Math.random() - 0.5);
     const area = $("#english-sprint-answers"); area.replaceChildren();
@@ -1143,10 +1146,18 @@
           pairOpen.length = 0;
           pairMatched.forEach((matched) => { const node = $("#english-pairs-grid").querySelector('[data-pair-index="' + matched + '"]'); if (node) { node.disabled = true; node.classList.add("is-matched"); } });
           const pairs = pairMatched.size / 2;
+          const matchedWord = wordCatalog().find((item) => item.id === pairCards[left].id);
+          if (matchedWord) scheduleReview(matchedWord.id, "good");
+          state.correct += 1; state.answered += 1; persist();
           $("#english-game-feedback").textContent = "Найдено пар: " + pairs + " из 4.";
-          if (pairs === 4) { state.correct += 4; state.answered += 4; persist(); $("#english-game-feedback").textContent = "Отлично! Все четыре пары найдены."; }
+          if (pairs === 4) $("#english-game-feedback").textContent = "Отлично! Все четыре пары найдены.";
         } else {
           const wrong = [...pairOpen]; pairOpen = [];
+          wrong.forEach((item) => {
+            const wrongWord = wordCatalog().find((entry) => entry.id === pairCards[item].id);
+            if (wrongWord) scheduleReview(wrongWord.id, "again");
+          });
+          state.answered += 1; persist();
           window.setTimeout(() => wrong.forEach((item) => { const node = $("#english-pairs-grid")?.querySelector('[data-pair-index="' + item + '"]'); if (node && !pairMatched.has(item)) node.textContent = "？"; }), 650);
         }
       }
@@ -1158,7 +1169,10 @@
     if (action === "builder-check") {
       const correct = builderSelection.length === builderSentence.length && builderSelection.every((value, index) => value === index);
       $("#english-game-feedback").textContent = correct ? "Верно! Предложение собрано." : "Пока не совпадает. Попробуй изменить порядок.";
-      if (correct) { state.correct += 1; state.answered += 1; persist(); }
+      state.answered += 1;
+      if (currentBuilderWord) scheduleReview(currentBuilderWord.id, correct ? "good" : "again");
+      if (correct) state.correct += 1;
+      persist();
       return;
     }
     if (action === "sprint-start") { startSprint(); return; }
@@ -1173,6 +1187,7 @@
     if (sprintAnswer && activeGameMode === "sprint" && sprintTimer) {
       const correct = sprintAnswer.dataset.sprintCorrect === "true";
       state.answered += 1;
+      if (currentSprintWord) scheduleReview(currentSprintWord.id, correct ? "good" : "again");
       if (correct) { sprintScore += 1; state.correct += 1; }
       $("#english-sprint-score").textContent = "Верных ответов: " + sprintScore;
       renderSprintQuestion();
