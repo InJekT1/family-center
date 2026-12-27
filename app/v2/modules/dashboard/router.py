@@ -9,7 +9,7 @@ from ...modules.identity.dependencies import build_current_user_dependency
 from ...modules.identity.models import User
 from ...modules.tasks.service import list_family_tasks, serialize_task
 from ...modules.calendar.service import list_family_events, serialize_event
-from ...modules.shopping.service import list_items, serialize_item
+from ...modules.shopping.service import list_items, serialize_item, store_summary
 from ...modules.meals.service import list_week, list_dated_slots
 from ...modules.recipes.service import list_recipes, serialize_recipe
 from ...modules.birthdays.service import list_birthdays
@@ -90,6 +90,7 @@ def build_dashboard_router(session_dependency):
             "shopping": {
                 "active_count": len(shopping_items),
                 "items": [serialize_item(item) for item in shopping_items],
+                "stores": store_summary(db, user),
             },
             "meals": {
                 "week": weekly_meals,
