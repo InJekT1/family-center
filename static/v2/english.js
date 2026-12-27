@@ -359,9 +359,9 @@
   const A1_WORD_TARGET = 700;
   const dailySteps = [
     { title: "Новые слова", duration: 5, description: "Пройди несколько карточек, послушай произношение и прочитай примеры.", view: "learn" },
-    { title: "Практика", duration: 7, description: "Закрепи слова в игре «Перевод». Сначала попробуй ответить без подсказок.", view: "games" },
+    { title: "Практика", duration: 7, description: "Найди пары английских слов и их переводов.", view: "games" },
     { title: "Повторение", duration: 5, description: "Открой карточки слов и повтори те, которые уже пора освежить.", view: "words" },
-    { title: "Проверка", duration: 3, description: "Переключи игру на режим «На слух» и проверь, узнаёшь ли слова без текста.", view: "games" }
+    { title: "Проверка", duration: 3, description: "Проверь себя в 30-секундном спринте.", view: "games" }
   ];
   const localDayKey = (date = new Date()) => {
     return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
@@ -1004,8 +1004,7 @@
       $("#english-lesson").hidden = false;
       renderLesson();
     } else if (step.view === "games") {
-      gameMode = state.daily.step === 3 ? "listen" : "translate";
-      renderGame();
+      setGameMode(state.daily.step === 3 ? "sprint" : "pairs");
     } else if (step.view === "words") {
       renderWord();
     }
