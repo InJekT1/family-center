@@ -436,6 +436,7 @@ def repeat_latest_store_purchase(db: Session, user: User, store_name: str) -> li
 def checkout_active_items(
     db: Session, user: User, store_name: str, total: float, add_to_budget: bool,
     timezone_name: str = "Europe/Moscow", item_ids: list[int] | None = None,
+    fund_account_id: int | None = None,
 ) -> dict | None:
     """Persist a receipt for the selected checked items (or all active items for legacy callers)."""
     from zoneinfo import ZoneInfo
@@ -455,7 +456,7 @@ def checkout_active_items(
     try:
         if add_to_budget and user.family_id is None:
             raise ValueError("Личный список не связан с семейным бюджетом. Отключите запись расхода.")
-        if add_to_budget:
+        if add_to_budget and user.family_id:
             period = get_or_create_current_period(
                 db, user.family_id, today=now_local.date(), timezone_name=timezone_name
             )
@@ -469,6 +470,15 @@ def checkout_active_items(
             )
             db.add(transaction)
             db.flush()
+
+        if fund_account_id is not None:
+            from ...modules.finance.service import spend_shopping_fund
+            balance_after = spend_shopping_fund(
+                db, user, fund_account_id, total,
+                "Оплата чека" + ((" · " + store_name) if store_name else ""),
+            )
+            if balance_after is None:
+                raise ValueError("Выбранный фонд не найден")
 
         receipt = ShoppingReceipt(
             family_id=user.family_id, created_by=user.id, store_name=store_name,
