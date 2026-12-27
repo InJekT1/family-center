@@ -330,6 +330,30 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn("@media(prefers-reduced-motion:reduce)", self.styles)
 
 
+    def test_english_is_a_development_tile_with_a_full_screen_six_part_hub(self):
+        customizer = (ROOT / "static/v2/dashboard_customizer.js").read_text(encoding="utf-8")
+        self.assertIn('id="english-card" data-section="development"', self.template)
+        self.assertIn('id="english-open"', self.template)
+        self.assertNotIn('id="english-card" data-section="today"', self.template)
+        self.assertIn('id="english-hub" class="fc-english-hub"', self.template)
+        for target in ("learn", "words", "mistakes", "games", "reading", "stats"):
+            self.assertIn(f'data-english-hub-target="{target}"', self.template)
+            self.assertIn(f'target === "{target}"', self.script) if target == "mistakes" else None
+        self.assertIn('position:fixed!important;inset:0', self.styles)
+        self.assertIn('state.level ? "hub" : "learn"', self.script)
+        self.assertIn('data-english-hub-target', self.script)
+        self.assertIn('state.hidden = Array.isArray(state.hidden) ? state.hidden.filter(id => id !== "english-card") : []', customizer)
+        self.assertIn('card.dataset.section === "today"', customizer)
+
+    def test_english_reading_and_it_glossary_are_available_from_the_hub(self):
+        self.assertIn('data-english-view="reading"', self.template)
+        for word in ("project", "developer", "code", "error", "documentation"):
+            self.assertIn(f'data-read-word="{word}"', self.template)
+        self.assertIn("english-reading-speak", self.template)
+        self.assertIn("english-it-terms", self.template)
+        self.assertIn('app.querySelectorAll("[data-read-word]")', self.script)
+
+
 if __name__ == "__main__":
     unittest.main()
 
