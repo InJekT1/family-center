@@ -74,6 +74,8 @@
       toolbar.querySelectorAll("[data-layout]").forEach(button => button.setAttribute("aria-pressed", String(state.layout === button.dataset.layout)));
       cards().forEach(card => { const key = card.id || card.dataset.fcUxKey; card.classList.toggle("fc-user-hidden", Boolean(state.hidden?.includes(key))); card.classList.toggle("fc-user-collapsed", Boolean(state.collapsed?.includes(key))); });
       if (Array.isArray(state.order)) state.order.forEach(id => { const card=cards().find(c=>(c.id || c.dataset.fcUxKey)===id); if(card)grid.appendChild(card); });
+      const activeSection = document.documentElement.dataset.fcSection;
+      if (activeSection && typeof window.FCV2SetSection === "function") window.FCV2SetSection(activeSection);
     };
     toolbar.querySelectorAll("[data-collapse]").forEach(button => button.addEventListener("click", () => {
       const collapse = button.dataset.collapse === "all";
