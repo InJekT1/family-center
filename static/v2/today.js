@@ -1383,7 +1383,7 @@
     if (!accountId || !Number.isFinite(amount) || amount <= 0) { error.textContent = "Укажите сумму больше нуля."; error.hidden = false; return; }
     button.disabled = true; error.hidden = true;
     try {
-      await apiRequest("/api/v2/finance/accounts/" + accountId + "/adjust", {
+      await apiRequest("/api/v2/finance/accounts/shopping-funds/" + accountId + "/topup", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "add", amount: Number(amount.toFixed(2)), comment: "Пополнение фонда из общего бюджета" })
       });
