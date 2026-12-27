@@ -304,11 +304,17 @@
         <div class="fc-shopping-entry" id="shopping-entry">
           <form class="fc-quick-form fc-shopping-form" id="quick-shopping-form">
             <input name="title" maxlength="200" placeholder="Добавить продукт…" aria-label="Добавить продукт" autocomplete="off" required>
-            <select name="store_name" aria-label="Магазин"><option value="">Магазин</option></select>
-            <button type="button" class="fc-shopping-voice" id="shopping-voice-button" aria-label="Голосовой ввод" title="Надиктовать продукты">🎙</button>
+            <select name="store_name" aria-label="Магазин"><option value="">Без магазина</option><option value="__manage_stores__">＋ Добавить / изменить магазины</option></select>
+            <button type="button" class="fc-shopping-voice" id="shopping-voice-button" aria-label="Начать голосовой ввод" title="Надиктовать продукты">🎙</button>
+            <button type="button" class="fc-shopping-voice-stop" id="shopping-voice-stop" hidden>Стоп</button>
             <button type="submit" aria-label="Добавить товар">＋</button>
           </form>
           <div class="fc-product-suggestions" id="shopping-product-suggestions" role="listbox" aria-label="Подходящие товары" hidden></div>
+          <div class="fc-shopping-voice-panel" id="shopping-voice-panel" hidden>
+            <div class="fc-shopping-voice-live"><span class="fc-shopping-voice-dot"></span><strong>Идёт запись</strong><span id="shopping-voice-elapsed">Говорите…</span></div>
+            <div class="fc-shopping-voice-meter" id="shopping-voice-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <p id="shopping-voice-transcript" class="fc-shopping-voice-transcript">Слушаю вас…</p>
+          </div>
           <p class="fc-shopping-voice-status" id="shopping-voice-status" aria-live="polite"></p>
         </div>
 
@@ -321,6 +327,12 @@
           <p id="shopping-filter-summary" class="fc-form-hint" aria-live="polite"></p>
           <div class="fc-data-list" id="shopping-store-summary" aria-live="polite"><p class="fc-list-empty">Сводка по магазинам появится здесь.</p></div>
           <button type="button" class="fc-text-button" id="shopping-stores-toggle" aria-controls="shopping-store-summary" hidden aria-expanded="false">Показать все магазины</button>
+          <div class="fc-shopping-selection-bar" id="shopping-selection-bar">
+            <label><input type="checkbox" id="shopping-select-all"> Выбрать все</label>
+            <span id="shopping-selected-count">Выбрано: 0</span>
+            <button type="button" class="fc-small-button" id="shopping-delete-selected" disabled>Удалить выбранные</button>
+            <button type="button" class="fc-text-button" id="shopping-clear-all">Очистить корзину</button>
+          </div>
           <div class="fc-data-list" id="shopping-list"><p class="fc-list-empty">Список пока пуст.</p></div>
           <button type="button" class="fc-text-button" id="shopping-items-toggle" aria-controls="shopping-list" hidden aria-expanded="false">Показать все товары</button>
           <button type="button" class="fc-primary-button" id="shopping-purchase-all" hidden>Завершить покупку</button>
@@ -431,10 +443,11 @@
         <form id="shopping-checkout-form" class="fc-meal-form" method="dialog">
           <div class="fc-card-head"><h2 id="shopping-checkout-title">Завершить покупку</h2><button type="button" class="fc-text-button" data-dialog-close="shopping-checkout-dialog" aria-label="Закрыть">✕</button></div>
           <p id="shopping-checkout-count" class="fc-form-hint"></p>
+          <input type="hidden" name="item_ids">
           <label>Магазин<input name="store_name" maxlength="100" placeholder="Где покупали"></label>
           <label>Сумма чека, ₽<input name="receipt_total" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00"></label>
           <label class="fc-check-line"><input name="add_to_budget" type="checkbox" checked> Записать расход в семейный бюджет</label>
-          <p class="fc-form-hint">Сумма будет записана как расход в категории «Продукты». После закрытия активные товары перейдут в историю.</p>
+          <p class="fc-form-hint">Сумма будет записана как расход в категории «Продукты». После закрытия отмеченные товары перейдут в историю покупок.</p>
           <button type="submit" class="fc-primary-button">Закрыть чек</button>
         </form>
       </dialog>
