@@ -210,10 +210,19 @@ def _add_ingredients_to_shopping(
 
 
 def add_weekly_ingredients_to_shopping(
-    db: Session, user: User, store_name: str = ""
+    db: Session, user: User, store_name: str = "", selected_ingredients: list[str] | None = None
 ) -> dict:
+    available = weekly_ingredients(db, user)
+    if selected_ingredients is None:
+        selected = available
+    else:
+        available_by_key = {item.casefold(): item for item in available}
+        requested = {item.casefold() for item in selected_ingredients}
+        if not requested or not requested.issubset(available_by_key):
+            raise ValueError("Выбранный ингредиент отсутствует в недельном меню")
+        selected = [item for item in available if item.casefold() in requested]
     result = _add_ingredients_to_shopping(
-        db, user, weekly_ingredients(db, user), store_name, "Из недельного меню"
+        db, user, selected, store_name, "Из недельного меню"
     )
     return {"source": "weekly_menu", **result}
 
