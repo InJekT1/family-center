@@ -24,10 +24,8 @@ def upgrade():
         sa.Column("notes", sa.Text(), nullable=False, server_default=""),
     )
     op.create_index("ix_shopping_receipt_lines_v2_receipt_id", "shopping_receipt_lines_v2", ["receipt_id"])
-    op.create_index("ix_shopping_receipt_lines_v2_receipt", "shopping_receipt_lines_v2", ["receipt_id"])
 
 
 def downgrade():
-    op.drop_index("ix_shopping_receipt_lines_v2_receipt", table_name="shopping_receipt_lines_v2")
     op.drop_index("ix_shopping_receipt_lines_v2_receipt_id", table_name="shopping_receipt_lines_v2")
     op.drop_table("shopping_receipt_lines_v2")
