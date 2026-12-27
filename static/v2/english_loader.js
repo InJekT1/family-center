@@ -10,8 +10,6 @@
     "/assets/v2/english_content_a2.js",
     "/assets/v2/english_content_b1.js",
     "/assets/v2/english_content_b2.js",
-    "/assets/v2/english_content_c1.js",
-    "/assets/v2/english_content_c2.js",
     "/assets/v2/english_practice.js",
     "/assets/v2/english_practice_levels.js",
     "/assets/v2/english.js",
@@ -19,9 +17,14 @@
     "/assets/v2/english_study_plan.js",
     "/assets/v2/english_sync.js"
   ];
+  const deferredSources = [
+    "/assets/v2/english_content_c1.js",
+    "/assets/v2/english_content_c2.js"
+  ];
   const loaded = new Set();
   let ready = false;
   let loading = null;
+  let deferredLoading = null;
 
   const loadScript = (src) => new Promise((resolve, reject) => {
     const script = document.createElement("script");
@@ -47,12 +50,19 @@
     });
     return loading;
   };
+  const ensureDeferred = () => {
+    if (deferredSources.every((src) => loaded.has(src))) return Promise.resolve();
+    if (deferredLoading) return deferredLoading;
+    deferredLoading = Promise.all(deferredSources.filter((src) => !loaded.has(src)).map(loadScript))
+      .catch((error) => { deferredLoading = null; throw error; });
+    return deferredLoading;
+  };
 
 
   // Warm the cache after the first paint. The full module remains unexecuted
   // until the user opens English, so the dashboard does not pay its parse cost.
   const prefetch = () => {
-    sources.forEach((src) => {
+    [...sources, ...deferredSources].forEach((src) => {
       if (document.querySelector('link[rel="prefetch"][href="' + src + '"]')) return;
       const link = document.createElement("link");
       link.rel = "prefetch";
@@ -85,6 +95,15 @@
       button.disabled = false;
       button.removeAttribute("aria-busy");
       button.click();
+      // C1/C2 course packs are large and not needed for the initial A1–B2 experience.
+      // Load them in the background so the learning workspace opens sooner.
+      ensureDeferred().catch((error) => {
+        const syncStatus = document.getElementById("english-sync-status");
+        if (syncStatus) {
+          syncStatus.hidden = false;
+          syncStatus.textContent = error.message || "Не удалось загрузить расширенные уровни C1–C2.";
+        }
+      });
     } catch (error) {
       if (status) {
         status.hidden = false;
@@ -95,4 +114,26 @@
       button.focus();
     }
   }, true);
-})();
+
+  document.addEventListener("click", async (event) => {
+    const trigger = event.target.closest?.("#english-set-level");
+    if (!trigger) return;
+    const level = document.getElementById("english-manual-level")?.value;
+    if (level !== "C1" && level !== "C2") return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    trigger.disabled = true;
+    try {
+      await ensureDeferred();
+      trigger.click();
+    } catch (error) {
+      const syncStatus = document.getElementById("english-sync-status");
+      if (syncStatus) {
+        syncStatus.hidden = false;
+        syncStatus.textContent = error.message || "Не удалось загрузить материалы выбранного уровня.";
+      }
+    } finally {
+      trigger.disabled = false;
+    }
+  }, true);
+ })();
