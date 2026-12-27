@@ -1440,3 +1440,14 @@ html[data-fc-section="shopping"] #family-status-card {
     font-size: 16px !important;
   }
 }
+
+
+/* Compact two-column envelopes above the shopping tabs. */
+.fc-shopping-funds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 14px; }
+.fc-shopping-fund { min-width: 0; padding: 13px; border: 1px solid var(--fc-border); border-radius: 17px; background: linear-gradient(145deg, var(--fc-surface-raised), var(--fc-surface)); }
+.fc-shopping-fund-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--fc-muted); font-size: 12px; }
+.fc-shopping-fund-balance { display: block; margin: 8px 0 3px; font-size: clamp(19px, 5vw, 25px); line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.fc-shopping-fund-limit { min-height: 30px; margin: 0 0 9px; color: var(--fc-green); font-size: 10px; line-height: 1.4; }
+.fc-shopping-fund.is-empty .fc-shopping-fund-limit { color: var(--fc-red); }
+.fc-shopping-fund .fc-small-button { min-height: 34px; padding: 0 10px; font-size: 11px; }
+@media (max-width: 380px) { .fc-shopping-fund { padding: 10px; } .fc-shopping-fund-balance { font-size: 19px; } }
