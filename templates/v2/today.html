@@ -32,7 +32,11 @@
         <label for="login-username">Логин</label>
         <input id="login-username" name="username" autocomplete="username" required maxlength="120">
         <label for="login-password">Пароль</label>
-        <input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="1024">
+        <div class="fc-password-field">
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="1024" aria-describedby="login-password-hint">
+          <button type="button" class="fc-password-toggle" data-password-toggle="login-password" aria-label="Показать пароль" aria-pressed="false">Показать</button>
+        </div>
+        <p id="login-password-hint" class="fc-password-hint">Проверьте раскладку клавиатуры и регистр букв. Пароль вводится с учётом пробелов.</p>
         <button type="submit" class="fc-primary-button" id="login-submit">Войти</button>
         <p id="login-message" class="fc-login-message" role="status" aria-live="polite"></p>
       </form>
@@ -44,7 +48,11 @@
         <label for="register-username">Логин</label>
         <input id="register-username" name="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_.-]{2,31}" autocomplete="username" required>
         <label for="register-password">Пароль</label>
-        <input id="register-password" name="password" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required>
+        <div class="fc-password-field">
+          <input id="register-password" name="password" type="password" minlength="12" maxlength="1024" autocomplete="new-password" aria-describedby="register-password-hint" required>
+          <button type="button" class="fc-password-toggle" data-password-toggle="register-password" aria-label="Показать пароль" aria-pressed="false">Показать</button>
+        </div>
+        <p id="register-password-hint" class="fc-password-hint">Не менее 12 символов. Можно использовать длинную фразу из нескольких слов. Учитываются заглавные и строчные буквы, цифры и пробелы.</p>
         <button type="submit" class="fc-primary-button" id="register-submit">Создать аккаунт</button>
         <button type="button" class="fc-text-button" id="show-login">У меня уже есть аккаунт</button>
         <p id="registration-message" class="fc-login-message" role="status" aria-live="polite"></p>
