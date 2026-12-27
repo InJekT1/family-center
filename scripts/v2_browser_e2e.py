@@ -84,7 +84,7 @@ def run_browser_checks(base_url: str) -> None:
 
         page.goto(base_url, wait_until="domcontentloaded")
         viewport_meta = page.locator('meta[name="viewport"]').get_attribute("content") or ""
-        assert "initial-scale=0.9" in viewport_meta, f"Unexpected default mobile scale: {viewport_meta}"
+        assert "initial-scale=1.0" in viewport_meta, f"Unexpected default mobile scale: {viewport_meta}"
         assert "user-scalable=yes" in viewport_meta, f"Pinch zoom is disabled: {viewport_meta}"
         page.locator("#login-panel").wait_for(state="visible")
         assert page.get_by_role("heading", name="Войти в Family Center").is_visible()
