@@ -2192,10 +2192,14 @@
     try {
       const receipt = await apiRequest("/api/v2/shopping/items/checkout", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ store_name: store, receipt_total: Number(Number(amount).toFixed(2)), add_to_budget: addToBudget,
+          fund_account_id: values.get("fund_account_id") ? Number(values.get("fund_account_id")) : null,
           item_ids: JSON.parse(values.get("item_ids") || "[]") }) });
       document.getElementById("shopping-checkout-dialog").close();
       (JSON.parse(values.get("item_ids") || "[]") || []).forEach((id) => selectedShoppingIds.delete(id));
       await showDashboard();
+      await loadShoppingFunds();
+      receiptsLoaded = false;
+      if (document.getElementById("shopping-workspace")?.dataset.shoppingTab === "archive") await loadShoppingReceipts(true);
       updateShoppingSelectionControls();
       document.getElementById("dashboard-note").textContent = addToBudget
         ? "Чек №" + receipt.id + " сохранён. Расход " + Number(amount).toFixed(2) + " ₽ записан в бюджет."
