@@ -31,7 +31,8 @@ def list_recipes(db: Session, user: User, search: str = "", category: str = "") 
 
 
 def get_recipe(db: Session, user: User, recipe_id: int) -> Recipe | None:
-    scope = Recipe.family_id == user.family_id if user.family_id is not None else and_(Recipe.family_id.is_(None), Recipe.owner_id == user.id)
+    personal_scope = and_(Recipe.family_id.is_(None), Recipe.owner_id == user.id)
+    scope = or_(Recipe.family_id == user.family_id, personal_scope) if user.family_id is not None else personal_scope
     recipe = db.scalar(select(Recipe).where(Recipe.id == recipe_id, scope))
     return recipe if recipe and _visible_to_user(recipe, user) else None
 
