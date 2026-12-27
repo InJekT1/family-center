@@ -519,7 +519,12 @@
       speakButton.className = "fc-small-button";
       speakButton.textContent = "Аудио";
       speakButton.dataset.lessonSpeak = String(word.id);
-      row.append(copy, speakButton);
+      const slowButton = document.createElement("button");
+      slowButton.type = "button";
+      slowButton.className = "fc-small-button";
+      slowButton.textContent = "Медленно";
+      slowButton.dataset.lessonSpeakSlow = String(word.id);
+      row.append(copy, speakButton, slowButton);
       wordsArea.append(row);
     });
     const exercises = $("#english-lesson-exercises");
@@ -1052,10 +1057,11 @@
     $("#english-onboarding").hidden = false;
   });
   $("#english-lesson-words").addEventListener("click", (event) => {
-    const button = event.target.closest("[data-lesson-speak]");
+    const button = event.target.closest("[data-lesson-speak], [data-lesson-speak-slow]");
     if (!button) return;
-    const word = currentLessonWords.find((item) => String(item.id) === button.dataset.lessonSpeak);
-    if (word) speak(word.en, 0.82);
+    const wordId = button.dataset.lessonSpeak || button.dataset.lessonSpeakSlow;
+    const word = currentLessonWords.find((item) => String(item.id) === wordId);
+    if (word) speak(word.en, button.dataset.lessonSpeakSlow ? 0.62 : 0.82);
   });
   $("#english-lesson-exercises").addEventListener("click", (event) => {
     const button = event.target.closest("[data-lesson-exercise]");
