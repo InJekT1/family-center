@@ -674,6 +674,8 @@
     const filledSlots = weekItems.filter((item) => Boolean(item.recipe_title || item.custom_title)).length;
     const mealSummary = document.getElementById("meal-week-summary");
     if (mealSummary) mealSummary.textContent = dayNames[selectedWeekDay] + " · заполнено " + filledSlots + " из 21 приёма пищи за неделю";
+    const mealProgress = document.getElementById("meal-week-progress");
+    if (mealProgress) mealProgress.textContent = "Готовность меню: " + Math.round(filledSlots / 21 * 100) + "%";
     mealDayButtons.forEach((button) => {
       const active = Number(button.dataset.mealDay) === selectedWeekDay;
       button.setAttribute("aria-pressed", String(active));
