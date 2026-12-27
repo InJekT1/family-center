@@ -74,12 +74,15 @@ class PremiumDashboardAssetTests(unittest.TestCase):
         self.assertIn('params.set("room", room)', home)
         self.assertIn('params.set("shared", shared)', home)
 
-    def test_shopping_store_summary_is_loaded_and_rendered(self):
+    def test_shopping_store_summary_api_is_loaded_and_accordion_counts_pending_items(self):
         self.assertIn('id="shopping-store-summary"', self.template)
         self.assertIn('"/api/v2/shopping/items/stores/summary"', self.script)
         self.assertIn("snapshot.shopping.stores = shoppingStores.items || []", self.script)
-        self.assertIn("store.active_count", self.script)
-        self.assertIn("store.purchased_count", self.script)
+        # The compact store-summary strip is intentionally hidden in the current
+        # mobile-first layout; accordion counts are computed from the live list.
+        self.assertIn('storeSummary.hidden = true', self.script)
+        self.assertIn('const pendingCount = items.filter((item) => !item.is_purchased).length', self.script)
+        self.assertIn('heading.textContent = storeName + " (" + pendingCount + ")"', self.script)
 
     def test_calendar_can_show_only_events_or_only_tasks(self):
         calendar = (ROOT / "static/v2/calendar.js").read_text(encoding="utf-8")
