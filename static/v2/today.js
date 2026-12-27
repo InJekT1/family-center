@@ -700,7 +700,6 @@
       if ([...select.options].some((option) => option.value === selected)) select.value = selected;
     };
     fillRecipeSelect("meal-recipe-select");
-    fillRecipeSelect("dated-recipe-select");
     const recipeList = document.getElementById("recipe-list");
     recipeList.replaceChildren();
     const recipeSearch = document.getElementById("recipe-search");
@@ -1688,6 +1687,19 @@
       if (result.total > result.items.length) { const more = document.createElement("p"); more.className = "fc-list-empty"; more.textContent = "Показаны последние " + result.items.length + " из " + result.total + " чеков."; receiptsList.append(more); }
     } catch (error) { const failed = document.createElement("p"); failed.className = "fc-list-empty"; failed.textContent = error.message; receiptsList.append(failed); }
   });
+  document.querySelector('[data-shopping-tab="archive"]')?.addEventListener("click", () => {
+    if (historyList && historyList.hidden) historyToggle?.click();
+    if (receiptsList && receiptsList.hidden) receiptsToggle?.click();
+  });
+  const syncShoppingArchive = () => {
+    const historyArchive = document.getElementById("shopping-history-archive-list");
+    const receiptsArchive = document.getElementById("shopping-receipts-archive-list");
+    if (historyArchive && historyList) historyArchive.replaceChildren(...[...historyList.children].map((node) => node.cloneNode(true)));
+    if (receiptsArchive && receiptsList) receiptsArchive.replaceChildren(...[...receiptsList.children].map((node) => node.cloneNode(true)));
+  };
+  historyList?.addEventListener("DOMSubtreeModified", syncShoppingArchive);
+  receiptsList?.addEventListener("DOMSubtreeModified", syncShoppingArchive);
+
   document.getElementById("shopping-receipt-repeat")?.addEventListener("click", async (event) => {
     const button = event.currentTarget; const receiptId = button.dataset.receiptId; if (!receiptId) return; button.disabled = true;
     try {
@@ -1855,6 +1867,67 @@
       productSuggestions.hidden = true;
     }
   });
+  const voiceButton = document.getElementById("shopping-voice-button");
+  const voiceStatus = document.getElementById("shopping-voice-status");
+  const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const splitDictatedProducts = (phrase) => phrase
+    .replace(/[.!?]+$/g, "")
+    .split(/[,;]+|\\s+и\\s+/i)
+    .map((item) => item.trim().replace(/^(?:и|а)\\s+/i, "").replace(/\\s+/g, " "))
+    .filter((item) => item.length > 1);
+  voiceButton?.addEventListener("click", () => {
+    if (!SpeechRecognitionAPI) {
+      if (voiceStatus) voiceStatus.textContent = "Голосовой ввод недоступен в этом браузере. Попробуйте Safari с разрешённым доступом к микрофону.";
+      return;
+    }
+    const recognition = new SpeechRecognitionAPI();
+    recognition.lang = "ru-RU";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    voiceButton.classList.add("is-listening");
+    voiceButton.disabled = true;
+    if (voiceStatus) voiceStatus.textContent = "Слушаю…";
+    recognition.onresult = async (event) => {
+      const phrase = event.results?.[0]?.[0]?.transcript || "";
+      const products = splitDictatedProducts(phrase);
+      if (!products.length) {
+        if (voiceStatus) voiceStatus.textContent = "Не удалось распознать названия продуктов.";
+        return;
+      }
+      const storeName = quickShoppingForm?.elements.store_name.value || "";
+      let added = 0;
+      try {
+        for (const title of products) {
+          await apiRequest("/api/v2/shopping/items", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title, quantity: "", store_name: storeName })
+          });
+          added += 1;
+        }
+        if (voiceStatus) voiceStatus.textContent = "Добавлено продуктов: " + added + ".";
+        await showDashboard();
+      } catch (error) {
+        if (voiceStatus) voiceStatus.textContent = "Добавлено " + added + " из " + products.length + ". " + error.message;
+        await showDashboard();
+      }
+    };
+    recognition.onerror = (event) => {
+      if (voiceStatus) voiceStatus.textContent = event.error === "not-allowed"
+        ? "Разрешите доступ к микрофону в настройках браузера."
+        : "Не удалось распознать речь. Попробуйте ещё раз.";
+    };
+    recognition.onend = () => {
+      voiceButton.classList.remove("is-listening");
+      voiceButton.disabled = false;
+    };
+    try { recognition.start(); }
+    catch (_) {
+      voiceButton.classList.remove("is-listening");
+      voiceButton.disabled = false;
+      if (voiceStatus) voiceStatus.textContent = "Не удалось запустить микрофон. Повторите попытку.";
+    }
+  });
+
   productInput?.addEventListener("keydown", (event) => {
     if (event.key === "Escape") productSuggestions.hidden = true;
   });
@@ -1944,6 +2017,36 @@
     } finally {
       button.disabled = false;
     }
+  });
+
+  document.getElementById("meal-slot-dialog-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const hiddenForm = document.getElementById("quick-meal-form");
+    const recipeId = document.getElementById("meal-slot-recipe").value;
+    const customTitle = document.getElementById("meal-slot-custom-title").value.trim();
+    const submit = event.currentTarget.querySelector('button[type="submit"]');
+    submit.disabled = true;
+    try {
+      await apiRequest("/api/v2/meals/week/" + hiddenForm.elements.day_index.value + "/" + hiddenForm.elements.meal_type.value, {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ recipe_id: recipeId ? Number(recipeId) : null, custom_title: customTitle })
+      });
+      document.getElementById("meal-slot-dialog").close();
+      await showDashboard();
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+    } finally { submit.disabled = false; }
+  });
+  document.getElementById("meal-slot-clear")?.addEventListener("click", async () => {
+    const form = document.getElementById("quick-meal-form");
+    const button = document.getElementById("meal-slot-clear");
+    button.disabled = true;
+    try {
+      await apiRequest("/api/v2/meals/week/" + form.elements.day_index.value + "/" + form.elements.meal_type.value, { method: "DELETE" });
+      document.getElementById("meal-slot-dialog").close();
+      await showDashboard();
+    } catch (error) { document.getElementById("dashboard-note").textContent = error.message; }
+    finally { button.disabled = false; }
   });
 
   document.getElementById("quick-dated-meal-form")?.addEventListener("submit", async (event) => {
