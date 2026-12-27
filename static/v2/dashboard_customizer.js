@@ -19,7 +19,7 @@
     });
     const hasSavedLayout = (() => { try { return localStorage.getItem(KEY) !== null; } catch (_) { return false; } })();
     const state = read();
-    state.hidden = Array.isArray(state.hidden) ? state.hidden : [];
+    state.hidden = Array.isArray(state.hidden) ? state.hidden.filter(id => id !== "english-card") : [];
     state.collapsed = Array.isArray(state.collapsed) ? state.collapsed : [];
     state.order = Array.isArray(state.order) ? state.order : [];
     state.compact = hasSavedLayout ? Boolean(state.compact) : true;
