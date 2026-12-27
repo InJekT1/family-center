@@ -14,6 +14,7 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         cls.script = (ROOT / "static/v2/english.js").read_text(encoding="utf-8")
         cls.level_practice = (ROOT / "static/v2/english_practice_levels.js").read_text(encoding="utf-8")
         cls.styles = (ROOT / "static/v2/premium.css").read_text(encoding="utf-8")
+        cls.loader = (ROOT / "static/v2/english_loader.js").read_text(encoding="utf-8")
 
     def test_server_progress_summary_includes_due_review_and_mistake_counts(self):
         self.assertIn("summary.review_due_count", self.script)
@@ -92,7 +93,7 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         for level in ("a2", "b1", "b2", "c1", "c2"):
             asset = f"english_content_{level}.js"
             self.assertIn(asset, self.template)
-            self.assertLess(self.template.index(asset), self.template.index("/assets/v2/english.js"))
+            self.assertLess(self.loader.index(asset), self.loader.index("/assets/v2/english.js"))
             source = (ROOT / "static/v2" / asset).read_text(encoding="utf-8")
             self.assertIn(f"FC_ENGLISH_CONTENT.{level.upper()}", source)
             self.assertIn("window.FC_ENGLISH_CONTENT", source)
@@ -135,8 +136,8 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn("window.FamilyEnglishWordRegistry", registry)
         self.assertIn("cumulativeCount", registry)
         self.assertIn("registerLevel", registry)
-        self.assertIn("english_vocabulary_registry.js", self.template)
-        self.assertLess(self.template.index("english_vocabulary_registry.js"), self.template.index("english_content_a2.js"))
+        self.assertIn("english_vocabulary_registry.js", self.loader)
+        self.assertLess(self.loader.index("english_vocabulary_registry.js"), self.loader.index("english_content_a2.js"))
         self.assertIn("registerVocabularyLevels", self.script)
         self.assertIn("registry.registerLevel(level.toLowerCase(), items)", self.script)
         self.assertIn('registry.cumulativeCount((state.level || "A1").toLowerCase())', self.script)
@@ -171,8 +172,8 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn("FC_ENGLISH_A1_FULL", self.script)
         self.assertIn("const legacyLevelWords = [[", self.script)
         self.assertIn('id="english-a1-count"', self.template)
-        self.assertIn("english_a1_full.js", self.template)
-        self.assertLess(self.template.index("english_a1_full.js"), self.template.index("/assets/v2/english.js"))
+        self.assertIn("english_a1_full.js", self.loader)
+        self.assertLess(self.loader.index("english_a1_full.js"), self.loader.index("/assets/v2/english.js"))
         self.assertIn('id="english-lesson-example-ru"', self.template)
         self.assertIn('$("#english-lesson-example-ru").textContent = word.exampleRu || "";', self.script)
         self.assertNotIn("english_a1_extra.js", self.template)
@@ -217,7 +218,7 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn("state.grammarCorrect += 1", self.script)
         self.assertEqual(self.script.count('$("#english-grammar-topic").addEventListener'), 1)
         self.assertNotIn('$("#english-grammar-topic").addEventListener', self.script.split("const showView =", 1)[1].split("const updateLevel =", 1)[0])
-        self.assertIn("english_grammar_a1.js", self.template)
+        self.assertIn("english_grammar_a1.js", self.loader)
 
     def test_a2_reading_dialogue_and_exam_practice_is_loaded(self):
         practice = (ROOT / "static/v2/english_practice.js").read_text(encoding="utf-8")
@@ -225,9 +226,9 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
                        "data-practice-mode", "data-practice-next", "fc-v2-english-practice-v1:",
                        "aria-live", "questionsFor"):
             self.assertIn(marker, practice)
-        self.assertIn("english_practice.js", self.template)
-        self.assertLess(self.template.index("english_content_a2.js"), self.template.index("english_practice.js"))
-        self.assertLess(self.template.index("english_practice.js"), self.template.index("/assets/v2/english.js"))
+        self.assertIn("english_practice.js", self.loader)
+        self.assertLess(self.loader.index("english_content_a2.js"), self.loader.index("english_practice.js"))
+        self.assertLess(self.loader.index("english_practice.js"), self.loader.index("/assets/v2/english.js"))
         self.assertIn('data-english-view="learn"', self.template)
         self.assertEqual(len(re.findall(r'data-english-tab="(learn|words|games|stats)"', self.template)), 4)
 
@@ -238,9 +239,9 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
                        "english-practice-draft", "data-lp-criteria",
                        "fc-v2-english-practice-skills", "/api/v2/auth/me"):
             self.assertIn(marker, practice)
-        self.assertIn("english_practice_levels.js", self.template)
-        self.assertLess(self.template.index("english_content_c2.js"), self.template.index("english_practice_levels.js"))
-        self.assertLess(self.template.index("english_practice_levels.js"), self.template.index("/assets/v2/english.js"))
+        self.assertIn("english_practice_levels.js", self.loader)
+        self.assertLess(self.template.index("english_content_c2.js"), self.loader.index("english_practice_levels.js"))
+        self.assertLess(self.loader.index("english_practice_levels.js"), self.loader.index("/assets/v2/english.js"))
         self.assertIn("B1|B2|C1|C2", practice)
         for level in ("B1", "B2", "C1", "C2"):
             source = (ROOT / f"static/v2/english_content_{level.lower()}.js").read_text(encoding="utf-8")
@@ -257,7 +258,7 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
             self.assertIn(marker, practice)
         self.assertIn('data-practice-mode="listening"', practice)
         self.assertIn('data-practice-mode="writing"', practice)
-        self.assertIn("english_practice.js", self.template)
+        self.assertIn("english_practice.js", self.loader)
 
     def test_advanced_practice_uses_content_schemas_and_counts_attempts_separately(self):
         practice = (ROOT / "static/v2/english_practice_levels.js").read_text(encoding="utf-8")
@@ -319,7 +320,7 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
                        "english-stat-best-exam", "english-stat-weak-topics"):
             self.assertIn(marker, self.template)
         self.assertIn("english_assessment.js", self.template)
-        self.assertLess(self.template.index("/assets/v2/english.js"),
+        self.assertLess(self.loader.index("/assets/v2/english.js"),
                         self.template.index("/assets/v2/english_assessment.js"))
         self.assertEqual(len(re.findall(r'data-english-tab="(learn|words|games|stats)"', self.template)), 4)
 
