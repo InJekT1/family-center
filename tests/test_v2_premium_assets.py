@@ -75,7 +75,7 @@ class PremiumDashboardAssetTests(unittest.TestCase):
         self.assertIn('params.set("shared", shared)', home)
 
     def test_shopping_store_summary_api_is_loaded_and_accordion_counts_pending_items(self):
-        self.assertIn('id="shopping-store-summary"', self.template)
+        self.assertNotIn('id="shopping-store-summary"', self.template)
         self.assertIn('"/api/v2/shopping/items/stores/summary"', self.script)
         self.assertIn("snapshot.shopping.stores = shoppingStores.items || []", self.script)
         # The compact store-summary strip is intentionally hidden in the current
