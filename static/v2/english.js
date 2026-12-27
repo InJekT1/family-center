@@ -903,6 +903,9 @@
     try {
       await loadProgressForCurrentUser();
       await loadServerProgressSummary();
+      if (state.level === "C1" || state.level === "C2") {
+        await window.FCV2EnglishEnsureDeferred?.();
+      }
       renderReadingDictionary();
       showView(state.level ? "hub" : "learn");
       $("#english-onboarding").hidden = !!state.level;
