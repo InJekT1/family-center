@@ -905,7 +905,7 @@ input, select, textarea { color-scheme: inherit; }
 #shopping-card .fc-shopping-form button { min-width: 44px; min-height: 44px; }
 #shopping-workspace[data-shopping-tab="menu"] #shopping-card { display: none; }
 #shopping-workspace[data-shopping-tab="list"] #meals-card { display: none; }
-#shopping-workspace[data-shopping-tab="archive"] #shopping-card > :not(.fc-card-head):not(#shopping-history-toggle):not(#shopping-history-list):not(#shopping-history-clear),
+#shopping-workspace[data-shopping-tab="archive"] #shopping-card > :not(.fc-card-head):not(#shopping-history-toggle):not(#shopping-history-list):not(#shopping-history-clear):not(#shopping-receipts-toggle):not(#shopping-receipts-list),
 #shopping-workspace[data-shopping-tab="archive"] #meals-card > :not(.fc-meal-tools) {
   display: none !important;
 }
@@ -952,3 +952,21 @@ input, select, textarea { color-scheme: inherit; }
 @keyframes fc-shopping-sheet-in { from { transform:translateY(16px); opacity:.6; } to { transform:translateY(0); opacity:1; } }
 @media (max-width:600px) { .fc-shopping-dialog { width:100%; max-width:none; margin:auto 0 0; border-radius:22px 22px 0 0; padding:20px 16px calc(18px + env(safe-area-inset-bottom)); } }
 @media (prefers-reduced-motion:reduce) { .fc-shopping-dialog[open] { animation:none; } }
+
+
+/* Receipt archive and recipe detail controls use the same light/dark theme tokens. */
+.fc-shopping-receipt-row { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:10px; }
+.fc-shopping-receipt-amount { white-space:nowrap; font-size:13px; font-variant-numeric:tabular-nums; }
+.fc-shopping-receipt-total { margin:12px 0; padding-top:12px; border-top:1px solid var(--fc-border); font-size:18px; font-weight:750; font-variant-numeric:tabular-nums; }
+#shopping-receipts-list:not([hidden]) { display:grid; gap:8px; margin-top:10px; }
+#shopping-receipts-toggle { margin-top:8px; }
+#weekly-ingredients-options { display:grid; gap:7px; max-height:42dvh; overflow:auto; padding:4px 2px; }
+#recipe-detail-ingredients { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.55; }
+#recipe-detail-instructions { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.55; }
+#recipe-detail-dialog h3 { margin:14px 0 6px; font-size:13px; color:var(--fc-muted); }
+#recipe-detail-edit[hidden] { display:none !important; }
+@media (max-width:520px) {
+  .fc-shopping-receipt-row { grid-template-columns:minmax(0,1fr) auto; }
+  .fc-shopping-receipt-row .fc-shopping-receipt-amount { grid-column:2; grid-row:1; }
+  .fc-shopping-receipt-row .fc-small-button { grid-column:1 / -1; width:100%; }
+}
