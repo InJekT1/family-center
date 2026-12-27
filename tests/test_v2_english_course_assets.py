@@ -407,6 +407,11 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn('state.completedLevels.push(previousLevel)', self.script)
         self.assertIn('const levelIndex = levels.indexOf(level);', self.script)
 
+    def test_leaving_english_lets_section_navigation_control_tile_visibility(self):
+        handler = self.script.split('document.querySelectorAll("[data-section-target]")', 1)[1].split('$("#english-hub-back")', 1)[0]
+        self.assertIn("app.hidden = true", handler)
+        self.assertNotIn('document.getElementById("english-card").hidden = false', handler)
+
     def test_english_is_not_part_of_the_today_upcoming_plan(self):
         insights = (ROOT / "static/v2/daily_insights.js").read_text(encoding="utf-8")
         self.assertNotIn('title: "Английский"', insights)
