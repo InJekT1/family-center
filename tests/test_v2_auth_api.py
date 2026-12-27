@@ -55,6 +55,17 @@ class V2AuthApiTests(unittest.TestCase):
             headers={"x-csrf-token": csrf})
         self.assertEqual(bad.status_code, 401)
 
+    def test_login_username_is_case_insensitive_and_ignores_outer_spaces(self):
+        csrf = self.client.get("/api/v2/auth/csrf").json()["csrf_token"]
+        response = self.client.post(
+            "/api/v2/auth/login",
+            json={"username": "  TEST-USER  ", "password": "strong test password"},
+            headers={"x-csrf-token": csrf},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["authenticated"])
+        self.assertEqual(self.client.get("/api/v2/auth/me").status_code, 200)
+
     def test_login_throttle_persists_and_blocks_after_five_failures(self):
         csrf = self.client.get("/api/v2/auth/csrf").json()["csrf_token"]
         headers = {"x-csrf-token": csrf}
