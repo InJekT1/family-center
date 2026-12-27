@@ -124,6 +124,33 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         finally:
             solo.close()
 
+    def test_personal_recipe_remains_available_after_user_joins_family(self):
+        solo = TestClient(self.app)
+        try:
+            csrf = self.login(solo, "solo-cook")
+            created = solo.post("/api/v2/recipes", json={
+                "category": "Ужины", "title": "Личный суп",
+                "ingredients": "Морковь, картофель",
+                "instructions": "Сварить", "is_shared": False,
+            }, headers=self.headers(csrf))
+            self.assertEqual(created.status_code, 201, created.text)
+            recipe_id = created.json()["id"]
+
+            with Session(self.engine) as db:
+                user = db.query(User).filter(User.username == "solo-cook").one()
+                user.family_id = self.family_id
+                db.commit()
+
+            visible = solo.get("/api/v2/recipes")
+            self.assertEqual(visible.status_code, 200)
+            self.assertIn(recipe_id, {item["id"] for item in visible.json()["recipes"]})
+            added = solo.post(f"/api/v2/recipes/{recipe_id}/add-to-shopping",
+                json={}, headers=self.headers(csrf))
+            self.assertEqual(added.status_code, 200, added.text)
+            self.assertEqual(added.json()["created_count"], 2)
+        finally:
+            solo.close()
+
     def test_recipe_crud_and_private_visibility(self):
         recipe = self.create_recipe()
         recipe_id = recipe["id"]
