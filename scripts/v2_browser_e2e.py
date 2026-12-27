@@ -295,7 +295,12 @@ def run_browser_checks(base_url: str) -> None:
         assert server_progress.get("revision", 0) >= 1
 
         # A second isolated browser context must pull the same account's server progress.
-        second_context = browser.new_context(viewport={"width": 390, "height": 844})
+        second_context = browser.new_context(
+            viewport={"width": 390, "height": 844},
+            is_mobile=True,
+            has_touch=True,
+            device_scale_factor=3,
+        )
         second_page = second_context.new_page()
         second_page.goto(base_url, wait_until="domcontentloaded")
         second_page.locator("#login-panel").wait_for(state="visible")
