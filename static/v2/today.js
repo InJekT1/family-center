@@ -177,6 +177,7 @@
   let showAllShoppingStores = false;
   let activeShoppingStoreGroup = "";
   const expandedShoppingStores = new Set();
+  let shoppingAccordionInitialized = false;
   try { const savedStores = JSON.parse(localStorage.getItem("fc-v2-shopping-expanded-stores") || "[]"); if (Array.isArray(savedStores)) savedStores.forEach((name) => expandedShoppingStores.add(String(name))); } catch (_) {}
   const renderDashboard = (snapshot) => {
     latestDashboardSnapshot = snapshot;
@@ -563,6 +564,15 @@
       groupedStores.get(storeName).push(item);
     });
     const orderedStoreGroups = [...groupedStores.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], "ru"));
+    if (!shoppingAccordionInitialized) {
+      const availableStoreNames = new Set(orderedStoreGroups.map(([name]) => name));
+      for (const savedName of [...expandedShoppingStores]) {
+        if (!availableStoreNames.has(savedName)) expandedShoppingStores.delete(savedName);
+      }
+      if (orderedStoreGroups.length && !expandedShoppingStores.size) expandedShoppingStores.add(orderedStoreGroups[0][0]);
+      shoppingAccordionInitialized = true;
+      try { localStorage.setItem("fc-v2-shopping-expanded-stores", JSON.stringify([...expandedShoppingStores])); } catch (_) {}
+    }
     const visibleShoppingItems = orderedStoreGroups.flatMap(([, items]) => items);
     const shoppingItemsToggle = document.getElementById("shopping-items-toggle");
     if (shoppingItemsToggle) { shoppingItemsToggle.hidden = true; shoppingItemsToggle.setAttribute("aria-expanded", "true"); }
@@ -609,49 +619,6 @@
         });
         row.append(checkbox, copy, edit); rows.append(row);
       });
-    });
-    updateShoppingSelectionControls();
-          return;
-        }
-        checkbox.disabled = true;
-        try {
-          await apiRequest("/api/v2/shopping/items/" + item.id, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ is_purchased: checkbox.checked })
-          });
-          await showDashboard();
-        } catch (error) {
-          checkbox.checked = !checkbox.checked;
-          document.getElementById("dashboard-note").textContent = error.message;
-          checkbox.disabled = false;
-        }
-      });
-      const copy = document.createElement("span");
-      copy.className = "fc-shopping-copy";
-      const title = document.createElement("strong");
-      title.textContent = item.title;
-      const meta = document.createElement("small");
-      meta.textContent = [item.quantity, item.store_name].filter(Boolean).join(" · ");
-      copy.append(title, meta);
-      const edit = document.createElement("button");
-      edit.type = "button";
-      edit.className = "fc-text-button fc-shopping-edit";
-      edit.textContent = "✎";
-      edit.setAttribute("aria-label", "Редактировать: " + item.title);
-      edit.addEventListener("click", () => {
-        const dialog = document.getElementById("shopping-item-dialog");
-        const form = document.getElementById("shopping-item-edit-form");
-        form.elements.item_id.value = String(item.id);
-        form.elements.title.value = item.title || "";
-        form.elements.quantity.value = item.quantity || "";
-        form.elements.store_name.value = item.store_name || "";
-        form.elements.notes.value = item.notes || "";
-        if (typeof dialog.showModal === "function") dialog.showModal();
-        else document.getElementById("dashboard-note").textContent = "Ваш браузер не поддерживает диалог редактирования."; 
-      });
-      row.append(checkbox, copy, edit);
-      shoppingList.append(row);
     });
     updateShoppingSelectionControls();
 
@@ -1983,29 +1950,31 @@
   const splitDictatedProducts = (phrase) => {
     const normalized = String(phrase || "").replace(/[.!?]+$/g, "").trim();
     if (!normalized) return [];
-    const explicitParts = normalized.split(/[,;\n]+|\s+и\s+/i).map((part) => part.trim()).filter(Boolean);
-    const splitWordsSmartly = (part) => {
-      const words = part.replace(/^(?:и|а)\s+/i, "").split(/\s+/).filter(Boolean);
-      if (words.length < 2) return words;
-      const connectors = new Set(["без", "с", "со", "для", "из", "от", "до", "на", "в", "во", "к", "по", "под", "над", "при"]);
-      const products = [];
-      let pending = "";
-      words.forEach((word) => {
-        if (connectors.has(word.toLocaleLowerCase("ru-RU"))) {
-          pending = pending ? pending + " " + word : word;
-          return;
-        }
-        const item = pending ? pending + " " + word : word;
-        products.push(item);
-        pending = "";
-      });
-      if (pending && products.length) products[products.length - 1] += " " + pending;
-      else if (pending) products.push(pending);
-      return products;
-    };
-    return explicitParts.flatMap((part) => splitWordsSmartly(part))
-      .map((item) => item.trim().replace(/\s+/g, " "))
-      .filter((item) => item.length > 1);
+    const hasExplicitSeparators = /[,;\n]/.test(normalized);
+    const splitAtConjunctions = (value) => value.split(/\s+и\s+/i).map((part) => part.trim()).filter(Boolean);
+    const clean = (value) => value.trim().replace(/^\s*(?:и|а)\s+/i, "").replace(/\s+/g, " ");
+    if (hasExplicitSeparators) {
+      return normalized.split(/[,;\n]+/).flatMap(splitAtConjunctions).map(clean).filter((item) => item.length > 1);
+    }
+    const words = normalized.split(/\s+/).filter(Boolean);
+    const products = [];
+    const adjectiveEndings = /(?:ая|яя|ое|ее|ый|ий|ой|ые|ие|ого|его|ому|ему|ую|юю)$/i;
+    const units = new Set(["г", "гр", "грамм", "грамма", "граммов", "кг", "килограмм", "л", "литр", "литра", "мл", "миллилитр", "шт", "штук", "уп", "упаковка"]);
+    const connectors = new Set(["без", "с", "со", "для", "из", "от", "до", "на", "в", "во", "к", "по", "под", "над", "при"]);
+    for (let index = 0; index < words.length;) {
+      let item = words[index++];
+      const lower = item.toLocaleLowerCase("ru-RU");
+      if (/^\d+(?:[.,]\d+)?$/.test(item) && index < words.length && units.has(words[index].toLocaleLowerCase("ru-RU"))) {
+        item += " " + words[index++];
+        if (index < words.length && !connectors.has(words[index].toLocaleLowerCase("ru-RU"))) item += " " + words[index++];
+      } else if (adjectiveEndings.test(lower) && index < words.length) {
+        item += " " + words[index++];
+      } else if (connectors.has(lower) && index < words.length) {
+        item += " " + words[index++];
+      }
+      products.push(clean(item));
+    }
+    return products.filter((item) => item.length > 1);
   };
   const stopVoiceMeter = () => {
     if (voiceAnimationFrame) cancelAnimationFrame(voiceAnimationFrame);
