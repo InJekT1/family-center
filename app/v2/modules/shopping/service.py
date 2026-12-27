@@ -3,7 +3,7 @@ from datetime import date, datetime
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from ...modules.identity.models import User
+from ...modules.identity.models import User\nfrom ...modules.finance.models import FinanceTransaction\nfrom ...modules.finance.service import get_or_create_current_period\nfrom .models import ShoppingReceipt
 from .models import ShoppingItem
 from .schemas import ShoppingItemCreate, ShoppingItemUpdate
 
@@ -301,6 +301,127 @@ def repeat_latest_store_purchase(db: Session, user: User, store_name: str) -> li
         )
         for item in originals
     ]
+    db.add_all(copies)
+    db.commit()
+    for item in copies:
+        db.refresh(item)
+    return copies
+
+
+
+def checkout_active_items(
+    db: Session, user: User, store_name: str, total: float, add_to_budget: bool,
+    timezone_name: str = "Europe/Moscow",
+) -> dict | None:
+    """Persist receipt, purchase state and optional finance expense in one DB transaction."""
+    from zoneinfo import ZoneInfo
+
+    if user.family_id is None:
+        return None
+    active = list(db.scalars(select(ShoppingItem).where(
+        ShoppingItem.family_id == user.family_id,
+        ShoppingItem.is_purchased.is_(False),
+    ).order_by(ShoppingItem.created_at, ShoppingItem.id)).all())
+    if not active:
+        return None
+
+    now_local = datetime.now(ZoneInfo(timezone_name))
+    now = now_local.replace(tzinfo=None)
+    transaction = None
+    try:
+        if add_to_budget:
+            period = get_or_create_current_period(
+                db, user.family_id, today=now_local.date(), timezone_name=timezone_name
+            )
+            if period.status != "open":
+                raise ValueError("Финансовый период закрыт. Откройте период или отключите запись расхода.")
+            transaction = FinanceTransaction(
+                family_id=user.family_id, period_id=period.id, user_id=user.id,
+                entry_type="expense", category="Продукты", amount=round(total, 2),
+                comment=("Покупка · " + store_name if store_name else "Покупка · Family Center"),
+                is_personal=False, is_salary_contribution=False, occurred_at=now,
+            )
+            db.add(transaction)
+            db.flush()
+
+        receipt = ShoppingReceipt(
+            family_id=user.family_id, created_by=user.id, store_name=store_name,
+            total=round(total, 2),
+            finance_transaction_id=transaction.id if transaction else None,
+            purchased_at=now,
+        )
+        db.add(receipt)
+        db.flush()
+        for item in active:
+            item.is_purchased = True
+            item.purchased_at = now
+            item.receipt_id = receipt.id
+            item.updated_at = now
+        db.commit()
+        db.refresh(receipt)
+        return serialize_receipt(db, receipt, include_items=True)
+    except Exception:
+        db.rollback()
+        raise
+
+
+def serialize_receipt(db: Session, receipt: ShoppingReceipt, include_items: bool = False) -> dict:
+    items = list(db.scalars(select(ShoppingItem).where(
+        ShoppingItem.family_id == receipt.family_id,
+        ShoppingItem.receipt_id == receipt.id,
+    ).order_by(ShoppingItem.id)).all())
+    result = {
+        "id": receipt.id, "store_name": receipt.store_name, "total": round(receipt.total, 2),
+        "finance_transaction_id": receipt.finance_transaction_id,
+        "purchased_at": receipt.purchased_at.isoformat(),
+        "item_count": len(items),
+    }
+    if include_items:
+        result["items"] = [serialize_item(item) for item in items]
+    return result
+
+
+def list_receipts(db: Session, user: User, limit: int = 30, offset: int = 0) -> tuple[list[dict], int]:
+    if user.family_id is None:
+        return [], 0
+    base = select(ShoppingReceipt).where(ShoppingReceipt.family_id == user.family_id)
+    total = db.scalar(select(func.count()).select_from(base.subquery())) or 0
+    rows = db.scalars(base.order_by(ShoppingReceipt.purchased_at.desc(), ShoppingReceipt.id.desc())
+                     .limit(limit).offset(offset)).all()
+    return [serialize_receipt(db, row) for row in rows], total
+
+
+def get_receipt(db: Session, user: User, receipt_id: int) -> dict | None:
+    if user.family_id is None:
+        return None
+    receipt = db.scalar(select(ShoppingReceipt).where(
+        ShoppingReceipt.id == receipt_id, ShoppingReceipt.family_id == user.family_id
+    ))
+    return serialize_receipt(db, receipt, include_items=True) if receipt else None
+
+
+def repeat_receipt(db: Session, user: User, receipt_id: int) -> list[ShoppingItem] | None:
+    if user.family_id is None:
+        return None
+    receipt = db.scalar(select(ShoppingReceipt).where(
+        ShoppingReceipt.id == receipt_id, ShoppingReceipt.family_id == user.family_id
+    ))
+    if receipt is None:
+        return None
+    originals = list(db.scalars(select(ShoppingItem).where(
+        ShoppingItem.family_id == user.family_id,
+        ShoppingItem.receipt_id == receipt.id,
+        ShoppingItem.is_purchased.is_(True),
+    ).order_by(ShoppingItem.id)).all())
+    if not originals:
+        return []
+    now = datetime.utcnow()
+    copies = [ShoppingItem(
+        family_id=user.family_id, created_by=user.id, title=item.title,
+        quantity=item.quantity, store_name=item.store_name, notes=item.notes,
+        is_purchased=False, purchased_at=None, receipt_id=None,
+        created_at=now, updated_at=now,
+    ) for item in originals]
     db.add_all(copies)
     db.commit()
     for item in copies:
