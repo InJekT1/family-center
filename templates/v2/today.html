@@ -2,7 +2,7 @@
 <html lang="ru" data-theme="dark">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=0.9, viewport-fit=cover, user-scalable=yes">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=yes">
   <meta name="theme-color" content="#10141c">
   <title>Сегодня · Family Center</title>
   <link rel="stylesheet" href="/assets/v2/family-center.css">
@@ -322,7 +322,8 @@
           <div class="fc-calendar-task-tools fc-shopping-filters" hidden><input id="shopping-search" type="search" maxlength="120" placeholder="Найти товар" aria-label="Поиск товара"><select id="shopping-store-filter" aria-label="Фильтр по магазину"><option value="">Все магазины</option></select><button type="button" class="fc-small-button" id="shopping-filter-reset">Сбросить</button></div>
           <div class="fc-data-list" id="shopping-store-summary" aria-live="polite"></div>
           <button type="button" class="fc-text-button" id="shopping-stores-toggle" hidden aria-controls="shopping-store-summary" aria-expanded="false">Показать все магазины</button>
-          <div class="fc-shopping-list-tools"><button type="button" class="fc-small-button" id="shopping-selection-toggle" aria-expanded="false">Выбрать</button><button type="button" class="fc-small-button" id="shopping-stores-manage" hidden>Магазины</button></div>
+          <div class="fc-shopping-list-tools"><button type="button" class="fc-icon-button fc-shopping-trash-button" id="shopping-trash-open" aria-label="Управление корзиной" title="Корзина">🗑</button><button type="button" class="fc-small-button" id="shopping-stores-manage" hidden>Магазины</button></div>
+          <dialog class="fc-shopping-dialog" id="shopping-trash-dialog" aria-labelledby="shopping-trash-title"><div class="fc-meal-form"><div class="fc-card-head"><h2 id="shopping-trash-title">Корзина</h2><button type="button" class="fc-text-button" data-dialog-close="shopping-trash-dialog" aria-label="Закрыть">✕</button></div><p class="fc-form-hint">Можно отметить отдельные товары для удаления или очистить всю корзину.</p><button type="button" class="fc-small-button" id="shopping-trash-select">Выбрать отдельные товары</button><button type="button" class="fc-small-button" id="shopping-trash-delete-all">Удалить всю корзину</button></div></dialog>
           <div class="fc-shopping-selection-bar" id="shopping-selection-bar" hidden>
             <label><input type="checkbox" id="shopping-select-all"> Выбрать все</label>
             <span id="shopping-selected-count">Выбрано: 0</span>
@@ -390,7 +391,7 @@
           <dialog class="fc-shopping-dialog" id="meal-slot-dialog" aria-labelledby="meal-slot-title">
             <form class="fc-meal-form" id="meal-slot-dialog-form">
               <div class="fc-card-head"><h2 id="meal-slot-title">Блюдо</h2><button type="button" class="fc-text-button" data-dialog-close="meal-slot-dialog" aria-label="Закрыть">✕</button></div>
-              <select id="meal-slot-recipe" aria-label="Выбрать рецепт"><option value="">Выбрать рецепт</option></select>
+              <select id="meal-slot-recipe" aria-label="Выбрать рецепт"><option value="">Выбрать рецепт</option></select><select id="meal-slot-type" aria-label="Приём пищи"><option value="breakfast">Завтрак</option><option value="lunch">Обед</option><option value="dinner">Ужин</option></select>
               <input id="meal-slot-custom-title" maxlength="200" placeholder="Или ввести название блюда">
               <button type="submit" class="fc-primary-button">Сохранить</button>
               <button type="button" class="fc-small-button" id="meal-slot-clear">Убрать блюдо</button>
