@@ -54,10 +54,6 @@ class ShoppingReceipt(Base):
 
 class ShoppingReceiptLine(Base):
     __tablename__ = "shopping_receipt_lines_v2"
-    __table_args__ = (
-        Index("ix_shopping_receipt_lines_v2_receipt", "receipt_id"),
-    )
-
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     receipt_id: Mapped[int] = mapped_column(
         ForeignKey("shopping_receipts_v2.id", ondelete="CASCADE"), nullable=False, index=True
