@@ -551,11 +551,12 @@
     }
     if (shoppingFilterSummary) shoppingFilterSummary.textContent = "Показано " + visibleShoppingItems.length + " из " + filteredShoppingItems.length + " найденных · всего " + shoppingItems.length;
     visibleShoppingItems.forEach((item) => {
-      const row = document.createElement("label");
+      const row = document.createElement("div");
       row.className = "fc-data-row fc-shopping-row" + (item.is_purchased ? " is-purchased" : "");
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
       checkbox.checked = Boolean(item.is_purchased);
+      checkbox.setAttribute("aria-label", (item.is_purchased ? "Снять отметку покупки: " : "Отметить купленным: ") + item.title);
       checkbox.addEventListener("change", async () => {
         checkbox.disabled = true;
         try {
