@@ -423,7 +423,7 @@ def ensure_shopping_funds(db: Session, user: User, timezone_name: str = "Europe/
             for item in transactions
         )
     fund_total = sum(by_name[name].balance for name in SHOPPING_FUND_NAMES)
-    general_balance = round(budget_balance - fund_total, 2)
+    general_balance = round(budget_balance - fund_total, 2) if user.family_id else 0.0
     if round(by_name["Общий бюджет"].balance, 2) != general_balance:
         by_name["Общий бюджет"].balance = general_balance
         db.commit()
