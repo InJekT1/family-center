@@ -1289,10 +1289,6 @@
         })
       });
       form.reset();
-      if (productSuggestions) {
-        productSuggestions.hidden = true;
-        productSuggestions.replaceChildren();
-      }
       await showDashboard();
     } catch (error) {
       document.getElementById("dashboard-note").textContent = error.message;
@@ -1896,6 +1892,10 @@
         })
       });
       form.reset();
+      if (productSuggestions) {
+        productSuggestions.hidden = true;
+        productSuggestions.replaceChildren();
+      }
       await showDashboard();
     } catch (error) {
       document.getElementById("dashboard-note").textContent = error.message;
