@@ -479,7 +479,7 @@ def run_browser_checks(base_url: str) -> None:
         page.locator("#english-manual-level").select_option("A2")
         page.locator("#english-set-level").click()
         assert "A2" in page.locator("#english-current-level").inner_text()
-        page.locator('[data-english-hub-target="learn"]').click()
+        # Selecting a manual level opens the first lesson directly; the hub tile is not visible here.
         page.locator("#english-lesson").wait_for(state="visible")
         assert page.locator("#english-lesson-words .fc-english-lesson-word").count() == 5
         assert page.locator("#english-lesson-exercises .fc-english-lesson-exercise").count() == 5
