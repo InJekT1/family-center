@@ -2125,7 +2125,9 @@
           ingredients: values.get("ingredients"), instructions: values.get("instructions") || "", is_shared: values.get("is_shared") === "on" })
       });
       form.reset(); form.dataset.recipeId = "";
-      document.getElementById("recipe-editor-dialog")?.close();
+      const editorDialog = document.getElementById("recipe-editor-dialog");
+      if (editorDialog && typeof editorDialog.close === "function") editorDialog.close();
+      else if (editorDialog) { editorDialog.removeAttribute("open"); editorDialog.style.display = ""; editorDialog.style.position = ""; editorDialog.style.zIndex = ""; editorDialog.style.inset = ""; }
       await showDashboard();
     } catch (error) {
       const recipeError = document.getElementById("recipe-form-error");
