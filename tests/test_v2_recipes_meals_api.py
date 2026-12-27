@@ -38,6 +38,10 @@ class V2RecipesMealsApiTests(unittest.TestCase):
                     id=3, username="outsider", display_name="Другой",
                     hashed_password=hash_password("family password"), family_id=other.id,
                 ),
+                User(
+                    id=4, username="solo-cook", display_name="Личный повар",
+                    hashed_password=hash_password("family password"), family_id=None,
+                ),
             ])
             db.commit()
         settings = Settings(
@@ -80,6 +84,45 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 201)
         return response.json()
+
+
+    def test_standalone_user_can_create_private_recipes_and_add_ingredients_to_personal_list(self):
+        solo = TestClient(self.app)
+        try:
+            csrf = self.login(solo, "solo-cook")
+            headers = self.headers(csrf)
+            created = solo.post("/api/v2/recipes", json={
+                "category": "Завтраки", "title": "Омлет",
+                "ingredients": "Молоко, яйца, сыр",
+                "instructions": "Смешать и приготовить", "is_shared": True,
+            }, headers=headers)
+            self.assertEqual(created.status_code, 201, created.text)
+            recipe = created.json()
+            self.assertIsNone(recipe.get("family_id"))
+            self.assertFalse(recipe["is_shared"])
+
+            listed = solo.get("/api/v2/recipes")
+            self.assertEqual([item["id"] for item in listed.json()["recipes"]], [recipe["id"]])
+            added = solo.post(f"/api/v2/recipes/{recipe['id']}/add-to-shopping",
+                json={}, headers=headers)
+            self.assertEqual(added.status_code, 200, added.text)
+            self.assertEqual(added.json()["created_count"], 3)
+            items = solo.get("/api/v2/shopping/items?include_purchased=false").json()["items"]
+            self.assertEqual({item["title"] for item in items}, {"Молоко", "яйца", "сыр"})
+
+            family_user = TestClient(self.app)
+            try:
+                family_csrf = self.login(family_user, "outsider")
+                self.assertEqual(family_user.get("/api/v2/recipes").json()["recipes"], [])
+                self.assertEqual(family_user.get("/api/v2/shopping/items").json()["items"], [])
+                self.assertEqual(family_user.post(
+                    f"/api/v2/recipes/{recipe['id']}/add-to-shopping",
+                    json={}, headers={"x-csrf-token": family_csrf},
+                ).status_code, 404)
+            finally:
+                family_user.close()
+        finally:
+            solo.close()
 
     def test_recipe_crud_and_private_visibility(self):
         recipe = self.create_recipe()
