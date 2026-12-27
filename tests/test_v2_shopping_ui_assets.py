@@ -41,5 +41,21 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         self.assertIn('--fc-bg: #101318', styles)
 
 
+    def test_shopping_edit_and_checkout_sheets_use_existing_family_apis(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        styles = (root / "static/v2/premium.css").read_text(encoding="utf-8")
+        self.assertIn('id="shopping-item-dialog"', template)
+        self.assertIn('name="quantity"', template)
+        self.assertIn('id="shopping-checkout-dialog"', template)
+        self.assertIn('name="receipt_total"', template)
+        self.assertIn('/api/v2/shopping/items/" + id', script)
+        self.assertIn('/api/v2/finance/transactions', script)
+        self.assertIn('/api/v2/shopping/items/purchase-all', script)
+        self.assertIn('.fc-shopping-dialog::backdrop', styles)
+        self.assertIn('var(--fc-surface)', styles)
+
+
 if __name__ == "__main__":
     unittest.main()
