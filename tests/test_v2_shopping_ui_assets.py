@@ -30,23 +30,20 @@ class _BalancedMarkupParser(HTMLParser):
 
 
 class V2ShoppingUiAssetTests(unittest.TestCase):
-    def test_purchase_history_supports_restore_and_repeat_as_separate_actions(self):
+    def test_archive_uses_receipts_only_and_keeps_repeat_inside_receipt_dialog(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static/v2/today.js").read_text(encoding="utf-8")
-        self.assertIn('textContent = "Вернуть"', script)
-        self.assertIn('textContent = "Повторить"', script)
-        self.assertIn('/api/v2/shopping/items/history/repeat', script)
-        self.assertIn("Копия добавлена в текущий список покупок.", script)
-        self.assertIn("/api/v2/shopping/items/history/repeat-store", script)
-        self.assertIn("Повторить покупки магазина", script)
-        self.assertIn("/api/v2/shopping/items/history/repeat-latest-store", script)
-        self.assertIn("Повторить последний чек", script)
-        self.assertIn("/api/v2/shopping/items/history/repeat-date", script)
-        self.assertIn("Повторить чек за дату", script)
-        self.assertIn("Повторить выбранные (", script)
-        self.assertIn("selectedHistoryIds", script)
-        self.assertIn("item_ids: [...selectedHistoryIds]", script)
-
+        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        self.assertIn("/api/v2/shopping/items/receipts?limit=50", script)
+        self.assertIn("loadShoppingReceipts", script)
+        self.assertIn("shopping-receipts-clear", template)
+        self.assertIn("Повторить этот чек", template)
+        self.assertNotIn("selectedHistoryIds", script)
+        self.assertNotIn("Повторить покупки магазина", script)
+        self.assertNotIn("Повторить последний чек", script)
+        self.assertNotIn("Повторить чек за дату", script)
+        self.assertNotIn("Повторить выбранные (", script)
+        self.assertIn("Очистить историю", template)
     def test_shopping_workspace_has_three_persistent_views_and_mobile_layout(self):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
