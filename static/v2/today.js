@@ -547,7 +547,7 @@
     const storeSummary = document.getElementById("shopping-store-summary");
     if (storeSummary) {
       storeSummary.replaceChildren();
-      const stores = (snapshot.shopping?.stores || []).filter((store) => Number(store.active_count || 0) + Number(store.purchased_count || 0) > 0);
+      const stores = (snapshot.shopping?.stores || []).filter((store) => Number(store.active_count || 0) + Number(store.purchased_count || 0) > 0).sort((a, b) => (Number(b.active_count || 0) + Number(b.purchased_count || 0)) - (Number(a.active_count || 0) + Number(a.purchased_count || 0)) || String(a.store_name).localeCompare(String(b.store_name), "ru"));
       if (!stores.some((store) => store.store_name === activeShoppingStoreGroup)) activeShoppingStoreGroup = "";
       if (!stores.length) {
         const empty = document.createElement("p");
