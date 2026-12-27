@@ -5,7 +5,7 @@ from ...modules.identity.models import User
 from .models import Recipe
 from .schemas import RecipeCreate, RecipeUpdate, RecipeShoppingRequest
 from ...modules.shopping.models import ShoppingItem
-from ...modules.shopping.service import shopping_scope_clause
+from ...modules.shopping.service import shopping_scope_clause, _ensure_store
 
 
 def _visible_to_user(recipe: Recipe, user: User) -> bool:
@@ -149,6 +149,7 @@ def add_recipe_ingredients_to_shopping(
         created.append(ingredient)
         existing_keys.add(key)
 
+    _ensure_store(db, user, payload.store_name)
     db.commit()
     return {
         "recipe_id": recipe.id,
