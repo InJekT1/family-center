@@ -139,3 +139,29 @@ class ShoppingCheckoutPayload(BaseModel):
         except (InvalidOperation, ValueError) as exc:
             raise ValueError("Сумма чека должна быть указана с точностью до копеек") from exc
         return float(amount)
+
+
+class ShoppingStoreCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=100)
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        value = " ".join(value.split())
+        if not value:
+            raise ValueError("Укажите название магазина")
+        return value
+
+
+class ShoppingStoreUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=100)
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        value = " ".join(value.split())
+        if not value:
+            raise ValueError("Укажите название магазина")
+        return value
