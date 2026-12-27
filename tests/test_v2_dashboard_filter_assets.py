@@ -144,7 +144,8 @@ class V2UrgencyAndGroupingEnhancementTests(unittest.TestCase):
         script = (self.root / "scripts/v2_browser_e2e.py").read_text(encoding="utf-8")
         self.assertIn('page.locator("#storage-card").wait_for(state="visible", timeout=10000)', script)
         self.assertNotIn('page.locator("#home-card").wait_for(state="visible"', script)
-        self.assertIn('id="storage-card" data-section="family"', self.template)
+        template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        self.assertIn('id="storage-card" data-section="family"', template)
 
 
     def test_english_tile_is_visible_only_in_development_and_not_customizable_on_today(self):
