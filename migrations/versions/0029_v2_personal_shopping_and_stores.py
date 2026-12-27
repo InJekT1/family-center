@@ -36,9 +36,9 @@ def upgrade():
     # Preserve existing store names as editable entries without changing purchases.
     connection = op.get_bind()
     rows = connection.execute(sa.text(
-        "SELECT family_id, created_by, TRIM(store_name) AS name "
+        "SELECT family_id, MIN(created_by) AS owner_id, MIN(TRIM(store_name)) AS name "
         "FROM shopping_items_v2 WHERE TRIM(store_name) <> '' "
-        "GROUP BY family_id, created_by, LOWER(TRIM(store_name)), TRIM(store_name)"
+        "GROUP BY family_id, CASE WHEN family_id IS NULL THEN created_by ELSE 0 END, LOWER(TRIM(store_name))"
     )).mappings()
     from datetime import datetime
     now = datetime.utcnow()
@@ -46,7 +46,7 @@ def upgrade():
         connection.execute(sa.text(
             "INSERT INTO shopping_stores_v2 (family_id, owner_id, name, created_at, updated_at) "
             "VALUES (:family_id, :owner_id, :name, :created_at, :updated_at)"
-        ), {"family_id": row["family_id"], "owner_id": row["created_by"], "name": row["name"],
+        ), {"family_id": row["family_id"], "owner_id": row["owner_id"], "name": row["name"],
             "created_at": now, "updated_at": now})
 
 
