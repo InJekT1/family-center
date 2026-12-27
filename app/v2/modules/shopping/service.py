@@ -1,20 +1,135 @@
 from datetime import date, datetime
 
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, func, select, update
 from sqlalchemy.orm import Session
 
 from ...modules.identity.models import User
 from ...modules.finance.models import FinanceTransaction
 from ...modules.finance.service import get_or_create_current_period
-from .models import ShoppingItem, ShoppingReceipt, ShoppingReceiptLine
-from .schemas import ShoppingItemCreate, ShoppingItemUpdate
+from .models import ShoppingItem, ShoppingReceipt, ShoppingReceiptLine, ShoppingStore
+from .schemas import ShoppingItemCreate, ShoppingItemUpdate, ShoppingStoreCreate, ShoppingStoreUpdate
+
+
+
+
+def shopping_scope_clause(model, user: User):
+    if user.family_id is not None:
+        return model.family_id == user.family_id
+    return and_(model.family_id.is_(None), model.created_by == user.id)
+
+
+def _receipt_scope_clause(user: User):
+    if user.family_id is not None:
+        return _receipt_scope_clause(user)
+    return and_(ShoppingReceipt.family_id.is_(None), ShoppingReceipt.created_by == user.id)
+
+
+def store_scope_clause(user: User):
+    if user.family_id is not None:
+        return ShoppingStore.family_id == user.family_id
+    return and_(ShoppingStore.family_id.is_(None), ShoppingStore.owner_id == user.id)
+
+
+PRODUCT_CATALOG = [
+    "Молоко", "Морковь", "Мука", "Макароны", "Масло сливочное", "Масло растительное",
+    "Мясо", "Мандарины", "Мёд", "Майонез", "Мыло", "Мешки для мусора",
+    "Картофель", "Лук", "Яйца", "Хлеб", "Сыр", "Творог", "Сметана", "Кефир",
+    "Курица", "Рис", "Гречка", "Сахар", "Соль", "Помидоры", "Огурцы", "Яблоки",
+    "Бананы", "Овсянка", "Чай", "Кофе", "Вода", "Сок", "Йогурт", "Колбаса",
+    "Рыба", "Перец", "Чеснок", "Капуста", "Свёкла", "Лимон",
+]
+
+
+def suggest_products(db: Session, user: User, query: str, limit: int = 8) -> list[str]:
+    term = query.strip().casefold()
+    if not term:
+        return []
+    recent = db.scalars(select(ShoppingItem).where(
+        shopping_scope_clause(ShoppingItem, user)
+    ).order_by(ShoppingItem.created_at.desc()).limit(100)).all()
+    result, seen = [], set()
+    for name in [item.title for item in recent] + PRODUCT_CATALOG:
+        key = name.casefold()
+        if key not in seen and key.startswith(term):
+            result.append(name)
+            seen.add(key)
+    return result[:limit]
+
+
+def list_stores(db: Session, user: User) -> list[dict]:
+    rows = db.scalars(select(ShoppingStore).where(store_scope_clause(user))
+                      .order_by(ShoppingStore.name.asc())).all()
+    return [{"id": row.id, "store_name": row.name} for row in rows]
+
+
+def _ensure_store(db: Session, user: User, name: str) -> None:
+    clean = " ".join((name or "").split())
+    if not clean:
+        return
+    rows = db.scalars(select(ShoppingStore).where(store_scope_clause(user))).all()
+    if not any(row.name.casefold() == clean.casefold() for row in rows):
+        db.add(ShoppingStore(family_id=user.family_id, owner_id=user.id, name=clean))
+
+
+def create_store(db: Session, user: User, name: str) -> dict:
+    clean = " ".join(name.split())
+    rows = db.scalars(select(ShoppingStore).where(store_scope_clause(user))).all()
+    if any(row.name.casefold() == clean.casefold() for row in rows):
+        raise ValueError("Такой магазин уже есть")
+    row = ShoppingStore(family_id=user.family_id, owner_id=user.id, name=clean)
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return {"id": row.id, "store_name": row.name}
+
+
+def update_store(db: Session, user: User, store_id: int, name: str) -> dict | None:
+    row = db.scalar(select(ShoppingStore).where(
+        ShoppingStore.id == store_id, store_scope_clause(user)
+    ))
+    if row is None:
+        return None
+    others = db.scalars(select(ShoppingStore).where(
+        store_scope_clause(user), ShoppingStore.id != store_id
+    )).all()
+    if any(item.name.casefold() == name.casefold() for item in others):
+        raise ValueError("Такой магазин уже есть")
+    old_name = row.name
+    row.name = name
+    active = db.scalars(select(ShoppingItem).where(
+        shopping_scope_clause(ShoppingItem, user), ShoppingItem.is_purchased.is_(False)
+    )).all()
+    for item in active:
+        if item.store_name.casefold() == old_name.casefold():
+            item.store_name = name
+    db.commit()
+    db.refresh(row)
+    return {"id": row.id, "store_name": row.name}
+
+
+def delete_store(db: Session, user: User, store_id: int) -> bool:
+    row = db.scalar(select(ShoppingStore).where(
+        ShoppingStore.id == store_id, store_scope_clause(user)
+    ))
+    if row is None:
+        return False
+    old_name = row.name
+    active = db.scalars(select(ShoppingItem).where(
+        shopping_scope_clause(ShoppingItem, user), ShoppingItem.is_purchased.is_(False)
+    )).all()
+    for item in active:
+        if item.store_name.casefold() == old_name.casefold():
+            item.store_name = ""
+    db.delete(row)
+    db.commit()
+    return True
 
 
 def list_items(
     db: Session, user: User, include_purchased: bool = True,
     search: str = "", store_name: str = "",
 ) -> list[ShoppingItem]:
-    statement = select(ShoppingItem).where(ShoppingItem.family_id == user.family_id)
+    statement = select(ShoppingItem).where(shopping_scope_clause(ShoppingItem, user))
     if not include_purchased:
         statement = statement.where(ShoppingItem.is_purchased.is_(False))
     statement = statement.order_by(
@@ -38,8 +153,6 @@ def list_items(
 def list_history(
     db: Session, user: User, limit: int = 30, offset: int = 0
 ) -> tuple[list[ShoppingItem], int]:
-    if user.family_id is None:
-        return [], 0
     base = select(ShoppingItem).where(
         ShoppingItem.family_id == user.family_id,
         ShoppingItem.is_purchased.is_(True),
@@ -53,8 +166,6 @@ def list_history(
 
 
 def store_summary(db: Session, user: User) -> list[dict]:
-    if user.family_id is None:
-        return []
     items = list(db.scalars(select(ShoppingItem).where(
         ShoppingItem.family_id == user.family_id
     )).all())
@@ -90,8 +201,6 @@ def store_summary(db: Session, user: User) -> list[dict]:
 
 
 def create_item(db: Session, user: User, payload: ShoppingItemCreate) -> ShoppingItem:
-    if user.family_id is None:
-        raise ValueError("Пользователь не состоит в семье")
     item = ShoppingItem(
         family_id=user.family_id,
         created_by=user.id,
@@ -101,6 +210,7 @@ def create_item(db: Session, user: User, payload: ShoppingItemCreate) -> Shoppin
         notes=payload.notes,
     )
     db.add(item)
+    _ensure_store(db, user, payload.store_name)
     db.commit()
     db.refresh(item)
     return item
@@ -128,8 +238,6 @@ def update_item(
 
 
 def update_purchase_batch(db: Session, user: User, item_ids: list[int], is_purchased: bool) -> int | None:
-    if user.family_id is None:
-        return None
     rows = list(db.scalars(select(ShoppingItem).where(
         ShoppingItem.family_id == user.family_id,
         ShoppingItem.id.in_(item_ids),
@@ -331,6 +439,8 @@ def checkout_active_items(
     now = now_local.replace(tzinfo=None)
     transaction = None
     try:
+        if add_to_budget and user.family_id is None:
+            raise ValueError("Личный список не связан с семейным бюджетом. Отключите запись расхода.")
         if add_to_budget:
             period = get_or_create_current_period(
                 db, user.family_id, today=now_local.date(), timezone_name=timezone_name
@@ -353,6 +463,7 @@ def checkout_active_items(
             purchased_at=now,
         )
         db.add(receipt)
+        _ensure_store(db, user, store_name)
         db.flush()
         db.add_all([ShoppingReceiptLine(
             receipt_id=receipt.id, source_item_id=item.id, title=item.title,
