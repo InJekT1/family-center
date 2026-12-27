@@ -1262,3 +1262,52 @@ html[data-fc-section="shopping"] #storage-card,
 html[data-fc-section="shopping"] #family-status-card {
   display: none !important;
 }
+
+
+/* Final shopping accordion sizing and section-isolation refresh safeguards. */
+#shopping-card #shopping-list .fc-shopping-row,
+#shopping-list .fc-shopping-row {
+  box-sizing: border-box;
+  min-height: 38px !important;
+  padding: 6px 8px !important;
+}
+#shopping-card #shopping-list .fc-shopping-copy strong,
+#shopping-list .fc-shopping-copy strong {
+  font-size: 16px !important;
+  line-height: 1.25 !important;
+}
+#shopping-card #shopping-list .fc-shopping-store-group {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  width: 100% !important;
+  min-height: 40px !important;
+  margin: 0 0 4px !important;
+  padding: 10px 12px !important;
+  border: 1px solid var(--fc-border) !important;
+  border-radius: 12px !important;
+  background: var(--fc-surface-soft) !important;
+  color: var(--fc-text) !important;
+  font-size: 15px !important;
+  font-weight: 750 !important;
+  line-height: 1.25 !important;
+  text-align: left;
+}
+#shopping-card #shopping-list .fc-shopping-store-group::after {
+  content: "▸";
+  display: inline-block;
+  flex: 0 0 auto;
+  margin-left: 12px;
+  color: var(--fc-muted);
+  transform: rotate(0deg);
+  transform-origin: center;
+  transition: transform .18s ease, color .18s ease;
+}
+#shopping-card #shopping-list .fc-shopping-store-group.is-expanded::after {
+  content: "▸";
+  color: var(--fc-accent);
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  #shopping-card #shopping-list .fc-shopping-store-group::after { transition: none; }
+}
