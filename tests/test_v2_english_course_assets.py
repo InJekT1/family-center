@@ -61,11 +61,12 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         letters = re.findall(r'\["([A-Z])","[^"]+","[^"]+","[^"]+"\]', self.script)
         self.assertEqual(len(letters), 26)
         self.assertEqual(set(letters), set("ABCDEFGHIJKLMNOPQRSTUVWXYZ"))
-        self.assertIn('state.mode === "zero" ? alphabet.concat(catalog) : catalog', self.script)
+        self.assertIn('if (state.level === "A0" || state.mode === "zero") return alphabet;', self.script)
+        self.assertIn('word.level === (state.level || "A1")', self.script)
 
     def test_speech_words_games_and_per_user_progress_are_present(self):
         self.assertIn("SpeechSynthesisUtterance", self.script)
-        self.assertIn("english-game-answers", self.template)
+        self.assertIn('id="english-game-stage"', self.template)
         self.assertIn("english-word-favorite", self.template)
         self.assertIn("fc-v2-english-progress-v3", self.script)
         self.assertIn('storagePrefix + ":" + userId', self.script)
@@ -73,7 +74,8 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn("lessonCursor", self.script)
         self.assertIn("scheduleReview", self.script)
         self.assertIn("dueAt", self.script)
-        self.assertIn('data-english-game-mode="listen"', self.template)
+        for mode in ("pairs", "builder", "sprint"):
+            self.assertIn(f'data-english-game="{mode}"', self.template)
         self.assertIn('id="english-word-hard"', self.template)
         self.assertIn("Точность ответов", self.template)
         self.assertIn("state.answered", self.script)
@@ -174,8 +176,11 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn('id="english-a1-count"', self.template)
         self.assertIn("english_a1_full.js", self.loader)
         self.assertLess(self.loader.index("english_a1_full.js"), self.loader.index("/assets/v2/english.js"))
-        self.assertIn('id="english-lesson-example-ru"', self.template)
-        self.assertIn('$("#english-lesson-example-ru").textContent = word.exampleRu || "";', self.script)
+        self.assertIn('id="english-lesson-rule-text"', self.template)
+        self.assertIn('id="english-lesson-words"', self.template)
+        self.assertIn('id="english-lesson-exercises"', self.template)
+        self.assertIn('currentLessonWords = catalog.slice(offset, offset + 5)', self.script)
+        self.assertIn('$("#english-lesson-complete").disabled = answered < currentLessonWords.length', self.script)
         self.assertNotIn("english_a1_extra.js", self.template)
         self.assertNotIn("english_a1_stage2.js", self.template)
         by_term = {item[1].strip().casefold(): item[0] for item in entries}
@@ -369,6 +374,43 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         open_handler = self.script.split('document.getElementById("english-open").addEventListener("click", async () => {', 1)[1].split('$("#english-close")', 1)[0]
         self.assertLess(open_handler.index('app.hidden = false'), open_handler.index('await loadProgressForCurrentUser()'))
         self.assertIn('$("#english-sync-status").textContent = error.message', open_handler)
+
+    def test_english_module_downloads_in_parallel_and_prefetches_after_first_paint(self):
+        self.assertIn('Promise.all(sources.filter((src) => !loaded.has(src)).map(loadScript))', self.loader)
+        self.assertIn('link.rel = "prefetch"', self.loader)
+        self.assertIn('requestIdleCallback(prefetch', self.loader)
+
+    def test_lessons_have_five_words_rule_and_five_interactive_exercises(self):
+        for marker in ('id="english-lesson-rule-title"', 'id="english-lesson-words"',
+                       'id="english-lesson-exercises"', 'id="english-lesson-complete"'):
+            self.assertIn(marker, self.template)
+        self.assertIn('currentLessonWords.forEach((word, index)', self.script)
+        self.assertIn('scheduleReview(word.id, lessonExerciseAnswers[index] ? "good" : "again")', self.script)
+
+    def test_three_independent_games_are_implemented(self):
+        for marker in ('data-english-game="pairs"', 'data-english-game="builder"',
+                       'data-english-game="sprint"'):
+            self.assertIn(marker, self.template)
+        for marker in ('renderPairsGame', 'renderBuilderGame', 'startSprint',
+                       'sprintRemaining = 30', 'fc-english-pairs-grid'):
+            self.assertIn(marker, self.script)
+
+    def test_reading_words_are_saved_to_profile_dictionary(self):
+        self.assertIn('id="english-reading-save"', self.template)
+        self.assertIn('id="english-reading-dictionary-list"', self.template)
+        self.assertIn('state.readingDictionary.push({ en, ru, savedAt:', self.script)
+        self.assertIn('state.readingDictionary = Array.isArray(state.readingDictionary)', self.script)
+
+    def test_placement_marks_only_lower_levels_complete_and_starts_at_first_lesson(self):
+        self.assertIn('state.lessonCursor = 0;', self.script)
+        self.assertIn('levels.slice(0, levelIndex).forEach((previousLevel)', self.script)
+        self.assertIn('state.completedLevels.push(previousLevel)', self.script)
+        self.assertIn('const levelIndex = levels.indexOf(level);', self.script)
+
+    def test_english_is_not_part_of_the_today_upcoming_plan(self):
+        insights = (ROOT / "static/v2/daily_insights.js").read_text(encoding="utf-8")
+        self.assertNotIn('title: "Английский"', insights)
+        self.assertNotIn('/api/v2/english/progress/summary', insights)
 
 
 if __name__ == "__main__":
