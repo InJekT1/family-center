@@ -41,6 +41,12 @@
     document.querySelectorAll("[data-section]").forEach((panel) => {
       panel.hidden = panel.dataset.section !== section;
     });
+    // English belongs exclusively to Development; keep it outside dashboard customization.
+    const englishEntry = document.getElementById("english-card");
+    if (englishEntry) {
+      englishEntry.hidden = section !== "development";
+      englishEntry.classList.remove("fc-user-hidden");
+    }
     const meta = sectionMeta[section];
     const heading = document.getElementById("today-title");
     const eyebrow = document.querySelector(".fc-heading .fc-eyebrow");
