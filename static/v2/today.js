@@ -578,7 +578,7 @@
       shoppingList.append(empty);
     }
     const shoppingItemsToggle = document.getElementById("shopping-items-toggle");
-    const groupedShoppingItems = activeShoppingStoreGroup ? filteredShoppingItems.filter((item) => item.store_name === activeShoppingStoreGroup) : [];
+    const groupedShoppingItems = activeShoppingStoreGroup ? filteredShoppingItems.filter((item) => activeShoppingStoreGroup === "Без магазина" ? !item.store_name : item.store_name === activeShoppingStoreGroup) : [];
     const visibleShoppingItems = activeShoppingStoreGroup ? (showAllShoppingItems ? groupedShoppingItems : groupedShoppingItems.slice(0, 8)) : [];
     if (shoppingItemsToggle) {
       shoppingItemsToggle.hidden = !activeShoppingStoreGroup || groupedShoppingItems.length <= 8;
