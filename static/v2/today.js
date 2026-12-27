@@ -548,7 +548,7 @@
           form.elements.store_name.value = quickShoppingForm?.elements.store_name.value || checked[0]?.store_name || "";
           form.elements.receipt_total.value = "";
           const hasFamilyBudget = Boolean(latestDashboardSnapshot?.family?.id || latestDashboardSnapshot?.family?.name);
-          form.elements.add_to_budget.disabled = !hasFamilyBudget;
+          form.elements.add_to_budget.disabled = true;
           form.elements.add_to_budget.checked = hasFamilyBudget;
           if (typeof dialog.showModal === "function") dialog.showModal();
         });
@@ -2183,7 +2183,7 @@
       return;
     }
     const store = String(values.get("store_name") || "").trim();
-    const addToBudget = values.get("add_to_budget") === "on";
+    const addToBudget = Boolean(latestDashboardSnapshot?.family?.id || latestDashboardSnapshot?.family?.name);
     const submit = form.querySelector('button[type="submit"]');
     if (!amount || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
       document.getElementById("dashboard-note").textContent = "Укажите сумму чека больше нуля."; form.elements.receipt_total.focus(); return;
