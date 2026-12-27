@@ -28,7 +28,13 @@ class V2ShoppingApiTests(unittest.TestCase):
                 id=1, username="shopper", display_name="Покупатель",
                 hashed_password=hash_password("family password"), family_id=family.id,
             )
-            db.add(user)
+            db.add_all([
+                user,
+                User(
+                    id=2, username="solo-shopper", display_name="Личный пользователь",
+                    hashed_password=hash_password("family password"), family_id=None,
+                ),
+            ])
             db.flush()
             foreign = ShoppingItem(
                 family_id=other.id, created_by=user.id, title="Чужой товар",
@@ -58,6 +64,56 @@ class V2ShoppingApiTests(unittest.TestCase):
 
     def headers(self):
         return {"x-csrf-token": self.csrf}
+
+
+    def test_standalone_user_can_manage_private_shopping_stores_suggestions_and_receipts(self):
+        solo = TestClient(create_app(
+            Settings(session_secret="shopping-solo-test-secret-more-than-32-bytes",
+                     database_url="sqlite://", cookie_secure=False),
+            session_factory=self.factory,
+        ))
+        try:
+            csrf = solo.get("/api/v2/auth/csrf").json()["csrf_token"]
+            login = solo.post("/api/v2/auth/login",
+                json={"username": "solo-shopper", "password": "family password"},
+                headers={"x-csrf-token": csrf})
+            self.assertEqual(login.status_code, 200, login.text)
+            headers = {"x-csrf-token": csrf}
+
+            created = solo.post("/api/v2/shopping/items",
+                json={"title": "Молоко"}, headers=headers)
+            self.assertEqual(created.status_code, 201, created.text)
+            self.assertIsNone(created.json().get("family_id"))
+            self.assertEqual(len(solo.get("/api/v2/shopping/items").json()["items"]), 1)
+
+            suggestions = solo.get("/api/v2/shopping/items/suggestions?q=м")
+            self.assertEqual(suggestions.status_code, 200)
+            self.assertIn("Молоко", suggestions.json()["items"])
+            self.assertIn("Морковь", suggestions.json()["items"])
+
+            store = solo.post("/api/v2/shopping/items/stores",
+                json={"name": "  Магнит  "}, headers=headers)
+            self.assertEqual(store.status_code, 201, store.text)
+            store_id = store.json()["id"]
+            renamed = solo.patch(f"/api/v2/shopping/items/stores/{store_id}",
+                json={"name": "Магнит у дома"}, headers=headers)
+            self.assertEqual(renamed.status_code, 200)
+            self.assertEqual(renamed.json()["store_name"], "Магнит у дома")
+            self.assertEqual(solo.delete(f"/api/v2/shopping/items/stores/{store_id}",
+                headers=headers).status_code, 204)
+
+            checkout = solo.post("/api/v2/shopping/items/checkout",
+                json={"store_name": "Магнит", "receipt_total": 250.00, "add_to_budget": False},
+                headers=headers)
+            self.assertEqual(checkout.status_code, 201, checkout.text)
+            self.assertEqual(solo.get("/api/v2/shopping/items/receipts").json()["total"], 1)
+
+            blocked_budget = solo.post("/api/v2/shopping/items/checkout",
+                json={"store_name": "Магнит", "receipt_total": 10.00, "add_to_budget": True},
+                headers=headers)
+            self.assertEqual(blocked_budget.status_code, 409)
+        finally:
+            solo.close()
 
     def test_create_update_purchase_history_and_delete(self):
         created = self.client.post(
