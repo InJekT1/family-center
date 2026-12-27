@@ -685,6 +685,7 @@
         recipeSelect.value = slot?.recipe_id ? String(slot.recipe_id) : "";
         document.getElementById("meal-slot-custom-title").value = slot?.custom_title || "";
         hiddenForm.elements.day_index.value = String(selectedWeekDay);
+        document.getElementById("meal-slot-day").value = String(selectedWeekDay);
         hiddenForm.elements.meal_type.value = mealType;
         document.getElementById("meal-slot-type").value = mealType;
         document.getElementById("meal-slot-title").textContent = mealLabels[mealType] + " · " + dayNames[selectedWeekDay];
@@ -2176,6 +2177,7 @@
     const hiddenForm = document.getElementById("quick-meal-form");
     const recipeId = document.getElementById("meal-slot-recipe").value;
     const customTitle = document.getElementById("meal-slot-custom-title").value.trim();
+    hiddenForm.elements.day_index.value = document.getElementById("meal-slot-day").value;
     hiddenForm.elements.meal_type.value = document.getElementById("meal-slot-type").value;
     const submit = event.currentTarget.querySelector('button[type="submit"]');
     submit.disabled = true;
@@ -2400,6 +2402,7 @@
     const recipeId = document.getElementById("recipe-detail-menu").dataset.recipeId;
     const hiddenForm = document.getElementById("quick-meal-form");
     hiddenForm.elements.day_index.value = String(selectedWeekDay);
+    document.getElementById("meal-slot-day").value = String(selectedWeekDay);
     hiddenForm.elements.meal_type.value = "breakfast";
     document.getElementById("meal-slot-recipe").value = recipeId;
     document.getElementById("meal-slot-custom-title").value = "";
