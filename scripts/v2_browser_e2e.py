@@ -208,22 +208,26 @@ def run_browser_checks(base_url: str) -> None:
         assert "A0" in placement_state.get("completedLevels", [])
         assert len(placement_state.get("known", [])) >= 26
 
-        page.locator('[data-english-tab="words"]').click()
+        page.locator("#english-hub-back").click()
+        page.locator('[data-english-hub-target="words"]').click()
         page.locator("#english-word-favorite").click()
-        page.locator('[data-english-tab="games"]').click()
+        page.locator("#english-hub-back").click()
+        page.locator('[data-english-hub-target="games"]').click()
         assert page.locator("#english-pairs-grid [data-pair-index]").count() == 8
         page.locator('[data-english-game="builder"]').click()
         assert page.locator("#english-game-stage [data-builder-index]").count() >= 3
         page.locator('[data-english-game="sprint"]').click()
         page.locator('[data-game-action="sprint-start"]').click()
         assert page.locator("#english-sprint-timer").inner_text().endswith("сек.")
-        page.locator('[data-english-tab="stats"]').click()
+        page.locator("#english-hub-back").click()
+        page.locator('[data-english-hub-target="stats"]').click()
         assert int(page.locator("#english-stat-words").inner_text()) >= 26
 
         # Full assessment lifecycle: answer all 20 questions, persist errors, retry one correctly.
         # The exam lives inside the Learn view; opening its details element is not enough
         # while the parent tab is hidden.
-        page.locator('[data-english-tab="learn"]').click()
+        page.locator("#english-hub-back").click()
+        page.locator('[data-english-hub-target="learn"]').click()
         assessment = page.locator("#english-level-assessment")
         assessment.evaluate("(node) => { node.open = true }")
         page.locator("#english-assessment-start").click()

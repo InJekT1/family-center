@@ -394,6 +394,15 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertLess(open_handler.index('app.hidden = false'), open_handler.index('await loadProgressForCurrentUser()'))
         self.assertIn('$("#english-sync-status").textContent = error.message', open_handler)
 
+    def test_browser_regression_uses_visible_english_hub_navigation(self):
+        browser = (ROOT / "scripts/v2_browser_e2e.py").read_text(encoding="utf-8")
+        for target in ("words", "games", "stats", "learn"):
+            self.assertIn(f'data-english-hub-target="{target}"', browser)
+        self.assertNotIn('data-english-tab="words"', browser)
+        self.assertNotIn('data-english-tab="games"', browser)
+        self.assertNotIn('data-english-tab="stats"', browser)
+        self.assertNotIn('data-english-tab="learn"', browser)
+
     def test_returning_c1_c2_learners_wait_for_deferred_course_packs(self):
         self.assertIn('window.FCV2EnglishEnsureDeferred = ensureDeferred', self.loader)
         self.assertIn('if (state.level === "C1" || state.level === "C2")', self.script)
