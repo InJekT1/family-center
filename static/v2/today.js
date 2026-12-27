@@ -430,6 +430,7 @@
     const shoppingItems = snapshot.shopping?.items || [];
     const shoppingSearchInput = document.getElementById("shopping-search");
     const shoppingStoreSelect = document.getElementById("shopping-store-filter");
+    const stores = snapshot.shopping?.stores || [];
     if (shoppingSearchInput && !shoppingSearchInput.dataset.initialized) {
       shoppingSearchInput.addEventListener("input", () => {
         showAllShoppingItems = false;
@@ -456,7 +457,6 @@
     }
     if (shoppingSearchInput) shoppingSearchInput.value = shoppingSearch;
     if (shoppingStoreSelect) {
-      const stores = snapshot.shopping?.stores || [];
       const knownStores = new Set(stores.map((store) => store.store_name).filter(Boolean));
       if (shoppingStoreFilter && !knownStores.has(shoppingStoreFilter)) shoppingStoreFilter = "";
       const current = shoppingStoreFilter;
