@@ -778,9 +778,22 @@ def list_account_entries(db: Session, user: User, account_id: int):
     ).first()
     if account is None:
         return None
+    entry_scope = FinanceAccountEntry.family_id == user.family_id
+    if user.family_id is not None:
+        entry_scope = or_(
+            entry_scope,
+            and_(
+                FinanceAccountEntry.family_id.is_(None),
+                FinanceAccountEntry.workspace_owner_id == workspace_owner_id(user),
+            ),
+        )
+    else:
+        entry_scope = and_(
+            FinanceAccountEntry.family_id.is_(None),
+            FinanceAccountEntry.workspace_owner_id == workspace_owner_id(user),
+        )
     return db.query(FinanceAccountEntry).filter(
-        FinanceAccountEntry.family_id == user.family_id,
-        FinanceAccountEntry.account_id == account_id,
+        entry_scope, FinanceAccountEntry.account_id == account_id,
     ).order_by(FinanceAccountEntry.created_at.desc(), FinanceAccountEntry.id.desc()).all()
 
 
