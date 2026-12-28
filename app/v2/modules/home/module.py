@@ -95,12 +95,17 @@ def _serialize_expense(item: HomeItemExpense) -> dict:
 
 def list_home_item_expenses(db: Session, user: User, item_id: int) -> list[dict]:
     personal = personal_workspace_scope(HomeItem, user, shared_only=_is_workspace_guest(user))
-    item_scope = personal if user.family_id is None else (
-        (HomeItem.family_id == user.family_id) & (
-            HomeItem.is_shared.is_(True) if _is_workspace_guest(user)
-            else or_(HomeItem.is_shared.is_(True), HomeItem.owner_id == user.id)
+    if user.family_id is None:
+        item_scope = personal
+    else:
+        family_scope = (
+            (HomeItem.family_id == user.family_id) & HomeItem.is_shared.is_(True)
+            if _is_workspace_guest(user)
+            else (HomeItem.family_id == user.family_id) & (
+                or_(HomeItem.is_shared.is_(True), HomeItem.owner_id == user.id)
+            )
         )
-    )
+        item_scope = or_(family_scope, personal)
     item_query = select(HomeItem).where(HomeItem.id == item_id, item_scope)
     item = db.scalar(item_query)
     if item is None:
