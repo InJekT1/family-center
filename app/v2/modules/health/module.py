@@ -400,7 +400,7 @@ def build_health_router(session_dependency):
     @router.post("", status_code=status.HTTP_201_CREATED)
     def post_record(payload: HealthRecordPayload, _csrf: Annotated[None, Depends(require_csrf)],
                     user: User = Depends(current_user), db: Session = Depends(session_dependency)):
-        if user.family_id is None and payload.is_shared:
+        if user.family_id is None and not _is_workspace_guest(user) and payload.is_shared:
             raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие медицинские записи")
         if _is_workspace_guest(user) and not payload.is_shared:
             raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие медицинские записи")
