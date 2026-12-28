@@ -875,10 +875,7 @@ def build_extended_router(session_dependency):
 
     @router.post("/api/v2/health/medication-courses/{course_id}/doses", status_code=201)
     def record_dose(course_id: int, payload: DosePayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(health_user), db: Session = Depends(session_dependency)):
-        course_scope = (MedicationCourse.family_id.is_(None) & (MedicationCourse.owner_id == user.id)
-                        if user.family_id is None else
-                        (MedicationCourse.family_id == user.family_id) &
-                        (MedicationCourse.is_shared.is_(True) | (MedicationCourse.owner_id == user.id)))
+        course_scope = _medication_course_scope(user)
         course = db.scalar(select(MedicationCourse).where(MedicationCourse.id == course_id, course_scope))
         if course is None or (course.owner_id != user.id and not course.is_shared):
             raise HTTPException(status_code=404, detail="Курс лечения не найден")
