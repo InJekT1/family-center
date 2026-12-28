@@ -417,7 +417,7 @@ def period_breakdown(db: Session, user: User, period_id: int | None = None) -> d
               "personal": {"income": 0.0, "expense": 0.0, "by_category": {}},
               "by_member": {}}
     for row in visible:
-        scope = "personal" if row.is_personal else "shared"
+        scope = "personal" if row.family_id is None or row.is_personal else "shared"
         result[scope][row.entry_type] = round(result[scope][row.entry_type] + row.amount, 2)
         bucket = result[scope]["by_category"].setdefault(
             row.category, {"income": 0.0, "expense": 0.0}
