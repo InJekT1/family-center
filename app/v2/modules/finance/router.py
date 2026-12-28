@@ -1,8 +1,8 @@
 from ...core.workspaces import require_workspace_user
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status, Request
 from sqlalchemy.orm import Session
+from pydantic import ValidationError
 from ..identity.auth import require_csrf
-from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
 from . import service
 from .schemas import FinanceTransactionCreate, FinanceTransactionUpdate, FinanceCategoryCreate, FinanceCategoryUpdate, FinanceAccountCreate, FinanceAccountUpdate, FinanceMandatoryCreate, FinanceMandatoryUpdate, FinanceCycleUpdate, FinanceAccountAdjust, FinanceAccountTransferCreate
@@ -125,6 +125,8 @@ def build_finance_router(session_dependency):
             raise HTTPException(status_code=403, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except ValidationError as exc:
+            raise HTTPException(status_code=422, detail=exc.errors()) from exc
         if item is None:
             raise HTTPException(status_code=404, detail="Операция не найдена")
         return serialize_transaction(item)
@@ -403,5 +405,5 @@ def serialize_transaction(item):
     return {"id": item.id, "entry_type": item.entry_type, "category": item.category, "amount": item.amount,
             "comment": item.comment, "is_personal": item.is_personal, "is_shared": item.is_shared,
             "is_salary_contribution": item.is_salary_contribution, "is_archived": item.is_archived,
-            "author_name": item.author_name, "is_archived": item.is_archived,
+            "author_name": item.author_name,
             "user_id": item.user_id, "occurred_at": item.occurred_at.isoformat()}
