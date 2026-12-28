@@ -66,6 +66,13 @@
         const heading = document.createElement("strong");
         heading.textContent = (member.display_name || member.username) + " · @" + member.username;
         row.append(heading);
+        if (!member.is_active) {
+          const status = document.createElement("p");
+          status.className = "fc-form-hint";
+          status.textContent = "Доступ отозван. Сохранение прав повторно откроет доступ этому участнику.";
+          status.setAttribute("role", "status");
+          row.append(status);
+        }
         const permissions = document.createElement("div");
         permissions.className = "fc-settings-checks";
         workspacePermissionFields.forEach(([field, label]) => {
@@ -81,7 +88,8 @@
         const actions = document.createElement("div");
         actions.className = "fc-inline-actions";
         const save = document.createElement("button");
-        save.type = "button"; save.className = "fc-small-button"; save.textContent = "Сохранить права";
+        save.type = "button"; save.className = "fc-small-button";
+        save.textContent = member.is_active ? "Сохранить права" : "Сохранить и восстановить доступ";
         save.addEventListener("click", async () => {
           save.disabled = true;
           const payload = {};
@@ -102,6 +110,7 @@
         });
         const revoke = document.createElement("button");
         revoke.type = "button"; revoke.className = "fc-small-button"; revoke.textContent = "Отозвать доступ";
+        revoke.hidden = !member.is_active;
         revoke.addEventListener("click", async () => {
           if (!window.confirm("Полностью отозвать доступ пользователя «" + member.username + "» к вашему пространству?")) return;
           revoke.disabled = true;
