@@ -7,7 +7,7 @@ This runbook uses the **already-paid Amvera service**. It does not create anothe
 - The legacy application stores its SQLite database at `/data/family.db`.
 - V2 must use a different file: `/data/family-center-v2.db`. Never point `FC_DATABASE_URL` at `family.db`.
 - V2 currently starts with a new, empty database. Existing users, family records, finance records, shopping data, tasks and other legacy data are **not automatically imported**. Existing credentials will not work until a reviewed migration/import is implemented.
-- Chat/realtime and vehicle workflows remain unported; finance, tasks and shopping have parity gaps. Do not treat this deployment as a fully migrated replacement.
+- V2 includes initial vehicle API/UI workflows and chat room/message REST API/UI workflows, but full legacy parity has not been established. Chat currently refreshes messages through foreground polling; it has no WebSocket/push delivery. Finance, tasks and shopping also have parity gaps. Do not treat this deployment as a fully migrated replacement.
 - Switching the branch temporarily replaces the old app at the existing service URL. Rollback is possible by restoring the previous branch and its configuration, provided the old database file is left untouched.
 
 If continued access to existing family data is required immediately, do not switch the service yet. Complete and rehearse the legacy-to-V2 data import first.
@@ -77,7 +77,7 @@ Then use a private browser session and synthetic data only:
 1. Register a **new V2 test account** (legacy credentials are not imported).
 2. Sign in and verify the Today dashboard.
 3. Switch light/dark theme.
-4. Open Today, Family, Shopping, Finance and Development.
+4. Open Today, Family, Shopping, Finance, Auto, Chat and Development; verify English opens from Development.
 5. Create a test task, reload, and confirm persistence.
 6. Verify iPhone-width layout and no horizontal overflow.
 7. Log out and confirm the session is revoked.
