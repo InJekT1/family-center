@@ -9,6 +9,7 @@ class ShoppingItemCreate(BaseModel):
     quantity: str = Field(default="", max_length=60)
     store_name: str = Field(default="", max_length=100)
     notes: str = Field(default="", max_length=2000)
+    is_shared: bool = False
 
     @field_validator("title")
     @classmethod
@@ -32,10 +33,11 @@ class ShoppingItemUpdate(BaseModel):
     store_name: str | None = Field(default=None, max_length=100)
     notes: str | None = Field(default=None, max_length=2000)
     is_purchased: bool | None = None
+    is_shared: bool | None = None
 
     @model_validator(mode="after")
     def reject_explicit_nulls(self):
-        for field in ("title", "quantity", "store_name", "notes", "is_purchased"):
+        for field in ("title", "quantity", "store_name", "notes", "is_purchased", "is_shared"):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f"Поле {field} не может быть пустым")
         return self
