@@ -90,6 +90,7 @@ class FinanceMigrationMaterializerTests(unittest.TestCase):
         with self.engine.connect() as connection:
             tx = connection.execute(FinanceTransaction.__table__.select()).mappings().one()
             self.assertEqual(tx["author_name"], "Legacy Author")
+            self.assertTrue(tx["is_shared"])
             self.assertTrue(tx["is_archived"])
         self.assertEqual(result["inserted_counts"], {
             "categories": 1, "transactions": 1, "piggy_banks": 1,
