@@ -858,8 +858,9 @@ def build_extended_router(session_dependency):
         member_ids = sorted(set(payload.member_ids + [user.id]))
         selected_workspace_owner_id = getattr(user, "workspace_owner_id", user.id)
         family_ids = (
-            {row[0] for row in db.execute(select(User.id).where(User.family_id == user.family_id)).all()}
-            if user.family_id is not None else {selected_workspace_owner_id}
+            {selected_workspace_owner_id}
+            if getattr(user, "workspace_is_guest", False) or user.family_id is None
+            else {row[0] for row in db.execute(select(User.id).where(User.family_id == user.family_id)).all()}
         )
         invited_ids = set(db.scalars(select(WorkspaceAccess.member_id).where(
             WorkspaceAccess.owner_id == selected_workspace_owner_id,
