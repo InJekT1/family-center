@@ -7,12 +7,10 @@ Working branch: `rewrite/family-center-v2`
 - [x] **Stages 2 and 3 implementation checkpoint completed** on `rewrite/family-center-v2`: workspace ownership/ACL, personal-space data paths, CRUD and linked finance behavior across shopping, recipes/meals, tasks/calendar, health, home, vehicles, chat, and finance.
 - [x] Standalone (family-less) personal workspaces can be invited to, selected, and used under the same per-module ACL. Guest actor identity remains distinct from the workspace owner; revocation blocks the former guest without deleting shared history.
 - [x] Participant lifecycle and security foundations for stage 4 are in place: grant/update/revoke permissions, per-module denial, private/shared visibility, author/workspace-owner mutation guards, history retention, and authorized dashboard snapshots.
-- [x] The full GitHub Actions regression run **52330143306** passed all **52 steps** on commit `f20aab63dc30276f489a7aa3dd0416aa7e8476e0`, including all v2 API suites, workspace ACL/private-default tests, migration rehearsals, Chromium desktop/mobile smoke tests, route authorization, JavaScript syntax, and Jinja template parsing.
+- [x] The latest full GitHub Actions regression run **52340141205** passed all **52/52 steps** on commit `e2d7395750ee3dc205df0c862bd4fdba84e75856`: all v2 API/domain suites, migration and SQLite backup/preflight checks, English course/progress sync, workspace ACL/private-default regression, Chromium desktop/mobile browser smoke tests, legacy/unit/route-authorization suites, standalone and inline JavaScript syntax, and all Jinja templates.
 - [x] Large-file guard passed after splitting the extended module models/routes and finance account/reporting services into focused files, all under 1000 lines.
 - [ ] Stage 4 still needs the remaining UI-level audit of hidden/disabled sections for every permission combination and a focused participant lifecycle matrix (invite, change permissions, revoke, re-invite) across all modules.
 - [ ] Real iPhone Safari verification and Amvera preview remain separate release checks. No deployment was performed.
-
-Production safety: `main` is not changed, no branch is deleted, and Amvera is not deployed from this work.
 
 Production safety: `main` is not changed, no branch is deleted, and Amvera is not deployed from this work.
 
@@ -279,3 +277,15 @@ No test suite, migration rehearsal, browser test, iPhone test, production databa
 - [x] Salary-contribution transactions are automatically marked shared with the family budget; migration materialization preserves legacy shared/private visibility from the prior personal classification.
 - [x] Finance service split into account/fund operations and analytics/reporting while preserving the original service import surface. Extended module models were extracted from the route file.
 - [x] The complete 52-step CI regression is green. No changes were made to `main`, production data, or Amvera.
+
+
+## Latest verification checkpoint — 2026-12-28
+
+- [x] CI run `52340141205` completed with conclusion `success`; all 52 workflow steps passed on `e2d7395750ee3dc205df0c862bd4fdba84e75856`.
+- [x] The run includes the workspace ACL/private-default suite and the Chromium desktop/mobile browser smoke test. No test failures remained in this run.
+- [~] This green CI run confirms the automated scenarios currently encoded; it does not prove every possible combination of eight independent permissions or replace a real iPhone Safari session.
+- [ ] Stage 4 follow-up: broaden the UI permission matrix (allowed/denied cards and navigation across representative permission combinations), and expand participant lifecycle browser coverage for invite, permission update, revoke, and re-invite.
+- [ ] Stage 4 follow-up: extend author/creator retention and legacy private-row quarantine checks across remaining modules; add explicit concurrent-transfer and full adjustment-path reconciliation coverage.
+- [ ] Release gates remain separate: real iPhone Safari verification and Amvera preview require explicit user approval. No deployment has been performed.
+
+The earlier dated implementation notes above record the state at their respective checkpoints. This section and the current authoritative status at the top supersede older statements that the comprehensive regression had not yet been run.
