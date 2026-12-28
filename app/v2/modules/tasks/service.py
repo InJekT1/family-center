@@ -225,7 +225,7 @@ def update_task(db: Session, user: User, task_id: int, payload: TaskUpdate) -> T
         inherited_assignees = assignee_ids if assignee_ids is not None else repository.get_assignee_ids(db, task.id)
         repository.replace_assignees(db, next_task.id, inherited_assignees)
         for original_child, next_child in zip(
-            [child for child in repository.get_children(db, user.family_id, task.id) if not child.is_archived],
+            [child for child in repository.get_children(db, user.family_id, task.id, user.id) if not child.is_archived],
             next_children,
         ):
             repository.replace_assignees(db, next_child.id, repository.get_assignee_ids(db, original_child.id))
@@ -300,13 +300,13 @@ def reschedule_batch(db: Session, user: User, payload: TaskBatchReschedule) -> i
 
 
 def archive_batch(db: Session, user: User, payload: TaskBatchArchive) -> int | None:
-    tasks = repository.get_tasks_by_ids(db, user.family_id, payload.task_ids)
+    tasks = repository.get_tasks_by_ids(db, user.family_id, payload.task_ids, user.id)
     if len(tasks) != len(payload.task_ids) or any(not can_mutate_task(user, task) for task in tasks):
         return None
     selected = {task.id: task for task in tasks}
     for task in tasks:
         if task.parent_task_id is None:
-            for child in repository.get_children(db, user.family_id, task.id):
+            for child in repository.get_children(db, user.family_id, task.id, user.id):
                 selected[child.id] = child
     now = datetime.utcnow()
     changed = 0
@@ -321,7 +321,7 @@ def archive_batch(db: Session, user: User, payload: TaskBatchArchive) -> int | N
 
 
 def get_task_series(db: Session, user: User, task_id: int) -> list[dict] | None:
-    task = repository.get_task(db, user.family_id, task_id)
+    task = repository.get_task(db, user.family_id, task_id, user.id)
     if task is None or not (task.is_shared or task.created_by == user.id):
         return None
     root_id = task.recurrence_root_id or task.id
@@ -330,7 +330,7 @@ def get_task_series(db: Session, user: User, task_id: int) -> list[dict] | None:
 
 
 def archive_open_series(db: Session, user: User, task_id: int) -> int | None:
-    task = repository.get_task(db, user.family_id, task_id)
+    task = repository.get_task(db, user.family_id, task_id, user.id)
     if task is None or not can_mutate_task(user, task):
         return None
     root_id = task.recurrence_root_id or task.id
@@ -355,9 +355,7 @@ def archive_open_series(db: Session, user: User, task_id: int) -> int | None:
 
 
 def remove_task(db: Session, user: User, task_id: int) -> bool:
-    if not user.family_id:
-        return False
-    task = repository.get_task(db, user.family_id, task_id)
+    task = repository.get_task(db, user.family_id, task_id, user.id)
     if task is None or not can_mutate_task(user, task):
         return False
     repository.delete_task(db, task)
