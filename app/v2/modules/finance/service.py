@@ -813,26 +813,55 @@ def _mandatory_scope(user: User):
 
 # Account, shopping-fund and mandatory-payment operations are separated to keep
 # the finance service focused while preserving its public import surface.
-def _delegate_account(name, *args, **kwargs):
-    from . import account_service
-    return getattr(account_service, name)(*args, **kwargs)
+def list_accounts(*args, **kwargs):
+    from .account_service import list_accounts as implementation
+    return implementation(*args, **kwargs)
 
-def list_accounts(*args, **kwargs): return _delegate_account('list_accounts', *args, **kwargs)
-def ensure_shopping_funds(*args, **kwargs): return _delegate_account('ensure_shopping_funds', *args, **kwargs)
-def transfer_general_budget_to_fund(*args, **kwargs): return _delegate_account('transfer_general_budget_to_fund', *args, **kwargs)
-def spend_shopping_fund(*args, **kwargs): return _delegate_account('spend_shopping_fund', *args, **kwargs)
-def adjust_account(*args, **kwargs): return _delegate_account('adjust_account', *args, **kwargs)
-def transfer_between_accounts(*args, **kwargs): return _delegate_account('transfer_between_accounts', *args, **kwargs)
-def list_account_entries(*args, **kwargs): return _delegate_account('list_account_entries', *args, **kwargs)
-def list_mandatory(*args, **kwargs): return _delegate_account('list_mandatory', *args, **kwargs)
+def ensure_shopping_funds(*args, **kwargs):
+    from .account_service import ensure_shopping_funds as implementation
+    return implementation(*args, **kwargs)
+
+def transfer_general_budget_to_fund(*args, **kwargs):
+    from .account_service import transfer_general_budget_to_fund as implementation
+    return implementation(*args, **kwargs)
+
+def spend_shopping_fund(*args, **kwargs):
+    from .account_service import spend_shopping_fund as implementation
+    return implementation(*args, **kwargs)
+
+def adjust_account(*args, **kwargs):
+    from .account_service import adjust_account as implementation
+    return implementation(*args, **kwargs)
+
+def transfer_between_accounts(*args, **kwargs):
+    from .account_service import transfer_between_accounts as implementation
+    return implementation(*args, **kwargs)
+
+def list_account_entries(*args, **kwargs):
+    from .account_service import list_account_entries as implementation
+    return implementation(*args, **kwargs)
+
+def list_mandatory(*args, **kwargs):
+    from .account_service import list_mandatory as implementation
+    return implementation(*args, **kwargs)
 
 # Reporting and scheduled-payment operations live in a separate module.
-def _delegate_analytics(name, *args, **kwargs):
-    from . import analytics
-    return getattr(analytics, name)(*args, **kwargs)
+def mandatory_overview(*args, **kwargs):
+    from .analytics import mandatory_overview as implementation
+    return implementation(*args, **kwargs)
 
-def mandatory_overview(*args, **kwargs): return _delegate_analytics('mandatory_overview', *args, **kwargs)
-def spending_forecast(*args, **kwargs): return _delegate_analytics('spending_forecast', *args, **kwargs)
-def monthly_trend(*args, **kwargs): return _delegate_analytics('monthly_trend', *args, **kwargs)
-def list_mandatory_runs(*args, **kwargs): return _delegate_analytics('list_mandatory_runs', *args, **kwargs)
-def pay_mandatory(*args, **kwargs): return _delegate_analytics('pay_mandatory', *args, **kwargs)
+def spending_forecast(*args, **kwargs):
+    from .analytics import spending_forecast as implementation
+    return implementation(*args, **kwargs)
+
+def monthly_trend(*args, **kwargs):
+    from .analytics import monthly_trend as implementation
+    return implementation(*args, **kwargs)
+
+def list_mandatory_runs(*args, **kwargs):
+    from .analytics import list_mandatory_runs as implementation
+    return implementation(*args, **kwargs)
+
+def pay_mandatory(*args, **kwargs):
+    from .analytics import pay_mandatory as implementation
+    return implementation(*args, **kwargs)
