@@ -387,8 +387,10 @@ def repeat_purchased_store(db: Session, user: User, store_name: str) -> list[Sho
     now = datetime.utcnow()
     copies = [
         ShoppingItem(
-            family_id=user.family_id, created_by=user.id, title=item.title,
+            family_id=user.family_id, workspace_owner_id=_workspace_owner_id(user),
+            created_by=user.id, title=item.title,
             quantity=item.quantity, store_name=item.store_name, notes=item.notes,
+            is_shared=item.is_shared,
             is_purchased=False, purchased_at=None, created_at=now, updated_at=now,
         )
         for item in originals
@@ -448,8 +450,10 @@ def repeat_latest_store_purchase(db: Session, user: User, store_name: str) -> li
     now = datetime.utcnow()
     copies = [
         ShoppingItem(
-            family_id=user.family_id, created_by=user.id, title=item.title,
+            family_id=user.family_id, workspace_owner_id=_workspace_owner_id(user),
+            created_by=user.id, title=item.title,
             quantity=item.quantity, store_name=item.store_name, notes=item.notes,
+            is_shared=item.is_shared,
             is_purchased=False, purchased_at=None, created_at=now, updated_at=now,
         )
         for item in originals
