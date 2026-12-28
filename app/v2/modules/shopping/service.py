@@ -343,8 +343,10 @@ def repeat_purchased_items(db: Session, user: User, item_ids: list[int]) -> list
     now = datetime.utcnow()
     copies = [
         ShoppingItem(
-            family_id=user.family_id, created_by=user.id, title=item.title,
+            family_id=user.family_id, workspace_owner_id=_workspace_owner_id(user),
+            created_by=user.id, title=item.title,
             quantity=item.quantity, store_name=item.store_name, notes=item.notes,
+            is_shared=item.is_shared,
             is_purchased=False, purchased_at=None, created_at=now, updated_at=now,
         )
         for item in originals
@@ -413,8 +415,10 @@ def repeat_purchase_date(db: Session, user: User, purchase_date: date, store_nam
         return None
     now = datetime.utcnow()
     copies = [ShoppingItem(
-        family_id=user.family_id, created_by=user.id, title=item.title,
+        family_id=user.family_id, workspace_owner_id=_workspace_owner_id(user),
+        created_by=user.id, title=item.title,
         quantity=item.quantity, store_name=item.store_name, notes=item.notes,
+        is_shared=item.is_shared,
         is_purchased=False, purchased_at=None, created_at=now, updated_at=now,
     ) for item in originals]
     db.add_all(copies)
@@ -593,8 +597,10 @@ def repeat_receipt(db: Session, user: User, receipt_id: int) -> list[ShoppingIte
         return []
     now = datetime.utcnow()
     copies = [ShoppingItem(
-        family_id=user.family_id, created_by=user.id, title=line.title,
+        family_id=user.family_id, workspace_owner_id=_workspace_owner_id(user),
+        created_by=user.id, title=line.title,
         quantity=line.quantity, store_name=line.store_name, notes=line.notes,
+        is_shared=receipt.is_shared or bool(getattr(user, "workspace_is_guest", False)),
         is_purchased=False, purchased_at=None, receipt_id=None,
         created_at=now, updated_at=now,
     ) for line in lines]
