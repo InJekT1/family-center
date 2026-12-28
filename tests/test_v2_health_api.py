@@ -10,7 +10,7 @@ from app.v2.core.passwords import hash_password
 from app.v2.main import create_app
 from app.v2.modules.family.models import Family
 from app.v2.modules.identity.models import User
-from app.v2.modules.health.module import HealthRecord, list_upcoming_reminders
+from app.v2.modules.health.module import ChildMeasurement, HealthRecord, list_upcoming_reminders
 
 
 class V2HealthApiTests(unittest.TestCase):
@@ -164,9 +164,9 @@ class V2HealthApiTests(unittest.TestCase):
                 owner_id=owner_id, member_id=guest_id, invited_by=owner_id,
                 can_health=True, is_active=True,
             ))
-            db.add(HealthRecord(
+            db.add(ChildMeasurement(
                 family_id=owner.family_id, owner_id=guest_id, member_name="Приватный профиль",
-                record_type="note", title="Приватная запись гостя", is_shared=False,
+                measured_on=date.today().isoformat(), height_cm=90, is_shared=False,
             ))
             db.commit()
 
@@ -194,8 +194,8 @@ class V2HealthApiTests(unittest.TestCase):
         self.assertEqual(guest_cannot_delete_owner_record.status_code, 403)
 
         with Session(self.engine) as db:
-            private_guest_record = db.query(HealthRecord).filter(
-                HealthRecord.title == "Приватная запись гостя"
+            private_guest_record = db.query(ChildMeasurement).filter(
+                ChildMeasurement.member_name == "Приватный профиль"
             ).one()
             private_guest_record_id = private_guest_record.id
         guest_cannot_delete_private_record = self.outsider.delete(
