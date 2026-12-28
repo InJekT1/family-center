@@ -2,6 +2,7 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from ...modules.identity.models import User
+from ...core.workspaces import personal_workspace_scope, workspace_owner_id
 from .models import Recipe, RecipeCategory
 from .schemas import RecipeCreate, RecipeUpdate, RecipeShoppingRequest
 from ...modules.shopping.models import ShoppingItem
@@ -19,7 +20,7 @@ def _can_manage_shared_recipes(user: User) -> bool:
 
 
 def _workspace_owner_id(user: User) -> int:
-    return int(getattr(user, "workspace_owner_id", user.id) or user.id)
+    return workspace_owner_id(user)
 
 
 def _visible_to_user(recipe: Recipe, user: User) -> bool:
@@ -36,10 +37,7 @@ def _visible_to_user(recipe: Recipe, user: User) -> bool:
 
 def list_recipes(db: Session, user: User, search: str = "", category: str = "") -> list[Recipe]:
     owner_id = _workspace_owner_id(user)
-    personal_scope = and_(
-        Recipe.family_id.is_(None),
-        Recipe.workspace_owner_id == owner_id,
-    )
+    personal_scope = personal_workspace_scope(Recipe, user, shared_only=bool(getattr(user, "workspace_is_guest", False)))
     scope = or_(Recipe.family_id == user.family_id, personal_scope) if user.family_id is not None else personal_scope
     statement = select(Recipe).where(scope)
     if _workspace_owner(user):
@@ -107,8 +105,6 @@ def update_recipe(
     if not _workspace_owner(user) and changes.get("is_shared") is False:
         return None
     for field, value in changes.items():
-        if field == "is_shared" and user.family_id is None:
-            value = False
         setattr(recipe, field, value)
     db.commit()
     db.refresh(recipe)
