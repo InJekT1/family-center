@@ -47,7 +47,8 @@ def build_dashboard_router(session_dependency):
         ]
         shopping_active_count = sum(1 for item in shopping_items if not item.is_purchased)
         weekly_meals = list_week(db, user)
-        dated_meals = list_dated_slots(db, user, today, today + timedelta(days=30))
+        # Meal plans can be scheduled up to a year ahead (the recipe date picker uses the same horizon).
+        dated_meals = list_dated_slots(db, user, today, today + timedelta(days=366))
         recipes = list_recipes(db, user)
         family = get_family_overview(db, user)
         serialized_events = [serialize_event(event) for event in events]
