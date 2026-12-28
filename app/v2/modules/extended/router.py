@@ -92,7 +92,7 @@ def build_extended_router(session_dependency):
         due_at = item.last_oil_mileage + item.oil_interval
         remaining = due_at - item.current_mileage
         return {
-            **{k: getattr(item, k) for k in ("id", "name", "make_model", "plate", "current_mileage", "oil_interval", "last_oil_mileage", "is_shared")},
+            **{k: getattr(item, k) for k in ("id", "name", "make_model", "plate", "current_mileage", "oil_interval", "last_oil_mileage", "tank_volume", "avg_consumption", "fuel_price", "work_days_per_month", "commute_one_way_km", "weekend_km_per_month", "is_shared")},
             "oil_due_at": due_at,
             "oil_remaining_km": max(0, remaining),
             "oil_overdue": remaining < 0,
@@ -100,7 +100,7 @@ def build_extended_router(session_dependency):
         }
 
     def _vehicle_log_dict(item):
-        return {"id": item.id, "vehicle_id": item.vehicle_id, "log_type": item.log_type, "title": item.title, "mileage": item.mileage, "amount": item.amount, "event_date": item.event_date, "notes": item.notes, "is_budgeted": item.is_budgeted}
+        return {"id": item.id, "vehicle_id": item.vehicle_id, "log_type": item.log_type, "title": item.title, "mileage": item.mileage, "amount": item.amount, "event_date": item.event_date, "notes": item.notes, "is_budgeted": item.is_budgeted, "fund_source": item.fund_source}
 
     def _vehicle_scope(model, user):
         personal = personal_workspace_scope(
@@ -404,7 +404,7 @@ def build_extended_router(session_dependency):
             raise HTTPException(status_code=403, detail="Для списания расходов в бюджет нужны права на финансы")
         if payload.add_to_budget and payload.amount <= 0:
             raise HTTPException(status_code=422, detail="Для учёта в бюджете укажите сумму больше нуля")
-        values = payload.model_dump(exclude={"add_to_budget", "fund_source"})
+        values = payload.model_dump(exclude={"add_to_budget"})
         item = VehicleLog(vehicle_id=vehicle.id, family_id=vehicle.family_id, owner_id=user.id, workspace_owner_id=vehicle.workspace_owner_id or workspace_owner_id(user), is_shared=vehicle.is_shared,
                           **{**values, "event_date": payload.event_date.isoformat()})
         db.add(item)
