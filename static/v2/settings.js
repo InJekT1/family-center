@@ -41,6 +41,92 @@
     }
   };
 
+
+  const workspacePermissionFields = [
+    ["can_shopping", "Покупки"], ["can_recipes", "Рецепты"],
+    ["can_finance", "Финансы"], ["can_tasks", "Задачи и календарь"],
+    ["can_auto", "Автомобиль"], ["can_home", "Дом и вещи"],
+    ["can_health", "Здоровье"], ["can_chat", "Чат"]
+  ];
+
+  const loadWorkspaceAccess = async () => {
+    const list = document.getElementById("workspace-access-members");
+    if (!list) return;
+    try {
+      const result = await apiRequest("/api/v2/workspaces");
+      list.replaceChildren();
+      (result.members || []).forEach((member) => {
+        const row = document.createElement("section");
+        row.className = "fc-data-row";
+        const heading = document.createElement("strong");
+        heading.textContent = (member.display_name || member.username) + " · @" + member.username;
+        row.append(heading);
+        const permissions = document.createElement("div");
+        permissions.className = "fc-settings-checks";
+        workspacePermissionFields.forEach(([field, label]) => {
+          const wrapper = document.createElement("label");
+          wrapper.className = "fc-check-line";
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox"; checkbox.name = field;
+          checkbox.checked = Boolean(member[field]);
+          wrapper.append(checkbox, document.createTextNode(label));
+          permissions.append(wrapper);
+        });
+        row.append(permissions);
+        const actions = document.createElement("div");
+        actions.className = "fc-inline-actions";
+        const save = document.createElement("button");
+        save.type = "button"; save.className = "fc-small-button"; save.textContent = "Сохранить права";
+        save.addEventListener("click", async () => {
+          save.disabled = true;
+          const payload = {};
+          workspacePermissionFields.forEach(([field]) => {
+            payload[field] = Boolean(permissions.querySelector('[name="' + field + '"]').checked);
+          });
+          try {
+            await apiRequest("/api/v2/workspaces/access/" + member.member_id, {
+              method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+            });
+            document.getElementById("dashboard-note").textContent = "Права доступа обновлены.";
+            await loadWorkspaceAccess();
+          } catch (error) {
+            document.getElementById("dashboard-note").textContent = error.message;
+            save.disabled = false;
+          }
+        });
+        const revoke = document.createElement("button");
+        revoke.type = "button"; revoke.className = "fc-small-button"; revoke.textContent = "Отозвать доступ";
+        revoke.addEventListener("click", async () => {
+          if (!window.confirm("Полностью отозвать доступ пользователя «" + member.username + "» к вашему пространству?")) return;
+          revoke.disabled = true;
+          try {
+            await apiRequest("/api/v2/workspaces/access/" + member.member_id, { method: "DELETE" });
+            await loadWorkspaceAccess();
+            document.getElementById("dashboard-note").textContent = "Доступ отозван.";
+          } catch (error) {
+            document.getElementById("dashboard-note").textContent = error.message;
+            revoke.disabled = false;
+          }
+        });
+        actions.append(save, revoke);
+        row.append(actions);
+        list.append(row);
+      });
+      if (!(result.members || []).length) {
+        const empty = document.createElement("p");
+        empty.className = "fc-list-empty";
+        empty.textContent = "Пока никто не приглашён в ваше пространство.";
+        list.append(empty);
+      }
+    } catch (error) {
+      list.replaceChildren();
+      const note = document.createElement("p");
+      note.className = "fc-list-empty";
+      note.textContent = "Не удалось загрузить доступы: " + error.message;
+      list.append(note);
+    }
+  };
+
   const loadSettings = async () => {
     const profile = await apiRequest("/api/v2/profile");
     const profileForm = document.getElementById("profile-form");
@@ -194,8 +280,30 @@
       const note = document.getElementById("dashboard-note");
       if (note) note.textContent = "Для начала работы создайте семейное пространство или присоединитесь к семье по коду приглашения.";
     }
+    await loadWorkspaceAccess();
     await loadAuthSessions();
   };
+
+
+  document.getElementById("workspace-access-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const payload = { username: String(values.get("username") || "").trim() };
+    workspacePermissionFields.forEach(([field]) => { payload[field] = values.get(field) === "on"; });
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      await apiRequest("/api/v2/workspaces/access", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+      });
+      form.reset();
+      await loadWorkspaceAccess();
+      document.getElementById("dashboard-note").textContent = "Доступ к пространству выдан.";
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = error.message;
+    } finally { button.disabled = false; }
+  });
 
   document.getElementById("profile-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
