@@ -31,6 +31,12 @@ class VehicleProfile(Base):
     current_mileage: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     oil_interval: Mapped[int] = mapped_column(Integer, nullable=False, default=10000)
     last_oil_mileage: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    tank_volume: Mapped[float] = mapped_column(Float, nullable=False, default=55.0)
+    avg_consumption: Mapped[float] = mapped_column(Float, nullable=False, default=9.5)
+    fuel_price: Mapped[float] = mapped_column(Float, nullable=False, default=60.0)
+    work_days_per_month: Mapped[int] = mapped_column(Integer, nullable=False, default=15)
+    commute_one_way_km: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    weekend_km_per_month: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
 
 
@@ -193,6 +199,27 @@ class VehiclePayload(BaseModel):
     current_mileage: int = Field(ge=0, le=2_000_000)
     oil_interval: int = Field(default=10000, ge=1000, le=50000)
     last_oil_mileage: int = Field(default=0, ge=0, le=2_000_000)
+    tank_volume: float = Field(default=55.0, ge=5, le=250, allow_inf_nan=False)
+    avg_consumption: float = Field(default=9.5, ge=1, le=60, allow_inf_nan=False)
+    fuel_price: float = Field(default=60.0, ge=0.1, le=1000, allow_inf_nan=False)
+    work_days_per_month: int = Field(default=15, ge=0, le=31)
+    commute_one_way_km: float = Field(default=0.0, ge=0, le=1000, allow_inf_nan=False)
+    weekend_km_per_month: float = Field(default=0.0, ge=0, le=10000, allow_inf_nan=False)
+
+
+class VehicleFundTopupPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    fund_name: str = Field(pattern="^(Бензин|ТО и ремонт)$")
+    amount: float = Field(gt=0, le=100_000_000, allow_inf_nan=False)
+
+    @field_validator("amount")
+    @classmethod
+    def validate_amount_precision(cls, value):
+        from decimal import Decimal
+        amount = Decimal(str(value))
+        if not amount.is_finite() or amount != amount.quantize(Decimal("0.01")):
+            raise ValueError("Сумма должна быть указана с точностью до копеек")
+        return float(amount)
 
 
 class VehicleLogPayload(BaseModel):
