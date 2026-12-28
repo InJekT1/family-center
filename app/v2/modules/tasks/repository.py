@@ -52,8 +52,13 @@ def list_calendar_tasks(db: Session, family_id: int, user_id: int,
                         include_completed: bool = True, include_undated: bool = False,
                         include_private: bool = True) -> list[Task]:
     if family_id is None:
-        query = select(Task).where(Task.family_id.is_(None), Task.created_by == user_id,
-                                   Task.is_archived.is_(False))
+        query = select(Task).where(
+            Task.family_id.is_(None),
+            func.coalesce(Task.workspace_owner_id, Task.created_by) == user_id,
+            Task.is_archived.is_(False),
+        )
+        if not include_private:
+            query = query.where(Task.is_shared.is_(True))
     else:
         query = select(Task).where(Task.family_id == family_id, Task.is_archived.is_(False))
         if include_private:
@@ -87,7 +92,9 @@ def get_children(db: Session, family_id: int | None, parent_task_id: int,
                  owner_id: int | None = None, include_private: bool = True) -> list[Task]:
     query = select(Task).where(Task.family_id == family_id, Task.parent_task_id == parent_task_id)
     if family_id is None:
-        query = query.where(Task.created_by == owner_id)
+        query = query.where(func.coalesce(Task.workspace_owner_id, Task.created_by) == owner_id)
+        if not include_private:
+            query = query.where(Task.is_shared.is_(True))
     elif not include_private:
         query = query.where(Task.is_shared.is_(True))
     return list(db.scalars(query.order_by(Task.id.asc())).all())
@@ -101,7 +108,12 @@ def get_subtask_progress(db: Session, family_id: int, user_id: int,
         Task.parent_task_id.in_(parent_ids), Task.is_archived.is_(False)
     )
     if family_id is None:
-        query = query.where(Task.family_id.is_(None), Task.created_by == user_id)
+        query = query.where(
+            Task.family_id.is_(None),
+            func.coalesce(Task.workspace_owner_id, Task.created_by) == user_id,
+        )
+        if not include_private:
+            query = query.where(Task.is_shared.is_(True))
     else:
         query = query.where(Task.family_id == family_id)
         if include_private:
