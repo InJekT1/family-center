@@ -1972,6 +1972,34 @@
     finally { submit.disabled = false; }
   });
 
+  document.getElementById("dated-menu-apply-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const button = form.querySelector('button[type="submit"]');
+    const note = document.getElementById("dated-menu-apply-note");
+    button.disabled = true;
+    note.textContent = "";
+    try {
+      const result = await apiRequest("/api/v2/meals/week/copy-to-dated", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          from_date: values.get("from_date"),
+          days: Number(values.get("days")),
+          replace_existing: values.get("replace_existing") === "on"
+        })
+      });
+      note.textContent = "Создано: " + (result.created_count ?? 0)
+        + ". Пропущено: " + (result.skipped_count ?? 0) + ".";
+      await showDashboard();
+    } catch (error) {
+      note.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
   document.getElementById("dated-menu-shopping-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -1988,7 +2016,7 @@
           store_name: values.get("store_name") || ""
         })
       });
-      const note = document.getElementById("dashboard-note");
+      const note = document.getElementById("dated-menu-shopping-note");
       note.textContent = "В список добавлено: " + result.created_count
         + ". Уже было в списке: " + result.skipped_count + ".";
       await showDashboard();
