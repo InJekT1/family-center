@@ -21,11 +21,13 @@ def build_finance_router(session_dependency):
             transactions = service.list_transactions(db, user, period.id)
             return {
                 "period": service.serialize_period(period),
-                "income": round(sum(x.amount for x in transactions if x.entry_type == "income" and not x.is_personal), 2),
-                "expense": round(sum(x.amount for x in transactions if x.entry_type == "expense" and not x.is_personal), 2),
+                "income": round(sum(x.amount for x in transactions if x.entry_type == "income"), 2),
+                "expense": round(sum(x.amount for x in transactions if x.entry_type == "expense"), 2),
                 "balance": round(sum(x.amount if x.entry_type == "income" else -x.amount for x in transactions), 2),
                 "personal_income": round(sum(x.amount for x in transactions if x.entry_type == "income" and x.is_personal), 2),
-                "personal_expense": round(sum(x.amount for x in transactions if x.entry_type == "expense" and x.is_personal), 2),
+                # A solo workspace has no other participants, so its automatically
+                # personal-marked transactions are still ordinary income/expenses.
+                "personal_expense": 0,
                 "transactions": [serialize_transaction(x) for x in transactions],
                 "categories": [{"id": x.id, "entry_type": x.entry_type, "name": x.name}
                                for x in service.list_categories(db, user)],
