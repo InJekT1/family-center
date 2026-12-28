@@ -240,6 +240,44 @@ class WorkspaceAccessApiTests(unittest.TestCase):
         finally:
             guest.close()
 
+    def test_finance_permission_never_exposes_owner_personal_transactions(self):
+        headers = {"x-csrf-token": self.csrf}
+        private = self.client.post("/api/v2/finance/transactions", headers=headers, json={
+            "entry_type": "expense", "category": "Личное владельца", "amount": 125,
+            "is_personal": True,
+        })
+        shared = self.client.post("/api/v2/finance/transactions", headers=headers, json={
+            "entry_type": "expense", "category": "Общий расход", "amount": 300,
+            "is_personal": False,
+        })
+        self.assertEqual(private.status_code, 201, private.text)
+        self.assertEqual(shared.status_code, 201, shared.text)
+
+        granted = self.client.post("/api/v2/workspaces/access", headers=headers, json={
+            "username": "workspace-guest", "can_finance": True,
+        })
+        self.assertEqual(granted.status_code, 201, granted.text)
+
+        guest = self.client.__class__(self.app)
+        try:
+            guest_csrf = self._login(guest, "workspace-guest")
+            selected = {"X-Workspace-Owner-ID": "101"}
+            summary = guest.get("/api/v2/finance/summary", headers=selected)
+            self.assertEqual(summary.status_code, 200, summary.text)
+            ids = {item["id"] for item in summary.json()["transactions"]}
+            self.assertIn(shared.json()["id"], ids)
+            self.assertNotIn(private.json()["id"], ids)
+            self.assertEqual(summary.json()["personal_expense"], 0)
+
+            update = guest.patch(
+                f"/api/v2/finance/transactions/{private.json()['id']}",
+                headers={"x-csrf-token": guest_csrf, **selected},
+                json={"amount": 1},
+            )
+            self.assertEqual(update.status_code, 403, update.text)
+        finally:
+            guest.close()
+
     def test_user_cannot_grant_access_to_self_or_unknown_user(self):
         headers = {"x-csrf-token": self.csrf}
         self.assertEqual(self.client.post("/api/v2/workspaces/access", headers=headers,
