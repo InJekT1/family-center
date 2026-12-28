@@ -25,7 +25,7 @@ class V2MigrationTests(unittest.TestCase):
             config = Config(str(root / "alembic.ini"))
             config.set_main_option("script_location", str(root / "migrations"))
             config.set_main_option("sqlalchemy.url", url)
-            self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ["0042_merge_workspace_heads"])
+            self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ["0043_workspace_owner_scope"])
             command.upgrade(config, "head")
             created = set(inspect(engine).get_table_names())
             self.assertTrue({
