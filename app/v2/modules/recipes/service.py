@@ -186,7 +186,10 @@ def add_recipe_ingredients_to_shopping(
         created.append(ingredient)
         existing_keys.add(key)
 
-    _ensure_store(db, user, payload.store_name)
+    _ensure_store(
+        db, user, payload.store_name, is_shared=bool(recipe.is_shared),
+        scope_family_id=recipe.family_id, scope_owner_id=recipe.workspace_owner_id,
+    )
     db.commit()
     return {
         "recipe_id": recipe.id,
