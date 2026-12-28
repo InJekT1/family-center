@@ -106,7 +106,8 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static/v2/today.js").read_text(encoding="utf-8")
         self.assertIn('checkbox.checked = shoppingSelectionMode ? selectedShoppingIds.has(item.id) : Boolean(item.is_purchased)', script)
-        self.assertIn('row.append(checkbox, copy, edit);', script)
+        self.assertIn('row.append(checkbox, copy);', script)
+        self.assertIn('fc-shopping-quantity-badge', script)
         self.assertNotIn('row.append(selection, checkbox, copy, edit);', script)
 
     def test_product_autocomplete_and_store_manager_are_present(self):
@@ -144,7 +145,8 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         self.assertIn('value="__manage_stores__"', template)
         self.assertIn("Добавить / изменить магазины", template)
         self.assertIn("quickStorePicker.value !== \"__manage_stores__\"", script)
-        self.assertIn("await addShoppingProduct(name, \"\")", script)
+        self.assertIn("await addShoppingProduct(name)", script)
+        self.assertIn("const selectedStore = quickStorePicker?.value || \"\"", script)
         self.assertIn("clearProductEntry();", script)
         self.assertIn('productInput?.focus({ preventScroll: true })', script)
         self.assertIn('button[type="submit"]', script)
@@ -244,6 +246,26 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         self.assertIn('id="meal-slot-error"', template)
         self.assertIn('class="fc-text-button fc-dialog-close"', template)
         self.assertIn('document.getElementById("meal-slot-error")', script)
+
+    def test_quick_add_quantity_chips_and_shopping_layout_polish(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        styles = (root / "static/v2/premium.css").read_text(encoding="utf-8")
+
+        self.assertIn('id="shopping-frequent-products"', template)
+        self.assertIn('const renderFrequentShoppingProducts = () =>', script)
+        self.assertIn('const parseShoppingQuantity = (rawTitle) =>', script)
+        self.assertIn('body: JSON.stringify({ title: parsed.title, quantity: parsed.quantity, store_name: storeName })', script)
+        self.assertIn('products[products.length - 1] += " " + item', script)
+        self.assertIn('fc-shopping-quantity-badge', styles)
+        self.assertIn('stroke="currentColor"', template)
+        self.assertEqual(template.count('data-wake-lock-toggle'), 1)
+        self.assertIn('placeholder="Найти рецепт..."', template)
+        self.assertIn('if (datedMealsArchive) datedMealsArchive.hidden = tab !== "menu";', script)
+        self.assertIn('top: calc(env(safe-area-inset-top) + 66px)', styles)
+        self.assertIn('#dashboard-note:empty { display: none; }', styles)
+        self.assertNotIn('Для начала работы создайте семейное пространство', template)
 
     def test_receipt_history_clear_is_wired_to_the_receipts_endpoint(self):
         root = Path(__file__).resolve().parents[1]
