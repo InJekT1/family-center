@@ -843,5 +843,47 @@ class WorkspaceAccessApiTests(unittest.TestCase):
 
 
 
+    def test_revoked_member_can_be_reinvited_without_duplicate_acl_or_stale_permissions(self):
+        headers = {"x-csrf-token": self.csrf}
+        first_invite = self.client.post("/api/v2/workspaces/access", headers=headers, json={
+            "username": "workspace-guest", "can_shopping": True, "can_home": True,
+        })
+        self.assertEqual(first_invite.status_code, 201, first_invite.text)
+
+        revoked = self.client.delete(
+            "/api/v2/workspaces/access/102", headers=headers,
+        )
+        self.assertEqual(revoked.status_code, 204, revoked.text)
+
+        guest = self.client.__class__(self.app)
+        try:
+            self._login(guest, "workspace-guest")
+            selected = {"X-Workspace-Owner-ID": "101"}
+            denied_while_revoked = guest.get("/api/v2/shopping/items", headers=selected)
+            self.assertEqual(denied_while_revoked.status_code, 404, denied_while_revoked.text)
+
+            reinvited = self.client.post("/api/v2/workspaces/access", headers=headers, json={
+                "username": "workspace-guest", "can_home": True,
+            })
+            self.assertEqual(reinvited.status_code, 201, reinvited.text)
+            self.assertTrue(reinvited.json()["is_active"])
+            self.assertTrue(reinvited.json()["can_home"])
+            self.assertFalse(reinvited.json()["can_shopping"])
+
+            available = guest.get("/api/v2/workspaces")
+            self.assertEqual(available.status_code, 200, available.text)
+            memberships = [row for row in available.json()["available"] if row["owner_id"] == 101]
+            self.assertEqual(len(memberships), 1)
+            self.assertTrue(memberships[0]["permissions"]["can_home"])
+            self.assertFalse(memberships[0]["permissions"]["can_shopping"])
+
+            home = guest.get("/api/v2/home/items", headers=selected)
+            shopping = guest.get("/api/v2/shopping/items", headers=selected)
+            self.assertEqual(home.status_code, 200, home.text)
+            self.assertEqual(shopping.status_code, 403, shopping.text)
+        finally:
+            guest.close()
+
+
 if __name__ == "__main__":
     unittest.main()
