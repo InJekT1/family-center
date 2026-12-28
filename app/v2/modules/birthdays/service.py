@@ -44,6 +44,8 @@ def list_birthdays(db: Session, user: User, today: date | None = None) -> list[d
 
 def create_birthday(db: Session, user: User, payload: BirthdayCreate) -> dict:
     _require_family(user)
+    if getattr(user, "workspace_is_guest", False) and not payload.is_shared:
+        raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие дни рождения")
     item = Birthday(
         family_id=user.family_id, owner_id=user.id,
         person_name=payload.person_name, birth_date=payload.birth_date,
@@ -56,6 +58,8 @@ def create_birthday(db: Session, user: User, payload: BirthdayCreate) -> dict:
 
 def update_birthday(db: Session, user: User, birthday_id: int, payload: BirthdayUpdate) -> dict:
     item = _get_editable(db, user, birthday_id)
+    if getattr(user, "workspace_is_guest", False) and not payload.is_shared:
+        raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие дни рождения")
     item.person_name = payload.person_name
     item.birth_date = payload.birth_date
     item.gift_ideas = payload.gift_ideas.strip()
