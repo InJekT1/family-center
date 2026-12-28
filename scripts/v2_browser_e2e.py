@@ -312,8 +312,15 @@ def run_browser_checks(base_url: str) -> None:
         page.locator('[data-section-target="development"]').click()
         page.locator("#english-open").click()
         page.locator("#english-app").wait_for(state="visible")
-        page.locator("#english-current-level").wait_for()
-        assert "A1" in page.locator("#english-current-level").inner_text()
+        page.locator("#english-current-level").wait_for(state="visible")
+        page.wait_for_function(
+            "() => document.querySelector('#english-current-level')?.textContent.includes('A1')",
+            timeout=10000,
+        )
+        restored_level_label = page.locator("#english-current-level").inner_text()
+        assert "A1" in restored_level_label, (
+            f"English level was not restored after reload: {restored_level_label}"
+        )
         page.locator('[data-english-hub-target="stats"]').click()
         restored_exam = page.evaluate(
             "(key) => JSON.parse(localStorage.getItem(key) || '{}')", assessment_key
