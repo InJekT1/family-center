@@ -87,7 +87,7 @@ def list_agenda(db: Session, user: User, from_at: datetime | None = None,
     progress = task_repository.get_subtask_progress(
         db, user.family_id, user.id,
         [task["id"] for task in tasks if task["parent_task_id"] is None],
-        bool(getattr(user, "workspace_is_owner", True)),
+        not bool(getattr(user, "workspace_is_guest", False)),
     )
     for task in tasks:
         if task["parent_task_id"] is None:
@@ -151,7 +151,7 @@ def list_agenda(db: Session, user: User, from_at: datetime | None = None,
 
 
 def create_event(db: Session, user: User, payload: EventCreate) -> CalendarEvent:
-    if not getattr(user, "workspace_is_owner", True) and not payload.is_shared:
+    if getattr(user, "workspace_is_guest", False) and not payload.is_shared:
         raise ValueError("В общем пространстве гостю можно создавать только общие события")
     if user.family_id is None and payload.is_shared:
         raise ValueError("В личном пространстве нельзя создавать общие события")
