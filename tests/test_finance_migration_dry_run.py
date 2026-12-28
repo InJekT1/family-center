@@ -509,7 +509,7 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         self.assertEqual(family["source_counts"]["period_close_snapshots"], 1)
         self.assertEqual(family["period_close_snapshots"][0]["payload_top_level_keys"], ["family"])
         self.assertEqual(family["projected_v2_legacy_period_snapshots"][0]["snapshot_json"], raw_snapshot)
-        self.assertEqual(family["status"], "ready")
+        self.assertEqual(family["status"], "ready_with_warnings")
 
     def test_active_period_snapshot_blocks_until_v2_restore_is_supported(self):
         data = fixture()
