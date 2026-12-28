@@ -626,7 +626,8 @@ def period_breakdown(db: Session, user: User, period_id: int | None = None) -> d
                 row for row in list_transactions(db, user)
                 if previous_start <= row.occurred_at.date() < period.start_date
             ]
-        previous_visible = previous_rows
+        # Comparison must obey the same family-space boundary as the current period.
+        previous_visible = [row for row in previous_rows if row.family_id == user.family_id]
         previous = {"shared": {"income": 0.0, "expense": 0.0},
                     "personal": {"income": 0.0, "expense": 0.0}}
         for row in previous_visible:
