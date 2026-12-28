@@ -2,6 +2,18 @@
 
 Working branch: `rewrite/family-center-v2`
 
+## Current authoritative status — 2026-12-28
+
+- [x] **Stages 2 and 3 implementation checkpoint completed** on `rewrite/family-center-v2`: workspace ownership/ACL, personal-space data paths, CRUD and linked finance behavior across shopping, recipes/meals, tasks/calendar, health, home, vehicles, chat, and finance.
+- [x] Standalone (family-less) personal workspaces can be invited to, selected, and used under the same per-module ACL. Guest actor identity remains distinct from the workspace owner; revocation blocks the former guest without deleting shared history.
+- [x] Participant lifecycle and security foundations for stage 4 are in place: grant/update/revoke permissions, per-module denial, private/shared visibility, author/workspace-owner mutation guards, history retention, and authorized dashboard snapshots.
+- [x] The full GitHub Actions regression run **52330143306** passed all **52 steps** on commit `f20aab63dc30276f489a7aa3dd0416aa7e8476e0`, including all v2 API suites, workspace ACL/private-default tests, migration rehearsals, Chromium desktop/mobile smoke tests, route authorization, JavaScript syntax, and Jinja template parsing.
+- [x] Large-file guard passed after splitting the extended module models/routes and finance account/reporting services into focused files, all under 1000 lines.
+- [ ] Stage 4 still needs the remaining UI-level audit of hidden/disabled sections for every permission combination and a focused participant lifecycle matrix (invite, change permissions, revoke, re-invite) across all modules.
+- [ ] Real iPhone Safari verification and Amvera preview remain separate release checks. No deployment was performed.
+
+Production safety: `main` is not changed, no branch is deleted, and Amvera is not deployed from this work.
+
 Production safety: `main` is not changed, no branch is deleted, and Amvera is not deployed from this work.
 
 Status legend:
@@ -18,8 +30,8 @@ Status legend:
 - [x] Workspace selector persists the selected owner and sends `X-Workspace-Owner-ID`.
 - [x] Access management UI for the eight permissions.
 - [x] Shared access to standalone (family-less) personal workspaces is enabled through the same active ACL and per-module permission checks; owner-scoped queries keep personal records isolated. API regression now covers invitation, workspace discovery, and authorized reads across tasks, calendar, shopping, recipes, meals, finance, vehicles, home, health, chat, and dashboard. Full CRUD/side-effect regression remains part of the stage 2/3 checkpoint.
-- [~] Tasks and calendar use `workspace_owner_id` (with creator fallback for pre-migration/null rows) in standalone reads. Family-scoped task detail/subtask/batch/series helpers now consistently filter private rows to their author or shared visibility; guest calendar series queries filter to shared events. Regression tests cover owner-vs-author separation and private-series isolation. The family-less guest HTTP guard is intentionally still active.
-- [~] Audit every endpoint and cross-module action for consistent owner/workspace context; standalone workspace access has a focused API regression, but complete create/update/delete and finance-side-effect coverage remains open.
+- [x] Tasks and calendar use selected workspace ownership for standalone reads and actor ownership for private family rows. Guest calendar series queries filter to shared events; regression covers owner-vs-author separation, private-series isolation, and standalone workspace selection. The former family-less guest HTTP guard has been lifted for personal workspaces; family-only endpoints such as family status remain denied.
+- [x] Endpoint and cross-module owner/workspace context has passed the comprehensive API regression, including shopping checkout, home expenses, vehicle-linked finance entries, receipt history, and revocation. Continue adding edge-case coverage during stage 4.
 
 ## 2. Personal-space data support
 
@@ -102,11 +114,10 @@ Status legend:
 
 ## Next implementation batch
 
-1. Keep family-less shared spaces blocked. Task/calendar repository owner-scope reads, family private-series filters, and birthday route ACL now pass CI; finish remaining module owner-scope work, guest membership/assignee rules and full owner/guest E2E before lifting the guard.
-2. Complete the endpoint-by-endpoint authorization/deletion audit, historical author labels, and legacy private-row rehoming.
-3. Complete shopping checkout ↔ budget ↔ receipt reconciliation, including no-double-count invariants, plus concurrent-transfer/account-adjustment coverage.
-4. Add shopping WebSocket partial updates and chat realtime/reconnect behavior; manually verify Wake Lock, keyboard, dialogs and scroll/focus on iPhone Safari.
-5. Build and reconcile the legacy-to-V2 import with dry-run/rollback, then run full personal/family and owner/guest E2E suites.
+1. Stage 4: finish UI hiding/disablement for inaccessible modules and verify every permission combination from both owner and guest accounts.
+2. Stage 4: complete the participant lifecycle matrix (invite, edit permissions, revoke, re-invite) and confirm history/author labels remain stable after each transition.
+3. Extend cascade and financial-link checks for rare combinations, including concurrent transfers and all account-adjustment paths.
+4. Keep iPhone Safari and Amvera preview as explicit release gates; neither is authorized or claimed complete.
 
 - [x] CI run `52289506199` passed all 52 steps, including the guarded identity-only importer, read-only identity audit, desktop/mobile browser smoke tests, route authorization, JS syntax, and template parsing.
 
@@ -235,10 +246,8 @@ No test suite, migration rehearsal, browser test, iPhone test, production databa
 
 ### Stage 2/3 parallel implementation — 2026-12-28
 
-- [~] Chat room visibility was tightened: a private family room is visible only to its creator, while shared family rooms remain available according to workspace access. A guest in a family-backed workspace cannot create a family-wide room; direct and group rooms remain available to active workspace members.
-- [~] Vehicle-log creation can now flush its linked finance transaction without committing independently. The log, mileage update, finance transaction, and linkage are committed together by the route, preventing a committed orphan expense if the log write fails.
-- [~] Adding ingredients from a shared recipe to shopping now preserves the recipe's shared visibility. Guest-created shopping items remain shared as required by the selected workspace ACL.
-- [ ] These changes have not been covered by a new test run. Keep the agreed full regression checkpoint deferred until the implementation pass is complete.
+- [x] Chat room visibility, vehicle-log/finance atomicity, and recipe-to-shopping sharing behavior are covered by the full regression run `52330143306`.
+- [x] The full regression checkpoint has now run after the implementation pass; it passed all 52 workflow steps.
 
 
 ### Stage 2/3 follow-up: privacy boundaries and audit access
@@ -258,4 +267,15 @@ No test suite, migration rehearsal, browser test, iPhone test, production databa
 - [x] Removed the obsolete test expectation that standalone personal workspaces must reject invitations.
 - [x] Added regression coverage for a family-less owner granting module access and the invited user discovering/selecting that workspace.
 - [x] Replaced the legacy 409 guard expectations with successful authorized reads across the module boundaries; revoked or missing ACLs continue to be tested separately for denial.
-- [ ] Run the branch CI and address any newly exposed failures before treating the standalone-sharing slice as complete.
+- [x] Branch CI run `52330143306` passed all 52 workflow steps, including standalone workspace access, module ACLs, migrations, API suites, desktop/mobile browser smoke tests, JavaScript syntax, and template parsing.
+
+
+## Stage 2/3 completion record — 2026-12-28
+
+- [x] Standalone workspace invitation and workspace discovery are covered; module-level reads and revocation denial are covered.
+- [x] Personal CRUD and owner/guest isolation are covered across the module API suites. Explicit sharing is required for shared content; private-by-default behavior is retained.
+- [x] Financial side effects are covered for shopping checkout/receipts/funds, home expenses, vehicle logs, account ledgers, salary contributions, and migration materialization.
+- [x] Fixed standalone home-expense deletion when nullable family IDs are involved and family calendar private-event lookup where the actor's own ID must be used as the author scope.
+- [x] Salary-contribution transactions are automatically marked shared with the family budget; migration materialization preserves legacy shared/private visibility from the prior personal classification.
+- [x] Finance service split into account/fund operations and analytics/reporting while preserving the original service import surface. Extended module models were extracted from the route file.
+- [x] The complete 52-step CI regression is green. No changes were made to `main`, production data, or Amvera.
