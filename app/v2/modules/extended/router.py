@@ -376,7 +376,13 @@ def build_extended_router(session_dependency):
         )
         if user.family_id is None:
             return [personal]
-        return [(model.family_id == user.family_id) | personal]
+        if getattr(user, "workspace_is_guest", False):
+            family_scope = (model.family_id == user.family_id) & model.is_shared.is_(True)
+        else:
+            family_scope = (model.family_id == user.family_id) & (
+                model.is_shared.is_(True) | (model.owner_id == user.id)
+            )
+        return [family_scope | personal]
 
     def _get_vehicle(db, user, vehicle_id):
         return db.scalar(select(VehicleProfile).where(
@@ -392,6 +398,8 @@ def build_extended_router(session_dependency):
     def create_vehicle(payload: VehiclePayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
         if payload.last_oil_mileage > payload.current_mileage:
             raise HTTPException(status_code=422, detail="Пробег после замены масла не может быть больше текущего")
+        if getattr(user, "workspace_is_guest", False) and not payload.is_shared:
+            raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие автомобили")
         item = VehicleProfile(family_id=user.family_id, owner_id=user.id, workspace_owner_id=workspace_owner_id(user), **payload.model_dump())
         db.add(item)
         db.commit()
@@ -712,6 +720,7 @@ def build_extended_router(session_dependency):
             vehicle.current_mileage = payload.mileage
         db.add(VehicleLog(
             vehicle_id=vehicle.id, family_id=user.family_id, owner_id=user.id,
+            workspace_owner_id=workspace_owner_id(user), is_shared=vehicle.is_shared,
             log_type="service", title=item.item_name, mileage=payload.mileage,
             amount=0, event_date=payload.serviced_on.isoformat(), notes=payload.notes.strip(),
         ))
@@ -748,11 +757,13 @@ def build_extended_router(session_dependency):
     def put_vehicle(payload: VehiclePayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
         if payload.last_oil_mileage > payload.current_mileage:
             raise HTTPException(status_code=422, detail="Пробег после замены масла не может быть больше текущего")
+        if getattr(user, "workspace_is_guest", False) and not payload.is_shared:
+            raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие автомобили")
         item = db.scalar(select(VehicleProfile).where(*_vehicle_scope(VehicleProfile, user)).order_by(VehicleProfile.id))
         if item is not None and not _can_manage_owned_workspace_record(user, item):
             raise HTTPException(status_code=403, detail="Изменять автомобиль может его владелец или администратор")
         if item is None:
-            item = VehicleProfile(family_id=user.family_id, owner_id=user.id, **payload.model_dump())
+            item = VehicleProfile(family_id=user.family_id, owner_id=user.id, workspace_owner_id=workspace_owner_id(user), **payload.model_dump())
             db.add(item)
         else:
             for key, value in payload.model_dump().items():
@@ -769,7 +780,9 @@ def build_extended_router(session_dependency):
             raise HTTPException(status_code=409, detail="Сначала добавьте автомобиль")
         if payload.mileage < vehicle.current_mileage and payload.log_type != "fuel":
             raise HTTPException(status_code=422, detail="Пробег записи не может быть меньше текущего")
-        item = VehicleLog(vehicle_id=vehicle.id, family_id=user.family_id, owner_id=user.id, **{**payload.model_dump(exclude={"add_to_budget"}), "event_date": payload.event_date.isoformat()})
+        item = VehicleLog(vehicle_id=vehicle.id, family_id=user.family_id, owner_id=user.id,
+                          workspace_owner_id=workspace_owner_id(user), is_shared=vehicle.is_shared,
+                          **{**payload.model_dump(exclude={"add_to_budget"}), "event_date": payload.event_date.isoformat()})
         db.add(item)
         if payload.mileage > vehicle.current_mileage:
             vehicle.current_mileage = payload.mileage
@@ -814,7 +827,12 @@ def build_extended_router(session_dependency):
             raise HTTPException(status_code=422, detail="В чате могут быть только участники этого пространства")
         if payload.room_type == "direct" and len(member_ids) != 2:
             raise HTTPException(status_code=422, detail="Для личного чата нужны ровно два участника")
-        item = ChatRoomV2(family_id=user.family_id, owner_id=user.id, title=payload.title.strip(), room_type=payload.room_type, member_ids_json=json.dumps(member_ids), created_at=datetime.utcnow(), updated_at=datetime.utcnow())
+        if getattr(user, "workspace_is_guest", False) and not payload.is_shared:
+            raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие чаты")
+        item = ChatRoomV2(family_id=user.family_id, workspace_owner_id=workspace_owner_id(user),
+                          is_shared=payload.is_shared, owner_id=user.id, title=payload.title.strip(),
+                          room_type=payload.room_type, member_ids_json=json.dumps(member_ids),
+                          created_at=datetime.utcnow(), updated_at=datetime.utcnow())
         db.add(item)
         db.commit()
         db.refresh(item)
@@ -823,7 +841,17 @@ def build_extended_router(session_dependency):
     @router.get("/api/v2/chat/rooms")
     def list_rooms(user: User = Depends(chat_user), db: Session = Depends(session_dependency)):
         _family(user)
-        rows = db.scalars(select(ChatRoomV2).where(ChatRoomV2.family_id == user.family_id).order_by(ChatRoomV2.updated_at.desc())).all()
+        personal = personal_workspace_scope(
+            ChatRoomV2, user,
+            shared_only=bool(getattr(user, "workspace_is_guest", False)),
+        )
+        if user.family_id is None:
+            room_scope = personal
+        elif getattr(user, "workspace_is_guest", False):
+            room_scope = (ChatRoomV2.family_id == user.family_id) & ChatRoomV2.is_shared.is_(True)
+        else:
+            room_scope = (ChatRoomV2.family_id == user.family_id) | personal
+        rows = db.scalars(select(ChatRoomV2).where(room_scope).order_by(ChatRoomV2.updated_at.desc())).all()
         visible = [x for x in rows if x.room_type == "family" or user.id in set(json.loads(x.member_ids_json or "[]"))]
         return {"items": [{"id": x.id, "title": x.title, "room_type": x.room_type, "updated_at": x.updated_at.isoformat()} for x in visible]}
 
@@ -842,7 +870,9 @@ def build_extended_router(session_dependency):
         _family(user)
         room = _room_access(db, user, room_id)
         now = datetime.utcnow()
-        item = ChatMessageV2(room_id=room.id, family_id=user.family_id, sender_id=user.id, body=payload.body, created_at=now)
+        item = ChatMessageV2(room_id=room.id, family_id=user.family_id,
+                             workspace_owner_id=workspace_owner_id(user),
+                             sender_id=user.id, body=payload.body, created_at=now)
         room.updated_at = now
         db.add(item)
         db.commit()
