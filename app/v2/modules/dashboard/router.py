@@ -104,7 +104,7 @@ def build_dashboard_router(session_dependency):
             "shopping": {
                 "active_count": shopping_active_count,
                 "items": [serialize_item(item) for item in shopping_items],
-                "stores": store_summary(db, user),
+                "stores": store_summary(db, user) if permissions.get("can_shopping") else [],
             },
             "meals": {
                 "week": weekly_meals,
