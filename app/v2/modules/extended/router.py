@@ -405,7 +405,7 @@ def build_extended_router(session_dependency):
             raise HTTPException(status_code=403, detail="Для удаления связанного расхода нужны права на финансы")
         if item.finance_transaction_id:
             transaction = db.get(FinanceTransaction, item.finance_transaction_id)
-            if transaction is not None and transaction.family_id == user.family_id:
+            if transaction is not None and transaction.family_id == user.family_id and (user.family_id is not None or transaction.user_id == user.id):
                 db.delete(transaction)
         db.delete(item)
         db.commit()
@@ -644,7 +644,7 @@ def build_extended_router(session_dependency):
             raise HTTPException(status_code=404, detail="Автомобиль не найден")
         item = db.scalar(select(VehicleMaintenanceRule).where(
             VehicleMaintenanceRule.id == rule_id, VehicleMaintenanceRule.vehicle_id == vehicle_id,
-            VehicleMaintenanceRule.family_id == user.family_id,
+            *_vehicle_scope(VehicleMaintenanceRule, user),
         ))
         if item is None:
             raise HTTPException(status_code=404, detail="Регламент обслуживания не найден")
@@ -675,7 +675,7 @@ def build_extended_router(session_dependency):
                                    user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
         item = db.scalar(select(VehicleMaintenanceRule).where(
             VehicleMaintenanceRule.id == rule_id, VehicleMaintenanceRule.vehicle_id == vehicle_id,
-            VehicleMaintenanceRule.family_id == user.family_id,
+            *_vehicle_scope(VehicleMaintenanceRule, user),
         ))
         if item is None:
             raise HTTPException(status_code=404, detail="Регламент обслуживания не найден")
@@ -698,7 +698,9 @@ def build_extended_router(session_dependency):
     def put_vehicle(payload: VehiclePayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
         if payload.last_oil_mileage > payload.current_mileage:
             raise HTTPException(status_code=422, detail="Пробег после замены масла не может быть больше текущего")
-        item = db.scalar(select(VehicleProfile).where(VehicleProfile.family_id == user.family_id).order_by(VehicleProfile.id))
+        item = db.scalar(select(VehicleProfile).where(*_vehicle_scope(VehicleProfile, user)).order_by(VehicleProfile.id))
+        if item is not None and item.owner_id != user.id and not user.is_admin:
+            raise HTTPException(status_code=403, detail="Изменять автомобиль может его владелец или администратор")
         if item is None:
             item = VehicleProfile(family_id=user.family_id, owner_id=user.id, **payload.model_dump())
             db.add(item)
@@ -712,7 +714,7 @@ def build_extended_router(session_dependency):
 
     @router.post("/api/v2/vehicle/logs", status_code=201)
     def post_vehicle_log(payload: VehicleLogPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
-        vehicle = db.scalar(select(VehicleProfile).where(VehicleProfile.family_id == user.family_id).order_by(VehicleProfile.id))
+        vehicle = db.scalar(select(VehicleProfile).where(*_vehicle_scope(VehicleProfile, user)).order_by(VehicleProfile.id))
         if vehicle is None:
             raise HTTPException(status_code=409, detail="Сначала добавьте автомобиль")
         if payload.mileage < vehicle.current_mileage and payload.log_type != "fuel":
