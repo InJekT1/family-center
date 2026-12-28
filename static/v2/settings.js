@@ -54,6 +54,8 @@
     if (!list) return;
     try {
       const result = await apiRequest("/api/v2/workspaces");
+      const accessDetails = document.getElementById("workspace-access-details");
+      if (accessDetails) accessDetails.hidden = result.can_manage === false;
       list.replaceChildren();
       (result.members || []).forEach((member) => {
         const row = document.createElement("section");
