@@ -44,6 +44,7 @@ Status legend:
 - [x] Finance: guest personal transactions are excluded from owner-workspace views; private transaction creation is rejected there; accounts and mandatory payments use shared-or-owned visibility rules. Workspace owners can manage guest-created shared transactions.
 - [x] Home inventory: guest personal items are excluded; guest-created items in the owner's workspace must be shared.
 - [x] Health records, growth measurements, and medication courses: guest views are restricted to shared records; private creation in the owner's workspace is rejected.
+- [x] Chat: invited guests can create direct/group rooms with active workspace members, exchange messages, and lose access immediately on revocation while the owner's chat history remains intact.
 - [x] Auto: vehicle, log, and maintenance mutations use author-or-workspace-owner rules; deleting a vehicle with linked budget expenses also requires `can_finance`, including after a guest's finance permission is revoked. Guest/owner regression tests cover maintenance, vehicle/log deletion, and finance-history protection.
 - [~] Historical author display remains available after membership revocation: task and shopping records preserve former guest author ID/name and shared rows; dashboard task and shopping cards display `Добавил: …` for multi-member workspaces. Extend equivalent display and retention checks to other shared modules.
 - [ ] Define a non-destructive rehoming policy for legacy private records that a guest created inside an owner's family workspace before private guest creation was blocked.
@@ -80,6 +81,8 @@ Status legend:
 - [x] CI run `52258224267` passed vehicle finance-permission revocation and cleanup regression.
 - [x] CI run `52259266801` passed workspace-owner health measurement deletion checks while denying guest deletion of another member's measurement.
 - [x] CI run `52259731049` passed vehicle maintenance author/workspace-owner permission coverage.
+- [x] CI run `52260878416` passed guest direct-chat creation and message exchange.
+- [x] CI run `52261369585` passed chat history retention and revoked-guest access denial.
 - [x] Session TTL configuration is clamped to 30–90 days.
 - [x] Auth dependency renews the session token and DB expiry within the 7-day renewal window, preserving the current session ID.
 - [x] Add regression coverage for renewal inside the 7-day window, no renewal outside it, stable session identity, DB expiry extension, revoked/expired sessions, and synchronized CSRF cookie lifetime.
