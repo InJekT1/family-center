@@ -2181,13 +2181,13 @@
     label.append(textarea,remove); recipeStepsEditor.append(label); refreshRecipeStepLabels(); };
   const setRecipeStepValues = (raw) => { recipeStepsEditor.replaceChildren(); const steps=String(raw||"").replace(/\\n/g,"\n").split(/\r?\n/).map(x=>x.trim()).filter(Boolean); (steps.length?steps:[""]).forEach(addRecipeStep); };
   document.getElementById("recipe-step-add")?.addEventListener("click",()=>addRecipeStep());
-    document.getElementById("recipe-create-open")?.addEventListener("click", () => {
+    document.getElementById("recipe-create-open")?.addEventListener("click", async () => {
     const form = document.getElementById("quick-recipe-form");
     const dialog = document.getElementById("recipe-editor-dialog");
     try {
       if (!form || !dialog) throw new Error("Форма создания рецепта не найдена. Обновите страницу.");
       form.reset();
-      ensureRecipeCategories(); setRecipeStepValues("");
+      await ensureRecipeCategories(); setRecipeStepValues("");
       form.dataset.recipeId = "";
       const recipeError = document.getElementById("recipe-form-error");
       if (recipeError) { recipeError.hidden = true; recipeError.textContent = ""; }
@@ -2249,14 +2249,14 @@
       document.getElementById("recipe-detail-category").textContent = error.message;
     } finally { button.disabled = false; }
   });
-  document.getElementById("recipe-detail-edit")?.addEventListener("click", () => {
+  document.getElementById("recipe-detail-edit")?.addEventListener("click", async () => {
     const recipeId = document.getElementById("recipe-detail-edit").dataset.recipeId;
     const recipe = (latestDashboardSnapshot?.meals?.recipes || []).find((item) => String(item.id) === recipeId);
     if (!recipe || recipe.owner_id !== latestDashboardSnapshot?.current_user_id) return;
     const form = document.getElementById("quick-recipe-form"); form.dataset.recipeId = String(recipe.id);
     const recipeError = document.getElementById("recipe-form-error");
     if (recipeError) { recipeError.hidden = true; recipeError.textContent = ""; }
-    form.elements.title.value = recipe.title || ""; ensureRecipeCategories(); form.elements.category.value = recipe.category || "Завтраки";
+    form.elements.title.value = recipe.title || ""; await ensureRecipeCategories(); form.elements.category.value = recipe.category || "Завтраки";
     form.elements.ingredients.value = recipe.ingredients || ""; setRecipeStepValues(recipe.instructions || "");
     form.elements.is_shared.checked = Boolean(recipe.is_shared);
     form.elements.is_shared.disabled = !Boolean(latestDashboardSnapshot?.family?.id || latestDashboardSnapshot?.family?.name);
