@@ -27,9 +27,14 @@ def get_or_create_current_period(db: Session, family_id: int, today: date | None
 
 
 def list_transactions(db: Session, user: User, period_id: int | None = None):
-    if not user.family_id:
-        return []
-    query = db.query(FinanceTransaction).filter(FinanceTransaction.family_id == user.family_id)
+    query = db.query(FinanceTransaction)
+    if user.family_id:
+        query = query.filter(FinanceTransaction.family_id == user.family_id)
+    else:
+        query = query.filter(
+            FinanceTransaction.family_id.is_(None),
+            FinanceTransaction.user_id == user.id,
+        )
     if period_id is not None:
         query = query.filter(FinanceTransaction.period_id == period_id)
     return query.order_by(FinanceTransaction.occurred_at.desc(), FinanceTransaction.id.desc()).all()
@@ -37,33 +42,32 @@ def list_transactions(db: Session, user: User, period_id: int | None = None):
 
 def create_transaction(db: Session, user: User, payload: FinanceTransactionCreate,
                        timezone_name: str = "Europe/Moscow"):
-    if not user.family_id:
-        raise ValueError("Пользователь не состоит в семье")
     local_now = datetime.now(ZoneInfo(timezone_name))
-    period = get_or_create_current_period(
-        db, user.family_id, today=local_now.date(), timezone_name=timezone_name
-    )
     occurred_on = payload.occurred_on
-    if occurred_on is not None:
-        if occurred_on > local_now.date():
-            raise ValueError("Нельзя добавить фактическую операцию будущей датой")
-        if not period.start_date <= occurred_on <= period.end_date:
+    if occurred_on is not None and occurred_on > local_now.date():
+        raise ValueError("Нельзя добавить фактическую операцию будущей датой")
+    period = None
+    if user.family_id:
+        period = get_or_create_current_period(
+            db, user.family_id, today=local_now.date(), timezone_name=timezone_name
+        )
+        if occurred_on is not None and period is not None and not period.start_date <= occurred_on <= period.end_date:
             raise ValueError(
                 f"Дата операции должна входить в текущий финансовый период "
                 f"({period.start_date.isoformat()} — {period.end_date.isoformat()})"
             )
-    if period.status != "open":
-        raise ValueError("Финансовый период закрыт")
+        if period.status != "open":
+            raise ValueError("Финансовый период закрыт")
     # Finance timestamps are stored as naive local wall time throughout this
     # module. Keep the default path consistent with explicitly backdated entries.
     occurred_at = datetime.combine(
         occurred_on or local_now.date(), local_now.time().replace(tzinfo=None)
     )
     item = FinanceTransaction(
-        family_id=user.family_id, period_id=period.id, user_id=user.id,
+        family_id=user.family_id, period_id=period.id if period is not None else None, user_id=user.id,
         entry_type=payload.entry_type, category=payload.category.strip(),
         amount=round(payload.amount, 2), comment=payload.comment.strip(),
-        is_personal=payload.is_personal,
+        is_personal=True if user.family_id is None else payload.is_personal,
         is_salary_contribution=payload.is_salary_contribution,
         occurred_at=occurred_at,
     )
@@ -75,22 +79,27 @@ def create_transaction(db: Session, user: User, payload: FinanceTransactionCreat
 
 def update_transaction(db: Session, user: User, transaction_id: int,
                        payload: FinanceTransactionUpdate, timezone_name: str = "Europe/Moscow"):
-    if not user.family_id:
-        return None
-    item = db.query(FinanceTransaction).filter(
-        FinanceTransaction.id == transaction_id,
-        FinanceTransaction.family_id == user.family_id,
-    ).first()
+    query = db.query(FinanceTransaction).filter(FinanceTransaction.id == transaction_id)
+    if user.family_id:
+        query = query.filter(FinanceTransaction.family_id == user.family_id)
+    else:
+        query = query.filter(
+            FinanceTransaction.family_id.is_(None),
+            FinanceTransaction.user_id == user.id,
+        )
+    item = query.first()
     if item is None:
         return None
     if item.user_id != user.id and (item.is_personal or not user.is_admin):
         raise PermissionError("Изменять операцию может её автор или администратор семьи")
-    period = db.query(FinancePeriod).filter(
-        FinancePeriod.id == item.period_id,
-        FinancePeriod.family_id == user.family_id,
-    ).first()
-    if period is None or period.status != "open":
-        raise ValueError("Операции закрытого периода нельзя изменять")
+    period = None
+    if user.family_id:
+        period = db.query(FinancePeriod).filter(
+            FinancePeriod.id == item.period_id,
+            FinancePeriod.family_id == user.family_id,
+        ).first()
+        if period is None or period.status != "open":
+            raise ValueError("Операции закрытого периода нельзя изменять")
     changes = payload.model_dump(exclude_unset=True)
     occurred_on = changes.pop("occurred_on", item.occurred_at.date())
     local_today = datetime.now(ZoneInfo(timezone_name)).date()
@@ -107,10 +116,12 @@ def update_transaction(db: Session, user: User, transaction_id: int,
         "is_salary_contribution": changes.get("is_salary_contribution", item.is_salary_contribution),
     }
     validated = FinanceTransactionCreate.model_validate(combined)
-    if validated.is_personal and item.user_id != user.id:
+    if (validated.is_personal or user.family_id is None) and item.user_id != user.id:
         raise PermissionError("Личную операцию может изменять только её автор")
     for field in ("entry_type", "category", "amount", "comment", "is_personal", "is_salary_contribution"):
         value = getattr(validated, field)
+        if field == "is_personal" and user.family_id is None:
+            value = True
         setattr(item, field, value.strip() if field in {"category", "comment"} else value)
     if occurred_on is not None:
         original_time = item.occurred_at.time()
