@@ -906,6 +906,25 @@
             <button type="submit" class="fc-small-button">Сохранить профиль</button>
           </form>
         </details>
+        <details class="fc-meal-tools" id="workspace-access-details">
+          <summary>Доступ к моему пространству</summary>
+          <p class="fc-form-hint">Добавляйте зарегистрированных пользователей и отдельно выбирайте, какие разделы им доступны. Их личные данные остаются в их собственном пространстве.</p>
+          <form class="fc-meal-form" id="workspace-access-form">
+            <label>Логин пользователя<input name="username" maxlength="120" autocomplete="off" placeholder="Логин уже зарегистрированного пользователя" required></label>
+            <div class="fc-settings-checks">
+              <label class="fc-check-line"><input name="can_shopping" type="checkbox"> Покупки</label>
+              <label class="fc-check-line"><input name="can_recipes" type="checkbox"> Рецепты</label>
+              <label class="fc-check-line"><input name="can_finance" type="checkbox"> Финансы</label>
+              <label class="fc-check-line"><input name="can_tasks" type="checkbox"> Задачи и календарь</label>
+              <label class="fc-check-line"><input name="can_auto" type="checkbox"> Автомобиль</label>
+              <label class="fc-check-line"><input name="can_home" type="checkbox"> Дом и вещи</label>
+              <label class="fc-check-line"><input name="can_health" type="checkbox"> Здоровье</label>
+              <label class="fc-check-line"><input name="can_chat" type="checkbox"> Чат</label>
+            </div>
+            <button type="submit" class="fc-small-button">Выдать доступ</button>
+          </form>
+          <div class="fc-data-list" id="workspace-access-members"><p class="fc-list-empty">Права участников загружаются…</p></div>
+        </details>
         <details class="fc-meal-tools" id="family-settings-details">
           <summary>Настройки семьи и приглашения</summary>
           <form class="fc-meal-form" id="family-form" hidden>
