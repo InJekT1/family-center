@@ -742,6 +742,7 @@
     [recipeSearch, recipeCategoryFilter].forEach((control) => {
       if (control && !control.dataset.initialized) {
         control.addEventListener("input", applyRecipeFilters);
+        control.addEventListener("change", applyRecipeFilters);
         control.dataset.initialized = "true";
       }
     });
