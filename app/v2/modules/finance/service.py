@@ -272,6 +272,49 @@ def create_mandatory(db: Session, user: User, payload: FinanceMandatoryCreate):
     return item
 
 
+def update_mandatory(db: Session, user: User, payment_id: int, payload: FinanceMandatoryCreate):
+    item = db.query(FinanceMandatoryPayment).filter(
+        FinanceMandatoryPayment.id == payment_id,
+        _mandatory_scope(user),
+        FinanceMandatoryPayment.is_active.is_(True),
+    ).first()
+    if item is None:
+        return None
+    if item.owner_id != user.id and not (
+        item.is_shared and _can_manage_shared_finance(user)
+    ):
+        raise PermissionError("Изменять обязательный платёж может его автор или владелец пространства")
+    if getattr(user, "workspace_is_guest", False) and not payload.is_shared:
+        raise ValueError("В общем пространстве гостю доступны только общие обязательные платежи")
+    item.title = payload.title.strip()
+    item.expected_amount = payload.expected_amount
+    item.due_day = payload.due_day
+    item.category = payload.category.strip()
+    item.is_shared = payload.is_shared
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+def deactivate_mandatory(db: Session, user: User, payment_id: int):
+    item = db.query(FinanceMandatoryPayment).filter(
+        FinanceMandatoryPayment.id == payment_id,
+        _mandatory_scope(user),
+        FinanceMandatoryPayment.is_active.is_(True),
+    ).first()
+    if item is None:
+        return None
+    if item.owner_id != user.id and not (
+        item.is_shared and _can_manage_shared_finance(user)
+    ):
+        raise PermissionError("Отключить обязательный платёж может его автор или владелец пространства")
+    # Keep payment runs and linked transactions as history; only hide the
+    # definition from future cycles.
+    item.is_active = False
+    db.commit()
+    return item
+
+
 def update_cycle(db: Session, user: User, payload: FinanceCycleUpdate):
     if user.family_id is None:
         if getattr(user, "workspace_is_guest", False) or not getattr(user, "workspace_is_owner", False):
