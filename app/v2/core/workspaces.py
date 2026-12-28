@@ -149,7 +149,7 @@ def require_workspace_user(module_name: str, session_dependency):
             # in their workspace; ordinary family members retain family-admin
             # semantics for records created by other people.
             user.workspace_is_guest = False
-            user.workspace_is_owner = db.scalar(select(WorkspaceAccess.id).where(
+            user.workspace_is_owner = user.family_id is None or db.scalar(select(WorkspaceAccess.id).where(
                 WorkspaceAccess.owner_id == user.id,
             ).limit(1)) is not None
             user.workspace_owner_id = user.id
@@ -206,7 +206,7 @@ def resolve_workspace_actor(session_dependency):
                 owner_id=user.id, member_id=user.id, is_owner=True,
                 module_name="dashboard",
             )
-            user.workspace_is_owner = db.scalar(select(WorkspaceAccess.id).where(
+            user.workspace_is_owner = user.family_id is None or db.scalar(select(WorkspaceAccess.id).where(
                 WorkspaceAccess.owner_id == user.id,
                 WorkspaceAccess.is_active.is_(True),
             ).limit(1)) is not None
