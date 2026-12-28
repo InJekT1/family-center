@@ -53,7 +53,7 @@ class V2TaskAssigneesSeriesApiTests(unittest.TestCase):
         self.engine.dispose()
 
     def create(self, **payload):
-        response = self.owner.post("/api/v2/tasks", json={"title": "Семейная задача", **payload},
+        response = self.owner.post("/api/v2/tasks", json={"title": "Семейная задача", "is_shared": True, **payload},
                                    headers=self.headers())
         self.assertEqual(response.status_code, 201, response.text)
         return response.json()
