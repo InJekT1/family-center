@@ -393,8 +393,8 @@ def build_extended_router(session_dependency):
         vehicle = _get_vehicle(db, user.family_id, vehicle_id, user.id)
         if vehicle is None:
             raise HTTPException(status_code=404, detail="Автомобиль не найден")
-        if vehicle.owner_id != user.id and not user.is_admin:
-            raise HTTPException(status_code=403, detail="Удалить автомобиль может его владелец или администратор семьи")
+        if not _can_manage_medication_course(user, vehicle):
+            raise HTTPException(status_code=403, detail="Удалить автомобиль может его автор или владелец пространства")
         logs = db.scalars(select(VehicleLog).where(
             *_vehicle_scope(VehicleLog, user), VehicleLog.vehicle_id == vehicle.id
         )).all()
@@ -418,8 +418,8 @@ def build_extended_router(session_dependency):
         ))
         if item is None:
             raise HTTPException(status_code=404, detail="Запись журнала не найдена")
-        if item.owner_id != user.id and not user.is_admin:
-            raise HTTPException(status_code=403, detail="Удалить запись может её автор или администратор семьи")
+        if not _can_manage_medication_course(user, item):
+            raise HTTPException(status_code=403, detail="Удалить запись может её автор или владелец пространства")
         if item.finance_transaction_id and not has_workspace_permission(user, "finance"):
             raise HTTPException(status_code=403, detail="Для удаления связанного расхода нужны права на финансы")
         if item.finance_transaction_id:
