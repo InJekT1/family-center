@@ -25,8 +25,14 @@
     const list = document.getElementById("calendar-list");
     if (!list) return;
     list.replaceChildren();
-    const allItems = snapshot.calendar_agenda?.items ||
+    const agendaItems = snapshot.calendar_agenda?.items ||
       (snapshot.calendar_events || []).map((event) => ({ ...event, item_type: "event" }));
+    const datedMealItems = (snapshot.meals?.dated || []).map((meal) => ({
+      id: "dated-meal-" + meal.id, item_type: "meal", title: meal.recipe_title || meal.custom_title || "Блюдо",
+      notes: "Меню · " + ({ breakfast: "Завтрак", lunch: "Обед", dinner: "Ужин", holiday: "Праздничный стол" }[meal.meal_type] || "Приём пищи"),
+      starts_at: meal.plan_date + "T12:00:00", all_day: true, meal_type: meal.meal_type
+    }));
+    const allItems = [...agendaItems, ...datedMealItems];
     const filter = document.getElementById("calendar-task-filter");
     if (filter) {
       if (!filter.dataset.initialized) {
@@ -105,7 +111,7 @@
       ).join(" ");
       const searchable = [item.title, item.notes, item.item_type, memberNames].join(" ").toLocaleLowerCase("ru");
       if (searchTerm && !searchable.includes(searchTerm)) return false;
-      if (activeItemTypeFilter === "events" && item.item_type !== "event") return false;
+      if (activeItemTypeFilter === "events" && !["event", "meal"].includes(item.item_type)) return false;
       if (activeItemTypeFilter === "tasks" && item.item_type !== "task") return false;
       if (item.item_type !== "task" || activeTaskFilter === "all") return true;
       if (activeTaskFilter === "open") return !item.is_completed;
@@ -602,7 +608,7 @@
         return;
       }
 
-      title.textContent = item.title + (item.is_completed ? " · выполнено" : "");
+      title.textContent = item.title + (item.item_type === "meal" ? " · " + item.notes : item.is_completed ? " · выполнено" : "");
       date.textContent = item.all_day
         ? formatDay(item.starts_at) + (item.ends_at ? " — " + formatDay(item.ends_at) : " · весь день")
         : formatDate(item.starts_at) + (item.ends_at ? " — " + formatDate(item.ends_at) : "");
