@@ -154,6 +154,47 @@ class V2HealthApiTests(unittest.TestCase):
             items = list_upcoming_reminders(db, owner, today=date(2027, 1, 10))
             self.assertEqual({item["title"] for item in items}, {"Сегодня", "Через 30 дней"})
 
+    def test_workspace_owner_can_delete_guest_measurement_but_guest_cannot_delete_owner_measurement(self):
+        from app.v2.modules.family.models import WorkspaceAccess
+        with Session(self.engine) as db:
+            owner = db.query(User).filter(User.username == "health-member").one()
+            guest = db.query(User).filter(User.username == "health-outsider").one()
+            owner_id, guest_id = owner.id, guest.id
+            db.add(WorkspaceAccess(
+                owner_id=owner_id, member_id=guest_id, invited_by=owner_id,
+                can_health=True, is_active=True,
+            ))
+            db.commit()
+
+        owner_headers = {"x-csrf-token": self._csrf(self.member)}
+        owner_record = self.member.post("/api/v2/health/records/measurements", json={
+            "member_name": "Общий профиль", "measured_on": date.today().isoformat(),
+            "height_cm": 100, "is_shared": True,
+        }, headers=owner_headers)
+        self.assertEqual(owner_record.status_code, 201, owner_record.text)
+
+        selected_headers = {
+            "x-csrf-token": self._csrf(self.outsider),
+            "X-Workspace-Owner-ID": str(owner_id),
+        }
+        guest_record = self.outsider.post("/api/v2/health/records/measurements", json={
+            "member_name": "Профиль гостя", "measured_on": date.today().isoformat(),
+            "height_cm": 95, "is_shared": True,
+        }, headers=selected_headers)
+        self.assertEqual(guest_record.status_code, 201, guest_record.text)
+
+        guest_cannot_delete_owner_record = self.outsider.delete(
+            f"/api/v2/health/records/measurements/{owner_record.json()['id']}",
+            headers=selected_headers,
+        )
+        self.assertEqual(guest_cannot_delete_owner_record.status_code, 403)
+
+        owner_deletes_guest_record = self.member.delete(
+            f"/api/v2/health/records/measurements/{guest_record.json()['id']}",
+            headers=owner_headers,
+        )
+        self.assertEqual(owner_deletes_guest_record.status_code, 204)
+
     def test_growth_measurements_can_be_edited_with_visibility_and_ownership_checks(self):
         headers = {"x-csrf-token": self._csrf(self.owner)}
         created = self.owner.post("/api/v2/health/records/measurements", json={
