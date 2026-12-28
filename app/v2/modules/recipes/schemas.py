@@ -85,3 +85,19 @@ class RecipeOut(BaseModel):
     is_shared: bool
     created_at: datetime
     updated_at: datetime
+
+
+class RecipeCategoryCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        value = " ".join(value.split())
+        if not value:
+            raise ValueError("Название категории не должно быть пустым")
+        return value
+
+
+class RecipeCategoryUpdate(RecipeCategoryCreate):
+    pass
