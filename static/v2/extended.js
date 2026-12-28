@@ -612,7 +612,8 @@
 
   $("vehicle-form")?.addEventListener("submit",async e=>{
     e.preventDefault();const form=e.currentTarget,b=form.querySelector("button[type=submit]");b.disabled=true;
-    const data=Object.fromEntries(new FormData(form));["current_mileage","oil_interval","last_oil_mileage"].forEach(k=>data[k]=Number(data[k]));
+    const data=Object.fromEntries(new FormData(form));
+    ["current_mileage","oil_interval","last_oil_mileage","tank_volume","avg_consumption","fuel_price","work_days_per_month","commute_one_way_km","weekend_km_per_month"].forEach(k=>data[k]=Number(data[k]??0));
     data.is_shared=Boolean(form.elements.is_shared?.checked);
     try{
       if(vehicleCreating||!activeVehicleId){
