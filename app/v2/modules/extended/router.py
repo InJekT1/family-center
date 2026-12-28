@@ -8,13 +8,13 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ...core.workspaces import has_workspace_permission, personal_workspace_scope, require_workspace_user, workspace_owner_id
-from .models import (VehicleProfile, VehicleLog, VehicleMaintenanceRule, VehicleMaintenancePayload, VehicleMaintenanceCompletion, FamilyStatus, ChatRoomV2, ChatMessageV2, NotificationPreference, MedicationCourse, MedicationDose, VehiclePayload, VehicleLogPayload, StatusPayload, RoomPayload, MessagePayload, NotificationPayload, MedicationPayload, DosePayload)
+from .models import (VehicleProfile, VehicleLog, VehicleMaintenanceRule, VehicleMaintenancePayload, VehicleMaintenanceCompletion, FamilyStatus, ChatRoomV2, ChatMessageV2, NotificationPreference, MedicationCourse, MedicationDose, VehiclePayload, VehicleLogPayload, StatusPayload, RoomPayload, MessagePayload, NotificationPayload, MedicationPayload, DosePayload, VehicleFundTopupPayload)
 from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
 from ..family.models import WorkspaceAccess
 from ..finance.models import FinanceTransaction
-from ..finance.schemas import FinanceTransactionCreate
+from ..finance.schemas import FinanceTransactionCreate, FinanceAccountTransferCreate
 from ..finance.common import _can_manage_shared_finance
 from ..finance import service as finance_service
 
@@ -126,6 +126,72 @@ def build_extended_router(session_dependency):
     def list_vehicles(user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
         items = db.scalars(select(VehicleProfile).where(*_vehicle_scope(VehicleProfile, user)).order_by(VehicleProfile.id)).all()
         return {"items": [_vehicle_dict(item) for item in items]}
+
+    @router.get("/api/v2/vehicles/funds")
+    def get_vehicle_funds(request: Request, user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
+        if not has_workspace_permission(user, "finance"):
+            raise HTTPException(status_code=403, detail="Для просмотра автомобильных фондов нужны права на финансы")
+        overview = finance_service.ensure_shopping_funds(
+            db, user, request.app.state.settings.timezone_name
+        )
+        accounts = finance_service.list_accounts(db, user)
+        by_name = {item.name: item for item in accounts}
+        return {
+            "items": [
+                {"id": by_name[name].id, "name": name, "balance": round(float(by_name[name].balance), 2)}
+                for name in ("Бензин", "ТО и ремонт") if name in by_name
+            ],
+            "general_budget_balance": round(float(overview["general_budget_balance"]), 2),
+        }
+
+    @router.post("/api/v2/vehicles/funds/topup")
+    def topup_vehicle_fund(payload: VehicleFundTopupPayload, request: Request,
+                           _csrf: Annotated[None, Depends(require_csrf)],
+                           user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
+        if not has_workspace_permission(user, "finance"):
+            raise HTTPException(status_code=403, detail="Для пополнения фондов нужны права на финансы")
+        finance_service.ensure_shopping_funds(db, user, request.app.state.settings.timezone_name)
+        account = next((item for item in finance_service.list_accounts(db, user)
+                        if item.name == payload.fund_name and (not user.family_id or item.is_shared)), None)
+        if account is None:
+            raise HTTPException(status_code=404, detail="Автомобильный фонд не найден")
+        try:
+            result = finance_service.transfer_general_budget_to_fund(
+                db, user, account.id, payload.amount, request.app.state.settings.timezone_name
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        if result is None:
+            raise HTTPException(status_code=404, detail="Не удалось найти счета для перевода")
+        return result
+
+    @router.post("/api/v2/vehicles/funds/rollover-fuel")
+    def rollover_vehicle_fuel_fund(request: Request,
+                                   _csrf: Annotated[None, Depends(require_csrf)],
+                                   user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
+        if not has_workspace_permission(user, "finance"):
+            raise HTTPException(status_code=403, detail="Для перевода между фондами нужны права на финансы")
+        finance_service.ensure_shopping_funds(db, user, request.app.state.settings.timezone_name)
+        accounts = finance_service.list_accounts(db, user)
+        source = next((item for item in accounts if item.name == "Бензин" and (not user.family_id or item.is_shared)), None)
+        destination = next((item for item in accounts if item.name == "ТО и ремонт" and (not user.family_id or item.is_shared)), None)
+        if source is None or destination is None:
+            raise HTTPException(status_code=404, detail="Автомобильные фонды не найдены")
+        amount = round(float(source.balance), 2)
+        if amount <= 0:
+            raise HTTPException(status_code=409, detail="В фонде «Бензин» нет остатка для переноса")
+        try:
+            result = finance_service.transfer_between_accounts(
+                db, user, FinanceAccountTransferCreate(
+                    source_account_id=source.id, destination_account_id=destination.id,
+                    amount=amount, comment="Перенос остатка фонда «Бензин» в фонд «ТО и ремонт»",
+                )
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        if result is None:
+            raise HTTPException(status_code=404, detail="Счёт автомобильного фонда не найден")
+        return result
 
     @router.post("/api/v2/vehicles", status_code=201)
     def create_vehicle(payload: VehiclePayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
