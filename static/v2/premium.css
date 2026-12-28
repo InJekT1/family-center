@@ -1471,3 +1471,17 @@ html[data-fc-section="shopping"] #family-status-card {
 .fc-recipe-step-card.is-done strong { text-decoration:line-through; }
 .fc-shopping-dialog input[type="checkbox"] { width:20px; height:20px; flex-shrink:0; }
 .fc-recipe-category-row button { flex-shrink:0; min-width:38px; }
+
+
+/* Compact workspace context selector for phone-first navigation. */
+.fc-top-actions { align-items: center; min-width: 0; }
+.fc-workspace-switch-label { color: var(--fc-muted); font-size: 10px; white-space: nowrap; }
+.fc-workspace-switch {
+  width: min(154px, 34vw); min-width: 104px; height: 38px; padding: 0 9px;
+  border: 1px solid var(--fc-border); border-radius: 12px;
+  background: var(--fc-surface); color: var(--fc-text); font-size: 12px;
+}
+@media (max-width: 520px) {
+  .fc-workspace-switch-label { display: none; }
+  .fc-workspace-switch { width: min(132px, 34vw); min-width: 96px; }
+}
