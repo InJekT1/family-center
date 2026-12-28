@@ -156,14 +156,15 @@ class V2BirthdaysApiTests(unittest.TestCase):
         finally:
             guest_client.close()
 
-    def test_user_without_family_cannot_create_birthday(self):
+    def test_user_without_family_can_create_personal_birthday(self):
         response = self.outsider.post(
             "/api/v2/birthdays",
             json={"person_name": "No family", "birth_date": "2001-02-03"},
             headers={"x-csrf-token": self._csrf(self.outsider)},
         )
-        self.assertEqual(response.status_code, 409)
-        self.assertEqual(self.outsider.get("/api/v2/birthdays").json()["items"], [])
+        self.assertEqual(response.status_code, 201, response.text)
+        items = self.outsider.get("/api/v2/birthdays").json()["items"]
+        self.assertEqual([item["person_name"] for item in items], ["No family"])
 
     def test_validation_and_csrf(self):
         no_csrf = self.admin.post(
