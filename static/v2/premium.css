@@ -1543,3 +1543,15 @@ html[data-fc-section="shopping"] #family-status-card {
   .fc-finance-edit-form { grid-template-columns: minmax(0, 1fr) minmax(82px, .5fr); gap: 6px; padding: 8px; }
   .fc-finance-edit-form input { min-height: 36px; padding: 7px 8px; }
 }
+
+
+/* Compact inline forms for vehicle maintenance workflows. */
+.fc-vehicle-maintenance-editor,
+.fc-vehicle-completion-editor{width:100%;min-width:0;}
+.fc-inline-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0;padding:10px;border:1px solid var(--fc-border,rgba(128,128,128,.25));border-radius:12px;background:var(--fc-surface-soft,rgba(128,128,128,.06));}
+.fc-form-field{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:12px;color:var(--fc-muted,var(--text-secondary));}
+.fc-form-field input,.fc-form-field textarea{box-sizing:border-box;width:100%;min-width:0;padding:8px 10px;border:1px solid var(--fc-border,rgba(128,128,128,.25));border-radius:9px;background:var(--fc-surface,var(--card-bg));color:var(--fc-text,var(--text-primary));font:inherit;font-size:14px;}
+.fc-form-field textarea{resize:vertical;}
+.fc-inline-checkbox{display:flex;align-items:center;gap:8px;grid-column:1/-1;font-size:13px;}
+.fc-inline-form-actions{display:flex;align-items:center;gap:8px;grid-column:1/-1;flex-wrap:wrap;}
+@media(max-width:480px){.fc-inline-form{grid-template-columns:minmax(0,1fr);gap:7px;padding:9px;}}
