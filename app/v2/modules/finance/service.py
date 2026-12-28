@@ -1,7 +1,7 @@
 import json
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
-from sqlalchemy import update, func, or_
+from sqlalchemy import update, func, or_, and_
 from sqlalchemy.orm import Session
 from ..identity.models import User
 from .models import FinanceCategory, FinancePeriod, FinanceTransaction, FinanceMandatoryPaymentRun, FinanceAccount, FinanceMandatoryPayment, FinanceIncomeSchedule, FinanceAccountEntry, FinanceAccountTransfer, FinanceMandatoryPaymentRun
@@ -412,12 +412,38 @@ def _shared_or_owned_scope(model, user: User):
     return or_(model.is_shared.is_(True), model.owner_id == user.id)
 
 
+def _account_visibility_scope(user: User):
+    """Match legacy account visibility: owner, explicit allow-list, else shared."""
+    if not user.family_id:
+        return FinanceAccount.owner_id == user.id
+    compact = func.replace(
+        func.replace(
+            func.replace(
+                func.replace(FinanceAccount.allowed_users, " ", ""),
+                "\\t", "",
+            ),
+            "\\n", "",
+        ),
+        "\\r", "",
+    )
+    has_allow_list = compact != ""
+    allow_listed = and_(
+        has_allow_list,
+        func.instr("," + compact + ",", f",{user.id},") > 0,
+    )
+    shared_without_allow_list = and_(
+        ~has_allow_list,
+        FinanceAccount.is_shared.is_(True),
+    )
+    if getattr(user, "workspace_is_guest", False):
+        return or_(allow_listed, shared_without_allow_list)
+    return or_(FinanceAccount.owner_id == user.id, allow_listed, shared_without_allow_list)
 
 
 def list_accounts(db: Session, user: User):
     if user.family_id:
         scope = FinanceAccount.family_id == user.family_id
-        visibility = _shared_or_owned_scope(FinanceAccount, user)
+        visibility = _account_visibility_scope(user)
     else:
         scope = FinanceAccount.family_id.is_(None)
         visibility = FinanceAccount.owner_id == user.id
@@ -619,9 +645,9 @@ def adjust_account(db: Session, user: User, account_id: int, action: str, amount
     account = db.query(FinanceAccount).filter(
         FinanceAccount.id == account_id, scope,
         FinanceAccount.is_active.is_(True),
-        _shared_or_owned_scope(FinanceAccount, user) if user.family_id else (FinanceAccount.owner_id == user.id),
+        _account_visibility_scope(user) if user.family_id else (FinanceAccount.owner_id == user.id),
     ).first()
-    if account is None or (not account.is_shared and account.owner_id != user.id):
+    if account is None:
         return None
 
     # Apply the arithmetic in SQL instead of writing a value calculated from a

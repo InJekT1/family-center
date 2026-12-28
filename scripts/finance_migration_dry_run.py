@@ -478,7 +478,7 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
                 "months_to_goal": row.get("months_to_goal", 1) if row.get("months_to_goal") is not None else 1,
                 "allocation_percent": _number(row.get("allocation_percent", 0)),
                 "is_manual_percent": _boolean(row.get("is_manual_percent", False)) if row.get("is_manual_percent") is not None else False,
-                "allowed_users": str(row.get("allowed_users") or ""),
+                "allowed_users": raw_allowed_users if allowed_tokens else "",
                 "opening_balance": amount,
                 "opening_entry": (
                     {"action": "add", "amount": amount, "balance_after": amount}
@@ -496,13 +496,23 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             },
         })
 
-        # V2 currently has owner/shared visibility only and no equivalent
-        # fields for the legacy per-user allow-list or allocation metadata.
-        allowed_users = str(row.get("allowed_users") or "").strip()
-        if allowed_users:
-            report["blocking_reasons"].append(
-                f"piggy bank {bank_id}: non-empty allowed_users cannot be represented by V2 visibility"
-            )
+        raw_allowed_users = row.get("allowed_users") or ""
+        if not isinstance(raw_allowed_users, str):
+            report["blocking_reasons"].append(f"piggy bank {bank_id}: allowed_users must be text")
+            raw_allowed_users = ""
+        allowed_tokens = [token.strip() for token in raw_allowed_users.split(",") if token.strip()]
+        if any(not token.isdigit() for token in allowed_tokens):
+            report["blocking_reasons"].append(f"piggy bank {bank_id}: allowed_users contains a malformed user id")
+        else:
+            invalid_allowed_ids = [
+                int(token) for token in allowed_tokens
+                if users.get(int(token)) is None or users[int(token)].get("family_id") != family_id
+            ]
+            if invalid_allowed_ids:
+                report["blocking_reasons"].append(
+                    f"piggy bank {bank_id}: allowed_users references users outside this family: "
+                    + ", ".join(map(str, sorted(set(invalid_allowed_ids))))
+                )
         for field in ("is_main", "is_manual_percent"):
             if field in row and _boolean(row.get(field)) is None:
                 report["blocking_reasons"].append(

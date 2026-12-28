@@ -31,7 +31,7 @@ def source_fixture():
             "id": 4, "family_id": 1, "owner_id": 10, "name": "Reserve",
             "current_amount": 40.0, "target_amount": 100.0, "is_shared": True,
             "sub_tag": "Emergency reserve", "is_main": True, "months_to_goal": 4,
-            "allocation_percent": 12.5, "is_manual_percent": True, "allowed_users": "",
+            "allocation_percent": 12.5, "is_manual_percent": True, "allowed_users": "11",
         }],
         "mandatory_payments": [{
             "id": 5, "family_id": 1, "owner_id": 10, "title": "Rent",
@@ -58,10 +58,12 @@ def staging_engine():
     with engine.begin() as connection:
         connection.execute(insert(guard).values(id=1, environment="staging"))
         connection.execute(insert(Family.__table__).values(id=1, name="Synthetic staging family", invite_code="SYNTHETIC"))
-        connection.execute(insert(User.__table__).values(
-            id=10, username="staging-user", display_name="Staging User",
-            hashed_password="not-a-real-password-hash", family_id=1,
-        ))
+        connection.execute(insert(User.__table__).values([
+            {"id": 10, "username": "staging-user", "display_name": "Staging User",
+             "hashed_password": "not-a-real-password-hash", "family_id": 1},
+            {"id": 11, "username": "staging-spouse", "display_name": "Staging Spouse",
+             "hashed_password": "not-a-real-password-hash", "family_id": 1},
+        ]))
     return engine
 
 
@@ -101,7 +103,7 @@ class FinanceMigrationMaterializerTests(unittest.TestCase):
             self.assertEqual(account["months_to_goal"], 4)
             self.assertEqual(account["allocation_percent"], 12.5)
             self.assertTrue(account["is_manual_percent"])
-            self.assertEqual(account["allowed_users"], "")
+            self.assertEqual(account["allowed_users"], "11")
             self.assertEqual(entry["balance_after"], 40.0)
             self.assertEqual(connection.execute(select(LegacyRecordMap.__table__)).all().__len__(), 4)
 

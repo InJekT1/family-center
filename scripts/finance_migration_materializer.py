@@ -329,6 +329,9 @@ def materialize_finance_report(engine: Engine, report: dict[str, Any]) -> dict[s
                 owner_id = projection["owner_id"]
                 if not family_user_exists("users", owner_id, family_id):
                     raise ValueError(f"piggy bank {bank['source_id']} has no staging owner in its family")
+                for token in [part.strip() for part in projection["allowed_users"].split(",") if part.strip()]:
+                    if not token.isdigit() or not family_user_exists("users", int(token), family_id):
+                        raise ValueError(f"piggy bank {bank['source_id']} allow-list user is missing from staging family")
                 table = tables["finance_accounts_v2"]
                 destination_id = connection.execute(table.insert().values(
                     family_id=family_id, owner_id=owner_id, name=projection["name"],

@@ -517,6 +517,45 @@ class V2FinanceApiTests(unittest.TestCase):
         )
         self.assertEqual(adjustment.status_code, 422, adjustment.text)
 
+    def test_finance_account_allow_list_controls_visibility_and_adjustment(self):
+        with Session(self.engine) as db:
+            accounts = [
+                FinanceAccount(family_id=self.family_id, owner_id=1, name="Owner only", is_shared=False, allowed_users=""),
+                FinanceAccount(family_id=self.family_id, owner_id=1, name="Allowed spouse", is_shared=False, allowed_users="2"),
+                FinanceAccount(family_id=self.family_id, owner_id=1, name="Shared", is_shared=True, allowed_users=""),
+                FinanceAccount(family_id=self.family_id, owner_id=1, name="Allow-list overrides shared", is_shared=True, allowed_users="3"),
+            ]
+            db.add_all(accounts)
+            db.commit()
+            private_id = accounts[0].id
+            allowed_id = accounts[1].id
+
+        spouse = TestClient(self.app)
+        try:
+            csrf = self.login(spouse, "spouse")
+            visible = spouse.get("/api/v2/finance/accounts").json()["items"]
+            visible_names = {item["name"] for item in visible}
+            self.assertIn("Allowed spouse", visible_names)
+            self.assertIn("Shared", visible_names)
+            self.assertNotIn("Owner only", visible_names)
+            self.assertNotIn("Allow-list overrides shared", visible_names)
+
+            denied = spouse.post(
+                f"/api/v2/finance/accounts/{private_id}/adjust",
+                json={"action": "add", "amount": 10},
+                headers={"x-csrf-token": csrf},
+            )
+            self.assertEqual(denied.status_code, 404)
+            allowed = spouse.post(
+                f"/api/v2/finance/accounts/{allowed_id}/adjust",
+                json={"action": "add", "amount": 10},
+                headers={"x-csrf-token": csrf},
+            )
+            self.assertEqual(allowed.status_code, 200, allowed.text)
+            self.assertEqual(allowed.json()["balance"], 10)
+        finally:
+            spouse.close()
+
     def test_accounts_and_mandatory_payments_are_family_scoped(self):
         account = self.client.post("/api/v2/finance/accounts", json={
             "name": "Подушка", "target_amount": 50000, "is_shared": False,

@@ -108,4 +108,4 @@ creation time.
 
 ### Legacy savings-account metadata
 
-V2 finance accounts retain the legacy savings-account fields `sub_tag`, `is_main`, `months_to_goal`, `allocation_percent`, `is_manual_percent`, and the raw `allowed_users` list. The dry-run, staging materializer, and audit compare these values. A non-empty `allowed_users` list remains a migration blocker until V2 account authorization enforces the same per-user allow-list semantics; it must never be silently converted to a shared account.
+V2 finance accounts retain the legacy savings-account fields `sub_tag`, `is_main`, `months_to_goal`, `allocation_percent`, `is_manual_percent`, and the raw `allowed_users` list. The dry-run, staging materializer, and audit compare these values. V2 applies the legacy allow-list semantics at query and mutation time: owner access takes precedence; a non-empty allow-list overrides shared visibility; otherwise shared accounts are visible to family members. The dry-run validates every listed ID belongs to the same family, and the staging materializer verifies those users exist before writing the account.

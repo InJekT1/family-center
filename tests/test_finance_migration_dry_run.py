@@ -103,22 +103,23 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         )
         self.assertEqual(family["piggy_bank_balance_total"], 165.25)
 
-    def test_allow_list_remains_blocked_until_v2_enforces_per_user_visibility(self):
+    def test_allow_list_is_projected_after_validating_same_family_members(self):
         data = fixture()
-        data["piggy_banks"][0].update({
-            "allowed_users": "10,11",
-            "allocation_percent": 25,
-            "is_manual_percent": True,
-        })
+        data["users"].append({"id": 11, "family_id": 1, "salary_day": None})
+        data["piggy_banks"][0]["allowed_users"] = "11, 10"
         family = build_report(data)["families"][0]
-        reasons = family["blocking_reasons"]
-        self.assertTrue(any("allowed_users" in reason for reason in reasons))
-        self.assertFalse(any("allocation_percent" in reason for reason in reasons))
-        self.assertFalse(any("is_manual_percent" in reason for reason in reasons))
-        projected = family["piggy_banks"][0]["projected_v2_account"]
-        self.assertEqual(projected["allocation_percent"], 25)
-        self.assertTrue(projected["is_manual_percent"])
-        self.assertEqual(projected["allowed_users"], "10,11")
+        self.assertEqual(family["status"], "ready")
+        self.assertEqual(family["piggy_banks"][0]["projected_v2_account"]["allowed_users"], "11, 10")
+
+    def test_allow_list_rejects_unknown_cross_family_and_malformed_user_ids(self):
+        data = fixture()
+        data["piggy_banks"][0]["allowed_users"] = "999"
+        reasons = build_report(data)["families"][0]["blocking_reasons"]
+        self.assertTrue(any("outside this family" in reason for reason in reasons))
+        data = fixture()
+        data["piggy_banks"][0]["allowed_users"] = "10,abc"
+        reasons = build_report(data)["families"][0]["blocking_reasons"]
+        self.assertTrue(any("malformed user id" in reason for reason in reasons))
 
     def test_allocation_percent_outside_supported_range_blocks_migration(self):
         data = fixture()
