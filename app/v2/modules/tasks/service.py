@@ -10,7 +10,7 @@ from .schemas import TaskBatchComplete, TaskBatchArchive, TaskBatchReschedule, T
 
 def _include_private_tasks(user: User) -> bool:
     """Only workspace owners may see their own private rows in a shared family."""
-    return bool(getattr(user, "workspace_is_owner", True))
+    return not bool(getattr(user, "workspace_is_guest", False))
 
 
 def _can_manage_shared_tasks(user: User) -> bool:
