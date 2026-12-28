@@ -231,3 +231,11 @@ No test suite, migration rehearsal, browser test, iPhone test, production databa
 - [x] Shopping item and receipt API responses expose `is_shared`; guest edits may update a shared item without accidentally trying to change its sharing state.
 - [x] Bulk receipt-history deletion is restricted to receipts authored by the requesting member and leaves linked finance transactions intact.
 - [ ] Continue auditing cross-module actions that create shopping entries from meals/recipes and actions that create finance transactions from other modules.
+
+
+### Stage 2/3 parallel implementation — 2026-12-28
+
+- [~] Chat room visibility was tightened: a private family room is visible only to its creator, while shared family rooms remain available according to workspace access. A guest in a family-backed workspace cannot create a family-wide room; direct and group rooms remain available to active workspace members.
+- [~] Vehicle-log creation can now flush its linked finance transaction without committing independently. The log, mileage update, finance transaction, and linkage are committed together by the route, preventing a committed orphan expense if the log write fails.
+- [~] Adding ingredients from a shared recipe to shopping now preserves the recipe's shared visibility. Guest-created shopping items remain shared as required by the selected workspace ACL.
+- [ ] These changes have not been covered by a new test run. Keep the agreed full regression checkpoint deferred until the implementation pass is complete.
