@@ -3,6 +3,7 @@ from datetime import date
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from ...core.workspaces import workspace_owner_id
 from ..identity.models import User
 from . import repository
 from .models import Birthday
@@ -28,10 +29,11 @@ def _is_leap(year: int) -> bool:
 
 
 def list_birthdays(db: Session, user: User, today: date | None = None) -> list[dict]:
-    if not user.family_id:
-        return []
     reference = today or date.today()
-    items = repository.list_visible(db, user.family_id, user.id)
+    items = repository.list_visible(
+        db, user.family_id, user.id, workspace_owner_id(user),
+        guest=bool(getattr(user, "workspace_is_guest", False)),
+    )
     result = []
     for item in items:
         next_date = _next_occurrence(item.birth_date, reference)
@@ -43,12 +45,12 @@ def list_birthdays(db: Session, user: User, today: date | None = None) -> list[d
 
 
 def create_birthday(db: Session, user: User, payload: BirthdayCreate) -> dict:
-    _require_family(user)
     if getattr(user, "workspace_is_guest", False) and not payload.is_shared:
         raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие дни рождения")
     item = Birthday(
-        family_id=user.family_id, owner_id=user.id,
-        person_name=payload.person_name, birth_date=payload.birth_date,
+        family_id=user.family_id,
+        workspace_owner_id=workspace_owner_id(user) if user.family_id is None else None,
+        owner_id=user.id, person_name=payload.person_name, birth_date=payload.birth_date,
         gift_ideas=payload.gift_ideas.strip(), is_shared=payload.is_shared,
     )
     result = serialize_birthday(repository.save(db, item))
@@ -88,16 +90,15 @@ def serialize_birthday(item: Birthday, next_date: date | None = None) -> dict:
     return result
 
 
-def _require_family(user: User) -> None:
-    if not user.family_id:
-        raise HTTPException(status_code=409, detail="Сначала создайте семью или присоединитесь к ней")
-
-
 def _get_editable(db: Session, user: User, birthday_id: int) -> Birthday:
-    _require_family(user)
-    item = repository.get_for_family(db, user.family_id, birthday_id)
+    item = repository.get_visible(
+        db, user.family_id, birthday_id, user.id, workspace_owner_id(user),
+        guest=bool(getattr(user, "workspace_is_guest", False)),
+    )
     if item is None:
         raise HTTPException(status_code=404, detail="День рождения не найден")
-    if item.owner_id != user.id and not user.is_admin:
-        raise HTTPException(status_code=403, detail="Изменять эту запись может её автор или администратор семьи")
+    if item.owner_id != user.id and not (
+        getattr(user, "workspace_is_owner", False) or user.is_admin
+    ):
+        raise HTTPException(status_code=403, detail="Изменять эту запись может её автор или владелец пространства")
     return item
