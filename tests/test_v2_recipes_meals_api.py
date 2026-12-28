@@ -755,6 +755,25 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         saved_recipe = self.client.get("/api/v2/recipes").json()["recipes"]
         self.assertEqual(next(item for item in saved_recipe if item["id"] == recipe["id"])["category"], "Другое")
 
+    def test_recipe_categories_reject_deleting_the_last_category(self):
+        categories = self.client.get("/api/v2/recipes/categories").json()["categories"]
+        for name in categories[1:]:
+            response = self.client.delete(
+                f"/api/v2/recipes/categories/{name}", headers=self.headers()
+            )
+            self.assertEqual(response.status_code, 204, response.text)
+
+        remaining = self.client.get("/api/v2/recipes/categories").json()["categories"]
+        self.assertEqual(len(remaining), 1)
+        rejected = self.client.delete(
+            f"/api/v2/recipes/categories/{remaining[0]}", headers=self.headers()
+        )
+        self.assertEqual(rejected.status_code, 409, rejected.text)
+        self.assertEqual(
+            self.client.get("/api/v2/recipes/categories").json()["categories"],
+            remaining,
+        )
+
     def test_recipe_categories_are_isolated_between_families_and_personal_users(self):
         created = self.client.post(
             "/api/v2/recipes/categories", json={"name": "Только семья А"}, headers=self.headers()
