@@ -524,7 +524,10 @@ def checkout_active_items(
         receipt = ShoppingReceipt(
             family_id=user.family_id, created_by=user.id, paid_by_user_id=user.id,
             workspace_owner_id=_workspace_owner_id(user),
-            is_shared=bool(getattr(user, "workspace_is_guest", False)), store_name=store_name,
+            is_shared=(
+                bool(getattr(user, "workspace_is_guest", False))
+                or any(item.is_shared for item in active)
+            ), store_name=store_name,
             total=round(total, 2),
             finance_transaction_id=transaction.id if transaction else None,
             purchased_at=now,
