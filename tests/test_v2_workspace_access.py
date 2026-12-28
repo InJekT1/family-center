@@ -286,10 +286,29 @@ class WorkspaceAccessApiTests(unittest.TestCase):
 
         guest = self.client.__class__(self.app)
         try:
-            self._login(guest, "workspace-guest")
+            guest_csrf = self._login(guest, "workspace-guest")
             selected = {"X-Workspace-Owner-ID": "101"}
             chat = guest.get("/api/v2/chat/rooms", headers=selected)
             self.assertEqual(chat.status_code, 200, chat.text)
+            room = guest.post("/api/v2/chat/rooms", headers={
+                "x-csrf-token": guest_csrf, **selected,
+            }, json={
+                "title": "Чат семьи и гостя", "room_type": "direct", "member_ids": [101],
+            })
+            self.assertEqual(room.status_code, 201, room.text)
+            message = guest.post(
+                f"/api/v2/chat/rooms/{room.json()['id']}/messages",
+                headers={"x-csrf-token": guest_csrf, **selected},
+                json={"body": "Привет!"},
+            )
+            self.assertEqual(message.status_code, 201, message.text)
+            owner_rooms = self.client.get("/api/v2/chat/rooms")
+            self.assertIn(room.json()["id"], {row["id"] for row in owner_rooms.json()["items"]})
+            owner_messages = self.client.get(
+                f"/api/v2/chat/rooms/{room.json()['id']}/messages",
+            )
+            self.assertEqual(owner_messages.status_code, 200, owner_messages.text)
+            self.assertEqual(owner_messages.json()["items"][-1]["body"], "Привет!")
             health = guest.get("/api/v2/health/medication-courses", headers=selected)
             self.assertEqual(health.status_code, 200, health.text)
         finally:
