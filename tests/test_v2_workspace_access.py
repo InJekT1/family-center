@@ -552,9 +552,14 @@ class WorkspaceAccessApiTests(unittest.TestCase):
             ))
             db.commit()
 
-        workspaces = self.client.get("/api/v2/workspaces")
-        self.assertEqual(workspaces.status_code, 200, workspaces.text)
-        self.assertIn(103, {item["owner_id"] for item in workspaces.json()["available"]})
+        guest = self.client.__class__(self.app)
+        try:
+            self._login(guest, "workspace-guest")
+            workspaces = guest.get("/api/v2/workspaces")
+            self.assertEqual(workspaces.status_code, 200, workspaces.text)
+            self.assertIn(103, {item["owner_id"] for item in workspaces.json()["available"]})
+        finally:
+            guest.close()
 
     def test_standalone_workspace_acl_is_enforced_at_each_module_boundary(self):
         from sqlalchemy.orm import Session
