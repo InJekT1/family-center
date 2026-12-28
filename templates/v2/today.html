@@ -316,6 +316,7 @@
           <button type="button" data-shopping-tab="menu">Меню</button>
           <button type="button" data-shopping-tab="archive">Рецепты и история</button>
         </nav>
+        <div class="fc-wake-lock-control"><button type="button" class="fc-small-button" data-wake-lock-toggle aria-pressed="false">☀ Не гасить экран</button><span class="fc-form-hint" data-wake-lock-status role="status" aria-live="polite"></span></div>
 
         <div class="fc-shopping-entry" id="shopping-entry">
           <form class="fc-quick-form fc-shopping-form" id="quick-shopping-form">
@@ -369,7 +370,7 @@
           <div class="fc-meal-day-slots fc-meal-day-slots-selected" id="meal-week-list"><p class="fc-list-empty">Меню пока не заполнено.</p></div>
           <button type="button" class="fc-primary-button" id="weekly-menu-ingredients-open">Отправить ингредиенты недели в список покупок</button>
           <div class="fc-archive-recipes" id="shopping-recipes-archive">
-            <div class="fc-shopping-section-head"><h2>Мои рецепты</h2><button type="button" class="fc-small-button" id="recipe-create-open">＋ Создать рецепт</button></div>
+            <div class="fc-shopping-section-head"><h2>Мои рецепты</h2><div class="fc-recipe-actions"><button type="button" class="fc-small-button" data-wake-lock-toggle aria-pressed="false">☀ Не гасить экран</button><button type="button" class="fc-small-button" id="recipe-create-open">＋ Создать рецепт</button></div></div>
             <div class="fc-calendar-task-tools fc-recipe-filters"><input id="recipe-search" type="search" maxlength="120" placeholder="Поиск по блюду или ингредиентам" aria-label="Поиск рецептов"><select id="recipe-category-filter" aria-label="Фильтр рецептов по категории"><option value="">Все категории</option></select></div>
             <div class="fc-data-list" id="recipe-list"><p class="fc-list-empty">Рецептов пока нет.</p></div>
           </div>
