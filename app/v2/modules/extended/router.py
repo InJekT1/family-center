@@ -599,7 +599,7 @@ def build_extended_router(session_dependency):
                 "next_due_date": due_date.isoformat() if due_date else None,
                 "remaining_days": remaining_days,
                 "overdue": overdue, "due_soon": due_soon, "is_active": rule.is_active,
-                "notes": rule.notes, "can_edit": rule.owner_id == user.id or user.is_admin,
+                "notes": rule.notes, "can_edit": _can_manage_owned_workspace_record(user, rule),
             })
         return {"items": items}
 
@@ -640,7 +640,7 @@ def build_extended_router(session_dependency):
         ))
         if item is None:
             raise HTTPException(status_code=404, detail="Регламент обслуживания не найден")
-        if item.owner_id != user.id and not user.is_admin:
+        if not _can_manage_owned_workspace_record(user, item):
             raise HTTPException(status_code=403, detail="Изменять регламент может его автор или администратор")
         if payload.last_service_mileage is not None and payload.last_service_mileage > vehicle.current_mileage:
             raise HTTPException(status_code=422, detail="Пробег последнего обслуживания не может превышать текущий")
@@ -672,7 +672,7 @@ def build_extended_router(session_dependency):
         ))
         if item is None:
             raise HTTPException(status_code=404, detail="Регламент обслуживания не найден")
-        if item.owner_id != user.id and not user.is_admin:
+        if not _can_manage_owned_workspace_record(user, item):
             raise HTTPException(status_code=403, detail="Отметить обслуживание может его автор или администратор")
         if payload.serviced_on > date.today():
             raise HTTPException(status_code=422, detail="Дата выполненного обслуживания не может быть в будущем")
@@ -703,7 +703,7 @@ def build_extended_router(session_dependency):
         ))
         if item is None:
             raise HTTPException(status_code=404, detail="Регламент обслуживания не найден")
-        if item.owner_id != user.id and not user.is_admin:
+        if not _can_manage_owned_workspace_record(user, item):
             raise HTTPException(status_code=403, detail="Удалить регламент может его автор или администратор")
         db.delete(item)
         db.commit()
@@ -723,7 +723,7 @@ def build_extended_router(session_dependency):
         if payload.last_oil_mileage > payload.current_mileage:
             raise HTTPException(status_code=422, detail="Пробег после замены масла не может быть больше текущего")
         item = db.scalar(select(VehicleProfile).where(*_vehicle_scope(VehicleProfile, user)).order_by(VehicleProfile.id))
-        if item is not None and item.owner_id != user.id and not user.is_admin:
+        if item is not None and not _can_manage_owned_workspace_record(user, item):
             raise HTTPException(status_code=403, detail="Изменять автомобиль может его владелец или администратор")
         if item is None:
             item = VehicleProfile(family_id=user.family_id, owner_id=user.id, **payload.model_dump())
