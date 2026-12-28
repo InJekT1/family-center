@@ -107,7 +107,10 @@ class FinanceMandatoryPayment(Base):
 class FinanceAccountTransfer(Base):
     __tablename__ = "finance_account_transfers_v2"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    family_id: Mapped[int | None] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=True, index=True)
+    workspace_owner_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
     source_account_id: Mapped[int] = mapped_column(ForeignKey("finance_accounts_v2.id", ondelete="RESTRICT"), nullable=False)
     destination_account_id: Mapped[int] = mapped_column(ForeignKey("finance_accounts_v2.id", ondelete="RESTRICT"), nullable=False)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
