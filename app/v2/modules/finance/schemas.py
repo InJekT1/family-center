@@ -106,6 +106,29 @@ class FinanceMandatoryCreate(BaseModel):
         return _validate_money_precision(value)
 
 
+class FinanceMandatoryUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=120)
+    expected_amount: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    due_day: int | None = Field(default=None, ge=1, le=31)
+    category: str | None = Field(default=None, min_length=1, max_length=80)
+    is_shared: bool | None = None
+
+    @field_validator("expected_amount")
+    @classmethod
+    def validate_expected_precision(cls, value: float | None) -> float | None:
+        return _validate_money_precision(value) if value is not None else None
+
+    @model_validator(mode="after")
+    def validate_patch(self):
+        if not self.model_fields_set:
+            raise ValueError("Укажите хотя бы одно поле для изменения")
+        if self.title is not None and not self.title.strip():
+            raise ValueError("Укажите название платежа")
+        if self.category is not None and not self.category.strip():
+            raise ValueError("Укажите категорию")
+        return self
+
+
 class IncomeDateSetting(BaseModel):
     user_id: int
     day_of_month: int = Field(ge=1, le=31)
