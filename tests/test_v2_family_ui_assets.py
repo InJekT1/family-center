@@ -3,6 +3,20 @@ from pathlib import Path
 
 
 class V2FamilyUiAssetTests(unittest.TestCase):
+    def test_workspace_permission_controls_are_available(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        settings = (root / "static/v2/settings.js").read_text(encoding="utf-8")
+        self.assertIn('id="workspace-access-form"', template)
+        self.assertIn('id="workspace-access-members"', template)
+        for permission in ("can_shopping", "can_recipes", "can_finance", "can_tasks",
+                           "can_auto", "can_home", "can_health", "can_chat"):
+            self.assertIn(permission, template)
+            self.assertIn(permission, settings)
+        self.assertIn('"/api/v2/workspaces/access"', settings)
+        self.assertIn('"/api/v2/workspaces/access/" + member.member_id', settings)
+        self.assertIn("Отозвать доступ", settings)
+
     def test_admin_can_copy_invitation_code_and_rotate_it(self):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
