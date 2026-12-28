@@ -39,13 +39,31 @@ def ensure_shopping_funds(db: Session, user: User, timezone_name: str = "Europe/
             db.refresh(account)
 
     today = datetime.now(ZoneInfo(timezone_name)).date()
-    if today.day < 10:
-        payout = today.replace(day=10)
-    elif today.day < 25:
-        payout = today.replace(day=25)
+    owner_id = workspace_owner_id(user)
+    schedules_query = db.query(FinanceIncomeSchedule).filter(
+        FinanceIncomeSchedule.family_id == user.family_id
+    ) if user.family_id is not None else db.query(FinanceIncomeSchedule).filter(
+        FinanceIncomeSchedule.family_id.is_(None),
+        FinanceIncomeSchedule.workspace_owner_id == owner_id,
+    )
+    configured_days = [int(item.day_of_month) for item in schedules_query.all()
+                       if 1 <= int(item.day_of_month) <= 31]
+    if not configured_days:
+        member = db.get(User, user.id if user.family_id is not None else owner_id)
+        salary_day = getattr(member, "salary_day", None) if member is not None else None
+        if isinstance(salary_day, int) and 1 <= salary_day <= 31:
+            configured_days = [salary_day]
+    if configured_days:
+        candidates = []
+        for offset in (0, 1):
+            year = today.year + (1 if offset and today.month == 12 else 0)
+            month = 1 if offset and today.month == 12 else today.month + offset
+            for day in configured_days:
+                candidates.append(_month_day(year, month, day))
+        payout = min(item for item in candidates if item >= today)
     else:
-        year, month = (today.year + 1, 1) if today.month == 12 else (today.year, today.month + 1)
-        payout = date(year, month, 10)
+        period = get_or_create_current_period(db, user.family_id, today, timezone_name) if user.family_id is not None else get_or_create_user_period(db, user, today, timezone_name)
+        payout = period.end_date
     days_left = max(1, (payout - today).days)
 
     budget_balance = 0.0
