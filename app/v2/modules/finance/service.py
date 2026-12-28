@@ -1,7 +1,7 @@
 import json
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
-from sqlalchemy import update, func, or_
+from sqlalchemy import and_, update, func, or_
 from sqlalchemy.orm import Session
 from ..identity.models import User
 from ...core.workspaces import personal_workspace_scope, workspace_owner_id
