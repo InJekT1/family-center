@@ -9,7 +9,7 @@ from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Te
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from ...core.database import Base
-from ...core.workspaces import has_workspace_permission, require_workspace_user
+from ...core.workspaces import has_workspace_permission, require_workspace_user, workspace_owner_id
 from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
@@ -376,7 +376,7 @@ def build_extended_router(session_dependency):
     def create_vehicle(payload: VehiclePayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
         if payload.last_oil_mileage > payload.current_mileage:
             raise HTTPException(status_code=422, detail="Пробег после замены масла не может быть больше текущего")
-        item = VehicleProfile(family_id=user.family_id, owner_id=user.id, **payload.model_dump())
+        item = VehicleProfile(family_id=user.family_id, owner_id=user.id, workspace_owner_id=workspace_owner_id(user), **payload.model_dump())
         db.add(item)
         db.commit()
         db.refresh(item)
@@ -547,7 +547,7 @@ def build_extended_router(session_dependency):
         if payload.add_to_budget and payload.amount <= 0:
             raise HTTPException(status_code=422, detail="Для учёта в бюджете укажите сумму больше нуля")
         values = payload.model_dump(exclude={"add_to_budget"})
-        item = VehicleLog(vehicle_id=vehicle.id, family_id=user.family_id, owner_id=user.id,
+        item = VehicleLog(vehicle_id=vehicle.id, family_id=user.family_id, owner_id=user.id, workspace_owner_id=workspace_owner_id(user), is_shared=vehicle.is_shared,
                           **{**values, "event_date": payload.event_date.isoformat()})
         db.add(item)
         if payload.mileage > vehicle.current_mileage:
@@ -623,7 +623,7 @@ def build_extended_router(session_dependency):
         if payload.last_service_mileage is not None and payload.last_service_mileage > vehicle.current_mileage:
             raise HTTPException(status_code=422, detail="Пробег последнего обслуживания не может превышать текущий")
         item = VehicleMaintenanceRule(
-            family_id=user.family_id, vehicle_id=vehicle.id, owner_id=user.id,
+            family_id=user.family_id, vehicle_id=vehicle.id, owner_id=user.id, workspace_owner_id=workspace_owner_id(user), is_shared=vehicle.is_shared,
             item_name=payload.item_name.strip(), interval_km=payload.interval_km,
             interval_months=payload.interval_months,
             last_service_mileage=(payload.last_service_mileage if payload.last_service_mileage is not None else vehicle.current_mileage) if payload.interval_km is not None else None,
@@ -863,7 +863,7 @@ def build_extended_router(session_dependency):
             raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие курсы")
         if payload.end_date and payload.end_date < payload.start_date:
             raise HTTPException(status_code=422, detail="Дата окончания раньше даты начала")
-        item = MedicationCourse(family_id=user.family_id, owner_id=user.id, member_name=payload.member_name.strip(), medicine_name=payload.medicine_name.strip(), instructions=payload.instructions.strip(), start_date=payload.start_date.isoformat(), end_date=payload.end_date.isoformat() if payload.end_date else "", schedule_json=json.dumps(payload.schedule), is_shared=payload.is_shared, is_active=True)
+        item = MedicationCourse(family_id=user.family_id, owner_id=user.id, workspace_owner_id=workspace_owner_id(user), member_name=payload.member_name.strip(), medicine_name=payload.medicine_name.strip(), instructions=payload.instructions.strip(), start_date=payload.start_date.isoformat(), end_date=payload.end_date.isoformat() if payload.end_date else "", schedule_json=json.dumps(payload.schedule), is_shared=payload.is_shared, is_active=True)
         db.add(item)
         db.commit()
         db.refresh(item)
@@ -918,7 +918,7 @@ def build_extended_router(session_dependency):
             raise HTTPException(status_code=422, detail="Время не входит в расписание курса")
         if db.scalar(select(MedicationDose).where(MedicationDose.course_id == course.id, MedicationDose.scheduled_at == payload.scheduled_at)):
             raise HTTPException(status_code=409, detail="Для этого времени отметка уже существует")
-        item = MedicationDose(course_id=course.id, family_id=user.family_id, user_id=user.id, scheduled_at=payload.scheduled_at, state=payload.state, note=payload.note.strip())
+        item = MedicationDose(course_id=course.id, family_id=user.family_id, user_id=user.id, workspace_owner_id=workspace_owner_id(user), scheduled_at=payload.scheduled_at, state=payload.state, note=payload.note.strip())
         db.add(item)
         db.commit()
         db.refresh(item)
