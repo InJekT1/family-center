@@ -34,8 +34,6 @@ class Recipe(Base):
 class RecipeCategory(Base):
     __tablename__ = "recipe_categories_v2"
     __table_args__ = (
-        Index("ix_recipe_categories_v2_family", "family_id"),
-        Index("ix_recipe_categories_v2_owner", "owner_id"),
         Index(
             "uq_recipe_categories_v2_family_name", "family_id", "name",
             unique=True, sqlite_where=text("family_id IS NOT NULL"),
