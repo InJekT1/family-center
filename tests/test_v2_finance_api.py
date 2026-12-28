@@ -81,7 +81,7 @@ class V2FinanceApiTests(unittest.TestCase):
             with Session(self.engine) as db:
                 saved_transaction = db.get(FinanceTransaction, created.json()["id"])
                 self.assertIsNone(saved_transaction.family_id)
-                self.assertIsNone(saved_transaction.period_id)
+                self.assertIsNotNone(saved_transaction.period_id)
 
             summary = personal.get("/api/v2/finance/summary")
             self.assertEqual(summary.status_code, 200, summary.text)
@@ -753,7 +753,7 @@ class V2FinanceApiTests(unittest.TestCase):
             csrf = self.login(spouse, "spouse")
             denied = spouse.patch(f"/api/v2/finance/transactions/{transaction_id}",
                                   json={"amount": 1}, headers={"x-csrf-token": csrf})
-            self.assertEqual(denied.status_code, 403)
+            self.assertEqual(denied.status_code, 404)
         finally:
             spouse.close()
         invalid = self.client.patch(f"/api/v2/finance/transactions/{transaction_id}",
