@@ -218,6 +218,12 @@
       const currentLitres=tank*level/100,usableCurrent=Math.max(0,currentLitres-reserveLitres);
       const initialRange=consumption>0?usableCurrent/consumption*100:0;
       const fullRange=consumption>0?tank*.85/consumption*100:0;
+      const target=$("vehicle-trip-stops");
+      if(!Number.isFinite(distance)||!Number.isFinite(tank)||!Number.isFinite(consumption)||!Number.isFinite(price)||distance<=0||tank<=0||consumption<=0||price<=0){
+        ["vehicle-trip-litres","vehicle-trip-cost","vehicle-trip-range"].forEach(id=>{if($(id))$(id).textContent="—";});
+        if(target)target.textContent="Укажите расстояние, объём бака, расход и цену топлива.";
+        return null;
+      }
       const physicalLitres=distance*consumption/100,requiredLitres=physicalLitres*1.1,totalCost=requiredLitres*price;
       if($("vehicle-trip-litres"))$("vehicle-trip-litres").textContent=number(requiredLitres)+" л";
       if($("vehicle-trip-cost"))$("vehicle-trip-cost").textContent=money(totalCost);
@@ -230,14 +236,13 @@
           stops.push({km:Math.round(at),litres:fuelToAdd});at+=fullRange;index+=1;
         }
       }
-      const target=$("vehicle-trip-stops");
       if(target){
         target.replaceChildren();
         const intro=document.createElement("strong");intro.textContent=stops.length?stops.length+" дозаправок · план остановок":"Остановки на АЗС не требуются";
         target.append(intro);
         if(stops.length){
           const list=document.createElement("ol");
-          stops.forEach((stop,index)=>{const li=document.createElement("li");li.textContent=(index+1)+"-я заправка примерно на "+number(stop.km)+" км пути · долить "+number(stop.litres)+" л";list.append(li);});
+          stops.forEach((stop,index)=>{const li=document.createElement("li");li.textContent=(index+1)+"-я заправка "+(stop.km===0?"перед выездом":"примерно на "+number(stop.km)+" км пути")+" · долить "+number(stop.litres)+" л";list.append(li);});
           target.append(list);
         }else{
           const hint=document.createElement("p");hint.textContent="Доступный запас хода на текущем топливе покрывает маршрут с резервом 15% бака.";target.append(hint);
