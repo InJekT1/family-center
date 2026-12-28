@@ -14,7 +14,7 @@ class EventFields(BaseModel):
     all_day: bool = False
     repeat_interval: str = "once"
     custom_next_at: datetime | None = None
-    is_shared: bool = True
+    is_shared: bool = False
     allowed_user_ids: list[int] = Field(default_factory=list, max_length=50)
 
     @model_validator(mode="after")
