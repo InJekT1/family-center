@@ -1,5 +1,5 @@
 from .service import *
-from .service import _account_scope, _can_manage_shared_finance, _shared_or_owned_scope, _mandatory_scope, _month_day
+from .service import _account_scope, _account_visibility_scope, _can_manage_shared_finance, _shared_or_owned_scope, _mandatory_scope, _month_day
 
 def list_accounts(db: Session, user: User):
     personal_scope = personal_workspace_scope(
