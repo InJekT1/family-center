@@ -69,7 +69,7 @@ def _validate_parent(db: Session, user: User, parent_task_id: int | None,
     if parent.parent_task_id is not None:
         raise ValueError("Допустим только один уровень подзадач")
     if current_task_id is not None and repository.get_children(
-        db, user.family_id, current_task_id, user.id, _include_private_tasks(user)
+        db, user.family_id, current_task_id, _workspace_owner_id(user), _include_private_tasks(user)
     ):
         raise ValueError("Задачу с подзадачами нельзя переместить внутрь другой задачи")
     if parent.is_shared != shared:
@@ -158,7 +158,7 @@ def _next_task_bundle(db: Session, task: Task) -> tuple[Task | None, list[Task]]
     # reset their completion state, and preserve their offset from the parent date.
     offset = following - task.due_at
     next_children = []
-    for child in repository.get_children(db, task.family_id, task.id, task.created_by, True):
+    for child in repository.get_children(db, task.family_id, task.id, task.workspace_owner_id or task.created_by, True):
         if child.is_archived:
             continue
         child_due = child.due_at + offset if child.due_at is not None else None
