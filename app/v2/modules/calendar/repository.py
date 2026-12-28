@@ -31,7 +31,9 @@ def get_event(db: Session, family_id: int | None, event_id: int,
         CalendarEvent.id == event_id, CalendarEvent.family_id == family_id
     )
     if family_id is None:
-        query = query.where(CalendarEvent.created_by == owner_id)
+        query = query.where(func.coalesce(CalendarEvent.workspace_owner_id, CalendarEvent.created_by) == owner_id)
+        if not include_private:
+            query = query.where(CalendarEvent.is_shared.is_(True))
     return db.scalar(query)
 
 
