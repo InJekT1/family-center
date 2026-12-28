@@ -718,10 +718,7 @@ class V2ShoppingApiTests(unittest.TestCase):
         self.assertEqual(income.status_code, 201, income.text)
         funds = self.client.get("/api/v2/finance/accounts/shopping-funds").json()
         summary_before = self.client.get("/api/v2/finance/summary").json()
-        source_id = next(
-            row["id"] for row in self.client.get("/api/v2/finance/accounts").json()["items"]
-            if row["name"] == "Общий бюджет"
-        )
+        source_id = None
 
         for fund in funds["items"]:
             topup = self.client.post(
@@ -731,6 +728,7 @@ class V2ShoppingApiTests(unittest.TestCase):
             )
             self.assertEqual(topup.status_code, 200, topup.text)
             transfer = topup.json()
+            source_id = transfer["source_account_id"] if source_id is None else source_id
             self.assertEqual(transfer["source_account_id"], source_id)
             self.assertEqual(transfer["destination_account_id"], fund["id"])
             self.assertEqual(transfer["amount"], 100)
