@@ -10,6 +10,10 @@ from .models import CalendarEvent
 from .recurrence import next_occurrence
 from .schemas import EventCreate, EventUpdate
 
+def _can_manage_event(user: User, event: CalendarEvent) -> bool:
+    return event.created_by == user.id or bool(getattr(user, "workspace_is_owner", True))
+
+
 
 def _allowed_ids(event: CalendarEvent) -> set[int]:
     return {int(value) for value in (event.allowed_users or "").split(",") if value.strip().isdigit()}
@@ -143,6 +147,8 @@ def list_agenda(db: Session, user: User, from_at: datetime | None = None,
 
 
 def create_event(db: Session, user: User, payload: EventCreate) -> CalendarEvent:
+    if not getattr(user, "workspace_is_owner", True) and not payload.is_shared:
+        raise ValueError("В общем пространстве гостю можно создавать только общие события")
     if user.family_id is None and payload.is_shared:
         raise ValueError("В личном пространстве нельзя создавать общие события")
     _validate_members(db, user.family_id, payload.allowed_user_ids)
@@ -160,7 +166,7 @@ def duplicate_event(db: Session, user: User, event_id: int) -> CalendarEvent | N
     source = repository.get_event(db, user.family_id, event_id, user.id)
     if source is None or not can_view_event(source, user):
         return None
-    if source.created_by != user.id and not user.is_admin:
+    if not _can_manage_event(user, source):
         raise PermissionError("Дублировать событие может его автор или администратор семьи")
     duplicate = CalendarEvent(
         family_id=user.family_id, created_by=user.id, title=source.title,
@@ -179,7 +185,7 @@ def update_event(db: Session, user: User, event_id: int, payload: EventUpdate,
     event = repository.get_event(db, user.family_id, event_id, user.id)
     if event is None or not can_view_event(event, user):
         return None
-    if event.created_by != user.id and not user.is_admin:
+    if not _can_manage_event(user, event):
         raise PermissionError("Изменять событие может его автор или администратор семьи")
     root_id = event.recurrence_root_id or event.id
     series = repository.list_series(db, user.family_id, root_id, user.id)
@@ -317,7 +323,7 @@ def delete_events_batch(db: Session, user: User, event_ids: list[int]) -> int | 
     events = [repository.get_event(db, user.family_id, event_id, user.id) for event_id in event_ids]
     if any(event is None or not can_view_event(event, user) for event in events):
         return None
-    if any(event.created_by != user.id and not user.is_admin for event in events):
+    if any(not _can_manage_event(user, event) for event in events):
         raise PermissionError("Удалить все выбранные события может только их автор или администратор семьи")
     try:
         for event in events:
@@ -369,7 +375,7 @@ def remove_event(db: Session, user: User, event_id: int, scope: str = "single") 
         targets = [item for item in series if item.starts_at >= event.starts_at]
     else:
         targets = series
-    if any(item.created_by != user.id and not user.is_admin for item in targets):
+    if any(not _can_manage_event(user, item) for item in targets):
         raise PermissionError("Удалить выбранную часть серии может только её автор или администратор семьи")
     remaining = [item for item in series if item not in targets]
     if remaining and any(item.id == root_id for item in targets):
