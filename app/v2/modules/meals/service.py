@@ -4,6 +4,7 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from ...modules.identity.models import User
+from ...core.workspaces import personal_workspace_scope, workspace_owner_id
 from ..recipes.service import _ingredient_parts, get_recipe
 from ..shopping.models import ShoppingItem
 from ..shopping.service import shopping_scope_clause
@@ -13,18 +14,16 @@ from .schemas import DATED_MEAL_TYPES, MEAL_TYPES, MealSlotUpdate
 
 
 def _meal_scope_clause(model, user: User):
-    owner_id = int(getattr(user, "workspace_owner_id", user.id) or user.id)
-    owner_scope = model.workspace_owner_id == owner_id
-    if getattr(user, "workspace_is_guest", False):
-        owner_scope = and_(owner_scope, model.is_shared.is_(True))
-    personal = and_(model.family_id.is_(None), owner_scope)
+    personal = personal_workspace_scope(
+        model, user, shared_only=bool(getattr(user, "workspace_is_guest", False))
+    )
     if user.family_id is not None:
         return or_(model.family_id == user.family_id, personal)
     return personal
 
 
 def _meal_write_scope(model, user: User):
-    owner_id = int(getattr(user, "workspace_owner_id", user.id) or user.id)
+    owner_id = workspace_owner_id(user)
     if user.family_id is not None:
         return model.family_id == user.family_id
     return and_(
@@ -38,7 +37,7 @@ def _new_meal_owner(user: User) -> dict:
     return {
         "family_id": user.family_id,
         "user_id": None if user.family_id is not None else user.id,
-        "workspace_owner_id": int(getattr(user, "workspace_owner_id", user.id) or user.id),
+        "workspace_owner_id": workspace_owner_id(user),
     }
 
 
