@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 import sqlite3
 import sys
@@ -17,17 +18,28 @@ def integrity_check(path: Path) -> None:
         raise RuntimeError(f"SQLite integrity check failed: {result[0] if result else 'no result'}")
 
 
+def _reserve_new_file(path: Path) -> None:
+    """Atomically claim a new destination; never race with or follow an existing path."""
+    descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    os.close(descriptor)
+
+
 def backup(source: Path, destination: Path) -> None:
     if source.resolve() == destination.resolve():
         raise ValueError("Backup destination must differ from source")
-    if destination.exists():
-        raise FileExistsError(f"Refusing to overwrite existing backup: {destination}")
     integrity_check(source)
     destination.parent.mkdir(parents=True, exist_ok=True)
+    # O_EXCL makes the no-overwrite guarantee atomic, including concurrent callers.
+    _reserve_new_file(destination)
     try:
-        with sqlite3.connect(source) as source_db, sqlite3.connect(destination) as backup_db:
-            source_db.backup(backup_db)
+        with sqlite3.connect(f"file:{source.resolve()}?mode=ro", uri=True) as source_db:
+            with sqlite3.connect(destination) as backup_db:
+                source_db.backup(backup_db)
         integrity_check(destination)
+        try:
+            destination.chmod(0o600)
+        except OSError:
+            pass
     except Exception:
         destination.unlink(missing_ok=True)
         raise
@@ -35,14 +47,20 @@ def backup(source: Path, destination: Path) -> None:
 
 def restore(source: Path, destination: Path) -> None:
     integrity_check(source)
-    if destination.exists():
-        raise FileExistsError(f"Refusing to overwrite existing restore target: {destination}")
+    if source.resolve() == destination.resolve():
+        raise ValueError("Restore destination must differ from source")
     destination.parent.mkdir(parents=True, exist_ok=True)
+    # Reserve before opening SQLite so an existing database or symlink is untouched.
+    _reserve_new_file(destination)
     try:
         with sqlite3.connect(f"file:{source.resolve()}?mode=ro", uri=True) as source_db:
             with sqlite3.connect(destination) as destination_db:
                 source_db.backup(destination_db)
         integrity_check(destination)
+        try:
+            destination.chmod(0o600)
+        except OSError:
+            pass
     except Exception:
         destination.unlink(missing_ok=True)
         raise
