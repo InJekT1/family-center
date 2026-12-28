@@ -770,7 +770,7 @@ def transfer_between_accounts(db: Session, user: User, payload: FinanceAccountTr
             update(FinanceAccount)
             .where(
                 FinanceAccount.id == destination_id,
-                FinanceAccount.family_id == user.family_id,
+                account_scope,
                 FinanceAccount.is_active.is_(True),
                 _account_visibility_scope(user),
             )
