@@ -51,7 +51,8 @@ def create_birthday(db: Session, user: User, payload: BirthdayCreate) -> dict:
         family_id=user.family_id,
         workspace_owner_id=workspace_owner_id(user) if user.family_id is None else None,
         owner_id=user.id, person_name=payload.person_name, birth_date=payload.birth_date,
-        gift_ideas=payload.gift_ideas.strip(), is_shared=payload.is_shared,
+        gift_ideas=payload.gift_ideas.strip(),
+        is_shared=(payload.is_shared if user.family_id is not None or "is_shared" in payload.model_fields_set else False),
     )
     result = serialize_birthday(repository.save(db, item))
     result["is_owner"] = True
