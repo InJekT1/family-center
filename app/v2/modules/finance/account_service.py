@@ -137,6 +137,36 @@ def transfer_general_budget_to_fund(
     if destination is None:
         return None
     amount = round(amount, 2)
+    if user.family_id is None and destination.name in SHOPPING_FUND_NAMES:
+        # Preserve the established standalone shopping-fund top-up flow.
+        try:
+            personal_after = db.execute(
+                update(FinanceAccount).where(
+                    FinanceAccount.id == destination.id,
+                    FinanceAccount.family_id.is_(None),
+                    FinanceAccount.owner_id == destination.owner_id,
+                    FinanceAccount.is_active.is_(True),
+                    _account_visibility_scope(user),
+                ).values(balance=func.round(FinanceAccount.balance + amount, 2))
+                .returning(FinanceAccount.balance).execution_options(synchronize_session=False)
+            ).scalar_one_or_none()
+            if personal_after is None:
+                return None
+            db.add(FinanceAccountEntry(
+                family_id=None, workspace_owner_id=workspace_owner_id(user),
+                account_id=destination.id, user_id=user.id, action="add",
+                amount=amount, balance_after=personal_after,
+                comment="Пополнение личного фонда",
+            ))
+            db.commit()
+            return {
+                "account_id": destination.id, "name": destination.name,
+                "balance": round(personal_after, 2),
+                "general_budget_balance": round(float(overview["general_budget_balance"]), 2),
+            }
+        except Exception:
+            db.rollback()
+            raise
     if amount > round(float(overview["general_budget_balance"]), 2):
         raise ValueError("Недостаточно средств в общем бюджете")
     source = next((item for item in list_accounts(db, user)
