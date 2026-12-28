@@ -63,5 +63,87 @@ class WorkspaceAccessDependencyTests(unittest.TestCase):
             require_module_access("unregistered-module", lambda: None)
 
 
+class WorkspaceAccessApiTests(unittest.TestCase):
+    def setUp(self):
+        from fastapi.testclient import TestClient
+        from sqlalchemy.orm import Session
+        from app.v2.core.config import Settings
+        from app.v2.core.database import Base, build_engine, build_session_factory
+        from app.v2.core.passwords import hash_password
+        from app.v2.main import create_app
+        from app.v2.modules.family.models import Family
+        from app.v2.modules.identity.models import User
+
+        self.engine = build_engine("sqlite://")
+        Base.metadata.create_all(self.engine)
+        self.factory = build_session_factory(self.engine)
+        with Session(self.engine) as db:
+            family = Family(name="Владелец", invite_code="workspace-owner-code")
+            db.add(family)
+            db.flush()
+            db.add_all([
+                User(id=101, username="workspace-owner", display_name="Владелец",
+                     hashed_password=hash_password("workspace test password"), family_id=family.id),
+                User(id=102, username="workspace-guest", display_name="Гость",
+                     hashed_password=hash_password("workspace test password")),
+            ])
+            db.commit()
+        self.app = create_app(Settings(
+            session_secret="workspace-api-test-secret-more-than-32-bytes",
+            database_url="sqlite://", cookie_secure=False,
+        ), session_factory=self.factory)
+        self.client = TestClient(self.app)
+        self.csrf = self._login(self.client, "workspace-owner")
+
+    def _login(self, client, username):
+        csrf = client.get("/api/v2/auth/csrf").json()["csrf_token"]
+        response = client.post("/api/v2/auth/login", json={
+            "username": username, "password": "workspace test password",
+        }, headers={"x-csrf-token": csrf})
+        self.assertEqual(response.status_code, 200, response.text)
+        return csrf
+
+    def tearDown(self):
+        self.client.close()
+        self.engine.dispose()
+
+    def test_owner_can_grant_and_revoke_individual_module_permissions(self):
+        headers = {"x-csrf-token": self.csrf}
+        granted = self.client.post("/api/v2/workspaces/access", headers=headers, json={
+            "username": "workspace-guest", "can_recipes": True, "can_shopping": True,
+        })
+        self.assertEqual(granted.status_code, 201, granted.text)
+        self.assertTrue(granted.json()["can_recipes"])
+        self.assertFalse(granted.json()["can_finance"])
+
+        guest = self.client.__class__(self.app)
+        try:
+            guest_csrf = self._login(guest, "workspace-guest")
+            workspaces = guest.get("/api/v2/workspaces")
+            self.assertEqual(workspaces.status_code, 200, workspaces.text)
+            self.assertEqual(len(workspaces.json()["available"]), 1)
+            self.assertEqual(workspaces.json()["available"][0]["owner_id"], 101)
+            self.assertTrue(workspaces.json()["available"][0]["permissions"]["can_recipes"])
+        finally:
+            guest.close()
+
+        updated = self.client.patch("/api/v2/workspaces/access/102", headers=headers, json={
+            "can_shopping": False, "can_recipes": False, "can_finance": True,
+            "can_tasks": False, "can_auto": False, "can_home": False,
+            "can_health": False, "can_chat": False,
+        })
+        self.assertEqual(updated.status_code, 200, updated.text)
+        self.assertTrue(updated.json()["can_finance"])
+        removed = self.client.delete("/api/v2/workspaces/access/102", headers=headers)
+        self.assertEqual(removed.status_code, 204)
+
+    def test_user_cannot_grant_access_to_self_or_unknown_user(self):
+        headers = {"x-csrf-token": self.csrf}
+        self.assertEqual(self.client.post("/api/v2/workspaces/access", headers=headers,
+            json={"username": "workspace-owner"}).status_code, 422)
+        self.assertEqual(self.client.post("/api/v2/workspaces/access", headers=headers,
+            json={"username": "missing-user"}).status_code, 404)
+
+
 if __name__ == "__main__":
     unittest.main()
