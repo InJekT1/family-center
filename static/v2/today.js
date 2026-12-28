@@ -2136,7 +2136,7 @@
       const row = document.createElement("div"); row.className = "fc-data-row";
       const label = document.createElement("strong"); label.textContent = category;
       row.append(label);
-      if (!defaultRecipeCategories.includes(category)) {
+      {
         const rename = document.createElement("button"); rename.type = "button"; rename.className = "fc-small-button"; rename.textContent = "Переименовать";
         rename.addEventListener("click", async () => {
           const next = window.prompt("Новое название категории", category);
@@ -2157,8 +2157,6 @@
           } catch (error) { document.getElementById("dashboard-note").textContent = error.message; remove.disabled = false; }
         });
         row.append(rename, remove);
-      } else {
-        const note = document.createElement("small"); note.textContent = "Встроенная категория"; row.append(note);
       }
       list.append(row);
     });
