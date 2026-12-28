@@ -78,8 +78,12 @@ def list_transactions(db: Session, user: User, period_id: int | None = None):
     return query.order_by(FinanceTransaction.occurred_at.desc(), FinanceTransaction.id.desc()).all()
 
 
-def create_transaction(db: Session, user: User, payload: FinanceTransactionCreate,
-                       timezone_name: str = "Europe/Moscow", *, commit: bool = True):
+def create_transaction(
+    db: Session, user: User, payload: FinanceTransactionCreate,
+    timezone_name: str = "Europe/Moscow", *, commit: bool = True,
+    use_scope_override: bool = False, scope_family_id: int | None = None,
+    scope_workspace_owner_id: int | None = None, scope_is_personal: bool | None = None,
+):
     if getattr(user, "workspace_is_guest", False) and (payload.is_personal or not payload.is_shared):
         raise ValueError("В общем пространстве гостю доступны только общие финансовые операции")
     local_now = datetime.now(ZoneInfo(timezone_name))
@@ -101,12 +105,23 @@ def create_transaction(db: Session, user: User, payload: FinanceTransactionCreat
     occurred_at = datetime.combine(
         occurred_on or local_now.date(), local_now.time().replace(tzinfo=None)
     )
+    target_family_id = scope_family_id if use_scope_override else user.family_id
+    target_owner_id = (
+        (scope_workspace_owner_id or workspace_owner_id(user))
+        if target_family_id is None
+        else (None if use_scope_override else workspace_owner_id(user))
+    )
+    target_is_personal = (
+        scope_is_personal if scope_is_personal is not None
+        else ((not bool(getattr(user, "workspace_is_guest", False)))
+              if target_family_id is None else payload.is_personal)
+    )
     item = FinanceTransaction(
-        family_id=user.family_id, period_id=period.id if period is not None else None, user_id=user.id,
-        workspace_owner_id=workspace_owner_id(user), is_shared=payload.is_shared,
+        family_id=target_family_id, period_id=period.id if period is not None else None, user_id=user.id,
+        workspace_owner_id=target_owner_id, is_shared=payload.is_shared,
         entry_type=payload.entry_type, category=payload.category.strip(),
         amount=round(payload.amount, 2), comment=payload.comment.strip(),
-        is_personal=(not bool(getattr(user, "workspace_is_guest", False))) if user.family_id is None else payload.is_personal,
+        is_personal=target_is_personal,
         is_salary_contribution=payload.is_salary_contribution,
         author_name=(user.display_name or user.username or "")[:120],
         occurred_at=occurred_at,
@@ -148,9 +163,13 @@ def update_transaction(db: Session, user: User, transaction_id: int,
     if item.user_id != user.id and (item.is_personal or not _can_manage_shared_finance(user)):
         raise PermissionError("Изменять операцию может её автор или владелец пространства")
     if item.family_id is None:
-        period_scope = and_(
+        personal_period_scope = and_(
             FinancePeriod.family_id.is_(None),
             FinancePeriod.workspace_owner_id == workspace_owner_id(user),
+        )
+        period_scope = (
+            personal_period_scope if user.family_id is None
+            else or_(personal_period_scope, FinancePeriod.family_id == user.family_id)
         )
     else:
         period_scope = FinancePeriod.family_id == user.family_id
