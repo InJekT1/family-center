@@ -65,6 +65,14 @@ class V2FinanceApiTests(unittest.TestCase):
         try:
             csrf = self.login(personal, "standalone")
             headers = {"x-csrf-token": csrf}
+            account = personal.post("/api/v2/finance/accounts", json={
+                "name": "Личный резерв",
+            }, headers=headers)
+            self.assertEqual(account.status_code, 201, account.text)
+            self.assertFalse(account.json()["is_shared"])
+            visible_accounts = personal.get("/api/v2/finance/accounts").json()["items"]
+            self.assertIn(account.json()["id"], {item["id"] for item in visible_accounts})
+
             created = personal.post("/api/v2/finance/transactions", json={
                 "entry_type": "expense", "category": "Личное", "amount": 275.50,
             }, headers=headers)
