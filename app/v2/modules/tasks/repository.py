@@ -1,10 +1,28 @@
 from datetime import datetime
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from ..identity.models import User
 from .models import Task, TaskAssignee
+
+
+def _workspace_scope(model, family_id: int | None, owner_id: int | None, include_private: bool):
+    """Include family rows plus legacy personal rows owned by the selected workspace."""
+    personal = and_(
+        model.family_id.is_(None),
+        func.coalesce(model.workspace_owner_id, model.created_by) == owner_id,
+    )
+    if not include_private:
+        personal = and_(personal, model.is_shared.is_(True))
+    if family_id is None:
+        return personal
+    family = model.family_id == family_id
+    if include_private:
+        family = and_(family, or_(model.is_shared.is_(True), model.created_by == owner_id))
+    else:
+        family = and_(family, model.is_shared.is_(True))
+    return or_(family, personal)
 
 
 def list_tasks(db: Session, family_id: int, user_id: int, include_completed: bool = True,
@@ -12,16 +30,7 @@ def list_tasks(db: Session, family_id: int, user_id: int, include_completed: boo
                due_to: datetime | None = None, assignee_id: int | None = None,
                due_state: str = "all", now: datetime | None = None, q: str = "",
                include_private: bool = True) -> list[Task]:
-    if family_id is None:
-        query = select(Task).where(Task.family_id.is_(None), func.coalesce(Task.workspace_owner_id, Task.created_by) == user_id)
-        if not include_private:
-            query = query.where(Task.is_shared.is_(True))
-    else:
-        query = select(Task).where(Task.family_id == family_id)
-        if include_private:
-            query = query.where(or_(Task.is_shared.is_(True), Task.created_by == user_id))
-        else:
-            query = query.where(Task.is_shared.is_(True))
+    query = select(Task).where(_workspace_scope(Task, family_id, user_id, include_private))
     if not include_completed:
         query = query.where(Task.is_completed.is_(False))
     if not include_archived:
@@ -51,20 +60,10 @@ def list_calendar_tasks(db: Session, family_id: int, user_id: int,
                         from_at: datetime | None = None, to_at: datetime | None = None,
                         include_completed: bool = True, include_undated: bool = False,
                         include_private: bool = True) -> list[Task]:
-    if family_id is None:
-        query = select(Task).where(
-            Task.family_id.is_(None),
-            func.coalesce(Task.workspace_owner_id, Task.created_by) == user_id,
-            Task.is_archived.is_(False),
-        )
-        if not include_private:
-            query = query.where(Task.is_shared.is_(True))
-    else:
-        query = select(Task).where(Task.family_id == family_id, Task.is_archived.is_(False))
-        if include_private:
-            query = query.where(or_(Task.is_shared.is_(True), Task.created_by == user_id))
-        else:
-            query = query.where(Task.is_shared.is_(True))
+    query = select(Task).where(
+        _workspace_scope(Task, family_id, user_id, include_private),
+        Task.is_archived.is_(False),
+    )
     if not include_undated:
         query = query.where(Task.due_at.is_not(None))
     if from_at is not None:
@@ -78,29 +77,18 @@ def list_calendar_tasks(db: Session, family_id: int, user_id: int,
 
 def get_task(db: Session, family_id: int | None, task_id: int, owner_id: int | None = None,
              include_private: bool = True) -> Task | None:
-    query = select(Task).where(Task.id == task_id, Task.family_id == family_id)
-    if family_id is None:
-        query = query.where(func.coalesce(Task.workspace_owner_id, Task.created_by) == owner_id)
-        if not include_private:
-            query = query.where(Task.is_shared.is_(True))
-    elif include_private:
-        query = query.where(or_(Task.is_shared.is_(True), Task.created_by == owner_id))
-    else:
-        query = query.where(Task.is_shared.is_(True))
+    query = select(Task).where(
+        Task.id == task_id, _workspace_scope(Task, family_id, owner_id, include_private)
+    )
     return db.scalar(query)
 
 
 def get_children(db: Session, family_id: int | None, parent_task_id: int,
                  owner_id: int | None = None, include_private: bool = True) -> list[Task]:
-    query = select(Task).where(Task.family_id == family_id, Task.parent_task_id == parent_task_id)
-    if family_id is None:
-        query = query.where(func.coalesce(Task.workspace_owner_id, Task.created_by) == owner_id)
-        if not include_private:
-            query = query.where(Task.is_shared.is_(True))
-    elif include_private:
-        query = query.where(or_(Task.is_shared.is_(True), Task.created_by == owner_id))
-    else:
-        query = query.where(Task.is_shared.is_(True))
+    query = select(Task).where(
+        Task.parent_task_id == parent_task_id,
+        _workspace_scope(Task, family_id, owner_id, include_private),
+    )
     return list(db.scalars(query.order_by(Task.id.asc())).all())
 
 
@@ -111,19 +99,7 @@ def get_subtask_progress(db: Session, family_id: int, user_id: int,
     query = select(Task.parent_task_id, Task.is_completed).where(
         Task.parent_task_id.in_(parent_ids), Task.is_archived.is_(False)
     )
-    if family_id is None:
-        query = query.where(
-            Task.family_id.is_(None),
-            func.coalesce(Task.workspace_owner_id, Task.created_by) == user_id,
-        )
-        if not include_private:
-            query = query.where(Task.is_shared.is_(True))
-    else:
-        query = query.where(Task.family_id == family_id)
-        if include_private:
-            query = query.where(or_(Task.is_shared.is_(True), Task.created_by == user_id))
-        else:
-            query = query.where(Task.is_shared.is_(True))
+    query = query.where(_workspace_scope(Task, family_id, user_id, include_private))
     rows = db.execute(query).all()
     progress: dict[int, list[int]] = {}
     for parent_id, completed in rows:
@@ -135,32 +111,18 @@ def get_subtask_progress(db: Session, family_id: int, user_id: int,
 
 def get_tasks_by_ids(db: Session, family_id: int | None, task_ids: list[int],
                      owner_id: int | None = None, include_private: bool = True) -> list[Task]:
-    query = select(Task).where(Task.family_id == family_id, Task.id.in_(task_ids))
-    if family_id is None:
-        query = query.where(func.coalesce(Task.workspace_owner_id, Task.created_by) == owner_id)
-        if not include_private:
-            query = query.where(Task.is_shared.is_(True))
-    elif include_private:
-        query = query.where(or_(Task.is_shared.is_(True), Task.created_by == owner_id))
-    else:
-        query = query.where(Task.is_shared.is_(True))
+    query = select(Task).where(
+        Task.id.in_(task_ids), _workspace_scope(Task, family_id, owner_id, include_private)
+    )
     return list(db.scalars(query).all())
 
 
 def list_series(db: Session, family_id: int | None, root_id: int,
                 owner_id: int | None = None, include_private: bool = True) -> list[Task]:
     query = select(Task).where(
-        Task.family_id == family_id,
         or_(Task.id == root_id, Task.recurrence_root_id == root_id),
+        _workspace_scope(Task, family_id, owner_id, include_private),
     )
-    if family_id is None:
-        query = query.where(func.coalesce(Task.workspace_owner_id, Task.created_by) == owner_id)
-        if not include_private:
-            query = query.where(Task.is_shared.is_(True))
-    elif include_private:
-        query = query.where(or_(Task.is_shared.is_(True), Task.created_by == owner_id))
-    else:
-        query = query.where(Task.is_shared.is_(True))
     return list(db.scalars(query.order_by(Task.due_at.asc(), Task.id.asc())).all())
 
 
