@@ -29,21 +29,21 @@ Status legend:
 - [x] Personal home inventory and expense storage.
 - [x] Personal child growth measurements.
 - [x] Personal vehicle profiles, logs, and maintenance rules.
-- [~] Shopping items, stores, receipts, recipes, categories, and meal plans contain personal-scope logic; complete isolation and migration coverage remains to be verified as one end-to-end scenario.
+- [x] Shopping items, stores, receipts, recipes, categories, and meal plans have personal-scope logic; guest switching tests verify that personal lists and plans do not leak into another workspace.
 - [x] Closed shopping receipts record `paid_by_user_id`; existing receipts are backfilled from their creator.
 
 ## 3. Guest access inside an owner's family workspace
 
 - [x] Recipe listing filters private recipes from guests; existing ACL regression covers this.
 - [x] Finance summary filters owner's personal transactions; existing ACL regression covers this.
-- [~] Tasks: guests are restricted to shared tasks; private task creation in a foreign workspace is rejected; owner/author mutation rules were tightened. Regression tests cover visibility, creation, and deletion.
-- [~] Calendar: guests are restricted to shared events; private event creation in a foreign workspace is rejected; shared-event changes/deletion are limited to author or workspace owner. Regression tests cover visibility, creation, and deletion.
-- [~] Dashboard actor carries the guest workspace boundary so aggregate views can apply the same private/shared rules.
+- [x] Tasks: guests are restricted to shared tasks; private task creation in a foreign workspace is rejected; owner/author mutation rules are covered by regression tests.
+- [x] Calendar: guests are restricted to shared events; private event creation in a foreign workspace is rejected; shared-event changes/deletion are limited to author or workspace owner. Regression tests cover visibility, creation, and deletion.
+- [x] Dashboard actor carries the guest workspace boundary so aggregate views apply the same private/shared rules.
 - [x] Recipes: guests no longer see their own personal recipes while viewing another owner's workspace; guest-created recipes must be shared. Category rename/delete is restricted to the author/workspace owner and updates only recipes the actor can see.
-- [~] Shopping and meals: guest personal shopping lists, stores, receipts, and meal plans are no longer mixed into the selected owner's workspace. Shopping remains available under its explicit module permission.
-- [~] Finance: guest personal transactions are excluded from owner-workspace views; private transaction creation is rejected there; accounts and mandatory payments use shared-or-owned visibility rules.
-- [~] Home inventory: guest personal items are excluded; guest-created items in the owner's workspace must be shared.
-- [~] Health records, growth measurements, and medication courses: guest views are restricted to shared records; private creation in the owner's workspace is rejected.
+- [x] Shopping and meals: guest personal shopping lists, stores, receipts, and meal plans are not mixed into the selected owner's workspace. Shopping remains available under its explicit module permission.
+- [x] Finance: guest personal transactions are excluded from owner-workspace views; private transaction creation is rejected there; accounts and mandatory payments use shared-or-owned visibility rules. Workspace owners can manage guest-created shared transactions.
+- [x] Home inventory: guest personal items are excluded; guest-created items in the owner's workspace must be shared.
+- [x] Health records, growth measurements, and medication courses: guest views are restricted to shared records; private creation in the owner's workspace is rejected.
 - [~] Auto: vehicle records are scoped to the selected family workspace; the module remains an explicit exception granted through `can_auto`. Mutation policy still needs a full endpoint audit.
 - [ ] Historical author display remains available after membership revocation.
 - [ ] Define a non-destructive rehoming policy for legacy private records that a guest created inside an owner's family workspace before private guest creation was blocked.
@@ -73,7 +73,6 @@ Status legend:
 - [x] Guest task/calendar, personal-vs-selected-workspace isolation, finance, home, and health regression tests pass in CI.
 - [x] CI run `52250769995` completed successfully, including the finance migration rehearsal, single-head Alembic migration tests, workspace ACL regression suite, desktop/mobile browser smoke tests, JavaScript syntax, and template parsing.
 - [x] Follow-up CI run `52251276697` also completed successfully after recipe-category ownership hardening.
-- [~] The latest recipe-category protection change is committed after that successful run and awaits the next CI verification.
 - [ ] Verify session lifetime (30–90 days) and safe renewal.
 - [ ] Run a full migration upgrade/downgrade rehearsal with representative personal and shared data.
 - [ ] Run a complete no-family account journey through all modules.
