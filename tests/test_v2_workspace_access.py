@@ -415,14 +415,8 @@ class WorkspaceAccessApiTests(unittest.TestCase):
         from app.v2.modules.family.models import WorkspaceAccess
 
         with Session(self.engine) as db:
-            db.add(User(
-                id=103, username="standalone-owner", display_name="Отдельный владелец",
-                hashed_password=hash_password("workspace test password"),
-                family_id=None,
-            ))
-            # Flush the referenced user before inserting its ACL row; SQLite
-            # enforces the owner_id/invited_by foreign keys immediately.
-            db.flush()
+            # The standalone owner (id=103) is already seeded by setUp.
+            # Add only the ACL row to avoid duplicating the users.id primary key.
             db.add(WorkspaceAccess(
                 owner_id=103, member_id=102, invited_by=103,
                 can_recipes=True, is_active=True,
