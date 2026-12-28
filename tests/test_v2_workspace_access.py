@@ -381,6 +381,49 @@ class WorkspaceAccessApiTests(unittest.TestCase):
         finally:
             guest.close()
 
+    def test_shared_record_author_attribution_survives_workspace_revocation(self):
+        headers = {"x-csrf-token": self.csrf}
+        granted = self.client.post("/api/v2/workspaces/access", headers=headers, json={
+            "username": "workspace-guest", "can_tasks": True, "can_shopping": True,
+        })
+        self.assertEqual(granted.status_code, 201, granted.text)
+
+        guest = self.client.__class__(self.app)
+        try:
+            guest_csrf = self._login(guest, "workspace-guest")
+            selected = {"X-Workspace-Owner-ID": "101"}
+            task = guest.post("/api/v2/tasks", headers={
+                "x-csrf-token": guest_csrf, **selected,
+            }, json={"title": "Задача приглашённого", "is_shared": True})
+            item = guest.post("/api/v2/shopping/items", headers={
+                "x-csrf-token": guest_csrf, **selected,
+            }, json={"title": "Покупка приглашённого"})
+            self.assertEqual(task.status_code, 201, task.text)
+            self.assertEqual(item.status_code, 201, item.text)
+            self.assertEqual(task.json()["created_by_name"], "Гость")
+            self.assertEqual(item.json()["created_by_name"], "Гость")
+        finally:
+            guest.close()
+
+        revoked = self.client.delete(
+            "/api/v2/workspaces/access/102",
+            headers={"x-csrf-token": self.csrf},
+        )
+        self.assertEqual(revoked.status_code, 204, revoked.text)
+
+        # Revocation blocks the former member but does not erase authorship
+        # or shared records already owned by the workspace.
+        tasks = self.client.get("/api/v2/tasks")
+        items = self.client.get("/api/v2/shopping/items")
+        self.assertEqual(tasks.status_code, 200, tasks.text)
+        self.assertEqual(items.status_code, 200, items.text)
+        saved_task = next(row for row in tasks.json()["items"] if row["id"] == task.json()["id"])
+        saved_item = next(row for row in items.json()["items"] if row["id"] == item.json()["id"])
+        self.assertEqual(saved_task["created_by"], 102)
+        self.assertEqual(saved_task["created_by_name"], "Гость")
+        self.assertEqual(saved_item["created_by"], 102)
+        self.assertEqual(saved_item["created_by_name"], "Гость")
+
     def test_dashboard_snapshot_only_includes_authorized_workspace_modules(self):
         from sqlalchemy.orm import Session
         from app.v2.modules.identity.models import User
