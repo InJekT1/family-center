@@ -506,8 +506,8 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         family = report["families"][0]
         self.assertEqual(family["archived_transaction_count"], 1)
         self.assertEqual(family["active_transaction_count"], 0)
-        self.assertTrue(any("archived state has no V2 destination field" in reason
-                            for reason in family["blocking_reasons"]))
+        self.assertEqual(family["projected_v2_transactions"][0]["is_archived"], True)
+        self.assertFalse(any("archived" in reason for reason in family["blocking_reasons"]))
         self.assertEqual(family["salary_contribution_count"], 1)
         self.assertEqual(family["period_label_counts"]["2026-01"], 1)
 
