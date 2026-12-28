@@ -119,3 +119,64 @@ def require_workspace_user(module_name: str, session_dependency):
         )
 
     return dependency
+
+
+@dataclass(frozen=True)
+class WorkspaceActor:
+    """Authenticated actor projected into a selected workspace for aggregate views."""
+
+    user: object
+    context: WorkspaceContext
+    permissions: dict[str, bool]
+
+
+def resolve_workspace_actor(session_dependency):
+    """Resolve workspace membership without granting any individual module.
+
+    Aggregate dashboard responses use the returned permission map to include
+    only data from modules the member may access.
+    """
+    current_user = build_current_user_dependency(session_dependency)
+
+    def dependency(
+        owner_id: int | None = Header(default=None, alias="X-Workspace-Owner-ID"),
+        user: User = Depends(current_user),
+        db: Session = Depends(session_dependency),
+    ) -> WorkspaceActor:
+        selected_owner_id = user.id if owner_id is None else owner_id
+        if selected_owner_id == user.id:
+            context = WorkspaceContext(
+                owner_id=user.id, member_id=user.id, is_owner=True,
+                module_name="dashboard",
+            )
+            return WorkspaceActor(
+                user=user, context=context,
+                permissions={field: True for field in MODULE_PERMISSION_FIELDS.values()},
+            )
+        access = db.scalar(select(WorkspaceAccess).where(
+            WorkspaceAccess.owner_id == selected_owner_id,
+            WorkspaceAccess.member_id == user.id,
+            WorkspaceAccess.is_active.is_(True),
+        ))
+        if access is None:
+            raise HTTPException(status_code=404, detail="Пространство не найдено")
+        owner = db.get(User, selected_owner_id)
+        if owner is None:
+            raise HTTPException(status_code=404, detail="Пространство не найдено")
+        if owner.family_id is None:
+            raise HTTPException(status_code=409, detail="Это пространство пока нельзя открыть совместно")
+        context = WorkspaceContext(
+            owner_id=selected_owner_id, member_id=user.id, is_owner=False,
+            module_name="dashboard", access_id=access.id,
+        )
+        actor = SimpleNamespace(
+            id=user.id, family_id=owner.family_id, is_admin=user.is_admin,
+            username=user.username, display_name=user.display_name, role=user.role,
+        )
+        permissions = {
+            field: bool(getattr(access, field))
+            for field in set(MODULE_PERMISSION_FIELDS.values())
+        }
+        return WorkspaceActor(user=actor, context=context, permissions=permissions)
+
+    return dependency
