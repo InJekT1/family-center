@@ -137,7 +137,8 @@ def require_workspace_user(module_name: str, session_dependency):
         return SimpleNamespace(
             id=user.id, family_id=owner.family_id, is_admin=user.is_admin,
             username=user.username, display_name=user.display_name, role=user.role,
-            workspace_permissions=permissions,
+            workspace_permissions=permissions, workspace_is_owner=False,
+            workspace_owner_id=context.owner_id,
         )
 
     return dependency
