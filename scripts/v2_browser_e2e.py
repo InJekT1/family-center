@@ -571,7 +571,15 @@ def run_browser_checks(base_url: str) -> None:
         )
         assert owner_workspace_id, "Invited workspace was not offered in the workspace selector"
         workspace_switch.select_option(owner_workspace_id)
+        assert page.locator('[data-section-target="shopping"]').is_visible()
+        assert page.locator('[data-section-target="finance"]').is_hidden()
+        assert page.locator('[data-section-target="family"]').is_visible()
+        # Check each permitted section while it is active; inactive sections are
+        # hidden by navigation independently of the ACL.
+        page.locator('[data-section-target="shopping"]').click()
         page.locator("#shopping-card").wait_for(state="visible", timeout=10000)
+        page.locator('[data-shopping-tab="archive"]').click()
+        page.locator('[data-section-target="family"]').click()
         page.locator("#storage-card").wait_for(state="visible", timeout=10000)
         for denied_id in (
             "finance-card", "tasks-card", "calendar-card", "vehicle-card",
@@ -581,17 +589,16 @@ def run_browser_checks(base_url: str) -> None:
             assert page.locator("#" + denied_id).is_hidden(), (
                 f"Guest without permission can see #{denied_id}"
             )
-        assert page.locator('[data-section-target="finance"]').is_hidden()
-        assert page.locator('[data-section-target="family"]').is_visible()
         # Switching tabs and reloading must not resurrect a denied section.
         page.locator('[data-section-target="shopping"]').click()
         page.locator('[data-shopping-tab="archive"]').click()
         page.reload(wait_until="domcontentloaded")
         page.locator("#dashboard-content").wait_for(state="visible", timeout=15000)
         assert page.locator("#workspace-switch").input_value() != ""
+        assert page.locator('[data-section-target="finance"]').is_hidden()
         assert page.locator("#finance-card").is_hidden()
         assert page.locator("#tasks-card").is_hidden()
-        assert page.locator("#shopping-card").is_visible()
+        assert page.locator('[data-section-target="shopping"]').is_visible()
         assert not page_errors, f"Uncaught browser errors: {page_errors}"
         browser.close()
 
