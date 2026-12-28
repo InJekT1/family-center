@@ -1041,7 +1041,7 @@
       if (canAccess) node.style.removeProperty("display");
       else {
         node.style.setProperty("display", "none", "important");
-        if (node instanceof HTMLDialogElement && node.open) node.close();
+        if (node.tagName === "DIALOG" && node.open) node.close();
       }
     };
     const canShopping = allowed("can_shopping");
