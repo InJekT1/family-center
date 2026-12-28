@@ -441,7 +441,6 @@ def build_home_router(session_dependency):
             HomeItem, HomeItem.id == HomeItemExpense.item_id,
         ).where(
             HomeItemExpense.id == expense_id, HomeItemExpense.item_id == item_id,
-            HomeItemExpense.family_id == HomeItem.family_id,
         )
         personal = personal_workspace_scope(HomeItem, user, shared_only=_is_workspace_guest(user))
         if user.family_id is None:
