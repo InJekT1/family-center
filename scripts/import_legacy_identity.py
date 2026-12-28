@@ -156,14 +156,24 @@ def run_import(
         raise ValueError("Applying requires explicit confirmation that the source backup was verified")
 
     source_connection = open_read_only(source)
+    source_connection.row_factory = sqlite3.Row
     destination_connection = sqlite3.connect(destination)
     destination_connection.row_factory = sqlite3.Row
     try:
+        if not apply:
+            destination_connection.execute("PRAGMA query_only = ON")
         source_report = build_report(source_connection)
         names, destination_counts = _destination_inventory(destination_connection)
-        missing_tables = sorted({"families", "users"} - names)
+        missing_tables = sorted({"families", "users", "alembic_version"} - names)
         if missing_tables:
             raise ValueError("Destination is missing migrated V2 identity tables")
+        versions = {
+            str(row[0]) for row in destination_connection.execute(
+                "SELECT version_num FROM alembic_version"
+            ).fetchall()
+        }
+        if versions != {"0043_workspace_owner_scope"}:
+            raise ValueError("Destination must be upgraded to Alembic head 0043_workspace_owner_scope")
         for table, required in (
             ("families", set(FAMILY_FIELDS)),
             ("users", set(USER_FIELDS)),
@@ -228,7 +238,7 @@ def run_import(
             destination_connection.rollback()
             raise
 
-        final_names, final_counts = _destination_inventory(destination_connection)
+        _final_names, final_counts = _destination_inventory(destination_connection)
         result.update({
             "status": "imported",
             "destination_table_counts": final_counts,
