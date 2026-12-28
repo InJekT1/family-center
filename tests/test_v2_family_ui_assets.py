@@ -69,6 +69,12 @@ class V2FamilyUiAssetTests(unittest.TestCase):
         self.assertIn('id="calendar-card"', template)
         self.assertIn('id="shopping-tabs"', template)
         self.assertIn('id="dated-meals-archive"', template)
+        self.assertIn('setNodeAccess("meals-card", canShopping || canRecipes)', today)
+        self.assertIn('const canAccess = (node) => Boolean(node) && node.dataset.workspaceAccessHidden !== "true"', today)
+        self.assertIn('datedMealsArchive.hidden = tab !== "menu" || !canAccess(datedMealsArchive)', today)
+        self.assertIn('button.hidden = tab === "list" || tab === "menu" ? !canShopping : !(canShopping || canRecipes)', today)
+        self.assertIn('workspaceListCache = result', today)
+        self.assertIn('applyWorkspacePermissions();', today)
 
     def test_admin_can_copy_invitation_code_and_rotate_it(self):
         root = Path(__file__).resolve().parents[1]
