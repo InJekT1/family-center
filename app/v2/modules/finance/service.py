@@ -723,11 +723,17 @@ def adjust_account(db: Session, user: User, account_id: int, action: str, amount
 
 
 def transfer_between_accounts(db: Session, user: User, payload: FinanceAccountTransferCreate):
-    if not user.family_id:
-        raise ValueError("Пользователь не состоит в семье")
     source_id, destination_id = payload.source_account_id, payload.destination_account_id
+    personal_scope = personal_workspace_scope(
+        FinanceAccount, user,
+        shared_only=bool(getattr(user, "workspace_is_guest", False)),
+    )
+    account_scope = (
+        personal_scope if user.family_id is None
+        else or_(FinanceAccount.family_id == user.family_id, personal_scope)
+    )
     visible_accounts = db.query(FinanceAccount).filter(
-        FinanceAccount.family_id == user.family_id,
+        account_scope,
         FinanceAccount.is_active.is_(True),
         FinanceAccount.id.in_([source_id, destination_id]),
         _account_visibility_scope(user),
@@ -748,7 +754,7 @@ def transfer_between_accounts(db: Session, user: User, payload: FinanceAccountTr
             update(FinanceAccount)
             .where(
                 FinanceAccount.id == source_id,
-                FinanceAccount.family_id == user.family_id,
+                account_scope,
                 FinanceAccount.is_active.is_(True),
                 _account_visibility_scope(user),
                 FinanceAccount.balance >= amount,
@@ -776,8 +782,8 @@ def transfer_between_accounts(db: Session, user: User, payload: FinanceAccountTr
             raise ValueError("Не удалось зачислить средства на счёт назначения")
 
         transfer = FinanceAccountTransfer(
-            family_id=user.family_id, source_account_id=source_id,
-            destination_account_id=destination_id, user_id=user.id,
+            family_id=user.family_id, workspace_owner_id=workspace_owner_id(user),
+            source_account_id=source_id, destination_account_id=destination_id, user_id=user.id,
             amount=amount, comment=payload.comment.strip(),
         )
         db.add(transfer)
