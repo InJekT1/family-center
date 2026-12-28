@@ -150,6 +150,32 @@ class V2BootstrapTests(unittest.TestCase):
             "task",
         )
 
+    def test_dashboard_finance_snapshot_uses_current_workspace_period_totals(self):
+        self.assertEqual(self.login().status_code, 200)
+        csrf_token = self.client.cookies.get("fc_v2_csrf")
+        headers = {"x-csrf-token": csrf_token}
+        for entry_type, category, amount in (
+            ("income", "Зарплата", 1250.00),
+            ("expense", "Продукты", 320.00),
+        ):
+            created = self.client.post(
+                "/api/v2/finance/transactions",
+                json={"entry_type": entry_type, "category": category, "amount": amount},
+                headers=headers,
+            )
+            self.assertEqual(created.status_code, 201, created.text)
+
+        snapshot = self.client.get("/api/v2/dashboard/snapshot")
+        self.assertEqual(snapshot.status_code, 200, snapshot.text)
+        finance = snapshot.json()["finance"]
+        self.assertIsNotNone(finance)
+        self.assertEqual(finance["income"], 1250.00)
+        self.assertEqual(finance["expense"], 320.00)
+        self.assertEqual(finance["balance"], 930.00)
+        self.assertEqual(finance["personal_income"], 0)
+        self.assertEqual(finance["personal_expense"], 0)
+        self.assertIsNotNone(finance["period"])
+
     def test_factory_does_not_change_legacy_entrypoint(self):
         self.assertEqual(self.app.version, "2.0.0")
         self.assertEqual(self.app.state.settings.environment, "test")
