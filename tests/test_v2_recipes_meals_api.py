@@ -468,17 +468,22 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         self.assertEqual(added.status_code, 200)
         self.assertEqual(added.json()["created"], ["Молоко", "сахар", "Перец"])
         self.assertEqual(added.json()["skipped_duplicates"], ["Соль"])
+        extra = self.create_recipe(title="Печенье", ingredients="Корица")
+        self.client.put(
+            "/api/v2/meals/dated/2026-12-26/dinner",
+            json={"recipe_id": extra["id"]}, headers=self.headers(),
+        )
         partial = self.client.post(
             "/api/v2/meals/dated/add-to-shopping",
-            json={"from_date": "2026-12-24", "to_date": "2026-12-25",
-                  "store_name": "Ашан", "selected_ingredients": ["Перец"]},
+            json={"from_date": "2026-12-26", "to_date": "2026-12-26",
+                  "store_name": "Ашан", "selected_ingredients": ["Корица"]},
             headers=self.headers(),
         )
         self.assertEqual(partial.status_code, 200, partial.text)
-        self.assertEqual(partial.json()["created"], ["Перец"])
+        self.assertEqual(partial.json()["created"], ["Корица"])
         invalid_selection = self.client.post(
             "/api/v2/meals/dated/add-to-shopping",
-            json={"from_date": "2026-12-24", "to_date": "2026-12-25",
+            json={"from_date": "2026-12-26", "to_date": "2026-12-26",
                   "selected_ingredients": ["Не из меню"]},
             headers=self.headers(),
         )
