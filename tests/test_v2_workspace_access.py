@@ -156,6 +156,21 @@ class WorkspaceAccessApiTests(unittest.TestCase):
         revoked = next(item for item in members if item["member_id"] == 102)
         self.assertFalse(revoked["is_active"])
 
+        # Revocation must invalidate already-known workspace IDs, not merely
+        # hide the workspace from the selector.
+        revoked_guest = self.client.__class__(self.app)
+        try:
+            self._login(revoked_guest, "workspace-guest")
+            available = revoked_guest.get("/api/v2/workspaces")
+            self.assertEqual(available.status_code, 200, available.text)
+            self.assertEqual(available.json()["available"], [])
+            selected = revoked_guest.get(
+                "/api/v2/recipes", headers={"X-Workspace-Owner-ID": "101"},
+            )
+            self.assertEqual(selected.status_code, 404, selected.text)
+        finally:
+            revoked_guest.close()
+
     def test_module_routes_use_selected_workspace_and_filter_private_recipes(self):
         from sqlalchemy.orm import Session
         from app.v2.modules.identity.models import User
