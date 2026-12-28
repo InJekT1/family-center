@@ -53,7 +53,7 @@ def _validate_parent(db: Session, user: User, parent_task_id: int | None,
     if parent.parent_task_id is not None:
         raise ValueError("Допустим только один уровень подзадач")
     if current_task_id is not None and repository.get_children(
-        db, user.family_id, current_task_id
+        db, user.family_id, current_task_id, user.id
     ):
         raise ValueError("Задачу с подзадачами нельзя переместить внутрь другой задачи")
     if parent.is_shared != shared:
@@ -152,7 +152,7 @@ def _next_task_bundle(db: Session, task: Task) -> tuple[Task | None, list[Task]]
 
 
 def update_task(db: Session, user: User, task_id: int, payload: TaskUpdate) -> Task | None:
-    task = repository.get_task(db, user.family_id, task_id)
+    task = repository.get_task(db, user.family_id, task_id, user.id)
     if task is None or not can_mutate_task(user, task):
         return None
     values = payload.model_dump(exclude_unset=True)
@@ -203,7 +203,7 @@ def update_task(db: Session, user: User, task_id: int, payload: TaskUpdate) -> T
     archived_children = []
     if values.get("is_archived") is True and task.parent_task_id is None:
         archived_children = [
-            child for child in repository.get_children(db, user.family_id, task.id)
+            child for child in repository.get_children(db, user.family_id, task.id, user.id)
             if not child.is_archived
         ]
         for child in archived_children:
@@ -277,7 +277,7 @@ def complete_batch(db: Session, user: User, payload: TaskBatchComplete) -> int |
 
 
 def reschedule_batch(db: Session, user: User, payload: TaskBatchReschedule) -> int | None:
-    tasks = repository.get_tasks_by_ids(db, user.family_id, payload.task_ids)
+    tasks = repository.get_tasks_by_ids(db, user.family_id, payload.task_ids, user.id)
     if len(tasks) != len(payload.task_ids) or any(
         not can_mutate_task(user, task) or task.is_completed or task.is_archived
         for task in tasks
@@ -334,7 +334,7 @@ def archive_open_series(db: Session, user: User, task_id: int) -> int | None:
     if task is None or not can_mutate_task(user, task):
         return None
     root_id = task.recurrence_root_id or task.id
-    series = repository.list_series(db, user.family_id, root_id)
+    series = repository.list_series(db, user.family_id, root_id, user.id)
     open_tasks = [item for item in series if not item.is_completed and not item.is_archived]
     now = datetime.utcnow()
     children_to_archive = []
