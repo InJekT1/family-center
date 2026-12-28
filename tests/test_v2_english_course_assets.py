@@ -391,9 +391,11 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
 
 
     def test_english_workspace_opens_before_profile_loading_and_shows_auth_errors(self):
-        open_handler = self.script.split('document.getElementById("english-open").addEventListener("click", async () => {', 1)[1].split('$("#english-close")', 1)[0]
+        open_handler = self.script.split("const openEnglishWorkspace = async () => {", 1)[1].split('$("#english-close")', 1)[0]
         self.assertLess(open_handler.index('app.hidden = false'), open_handler.index('await loadProgressForCurrentUser()'))
         self.assertIn('$("#english-sync-status").textContent = error.message', open_handler)
+        self.assertIn("window.FCV2EnglishOpenWorkspace = openEnglishWorkspace", self.script)
+        self.assertIn('document.getElementById("english-open").addEventListener("click", openEnglishWorkspace)', self.script)
 
     def test_browser_regression_uses_visible_english_hub_navigation(self):
         browser = (ROOT / "scripts/v2_browser_e2e.py").read_text(encoding="utf-8")
