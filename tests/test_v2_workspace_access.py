@@ -328,6 +328,18 @@ class WorkspaceAccessApiTests(unittest.TestCase):
                 "amount": 10, "is_personal": True,
             })
             self.assertEqual(private_create.status_code, 409, private_create.text)
+            guest_shared = guest.post("/api/v2/finance/transactions", headers={
+                "x-csrf-token": guest_csrf, **selected,
+            }, json={
+                "entry_type": "expense", "category": "Общий расход гостя",
+                "amount": 20, "is_personal": False,
+            })
+            self.assertEqual(guest_shared.status_code, 201, guest_shared.text)
+            owner_update = self.client.patch(
+                f"/api/v2/finance/transactions/{guest_shared.json()['id']}",
+                headers=headers, json={"amount": 25},
+            )
+            self.assertEqual(owner_update.status_code, 200, owner_update.text)
 
             update = guest.patch(
                 f"/api/v2/finance/transactions/{private.json()['id']}",
