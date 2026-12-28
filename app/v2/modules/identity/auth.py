@@ -75,7 +75,7 @@ def build_auth_router(session_dependency):
         token = request.cookies.get("fc_v2_csrf") or secrets.token_urlsafe(32)
         response.set_cookie(
             "fc_v2_csrf", token, httponly=False, secure=request.app.state.settings.cookie_secure,
-            samesite="lax", path="/", max_age=3600,
+            samesite="lax", path="/", max_age=60 * 60 * 24 * 90,
         )
         return {"csrf_token": token}
 
