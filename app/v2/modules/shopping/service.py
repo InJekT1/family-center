@@ -28,12 +28,19 @@ def _scope_clause(model, user: User):
         model, user, shared_only=bool(getattr(user, "workspace_is_guest", False))
     )
     if user.family_id is not None:
+        family_scope = model.family_id == user.family_id
         if getattr(user, "workspace_is_guest", False):
-            return or_(
-                and_(model.family_id == user.family_id, model.is_shared.is_(True)),
-                personal,
-            )
-        return or_(model.family_id == user.family_id, personal)
+            family_scope = and_(family_scope, model.is_shared.is_(True))
+        else:
+            author_field = getattr(model, "created_by", None)
+            if author_field is None:
+                author_field = getattr(model, "owner_id", None)
+            if author_field is not None:
+                family_scope = and_(
+                    family_scope,
+                    or_(model.is_shared.is_(True), author_field == user.id),
+                )
+        return or_(family_scope, personal)
     return personal
 
 
