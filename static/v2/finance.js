@@ -5,6 +5,9 @@
 
   let financeCycleForEditor = null;
   let financeBreakdownSequence = 0;
+  const financeTrendCache = new Map();
+  const financeBreakdownCache = new Map();
+  const invalidateFinanceAnalytics = () => { financeTrendCache.clear(); financeBreakdownCache.clear(); };
   let financeTransactionsRows = [];
   let financeTransactionsExpanded = false;
   const FINANCE_INITIAL_ROWS = 10;
@@ -79,32 +82,76 @@
       edit.className = "fc-text-button";
       edit.textContent = "Изменить";
       edit.setAttribute("aria-label", "Изменить операцию: " + item.category);
-      edit.addEventListener("click", async () => {
-        if (!financeApiRequest) return;
-        const category = window.prompt("Категория операции", item.category);
-        if (category === null) return;
-        const rawAmount = window.prompt("Сумма операции", String(item.amount));
-        if (rawAmount === null) return;
-        const nextAmount = Number(rawAmount.replace(",", "."));
-        if (!Number.isFinite(nextAmount) || nextAmount <= 0 || Math.round(nextAmount * 100) !== nextAmount * 100) {
-          window.alert("Укажите положительную сумму с точностью до копеек.");
-          return;
-        }
-        const comment = window.prompt("Комментарий", item.comment || "");
-        if (comment === null) return;
-        edit.disabled = true;
-        try {
-          await financeApiRequest("/api/v2/finance/transactions/" + item.id, {
-            method: "PATCH", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ category, amount: nextAmount, comment })
-          });
-          await financeRefreshDashboard?.();
-        } catch (error) {
-          document.getElementById("dashboard-note").textContent = error.message;
-          edit.disabled = false;
-        }
+      edit.addEventListener("click", () => {
+        if (!financeApiRequest || row.querySelector(".fc-finance-edit-form")) return;
+        const form = document.createElement("form");
+        form.className = "fc-finance-edit-form";
+        const categoryInput = document.createElement("input");
+        categoryInput.type = "text"; categoryInput.required = true; categoryInput.maxLength = 100;
+        categoryInput.value = item.category; categoryInput.setAttribute("aria-label", "Категория");
+        const amountInput = document.createElement("input");
+        amountInput.type = "text"; amountInput.inputMode = "decimal"; amountInput.required = true;
+        amountInput.value = String(item.amount); amountInput.setAttribute("aria-label", "Сумма");
+        const commentInput = document.createElement("input");
+        commentInput.type = "text"; commentInput.maxLength = 500; commentInput.value = item.comment || "";
+        commentInput.setAttribute("aria-label", "Комментарий");
+        const errorNode = document.createElement("p"); errorNode.className = "fc-list-empty"; errorNode.hidden = true;
+        const save = document.createElement("button"); save.type = "submit"; save.className = "fc-text-button"; save.textContent = "Сохранить";
+        const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "fc-text-button"; cancel.textContent = "Отмена";
+        cancel.addEventListener("click", () => form.remove());
+        form.append(categoryInput, amountInput, commentInput, save, cancel, errorNode);
+        row.append(form);
+        form.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          const rawAmount = amountInput.value.trim();
+          if (!/^\d+([.,]\d{1,2})?$/.test(rawAmount)) {
+            errorNode.textContent = "Введите положительную сумму с точностью до копеек."; errorNode.hidden = false; return;
+          }
+          const nextAmount = Number(rawAmount.replace(",", "."));
+          if (!Number.isFinite(nextAmount) || nextAmount <= 0) {
+            errorNode.textContent = "Сумма должна быть больше нуля."; errorNode.hidden = false; return;
+          }
+          if (!categoryInput.value.trim()) {
+            errorNode.textContent = "Укажите категорию."; errorNode.hidden = false; return;
+          }
+          save.disabled = true; cancel.disabled = true; errorNode.hidden = true;
+          try {
+            await financeApiRequest("/api/v2/finance/transactions/" + item.id, {
+              method: "PATCH", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ category: categoryInput.value.trim(), amount: nextAmount, comment: commentInput.value.trim() })
+            });
+            invalidateFinanceAnalytics();
+            await financeRefreshDashboard?.();
+          } catch (error) {
+            errorNode.textContent = error.message || "Не удалось сохранить операцию."; errorNode.hidden = false;
+            save.disabled = false; cancel.disabled = false;
+          }
+        });
+        categoryInput.focus();
       });
       row.append(edit);
+      const remove = document.createElement("button");
+      remove.type = "button"; remove.className = "fc-text-button"; remove.textContent = "Удалить";
+      remove.setAttribute("aria-label", "Удалить операцию: " + item.category);
+      remove.addEventListener("click", async () => {
+        if (!financeApiRequest) return;
+        if (remove.dataset.confirm !== "yes") {
+          remove.dataset.confirm = "yes"; remove.textContent = "Точно?";
+          remove.setAttribute("aria-label", "Подтвердить удаление операции");
+          return;
+        }
+        remove.disabled = true;
+        try {
+          await financeApiRequest("/api/v2/finance/transactions/" + item.id, { method: "DELETE" });
+          invalidateFinanceAnalytics();
+          await financeRefreshDashboard?.();
+        } catch (error) {
+          const note = document.getElementById("dashboard-note");
+          if (note) note.textContent = error.message || "Не удалось архивировать операцию.";
+          remove.disabled = false; remove.dataset.confirm = "no"; remove.textContent = "Удалить";
+        }
+      });
+      row.append(remove);
       node.append(row);
     });
   };
@@ -112,6 +159,12 @@
   const loadFinanceBreakdown = async (periodId, apiRequest) => {
     const node = document.getElementById("finance-breakdown");
     if (!node || !apiRequest || !periodId) return;
+    const cacheKey = String(periodId);
+    if (financeBreakdownCache.has(cacheKey)) {
+      node.replaceChildren();
+      node.append(financeBreakdownCache.get(cacheKey).cloneNode(true));
+      return;
+    }
     const sequence = ++financeBreakdownSequence;
     node.replaceChildren();
     const loading = document.createElement("p");
@@ -184,6 +237,7 @@
         empty.textContent = "За период пока нет операций.";
         node.append(empty);
       }
+      financeBreakdownCache.set(cacheKey, node.cloneNode(true));
     } catch (error) {
       if (sequence !== financeBreakdownSequence) return;
       node.replaceChildren();
@@ -286,6 +340,11 @@
     function loadTrend(months = 12) {
       const result = document.getElementById("finance-trend-results");
       if (!result || !apiRequest) return;
+      const cacheKey = String(months);
+      if (financeTrendCache.has(cacheKey)) {
+        result.replaceChildren(financeTrendCache.get(cacheKey).cloneNode(true));
+        return;
+      }
       result.textContent = "Загружаем динамику…";
       apiRequest("/api/v2/finance/trend?months=" + months).then(data => {
         result.replaceChildren();
@@ -311,6 +370,7 @@
             row.append(name, amount); result.append(row);
           });
         }
+        financeTrendCache.set(cacheKey, result.cloneNode(true));
       }).catch(error => { result.textContent = error.message; });
     }
     loadTrend(Number(trendPanel.querySelector("select")?.value || 12));
