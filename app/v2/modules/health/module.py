@@ -373,8 +373,8 @@ def build_health_router(session_dependency):
         item = db.scalar(query)
         if item is None:
             raise HTTPException(status_code=404, detail="Измерение не найдено")
-        if item.owner_id != user.id and (not user.is_admin or not item.is_shared):
-            raise HTTPException(status_code=403, detail="Удалить измерение может его автор или администратор общей записи")
+        if item.owner_id != user.id and (not _can_manage_shared_health(user) or not item.is_shared):
+            raise HTTPException(status_code=403, detail="Удалить измерение может его автор или владелец пространства")
         db.delete(item)
         db.commit()
         return Response(status_code=status.HTTP_204_NO_CONTENT)
