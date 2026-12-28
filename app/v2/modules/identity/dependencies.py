@@ -23,14 +23,19 @@ def build_current_user_dependency(session_dependency):
         renewal_window = timedelta(days=7)
         if active_session.expires_at - now <= renewal_window:
             ttl = settings.session_ttl_seconds
-            active_session.expires_at = now + timedelta(seconds=ttl)
+            current_epoch = int(now.timestamp())
+            previous_token_expiry = int(token.split(".")[3])
+            renewed_expiry = max(current_epoch + ttl, previous_token_expiry + 1)
+            renewed_ttl = renewed_expiry - current_epoch
+            active_session.expires_at = datetime.utcfromtimestamp(renewed_expiry)
             db.commit()
             renewed_token = create_session_token(
-                user_id, settings.session_secret, ttl, now=int(now.timestamp()), nonce=session_id,
+                user_id, settings.session_secret, renewed_ttl,
+                now=current_epoch, nonce=session_id,
             )
             response.set_cookie(
                 settings.session_cookie_name, renewed_token, httponly=True,
-                secure=settings.cookie_secure, samesite="lax", path="/", max_age=ttl,
+                secure=settings.cookie_secure, samesite="lax", path="/", max_age=renewed_ttl,
             )
             csrf_token = request.cookies.get("fc_v2_csrf")
             if csrf_token:
