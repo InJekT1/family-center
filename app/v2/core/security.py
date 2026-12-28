@@ -10,7 +10,7 @@ def _sign(payload: str, secret: str) -> str:
     return hmac.new(secret.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
-def create_session_token(user_id: int, secret: str, ttl_seconds: int, now: int | None = None) -> str:
+def create_session_token(user_id: int, secret: str, ttl_seconds: int, now: int | None = None,\n                         nonce: str | None = None) -> str:
     """Create a versioned, tamper-evident session token; never stores credentials."""
     if not isinstance(user_id, int) or user_id <= 0:
         raise ValueError("user_id must be a positive integer")
@@ -18,7 +18,9 @@ def create_session_token(user_id: int, secret: str, ttl_seconds: int, now: int |
         raise ValueError("ttl_seconds must be at least 300")
     issued_at = int(time.time() if now is None else now)
     expires_at = issued_at + ttl_seconds
-    nonce = secrets.token_urlsafe(12)
+    nonce = nonce or secrets.token_urlsafe(12)
+    if not isinstance(nonce, str) or not nonce or len(nonce) > 128 or "." in nonce:
+        raise ValueError("nonce must be a non-empty token-safe value")
     payload = f"v2.{user_id}.{issued_at}.{expires_at}.{nonce}"
     return f"{payload}.{_sign(payload, secret)}"
 
