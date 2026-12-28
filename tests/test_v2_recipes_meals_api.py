@@ -732,6 +732,17 @@ class V2RecipesMealsApiTests(unittest.TestCase):
             headers=self.headers(),
         )
         self.assertEqual(created.status_code, 201, created.text)
+        duplicate = self.client.post(
+            "/api/v2/recipes/categories",
+            json={"name": "  Домашние   супы "},
+            headers=self.headers(),
+        )
+        self.assertEqual(duplicate.status_code, 409, duplicate.text)
+        duplicate_rename = self.client.patch(
+            "/api/v2/recipes/categories/Домашние%20супы",
+            json={"name": "Салаты"}, headers=self.headers(),
+        )
+        self.assertEqual(duplicate_rename.status_code, 409, duplicate_rename.text)
         spouse = TestClient(self.app)
         try:
             self.login(spouse, "spouse")
@@ -781,6 +792,7 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         self.assertEqual(created.status_code, 201)
         outsider = TestClient(self.app)
         solo = TestClient(self.app)
+        another_solo = TestClient(self.app)
         try:
             self.login(outsider, "outsider")
             self.assertNotIn("Только семья А", outsider.get("/api/v2/recipes/categories").json()["categories"])
@@ -788,9 +800,12 @@ class V2RecipesMealsApiTests(unittest.TestCase):
             self.assertNotIn("Только семья А", solo.get("/api/v2/recipes/categories").json()["categories"])
             response = solo.post("/api/v2/recipes/categories", json={"name": "Личная"}, headers={"x-csrf-token": solo_csrf})
             self.assertEqual(response.status_code, 201, response.text)
+            self.login(another_solo, "solo-other")
+            self.assertNotIn("Личная", another_solo.get("/api/v2/recipes/categories").json()["categories"])
         finally:
             outsider.close()
             solo.close()
+            another_solo.close()
 
 
 if __name__ == "__main__":
