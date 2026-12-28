@@ -414,7 +414,9 @@
         <form class="fc-meal-form" id="weekly-ingredients-form">
           <div class="fc-card-head"><h2 id="weekly-ingredients-title">Ингредиенты недели</h2><button type="button" class="fc-text-button fc-dialog-close" data-dialog-close="weekly-ingredients-dialog" aria-label="Закрыть">✕</button></div>
           <p class="fc-form-hint">Снимите отметки с продуктов, которые уже есть дома.</p>
+          <button type="button" class="fc-small-button" id="weekly-ingredients-toggle-all">Снять все отметки</button>
           <div id="weekly-ingredients-options" class="fc-recipe-ingredients"></div>
+          <p id="weekly-ingredients-error" class="fc-form-hint" role="alert" hidden></p>
           <label>Магазин<input name="store_name" maxlength="100" placeholder="Необязательно"></label>
           <button type="submit" class="fc-primary-button">Добавить выбранное</button>
         </form>
