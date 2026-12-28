@@ -366,6 +366,8 @@ def build_health_router(session_dependency):
     @router.post("", status_code=status.HTTP_201_CREATED)
     def post_record(payload: HealthRecordPayload, _csrf: Annotated[None, Depends(require_csrf)],
                     user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        if user.family_id is None and payload.is_shared:
+            raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие медицинские записи")
         item = HealthRecord(
             family_id=user.family_id, owner_id=user.id, member_name=payload.member_name,
             record_type=payload.record_type, title=payload.title, details=payload.details.strip(),
@@ -379,6 +381,8 @@ def build_health_router(session_dependency):
                      _csrf: Annotated[None, Depends(require_csrf)],
                      user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         item = _editable(db, user, record_id)
+        if user.family_id is None and payload.is_shared:
+            raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие медицинские записи")
         for field in ("member_name", "record_type", "title", "details", "event_date",
                       "reminder_date", "status", "is_shared"):
             value = getattr(payload, field)
