@@ -157,8 +157,6 @@ def require_workspace_user(module_name: str, session_dependency):
         owner = db.get(User, context.owner_id)
         if owner is None:
             raise HTTPException(status_code=404, detail="Пространство не найдено")
-        if owner.family_id is None:
-            raise HTTPException(status_code=409, detail="Для общего доступа к личному пространству требуется миграция данных")
         access = db.get(WorkspaceAccess, context.access_id)
         if access is None or not access.is_active:
             raise HTTPException(status_code=404, detail="Пространство не найдено")
@@ -225,8 +223,6 @@ def resolve_workspace_actor(session_dependency):
         owner = db.get(User, selected_owner_id)
         if owner is None:
             raise HTTPException(status_code=404, detail="Пространство не найдено")
-        if owner.family_id is None:
-            raise HTTPException(status_code=409, detail="Это пространство пока нельзя открыть совместно")
         context = WorkspaceContext(
             owner_id=selected_owner_id, member_id=user.id, is_owner=False,
             module_name="dashboard", access_id=access.id,
