@@ -136,9 +136,43 @@ class V2AuthApiTests(unittest.TestCase):
         renewed_parts = renewed_token.split(".")
         self.assertEqual(renewed_parts[4], session_id)
         self.assertGreater(int(renewed_parts[3]), int(original_parts[3]))
+        renewed_cookie = next(
+            value for value in snapshot.headers.get_list("set-cookie")
+            if value.startswith("fc_v2_session=")
+        )
+        max_age = int(next(
+            part.strip().split("=", 1)[1] for part in renewed_cookie.split(";")
+            if part.strip().startswith("Max-Age=")
+        ))
+        self.assertGreaterEqual(max_age, 29 * 24 * 60 * 60)
+        self.assertLessEqual(max_age, 90 * 24 * 60 * 60)
         with Session(self.engine) as db:
             session = db.get(AuthSession, session_id)
             self.assertGreater(session.expires_at, datetime.utcnow() + timedelta(days=29))
+
+    def test_database_expired_and_revoked_sessions_are_rejected_even_with_valid_token(self):
+        csrf = self.client.get("/api/v2/auth/csrf").json()["csrf_token"]
+        login = self.client.post("/api/v2/auth/login",
+            json={"username": "test-user", "password": "strong test password"},
+            headers={"x-csrf-token": csrf})
+        self.assertEqual(login.status_code, 200, login.text)
+        token = self.client.cookies.get("fc_v2_session")
+        session_id = token.split(".")[4]
+
+        with Session(self.engine) as db:
+            session = db.get(AuthSession, session_id)
+            session.expires_at = datetime.utcnow() - timedelta(seconds=1)
+            db.commit()
+        expired = self.client.get("/api/v2/auth/me")
+        self.assertEqual(expired.status_code, 401, expired.text)
+
+        with Session(self.engine) as db:
+            session = db.get(AuthSession, session_id)
+            session.expires_at = datetime.utcnow() + timedelta(days=30)
+            session.revoked_at = datetime.utcnow()
+            db.commit()
+        revoked = self.client.get("/api/v2/auth/me")
+        self.assertEqual(revoked.status_code, 401, revoked.text)
 
     def test_csrf_cookie_lifetime_supports_long_lived_sessions(self):
         response = self.client.get("/api/v2/auth/csrf")
