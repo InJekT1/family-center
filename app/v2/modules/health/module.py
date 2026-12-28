@@ -18,7 +18,7 @@ class HealthRecord(Base):
     __tablename__ = "health_records_v2"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    family_id: Mapped[int | None] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=True, index=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     member_name: Mapped[str] = mapped_column(String(120), nullable=False)
     record_type: Mapped[str] = mapped_column(String(24), nullable=False, default="note")
@@ -141,12 +141,17 @@ def _serialize(item: HealthRecord, user_id: int) -> dict:
 def list_health_records(db: Session, user: User, record_type: str = "",
                         member_name: str = "", status_filter: str = "",
                         date_from: str = "", date_to: str = "") -> list[dict]:
-    if not user.family_id:
-        return []
-    query = select(HealthRecord).where(
-        HealthRecord.family_id == user.family_id,
-        or_(HealthRecord.is_shared.is_(True), HealthRecord.owner_id == user.id),
-    ).order_by(HealthRecord.reminder_date.asc(), HealthRecord.event_date.asc(), HealthRecord.id.desc())
+    # Standalone accounts use NULL family_id and are scoped strictly by owner.
+    # Family/workspace views see shared records plus their own private records.
+    if user.family_id is None:
+        scope = HealthRecord.owner_id == user.id
+    else:
+        scope = (HealthRecord.family_id == user.family_id) & (
+            or_(HealthRecord.is_shared.is_(True), HealthRecord.owner_id == user.id)
+        )
+    query = select(HealthRecord).where(scope).order_by(
+        HealthRecord.reminder_date.asc(), HealthRecord.event_date.asc(), HealthRecord.id.desc()
+    )
     items = [_serialize(item, user.id) for item in db.scalars(query).all()]
     type_key, member_key, status_key = record_type.strip().casefold(), member_name.strip().casefold(), status_filter.strip().casefold()
     return [item for item in items
@@ -179,10 +184,11 @@ def _require_family(user: User) -> None:
 
 
 def _editable(db: Session, user: User, record_id: int) -> HealthRecord:
-    _require_family(user)
-    item = db.scalar(select(HealthRecord).where(
-        HealthRecord.id == record_id, HealthRecord.family_id == user.family_id
-    ))
+    scope = (
+        (HealthRecord.owner_id == user.id) if user.family_id is None
+        else (HealthRecord.family_id == user.family_id)
+    )
+    item = db.scalar(select(HealthRecord).where(HealthRecord.id == record_id, scope))
     if item is None:
         raise HTTPException(status_code=404, detail="Медицинская запись не найдена")
     if item.owner_id != user.id and (not user.is_admin or not item.is_shared):
@@ -349,7 +355,6 @@ def build_health_router(session_dependency):
     @router.post("", status_code=status.HTTP_201_CREATED)
     def post_record(payload: HealthRecordPayload, _csrf: Annotated[None, Depends(require_csrf)],
                     user: User = Depends(current_user), db: Session = Depends(session_dependency)):
-        _require_family(user)
         item = HealthRecord(
             family_id=user.family_id, owner_id=user.id, member_name=payload.member_name,
             record_type=payload.record_type, title=payload.title, details=payload.details.strip(),
