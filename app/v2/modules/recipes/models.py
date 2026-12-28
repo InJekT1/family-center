@@ -29,3 +29,31 @@ class Recipe(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow
     )
+
+
+class RecipeCategory(Base):
+    __tablename__ = "recipe_categories_v2"
+    __table_args__ = (
+        Index("ix_recipe_categories_v2_family", "family_id"),
+        Index("ix_recipe_categories_v2_owner", "owner_id"),
+        Index(
+            "uq_recipe_categories_v2_family_name", "family_id", "name",
+            unique=True, sqlite_where=text("family_id IS NOT NULL"),
+            postgresql_where=text("family_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_recipe_categories_v2_personal_name", "owner_id", "name",
+            unique=True, sqlite_where=text("family_id IS NULL"),
+            postgresql_where=text("family_id IS NULL"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    family_id: Mapped[int | None] = mapped_column(
+        ForeignKey("families.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    owner_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
