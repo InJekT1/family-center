@@ -160,7 +160,7 @@ This update supersedes earlier notes above that said family-less guest access wa
 - [x] Guest-created content that is permitted in a personal workspace is scoped to the owner and shared explicitly; private rows remain hidden. Guest projections never inherit the guest's own family-admin role.
 - [x] Personal finance categories and account transfers now have workspace-owner scope. Standalone finance summary, forecast, trend, and breakdown paths no longer depend on a family period.
 - [x] The previously independent finance-history and workspace-scope Alembic heads are joined by graph-only revision `0047_merge_finance_workspace_heads`; revisions `0048_personal_finance_categories` and `0049_personal_finance_transfers` add owner-scoped finance storage. These migrations have not been applied to any database.
-- [~] Salary-cycle configuration, mandatory-payment runs, and family-only birthday/status features remain family-bound or unavailable in standalone spaces. They do not grant access to another workspace, but their feature parity remains for a later implementation pass.
+- [x] Standalone salary-cycle schedules and personal mandatory-payment definitions/runs now use workspace-owner scope; personal birthday CRUD is available with private-by-default owner records and shared-only guest access. Family status remains intentionally family-only.
 - [~] Author/creator retention and deletion behavior still require the broader stage 4 audit; historical guest records are not automatically reassigned or deleted.
 - [ ] No tests, Alembic upgrade/downgrade rehearsal, browser checks, or iPhone checks were run as part of this implementation batch. The agreed comprehensive regression checkpoint remains pending.
 
@@ -193,10 +193,21 @@ This update supersedes earlier notes above that said family-less guest access wa
 
 ### Stage 3 started
 
-- [x] Finance transactions now have an explicit soft-archive API. Only the author or workspace administrator can archive a visible transaction; closed-period entries cannot be archived. The audit row remains in storage rather than being hard-deleted.
-- [ ] Continue CRUD parity for finance categories/accounts/mandatory payments and then apply the same endpoint-level authorization pattern to the remaining modules.
+- [x] Finance transactions now have create/read/update/soft-archive paths. Only the author or workspace administrator can update/archive a visible transaction; closed-period entries cannot be archived. The audit row remains in storage rather than being hard-deleted.
+- [x] Mandatory-payment definitions now support partial update and soft deactivation; payment runs and linked transactions remain as history.
+- [ ] Continue CRUD parity for finance categories/accounts and apply the same endpoint-level authorization pattern to the remaining modules.
 - [ ] Finish the complete cross-module write/read audit, legacy private-row quarantine checks, and author/creator retention review.
 
 ### Verification status
 
 No test suite, migration rehearsal, browser test, iPhone test, production database, or Amvera deployment was run or changed in this batch. The comprehensive regression checkpoint remains deferred until the implementation pass is complete.
+
+
+### Stage 2/3 follow-up: history preservation and route audit
+
+- [x] Finance personal/shared classification was separated from access visibility in breakdowns, trends, family summaries, and period-close totals. Explicitly shared personal-workspace records remain visible to invited members without being counted as family-budget transactions.
+- [x] Finance transaction update/archive authorization now uses the explicit sharing flag and workspace-owner authority, not the unrelated `is_personal` accounting classification.
+- [x] Finance transaction responses include `is_shared`; invalid guest attempts to create private accounts or mandatory payments return controlled validation responses instead of an unhandled server error.
+- [x] Home-item deletion now refuses to cascade through expense history created by another member. Vehicle deletion checks all dependent logs and maintenance rules, including private dependent rows, before allowing parent deletion.
+- [x] Static route inventory confirms module-scoped workspace dependencies on shopping, meals, recipes, finance, tasks, calendar, health, home, vehicles, chat, medication courses, and birthdays. Family management and notification preferences remain account/family-scoped endpoints rather than foreign-workspace data APIs.
+- [ ] Continue reviewing every write path for parent-child cascades, linked finance transactions, author labels, and revocation behavior. This is not yet a complete author-retention audit.
