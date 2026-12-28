@@ -312,7 +312,7 @@ def build_health_router(session_dependency):
         payload: ChildMeasurementPayload, _csrf: Annotated[None, Depends(require_csrf)],
         user: User = Depends(current_user), db: Session = Depends(session_dependency),
     ):
-        if user.family_id is None and payload.is_shared:
+        if user.family_id is None and not _is_workspace_guest(user) and payload.is_shared:
             raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие измерения")
         if _is_workspace_guest(user) and not payload.is_shared:
             raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие измерения")
