@@ -452,6 +452,37 @@ def update_cycle(db: Session, user: User, payload: FinanceCycleUpdate):
 
 
 def cycle_summary(db: Session, user: User, timezone_name: str = "Europe/Moscow"):
+    if getattr(user, "workspace_is_guest", False) and user.family_id is not None:
+        owner_id = workspace_owner_id(user)
+        member = db.get(User, owner_id)
+        schedules = db.query(FinanceIncomeSchedule).filter(
+            FinanceIncomeSchedule.family_id == user.family_id,
+            FinanceIncomeSchedule.user_id == owner_id,
+        ).order_by(FinanceIncomeSchedule.day_of_month).all()
+        income_dates = [{
+            "id": item.id, "user_id": owner_id,
+            "display_name": (member.display_name if member else None) or (member.username if member else "Владелец"),
+            "day_of_month": item.day_of_month, "title": item.title,
+        } for item in schedules]
+        if not income_dates and member is not None and member.salary_day:
+            income_dates.append({
+                "id": None, "user_id": owner_id,
+                "display_name": member.display_name or member.username,
+                "day_of_month": member.salary_day, "title": "Основное поступление",
+            })
+        return {
+            "close_day": member.salary_day if member and member.salary_day else 9,
+            "contributors": [{
+                "user_id": owner_id,
+                "display_name": (member.display_name if member else None) or (member.username if member else "Владелец"),
+                "income_dates": [{"id": item["id"], "day_of_month": item["day_of_month"], "title": item["title"]}
+                                 for item in income_dates],
+            }],
+            "income_dates": income_dates,
+            "period": serialize_period(get_or_create_current_period(
+                db, user.family_id, timezone_name=timezone_name
+            )),
+        }
     if user.family_id is None:
         owner_id = workspace_owner_id(user)
         member = db.get(User, owner_id)
