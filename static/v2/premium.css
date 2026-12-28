@@ -1049,6 +1049,9 @@ input, select, textarea { color-scheme: inherit; }
 .fc-meal-day-switch { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; padding:5px; border:1px solid var(--fc-border); border-radius:14px; background:var(--fc-surface); }
 .fc-meal-day-switch button { min-width:0; min-height:38px; padding:6px 2px; border:0; border-radius:10px; background:transparent; color:var(--fc-muted); font-size:12px; font-weight:700; }
 .fc-meal-day-switch button[aria-pressed="true"] { background:var(--fc-surface-soft); color:var(--fc-accent); box-shadow:inset 0 0 0 1px var(--fc-border); }
+.fc-meal-day-switch button { position:relative; min-height:42px; padding:5px 2px 13px; }
+.fc-meal-day-switch button::after { content:attr(data-meals-filled) "/3"; position:absolute; inset:auto 0 2px; color:var(--fc-muted); font-size:9px; font-weight:600; line-height:1; text-align:center; }
+.fc-meal-day-switch button[data-meals-filled="3"]::after { color:var(--fc-accent); }
 .fc-meal-day-slots-selected { display:grid; grid-template-columns:1fr; gap:10px; margin:12px 0 14px; }
 .fc-meal-slot-card { display:grid; gap:7px; width:100%; min-height:90px; padding:17px; border:1px solid var(--fc-border); border-radius:17px; background:var(--fc-surface); color:var(--fc-text); text-align:left; box-shadow:var(--fc-shadow); }
 .fc-meal-slot-card strong { color:var(--fc-muted); font-size:12px; }
