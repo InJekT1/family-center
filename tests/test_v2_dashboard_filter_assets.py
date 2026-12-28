@@ -264,7 +264,7 @@ class V2ShoppingAndMealsWorkflowTests(unittest.TestCase):
         self.assertIn('id="meal-week-progress"', template)
         self.assertIn("filledSlots", script)
         self.assertIn('localStorage.setItem("fc-v2-meal-day"', script)
-        self.assertIn('data-meals-filled', script)
+        self.assertIn('button.dataset.mealsFilled', script)
         self.assertIn("selectedDayFilled", script)
         self.assertIn('weeklyIngredientsButton.disabled = weeklyIngredientCount === 0', script)
         self.assertIn('id="weekly-ingredients-toggle-all"', template)
