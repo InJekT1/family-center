@@ -86,6 +86,8 @@ class WorkspaceAccessApiTests(unittest.TestCase):
                      hashed_password=hash_password("workspace test password"), family_id=family.id),
                 User(id=102, username="workspace-guest", display_name="Гость",
                      hashed_password=hash_password("workspace test password")),
+                User(id=103, username="standalone-owner", display_name="Личный владелец",
+                     hashed_password=hash_password("workspace test password")),
             ])
             db.commit()
         self.app = create_app(Settings(
@@ -106,6 +108,20 @@ class WorkspaceAccessApiTests(unittest.TestCase):
     def tearDown(self):
         self.client.close()
         self.engine.dispose()
+
+    def test_inviting_to_standalone_workspace_is_explicitly_rejected_until_owner_scope_migration(self):
+        personal_owner = self.client.__class__(self.app)
+        try:
+            csrf = self._login(personal_owner, "standalone-owner")
+            response = personal_owner.post("/api/v2/workspaces/access", headers={
+                "x-csrf-token": csrf,
+            }, json={
+                "username": "workspace-guest", "can_shopping": True,
+            })
+            self.assertEqual(response.status_code, 409, response.text)
+            self.assertIn("личному пространству без семьи", response.json()["detail"])
+        finally:
+            personal_owner.close()
 
     def test_owner_can_grant_and_revoke_individual_module_permissions(self):
         headers = {"x-csrf-token": self.csrf}
