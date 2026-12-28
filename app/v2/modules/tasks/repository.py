@@ -148,7 +148,9 @@ def list_series(db: Session, family_id: int | None, root_id: int,
         or_(Task.id == root_id, Task.recurrence_root_id == root_id),
     )
     if family_id is None:
-        query = query.where(Task.created_by == owner_id)
+        query = query.where(func.coalesce(Task.workspace_owner_id, Task.created_by) == owner_id)
+        if not include_private:
+            query = query.where(Task.is_shared.is_(True))
     elif not include_private:
         query = query.where(Task.is_shared.is_(True))
     return list(db.scalars(query.order_by(Task.due_at.asc(), Task.id.asc())).all())
