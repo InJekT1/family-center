@@ -281,10 +281,15 @@ def build_extended_router(session_dependency):
         for log in logs:
             if log.finance_transaction_id:
                 transaction = db.get(FinanceTransaction, log.finance_transaction_id)
-                if transaction is not None and transaction.family_id == user.family_id and (
-                    (user.family_id is None and transaction.workspace_owner_id == workspace_owner_id(user))
-                    or transaction.user_id == user.id
-                    or _can_manage_shared_finance(user)
+                transaction_matches_vehicle_scope = bool(
+                    transaction is not None and (
+                        transaction.family_id == vehicle.family_id
+                        if vehicle.family_id is not None
+                        else transaction.family_id is None and transaction.workspace_owner_id == vehicle.workspace_owner_id
+                    )
+                )
+                if transaction_matches_vehicle_scope and (
+                    transaction.user_id == user.id or _can_manage_shared_finance(user)
                 ):
                     _refund_vehicle_log_fund(db, user, log)
                     db.delete(transaction)
@@ -295,7 +300,8 @@ def build_extended_router(session_dependency):
 
     @router.delete("/api/v2/vehicles/{vehicle_id}/logs/{log_id}", status_code=204)
     def delete_vehicle_log(vehicle_id: int, log_id: int, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
-        if _get_vehicle(db, user, vehicle_id) is None:
+        vehicle = _get_vehicle(db, user, vehicle_id)
+        if vehicle is None:
             raise HTTPException(status_code=404, detail="Автомобиль не найден")
         item = db.scalar(select(VehicleLog).where(
             VehicleLog.id == log_id, VehicleLog.vehicle_id == vehicle_id,
@@ -309,10 +315,15 @@ def build_extended_router(session_dependency):
             raise HTTPException(status_code=403, detail="Для удаления связанного расхода нужны права на финансы")
         if item.finance_transaction_id:
             transaction = db.get(FinanceTransaction, item.finance_transaction_id)
-            if transaction is not None and transaction.family_id == user.family_id and (
-                (user.family_id is None and transaction.workspace_owner_id == workspace_owner_id(user))
-                or transaction.user_id == user.id
-                or _can_manage_shared_finance(user)
+            transaction_matches_vehicle_scope = bool(
+                transaction is not None and (
+                    transaction.family_id == vehicle.family_id
+                    if vehicle.family_id is not None
+                    else transaction.family_id is None and transaction.workspace_owner_id == vehicle.workspace_owner_id
+                )
+            )
+            if transaction_matches_vehicle_scope and (
+                transaction.user_id == user.id or _can_manage_shared_finance(user)
             ):
                 _refund_vehicle_log_fund(db, user, item)
                 db.delete(transaction)
