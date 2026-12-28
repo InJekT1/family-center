@@ -89,6 +89,7 @@ Status legend:
 - [x] CI run `52268763777` passed all 50 workflow steps, including the incremental chat polling tests.
 - [x] CI run `52270880995` passed all 50 workflow steps on commit `178958a0`, including task/calendar private-series and restricted-event visibility tests, the complete workspace ACL suite, desktop/mobile browser smoke tests, migration safety, JavaScript syntax and template parsing.
 - [x] Birthday API routes now use the same `can_home` workspace permission as the dashboard; guest read/write denial and permission-grant access are covered by CI run `52287787681`.
+- [x] CI run `52288308857` passed the birthday ACL regression, read-only identity migration audit, finance migration suites, all 50+ validation steps, and desktop/mobile browser smoke tests.
 - [x] Session TTL configuration is clamped to 30–90 days.
 - [x] Auth dependency renews the session token and DB expiry within the 7-day renewal window, preserving the current session ID.
 - [x] Add regression coverage for renewal inside the 7-day window, no renewal outside it, stable session identity, DB expiry extension, revoked/expired sessions, and synchronized CSRF cookie lifetime.

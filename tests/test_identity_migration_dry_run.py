@@ -27,7 +27,7 @@ class IdentityMigrationDryRunTests(unittest.TestCase):
             INSERT INTO users VALUES (10, 'OwnerUser', 'Private display name',
                 '$2b$12$abcdefghijklmnopqrstuvwxyz012345678901234567890123456789', 1, 1, 15);
             INSERT INTO users VALUES (11, 'owneruser', 'Guest',
-                'unsupported$private-hash', 1, 0, 0);
+                'unstructured-private-hash-value', 1, 0, 0);
             INSERT INTO users VALUES (12, 'solo', 'Solo', 'pbkdf2_sha256$valid', NULL, 0, NULL);
         """)
         connection.commit()
@@ -54,10 +54,11 @@ class IdentityMigrationDryRunTests(unittest.TestCase):
             serialized = json.dumps(report, ensure_ascii=False)
             for private_value in (
                 "Private family name", "SECRET-CODE", "Private display name",
-                "OwnerUser", "owneruser", "unsupported$private-hash",
+                "OwnerUser", "owneruser", "unstructured-private-hash-value",
             ):
                 self.assertNotIn(private_value, serialized)
             self.assertFalse(report["sensitive_values_exported"])
+            self.assertEqual(report["unsupported_password_hash_schemes"], {"unsupported": 1})
             self.assertFalse(report["database_mutated"])
 
     def test_missing_identity_tables_are_reported_as_blockers(self):

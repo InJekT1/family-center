@@ -60,10 +60,15 @@ def _truth(value: Any) -> bool | None:
     return None
 
 
-def _hash_supported(value: Any) -> bool:
+def _hash_scheme(value: Any) -> str:
+    """Return a safe scheme label; never include unknown hash contents in reports."""
     if not isinstance(value, str) or not value:
-        return False
-    return value.startswith(SUPPORTED_HASH_PREFIXES)
+        return "unsupported"
+    if value.startswith(("\\u00242a\\u0024", "\\u00242b\\u0024", "\\u00242y\\u0024")):
+        return "bcrypt"
+    if value.startswith("pbkdf2_sha256$"):
+        return "pbkdf2_sha256"
+    return "unsupported"
 
 
 def build_report(connection: sqlite3.Connection) -> dict[str, Any]:
@@ -144,6 +149,11 @@ def build_report(connection: sqlite3.Connection) -> dict[str, Any]:
             blockers_by_family[family_id].append("family name exceeds V2 limit")
         if not invite:
             blockers_by_family[family_id].append("family invite code is empty")
+        elif len(invite) > 80:
+            blockers_by_family[family_id].append("family invite code exceeds V2 limit")
+        current_period = str(family.get("current_period") or "")
+        if len(current_period) > 32:
+            blockers_by_family[family_id].append("family current_period exceeds V2 limit")
         if family.get("budget_close_day") is not None:
             try:
                 close_day = int(family["budget_close_day"])
@@ -181,12 +191,15 @@ def build_report(connection: sqlite3.Connection) -> dict[str, Any]:
         elif len(display_name) > 60:
             exceptions.append({"user_id": user_id, "reason": "display name exceeds V2 limit"})
         password_hash = user.get("hashed_password")
-        if not _hash_supported(password_hash):
-            prefix = str(password_hash or "").split("$", 1)[0][:24] or "empty"
-            unsupported_hashes[prefix] += 1
+        scheme = _hash_scheme(password_hash)
+        if scheme == "unsupported":
+            unsupported_hashes[scheme] += 1
             exceptions.append({"user_id": user_id, "reason": "password hash scheme is not supported by V2"})
-        elif len(password_hash) > 255:
+        if isinstance(password_hash, str) and len(password_hash) > 255:
             exceptions.append({"user_id": user_id, "reason": "password hash exceeds V2 column limit"})
+        is_admin = _truth(user.get("is_admin"))
+        if is_admin is None:
+            exceptions.append({"user_id": user_id, "reason": "is_admin flag is malformed"})
         family_id = user.get("family_id")
         if family_id is None:
             familyless_users += 1
@@ -194,11 +207,29 @@ def build_report(connection: sqlite3.Connection) -> dict[str, Any]:
             exceptions.append({"user_id": user_id, "reason": "user references a missing family"})
         else:
             member_counts[family_id] += 1
-            is_admin = _truth(user.get("is_admin"))
-            if is_admin is None:
-                blockers_by_family[family_id].append("member has malformed is_admin flag")
-            elif is_admin:
+            if is_admin:
                 admin_counts[family_id] += 1
+        role = str(user.get("role") or "")
+        if len(role) > 32:
+            exceptions.append({"user_id": user_id, "reason": "role exceeds V2 limit"})
+        theme = str(user.get("theme") or "")
+        if len(theme) > 12:
+            exceptions.append({"user_id": user_id, "reason": "theme exceeds V2 limit"})
+        gender = str(user.get("gender") or "")
+        if gender and gender not in {"M", "F"}:
+            exceptions.append({"user_id": user_id, "reason": "gender is outside supported values"})
+        birth_date = str(user.get("birth_date") or "").strip()
+        if birth_date:
+            from datetime import date
+            try:
+                date.fromisoformat(birth_date)
+            except ValueError:
+                exceptions.append({"user_id": user_id, "reason": "birth_date is not a valid ISO date"})
+        for flag in ("show_budget", "show_shopping", "show_tasks", "show_auto",
+                     "show_english", "show_chat", "show_health", "show_recipes",
+                     "show_bdays", "show_storage", "push_enabled", "show_statuses"):
+            if flag in user and _truth(user.get(flag)) is None:
+                exceptions.append({"user_id": user_id, "reason": f"{flag} flag is malformed"})
         salary_day = user.get("salary_day")
         if salary_day is not None:
             try:
