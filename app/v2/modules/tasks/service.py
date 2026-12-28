@@ -105,7 +105,7 @@ def _validate_recurrence(parent_task_id: int | None, due_at: datetime | None,
 def create_task(db: Session, user: User, payload: TaskCreate) -> Task:
     if not _include_private_tasks(user) and not payload.is_shared:
         raise ValueError("В общем пространстве гостю можно создавать только общие задачи")
-    if user.family_id is None and payload.is_shared:
+    if user.family_id is None and not getattr(user, "workspace_is_guest", False) and payload.is_shared:
         raise ValueError("В личном пространстве нельзя создавать общие задачи")
     _validate_recurrence(payload.parent_task_id, payload.due_at,
                          payload.repeat_interval, payload.custom_next_at)
