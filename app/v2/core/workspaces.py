@@ -149,9 +149,9 @@ def require_workspace_user(module_name: str, session_dependency):
         db: Session = Depends(session_dependency),
     ):
         if context.is_owner:
-            # A user who has invited members is the authority for shared rows
-            # in their workspace; ordinary family members retain family-admin
-            # semantics for records created by other people.
+            # Standalone workspace owners and family administrators can
+            # manage shared workspace rows; ordinary family members retain
+            # only their existing author-level rights.
             user.workspace_is_guest = False
             # Only a standalone account or a family administrator owns the
             # family-wide workspace. An ordinary member cannot gain family
