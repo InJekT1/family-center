@@ -131,10 +131,11 @@ def require_module_access(module_name: str, session_dependency):
 def require_workspace_user(module_name: str, session_dependency):
     """Resolve selected workspace and preserve the authenticated actor ID.
 
-    Services use user.id as actor/creator and user.family_id as the data boundary.
-    For a member view, family_id points to the owner's family while id remains
-    the signed-in member. A family-less foreign workspace is rejected until
-    records have explicit workspace_owner_id columns.
+    Services use user.id as actor/creator and workspace_owner_id as the
+    personal data boundary. For a member view, family_id mirrors the selected
+    owner's family (and remains None for a standalone personal workspace),
+    while id always remains the signed-in member. Personal-row queries must
+    combine family_id IS NULL with the selected workspace_owner_id.
     """
     current_user = build_current_user_dependency(session_dependency)
     access_dependency = require_module_access(module_name, session_dependency)
