@@ -129,6 +129,16 @@ class HealthRecordPayload(BaseModel):
         return value
 
 
+def _is_workspace_guest(user: User) -> bool:
+    return hasattr(user, "workspace_is_owner") and not bool(user.workspace_is_owner)
+
+
+def _can_manage_shared_health(user: User) -> bool:
+    if hasattr(user, "workspace_is_owner"):
+        return bool(user.workspace_is_owner)
+    return bool(user.is_admin)
+
+
 def _serialize(item: HealthRecord, user_id: int) -> dict:
     return {
         "id": item.id, "member_name": item.member_name, "record_type": item.record_type,
@@ -145,6 +155,8 @@ def list_health_records(db: Session, user: User, record_type: str = "",
     # Family/workspace views see shared records plus their own private records.
     if user.family_id is None:
         scope = HealthRecord.owner_id == user.id
+    elif _is_workspace_guest(user):
+        scope = (HealthRecord.family_id == user.family_id) & HealthRecord.is_shared.is_(True)
     else:
         scope = (HealthRecord.family_id == user.family_id) & (
             or_(HealthRecord.is_shared.is_(True), HealthRecord.owner_id == user.id)
@@ -186,13 +198,15 @@ def _require_family(user: User) -> None:
 def _editable(db: Session, user: User, record_id: int) -> HealthRecord:
     scope = (
         (HealthRecord.owner_id == user.id) if user.family_id is None
-        else ((HealthRecord.family_id == user.family_id) &
-              (or_(HealthRecord.is_shared.is_(True), HealthRecord.owner_id == user.id)))
+        else ((HealthRecord.family_id == user.family_id) & (
+            HealthRecord.is_shared.is_(True) if _is_workspace_guest(user)
+            else or_(HealthRecord.is_shared.is_(True), HealthRecord.owner_id == user.id)
+        ))
     )
     item = db.scalar(select(HealthRecord).where(HealthRecord.id == record_id, scope))
     if item is None:
         raise HTTPException(status_code=404, detail="Медицинская запись не найдена")
-    if item.owner_id != user.id and (not user.is_admin or not item.is_shared):
+    if item.owner_id != user.id and (not _can_manage_shared_health(user) or not item.is_shared):
         raise HTTPException(status_code=403, detail="Изменять запись может её автор или администратор общей записи")
     return item
 
@@ -252,6 +266,8 @@ def build_health_router(session_dependency):
             raise HTTPException(status_code=422, detail="Начальная дата не может быть позже конечной")
         if user.family_id is None:
             scope = (ChildMeasurement.family_id.is_(None)) & (ChildMeasurement.owner_id == user.id)
+        elif _is_workspace_guest(user):
+            scope = (ChildMeasurement.family_id == user.family_id) & ChildMeasurement.is_shared.is_(True)
         else:
             scope = (ChildMeasurement.family_id == user.family_id) & (
                 or_(ChildMeasurement.is_shared.is_(True), ChildMeasurement.owner_id == user.id)
@@ -293,6 +309,10 @@ def build_health_router(session_dependency):
     ):
         if user.family_id is None and payload.is_shared:
             raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие измерения")
+        if _is_workspace_guest(user) and not payload.is_shared:
+            raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие измерения")
+        if _is_workspace_guest(user) and not payload.is_shared:
+            raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие измерения")
         item = ChildMeasurement(
             family_id=user.family_id, owner_id=user.id, member_name=payload.member_name,
             measured_on=payload.measured_on, height_cm=payload.height_cm,
@@ -315,15 +335,16 @@ def build_health_router(session_dependency):
                  if user.family_id is None else ChildMeasurement.family_id == user.family_id)
         query = select(ChildMeasurement).where(ChildMeasurement.id == measurement_id, scope)
         if user.family_id is not None:
-            query = query.where(or_(
-                ChildMeasurement.is_shared.is_(True), ChildMeasurement.owner_id == user.id
-            ))
+            query = query.where(
+                ChildMeasurement.is_shared.is_(True) if _is_workspace_guest(user)
+                else or_(ChildMeasurement.is_shared.is_(True), ChildMeasurement.owner_id == user.id)
+            )
         item = db.scalar(query)
         if item is None:
             raise HTTPException(status_code=404, detail="Измерение не найдено")
         if user.family_id is None and payload.is_shared:
             raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие измерения")
-        if item.owner_id != user.id and (not user.is_admin or not item.is_shared):
+        if item.owner_id != user.id and (not _can_manage_shared_health(user) or not item.is_shared):
             raise HTTPException(status_code=403, detail="Изменить измерение может его автор или администратор общей записи")
         item.member_name = payload.member_name
         item.measured_on = payload.measured_on
@@ -373,6 +394,10 @@ def build_health_router(session_dependency):
                     user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         if user.family_id is None and payload.is_shared:
             raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие медицинские записи")
+        if _is_workspace_guest(user) and not payload.is_shared:
+            raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие медицинские записи")
+        if _is_workspace_guest(user) and not payload.is_shared:
+            raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие медицинские записи")
         item = HealthRecord(
             family_id=user.family_id, owner_id=user.id, member_name=payload.member_name,
             record_type=payload.record_type, title=payload.title, details=payload.details.strip(),
