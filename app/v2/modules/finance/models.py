@@ -168,12 +168,20 @@ Index("ix_finance_tx_v2_family_personal", FinanceTransaction.family_id, FinanceT
 class FinanceIncomeSchedule(Base):
     __tablename__ = "finance_income_schedules_v2"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    family_id: Mapped[int | None] = mapped_column(
+        ForeignKey("families.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    workspace_owner_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     day_of_month: Mapped[int] = mapped_column(Integer, nullable=False)
     title: Mapped[str] = mapped_column(String(80), nullable=False, default="Поступление")
     __table_args__ = (
-        UniqueConstraint("family_id", "user_id", "day_of_month", name="uq_finance_income_schedule_v2_day"),
+        Index("uq_finance_income_schedule_v2_family_day", "family_id", "user_id", "day_of_month", unique=True,
+              sqlite_where=text("family_id IS NOT NULL"), postgresql_where=text("family_id IS NOT NULL")),
+        Index("uq_finance_income_schedule_v2_workspace_day", "workspace_owner_id", "user_id", "day_of_month", unique=True,
+              sqlite_where=text("family_id IS NULL"), postgresql_where=text("family_id IS NULL")),
     )
 
 
