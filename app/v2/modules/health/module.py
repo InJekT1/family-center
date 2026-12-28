@@ -345,8 +345,10 @@ def build_health_router(session_dependency):
         item = db.scalar(query)
         if item is None:
             raise HTTPException(status_code=404, detail="Измерение не найдено")
-        if user.family_id is None and payload.is_shared:
+        if user.family_id is None and not _is_workspace_guest(user) and payload.is_shared:
             raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие измерения")
+        if _is_workspace_guest(user) and not payload.is_shared:
+            raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие измерения")
         if item.owner_id != user.id and (not _can_manage_shared_health(user) or not item.is_shared):
             raise HTTPException(status_code=403, detail="Изменить измерение может его автор или администратор общей записи")
         item.member_name = payload.member_name
@@ -366,8 +368,8 @@ def build_health_router(session_dependency):
         measurement_id: int, _csrf: Annotated[None, Depends(require_csrf)],
         user: User = Depends(current_user), db: Session = Depends(session_dependency),
     ):
-        scope = (ChildMeasurement.family_id.is_(None) & (ChildMeasurement.owner_id == user.id)
-                 if user.family_id is None else ChildMeasurement.family_id == user.family_id)
+        personal = personal_workspace_scope(ChildMeasurement, user, shared_only=_is_workspace_guest(user))
+        scope = (personal if user.family_id is None else ChildMeasurement.family_id == user.family_id)
         query = select(ChildMeasurement).where(ChildMeasurement.id == measurement_id, scope)
         if user.family_id is not None:
             visible_scope = (
@@ -418,6 +420,8 @@ def build_health_router(session_dependency):
         item = _editable(db, user, record_id)
         if user.family_id is None and payload.is_shared:
             raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие медицинские записи")
+        if _is_workspace_guest(user) and not payload.is_shared:
+            raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие медицинские записи")
         for field in ("member_name", "record_type", "title", "details", "event_date",
                       "reminder_date", "status", "is_shared"):
             value = getattr(payload, field)
