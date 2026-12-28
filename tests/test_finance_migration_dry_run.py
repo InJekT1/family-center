@@ -103,19 +103,28 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         )
         self.assertEqual(family["piggy_bank_balance_total"], 165.25)
 
-    def test_unrepresentable_piggy_bank_visibility_and_allocation_metadata_block(self):
+    def test_allow_list_remains_blocked_until_v2_enforces_per_user_visibility(self):
         data = fixture()
         data["piggy_banks"][0].update({
             "allowed_users": "10,11",
             "allocation_percent": 25,
             "is_manual_percent": True,
         })
-        report = build_report(data)
-        reasons = report["families"][0]["blocking_reasons"]
+        family = build_report(data)["families"][0]
+        reasons = family["blocking_reasons"]
         self.assertTrue(any("allowed_users" in reason for reason in reasons))
-        self.assertTrue(any("allocation_percent" in reason for reason in reasons))
-        self.assertTrue(any("is_manual_percent" in reason for reason in reasons))
-        self.assertEqual(report["families"][0]["piggy_banks"][0]["legacy_metadata"]["allowed_users"], "10,11")
+        self.assertFalse(any("allocation_percent" in reason for reason in reasons))
+        self.assertFalse(any("is_manual_percent" in reason for reason in reasons))
+        projected = family["piggy_banks"][0]["projected_v2_account"]
+        self.assertEqual(projected["allocation_percent"], 25)
+        self.assertTrue(projected["is_manual_percent"])
+        self.assertEqual(projected["allowed_users"], "10,11")
+
+    def test_allocation_percent_outside_supported_range_blocks_migration(self):
+        data = fixture()
+        data["piggy_banks"][0]["allocation_percent"] = 101
+        reasons = build_report(data)["families"][0]["blocking_reasons"]
+        self.assertTrue(any("allocation_percent must be between 0 and 100" in reason for reason in reasons))
 
     def test_malformed_archived_and_remember_amount_flags_block(self):
         data = fixture()
