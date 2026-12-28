@@ -79,6 +79,19 @@ class V2TaskCalendarApiTests(unittest.TestCase):
             updated = client.patch(f"/api/v2/tasks/{task_id}", json={"title": "Изменённая задача"}, headers=headers)
             self.assertEqual(updated.status_code, 200, updated.text)
             self.assertEqual(client.delete(f"/api/v2/tasks/{task_id}", headers=headers).status_code, 204)
+            event = client.post("/api/v2/calendar/events", json={
+                "title": "Личное событие", "starts_at": "2027-01-15T10:00:00",
+            }, headers=headers)
+            self.assertEqual(event.status_code, 201, event.text)
+            event_id = event.json()["id"]
+            self.assertEqual([x["title"] for x in client.get("/api/v2/calendar/events").json()["items"]],
+                             ["Личное событие"])
+            self.assertEqual(self.client.get("/api/v2/calendar/events").json()["items"], [])
+            changed_event = client.patch(f"/api/v2/calendar/events/{event_id}", json={
+                "title": "Обновлённое событие", "starts_at": "2027-01-15T11:00:00",
+            }, headers=headers)
+            self.assertEqual(changed_event.status_code, 200, changed_event.text)
+            self.assertEqual(client.delete(f"/api/v2/calendar/events/{event_id}", headers=headers).status_code, 204)
         finally:
             client.close()
 
