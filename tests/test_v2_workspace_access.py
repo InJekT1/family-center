@@ -334,7 +334,7 @@ class WorkspaceAccessApiTests(unittest.TestCase):
                 headers={"x-csrf-token": guest_csrf, **selected},
                 json={"amount": 1},
             )
-            self.assertEqual(update.status_code, 403, update.text)
+            self.assertEqual(update.status_code, 404, update.text)
         finally:
             guest.close()
 
