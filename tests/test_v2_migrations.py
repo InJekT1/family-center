@@ -25,7 +25,7 @@ class V2MigrationTests(unittest.TestCase):
             config = Config(str(root / "alembic.ini"))
             config.set_main_option("script_location", str(root / "migrations"))
             config.set_main_option("sqlalchemy.url", url)
-            self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ["0036_personal_tasks"])
+            self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ["0037_personal_calendar_events"])
             command.upgrade(config, "head")
             created = set(inspect(engine).get_table_names())
             self.assertTrue({
@@ -165,6 +165,10 @@ class V2MigrationTests(unittest.TestCase):
                              "gift_ideas", "is_shared"} <= birthday_columns)
             calendar_columns = {column["name"] for column in inspect(engine).get_columns("calendar_events")}
             self.assertTrue({"repeat_interval", "custom_next_at", "is_shared", "allowed_users", "is_completed", "recurrence_root_id"} <= calendar_columns)
+            calendar_family_column = next(column for column in inspect(engine).get_columns("calendar_events") if column["name"] == "family_id")
+            self.assertTrue(calendar_family_column["nullable"])
+            task_family_column = next(column for column in inspect(engine).get_columns("tasks") if column["name"] == "family_id")
+            self.assertTrue(task_family_column["nullable"])
             command.downgrade(config, "base")
             remaining = set(inspect(engine).get_table_names())
             self.assertEqual(remaining, {"families", "users", "alembic_version"})
