@@ -877,7 +877,7 @@
                 <select name="log_type" aria-label="Тип записи"><option value="fuel">Заправка</option><option value="service">ТО</option><option value="repair">Ремонт</option><option value="insurance">Страховка</option><option value="other">Другое</option></select>
                 <input name="title" maxlength="180" placeholder="Что сделано или куплено" required>
                 <div class="fc-meal-form-row"><label>Пробег, км<input name="mileage" type="number" min="0" max="2000000" required></label><label>Сумма, ₽<input name="amount" type="number" min="0" step="0.01" value="0" required></label></div>
-                <label>Источник списания<select name="fund_source"><option value="fuel">Фонд «Бензин»</option><option value="maintenance">Фонд «ТО и ремонт»</option><option value="general" selected>Общий бюджет</option></select></label>
+                <label>Источник списания<select name="fund_source"><option value="fuel" selected>Фонд «Бензин»</option><option value="maintenance">Фонд «ТО и ремонт»</option><option value="general">Общий бюджет</option></select></label>
                 <label>Дата<input name="event_date" type="date" required></label>
                 <textarea name="notes" rows="2" maxlength="4000" placeholder="Комментарий"></textarea>
                 <label class="fc-checkbox-row"><input name="add_to_budget" type="checkbox"> Учесть расход в бюджете и списать из выбранного источника</label>
