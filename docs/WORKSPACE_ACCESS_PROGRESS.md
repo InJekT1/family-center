@@ -44,7 +44,7 @@ Status legend:
 - [x] Finance: guest personal transactions are excluded from owner-workspace views; private transaction creation is rejected there; accounts and mandatory payments use shared-or-owned visibility rules. Workspace owners can manage guest-created shared transactions.
 - [x] Home inventory: guest personal items are excluded; guest-created items in the owner's workspace must be shared.
 - [x] Health records, growth measurements, and medication courses: guest views are restricted to shared records; private creation in the owner's workspace is rejected.
-- [~] Auto: vehicle records are scoped to the selected family workspace; the module remains an explicit exception granted through `can_auto`. Vehicle and log deletion now enforce author-or-workspace-owner rights, with guest/owner regression coverage; the remaining endpoints still need a full audit.
+- [~] Auto: vehicle records are scoped to the selected family workspace; the module remains an explicit exception granted through `can_auto`. Vehicle and log deletion enforce author-or-workspace-owner rights; deleting a vehicle with linked budget expenses also requires `can_finance`, including after a guest's finance permission is revoked. The remaining endpoints still need a full audit.
 - [~] Historical author display remains available after membership revocation: task and shopping records preserve former guest author ID/name and shared rows; dashboard task and shopping cards display `Добавил: …` for multi-member workspaces. Extend equivalent display and retention checks to other shared modules.
 - [ ] Define a non-destructive rehoming policy for legacy private records that a guest created inside an owner's family workspace before private guest creation was blocked.
 - [ ] Enforce author-or-workspace-owner deletion rules consistently across every shared module.
@@ -54,7 +54,7 @@ Status legend:
 - [x] Personal and family transaction scopes are separated in the finance service.
 - [x] Account transfers debit/credit balances atomically and create transfer + paired ledger entries.
 - [x] Transfer entries are not represented as income/expense transactions, avoiding double counting in monthly totals.
-- [~] Transfer rollback is covered; successful transfers now assert one transfer record, exactly two linked ledger rows, equal debit/credit amounts, and unchanged income/expense totals. Add explicit concurrent-transfer coverage and broaden reconciliation across all account-adjustment pathways.
+- [~] Transfer rollback is covered; successful transfers assert one transfer record, exactly two linked ledger rows, equal debit/credit amounts, and unchanged income/expense totals. Shopping fund debits now also have an atomic sufficient-balance condition. Add explicit concurrent-transfer coverage and broaden reconciliation across all account-adjustment pathways.
 - [x] Shopping checkout payer, receipt linkage, budget expense, and fund debit are covered together; insufficient funds now block the atomic SQL debit and roll back receipt, expense, and item linkage.
 
 ## 5. Mobile safety and daily-use UX
@@ -74,6 +74,10 @@ Status legend:
 - [x] Guest task/calendar, personal-vs-selected-workspace isolation, finance, home, and health regression tests pass in CI.
 - [x] CI run `52250769995` completed successfully, including the finance migration rehearsal, single-head Alembic migration tests, workspace ACL regression suite, desktop/mobile browser smoke tests, JavaScript syntax, and template parsing.
 - [x] Follow-up CI run `52251276697` also completed successfully after recipe-category ownership hardening.
+- [x] CI run `52256641146` passed transfer-ledger reconciliation assertions.
+- [x] CI run `52257153012` passed auth renewal/expiry, workspace roster, and author-label checks.
+- [x] CI run `52257701825` passed receipt author retention after guest revocation.
+- [x] CI run `52258224267` passed vehicle finance-permission revocation and cleanup regression.
 - [x] Session TTL configuration is clamped to 30–90 days.
 - [x] Auth dependency renews the session token and DB expiry within the 7-day renewal window, preserving the current session ID.
 - [x] Add regression coverage for renewal inside the 7-day window, no renewal outside it, stable session identity, DB expiry extension, revoked/expired sessions, and synchronized CSRF cookie lifetime.
