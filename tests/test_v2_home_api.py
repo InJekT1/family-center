@@ -307,12 +307,13 @@ class V2HomeApiTests(unittest.TestCase):
         self.assertEqual(self.member.get(f"/api/v2/home/items/{item_id}/expenses").status_code, 404)
 
 
-    def test_standalone_home_items_cannot_be_marked_shared(self):
+    def test_standalone_home_items_can_be_shared_with_invited_users(self):
         headers = {"x-csrf-token": self._csrf(self.outsider)}
         rejected_create = self.outsider.post("/api/v2/home/items", json={
             "item_name": "Не должна стать общей", "is_shared": True,
         }, headers=headers)
-        self.assertEqual(rejected_create.status_code, 422, rejected_create.text)
+        self.assertEqual(rejected_create.status_code, 201, rejected_create.text)
+        self.assertTrue(rejected_create.json()["is_shared"])
 
         created = self.outsider.post("/api/v2/home/items", json={
             "item_name": "Личная вещь",
@@ -322,10 +323,11 @@ class V2HomeApiTests(unittest.TestCase):
             f"/api/v2/home/items/{created.json()['id']}",
             json={"is_shared": True}, headers=headers,
         )
-        self.assertEqual(rejected_update.status_code, 422, rejected_update.text)
+        self.assertEqual(rejected_update.status_code, 200, rejected_update.text)
+        self.assertTrue(rejected_update.json()["is_shared"])
         visible = self.outsider.get("/api/v2/home/items").json()["items"]
-        self.assertEqual(len(visible), 1)
-        self.assertFalse(visible[0]["is_shared"])
+        self.assertEqual(len(visible), 2)
+        self.assertTrue(any(item["is_shared"] for item in visible))
 
 
 if __name__ == "__main__":
