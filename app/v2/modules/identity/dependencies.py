@@ -30,6 +30,12 @@ def build_current_user_dependency(session_dependency):
                 settings.session_cookie_name, renewed_token, httponly=True,
                 secure=settings.cookie_secure, samesite="lax", path="/", max_age=ttl,
             )
+            csrf_token = request.cookies.get("fc_v2_csrf")
+            if csrf_token:
+                response.set_cookie(
+                    "fc_v2_csrf", csrf_token, httponly=False, secure=settings.cookie_secure,
+                    samesite="lax", path="/", max_age=60 * 60 * 24 * 90,
+                )
         user = repository.get_user_by_id(db, user_id)
         if user is None:
             raise HTTPException(status_code=401, detail="Требуется вход")
