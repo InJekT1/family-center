@@ -95,9 +95,13 @@ def build_meals_router(session_dependency):
         user: User = Depends(current_user),
         db: Session = Depends(session_dependency),
     ):
-        return service.add_dated_ingredients_to_shopping(
-            db, user, payload.from_date, payload.to_date, payload.store_name
-        )
+        try:
+            return service.add_dated_ingredients_to_shopping(
+                db, user, payload.from_date, payload.to_date, payload.store_name,
+                payload.selected_ingredients,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @router.put("/dated/{plan_date}/{meal_type}")
     def put_dated_slot(plan_date: date, meal_type: str, payload: MealSlotUpdate,
