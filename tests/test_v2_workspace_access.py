@@ -69,7 +69,6 @@ class WorkspaceAccessApiTests(unittest.TestCase):
         from sqlalchemy.orm import Session
         from app.v2.core.config import Settings
         from app.v2.core.database import Base, build_engine, build_session_factory
-from app.v2.core.workspaces import has_workspace_permission
         from app.v2.core.passwords import hash_password
         from app.v2.main import create_app
         from app.v2.modules.family.models import Family
