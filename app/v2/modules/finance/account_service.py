@@ -3,6 +3,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import and_, update, func, or_
 from sqlalchemy.orm import Session
 from ..identity.models import User
+from ..family.models import WorkspaceAccess
 from ...core.workspaces import personal_workspace_scope, workspace_owner_id
 from .models import FinanceAccount, FinanceAccountEntry, FinanceAccountTransfer, FinanceIncomeSchedule, FinanceMandatoryPayment, FinanceTransaction
 from .schemas import FinanceAccountTransferCreate
@@ -86,12 +87,19 @@ def ensure_shopping_funds(db: Session, user: User, timezone_name: str = "Europe/
         ).all()
     else:
         period = get_or_create_user_period(db, user, today, timezone_name)
-        transactions = db.query(FinanceTransaction).filter(
+        personal_workspace_has_members = db.query(WorkspaceAccess.id).filter(
+            WorkspaceAccess.owner_id == owner_id,
+            WorkspaceAccess.is_active.is_(True),
+        ).first() is not None
+        transaction_filters = [
             FinanceTransaction.family_id.is_(None),
             FinanceTransaction.workspace_owner_id == owner_id,
             FinanceTransaction.period_id == period.id,
             FinanceTransaction.is_archived.is_(False),
-        ).all()
+        ]
+        if personal_workspace_has_members:
+            transaction_filters.append(FinanceTransaction.is_personal.is_(False))
+        transactions = db.query(FinanceTransaction).filter(*transaction_filters).all()
     budget_balance = sum(
         item.amount if item.entry_type == "income" else -item.amount
         for item in transactions
