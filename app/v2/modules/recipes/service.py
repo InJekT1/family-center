@@ -173,8 +173,8 @@ def add_recipe_ingredients_to_shopping(
             skipped.append(ingredient)
             continue
         item = ShoppingItem(
-            family_id=user.family_id,
-            workspace_owner_id=_workspace_owner_id(user),
+            family_id=recipe.family_id,
+            workspace_owner_id=recipe.workspace_owner_id or _workspace_owner_id(user),
             created_by=user.id,
             is_shared=bool(getattr(user, "workspace_is_guest", False)),
             title=ingredient,
