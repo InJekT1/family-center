@@ -39,7 +39,7 @@ Status legend:
 - [~] Tasks: guests are restricted to shared tasks; private task creation in a foreign workspace is rejected; owner/author mutation rules were tightened. Regression tests cover visibility, creation, and deletion.
 - [~] Calendar: guests are restricted to shared events; private event creation in a foreign workspace is rejected; shared-event changes/deletion are limited to author or workspace owner. Regression tests cover visibility, creation, and deletion.
 - [~] Dashboard actor carries the guest workspace boundary so aggregate views can apply the same private/shared rules.
-- [~] Recipes: guests no longer see their own personal recipes while viewing another owner's workspace; guest-created recipes must be shared. Category rename/delete now scopes recipe mutations to rows the actor can see; this last hardening change awaits CI.
+- [x] Recipes: guests no longer see their own personal recipes while viewing another owner's workspace; guest-created recipes must be shared. Category rename/delete is restricted to the author/workspace owner and updates only recipes the actor can see.
 - [~] Shopping and meals: guest personal shopping lists, stores, receipts, and meal plans are no longer mixed into the selected owner's workspace. Shopping remains available under its explicit module permission.
 - [~] Finance: guest personal transactions are excluded from owner-workspace views; private transaction creation is rejected there; accounts and mandatory payments use shared-or-owned visibility rules.
 - [~] Home inventory: guest personal items are excluded; guest-created items in the owner's workspace must be shared.
@@ -72,6 +72,7 @@ Status legend:
 - [x] Previous CI run `52247425224` completed successfully: all 46 workflow steps passed, including migrations, API suites, browser smoke tests, JavaScript syntax, and template parsing.
 - [x] Guest task/calendar, personal-vs-selected-workspace isolation, finance, home, and health regression tests pass in CI.
 - [x] CI run `52250769995` completed successfully, including the finance migration rehearsal, single-head Alembic migration tests, workspace ACL regression suite, desktop/mobile browser smoke tests, JavaScript syntax, and template parsing.
+- [x] Follow-up CI run `52251276697` also completed successfully after recipe-category ownership hardening.
 - [~] The latest recipe-category protection change is committed after that successful run and awaits the next CI verification.
 - [ ] Verify session lifetime (30–90 days) and safe renewal.
 - [ ] Run a full migration upgrade/downgrade rehearsal with representative personal and shared data.
