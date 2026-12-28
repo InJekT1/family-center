@@ -95,7 +95,14 @@
       if (status) { status.hidden = true; status.textContent = ""; }
       button.disabled = false;
       button.removeAttribute("aria-busy");
-      button.click();
+      // Invoke the initialized workspace directly instead of synthesizing a second
+      // click. This avoids losing the open action when another listener changes focus
+      // or section visibility while the deferred course scripts finish loading.
+      if (typeof window.FCV2EnglishOpenWorkspace === "function") {
+        window.FCV2EnglishOpenWorkspace();
+      } else {
+        throw new Error("Учебный модуль загружен, но не запустился. Нажмите «Английский» ещё раз.");
+      }
       // C1/C2 course packs are large and not needed for the initial A1–B2 experience.
       // Load them in the background so the learning workspace opens sooner.
       ensureDeferred().then(() => window.FCV2EnglishRefreshVocabulary?.()).catch((error) => {
