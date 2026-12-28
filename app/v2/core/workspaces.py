@@ -56,7 +56,7 @@ def require_module_access(module_name: str, session_dependency):
         user: User = Depends(current_user),
         db: Session = Depends(session_dependency),
     ) -> WorkspaceContext:
-        selected_owner_id = owner_id or user.id
+        selected_owner_id = user.id if owner_id is None else owner_id
         if selected_owner_id == user.id:
             return WorkspaceContext(
                 owner_id=user.id,
