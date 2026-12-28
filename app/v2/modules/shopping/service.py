@@ -70,7 +70,11 @@ def _ensure_store(db: Session, user: User, name: str) -> None:
         return
     rows = db.scalars(select(ShoppingStore).where(store_scope_clause(user))).all()
     if not any(row.name.casefold() == clean.casefold() for row in rows):
-        db.add(ShoppingStore(family_id=user.family_id, owner_id=user.id, workspace_owner_id=_workspace_owner_id(user), name=clean))
+        db.add(ShoppingStore(
+            family_id=user.family_id, owner_id=user.id,
+            workspace_owner_id=_workspace_owner_id(user),
+            is_shared=bool(getattr(user, "workspace_is_guest", False)), name=clean,
+        ))
 
 
 def create_store(db: Session, user: User, name: str) -> dict:
@@ -78,7 +82,11 @@ def create_store(db: Session, user: User, name: str) -> dict:
     rows = db.scalars(select(ShoppingStore).where(store_scope_clause(user))).all()
     if any(row.name.casefold() == clean.casefold() for row in rows):
         raise ValueError("Такой магазин уже есть")
-    row = ShoppingStore(family_id=user.family_id, owner_id=user.id, name=clean)
+    row = ShoppingStore(
+        family_id=user.family_id, owner_id=user.id,
+        workspace_owner_id=_workspace_owner_id(user),
+        is_shared=bool(getattr(user, "workspace_is_guest", False)), name=clean,
+    )
     db.add(row)
     db.commit()
     db.refresh(row)
@@ -230,6 +238,7 @@ def create_item(db: Session, user: User, payload: ShoppingItemCreate) -> Shoppin
         family_id=user.family_id,
         created_by=user.id,
         workspace_owner_id=_workspace_owner_id(user),
+        is_shared=(payload.is_shared if _can_manage_shared_shopping(user) else bool(getattr(user, "workspace_is_guest", False))),
         title=payload.title,
         quantity=payload.quantity,
         store_name=payload.store_name,
@@ -253,6 +262,8 @@ def update_item(
     if item is None:
         return None
     changes = payload.model_dump(exclude_unset=True)
+    if "is_shared" in changes and not _can_manage_shared_shopping(user):
+        return None
     for field, value in changes.items():
         setattr(item, field, value)
     if "is_purchased" in changes:
@@ -499,7 +510,8 @@ def checkout_active_items(
 
         receipt = ShoppingReceipt(
             family_id=user.family_id, created_by=user.id, paid_by_user_id=user.id,
-            workspace_owner_id=_workspace_owner_id(user), store_name=store_name,
+            workspace_owner_id=_workspace_owner_id(user),
+            is_shared=bool(getattr(user, "workspace_is_guest", False)), store_name=store_name,
             total=round(total, 2),
             finance_transaction_id=transaction.id if transaction else None,
             purchased_at=now,
