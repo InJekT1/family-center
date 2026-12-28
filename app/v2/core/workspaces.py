@@ -121,6 +121,14 @@ def require_workspace_user(module_name: str, session_dependency):
         db: Session = Depends(session_dependency),
     ):
         if context.is_owner:
+            # A user who has invited members is the authority for shared rows
+            # in their workspace; ordinary family members retain family-admin
+            # semantics for records created by other people.
+            user.workspace_is_owner = db.scalar(select(WorkspaceAccess.id).where(
+                WorkspaceAccess.owner_id == user.id,
+                WorkspaceAccess.is_active.is_(True),
+            ).limit(1)) is not None
+            user.workspace_owner_id = user.id
             return user
         owner = db.get(User, context.owner_id)
         if owner is None:
@@ -172,6 +180,11 @@ def resolve_workspace_actor(session_dependency):
                 owner_id=user.id, member_id=user.id, is_owner=True,
                 module_name="dashboard",
             )
+            user.workspace_is_owner = db.scalar(select(WorkspaceAccess.id).where(
+                WorkspaceAccess.owner_id == user.id,
+                WorkspaceAccess.is_active.is_(True),
+            ).limit(1)) is not None
+            user.workspace_owner_id = user.id
             return WorkspaceActor(
                 user=user, context=context,
                 permissions={field: True for field in MODULE_PERMISSION_FIELDS.values()},
