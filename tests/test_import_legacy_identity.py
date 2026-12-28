@@ -98,7 +98,7 @@ class ImportLegacyIdentityTests(unittest.TestCase):
                 self.assertTrue(users[0][3].startswith("$2b$"))
                 self.assertEqual(users[0][4], "dark")
                 self.assertEqual(users[1][0:3], (42, "sololearner", None))
-                self.assertTrue(users[1][3].startswith("pbkdf2_sha256$"))
+                self.assertTrue(users[1][3].startswith("$pbkdf2-sha256$"))
             finally:
                 target.close()
 
