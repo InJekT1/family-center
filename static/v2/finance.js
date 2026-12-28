@@ -159,7 +159,7 @@
   const loadFinanceBreakdown = async (periodId, apiRequest) => {
     const node = document.getElementById("finance-breakdown");
     if (!node || !apiRequest || !periodId) return;
-    const cacheKey = String(periodId);
+    const cacheKey = String(periodId) + ":" + analyticsVersion;
     if (financeBreakdownCache.has(cacheKey)) {
       node.replaceChildren();
       node.append(financeBreakdownCache.get(cacheKey).cloneNode(true));
@@ -294,6 +294,9 @@
     financeApiRequest = apiRequest;
     financeRefreshDashboard = showDashboard;
     const summary = finance?.summary || finance || {};
+    const analyticsVersion = (summary.transactions || []).map((item) =>
+      [item.id, item.entry_type, item.category, item.amount, item.comment, item.occurred_at, item.is_archived].join(":")
+    ).join("|");
     document.getElementById("finance-income").textContent = money(summary.income);
     document.getElementById("finance-expense").textContent = money(summary.expense);
     document.getElementById("finance-balance").textContent = money(summary.balance);
@@ -340,7 +343,7 @@
     function loadTrend(months = 12) {
       const result = document.getElementById("finance-trend-results");
       if (!result || !apiRequest) return;
-      const cacheKey = String(months);
+      const cacheKey = String(months) + ":" + analyticsVersion;
       if (financeTrendCache.has(cacheKey)) {
         result.replaceChildren(financeTrendCache.get(cacheKey).cloneNode(true));
         return;
