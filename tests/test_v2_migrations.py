@@ -25,7 +25,7 @@ class V2MigrationTests(unittest.TestCase):
             config = Config(str(root / "alembic.ini"))
             config.set_main_option("script_location", str(root / "migrations"))
             config.set_main_option("sqlalchemy.url", url)
-            self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ["0032_merge_recipe_categories_finance"])
+            self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ["0033_workspace_access"])
             command.upgrade(config, "head")
             created = set(inspect(engine).get_table_names())
             self.assertTrue({
@@ -35,10 +35,23 @@ class V2MigrationTests(unittest.TestCase):
                 "finance_periods_v2", "finance_transactions_v2", "finance_accounts_v2",
                 "finance_mandatory_payments_v2", "finance_income_schedules_v2", "finance_account_entries_v2",
                 "finance_mandatory_payment_runs_v2", "finance_account_transfers_v2",
-                "legacy_record_maps_v2", "birthdays_v2", "health_records_v2", "home_items_v2", "english_progress_v2", "vehicle_profiles_v2", "vehicle_logs_v2", "family_statuses_v2",
+                "legacy_record_maps_v2", "workspace_access_v2", "birthdays_v2", "health_records_v2", "home_items_v2", "english_progress_v2", "vehicle_profiles_v2", "vehicle_logs_v2", "family_statuses_v2",
                 "chat_rooms_v2", "chat_messages_v2", "notification_preferences_v2", "vehicle_maintenance_rules_v2",
                 "medication_courses_v2", "medication_doses_v2", "child_measurements_v2", "alembic_version",
             }.issubset(created))
+            workspace_columns = {
+                column["name"] for column in inspect(engine).get_columns("workspace_access_v2")
+            }
+            self.assertTrue({
+                "owner_id", "member_id", "can_shopping", "can_recipes", "can_finance",
+                "can_tasks", "can_auto", "can_home", "can_health", "can_chat",
+                "is_active", "invited_by", "created_at", "updated_at",
+            } <= workspace_columns)
+            workspace_unique = inspect(engine).get_unique_constraints("workspace_access_v2")
+            self.assertIn(
+                ("owner_id", "member_id"),
+                {tuple(item["column_names"]) for item in workspace_unique},
+            )
             english_columns = {column["name"] for column in inspect(engine).get_columns("english_progress_v2")}
             self.assertTrue({"user_id", "revision", "records_json", "updated_at"} <= english_columns)
             finance_period_columns = {column["name"] for column in inspect(engine).get_columns("finance_periods_v2")}
