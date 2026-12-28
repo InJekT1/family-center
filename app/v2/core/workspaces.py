@@ -195,6 +195,7 @@ def resolve_workspace_actor(session_dependency):
         actor = SimpleNamespace(
             id=user.id, family_id=owner.family_id, is_admin=user.is_admin,
             username=user.username, display_name=user.display_name, role=user.role,
+            workspace_is_owner=False, workspace_owner_id=selected_owner_id,
         )
         permissions = {
             field: bool(getattr(access, field))
