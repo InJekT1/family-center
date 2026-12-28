@@ -8,6 +8,11 @@ from . import repository
 from .models import Task
 from .schemas import TaskBatchComplete, TaskBatchArchive, TaskBatchReschedule, TaskCreate, TaskUpdate
 
+def _workspace_owner_id(user: User) -> int | None:
+    """Return the data-space owner for personal rows; family rows stay family-scoped."""
+    return getattr(user, "workspace_owner_id", user.id) if user.family_id is None else None
+
+
 def _include_private_tasks(user: User) -> bool:
     """Only workspace owners may see their own private rows in a shared family."""
     return not bool(getattr(user, "workspace_is_guest", False))
@@ -101,7 +106,8 @@ def create_task(db: Session, user: User, payload: TaskCreate) -> Task:
                          payload.repeat_interval, payload.custom_next_at)
     _validate_parent(db, user, payload.parent_task_id, payload.is_shared)
     _validate_assignees(db, user, payload.is_shared, payload.assigned_user_ids)
-    task = Task(family_id=user.family_id, created_by=user.id, title=payload.title.strip(),
+    task = Task(family_id=user.family_id, workspace_owner_id=_workspace_owner_id(user),
+                created_by=user.id, title=payload.title.strip(),
                 notes=payload.notes.strip(), due_at=payload.due_at, is_shared=payload.is_shared,
                 parent_task_id=payload.parent_task_id, repeat_interval=payload.repeat_interval,
                 custom_next_at=payload.custom_next_at)
@@ -143,7 +149,8 @@ def _next_task_bundle(db: Session, task: Task) -> tuple[Task | None, list[Task]]
     if following is None:
         return None, []
     interval = "once" if task.repeat_interval == "custom" else task.repeat_interval
-    next_root = Task(family_id=task.family_id, created_by=task.created_by, title=task.title, notes=task.notes,
+    next_root = Task(family_id=task.family_id, workspace_owner_id=task.workspace_owner_id,
+        created_by=task.created_by, title=task.title, notes=task.notes,
         due_at=following, repeat_interval=interval, custom_next_at=None, is_shared=task.is_shared,
         parent_task_id=None, recurrence_root_id=task.recurrence_root_id or task.id,
         is_completed=False, is_archived=False)
@@ -156,7 +163,8 @@ def _next_task_bundle(db: Session, task: Task) -> tuple[Task | None, list[Task]]
             continue
         child_due = child.due_at + offset if child.due_at is not None else None
         next_children.append(Task(
-            family_id=child.family_id, created_by=child.created_by, title=child.title,
+            family_id=child.family_id, workspace_owner_id=child.workspace_owner_id,
+            created_by=child.created_by, title=child.title,
             notes=child.notes, due_at=child_due, repeat_interval="once",
             custom_next_at=None, is_shared=child.is_shared, parent_task_id=next_root.id,
             recurrence_root_id=None, is_completed=False, is_archived=False,
