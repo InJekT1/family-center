@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from ...modules.family.service import get_family_overview
-from ...modules.identity.dependencies import build_current_user_dependency
+from ...core.workspaces import resolve_workspace_actor
 from ...modules.identity.models import User
 from ...modules.tasks.service import list_family_tasks, serialize_task
 from ...modules.calendar.service import list_family_events, serialize_event
@@ -19,45 +19,47 @@ from ...modules.home.module import list_home_items, list_home_reminders
 
 def build_dashboard_router(session_dependency):
     router = APIRouter(prefix="/api/v2/dashboard", tags=["dashboard"])
-    current_user = build_current_user_dependency(session_dependency)
+    workspace_actor = resolve_workspace_actor(session_dependency)
 
     @router.get("/snapshot")
     def get_dashboard_snapshot(
         request: Request,
-        user: User = Depends(current_user),
+        actor=Depends(workspace_actor),
         db: Session = Depends(session_dependency),
     ):
+        user = actor.user
+        permissions = actor.permissions
         settings = request.app.state.settings
         try:
             today = datetime.now(ZoneInfo(settings.timezone_name)).date()
         except Exception:
             today = datetime.now(ZoneInfo("UTC")).date()
 
-        tasks = list_family_tasks(db, user, include_completed=True)
+        tasks = list_family_tasks(db, user, include_completed=True) if permissions.get("can_tasks") else []
         events = list_family_events(
             db, user,
             from_at=datetime.combine(today, time.min),
             to_at=datetime.combine(today + timedelta(days=30), time.max),
-        )
+        ) if permissions.get("can_tasks") else []
         open_tasks = [task for task in tasks if not task.is_completed]
         completed_tasks = [task for task in tasks if task.is_completed]
         shopping_items = [
             item for item in list_items(db, user, include_purchased=True)
             if item.receipt_id is None
-        ]
+        ] if permissions.get("can_shopping") else []
         shopping_active_count = sum(1 for item in shopping_items if not item.is_purchased)
-        weekly_meals = list_week(db, user)
+        weekly_meals = list_week(db, user) if permissions.get("can_shopping") else []
         # Meal plans can be scheduled up to a year ahead (the recipe date picker uses the same horizon).
-        dated_meals = list_dated_slots(db, user, today, today + timedelta(days=366))
-        recipes = list_recipes(db, user)
-        family = get_family_overview(db, user)
+        dated_meals = list_dated_slots(db, user, today, today + timedelta(days=366)) if permissions.get("can_shopping") else []
+        recipes = list_recipes(db, user) if permissions.get("can_recipes") else []
+        family = get_family_overview(db, user) if permissions.get("can_home") else None
         serialized_events = [serialize_event(event) for event in events]
         serialized_tasks = [serialize_task(task) for task in open_tasks[:8]]
-        birthday_items = list_birthdays(db, user, today)
-        health_items = list_health_records(db, user)
-        health_reminders = list_upcoming_reminders(db, user, today)
-        home_items = list_home_items(db, user)
-        home_reminders = list_home_reminders(db, user, today)
+        birthday_items = list_birthdays(db, user, today) if permissions.get("can_home") else []
+        health_items = list_health_records(db, user) if permissions.get("can_health") else []
+        health_reminders = list_upcoming_reminders(db, user, today) if permissions.get("can_health") else []
+        home_items = list_home_items(db, user) if permissions.get("can_home") else []
+        home_reminders = list_home_reminders(db, user, today) if permissions.get("can_home") else []
         priorities = []
         local_now = datetime.now(ZoneInfo(settings.timezone_name)).replace(tzinfo=None)
         for task in open_tasks:
