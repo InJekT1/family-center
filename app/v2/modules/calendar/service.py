@@ -26,7 +26,7 @@ def _allowed_ids(event: CalendarEvent) -> set[int]:
 def can_view_event(event: CalendarEvent, user: User) -> bool:
     if user.family_id is None:
         return event.family_id is None and event.created_by == user.id
-    if not getattr(user, "workspace_is_owner", True):
+    if getattr(user, "workspace_is_guest", False):
         allowed = _allowed_ids(event)
         return bool(
             event.family_id == user.family_id and event.is_shared
@@ -81,7 +81,7 @@ def list_agenda(db: Session, user: User, from_at: datetime | None = None,
     tasks = serialize_tasks(
         task_repository.list_calendar_tasks(
             db, user.family_id, user.id, from_at, to_at, include_completed, include_undated,
-            bool(getattr(user, "workspace_is_owner", True)),
+            not bool(getattr(user, "workspace_is_guest", False)),
         ), db
     )
     progress = task_repository.get_subtask_progress(
