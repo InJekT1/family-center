@@ -267,5 +267,45 @@ class V2HealthApiTests(unittest.TestCase):
         self.assertEqual(self.owner.get("/api/v2/health/records/reminders?days=500").status_code, 422)
 
 
+    def test_standalone_user_can_manage_private_growth_measurements(self):
+        headers = {"x-csrf-token": self._csrf(self.outsider)}
+        created = self.outsider.post("/api/v2/health/records/measurements", json={
+            "member_name": "Личный профиль", "measured_on": date.today().isoformat(),
+            "height_cm": 92.5, "weight_kg": 13.2, "notes": "Личная запись",
+        }, headers=headers)
+        self.assertEqual(created.status_code, 201, created.text)
+        measurement_id = created.json()["id"]
+        self.assertEqual(len(self.outsider.get("/api/v2/health/records/measurements").json()["items"]), 1)
+        self.assertEqual(self.owner.get("/api/v2/health/records/measurements").json()["items"], [])
+
+        updated = self.outsider.patch(
+            f"/api/v2/health/records/measurements/{measurement_id}",
+            json={"member_name": "Личный профиль", "measured_on": date.today().isoformat(),
+                  "height_cm": 93.0, "weight_kg": 13.4, "notes": "Обновлено"},
+            headers=headers,
+        )
+        self.assertEqual(updated.status_code, 200, updated.text)
+        self.assertEqual(updated.json()["height_cm"], 93.0)
+
+        rejected_create = self.outsider.post("/api/v2/health/records/measurements", json={
+            "member_name": "Не общая запись", "measured_on": date.today().isoformat(),
+            "height_cm": 90, "is_shared": True,
+        }, headers=headers)
+        self.assertEqual(rejected_create.status_code, 422, rejected_create.text)
+
+        rejected_update = self.outsider.patch(
+            f"/api/v2/health/records/measurements/{measurement_id}",
+            json={"member_name": "Личный профиль", "measured_on": date.today().isoformat(),
+                  "height_cm": 93.0, "weight_kg": 13.4, "is_shared": True},
+            headers=headers,
+        )
+        self.assertEqual(rejected_update.status_code, 422, rejected_update.text)
+
+        removed = self.outsider.delete(
+            f"/api/v2/health/records/measurements/{measurement_id}", headers=headers
+        )
+        self.assertEqual(removed.status_code, 204)
+
+
 if __name__ == "__main__":
     unittest.main()
