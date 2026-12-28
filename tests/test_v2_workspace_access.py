@@ -209,7 +209,7 @@ class WorkspaceAccessApiTests(unittest.TestCase):
 
         headers = {"x-csrf-token": self.csrf}
         owner_item = self.client.post("/api/v2/shopping/items", headers=headers, json={
-            "title": "Покупка семьи",
+            "title": "Покупка семьи", "is_shared": True,
         })
         owner_meal = self.client.put("/api/v2/meals/week/0/breakfast", headers=headers, json={
             "custom_title": "Общий завтрак",
@@ -287,7 +287,7 @@ class WorkspaceAccessApiTests(unittest.TestCase):
             vehicles = guest.get("/api/v2/vehicles", headers=selected)
             self.assertEqual(vehicles.status_code, 200, vehicles.text)
             statuses = guest.get("/api/v2/family/status", headers=selected)
-            self.assertEqual(statuses.status_code, 200, statuses.text)
+            self.assertEqual(statuses.status_code, 403, statuses.text)
             chat_denied = guest.get("/api/v2/chat/rooms", headers=selected)
             self.assertEqual(chat_denied.status_code, 403, chat_denied.text)
             health_denied = guest.get("/api/v2/health/medication-courses", headers=selected)
@@ -383,7 +383,7 @@ class WorkspaceAccessApiTests(unittest.TestCase):
         })
         shared = self.client.post("/api/v2/finance/transactions", headers=headers, json={
             "entry_type": "expense", "category": "Общий расход", "amount": 300,
-            "is_personal": False,
+            "is_personal": False, "is_shared": True,
         })
         self.assertEqual(private.status_code, 201, private.text)
         self.assertEqual(shared.status_code, 201, shared.text)
