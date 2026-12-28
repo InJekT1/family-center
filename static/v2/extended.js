@@ -30,177 +30,322 @@
   }
   let ctx=null, dashboardSnapshot=null, rooms=[], courses=[], members=[], roomId=null, courseId=null;
   let workspaceIsGuest=false, canViewFamilyStatus=false;
-  let vehicleLogs=[], activeVehicleId=null, vehiclePreviousId=null, vehicleCreating=false, vehicleLogTotal=0, vehicleLogOffset=0, vehicleLogLimit=20, medicationMemberFilter="", medicationStateFilter="all", medicationCoursesExpanded=false, chatMessageSearch="", chatPollTimer=null, chatPollPending=false;
+  let vehicleLogs=[], activeVehicleId=null, vehiclePreviousId=null, vehicleCreating=false, vehicleActiveTab="journal", vehicleLogTotal=0, vehicleLogOffset=0, vehicleLogLimit=20, medicationMemberFilter="", medicationStateFilter="all", medicationCoursesExpanded=false, chatMessageSearch="", chatPollTimer=null, chatPollPending=false;
 
   function renderVehicle(data) {
-    const summary=$("vehicle-summary"), logs=$("vehicle-log-list"), form=$("vehicle-form");
-    if(!summary||!logs||!form)return;
-    const vehicles=data.vehicles||[];
-    const v=data.vehicle;
+    const summary=$("vehicle-summary"),logs=$("vehicle-log-list"),form=$("vehicle-form");
+    const slot=$("vehicle-form-slot"),workspace=$("vehicle-workspace"),card=$("vehicle-card");
+    if(!summary||!logs||!form||!slot||!workspace||!card)return;
+    const vehicles=data.vehicles||[],v=data.vehicle;
     summary.replaceChildren();
-    if(vehicles.length>1){
-      const picker=document.createElement("select");picker.setAttribute("aria-label","Выбрать автомобиль");
-      vehicles.forEach(item=>{const option=document.createElement("option");option.value=String(item.id);option.textContent=item.name+(item.make_model?" · "+item.make_model:"");picker.append(option);});
-      picker.value=String(v?.id??activeVehicleId??"");
-      picker.addEventListener("change",()=>{activeVehicleId=Number(picker.value);loadAll();});
-      summary.append(picker);
-    }
-    const add=document.createElement("button");add.type="button";add.className="fc-small-button";add.textContent="＋ Добавить автомобиль";
-    add.addEventListener("click",()=>{
-      vehiclePreviousId=activeVehicleId;activeVehicleId=null;vehicleCreating=true;
-      form.reset();
-      form.elements.oil_interval.value="10000";
-      form.elements.current_mileage.value="0";
-      form.elements.last_oil_mileage.value="0";
-      if(form.elements.is_shared)form.elements.is_shared.checked=false;
-      form.elements.name.maxLength=120;form.elements.make_model.maxLength=160;form.elements.plate.maxLength=24;
-      form.querySelector("button[type=submit]").textContent="Создать автомобиль";
-      form.querySelector("button[type=submit]").hidden=false;
-      let cancel=summary.querySelector("[data-vehicle-create-cancel]");
-      if(!cancel){cancel=document.createElement("button");cancel.type="button";cancel.className="fc-text-button";cancel.dataset.vehicleCreateCancel="true";cancel.textContent="Отмена";summary.append(cancel);}
-      cancel.hidden=vehicles.length===0;
-      cancel.onclick=()=>{
-        vehicleCreating=false;activeVehicleId=vehiclePreviousId;vehiclePreviousId=null;cancel.remove();
-        form.reset();form.querySelector("button[type=submit]").textContent="Сохранить";
-        loadAll();
-      };
-      form.scrollIntoView({behavior:"smooth",block:"center"});form.elements.name.focus();
-    });
-    summary.append(add);
-    if(v){
-      const removeVehicle=document.createElement("button");removeVehicle.type="button";removeVehicle.className="fc-text-button";removeVehicle.textContent="Удалить автомобиль";
-      bindTwoStepDelete(removeVehicle,async()=>{
-        await ctx.apiRequest("/api/v2/vehicles/"+v.id,{method:"DELETE"});
-        activeVehicleId=null;vehicleCreating=false;await loadAll();note("Автомобиль удалён.");
+    const money=value=>Number(value||0).toLocaleString("ru-RU",{minimumFractionDigits:2,maximumFractionDigits:2})+" ₽";
+    const number=value=>Number(value||0).toLocaleString("ru-RU",{maximumFractionDigits:1});
+    const setFormValues=item=>{
+      ["name","make_model","plate","current_mileage","oil_interval","last_oil_mileage","tank_volume","avg_consumption","fuel_price","work_days_per_month","commute_one_way_km","weekend_km_per_month"].forEach(key=>{
+        if(form.elements[key])form.elements[key].value=item?.[key]??({name:"",make_model:"",plate:"",current_mileage:0,oil_interval:10000,last_oil_mileage:0,tank_volume:55,avg_consumption:9.5,fuel_price:60,work_days_per_month:15,commute_one_way_km:0,weekend_km_per_month:0}[key]);
       });
-      summary.append(removeVehicle);
+      if(form.elements.is_shared)form.elements.is_shared.checked=Boolean(item?.is_shared);
+    };
+    const prepareCreate=()=>{
+      vehiclePreviousId=activeVehicleId;activeVehicleId=null;vehicleCreating=true;
+      setFormValues(null);
+      form.querySelector('button[type="submit"]').textContent="Сохранить автомобиль";
+      form.elements.plate.hidden=true;
+      ["fuel_price","last_oil_mileage","work_days_per_month","commute_one_way_km","weekend_km_per_month","is_shared"].forEach(key=>{
+        const el=form.elements[key];if(el)el.closest("label")?.setAttribute("hidden","");
+      });
+      slot.hidden=false;slot.append(form);workspace.hidden=true;
+      summary.replaceChildren();
+      const cancel=document.createElement("button");cancel.type="button";cancel.className="fc-text-button";cancel.textContent="Отмена";
+      cancel.addEventListener("click",()=>{vehicleCreating=false;activeVehicleId=vehiclePreviousId;vehiclePreviousId=null;loadAll();});
+      if(vehicles.length)summary.append(cancel);
+      form.scrollIntoView({behavior:"smooth",block:"center"});form.elements.name.focus();
+    };
+    if(!v){
+      vehicleCreating=false;slot.hidden=false;slot.append(form);workspace.hidden=true;
+      setFormValues(null);form.querySelector('button[type="submit"]').textContent="Сохранить автомобиль";
+      form.elements.plate.hidden=true;
+      ["fuel_price","last_oil_mileage","work_days_per_month","commute_one_way_km","weekend_km_per_month","is_shared"].forEach(key=>{
+        const el=form.elements[key];if(el)el.closest("label")?.setAttribute("hidden","");
+      });
+      const intro=document.createElement("div");intro.className="fc-vehicle-empty-intro";
+      const heading=document.createElement("strong");heading.textContent="Добавьте первый автомобиль";
+      const hint=document.createElement("p");hint.textContent="Укажите основные параметры — фонды и калькуляторы появятся после сохранения.";
+      intro.append(heading,hint);summary.append(intro);
+      empty(logs,"Журнал появится после создания автомобиля.");
+      $("vehicle-cost-summary")?.setAttribute("hidden","");
+      return;
     }
-    if(!v){const emptyState=document.createElement("p");emptyState.className="fc-list-empty";emptyState.textContent="Добавьте автомобиль, чтобы вести пробег, расходы и обслуживание.";summary.append(emptyState);empty(logs,"История заправок и обслуживания появится здесь.");return;}
-    const title=document.createElement("strong");title.textContent=[v.name,v.make_model].filter(Boolean).join(" · ");
-    const mileage=document.createElement("p");mileage.textContent="Пробег: "+Number(v.current_mileage).toLocaleString("ru-RU")+" км";
-    const left=Number(v.oil_remaining_km ?? (Number(v.last_oil_mileage)+Number(v.oil_interval)-Number(v.current_mileage)));
-    const overdue=Boolean(v.oil_overdue) || left<0;
-    const dueSoon=Boolean(v.oil_due_soon) || (!overdue && left<=1000);
-    const oil=document.createElement("p");oil.className=overdue||dueSoon?"fc-extended-warning":"fc-form-hint";
-    oil.textContent=overdue?"Замена масла просрочена на "+Math.max(0,Number(v.current_mileage)-Number(v.oil_due_at ?? (Number(v.last_oil_mileage)+Number(v.oil_interval)))).toLocaleString("ru-RU")+" км":dueSoon?"Скоро замена масла · осталось "+left.toLocaleString("ru-RU")+" км":"До замены масла: "+left.toLocaleString("ru-RU")+" км";
-    summary.append(title,mileage,oil);
-    if(!form.contains(document.activeElement)){
-      form.elements.name.maxLength=120;form.elements.make_model.maxLength=160;form.elements.plate.maxLength=24;
-      ["name","make_model","plate","current_mileage","oil_interval","last_oil_mileage"].forEach(k=>{form.elements[k].value=v[k]??"";});
-      if(form.elements.is_shared)form.elements.is_shared.checked=Boolean(v.is_shared);
+    vehicleCreating=false;
+    const overview=document.createElement("div");overview.className="fc-vehicle-overview";
+    const identity=document.createElement("div");identity.className="fc-vehicle-identity";
+    const title=document.createElement("strong");title.textContent=v.name;
+    const model=document.createElement("span");model.textContent=[v.make_model,v.plate].filter(Boolean).join(" · ")||"Марка и госномер не указаны";
+    const mileage=document.createElement("span");mileage.className="fc-vehicle-mileage";mileage.textContent=Number(v.current_mileage).toLocaleString("ru-RU")+" км";
+    const left=Number(v.oil_remaining_km??(Number(v.last_oil_mileage)+Number(v.oil_interval)-Number(v.current_mileage)));
+    const overdue=Boolean(v.oil_overdue)||left<0,dueSoon=Boolean(v.oil_due_soon)||(!overdue&&left<=1000);
+    const oil=document.createElement("span");oil.className="fc-vehicle-oil"+(overdue?" is-overdue":dueSoon?" is-warning":"");
+    oil.textContent=overdue?"Масло просрочено на "+Math.abs(left).toLocaleString("ru-RU")+" км":"Масло · осталось "+Math.max(0,left).toLocaleString("ru-RU")+" км";
+    identity.append(title,model,mileage,oil);overview.append(identity);
+    const actions=document.createElement("div");actions.className="fc-vehicle-overview-actions";
+    const edit=document.createElement("details");edit.className="fc-meal-tools fc-vehicle-edit";
+    const editSummary=document.createElement("summary");editSummary.textContent="Редактировать авто";
+    edit.append(editSummary);
+    setFormValues(v);
+    form.elements.plate.hidden=false;
+    ["fuel_price","last_oil_mileage","work_days_per_month","commute_one_way_km","weekend_km_per_month","is_shared"].forEach(key=>{
+      const el=form.elements[key];if(el)el.closest("label")?.removeAttribute("hidden");
+    });
+    form.querySelector('button[type="submit"]').textContent="Сохранить изменения";
+    edit.append(form);slot.hidden=true;edit.addEventListener("toggle",()=>{if(edit.open)form.elements.name.focus();});
+    actions.append(edit);
+    if(vehicles.length>1){
+      const picker=document.createElement("select");picker.className="fc-vehicle-picker";picker.setAttribute("aria-label","Выбрать автомобиль");
+      vehicles.forEach(item=>{const option=document.createElement("option");option.value=String(item.id);option.textContent=item.name;picker.append(option);});
+      picker.value=String(v.id);picker.addEventListener("change",()=>{activeVehicleId=Number(picker.value);loadAll();});actions.append(picker);
     }
-    vehicleLogs=data.logs||[];vehicleLogTotal=Number(data.logTotal??vehicleLogs.length);
-    const serviceRows=vehicleLogs.filter(item=>item.log_type==="service").sort((a,b)=>
-      String(b.event_date||"").localeCompare(String(a.event_date||""))||Number(b.mileage||0)-Number(a.mileage||0));
-    const lastService=serviceRows[0];
-    const yearAgo=new Date();yearAgo.setDate(yearAgo.getDate()-365);
-    const serviceSpend=vehicleLogs.filter(item=>["service","repair"].includes(item.log_type)&&
-      String(item.event_date||"")>=yearAgo.toLocaleDateString("sv-SE")).reduce((sum,item)=>sum+Number(item.amount||0),0);
-    const serviceInsight=document.createElement("p");serviceInsight.className="fc-form-hint";
-    serviceInsight.textContent=(lastService
-      ? "Последнее ТО: "+dateLabel(lastService.event_date)+" · "+Number(lastService.mileage).toLocaleString("ru-RU")+" км"
-      : "История ТО пока не заполнена")+
-      " · ТО и ремонт за 12 месяцев: "+serviceSpend.toLocaleString("ru-RU")+" ₽";
-    summary.append(serviceInsight);
+    const add=document.createElement("button");add.type="button";add.className="fc-text-button";add.textContent="＋ Добавить авто";add.addEventListener("click",prepareCreate);actions.append(add);
+    const remove=document.createElement("button");remove.type="button";remove.className="fc-text-button";remove.textContent="Удалить авто";
+    bindTwoStepDelete(remove,async()=>{await ctx.apiRequest("/api/v2/vehicles/"+v.id,{method:"DELETE"});activeVehicleId=null;await loadAll();note("Автомобиль удалён.");});
+    actions.append(remove);overview.append(actions);summary.append(overview);
+    workspace.hidden=false;
+    $("vehicle-cost-summary")?.removeAttribute("hidden");
 
-    const maintenancePanel=document.createElement("section");
-    maintenancePanel.className="fc-vehicle-maintenance";
-    const maintenanceTitle=document.createElement("strong");
-    maintenanceTitle.textContent="Регламент обслуживания";
-    const maintenanceHint=document.createElement("p");
-    maintenanceHint.className="fc-form-hint";
-    maintenanceHint.textContent="Контроль по пробегу и календарю: масло, фильтры, тормоза, шины, аккумулятор и другие работы.";
-    const maintenanceList=document.createElement("div");
-    maintenanceList.className="fc-vehicle-maintenance-list";
-    const addRule=document.createElement("button");
-    addRule.type="button";addRule.className="fc-small-button";addRule.textContent="＋ Добавить регламент";
-    const maintenanceEditor=document.createElement("div");maintenanceEditor.className="fc-vehicle-maintenance-editor";
-    function openMaintenanceEditor(rule=null) {
+    // Keep the tab selection while refreshing balances or journal rows.
+    const tabs=Array.from(workspace.querySelectorAll("[data-vehicle-tab]"));
+    const panels={journal:$("vehicle-panel-journal"),monthly:$("vehicle-panel-monthly"),trip:$("vehicle-panel-trip")};
+    const activateTab=name=>{
+      vehicleActiveTab=name;
+      tabs.forEach(button=>{const active=button.dataset.vehicleTab===name;button.classList.toggle("is-active",active);button.setAttribute("aria-selected",String(active));});
+      Object.entries(panels).forEach(([key,panel])=>{if(panel)panel.hidden=key!==name;});
+    };
+    tabs.forEach(button=>{if(!button.dataset.bound){button.addEventListener("click",()=>activateTab(button.dataset.vehicleTab));button.dataset.bound="true";}});
+    activateTab(vehicleActiveTab);
+
+    // Fuel and maintenance funds are real finance accounts in the active workspace.
+    const fundWrap=$("vehicle-funds"),general=$("vehicle-general-balance"),rollover=$("vehicle-rollover-fuel");
+    const renderFunds=funds=>{
+      if(!fundWrap)return;
+      const items=funds.items||[];fundWrap.replaceChildren();
+      if(general)general.textContent="Общий бюджет: "+money(funds.general_budget_balance);
+      const fuel=items.find(item=>item.name==="Бензин"),maintenance=items.find(item=>item.name==="ТО и ремонт");
+      [fuel,maintenance].filter(Boolean).forEach(item=>{
+        const box=document.createElement("article");box.className="fc-vehicle-fund";
+        const name=document.createElement("span");name.textContent=item.name;
+        const balance=document.createElement("strong");balance.textContent=money(item.balance);
+        const topup=document.createElement("button");topup.type="button";topup.className="fc-small-button";topup.textContent="+ Пополнить";
+        const editor=document.createElement("form");editor.className="fc-vehicle-fund-topup";editor.hidden=true;
+        const amount=document.createElement("input");amount.type="number";amount.name="amount";amount.min="0.01";amount.step="0.01";amount.max="100000000";amount.placeholder="Сумма, ₽";amount.required=true;
+        const save=document.createElement("button");save.type="submit";save.className="fc-small-button";save.textContent="Перевести";
+        const cancel=document.createElement("button");cancel.type="button";cancel.className="fc-text-button";cancel.textContent="Отмена";
+        cancel.addEventListener("click",()=>{editor.hidden=true;topup.hidden=false;});
+        editor.append(amount,save,cancel);
+        topup.addEventListener("click",()=>{editor.hidden=false;topup.hidden=true;amount.focus();});
+        editor.addEventListener("submit",async event=>{
+          event.preventDefault();const value=Number(amount.value);
+          if(!Number.isFinite(value)||value<=0||Math.round(value*100)!==value*100){note("Введите сумму с точностью до копеек.");return;}
+          save.disabled=true;
+          try{await ctx.apiRequest("/api/v2/vehicles/funds/topup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fund_name:item.name,amount:value})});await loadAll();note("Фонд «"+item.name+"» пополнен.");}
+          catch(error){note(error.message);save.disabled=false;}
+        });
+        box.append(name,balance,topup,editor);fundWrap.append(box);
+      });
+      if(rollover){rollover.hidden=!fuel||Number(fuel.balance)<=0;rollover.disabled=false;}
+      if(!items.length)empty(fundWrap,"Автомобильные фонды пока недоступны.");
+    };
+    if(fundWrap&&!fundWrap.dataset.initialized){
+      rollover?.addEventListener("click",async()=>{
+        rollover.disabled=true;
+        try{await ctx.apiRequest("/api/v2/vehicles/funds/rollover-fuel",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});await loadAll();note("Остаток фонда «Бензин» перенесён в «ТО и ремонт».");}
+        catch(error){note(error.message);rollover.disabled=false;}
+      });
+      fundWrap.dataset.initialized="true";
+    }
+    ctx.apiRequest("/api/v2/vehicles/funds").then(renderFunds).catch(error=>{
+      if(fundWrap)empty(fundWrap,"Фонды недоступны: "+error.message);
+      if(general)general.textContent="Общий бюджет: —";
+    });
+
+    // Monthly fuel calculator.
+    const monthlyIds=["vehicle-month-days","vehicle-month-commute","vehicle-month-weekend","vehicle-month-consumption","vehicle-month-price"];
+    const monthlyValues=[v.work_days_per_month??15,v.commute_one_way_km??0,v.weekend_km_per_month??0,v.avg_consumption??9.5,v.fuel_price??60];
+    monthlyIds.forEach((id,index)=>{const el=$(id);if(el)el.value=String(monthlyValues[index]);});
+    const calculateMonth=()=>{
+      const days=Number($("vehicle-month-days")?.value||0),commute=Number($("vehicle-month-commute")?.value||0),weekend=Number($("vehicle-month-weekend")?.value||0);
+      const consumption=Number($("vehicle-month-consumption")?.value||0),price=Number($("vehicle-month-price")?.value||0);
+      const distance=days*commute*2+weekend,litres=distance*consumption/100,base=litres*price,total=base*1.1;
+      if($("vehicle-month-distance"))$("vehicle-month-distance").textContent=number(distance)+" км";
+      if($("vehicle-month-litres"))$("vehicle-month-litres").textContent=number(litres)+" л";
+      if($("vehicle-month-base"))$("vehicle-month-base").textContent=money(base);
+      if($("vehicle-month-total"))$("vehicle-month-total").textContent=money(total);
+      return {days,commute,weekend,consumption,price,distance,litres,base,total};
+    };
+    monthlyIds.forEach(id=>{const el=$(id);if(el&&!el.dataset.bound){el.addEventListener("input",calculateMonth);el.dataset.bound="true";}});
+    calculateMonth();
+    const saveMonth=$("vehicle-month-save-topup");
+    if(saveMonth&&!saveMonth.dataset.bound){
+      saveMonth.addEventListener("click",async()=>{
+        const calc=calculateMonth();
+        if(!Number.isFinite(calc.total)||calc.total<=0){note("Заполните параметры месячного пробега и расхода.");return;}
+        const button=saveMonth;button.disabled=true;
+        try{
+          const values=Object.fromEntries(new FormData(form));
+          ["current_mileage","oil_interval","last_oil_mileage","tank_volume","avg_consumption","fuel_price","work_days_per_month","commute_one_way_km","weekend_km_per_month"].forEach(key=>values[key]=Number(values[key]||0));
+          values.work_days_per_month=calc.days;values.commute_one_way_km=calc.commute;values.weekend_km_per_month=calc.weekend;
+          values.avg_consumption=calc.consumption;values.fuel_price=calc.price;values.is_shared=Boolean(form.elements.is_shared?.checked);
+          await ctx.apiRequest("/api/v2/vehicles/"+v.id,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(values)});
+          await ctx.apiRequest("/api/v2/vehicles/funds/topup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fund_name:"Бензин",amount:Number(calc.total.toFixed(2))})});
+          await loadAll();note("Параметры сохранены, фонд «Бензин» пополнен на "+money(calc.total)+".");
+        }catch(error){note(error.message);}
+        finally{button.disabled=false;}
+      });
+      saveMonth.dataset.bound="true";
+    }
+
+    // Long-distance trip calculator with a protected 15% tank reserve.
+    const tripDefaults={"vehicle-trip-distance":710,"vehicle-trip-tank":v.tank_volume??55,"vehicle-trip-level":100,"vehicle-trip-consumption":v.avg_consumption??9.5,"vehicle-trip-price":v.fuel_price??60};
+    Object.entries(tripDefaults).forEach(([id,value])=>{const el=$(id);if(el&&(!el.dataset.userEdited||id!=="vehicle-trip-distance"))el.value=String(value);});
+    const calculateTrip=()=>{
+      const distance=Math.max(0,Number($("vehicle-trip-distance")?.value||0)),tank=Math.max(0,Number($("vehicle-trip-tank")?.value||0));
+      const level=Math.min(100,Math.max(0,Number($("vehicle-trip-level")?.value||0))),consumption=Math.max(0,Number($("vehicle-trip-consumption")?.value||0));
+      const price=Math.max(0,Number($("vehicle-trip-price")?.value||0)),reserveLitres=tank*.15;
+      const currentLitres=tank*level/100,usableCurrent=Math.max(0,currentLitres-reserveLitres);
+      const initialRange=consumption>0?usableCurrent/consumption*100:0;
+      const fullRange=consumption>0?tank*.85/consumption*100:0;
+      const physicalLitres=distance*consumption/100,requiredLitres=physicalLitres*1.1,totalCost=requiredLitres*price;
+      if($("vehicle-trip-litres"))$("vehicle-trip-litres").textContent=number(requiredLitres)+" л";
+      if($("vehicle-trip-cost"))$("vehicle-trip-cost").textContent=money(totalCost);
+      if($("vehicle-trip-range"))$("vehicle-trip-range").textContent=number(initialRange)+" км";
+      const stops=[];
+      if(distance>initialRange&&fullRange>0){
+        let at=initialRange,index=1;
+        while(at<distance&&index<=100){
+          const remaining=Math.max(0,distance-at),fuelToAdd=Math.min(tank*.85,remaining*consumption/100*1.1);
+          stops.push({km:Math.round(at),litres:fuelToAdd});at+=fullRange;index+=1;
+        }
+      }
+      const target=$("vehicle-trip-stops");
+      if(target){
+        target.replaceChildren();
+        const intro=document.createElement("strong");intro.textContent=stops.length?"План дозаправок":"Остановки на АЗС не требуются";
+        target.append(intro);
+        if(stops.length){
+          const list=document.createElement("ol");
+          stops.forEach((stop,index)=>{const li=document.createElement("li");li.textContent=(index+1)+"-я заправка примерно на "+number(stop.km)+" км пути · долить "+number(stop.litres)+" л";list.append(li);});
+          target.append(list);
+        }else{
+          const hint=document.createElement("p");hint.textContent="Доступный запас хода на текущем топливе покрывает маршрут с резервом 15% бака.";target.append(hint);
+        }
+      }
+      return {distance,tank,level,consumption,price,requiredLitres,totalCost,initialRange,stops};
+    };
+    ["vehicle-trip-distance","vehicle-trip-tank","vehicle-trip-level","vehicle-trip-consumption","vehicle-trip-price"].forEach(id=>{
+      const el=$(id);if(el&&!el.dataset.bound){el.addEventListener("input",()=>{el.dataset.userEdited="true";calculateTrip();});el.dataset.bound="true";}
+    });
+    workspace.querySelectorAll("[data-trip-distance]").forEach(button=>{if(!button.dataset.bound){button.addEventListener("click",()=>{$("vehicle-trip-distance").value=button.dataset.tripDistance;$("vehicle-trip-distance").dataset.userEdited="true";calculateTrip();});button.dataset.bound="true";}});
+    calculateTrip();
+
+    // Record entry: choose which account pays for the expense.
+    const logForm=$("vehicle-log-form");
+    if(logForm){
+      if(logForm.elements.event_date&&!logForm.elements.event_date.value)logForm.elements.event_date.value=new Date().toLocaleDateString("sv-SE");
+      if(logForm.elements.mileage&&!logForm.elements.mileage.value)logForm.elements.mileage.value=String(v.current_mileage);
+      if(!logForm.dataset.typeBound){
+        logForm.elements.log_type.addEventListener("change",()=>{
+          logForm.elements.fund_source.value=logForm.elements.log_type.value==="fuel"?"fuel":["service","repair","insurance"].includes(logForm.elements.log_type.value)?"maintenance":"general";
+        });
+        logForm.dataset.typeBound="true";
+      }
+    }
+
+    // Maintenance rules and completion editor.
+    const maintenanceList=$("vehicle-maintenance-list"),maintenanceEditor=$("vehicle-maintenance-editor"),addRule=$("vehicle-add-maintenance");
+    const openMaintenanceEditor=rule=>{
+      if(!maintenanceEditor)return;
       maintenanceEditor.replaceChildren();
-      const editor=document.createElement("form");editor.className="fc-inline-form fc-vehicle-maintenance-form";
-      const itemField=makeField("Название работы","item_name","text",rule?.item_name||"",{maxlength:160,required:true});
+      const editor=document.createElement("form");editor.className="fc-inline-form";
+      const nameField=makeField("Название работы","item_name","text",rule?.item_name||"",{maxlength:160,required:true});
       const kmField=makeField("Интервал, км","interval_km","number",rule?.interval_km??"",{min:1000,max:500000,step:1});
-      const monthsField=makeField("Интервал, месяцев","interval_months","number",rule?.interval_months??"",{min:1,max:120,step:1});
+      const monthField=makeField("Интервал, месяцев","interval_months","number",rule?.interval_months??"",{min:1,max:120,step:1});
       const notesField=makeField("Заметка","notes","textarea",rule?.notes||"",{maxlength:1000,rows:2});
       const actions=document.createElement("div");actions.className="fc-inline-form-actions";
       const save=document.createElement("button");save.type="submit";save.className="fc-small-button";save.textContent="Сохранить";
-      const cancel=document.createElement("button");cancel.type="button";cancel.className="fc-text-button";cancel.textContent="Отмена";
-      cancel.addEventListener("click",()=>maintenanceEditor.replaceChildren());
-      actions.append(save,cancel);editor.append(itemField,kmField,monthsField,notesField,actions);
+      const cancel=document.createElement("button");cancel.type="button";cancel.className="fc-text-button";cancel.textContent="Отмена";cancel.addEventListener("click",()=>maintenanceEditor.replaceChildren());
+      actions.append(save,cancel);editor.append(nameField,kmField,monthField,notesField,actions);
       editor.addEventListener("submit",async event=>{
-        event.preventDefault();const fd=new FormData(editor);
-        const item_name=String(fd.get("item_name")||"").trim(),kmRaw=String(fd.get("interval_km")||"").trim(),monthsRaw=String(fd.get("interval_months")||"").trim();
-        const interval_km=kmRaw?Number(kmRaw):null,interval_months=monthsRaw?Number(monthsRaw):null;
-        if(!item_name||item_name.length>160){note("Название работы должно содержать до 160 символов.");return;}
-        if((interval_km!==null&&(!Number.isInteger(interval_km)||interval_km<1000||interval_km>500000))||
-           (interval_months!==null&&(!Number.isInteger(interval_months)||interval_months<1||interval_months>120))||
-           (interval_km===null&&interval_months===null)){note("Укажите корректный интервал по пробегу и/или времени.");return;}
+        event.preventDefault();const fd=new FormData(editor),item_name=String(fd.get("item_name")||"").trim();
+        const km=String(fd.get("interval_km")||"").trim(),months=String(fd.get("interval_months")||"").trim();
+        const interval_km=km?Number(km):null,interval_months=months?Number(months):null;
+        if(!item_name||item_name.length>160||(interval_km!==null&&(!Number.isInteger(interval_km)||interval_km<1000||interval_km>500000))||
+          (interval_months!==null&&(!Number.isInteger(interval_months)||interval_months<1||interval_months>120))||(interval_km===null&&interval_months===null)){
+          note("Проверьте название и интервал обслуживания.");return;
+        }
         save.disabled=true;
         const payload={item_name,interval_km,interval_months,notes:String(fd.get("notes")||"").slice(0,1000),
           is_active:rule?.is_active??true,last_service_mileage:rule?.last_service_mileage??null,last_service_date:rule?.last_service_date??null};
         try{
-          const endpoint="/api/v2/vehicles/"+v.id+"/maintenance"+(rule?"/"+rule.id:"");
-          await ctx.apiRequest(endpoint,{method:rule?"PATCH":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+          const url="/api/v2/vehicles/"+v.id+"/maintenance"+(rule?"/"+rule.id:"");
+          await ctx.apiRequest(url,{method:rule?"PATCH":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
           maintenanceEditor.replaceChildren();await loadAll();note(rule?"Регламент обновлён.":"Регламент добавлен.");
         }catch(error){note(error.message);save.disabled=false;}
       });
-      maintenanceEditor.append(editor);editor.scrollIntoView({behavior:"smooth",block:"center"});itemField.querySelector("input").focus();
-    }
-    addRule.addEventListener("click",()=>openMaintenanceEditor());
-    maintenancePanel.append(maintenanceTitle,maintenanceHint,addRule,maintenanceEditor,maintenanceList);
-    summary.append(maintenancePanel);
-    ctx.apiRequest("/api/v2/vehicles/"+v.id+"/maintenance").then(result=>{
-      if(!maintenancePanel.isConnected||Number(activeVehicleId??v.id)!==Number(v.id))return;
-      const items=result.items||[];
-      maintenanceList.replaceChildren();
-      items.forEach(rule=>{
-        const row=document.createElement("article");row.className="fc-finance-row";
-        const copy=document.createElement("span"),name=document.createElement("strong"),meta=document.createElement("small");
-        name.textContent=rule.item_name;
-        const due=[];
-        if(rule.remaining_km!==null)due.push(rule.remaining_km<0?"просрочено на "+Math.abs(rule.remaining_km).toLocaleString("ru-RU")+" км":"через "+Number(rule.remaining_km).toLocaleString("ru-RU")+" км");
-        if(rule.remaining_days!==null)due.push(rule.remaining_days<0?"просрочено на "+Math.abs(rule.remaining_days)+" дн.":"через "+rule.remaining_days+" дн.");
-        meta.textContent=(rule.is_active?(rule.overdue?"Просрочено":rule.due_soon?"Скоро":"В норме"):"Отключено")+" · "+due.join(" / ")+(rule.notes?" · "+rule.notes:"");
-        copy.append(name,meta);row.append(copy);
-        const complete=document.createElement("button");complete.type="button";complete.className="fc-small-button";complete.textContent="Отметить ТО";
-        complete.disabled=!rule.is_active;
-        const completionEditor=document.createElement("div");completionEditor.className="fc-vehicle-completion-editor";
-        complete.addEventListener("click",()=>{
-          completionEditor.replaceChildren();
-          const editor=document.createElement("form");editor.className="fc-inline-form fc-vehicle-completion-form";
-          const mileageField=makeField("Пробег, км","mileage","number",String(v.current_mileage),{min:Number(v.current_mileage),max:2000000,step:1,required:true});
-          const dateField=makeField("Дата выполнения","serviced_on","date",new Date().toLocaleDateString("sv-SE"),{required:true,max:new Date().toLocaleDateString("sv-SE")});
-          const amountField=makeField("Стоимость, ₽","amount","number","0",{min:0,max:100000000,step:"0.01",required:true});
-          const budgetLabel=document.createElement("label");budgetLabel.className="fc-inline-checkbox";
-          const budget=document.createElement("input");budget.type="checkbox";budget.name="add_to_budget";
-          const budgetText=document.createElement("span");budgetText.textContent="Учесть в бюджете";budgetLabel.append(budget,budgetText);
-          const actions=document.createElement("div");actions.className="fc-inline-form-actions";
-          const save=document.createElement("button");save.type="submit";save.className="fc-small-button";save.textContent="Подтвердить";
-          const cancel=document.createElement("button");cancel.type="button";cancel.className="fc-text-button";cancel.textContent="Отмена";
-          cancel.addEventListener("click",()=>completionEditor.replaceChildren());
-          actions.append(save,cancel);editor.append(mileageField,dateField,amountField,budgetLabel,actions);
-          editor.addEventListener("submit",async event=>{
-            event.preventDefault();const fd=new FormData(editor),mileage=Number(fd.get("mileage")),amount=Number(fd.get("amount"));
-            const serviced_on=String(fd.get("serviced_on")||"");
-            if(!Number.isInteger(mileage)||mileage<Number(v.current_mileage)||mileage>2000000){note("Пробег должен быть не меньше текущего показания.");return;}
-            if(!serviced_on||serviced_on>new Date().toLocaleDateString("sv-SE")||!Number.isFinite(amount)||amount<0||Math.round(amount*100)!==amount*100){note("Проверьте дату и стоимость обслуживания (точность до копеек).");return;}
-            if(budget.checked&&amount<=0){note("Для учёта в бюджете укажите сумму больше нуля.");return;}
-            save.disabled=true;
-            try{await ctx.apiRequest("/api/v2/vehicles/"+v.id+"/maintenance/"+rule.id+"/complete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({serviced_on,mileage,amount,add_to_budget:budget.checked})});completionEditor.replaceChildren();await loadAll();note("Обслуживание отмечено, следующий срок пересчитан.");}
-            catch(error){note(error.message);save.disabled=false;}
+      maintenanceEditor.append(editor);nameField.querySelector("input").focus();
+    };
+    if(addRule&&!addRule.dataset.bound){addRule.addEventListener("click",()=>openMaintenanceEditor(null));addRule.dataset.bound="true";}
+    if(maintenanceList){
+      empty(maintenanceList,"Загружаем регламент ТО…");
+      ctx.apiRequest("/api/v2/vehicles/"+v.id+"/maintenance").then(result=>{
+        if(!maintenanceList.isConnected||Number(activeVehicleId)!==Number(v.id))return;
+        maintenanceList.replaceChildren();
+        (result.items||[]).forEach(rule=>{
+          const row=document.createElement("article");row.className="fc-vehicle-maintenance-row";
+          const copy=document.createElement("div"),name=document.createElement("strong"),meta=document.createElement("small");
+          name.textContent=rule.item_name;
+          const due=[];
+          if(rule.remaining_km!==null)due.push(rule.remaining_km<0?"просрочено на "+Math.abs(rule.remaining_km)+" км":"через "+rule.remaining_km+" км");
+          if(rule.remaining_days!==null)due.push(rule.remaining_days<0?"просрочено на "+Math.abs(rule.remaining_days)+" дн.":"через "+rule.remaining_days+" дн.");
+          meta.textContent=(rule.is_active?(rule.overdue?"Просрочено":rule.due_soon?"Скоро":"В норме"):"Отключено")+" · "+due.join(" / ")+(rule.notes?" · "+rule.notes:"");
+          copy.append(name,meta);row.append(copy);
+          const complete=document.createElement("button");complete.type="button";complete.className="fc-small-button";complete.textContent="Отметить ТО";complete.disabled=!rule.is_active;
+          const completion=document.createElement("div");completion.className="fc-vehicle-completion-editor";
+          complete.addEventListener("click",()=>{
+            completion.replaceChildren();
+            const editor=document.createElement("form");editor.className="fc-inline-form";
+            const mileageField=makeField("Пробег, км","mileage","number",String(v.current_mileage),{min:v.current_mileage,max:2000000,required:true});
+            const dateField=makeField("Дата","serviced_on","date",new Date().toLocaleDateString("sv-SE"),{max:new Date().toLocaleDateString("sv-SE"),required:true});
+            const amountField=makeField("Стоимость, ₽","amount","number","0",{min:0,max:100000000,step:"0.01"});
+            const sourceField=makeField("Источник списания","fund_source","select","maintenance");
+            const source=sourceField.querySelector("select");source.append(new Option("Фонд «ТО и ремонт»","maintenance"),new Option("Общий бюджет","general"));
+            const budgetLabel=document.createElement("label");budgetLabel.className="fc-inline-checkbox";
+            const budget=document.createElement("input");budget.type="checkbox";budget.checked=true;
+            const textNode=document.createElement("span");textNode.textContent="Учесть расход в бюджете";budgetLabel.append(budget,textNode);
+            const actions=document.createElement("div");actions.className="fc-inline-form-actions";
+            const save=document.createElement("button");save.type="submit";save.className="fc-small-button";save.textContent="Подтвердить";
+            const cancel=document.createElement("button");cancel.type="button";cancel.className="fc-text-button";cancel.textContent="Отмена";cancel.addEventListener("click",()=>completion.replaceChildren());
+            actions.append(save,cancel);editor.append(mileageField,dateField,amountField,sourceField,budgetLabel,actions);
+            editor.addEventListener("submit",async event=>{
+              event.preventDefault();const fd=new FormData(editor),mileage=Number(fd.get("mileage")),amount=Number(fd.get("amount")||0),serviced_on=String(fd.get("serviced_on")||"");
+              if(!Number.isInteger(mileage)||mileage<Number(v.current_mileage)||mileage>2000000||!serviced_on||serviced_on>new Date().toLocaleDateString("sv-SE")||amount<0||Math.round(amount*100)!==amount*100){note("Проверьте пробег, дату и стоимость обслуживания.");return;}
+              if(budget.checked&&amount<=0){note("Для учёта расхода укажите стоимость больше нуля.");return;}
+              save.disabled=true;
+              try{
+                await ctx.apiRequest("/api/v2/vehicles/"+v.id+"/maintenance/"+rule.id+"/complete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({serviced_on,mileage,amount,add_to_budget:budget.checked,fund_source:String(fd.get("fund_source")||"maintenance")})});
+                completion.replaceChildren();await loadAll();note("Обслуживание отмечено.");
+              }catch(error){note(error.message);save.disabled=false;}
+            });
+            completion.append(editor);mileageField.querySelector("input").focus();
           });
-          completionEditor.append(editor);completionEditor.scrollIntoView({behavior:"smooth",block:"center"});mileageField.querySelector("input").focus();
+          row.append(complete,completion);
+          const editButton=document.createElement("button");editButton.type="button";editButton.className="fc-text-button";editButton.textContent="Изменить";editButton.addEventListener("click",()=>openMaintenanceEditor(rule));
+          const removeButton=document.createElement("button");removeButton.type="button";removeButton.className="fc-text-button";removeButton.textContent="Удалить";
+          bindTwoStepDelete(removeButton,async()=>{await ctx.apiRequest("/api/v2/vehicles/"+v.id+"/maintenance/"+rule.id,{method:"DELETE"});await loadAll();note("Регламент удалён.");});
+          row.append(editButton,removeButton);maintenanceList.append(row);
         });
-        row.append(complete,completionEditor);
-        const edit=document.createElement("button");edit.type="button";edit.className="fc-text-button";edit.textContent="Изменить";
-        edit.addEventListener("click",()=>openMaintenanceEditor(rule));
-        row.append(edit);
-        const remove=document.createElement("button");remove.type="button";remove.className="fc-text-button";remove.textContent="Удалить";
-        bindTwoStepDelete(remove,async()=>{await ctx.apiRequest("/api/v2/vehicles/"+v.id+"/maintenance/"+rule.id,{method:"DELETE"});await loadAll();note("Регламент удалён.");});
-        row.append(remove);maintenanceList.append(row);
-      });
-      if(!items.length)empty(maintenanceList,"Регламентов пока нет. Добавьте обслуживание по пробегу и/или времени.");
-    }).catch(error=>{empty(maintenanceList,"Не удалось загрузить регламент: "+error.message);});
+        if(!result.items?.length)empty(maintenanceList,"Регламентов пока нет.");
+      }).catch(error=>empty(maintenanceList,"Не удалось загрузить регламент: "+error.message));
+    }
+
+    // Filters remain tucked away until explicitly opened.
     const logFilter=$("vehicle-log-filter");
     if(logFilter&&!logFilter.dataset.initialized){logFilter.addEventListener("change",()=>{vehicleLogOffset=0;loadVehicleLogPage();});logFilter.dataset.initialized="true";}
     const pageSize=$("vehicle-log-page-size");
@@ -208,14 +353,15 @@
     ["vehicle-log-from","vehicle-log-to"].forEach(id=>{const control=$(id);if(control&&!control.dataset.initialized){control.addEventListener("change",()=>{vehicleLogOffset=0;loadVehicleLogPage();});control.dataset.initialized="true";}});
     ["vehicle-log-prev","vehicle-log-next"].forEach(id=>{const control=$(id);if(control&&!control.dataset.initialized){control.addEventListener("click",()=>{vehicleLogOffset=Math.max(0,vehicleLogOffset+(id==="vehicle-log-next"?vehicleLogLimit:-vehicleLogLimit));loadVehicleLogPage();});control.dataset.initialized="true";}});
     renderVehicleLogs();
-    const costSummary=$("vehicle-cost-summary");
-    if(costSummary)costSummary.textContent="Загружаю сводку расходов…";
-    if(activeVehicleId&&ctx?.apiRequest){
-      const monthKey=new Date().toLocaleDateString("sv-SE").slice(0,7);
-      ctx.apiRequest("/api/v2/vehicles/"+activeVehicleId+"/logs/summary?date_from="+monthKey+"-01&date_to="+new Date().toLocaleDateString("sv-SE"))
-        .then(result=>{if(costSummary&&Number(activeVehicleId)===Number(v.id)){const types={fuel:"Топливо",service:"ТО",repair:"Ремонт",insurance:"Страхование",other:"Прочее"};const byType=Object.entries(result.by_type||{}).map(([type,value])=>(types[type]||type)+": "+Number(value.count||0)+" · "+Number(value.amount||0).toLocaleString("ru-RU")+" ₽").join(" / ");costSummary.textContent="Записей в этом месяце: "+Number(result.total_count||0)+" · расходы по журналу: "+Number(result.total_amount||0).toLocaleString("ru-RU")+" ₽ · учтено в бюджете: "+Number(result.budgeted_amount||0).toLocaleString("ru-RU")+" ₽"+(byType?" · "+byType:"")+(result.cost_per_100km==null?" · стоимость на 100 км: недостаточно данных":" · ориентир на 100 км: "+Number(result.cost_per_100km).toLocaleString("ru-RU")+" ₽ ("+Number(result.mileage_delta_km).toLocaleString("ru-RU")+" км по журналу)");}})
-        .catch(error=>{if(costSummary)costSummary.textContent="Не удалось загрузить сводку расходов: "+error.message;});
-    }
+    const costSummary=$("vehicle-cost-summary");if(costSummary)costSummary.textContent="Загружаю сводку расходов…";
+    const monthKey=new Date().toLocaleDateString("sv-SE").slice(0,7);
+    ctx.apiRequest("/api/v2/vehicles/"+v.id+"/logs/summary?date_from="+monthKey+"-01&date_to="+new Date().toLocaleDateString("sv-SE"))
+      .then(result=>{
+        if(!costSummary||Number(activeVehicleId)!==Number(v.id))return;
+        const labels={fuel:"Топливо",service:"ТО",repair:"Ремонт",insurance:"Страхование",other:"Прочее"};
+        const byType=Object.entries(result.by_type||{}).map(([type,value])=>(labels[type]||type)+": "+Number(value.count||0)+" · "+money(value.amount)).join(" / ");
+        costSummary.textContent="Записей в этом месяце: "+Number(result.total_count||0)+" · расходы: "+money(result.total_amount)+" · учтено в бюджете: "+money(result.budgeted_amount)+(byType?" · "+byType:"");
+      }).catch(error=>{if(costSummary)costSummary.textContent="Не удалось загрузить сводку: "+error.message;});
   }
 
   function renderVehicleLogs() {
