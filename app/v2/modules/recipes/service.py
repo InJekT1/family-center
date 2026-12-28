@@ -72,6 +72,8 @@ def update_recipe(
     if recipe is None or recipe.owner_id != user.id:
         return None
     for field, value in payload.model_dump(exclude_unset=True).items():
+        if field == "is_shared" and user.family_id is None:
+            value = False
         setattr(recipe, field, value)
     db.commit()
     db.refresh(recipe)
