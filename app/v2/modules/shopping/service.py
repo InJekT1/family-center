@@ -539,9 +539,14 @@ def serialize_receipt(db: Session, receipt: ShoppingReceipt, include_items: bool
     lines = list(db.scalars(select(ShoppingReceiptLine).where(
         ShoppingReceiptLine.receipt_id == receipt.id,
     ).order_by(ShoppingReceiptLine.id)).all())
+    payer = db.get(User, receipt.paid_by_user_id)
+    creator = db.get(User, receipt.created_by)
     result = {
         "id": receipt.id, "store_name": receipt.store_name, "total": round(receipt.total, 2),
         "paid_by_user_id": receipt.paid_by_user_id,
+        "paid_by_name": payer.display_name if payer is not None else None,
+        "created_by": receipt.created_by,
+        "created_by_name": creator.display_name if creator is not None else None,
         "finance_transaction_id": receipt.finance_transaction_id,
         "purchased_at": receipt.purchased_at.isoformat(),
         "item_count": len(lines),
