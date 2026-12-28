@@ -13,9 +13,9 @@ from .schemas import EventCreate, EventUpdate
 def _can_manage_event(user: User, event: CalendarEvent) -> bool:
     if event.created_by == user.id:
         return True
-    if hasattr(user, "workspace_is_owner"):
-        return bool(user.workspace_is_owner)
-    return bool(user.is_admin)
+    if getattr(user, "workspace_is_guest", False):
+        return False
+    return bool(getattr(user, "workspace_is_owner", False) or user.is_admin)
 
 
 
