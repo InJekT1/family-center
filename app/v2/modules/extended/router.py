@@ -366,7 +366,7 @@ def build_extended_router(session_dependency):
         due_at = item.last_oil_mileage + item.oil_interval
         remaining = due_at - item.current_mileage
         return {
-            **{k: getattr(item, k) for k in ("id", "name", "make_model", "plate", "current_mileage", "oil_interval", "last_oil_mileage")},
+            **{k: getattr(item, k) for k in ("id", "name", "make_model", "plate", "current_mileage", "oil_interval", "last_oil_mileage", "is_shared")},
             "oil_due_at": due_at,
             "oil_remaining_km": max(0, remaining),
             "oil_overdue": remaining < 0,
@@ -405,9 +405,11 @@ def build_extended_router(session_dependency):
     def create_vehicle(payload: VehiclePayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
         if payload.last_oil_mileage > payload.current_mileage:
             raise HTTPException(status_code=422, detail="Пробег после замены масла не может быть больше текущего")
-        if getattr(user, "workspace_is_guest", False) and not payload.is_shared:
-            raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие автомобили")
-        item = VehicleProfile(family_id=user.family_id, owner_id=user.id, workspace_owner_id=workspace_owner_id(user), **payload.model_dump())
+        vehicle_values = payload.model_dump()
+        if getattr(user, "workspace_is_guest", False):
+            vehicle_values["is_shared"] = True
+        item = VehicleProfile(family_id=user.family_id, owner_id=user.id,
+                              workspace_owner_id=workspace_owner_id(user), **vehicle_values)
         db.add(item)
         db.commit()
         db.refresh(item)
@@ -418,13 +420,14 @@ def build_extended_router(session_dependency):
         item = _get_vehicle(db, user, vehicle_id)
         if item is None:
             raise HTTPException(status_code=404, detail="Автомобиль не найден")
-        if getattr(user, "workspace_is_guest", False) and not payload.is_shared:
-            raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие автомобили")
         if not _can_manage_owned_workspace_record(user, item):
             raise HTTPException(status_code=403, detail="Изменять автомобиль может его владелец или администратор")
         if payload.last_oil_mileage > payload.current_mileage:
             raise HTTPException(status_code=422, detail="Пробег после замены масла не может быть больше текущего")
-        for key, value in payload.model_dump().items():
+        vehicle_values = payload.model_dump()
+        if getattr(user, "workspace_is_guest", False):
+            vehicle_values["is_shared"] = True
+        for key, value in vehicle_values.items():
             setattr(item, key, value)
         item.updated_at = datetime.utcnow()
         db.commit()
@@ -767,16 +770,21 @@ def build_extended_router(session_dependency):
     def put_vehicle(payload: VehiclePayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
         if payload.last_oil_mileage > payload.current_mileage:
             raise HTTPException(status_code=422, detail="Пробег после замены масла не может быть больше текущего")
-        if getattr(user, "workspace_is_guest", False) and not payload.is_shared:
-            raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие автомобили")
         item = db.scalar(select(VehicleProfile).where(*_vehicle_scope(VehicleProfile, user)).order_by(VehicleProfile.id))
         if item is not None and not _can_manage_owned_workspace_record(user, item):
             raise HTTPException(status_code=403, detail="Изменять автомобиль может его владелец или администратор")
         if item is None:
-            item = VehicleProfile(family_id=user.family_id, owner_id=user.id, workspace_owner_id=workspace_owner_id(user), **payload.model_dump())
+            vehicle_values = payload.model_dump()
+            if getattr(user, "workspace_is_guest", False):
+                vehicle_values["is_shared"] = True
+            item = VehicleProfile(family_id=user.family_id, owner_id=user.id,
+                                  workspace_owner_id=workspace_owner_id(user), **vehicle_values)
             db.add(item)
         else:
-            for key, value in payload.model_dump().items():
+            vehicle_values = payload.model_dump()
+            if getattr(user, "workspace_is_guest", False):
+                vehicle_values["is_shared"] = True
+            for key, value in vehicle_values.items():
                 setattr(item, key, value)
             item.updated_at = datetime.utcnow()
         db.commit()
@@ -844,10 +852,9 @@ def build_extended_router(session_dependency):
             raise HTTPException(status_code=422, detail="В чате могут быть только участники этого пространства")
         if payload.room_type == "direct" and len(member_ids) != 2:
             raise HTTPException(status_code=422, detail="Для личного чата нужны ровно два участника")
-        if getattr(user, "workspace_is_guest", False) and not payload.is_shared:
-            raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие чаты")
+        shared_room = bool(payload.is_shared or getattr(user, "workspace_is_guest", False))
         item = ChatRoomV2(family_id=user.family_id, workspace_owner_id=workspace_owner_id(user),
-                          is_shared=payload.is_shared, owner_id=user.id, title=payload.title.strip(),
+                          is_shared=shared_room, owner_id=user.id, title=payload.title.strip(),
                           room_type=payload.room_type, member_ids_json=json.dumps(member_ids),
                           created_at=datetime.utcnow(), updated_at=datetime.utcnow())
         db.add(item)
