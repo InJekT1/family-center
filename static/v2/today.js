@@ -2114,7 +2114,7 @@
   const defaultRecipeCategories = ["Завтраки","Салаты","Супы","Горячее","Гарниры","Выпечка и десерты","Напитки","Заготовки","Праздничное меню"];
   const recipeCategoryStorageKey = "fc-v2-recipe-categories";
   const getRecipeCategories = () => {
-    try { const saved = JSON.parse(localStorage.getItem(recipeCategoryStorageKey) || "[]"); if (Array.isArray(saved) && saved.length) return [...new Set([...defaultRecipeCategories, ...saved.map((x) => String(x).trim()).filter(Boolean)])]; } catch (_) {}
+    try { const raw = localStorage.getItem(recipeCategoryStorageKey); if (raw !== null) { const saved = JSON.parse(raw); if (Array.isArray(saved)) return [...new Set(saved.map((x) => String(x).trim()).filter(Boolean))]; } } catch (_) {}
     return [...defaultRecipeCategories];
   };
   const saveRecipeCategories = (items) => { const normalized = [...new Set(items.map((x) => String(x).trim()).filter(Boolean))]; localStorage.setItem(recipeCategoryStorageKey, JSON.stringify(normalized)); ensureRecipeCategories(); renderRecipeCategoriesList(); };
@@ -2131,7 +2131,7 @@
       const rename = document.createElement("button"); rename.type = "button"; rename.className = "fc-small-button"; rename.textContent = "Переименовать";
       rename.addEventListener("click", () => { const next = window.prompt("Новое название категории", category); if (!next || !next.trim() || next.trim() === category) return; const all = getRecipeCategories().map((x) => x === category ? next.trim() : x); saveRecipeCategories(all); });
       const remove = document.createElement("button"); remove.type = "button"; remove.className = "fc-text-button"; remove.textContent = "Удалить";
-      remove.disabled = defaultRecipeCategories.includes(category); remove.title = remove.disabled ? "Предустановленную категорию нельзя удалить" : "";
+      remove.disabled = false; remove.title = "Удалить категорию";
       remove.addEventListener("click", () => { if (!window.confirm("Удалить категорию «" + category + "» из справочника? Рецепты останутся, но категория не будет в списке.")) return; saveRecipeCategories(getRecipeCategories().filter((x) => x !== category)); });
       row.append(label, rename, remove); list.append(row);
     });
