@@ -7,11 +7,17 @@ from ...core.database import Base
 class FinanceCategory(Base):
     __tablename__ = "finance_categories_v2"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    family_id: Mapped[int | None] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=True, index=True)
+    workspace_owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, index=True)
     entry_type: Mapped[str] = mapped_column(String(12), nullable=False)
     name: Mapped[str] = mapped_column(String(80), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-    __table_args__ = (UniqueConstraint("family_id", "entry_type", "name", name="uq_finance_category_v2_name"),)
+    __table_args__ = (
+        Index("uq_finance_category_v2_family_name", "family_id", "entry_type", "name", unique=True,
+              sqlite_where=(family_id.is_not(None)), postgresql_where=(family_id.is_not(None))),
+        Index("uq_finance_category_v2_workspace_name", "workspace_owner_id", "entry_type", "name", unique=True,
+              sqlite_where=(family_id.is_(None)), postgresql_where=(family_id.is_(None))),
+    )
 
 
 class FinancePeriod(Base):
