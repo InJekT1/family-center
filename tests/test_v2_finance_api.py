@@ -59,6 +59,39 @@ class V2FinanceApiTests(unittest.TestCase):
     def headers(self, csrf=None):
         return {"x-csrf-token": csrf or self.csrf}
 
+    def test_standalone_user_can_create_list_and_edit_private_transactions(self):
+        personal = TestClient(self.app)
+        try:
+            csrf = self.login(personal, "outsider")
+            headers = {"x-csrf-token": csrf}
+            created = personal.post("/api/v2/finance/transactions", json={
+                "entry_type": "expense", "category": "Личное", "amount": 275.50,
+            }, headers=headers)
+            self.assertEqual(created.status_code, 201, created.text)
+            self.assertTrue(created.json()["is_personal"])
+            self.assertIsNone(created.json()["period_id"])
+
+            summary = personal.get("/api/v2/finance/summary")
+            self.assertEqual(summary.status_code, 200, summary.text)
+            self.assertEqual(summary.json()["personal_expense"], 275.50)
+            self.assertEqual(summary.json()["transactions"][0]["id"], created.json()["id"])
+
+            updated = personal.patch(
+                f"/api/v2/finance/transactions/{created.json()['id']}",
+                json={"amount": 300, "comment": "Обновлено"},
+                headers=headers,
+            )
+            self.assertEqual(updated.status_code, 200, updated.text)
+            self.assertTrue(updated.json()["is_personal"])
+            self.assertEqual(updated.json()["amount"], 300)
+
+            # A different user's personal transaction is never included.
+            self.assertEqual(self.client.get("/api/v2/finance/summary").status_code, 200)
+            owner_transactions = self.client.get("/api/v2/finance/summary").json()["transactions"]
+            self.assertNotIn(created.json()["id"], {item["id"] for item in owner_transactions})
+        finally:
+            personal.close()
+
     def test_multiple_income_dates_determine_cycle_close_day(self):
         response = self.client.put("/api/v2/finance/cycle", json={"income_dates": [
             {"user_id": 1, "day_of_month": 10, "title": "Основная зарплата"},
