@@ -562,7 +562,7 @@ def run_browser_checks(base_url: str) -> None:
         # the same participant without creating duplicate membership rows.
         access_details = page.locator("#workspace-access-details")
         access_details.evaluate("(node) => { node.open = true }")
-        access_row = page.locator("#workspace-access-members section").first
+        access_row = page.locator("#workspace-access-members .fc-data-row").first
         access_row.wait_for(state="visible", timeout=10000)
         access_row.locator('input[name="can_finance"]').check()
         access_row.get_by_role("button", name="Сохранить права").click()
@@ -575,7 +575,7 @@ def run_browser_checks(base_url: str) -> None:
         assert updated_access and updated_access["can_finance"] is True
 
         page.once("dialog", lambda dialog: dialog.accept())
-        access_row = page.locator("#workspace-access-members section").first
+        access_row = page.locator("#workspace-access-members .fc-data-row").first
         access_row.get_by_role("button", name="Отозвать доступ").click()
         page.locator("#dashboard-note").get_by_text("Доступ отозван.").wait_for()
         revoked_access = page.evaluate(
@@ -585,7 +585,7 @@ def run_browser_checks(base_url: str) -> None:
         )
         assert revoked_access and revoked_access["is_active"] is False
 
-        access_row = page.locator("#workspace-access-members section").first
+        access_row = page.locator("#workspace-access-members .fc-data-row").first
         access_row.get_by_role("button", name="Сохранить и восстановить доступ").click()
         page.locator("#dashboard-note").get_by_text("Права доступа обновлены.").wait_for()
         restored_access = page.evaluate(
