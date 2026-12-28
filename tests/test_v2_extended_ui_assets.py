@@ -18,7 +18,7 @@ class V2ExtendedUiAssetTests(unittest.TestCase):
     def test_vehicle_profile_and_log_are_connected(self):
         for element_id in ("vehicle-card", "vehicle-form", "vehicle-log-form", "vehicle-summary", "vehicle-log-list"):
             self.assertIn(f'id="{element_id}"', self.template)
-        self.assertIn('"/api/v2/vehicle"', self.script)
+        self.assertIn('ctx.apiRequest("/api/v2/vehicles",{method:"POST"', self.script)
         self.assertIn('"/api/v2/vehicle/logs"', self.script)
         self.assertIn("last_oil_mileage", self.script)
         self.assertIn("oil_remaining_km", self.script)
