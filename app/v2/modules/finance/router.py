@@ -15,9 +15,12 @@ def build_finance_router(session_dependency):
     @router.get("/summary")
     def summary(request: Request, user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         if not user.family_id:
-            transactions = service.list_transactions(db, user)
+            period = service.get_or_create_user_period(
+                db, user, timezone_name=request.app.state.settings.timezone_name
+            )
+            transactions = service.list_transactions(db, user, period.id)
             return {
-                "period": None,
+                "period": service.serialize_period(period),
                 "income": round(sum(x.amount for x in transactions if x.entry_type == "income" and not x.is_personal), 2),
                 "expense": round(sum(x.amount for x in transactions if x.entry_type == "expense" and not x.is_personal), 2),
                 "balance": round(sum(x.amount if x.entry_type == "income" else -x.amount for x in transactions), 2),
