@@ -1,0 +1,83 @@
+# Family Center — workspace access and data isolation progress
+
+Working branch: `rewrite/family-center-v2`
+
+Production safety: `main` is not changed, no branch is deleted, and Amvera is not deployed from this work.
+
+Status legend:
+- [x] Implemented and covered by the last successful CI run.
+- [~] Code exists or was changed, but full regression/security verification is still pending.
+- [ ] Not implemented yet.
+
+## 1. Workspace identity and ACL
+
+- [x] `WorkspaceAccess` model with eight independent permissions: shopping, recipes, finance, tasks, auto, home, health, chat.
+- [x] Active/inactive membership and owner/member uniqueness.
+- [x] API to list workspaces and grant, update, or revoke access.
+- [x] Backend dependency checks selected workspace membership and requested module permission.
+- [x] Workspace selector persists the selected owner and sends `X-Workspace-Owner-ID`.
+- [x] Access management UI for the eight permissions.
+- [~] Shared access to a standalone (family-less) personal workspace is still blocked; the data model needs an explicit workspace owner boundary before enabling it.
+- [~] Audit every endpoint and cross-module action for consistent owner/workspace context.
+
+## 2. Personal-space data support
+
+- [x] Personal finance transaction storage and owner-scoped access.
+- [x] Personal health record storage and owner-scoped access.
+- [x] Personal tasks storage and owner-scoped access.
+- [x] Personal calendar event storage and owner-scoped access.
+- [x] Personal home inventory and expense storage.
+- [x] Personal child growth measurements.
+- [x] Personal vehicle profiles, logs, and maintenance rules.
+- [~] Shopping items, stores, receipts, recipes, categories, and meal plans contain personal-scope logic; complete isolation and migration coverage remains to be verified as one end-to-end scenario.
+- [x] Closed shopping receipts record `paid_by_user_id`; existing receipts are backfilled from their creator.
+
+## 3. Guest access inside an owner's family workspace
+
+- [x] Recipe listing filters private recipes from guests; existing ACL regression covers this.
+- [x] Finance summary filters owner's personal transactions; existing ACL regression covers this.
+- [~] Tasks: guests are now restricted to shared tasks; private task creation in a foreign workspace is rejected; owner/author mutation rules were tightened. New regression tests are committed but not yet CI-verified.
+- [~] Calendar: guests are now restricted to shared events; private event creation in a foreign workspace is rejected; shared-event changes/deletion are limited to author or workspace owner. New regression tests are committed but not yet CI-verified.
+- [~] Dashboard actor now carries the guest workspace boundary so aggregate views can apply the same private/shared rules.
+- [ ] Shopping guest access policy: verify permitted shared data, author attribution, receipt payer visibility, and deletion rules.
+- [ ] Auto guest access policy: verify exactly which vehicle records/actions are available under `can_auto`.
+- [ ] Home and health guest isolation: verify private/shared record filtering for every list, detail, update, and delete endpoint.
+- [ ] Historical author display remains available after membership revocation.
+- [ ] Enforce author-or-workspace-owner deletion rules consistently across every shared module.
+
+## 4. Finance correctness
+
+- [x] Personal and family transaction scopes are separated in the finance service.
+- [ ] Transfers move balances without appearing as income or expense.
+- [ ] Reconcile fund/account balances and monthly totals after transfers.
+- [ ] Verify shopping checkout payer, budget deduction, and receipt linkage without double counting.
+
+## 5. Mobile safety and daily-use UX
+
+- [ ] Wake Lock for shopping checklist and step-by-step recipe cooking.
+- [ ] iPhone modal safety: outside tap/swipe does not dismiss; explicit close/save only.
+- [ ] Confirm destructive actions and prevent accidental bulk deletion.
+- [ ] Shopping/task author labels in shared spaces.
+- [ ] Shopping WebSocket updates without full page rerender or loss of scroll/focus.
+- [ ] Verify iPhone safe areas, keyboard behavior, scrolling, and Safari interactions.
+- [ ] Keep mobile dashboard compact and avoid rendering every module as a large home-screen card.
+
+## 6. Authentication, migrations, and release
+
+- [x] Migration chain through `0041_shopping_receipt_paid_by` exists in the branch.
+- [x] Previous CI run `52247425224` completed successfully: all 46 workflow steps passed, including migrations, API suites, browser smoke tests, JavaScript syntax, and template parsing.
+- [~] New guest task/calendar isolation changes and their regression tests are awaiting a fresh CI run.
+- [ ] Verify session lifetime (30–90 days) and safe renewal.
+- [ ] Run a full migration upgrade/downgrade rehearsal with representative personal and shared data.
+- [ ] Run a complete no-family account journey through all modules.
+- [ ] Run owner + guest multi-account end-to-end scenarios for each permission combination.
+- [ ] Test on a real iPhone Safari session; desktop/mobile browser smoke tests are not a substitute.
+- [ ] Amvera preview deployment and phone testing only after explicit approval.
+
+## Next implementation batch
+
+1. Finish the full owner/guest isolation audit for shopping, auto, home, and health.
+2. Complete finance transfers and receipt-to-budget reconciliation.
+3. Add mobile Wake Lock, safe modal behavior, and shared author labels.
+4. Add WebSocket partial updates and session renewal checks.
+5. Run the full CI/regression suite and fix every failure before considering deployment.
