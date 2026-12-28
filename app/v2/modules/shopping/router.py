@@ -1,4 +1,4 @@
-from ...core.workspaces import require_workspace_user
+from ...core.workspaces import has_workspace_permission, require_workspace_user
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
@@ -18,6 +18,8 @@ def build_shopping_router(session_dependency):
         request: Request, payload: ShoppingCheckoutPayload, _csrf=Depends(require_csrf),
         user: User = Depends(current_user), db: Session = Depends(session_dependency),
     ):
+        if payload.add_to_budget and not has_workspace_permission(user, "finance"):
+            raise HTTPException(status_code=403, detail="Для списания в бюджет нужны права на финансы")
         try:
             result = service.checkout_active_items(
                 db, user, payload.store_name, payload.receipt_total,
