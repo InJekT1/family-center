@@ -1098,7 +1098,13 @@ def list_mandatory_runs(db: Session, user: User, period_id: int | None = None):
     ).filter(
         _mandatory_scope(user),
         FinanceMandatoryPayment.is_active.is_(True),
-        FinanceMandatoryPaymentRun.family_id == FinanceMandatoryPayment.family_id,
+        or_(
+            FinanceMandatoryPaymentRun.family_id == FinanceMandatoryPayment.family_id,
+            and_(
+                FinanceMandatoryPaymentRun.family_id.is_(None),
+                FinanceMandatoryPayment.family_id.is_(None),
+            ),
+        ),
         or_(
             FinanceMandatoryPaymentRun.workspace_owner_id == FinanceMandatoryPayment.workspace_owner_id,
             and_(
@@ -1128,8 +1134,13 @@ def pay_mandatory(db: Session, user: User, payment_id: int, timezone_name: str =
     run_owner_id = payment.workspace_owner_id or (
         workspace_owner_id(user) if payment.family_id is None else None
     )
+    run_family_scope = (
+        FinanceMandatoryPaymentRun.family_id.is_(None)
+        if payment.family_id is None
+        else FinanceMandatoryPaymentRun.family_id == payment.family_id
+    )
     existing = db.query(FinanceMandatoryPaymentRun).filter(
-        FinanceMandatoryPaymentRun.family_id == payment.family_id,
+        run_family_scope,
         FinanceMandatoryPaymentRun.workspace_owner_id == run_owner_id,
         FinanceMandatoryPaymentRun.mandatory_payment_id == payment.id,
         FinanceMandatoryPaymentRun.period_id == period.id,
