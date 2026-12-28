@@ -40,7 +40,8 @@ class V2TaskCalendarApiTests(unittest.TestCase):
             session_secret="task-calendar-test-secret-more-than-32-bytes",
             database_url="sqlite://", cookie_secure=False,
         )
-        self.client = TestClient(create_app(settings, session_factory=self.factory))
+        self.app = create_app(settings, session_factory=self.factory)
+        self.client = TestClient(self.app)
         csrf = self.client.get("/api/v2/auth/csrf").json()["csrf_token"]
         login = self.client.post(
             "/api/v2/auth/login",
@@ -58,16 +59,28 @@ class V2TaskCalendarApiTests(unittest.TestCase):
         return {"x-csrf-token": self.csrf}
 
     def test_standalone_user_tasks_are_private_and_fully_editable(self):
-        client = self.outsider
-        headers = {"x-csrf-token": self._csrf(client)}
-        created = client.post("/api/v2/tasks", json={"title": "Личная задача"}, headers=headers)
-        self.assertEqual(created.status_code, 201, created.text)
-        task_id = created.json()["id"]
-        self.assertEqual([x["title"] for x in client.get("/api/v2/tasks").json()["items"]], ["Личная задача"])
-        self.assertEqual(self.owner.get("/api/v2/tasks").json()["items"], [])
-        updated = client.patch(f"/api/v2/tasks/{task_id}", json={"title": "Изменённая задача"}, headers=headers)
-        self.assertEqual(updated.status_code, 200, updated.text)
-        self.assertEqual(client.delete(f"/api/v2/tasks/{task_id}", headers=headers).status_code, 204)
+        with Session(self.engine) as db:
+            db.add(User(username="standalone-task-user", display_name="Личный",
+                        hashed_password=hash_password("standalone task password"), family_id=None))
+            db.commit()
+        client = TestClient(self.app)
+        csrf = client.get("/api/v2/auth/csrf").json()["csrf_token"]
+        login = client.post("/api/v2/auth/login", json={
+            "username": "standalone-task-user", "password": "standalone task password",
+        }, headers={"x-csrf-token": csrf})
+        self.assertEqual(login.status_code, 200, login.text)
+        headers = {"x-csrf-token": csrf}
+        try:
+            created = client.post("/api/v2/tasks", json={"title": "Личная задача"}, headers=headers)
+            self.assertEqual(created.status_code, 201, created.text)
+            task_id = created.json()["id"]
+            self.assertEqual([x["title"] for x in client.get("/api/v2/tasks").json()["items"]], ["Личная задача"])
+            self.assertEqual(self.client.get("/api/v2/tasks").json()["items"], [])
+            updated = client.patch(f"/api/v2/tasks/{task_id}", json={"title": "Изменённая задача"}, headers=headers)
+            self.assertEqual(updated.status_code, 200, updated.text)
+            self.assertEqual(client.delete(f"/api/v2/tasks/{task_id}", headers=headers).status_code, 204)
+        finally:
+            client.close()
 
     def test_tasks_crud_and_family_isolation(self):
         listing = self.client.get("/api/v2/tasks")
