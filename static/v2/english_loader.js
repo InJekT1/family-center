@@ -80,7 +80,10 @@
 
   document.addEventListener("click", async (event) => {
     const trigger = event.target.closest?.("#english-open");
-    if (!trigger || ready) return;
+    if (!trigger) return;
+    // Keep one deterministic open path both before and after the lazy scripts load.
+    // Letting the event fall through after ready can race the newly attached
+    // english.js listener during a fast mobile navigation/login transition.
     event.preventDefault();
     event.stopImmediatePropagation();
     if (button.disabled) return;
