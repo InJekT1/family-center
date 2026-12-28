@@ -144,7 +144,7 @@ class NotificationPreference(Base):
 class MedicationCourse(Base):
     __tablename__ = "medication_courses_v2"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    family_id: Mapped[int | None] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=True, index=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     member_name: Mapped[str] = mapped_column(String(120), nullable=False)
     medicine_name: Mapped[str] = mapped_column(String(160), nullable=False)
@@ -160,7 +160,7 @@ class MedicationDose(Base):
     __tablename__ = "medication_doses_v2"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     course_id: Mapped[int] = mapped_column(ForeignKey("medication_courses_v2.id", ondelete="CASCADE"), nullable=False, index=True)
-    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    family_id: Mapped[int | None] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=True, index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     scheduled_at: Mapped[str] = mapped_column(String(32), nullable=False)
     state: Mapped[str] = mapped_column(String(16), nullable=False)
@@ -817,7 +817,8 @@ def build_extended_router(session_dependency):
 
     @router.post("/api/v2/health/medication-courses", status_code=201)
     def create_medication_course(payload: MedicationPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(health_user), db: Session = Depends(session_dependency)):
-        _family(user)
+        if user.family_id is None and payload.is_shared:
+            raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие курсы")
         if payload.end_date and payload.end_date < payload.start_date:
             raise HTTPException(status_code=422, detail="Дата окончания раньше даты начала")
         item = MedicationCourse(family_id=user.family_id, owner_id=user.id, member_name=payload.member_name.strip(), medicine_name=payload.medicine_name.strip(), instructions=payload.instructions.strip(), start_date=payload.start_date.isoformat(), end_date=payload.end_date.isoformat() if payload.end_date else "", schedule_json=json.dumps(payload.schedule), is_shared=payload.is_shared, is_active=True)
@@ -828,18 +829,31 @@ def build_extended_router(session_dependency):
 
     @router.get("/api/v2/health/medication-courses")
     def list_medication_courses(user: User = Depends(health_user), db: Session = Depends(session_dependency)):
-        _family(user)
-        rows = db.scalars(select(MedicationCourse).where(MedicationCourse.family_id == user.family_id, (MedicationCourse.is_shared.is_(True) | (MedicationCourse.owner_id == user.id))).order_by(MedicationCourse.start_date.desc())).all()
+        if user.family_id is None:
+            query = select(MedicationCourse).where(
+                MedicationCourse.family_id.is_(None), MedicationCourse.owner_id == user.id,
+            )
+        else:
+            query = select(MedicationCourse).where(
+                MedicationCourse.family_id == user.family_id,
+                (MedicationCourse.is_shared.is_(True) | (MedicationCourse.owner_id == user.id)),
+            )
+        rows = db.scalars(query.order_by(MedicationCourse.start_date.desc())).all()
         return {"items": [{"id": x.id, "member_name": x.member_name, "medicine_name": x.medicine_name, "instructions": x.instructions, "start_date": x.start_date, "end_date": x.end_date, "schedule": json.loads(x.schedule_json or "[]"), "is_shared": x.is_shared, "is_active": x.is_active, "can_edit": x.owner_id == user.id or user.is_admin} for x in rows]}
 
     @router.patch("/api/v2/health/medication-courses/{course_id}")
     def update_medication_course(course_id: int, payload: MedicationPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(health_user), db: Session = Depends(session_dependency)):
-        _family(user)
-        item = db.scalar(select(MedicationCourse).where(MedicationCourse.id == course_id, MedicationCourse.family_id == user.family_id))
+        course_scope = (MedicationCourse.family_id.is_(None) & (MedicationCourse.owner_id == user.id)
+                        if user.family_id is None else
+                        (MedicationCourse.family_id == user.family_id) &
+                        (MedicationCourse.is_shared.is_(True) | (MedicationCourse.owner_id == user.id)))
+        item = db.scalar(select(MedicationCourse).where(MedicationCourse.id == course_id, course_scope))
         if item is None:
             raise HTTPException(status_code=404, detail="Курс лечения не найден")
         if item.owner_id != user.id and not user.is_admin:
             raise HTTPException(status_code=403, detail="Изменять курс может его автор или администратор семьи")
+        if user.family_id is None and payload.is_shared:
+            raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие курсы")
         if payload.end_date and payload.end_date < payload.start_date:
             raise HTTPException(status_code=422, detail="Дата окончания раньше даты начала")
         item.member_name = payload.member_name.strip()
@@ -855,8 +869,11 @@ def build_extended_router(session_dependency):
 
     @router.post("/api/v2/health/medication-courses/{course_id}/doses", status_code=201)
     def record_dose(course_id: int, payload: DosePayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(health_user), db: Session = Depends(session_dependency)):
-        _family(user)
-        course = db.scalar(select(MedicationCourse).where(MedicationCourse.id == course_id, MedicationCourse.family_id == user.family_id))
+        course_scope = (MedicationCourse.family_id.is_(None) & (MedicationCourse.owner_id == user.id)
+                        if user.family_id is None else
+                        (MedicationCourse.family_id == user.family_id) &
+                        (MedicationCourse.is_shared.is_(True) | (MedicationCourse.owner_id == user.id)))
+        course = db.scalar(select(MedicationCourse).where(MedicationCourse.id == course_id, course_scope))
         if course is None or (course.owner_id != user.id and not course.is_shared):
             raise HTTPException(status_code=404, detail="Курс лечения не найден")
         if not course.is_active:
@@ -879,8 +896,7 @@ def build_extended_router(session_dependency):
 
     @router.delete("/api/v2/health/medication-courses/{course_id}/doses/{dose_id}", status_code=204)
     def delete_dose(course_id: int, dose_id: int, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(health_user), db: Session = Depends(session_dependency)):
-        _family(user)
-        course = db.scalar(select(MedicationCourse).where(MedicationCourse.id == course_id, MedicationCourse.family_id == user.family_id, (MedicationCourse.is_shared.is_(True) | (MedicationCourse.owner_id == user.id))))
+        course = db.scalar(select(MedicationCourse).where(MedicationCourse.id == course_id, course_scope))
         if course is None:
             raise HTTPException(status_code=404, detail="Курс лечения не найден")
         dose = db.scalar(select(MedicationDose).where(MedicationDose.id == dose_id, MedicationDose.course_id == course_id, MedicationDose.family_id == user.family_id))
@@ -894,7 +910,6 @@ def build_extended_router(session_dependency):
 
     @router.get("/api/v2/health/medication-courses/{course_id}/doses")
     def list_doses(course_id: int, user: User = Depends(health_user), db: Session = Depends(session_dependency)):
-        _family(user)
         course = db.scalar(select(MedicationCourse).where(MedicationCourse.id == course_id, MedicationCourse.family_id == user.family_id, (MedicationCourse.is_shared.is_(True) | (MedicationCourse.owner_id == user.id))))
         if course is None:
             raise HTTPException(status_code=404, detail="Курс лечения не найден")
@@ -905,11 +920,9 @@ def build_extended_router(session_dependency):
     @router.get("/api/v2/health/medication-courses/{course_id}/adherence")
     def medication_adherence(course_id: int, user: User = Depends(health_user),
                              db: Session = Depends(session_dependency)):
-        _family(user)
         course = db.scalar(select(MedicationCourse).where(
             MedicationCourse.id == course_id,
-            MedicationCourse.family_id == user.family_id,
-            (MedicationCourse.is_shared.is_(True) | (MedicationCourse.owner_id == user.id)),
+            course_scope,
         ))
         if course is None:
             raise HTTPException(status_code=404, detail="Курс лечения не найден")
