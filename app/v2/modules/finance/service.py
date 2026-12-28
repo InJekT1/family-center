@@ -796,396 +796,6 @@ def _shared_or_owned_scope(model, user: User):
     return or_(model.is_shared.is_(True), model.owner_id == user.id)
 
 
-def list_accounts(db: Session, user: User):
-    personal_scope = personal_workspace_scope(
-        FinanceAccount, user, shared_only=bool(getattr(user, "workspace_is_guest", False))
-    )
-    if user.family_id:
-        scope = or_(FinanceAccount.family_id == user.family_id, personal_scope)
-    else:
-        scope = personal_scope
-    visibility = _account_visibility_scope(user)
-    return db.query(FinanceAccount).filter(
-        scope, visibility, FinanceAccount.is_active.is_(True)
-    ).order_by(FinanceAccount.id).all()
-
-
-SHOPPING_FUND_NAMES = ("Продукты", "Дом и быт")
-
-
-def ensure_shopping_funds(db: Session, user: User, timezone_name: str = "Europe/Moscow"):
-    accounts = list_accounts(db, user)
-    by_name = {account.name: account for account in accounts if (not user.family_id or account.is_shared)}
-    changed = False
-    for name in (*SHOPPING_FUND_NAMES, "Общий бюджет"):
-        if name not in by_name:
-            account = FinanceAccount(
-                family_id=user.family_id, owner_id=user.id,
-                workspace_owner_id=workspace_owner_id(user), name=name,
-                balance=0, target_amount=0,
-                is_shared=bool(user.family_id or getattr(user, "workspace_is_guest", False)),
-            )
-            db.add(account)
-            db.flush()
-            by_name[name] = account
-            changed = True
-    if changed:
-        db.commit()
-        for account in by_name.values():
-            db.refresh(account)
-
-    today = datetime.now(ZoneInfo(timezone_name)).date()
-    if today.day < 10:
-        payout = today.replace(day=10)
-    elif today.day < 25:
-        payout = today.replace(day=25)
-    else:
-        year, month = (today.year + 1, 1) if today.month == 12 else (today.year, today.month + 1)
-        payout = date(year, month, 10)
-    days_left = max(1, (payout - today).days)
-
-    budget_balance = 0.0
-    if user.family_id:
-        period = get_or_create_current_period(db, user.family_id, today, timezone_name)
-        transactions = db.query(FinanceTransaction).filter(
-            FinanceTransaction.family_id == user.family_id,
-            FinanceTransaction.period_id == period.id,
-            FinanceTransaction.is_personal.is_(False),
-            FinanceTransaction.is_archived.is_(False),
-        ).all()
-        budget_balance = sum(
-            item.amount if item.entry_type == "income" else -item.amount
-            for item in transactions
-        )
-    fund_total = sum(by_name[name].balance for name in SHOPPING_FUND_NAMES)
-    general_balance = round(budget_balance - fund_total, 2) if user.family_id else 0.0
-    if round(by_name["Общий бюджет"].balance, 2) != general_balance:
-        by_name["Общий бюджет"].balance = general_balance
-        db.commit()
-        db.refresh(by_name["Общий бюджет"])
-
-    return {
-        "days_until_salary": days_left,
-        "next_salary_date": payout.isoformat(),
-        "general_budget_balance": general_balance,
-        "items": [{
-            "id": by_name[name].id, "name": name,
-            "balance": round(by_name[name].balance, 2),
-            "daily_limit": int(by_name[name].balance // days_left),
-            "status": "ok" if by_name[name].balance > 0 else "empty",
-        } for name in SHOPPING_FUND_NAMES],
-    }
-
-
-def transfer_general_budget_to_fund(
-    db: Session, user: User, account_id: int, amount: float,
-    timezone_name: str = "Europe/Moscow",
-):
-    if not isinstance(amount, (int, float)) or not 0 < amount < float("inf"):
-        raise ValueError("Сумма должна быть положительной")
-    overview = ensure_shopping_funds(db, user, timezone_name)
-    destination = next((item for item in list_accounts(db, user)
-                        if item.id == account_id and item.name in SHOPPING_FUND_NAMES and (not user.family_id or item.is_shared)), None)
-    if destination is None:
-        return None
-    amount = round(amount, 2)
-    if user.family_id is None:
-        try:
-            personal_after = db.execute(
-                update(FinanceAccount).where(
-                    FinanceAccount.id == destination.id,
-                    FinanceAccount.family_id.is_(None),
-                    FinanceAccount.owner_id == destination.owner_id,
-                    FinanceAccount.is_active.is_(True),
-                    _account_visibility_scope(user),
-                ).values(balance=func.round(FinanceAccount.balance + amount, 2))
-                .returning(FinanceAccount.balance).execution_options(synchronize_session=False)
-            ).scalar_one_or_none()
-            if personal_after is None:
-                return None
-            db.add(FinanceAccountEntry(
-                family_id=None, workspace_owner_id=workspace_owner_id(user), account_id=destination.id, user_id=user.id,
-                action="add", amount=amount, balance_after=personal_after,
-                comment="Пополнение личного фонда",
-            ))
-            db.commit()
-            return {"account_id": destination.id, "name": destination.name,
-                    "balance": round(personal_after, 2), "general_budget_balance": 0.0}
-        except Exception:
-            db.rollback()
-            raise
-    source = next((item for item in list_accounts(db, user)
-                   if item.name == "Общий бюджет" and item.is_shared), None)
-    if source is None:
-        return None
-    if source.balance < amount:
-        raise ValueError("Недостаточно средств в общем бюджете для пополнения фонда")
-    source_scope = FinanceAccount.family_id == user.family_id if user.family_id else FinanceAccount.family_id.is_(None)
-    try:
-        source_after = db.execute(
-            update(FinanceAccount).where(
-                FinanceAccount.id == source.id, source_scope,
-                FinanceAccount.owner_id == source.owner_id,
-                FinanceAccount.balance >= amount,
-            ).values(balance=func.round(FinanceAccount.balance - amount, 2))
-            .returning(FinanceAccount.balance).execution_options(synchronize_session=False)
-        ).scalar_one_or_none()
-        if source_after is None:
-            raise ValueError("Недостаточно средств в общем бюджете для пополнения фонда")
-        destination_after = db.execute(
-            update(FinanceAccount).where(
-                FinanceAccount.id == destination.id, source_scope,
-                FinanceAccount.owner_id == destination.owner_id,
-                FinanceAccount.is_active.is_(True),
-            ).values(balance=func.round(FinanceAccount.balance + amount, 2))
-            .returning(FinanceAccount.balance).execution_options(synchronize_session=False)
-        ).scalar_one_or_none()
-        if destination_after is None:
-            raise ValueError("Не удалось пополнить выбранный фонд")
-        db.add(FinanceAccountEntry(
-            family_id=user.family_id, workspace_owner_id=workspace_owner_id(user), account_id=source.id, user_id=user.id,
-            action="subtract", amount=amount, balance_after=source_after,
-            comment="Перевод в фонд " + destination.name,
-        ))
-        db.flush()
-        db.add(FinanceAccountEntry(
-            family_id=user.family_id, workspace_owner_id=workspace_owner_id(user), account_id=destination.id, user_id=user.id,
-            action="add", amount=amount, balance_after=destination_after,
-            comment="Пополнение из общего бюджета",
-        ))
-        db.commit()
-    except Exception:
-        db.rollback()
-        raise
-    return {"account_id": destination.id, "name": destination.name,
-            "balance": round(destination_after, 2),
-            "general_budget_balance": round(source_after, 2)}
-
-
-def spend_shopping_fund(db: Session, user: User, account_id: int, amount: float, comment: str = ""):
-    if amount <= 0 or amount >= float("inf"):
-        raise ValueError("Сумма списания должна быть положительной")
-    account = next((item for item in list_accounts(db, user) if item.id == account_id and item.name in SHOPPING_FUND_NAMES), None)
-    if account is None:
-        return None
-    if user.family_id:
-        scope = FinanceAccount.family_id == user.family_id
-    else:
-        scope = FinanceAccount.family_id.is_(None)
-    try:
-        balance_after = db.execute(
-            update(FinanceAccount).where(
-                FinanceAccount.id == account_id, scope,
-                FinanceAccount.owner_id == account.owner_id,
-                FinanceAccount.is_active.is_(True),
-                FinanceAccount.balance >= round(amount, 2),
-            ).values(balance=func.round(FinanceAccount.balance - round(amount, 2), 2))
-            .returning(FinanceAccount.balance).execution_options(synchronize_session=False)
-        ).scalar_one_or_none()
-        if balance_after is None:
-            return None
-        db.add(FinanceAccountEntry(
-            family_id=user.family_id, workspace_owner_id=workspace_owner_id(user), account_id=account_id, user_id=user.id,
-            action="subtract", amount=round(amount, 2), balance_after=balance_after,
-            comment=comment[:300],
-        ))
-        db.flush()
-        return round(balance_after, 2)
-    except Exception:
-        db.rollback()
-        raise
-
-
-def adjust_account(db: Session, user: User, account_id: int, action: str, amount: float, comment: str = ""):
-    if action not in {"add", "subtract"}:
-        raise ValueError("Недопустимое действие")
-    if not isinstance(amount, (int, float)) or not 0 < amount < float("inf"):
-        raise ValueError("Сумма должна быть положительным конечным числом")
-
-    personal_scope = personal_workspace_scope(
-        FinanceAccount, user, shared_only=bool(getattr(user, "workspace_is_guest", False))
-    )
-    scope = or_(FinanceAccount.family_id == user.family_id, personal_scope) if user.family_id else personal_scope
-    account = db.query(FinanceAccount).filter(
-        FinanceAccount.id == account_id, scope,
-        FinanceAccount.is_active.is_(True),
-        _account_visibility_scope(user),
-    ).first()
-    if account is None:
-        return None
-
-    # Apply the arithmetic in SQL instead of writing a value calculated from a
-    # possibly stale ORM snapshot. The conditional subtraction is atomic too:
-    # concurrent withdrawals cannot both spend the same remaining balance.
-    amount_rounded = round(amount, 2)
-    conditions = [
-        FinanceAccount.id == account_id,
-        scope,
-        FinanceAccount.is_active.is_(True),
-        _account_visibility_scope(user),
-    ]
-    if action == "subtract":
-        conditions.append(FinanceAccount.balance >= amount_rounded)
-        new_balance = func.round(FinanceAccount.balance - amount_rounded, 2)
-    else:
-        new_balance = func.round(FinanceAccount.balance + amount_rounded, 2)
-
-    result = db.execute(
-        update(FinanceAccount)
-        .where(*conditions)
-        .values(balance=new_balance)
-        .returning(FinanceAccount.balance)
-        .execution_options(synchronize_session=False)
-    )
-    balance_after = result.scalar_one_or_none()
-    if balance_after is None:
-        db.rollback()
-        if action == "subtract":
-            raise ValueError("Недостаточно средств на счёте")
-        return None
-
-    try:
-        db.add(FinanceAccountEntry(
-            family_id=user.family_id, workspace_owner_id=workspace_owner_id(user),
-            account_id=account_id, user_id=user.id,
-            action=action, amount=amount_rounded, balance_after=balance_after,
-            comment=comment.strip(),
-        ))
-        db.commit()
-        db.refresh(account)
-        return account
-    except Exception:
-        # Keep the balance update and its audit row in one transaction. If the
-        # ledger insert/commit fails, the account balance must not move alone.
-        db.rollback()
-        raise
-
-
-def transfer_between_accounts(db: Session, user: User, payload: FinanceAccountTransferCreate):
-    source_id, destination_id = payload.source_account_id, payload.destination_account_id
-    personal_scope = personal_workspace_scope(
-        FinanceAccount, user,
-        shared_only=bool(getattr(user, "workspace_is_guest", False)),
-    )
-    account_scope = (
-        personal_scope if user.family_id is None
-        else or_(FinanceAccount.family_id == user.family_id, personal_scope)
-    )
-    visible_accounts = db.query(FinanceAccount).filter(
-        account_scope,
-        FinanceAccount.is_active.is_(True),
-        FinanceAccount.id.in_([source_id, destination_id]),
-        _account_visibility_scope(user),
-    ).all()
-    accounts = {account.id: account for account in visible_accounts}
-    source, destination = accounts.get(source_id), accounts.get(destination_id)
-    if source is None or destination is None:
-        return None
-    amount = round(payload.amount, 2)
-    if amount <= 0:
-        raise ValueError("Сумма перевода должна быть положительной")
-
-    # Debit, credit, transfer record and both ledger rows must commit or
-    # roll back together. Explicit rollback is important when a flush/commit
-    # fails: callers may reuse the request-scoped session after handling errors.
-    try:
-        debited = db.execute(
-            update(FinanceAccount)
-            .where(
-                FinanceAccount.id == source_id,
-                account_scope,
-                FinanceAccount.is_active.is_(True),
-                _account_visibility_scope(user),
-                FinanceAccount.balance >= amount,
-            )
-            .values(balance=func.round(FinanceAccount.balance - amount, 2))
-            .returning(FinanceAccount.balance)
-            .execution_options(synchronize_session=False)
-        ).scalar_one_or_none()
-        if debited is None:
-            raise ValueError("Недостаточно средств на счёте списания")
-
-        credited = db.execute(
-            update(FinanceAccount)
-            .where(
-                FinanceAccount.id == destination_id,
-                account_scope,
-                FinanceAccount.is_active.is_(True),
-                _account_visibility_scope(user),
-            )
-            .values(balance=func.round(FinanceAccount.balance + amount, 2))
-            .returning(FinanceAccount.balance)
-            .execution_options(synchronize_session=False)
-        ).scalar_one_or_none()
-        if credited is None:
-            raise ValueError("Не удалось зачислить средства на счёт назначения")
-
-        transfer = FinanceAccountTransfer(
-            family_id=user.family_id, workspace_owner_id=workspace_owner_id(user),
-            source_account_id=source_id, destination_account_id=destination_id, user_id=user.id,
-            amount=amount, comment=payload.comment.strip(),
-        )
-        db.add(transfer)
-        db.flush()
-        db.add_all([
-            FinanceAccountEntry(
-                family_id=user.family_id, workspace_owner_id=workspace_owner_id(user), account_id=source_id, user_id=user.id,
-                action="subtract", amount=amount, balance_after=debited,
-                comment=payload.comment.strip(), transfer_id=transfer.id,
-            ),
-            FinanceAccountEntry(
-                family_id=user.family_id, workspace_owner_id=workspace_owner_id(user), account_id=destination_id, user_id=user.id,
-                action="add", amount=amount, balance_after=credited,
-                comment=payload.comment.strip(), transfer_id=transfer.id,
-            ),
-        ])
-        db.commit()
-    except Exception:
-        db.rollback()
-        raise
-    db.refresh(transfer)
-    return {
-        "id": transfer.id,
-        "source_account_id": source_id,
-        "destination_account_id": destination_id,
-        "amount": amount,
-        "source_balance": debited,
-        "destination_balance": credited,
-        "comment": transfer.comment,
-        "created_at": transfer.created_at,
-    }
-
-
-def list_account_entries(db: Session, user: User, account_id: int):
-    personal_scope = personal_workspace_scope(
-        FinanceAccount, user, shared_only=bool(getattr(user, "workspace_is_guest", False))
-    )
-    scope = personal_scope if user.family_id is None else or_(FinanceAccount.family_id == user.family_id, personal_scope)
-    account = db.query(FinanceAccount).filter(
-        FinanceAccount.id == account_id, scope,
-        _account_visibility_scope(user),
-    ).first()
-    if account is None:
-        return None
-    entry_scope = FinanceAccountEntry.family_id == user.family_id
-    if user.family_id is not None:
-        entry_scope = or_(
-            entry_scope,
-            and_(
-                FinanceAccountEntry.family_id.is_(None),
-                FinanceAccountEntry.workspace_owner_id == workspace_owner_id(user),
-            ),
-        )
-    else:
-        entry_scope = and_(
-            FinanceAccountEntry.family_id.is_(None),
-            FinanceAccountEntry.workspace_owner_id == workspace_owner_id(user),
-        )
-    return db.query(FinanceAccountEntry).filter(
-        entry_scope, FinanceAccountEntry.account_id == account_id,
-    ).order_by(FinanceAccountEntry.created_at.desc(), FinanceAccountEntry.id.desc()).all()
-
-
 def _mandatory_scope(user: User):
     personal = personal_workspace_scope(
         FinanceMandatoryPayment, user,
@@ -1198,14 +808,6 @@ def _mandatory_scope(user: User):
         _shared_or_owned_scope(FinanceMandatoryPayment, user),
     )
     return or_(family_scope, personal)
-
-
-def list_mandatory(db: Session, user: User):
-    return db.query(FinanceMandatoryPayment).filter(
-        _mandatory_scope(user),
-        FinanceMandatoryPayment.is_active.is_(True),
-    ).order_by(FinanceMandatoryPayment.id).all()
-
 
 
 def mandatory_overview(
@@ -1490,3 +1092,30 @@ def pay_mandatory(db: Session, user: User, payment_id: int, timezone_name: str =
         raise ValueError("Не удалось записать оплату; проверьте, не была ли она уже проведена")
     db.refresh(run)
     return run
+
+
+# Account, shopping-fund and mandatory-payment operations are separated to keep
+# the finance service focused while preserving its public import surface.
+def _delegate_account(name, *args, **kwargs):
+    from . import account_service
+    return getattr(account_service, name)(*args, **kwargs)
+
+def list_accounts(*args, **kwargs): return _delegate_account('list_accounts', *args, **kwargs)
+def ensure_shopping_funds(*args, **kwargs): return _delegate_account('ensure_shopping_funds', *args, **kwargs)
+def transfer_general_budget_to_fund(*args, **kwargs): return _delegate_account('transfer_general_budget_to_fund', *args, **kwargs)
+def spend_shopping_fund(*args, **kwargs): return _delegate_account('spend_shopping_fund', *args, **kwargs)
+def adjust_account(*args, **kwargs): return _delegate_account('adjust_account', *args, **kwargs)
+def transfer_between_accounts(*args, **kwargs): return _delegate_account('transfer_between_accounts', *args, **kwargs)
+def list_account_entries(*args, **kwargs): return _delegate_account('list_account_entries', *args, **kwargs)
+def list_mandatory(*args, **kwargs): return _delegate_account('list_mandatory', *args, **kwargs)
+
+# Reporting and scheduled-payment operations live in a separate module.
+def _delegate_analytics(name, *args, **kwargs):
+    from . import analytics
+    return getattr(analytics, name)(*args, **kwargs)
+
+def mandatory_overview(*args, **kwargs): return _delegate_analytics('mandatory_overview', *args, **kwargs)
+def spending_forecast(*args, **kwargs): return _delegate_analytics('spending_forecast', *args, **kwargs)
+def monthly_trend(*args, **kwargs): return _delegate_analytics('monthly_trend', *args, **kwargs)
+def list_mandatory_runs(*args, **kwargs): return _delegate_analytics('list_mandatory_runs', *args, **kwargs)
+def pay_mandatory(*args, **kwargs): return _delegate_analytics('pay_mandatory', *args, **kwargs)
