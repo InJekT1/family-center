@@ -97,6 +97,25 @@ def upgrade():
 
 
 def downgrade():
+    with op.batch_alter_table("weekly_meal_plans_v2") as batch_op:
+        batch_op.drop_index("uq_weekly_meal_v2_personal_slot")
+        batch_op.create_index(
+            "uq_weekly_meal_v2_personal_slot",
+            ["user_id", "day_index", "meal_type"],
+            unique=True,
+            sqlite_where=sa.text("family_id IS NULL"),
+            postgresql_where=sa.text("family_id IS NULL"),
+        )
+    with op.batch_alter_table("dated_meal_plans_v2") as batch_op:
+        batch_op.drop_index("uq_dated_meal_v2_personal_slot")
+        batch_op.create_index(
+            "uq_dated_meal_v2_personal_slot",
+            ["user_id", "plan_date", "meal_type"],
+            unique=True,
+            sqlite_where=sa.text("family_id IS NULL"),
+            postgresql_where=sa.text("family_id IS NULL"),
+        )
+
     for table in reversed(SHARED_TABLES):
         with op.batch_alter_table(table) as batch_op:
             batch_op.drop_index(f"ix_{table}_is_shared")
