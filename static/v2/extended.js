@@ -3,7 +3,8 @@
   const note = (value) => { if ($("dashboard-note")) $("dashboard-note").textContent = value; };
   const empty = (node, value) => { node.replaceChildren(); const p=document.createElement("p"); p.className="fc-list-empty"; p.textContent=value; node.append(p); };
   const dateLabel = (value) => value ? String(value).slice(0,10).split("-").reverse().join(".") : "—";
-  let ctx=null, rooms=[], courses=[], members=[], roomId=null, courseId=null;
+  let ctx=null, dashboardSnapshot=null, rooms=[], courses=[], members=[], roomId=null, courseId=null;
+  let workspaceIsGuest=false, canViewFamilyStatus=false;
   let vehicleLogs=[], activeVehicleId=null, vehicleLogTotal=0, vehicleLogOffset=0, vehicleLogLimit=20, medicationMemberFilter="", medicationStateFilter="all", medicationCoursesExpanded=false, chatMessageSearch="", chatPollTimer=null, chatPollPending=false;
 
   function renderVehicle(data) {
@@ -282,7 +283,7 @@
   function renderRooms() {
     const list=$("chat-room-list");if(!list)return;list.replaceChildren();
     rooms.forEach(room=>{const b=document.createElement("button");b.type="button";b.className="fc-chat-room"+(room.id===roomId?" is-active":"");b.textContent=room.title;b.setAttribute("aria-pressed",String(room.id===roomId));b.addEventListener("click",()=>openRoom(room.id));list.append(b);});
-    if(!rooms.length)empty(list,"Создайте общий семейный чат.");
+    if(!rooms.length)empty(list,"Создайте чат для участников пространства.");
   }
 
   function renderCourses(data) {
@@ -341,6 +342,32 @@
 
   async function loadAll() {
     if(!ctx?.apiRequest)return;
+    try {
+      const workspace = await ctx.apiRequest("/api/v2/workspaces/members");
+      members = workspace.items || [];
+      workspaceIsGuest = Boolean(workspace.is_guest);
+      canViewFamilyStatus = Boolean(workspace.can_view_family_status);
+      const memberSelect = $("chat-room-members");
+      if (memberSelect) {
+        const selected = new Set(Array.from(memberSelect.selectedOptions, option => option.value));
+        memberSelect.replaceChildren();
+        members.forEach(member => {
+          const option = document.createElement("option");
+          option.value = String(member.id);
+          option.textContent = member.display_name || "Участник";
+          option.selected = selected.has(option.value);
+          memberSelect.append(option);
+        });
+      }
+      const statusCard = $("family-status-list")?.closest(".fc-card");
+      if (statusCard) statusCard.hidden = !canViewFamilyStatus;
+    } catch (error) {
+      workspaceIsGuest = true;
+      canViewFamilyStatus = false;
+      const statusCard = $("family-status-list")?.closest(".fc-card");
+      if (statusCard) statusCard.hidden = true;
+      note(error.message);
+    }
     const jobs=[
       ["/api/v2/vehicles",async data=>{
         const vehicles=data.items||[];
@@ -352,10 +379,10 @@
         vehicleLogs=logs.items||[];vehicleLogTotal=Number(logs.total||0);
         renderVehicle({vehicle:selected,logs:vehicleLogs,logTotal:vehicleLogTotal,vehicles});
       }],
-      ["/api/v2/family/status",renderStatuses],
       ["/api/v2/chat/rooms",data=>{rooms=data.items||[];if(!rooms.some(x=>x.id===roomId))roomId=rooms[0]?.id||null;renderRooms();if(roomId)openRoom(roomId);else $("chat-panel").hidden=true;}],
       ["/api/v2/health/medication-courses",renderCourses]
     ];
+    if (canViewFamilyStatus) jobs.push(["/api/v2/family/status", renderStatuses]);
     await Promise.all(jobs.map(async([url,render])=>{try{render(await ctx.apiRequest(url));}catch(error){note(error.message);}}));
     try{const prefs=await ctx.apiRequest("/api/v2/profile/notification-preferences");const form=$("notification-categories-form");
       Object.entries(prefs.categories||{}).forEach(([key,value])=>{if(form?.elements[key])form.elements[key].checked=Boolean(value);});
@@ -383,6 +410,7 @@
   $("chat-room-form")?.addEventListener("submit",async e=>{
     e.preventDefault();const form=e.currentTarget,b=form.querySelector("button[type=submit]");b.disabled=true;
     const data=Object.fromEntries(new FormData(form));data.member_ids=Array.from($("chat-room-members").selectedOptions).map(x=>Number(x.value));
+    data.is_shared = data.room_type === "family";
     if(data.room_type==="direct"&&data.member_ids.length!==1){note("Для личного чата выберите ровно одного собеседника.");b.disabled=false;return;}
     if(data.room_type==="group"&&!data.member_ids.length){note("Выберите хотя бы одного участника группового чата.");b.disabled=false;return;}
     try{const room=await ctx.apiRequest("/api/v2/chat/rooms",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});form.reset();await loadAll();await openRoom(room.id);}
@@ -423,7 +451,7 @@
   });
 
   window.FCV2Extended={render(snapshot,options){
-    ctx=options||ctx;members=snapshot.family?.members||[];
+    ctx=options||ctx;dashboardSnapshot=snapshot;members=snapshot.family?.members||[];
     const select=$("chat-room-members");
     if(select&&!select.dataset.loaded){members.forEach(member=>{const option=document.createElement("option");option.value=String(member.id);option.textContent=member.display_name||"Участник";select.append(option);});select.dataset.loaded="true";}
     loadAll();
