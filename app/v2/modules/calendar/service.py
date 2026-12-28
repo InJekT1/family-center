@@ -12,9 +12,9 @@ from .models import CalendarEvent
 from .recurrence import next_occurrence
 from .schemas import EventCreate, EventUpdate
 
-def _workspace_owner_id(user: User) -> int | None:
-    """Return the data-space owner for personal rows; family rows stay family-scoped."""
-    return getattr(user, "workspace_owner_id", user.id) if user.family_id is None else None
+def _workspace_owner_id(user: User) -> int:
+    """Return the selected data-space owner, or the actor for family-owned private rows."""
+    return int(getattr(user, "workspace_owner_id", user.id) or user.id)
 
 
 def _repository_scope_user_id(user: User) -> int:
