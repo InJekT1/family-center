@@ -48,7 +48,10 @@
     const oil=document.createElement("p");oil.className=overdue||dueSoon?"fc-extended-warning":"fc-form-hint";
     oil.textContent=overdue?"Замена масла просрочена на "+Math.max(0,Number(v.current_mileage)-Number(v.oil_due_at ?? (Number(v.last_oil_mileage)+Number(v.oil_interval)))).toLocaleString("ru-RU")+" км":dueSoon?"Скоро замена масла · осталось "+left.toLocaleString("ru-RU")+" км":"До замены масла: "+left.toLocaleString("ru-RU")+" км";
     summary.append(title,mileage,oil);
-    if(!form.contains(document.activeElement))["name","make_model","plate","current_mileage","oil_interval","last_oil_mileage"].forEach(k=>{form.elements[k].value=v[k]??"";});
+    if(!form.contains(document.activeElement)){
+      ["name","make_model","plate","current_mileage","oil_interval","last_oil_mileage"].forEach(k=>{form.elements[k].value=v[k]??"";});
+      if(form.elements.is_shared)form.elements.is_shared.checked=Boolean(v.is_shared);
+    }
     vehicleLogs=data.logs||[];vehicleLogTotal=Number(data.logTotal??vehicleLogs.length);
     const serviceRows=vehicleLogs.filter(item=>item.log_type==="service").sort((a,b)=>
       String(b.event_date||"").localeCompare(String(a.event_date||""))||Number(b.mileage||0)-Number(a.mileage||0));
@@ -392,6 +395,7 @@
   $("vehicle-form")?.addEventListener("submit",async e=>{
     e.preventDefault();const form=e.currentTarget,b=form.querySelector("button[type=submit]");b.disabled=true;
     const data=Object.fromEntries(new FormData(form));["current_mileage","oil_interval","last_oil_mileage"].forEach(k=>data[k]=Number(data[k]));
+    data.is_shared=Boolean(form.elements.is_shared?.checked);
     try{if(activeVehicleId){await ctx.apiRequest("/api/v2/vehicles/"+activeVehicleId,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});}else{const created=await ctx.apiRequest("/api/v2/vehicle",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});activeVehicleId=created.id;}await loadAll();note("Данные автомобиля сохранены.");}
     catch(error){note(error.message);}finally{b.disabled=false;}
   });
