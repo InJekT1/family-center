@@ -314,8 +314,11 @@
             const mileageField=makeField("Пробег, км","mileage","number",String(v.current_mileage),{min:v.current_mileage,max:2000000,required:true});
             const dateField=makeField("Дата","serviced_on","date",new Date().toLocaleDateString("sv-SE"),{max:new Date().toLocaleDateString("sv-SE"),required:true});
             const amountField=makeField("Стоимость, ₽","amount","number","0",{min:0,max:100000000,step:"0.01"});
-            const sourceField=makeField("Источник списания","fund_source","select","maintenance");
-            const source=sourceField.querySelector("select");source.append(new Option("Фонд «ТО и ремонт»","maintenance"),new Option("Общий бюджет","general"));
+            const sourceField=document.createElement("label");sourceField.className="fc-form-field";
+            const sourceCaption=document.createElement("span");sourceCaption.textContent="Источник списания";
+            const source=document.createElement("select");source.name="fund_source";
+            source.append(new Option("Фонд «ТО и ремонт»","maintenance"),new Option("Общий бюджет","general"));
+            sourceField.append(sourceCaption,source);
             const budgetLabel=document.createElement("label");budgetLabel.className="fc-inline-checkbox";
             const budget=document.createElement("input");budget.type="checkbox";budget.checked=true;
             const textNode=document.createElement("span");textNode.textContent="Учесть расход в бюджете";budgetLabel.append(budget,textNode);
