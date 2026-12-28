@@ -158,7 +158,10 @@ def build_extended_router(session_dependency):
         overview = finance_service.ensure_shopping_funds(
             db, user, request.app.state.settings.timezone_name
         )
-        accounts = finance_service.list_accounts(db, user)
+        accounts = [
+            item for item in finance_service.list_accounts(db, user)
+            if not user.family_id or item.is_shared
+        ]
         by_name = {item.name: item for item in accounts}
         return {
             "items": [
