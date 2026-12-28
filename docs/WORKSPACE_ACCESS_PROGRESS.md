@@ -239,3 +239,15 @@ No test suite, migration rehearsal, browser test, iPhone test, production databa
 - [~] Vehicle-log creation can now flush its linked finance transaction without committing independently. The log, mileage update, finance transaction, and linkage are committed together by the route, preventing a committed orphan expense if the log write fails.
 - [~] Adding ingredients from a shared recipe to shopping now preserves the recipe's shared visibility. Guest-created shopping items remain shared as required by the selected workspace ACL.
 - [ ] These changes have not been covered by a new test run. Keep the agreed full regression checkpoint deferred until the implementation pass is complete.
+
+
+### Stage 2/3 follow-up: privacy boundaries and audit access
+
+- [x] Shopping family scopes now expose private items, stores, and receipts only to their author; explicitly shared rows remain available to workspace members. The shared scope helper is exported for meal/recipe integrations.
+- [x] A checkout cannot mix private and shared items into one receipt, preventing private line items from becoming visible through a shared receipt.
+- [x] Shopping receipt deletion is author-only; receipt snapshots and linked finance transactions remain independent.
+- [x] Recipe category queries include both family categories and the selected owner's personal categories.
+- [x] Finance transaction family queries now consistently show only shared rows or the acting user's own private rows; guest queries remain shared-only.
+- [x] Vehicle-linked finance expenses can retain the vehicle's source workspace instead of being silently written into the acting user's family scope.
+- [x] Added read endpoints for active and archived finance transactions. Archived entries remain queryable within the same owner/shared visibility boundary.
+- [x] Deactivated mandatory-payment definitions no longer hide their historical payment runs.
