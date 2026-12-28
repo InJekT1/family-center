@@ -338,10 +338,7 @@ def _family(user):
 
 
 def _room_access(db, user, room_id):
-    personal = personal_workspace_scope(
-        ChatRoomV2, user,
-        shared_only=bool(getattr(user, "workspace_is_guest", False)),
-    )
+    personal = personal_workspace_scope(ChatRoomV2, user)
     scope = personal if user.family_id is None else (
         (ChatRoomV2.family_id == user.family_id) | personal
     )
@@ -349,9 +346,9 @@ def _room_access(db, user, room_id):
     if room is None:
         raise HTTPException(status_code=404, detail="Чат не найден")
     member_ids = set(json.loads(room.member_ids_json or "[]"))
-    if getattr(user, "workspace_is_guest", False) and not room.is_shared:
+    if getattr(user, "workspace_is_guest", False) and room.room_type == "family" and not room.is_shared:
         raise HTTPException(status_code=404, detail="Чат не найден")
-    if room.room_type in {"direct", "group"} and member_ids and user.id not in member_ids:
+    if room.room_type in {"direct", "group"} and user.id not in member_ids:
         raise HTTPException(status_code=403, detail="Нет доступа к этому чату")
     return room
 
@@ -886,21 +883,22 @@ def build_extended_router(session_dependency):
     @router.get("/api/v2/chat/rooms")
     def list_rooms(user: User = Depends(chat_user), db: Session = Depends(session_dependency)):
         _family(user)
-        personal = personal_workspace_scope(
-            ChatRoomV2, user,
-            shared_only=bool(getattr(user, "workspace_is_guest", False)),
+        personal = personal_workspace_scope(ChatRoomV2, user)
+        room_scope = personal if user.family_id is None else (
+            (ChatRoomV2.family_id == user.family_id) | personal
         )
-        if user.family_id is None:
-            room_scope = personal
-        elif getattr(user, "workspace_is_guest", False):
-            room_scope = (
-                ((ChatRoomV2.family_id == user.family_id) & ChatRoomV2.is_shared.is_(True))
-                | personal
-            )
-        else:
-            room_scope = (ChatRoomV2.family_id == user.family_id) | personal
         rows = db.scalars(select(ChatRoomV2).where(room_scope).order_by(ChatRoomV2.updated_at.desc())).all()
-        visible = [x for x in rows if x.room_type == "family" or user.id in set(json.loads(x.member_ids_json or "[]"))]
+        is_guest = bool(getattr(user, "workspace_is_guest", False))
+        visible = [
+            room for room in rows
+            if (
+                room.room_type == "family"
+                and (not is_guest or room.is_shared)
+            ) or (
+                room.room_type in {"direct", "group"}
+                and user.id in set(json.loads(room.member_ids_json or "[]"))
+            )
+        ]
         return {"items": [{"id": x.id, "title": x.title, "room_type": x.room_type, "updated_at": x.updated_at.isoformat()} for x in visible]}
 
     @router.get("/api/v2/chat/rooms/{room_id}/messages")
