@@ -292,7 +292,10 @@ def update_item(
     if item is None:
         return None
     changes = payload.model_dump(exclude_unset=True)
-    if "is_shared" in changes and not _can_manage_shared_shopping(user):
+    if "is_shared" in changes and changes["is_shared"] != item.is_shared:
+        if not _can_manage_shared_shopping(user):
+            return None
+    if getattr(user, "workspace_is_guest", False) and changes.get("is_shared") is False:
         return None
     for field, value in changes.items():
         setattr(item, field, value)
