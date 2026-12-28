@@ -628,6 +628,10 @@ class V2ShoppingApiTests(unittest.TestCase):
 
 
     def test_checkout_insufficient_fund_rolls_back_receipt_expense_and_item_links(self):
+        income = self.client.post("/api/v2/finance/transactions", json={
+            "entry_type": "income", "category": "Зарплата", "amount": 200,
+        }, headers=self.headers())
+        self.assertEqual(income.status_code, 201, income.text)
         funds = self.client.get("/api/v2/finance/accounts/shopping-funds")
         self.assertEqual(funds.status_code, 200, funds.text)
         products = next(row for row in funds.json()["items"] if row["name"] == "Продукты")
