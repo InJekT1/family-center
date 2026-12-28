@@ -18,7 +18,7 @@ class FinanceTransactionCreate(BaseModel):
     category: str = Field(min_length=1, max_length=80)
     amount: float = Field(gt=0, allow_inf_nan=False)
     comment: str = Field(default="", max_length=500)
-    is_personal: bool = False
+    is_personal: bool = True
     is_salary_contribution: bool = False
     occurred_on: date | None = None
 
