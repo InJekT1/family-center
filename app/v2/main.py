@@ -20,6 +20,7 @@ from .modules.meals.router import build_meals_router
 from .modules.finance.router import build_finance_router
 from .modules.identity.profile import build_profile_router
 from .modules.family.router import build_family_router
+from .modules.family.workspace_router import build_workspace_router
 from .modules.birthdays.router import build_birthdays_router
 from .modules.health.module import build_health_router
 from .modules.home.module import build_home_router
@@ -48,6 +49,7 @@ def create_app(settings: Settings | None = None, session_factory=None) -> FastAP
     application.include_router(build_auth_router(session_dependency))
     application.include_router(build_profile_router(session_dependency))
     application.include_router(build_family_router(session_dependency))
+    application.include_router(build_workspace_router(session_dependency))
     application.include_router(build_birthdays_router(session_dependency))
     application.include_router(build_health_router(session_dependency))
     application.include_router(build_home_router(session_dependency))
