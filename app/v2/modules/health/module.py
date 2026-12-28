@@ -374,7 +374,10 @@ def build_health_router(session_dependency):
         user: User = Depends(current_user), db: Session = Depends(session_dependency),
     ):
         personal = personal_workspace_scope(ChildMeasurement, user, shared_only=_is_workspace_guest(user))
-        scope = (personal if user.family_id is None else ChildMeasurement.family_id == user.family_id)
+        scope = (
+            personal if user.family_id is None
+            else or_(ChildMeasurement.family_id == user.family_id, personal)
+        )
         query = select(ChildMeasurement).where(ChildMeasurement.id == measurement_id, scope)
         if user.family_id is not None:
             visible_scope = (
