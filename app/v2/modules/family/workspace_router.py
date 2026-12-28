@@ -34,7 +34,7 @@ def build_workspace_router(session_dependency):
         memberships = db.execute(
             select(WorkspaceAccess, User)
             .join(User, User.id == WorkspaceAccess.owner_id)
-            .where(WorkspaceAccess.member_id == user.id, WorkspaceAccess.is_active.is_(True), User.family_id.is_not(None))
+            .where(WorkspaceAccess.member_id == user.id, WorkspaceAccess.is_active.is_(True))
             .order_by(User.display_name, User.username)
         ).all()
         owned = db.execute(
@@ -48,7 +48,8 @@ def build_workspace_router(session_dependency):
             "available": [
                 {"owner_id": owner.id, "label": owner.display_name or owner.username,
                  "username": owner.username,
-                 "permissions": {field: bool(getattr(access, field)) for field in PERMISSION_FIELDS}}
+                 "permissions": {field: bool(getattr(access, field)) for field in PERMISSION_FIELDS},
+                 "workspace_ready": owner.family_id is not None}
                 for access, owner in memberships
             ],
             "members": [_serialize_access(access, member) for access, member in owned],
@@ -59,11 +60,6 @@ def build_workspace_router(session_dependency):
         payload: WorkspaceAccessCreate, _csrf=Depends(require_csrf),
         user: User = Depends(current_user), db: Session = Depends(session_dependency),
     ):
-        if user.family_id is None:
-            raise HTTPException(
-                status_code=409,
-                detail="Совместный доступ к личному пространству без семьи пока не включён",
-            )
         username = payload.username.strip()
         member = db.scalar(select(User).where(User.username == username))
         if member is None:
