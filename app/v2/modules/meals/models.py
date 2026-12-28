@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, text
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ...core.database import Base
@@ -24,6 +24,10 @@ class WeeklyMealPlan(Base):
     user_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE", name="fk_weekly_meal_plans_v2_user_id"), nullable=True
     )
+    workspace_owner_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
+    is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
     day_index: Mapped[int] = mapped_column(Integer, nullable=False)
     meal_type: Mapped[str] = mapped_column(String(16), nullable=False)
     recipe_id: Mapped[int | None] = mapped_column(
@@ -51,6 +55,10 @@ class DatedMealPlan(Base):
     user_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE", name="fk_dated_meal_plans_v2_user_id"), nullable=True
     )
+    workspace_owner_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
+    is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
     plan_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     meal_type: Mapped[str] = mapped_column(String(16), nullable=False, default="dinner")
     recipe_id: Mapped[int | None] = mapped_column(
