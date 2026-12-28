@@ -283,6 +283,33 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         self.assertEqual(invalid.status_code, 422)
         self.assertTrue(self.member.get("/api/v2/profile/notification-preferences").json()["categories"]["tasks"])
 
+    def test_standalone_user_can_manage_private_medication_course_and_doses(self):
+        headers = self._headers(self.outsider)
+        today = date.today().isoformat()
+        created = self.outsider.post("/api/v2/health/medication-courses", json={
+            "member_name": "Личная запись", "medicine_name": "Лекарство",
+            "start_date": today, "schedule": ["08:00"], "is_shared": False,
+        }, headers=headers)
+        self.assertEqual(created.status_code, 201, created.text)
+        course_id = created.json()["id"]
+        self.assertEqual(len(self.outsider.get("/api/v2/health/medication-courses").json()["items"]), 1)
+        self.assertEqual(self.owner.get("/api/v2/health/medication-courses").json()["items"], [])
+        rejected = self.outsider.post("/api/v2/health/medication-courses", json={
+            "member_name": "Общий курс", "medicine_name": "Не должен быть общим",
+            "start_date": today, "schedule": ["08:00"], "is_shared": True,
+        }, headers=headers)
+        self.assertEqual(rejected.status_code, 422, rejected.text)
+        dose = self.outsider.post(f"/api/v2/health/medication-courses/{course_id}/doses", json={
+            "scheduled_at": f"{today}T08:00", "state": "taken",
+        }, headers=headers)
+        self.assertEqual(dose.status_code, 201, dose.text)
+        self.assertEqual(len(self.outsider.get(
+            f"/api/v2/health/medication-courses/{course_id}/doses"
+        ).json()["items"]), 1)
+        self.assertEqual(self.owner.get(
+            f"/api/v2/health/medication-courses/{course_id}/doses"
+        ).status_code, 404)
+
     def test_medication_course_dose_history_and_private_visibility(self):
         created = self.owner.post("/api/v2/health/medication-courses", json={
             "member_name": "Synthetic member", "medicine_name": "Example medicine",
