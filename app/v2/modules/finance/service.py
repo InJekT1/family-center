@@ -78,6 +78,29 @@ def list_transactions(db: Session, user: User, period_id: int | None = None):
     return query.order_by(FinanceTransaction.occurred_at.desc(), FinanceTransaction.id.desc()).all()
 
 
+def list_archived_transactions(db: Session, user: User, limit: int = 100, offset: int = 0):
+    query = db.query(FinanceTransaction).filter(FinanceTransaction.is_archived.is_(True))
+    personal_scope = personal_workspace_scope(
+        FinanceTransaction, user,
+        shared_only=bool(getattr(user, "workspace_is_guest", False)),
+    )
+    if user.family_id is None:
+        query = query.filter(personal_scope)
+    else:
+        family_scope = FinanceTransaction.family_id == user.family_id
+        if getattr(user, "workspace_is_guest", False):
+            family_scope = and_(family_scope, FinanceTransaction.is_shared.is_(True))
+        else:
+            family_scope = and_(
+                family_scope,
+                or_(FinanceTransaction.is_shared.is_(True), FinanceTransaction.user_id == user.id),
+            )
+        query = query.filter(or_(family_scope, personal_scope))
+    return query.order_by(
+        FinanceTransaction.occurred_at.desc(), FinanceTransaction.id.desc()
+    ).offset(offset).limit(limit).all()
+
+
 def create_transaction(
     db: Session, user: User, payload: FinanceTransactionCreate,
     timezone_name: str = "Europe/Moscow", *, commit: bool = True,
