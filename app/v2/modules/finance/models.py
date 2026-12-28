@@ -100,7 +100,8 @@ class FinanceAccount(Base):
 class FinanceMandatoryPayment(Base):
     __tablename__ = "finance_mandatory_payments_v2"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    family_id: Mapped[int | None] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=True, index=True)
+    workspace_owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, index=True)
     owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     title: Mapped[str] = mapped_column(String(120), nullable=False)
     expected_amount: Mapped[float] = mapped_column(Float, nullable=False, default=0)
@@ -145,13 +146,19 @@ class FinanceAccountEntry(Base):
 class FinanceMandatoryPaymentRun(Base):
     __tablename__ = "finance_mandatory_payment_runs_v2"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    family_id: Mapped[int | None] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=True, index=True)
+    workspace_owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, index=True)
     mandatory_payment_id: Mapped[int] = mapped_column(ForeignKey("finance_mandatory_payments_v2.id", ondelete="CASCADE"), nullable=False)
     period_id: Mapped[int] = mapped_column(ForeignKey("finance_periods_v2.id", ondelete="RESTRICT"), nullable=False)
     transaction_id: Mapped[int] = mapped_column(ForeignKey("finance_transactions_v2.id", ondelete="RESTRICT"), nullable=False, unique=True)
     paid_by: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     paid_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
-    __table_args__ = (UniqueConstraint("family_id", "mandatory_payment_id", "period_id", name="uq_finance_mandatory_run_v2_period"),)
+    __table_args__ = (
+        Index("uq_finance_mandatory_run_v2_family_period", "family_id", "mandatory_payment_id", "period_id", unique=True,
+              sqlite_where=(family_id.is_not(None)), postgresql_where=(family_id.is_not(None))),
+        Index("uq_finance_mandatory_run_v2_workspace_period", "workspace_owner_id", "mandatory_payment_id", "period_id", unique=True,
+              sqlite_where=(family_id.is_(None)), postgresql_where=(family_id.is_(None))),
+    )
 
 
 Index("ix_finance_tx_v2_family_period_type", FinanceTransaction.family_id, FinanceTransaction.period_id, FinanceTransaction.entry_type)
