@@ -89,9 +89,20 @@
     if (button.disabled) return;
     button.disabled = true;
     button.setAttribute("aria-busy", "true");
+    const app = document.getElementById("english-app");
+    const card = document.getElementById("english-card");
+    const syncStatus = document.getElementById("english-sync-status");
+    // Reveal the workspace shell immediately. Loading a large course bundle must
+    // never leave the launch tile looking unresponsive on a mobile connection.
+    if (app) app.hidden = false;
+    if (card) card.hidden = true;
+    if (syncStatus) {
+      syncStatus.hidden = false;
+      syncStatus.textContent = "Загружаем учебные материалы…";
+    }
     if (status) {
       status.hidden = false;
-      status.textContent = "Загружаем учебные материалы…";
+      status.textContent = "Подготавливаем курс…";
     }
     try {
       await ensureLoaded();
@@ -116,6 +127,10 @@
         }
       });
     } catch (error) {
+      if (syncStatus) {
+        syncStatus.hidden = false;
+        syncStatus.textContent = error.message || "Не удалось загрузить обучение. Проверьте соединение и повторите попытку.";
+      }
       if (status) {
         status.hidden = false;
         status.textContent = error.message || "Не удалось загрузить обучение. Попробуйте ещё раз.";
