@@ -14,6 +14,8 @@ def list_tasks(db: Session, family_id: int, user_id: int, include_completed: boo
                include_private: bool = True) -> list[Task]:
     if family_id is None:
         query = select(Task).where(Task.family_id.is_(None), func.coalesce(Task.workspace_owner_id, Task.created_by) == user_id)
+        if not include_private:
+            query = query.where(Task.is_shared.is_(True))
     else:
         query = select(Task).where(Task.family_id == family_id)
         if include_private:
@@ -74,6 +76,8 @@ def get_task(db: Session, family_id: int | None, task_id: int, owner_id: int | N
     query = select(Task).where(Task.id == task_id, Task.family_id == family_id)
     if family_id is None:
         query = query.where(func.coalesce(Task.workspace_owner_id, Task.created_by) == owner_id)
+        if not include_private:
+            query = query.where(Task.is_shared.is_(True))
     elif not include_private:
         query = query.where(Task.is_shared.is_(True))
     return db.scalar(query)
