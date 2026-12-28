@@ -291,4 +291,5 @@ def serialize_transaction(item):
     return {"id": item.id, "entry_type": item.entry_type, "category": item.category, "amount": item.amount,
             "comment": item.comment, "is_personal": item.is_personal,
             "is_salary_contribution": item.is_salary_contribution,
+            "author_name": item.author_name, "is_archived": item.is_archived,
             "user_id": item.user_id, "occurred_at": item.occurred_at.isoformat()}

@@ -40,6 +40,9 @@ class FinanceTransaction(Base):
     comment: Mapped[str] = mapped_column(String(500), nullable=False, default="")
     is_personal: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_salary_contribution: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Historical author snapshot survives account renames and identity imports.
+    author_name: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    is_archived: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
     occurred_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow, index=True)
 
 

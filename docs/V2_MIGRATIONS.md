@@ -92,3 +92,15 @@ vocabulary, or English learning progress. Do not run it against Amvera or any
 real family database yet. First test it on disposable copies, complete the
 remaining domain mappings, and obtain explicit owner approval for any real-data
 operation.
+
+
+## Finance transaction history compatibility
+
+Revision `0044_finance_transaction_history` adds a historical author snapshot
+and an archive flag to V2 finance transactions. Legacy `author_name` and
+`is_archived` can therefore be preserved without flattening them into current
+user profiles or accidentally counting archived operations in active balances.
+Normal finance summaries, period comparisons, forecasts, and trends exclude
+archived rows; the underlying rows and provenance remain intact for a future
+archive-history view. New operations capture the author's display name at
+creation time.

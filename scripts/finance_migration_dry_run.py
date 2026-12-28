@@ -330,9 +330,6 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
                 )
             elif archived:
                 report["archived_transaction_count"] += 1
-                report["blocking_reasons"].append(
-                    f"transaction {row_id}: archived state has no V2 destination field"
-                )
             else:
                 report["active_transaction_count"] += 1
         else:
@@ -367,10 +364,15 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             report["blocking_reasons"].append(
                 f"transaction {row_id}: comment is not representable within V2 limit of 500 characters"
             )
-        author_name = str(row.get("author_name") or "").strip()
-        if author_name:
+        raw_author_name = row.get("author_name")
+        if raw_author_name is not None and not isinstance(raw_author_name, str):
             report["blocking_reasons"].append(
-                f"transaction {row_id}: legacy author_name has no V2 destination field"
+                f"transaction {row_id}: author_name is not text"
+            )
+        author_name = str(raw_author_name or "").strip()
+        if len(author_name) > 120:
+            report["blocking_reasons"].append(
+                f"transaction {row_id}: author_name exceeds V2 limit of 120 characters"
             )
         if entry_type not in {"income", "expense"}:
             report["blocking_reasons"].append(f"transaction {row_id}: unknown type {entry_type!r}")
@@ -411,6 +413,8 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
                 "comment": comment or "",
                 "is_personal": is_personal,
                 "is_salary_contribution": is_salary_contribution,
+                "author_name": author_name,
+                "is_archived": archived if "is_archived" in row else False,
                 "occurred_at": occurred_on.isoformat(),
                 "occurred_at_datetime": _parse_legacy_datetime(row.get("created_at")).isoformat(sep=" "),
                 "period_start_date": period_start.isoformat(),

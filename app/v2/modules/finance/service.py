@@ -28,6 +28,7 @@ def get_or_create_current_period(db: Session, family_id: int, today: date | None
 
 def list_transactions(db: Session, user: User, period_id: int | None = None):
     query = db.query(FinanceTransaction)
+    query = query.filter(FinanceTransaction.is_archived.is_(False))
     if user.family_id:
         query = query.filter(FinanceTransaction.family_id == user.family_id)
         if getattr(user, "workspace_is_guest", False):
@@ -73,6 +74,7 @@ def create_transaction(db: Session, user: User, payload: FinanceTransactionCreat
         amount=round(payload.amount, 2), comment=payload.comment.strip(),
         is_personal=True if user.family_id is None else payload.is_personal,
         is_salary_contribution=payload.is_salary_contribution,
+        author_name=(user.display_name or user.username or "")[:120],
         occurred_at=occurred_at,
     )
     db.add(item)
@@ -83,7 +85,10 @@ def create_transaction(db: Session, user: User, payload: FinanceTransactionCreat
 
 def update_transaction(db: Session, user: User, transaction_id: int,
                        payload: FinanceTransactionUpdate, timezone_name: str = "Europe/Moscow"):
-    query = db.query(FinanceTransaction).filter(FinanceTransaction.id == transaction_id)
+    query = db.query(FinanceTransaction).filter(
+        FinanceTransaction.id == transaction_id,
+        FinanceTransaction.is_archived.is_(False),
+    )
     if user.family_id:
         query = query.filter(FinanceTransaction.family_id == user.family_id)
         if getattr(user, "workspace_is_guest", False):
@@ -245,7 +250,8 @@ def period_breakdown(db: Session, user: User, period_id: int | None = None) -> d
     if not user.family_id:
         raise ValueError("Пользователь не состоит в семье")
     query = db.query(FinanceTransaction).filter(
-        FinanceTransaction.family_id == user.family_id
+        FinanceTransaction.family_id == user.family_id,
+        FinanceTransaction.is_archived.is_(False),
     )
     if period_id is not None:
         query = query.filter(FinanceTransaction.period_id == period_id)
@@ -297,10 +303,12 @@ def period_breakdown(db: Session, user: User, period_id: int | None = None) -> d
             previous_rows = db.query(FinanceTransaction).filter(
                 FinanceTransaction.family_id == user.family_id,
                 FinanceTransaction.period_id == previous_period.id,
+                FinanceTransaction.is_archived.is_(False),
             ).all()
         else:
             previous_rows = db.query(FinanceTransaction).filter(
                 FinanceTransaction.family_id == user.family_id,
+                FinanceTransaction.is_archived.is_(False),
                 FinanceTransaction.occurred_at >= datetime.combine(previous_start, datetime.min.time()),
                 FinanceTransaction.occurred_at < datetime.combine(period.start_date, datetime.min.time()),
             ).all()
@@ -457,6 +465,7 @@ def ensure_shopping_funds(db: Session, user: User, timezone_name: str = "Europe/
             FinanceTransaction.family_id == user.family_id,
             FinanceTransaction.period_id == period.id,
             FinanceTransaction.is_personal.is_(False),
+            FinanceTransaction.is_archived.is_(False),
         ).all()
         budget_balance = sum(
             item.amount if item.entry_type == "income" else -item.amount
@@ -878,6 +887,7 @@ def monthly_trend(db: Session, user: User, months: int = 12,
     after_last = date(next_year, next_month_zero + 1, 1)
     rows = db.query(FinanceTransaction).filter(
         FinanceTransaction.family_id == user.family_id,
+        FinanceTransaction.is_archived.is_(False),
         FinanceTransaction.occurred_at >= datetime.combine(first_month, datetime.min.time()),
         FinanceTransaction.occurred_at < datetime.combine(after_last, datetime.min.time()),
     ).order_by(FinanceTransaction.occurred_at.asc(), FinanceTransaction.id.asc()).all()
@@ -963,6 +973,7 @@ def pay_mandatory(db: Session, user: User, payment_id: int, timezone_name: str =
         amount=round(payment.expected_amount, 2),
         comment=f"Оплата: {payment.title}", is_personal=not payment.is_shared,
         is_salary_contribution=False,
+        author_name=(user.display_name or user.username or "")[:120],
     )
     db.add(transaction)
     db.flush()

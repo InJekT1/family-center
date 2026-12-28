@@ -25,7 +25,7 @@ class V2MigrationTests(unittest.TestCase):
             config = Config(str(root / "alembic.ini"))
             config.set_main_option("script_location", str(root / "migrations"))
             config.set_main_option("sqlalchemy.url", url)
-            self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ["0043_workspace_owner_scope"])
+            self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ["0044_finance_transaction_history"])
             command.upgrade(config, "head")
             created = set(inspect(engine).get_table_names())
             self.assertTrue({
@@ -54,6 +54,8 @@ class V2MigrationTests(unittest.TestCase):
             )
             english_columns = {column["name"] for column in inspect(engine).get_columns("english_progress_v2")}
             self.assertTrue({"user_id", "revision", "records_json", "updated_at"} <= english_columns)
+            finance_transaction_columns = {column["name"] for column in inspect(engine).get_columns("finance_transactions_v2")}
+            self.assertTrue({"author_name", "is_archived"} <= finance_transaction_columns)
             finance_period_columns = {column["name"] for column in inspect(engine).get_columns("finance_periods_v2")}
             self.assertIn("close_snapshot_json", finance_period_columns)
             home_columns = {column["name"] for column in inspect(engine).get_columns("home_items_v2")}

@@ -153,6 +153,26 @@ class V2FinanceApiTests(unittest.TestCase):
         finally:
             spouse.close()
 
+    def test_transaction_author_snapshot_and_archived_state_are_preserved_but_hidden_from_active_summary(self):
+        created = self.client.post("/api/v2/finance/transactions", json={
+            "entry_type": "expense", "category": "Архив", "amount": 99.90,
+        }, headers=self.headers())
+        self.assertEqual(created.status_code, 201, created.text)
+        self.assertEqual(created.json()["author_name"], "Основной")
+        self.assertFalse(created.json()["is_archived"])
+        with Session(self.engine) as db:
+            transaction = db.get(FinanceTransaction, created.json()["id"])
+            transaction.is_archived = True
+            transaction.author_name = "Историческое имя"
+            db.commit()
+        summary = self.client.get("/api/v2/finance/summary")
+        self.assertEqual(summary.status_code, 200, summary.text)
+        self.assertNotIn(created.json()["id"], {item["id"] for item in summary.json()["transactions"]})
+        with Session(self.engine) as db:
+            stored = db.get(FinanceTransaction, created.json()["id"])
+            self.assertTrue(stored.is_archived)
+            self.assertEqual(stored.author_name, "Историческое имя")
+
     def test_default_transaction_timestamp_uses_family_local_date(self):
         class FixedDateTime(datetime):
             @classmethod

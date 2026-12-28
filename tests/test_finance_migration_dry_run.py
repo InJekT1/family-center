@@ -304,14 +304,23 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         self.assertTrue(any("account name exceeds V2 limit" in reason for reason in reasons))
         self.assertTrue(any("title exceeds V2 limit" in reason for reason in reasons))
 
-    def test_transaction_archived_state_and_legacy_author_are_not_silently_lost(self):
+    def test_transaction_archive_state_and_historical_author_are_projected(self):
         data = fixture()
         data["transactions"][0]["is_archived"] = True
         data["transactions"][0]["author_name"] = "Legacy Author"
         report = build_report(data)
-        reasons = report["families"][0]["blocking_reasons"]
-        self.assertTrue(any("archived state has no V2 destination field" in reason for reason in reasons))
-        self.assertTrue(any("author_name has no V2 destination field" in reason for reason in reasons))
+        family = report["families"][0]
+        projected = family["projected_v2_transactions"][0]
+        self.assertEqual(projected["is_archived"], True)
+        self.assertEqual(projected["author_name"], "Legacy Author")
+        self.assertEqual(family["archived_transaction_count"], 1)
+        self.assertEqual(family["status"], "ready")
+
+    def test_overlong_historical_author_name_blocks_finance_mapping(self):
+        data = fixture()
+        data["transactions"][0]["author_name"] = "x" * 121
+        reasons = build_report(data)["families"][0]["blocking_reasons"]
+        self.assertTrue(any("author_name exceeds V2 limit of 120" in reason for reason in reasons))
 
     def test_provenance_reconciliation_rejects_unknown_source_system_and_table(self):
         manifest = build_report(fixture())["families"][0]["source_identity_manifest"]
