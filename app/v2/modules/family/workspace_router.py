@@ -15,6 +15,11 @@ PERMISSION_FIELDS = (
 )
 
 
+def _require_workspace_owner(user: User) -> None:
+    if user.family_id is not None and not user.is_admin:
+        raise HTTPException(status_code=403, detail="Управлять приглашениями семьи может только администратор")
+
+
 def _serialize_access(access: WorkspaceAccess, member: User) -> dict:
     return {
         "member_id": member.id,
@@ -60,6 +65,7 @@ def build_workspace_router(session_dependency):
         payload: WorkspaceAccessCreate, _csrf=Depends(require_csrf),
         user: User = Depends(current_user), db: Session = Depends(session_dependency),
     ):
+        _require_workspace_owner(user)
         username = payload.username.strip()
         member = db.scalar(select(User).where(User.username == username))
         if member is None:
@@ -86,6 +92,7 @@ def build_workspace_router(session_dependency):
         member_id: int, payload: WorkspaceAccessUpdate, _csrf=Depends(require_csrf),
         user: User = Depends(current_user), db: Session = Depends(session_dependency),
     ):
+        _require_workspace_owner(user)
         access = db.scalar(select(WorkspaceAccess).where(
             WorkspaceAccess.owner_id == user.id, WorkspaceAccess.member_id == member_id
         ))
