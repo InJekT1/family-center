@@ -7,6 +7,7 @@
   let financeBreakdownSequence = 0;
   const financeTrendCache = new Map();
   const financeBreakdownCache = new Map();
+  let financeAnalyticsVersion = "";
   const invalidateFinanceAnalytics = () => { financeTrendCache.clear(); financeBreakdownCache.clear(); };
   let financeTransactionsRows = [];
   let financeTransactionsExpanded = false;
@@ -87,7 +88,7 @@
         const form = document.createElement("form");
         form.className = "fc-finance-edit-form";
         const categoryInput = document.createElement("input");
-        categoryInput.type = "text"; categoryInput.required = true; categoryInput.maxLength = 100;
+        categoryInput.type = "text"; categoryInput.required = true; categoryInput.maxLength = 80;
         categoryInput.value = item.category; categoryInput.setAttribute("aria-label", "Категория");
         const amountInput = document.createElement("input");
         amountInput.type = "text"; amountInput.inputMode = "decimal"; amountInput.required = true;
@@ -133,13 +134,24 @@
       const remove = document.createElement("button");
       remove.type = "button"; remove.className = "fc-text-button"; remove.textContent = "Удалить";
       remove.setAttribute("aria-label", "Удалить операцию: " + item.category);
+      let removeConfirmTimer = null;
+      const resetRemoveConfirmation = () => {
+        if (removeConfirmTimer !== null) window.clearTimeout(removeConfirmTimer);
+        removeConfirmTimer = null;
+        remove.dataset.confirm = "no";
+        remove.textContent = "Удалить";
+        remove.setAttribute("aria-label", "Удалить операцию: " + item.category);
+      };
       remove.addEventListener("click", async () => {
         if (!financeApiRequest) return;
         if (remove.dataset.confirm !== "yes") {
           remove.dataset.confirm = "yes"; remove.textContent = "Точно?";
           remove.setAttribute("aria-label", "Подтвердить удаление операции");
+          removeConfirmTimer = window.setTimeout(resetRemoveConfirmation, 4000);
           return;
         }
+        if (removeConfirmTimer !== null) window.clearTimeout(removeConfirmTimer);
+        removeConfirmTimer = null;
         remove.disabled = true;
         try {
           await financeApiRequest("/api/v2/finance/transactions/" + item.id, { method: "DELETE" });
@@ -148,7 +160,7 @@
         } catch (error) {
           const note = document.getElementById("dashboard-note");
           if (note) note.textContent = error.message || "Не удалось архивировать операцию.";
-          remove.disabled = false; remove.dataset.confirm = "no"; remove.textContent = "Удалить";
+          remove.disabled = false; resetRemoveConfirmation();
         }
       });
       row.append(remove);
@@ -159,7 +171,7 @@
   const loadFinanceBreakdown = async (periodId, apiRequest) => {
     const node = document.getElementById("finance-breakdown");
     if (!node || !apiRequest || !periodId) return;
-    const cacheKey = String(periodId) + ":" + analyticsVersion;
+    const cacheKey = String(periodId) + ":" + financeAnalyticsVersion;
     if (financeBreakdownCache.has(cacheKey)) {
       node.replaceChildren();
       node.append(financeBreakdownCache.get(cacheKey).cloneNode(true));
@@ -294,7 +306,7 @@
     financeApiRequest = apiRequest;
     financeRefreshDashboard = showDashboard;
     const summary = finance?.summary || finance || {};
-    const analyticsVersion = (summary.transactions || []).map((item) =>
+    financeAnalyticsVersion = (summary.transactions || []).map((item) =>
       [item.id, item.entry_type, item.category, item.amount, item.comment, item.occurred_at, item.is_archived].join(":")
     ).join("|");
     document.getElementById("finance-income").textContent = money(summary.income);
@@ -343,7 +355,7 @@
     function loadTrend(months = 12) {
       const result = document.getElementById("finance-trend-results");
       if (!result || !apiRequest) return;
-      const cacheKey = String(months) + ":" + analyticsVersion;
+      const cacheKey = String(months) + ":" + financeAnalyticsVersion;
       if (financeTrendCache.has(cacheKey)) {
         result.replaceChildren(financeTrendCache.get(cacheKey).cloneNode(true));
         return;
