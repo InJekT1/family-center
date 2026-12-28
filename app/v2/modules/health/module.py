@@ -45,7 +45,7 @@ class ChildMeasurement(Base):
     height_cm: Mapped[float | None] = mapped_column(Float, nullable=True)
     weight_kg: Mapped[float | None] = mapped_column(Float, nullable=True)
     notes: Mapped[str] = mapped_column(String(500), nullable=False, default="")
-    is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
 
 class ChildMeasurementPayload(BaseModel):
