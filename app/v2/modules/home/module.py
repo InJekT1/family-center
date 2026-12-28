@@ -268,6 +268,8 @@ def _editable(db: Session, user: User, item_id: int) -> HomeItem:
     query = select(HomeItem).where(HomeItem.id == item_id, HomeItem.family_id == user.family_id)
     if user.family_id is None:
         query = query.where(HomeItem.owner_id == user.id)
+    else:
+        query = query.where(or_(HomeItem.is_shared.is_(True), HomeItem.owner_id == user.id))
     item = db.scalar(query)
     if item is None:
         raise HTTPException(status_code=404, detail="Вещь не найдена")
@@ -379,12 +381,18 @@ def build_home_router(session_dependency):
     def delete_item_expense(item_id: int, expense_id: int,
                             _csrf: Annotated[None, Depends(require_csrf)],
                             user: User = Depends(current_user), db: Session = Depends(session_dependency)):
-        expense_query = select(HomeItemExpense).where(
+        expense_query = select(HomeItemExpense).join(
+            HomeItem, HomeItem.id == HomeItemExpense.item_id,
+        ).where(
             HomeItemExpense.id == expense_id, HomeItemExpense.item_id == item_id,
             HomeItemExpense.family_id == user.family_id,
         )
         if user.family_id is None:
             expense_query = expense_query.where(HomeItemExpense.owner_id == user.id)
+        else:
+            expense_query = expense_query.where(
+                or_(HomeItem.is_shared.is_(True), HomeItem.owner_id == user.id)
+            )
         expense = db.scalar(expense_query)
         if expense is None:
             raise HTTPException(status_code=404, detail="Расход не найден")
