@@ -1501,3 +1501,5 @@ html[data-fc-section="shopping"] #family-status-card {
 
 #dashboard-note:empty { display: none; }
 @media (min-width:721px) { .fc-shopping-tabs { top: 78px; } }
+
+#dated-meal-tools[hidden], .fc-dated-meals-archive[hidden], .fc-shopping-frequent[hidden] { display: none !important; }
