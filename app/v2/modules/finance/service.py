@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from ..identity.models import User
 from ...core.workspaces import personal_workspace_scope, workspace_owner_id
 from .models import FinanceCategory, FinancePeriod, FinanceTransaction, FinanceAccount, FinanceMandatoryPayment, FinanceIncomeSchedule, FinanceAccountEntry, FinanceAccountTransfer, FinanceMandatoryPaymentRun
-from .schemas import FinanceTransactionCreate, FinanceTransactionUpdate, FinanceCategoryCreate, FinanceAccountCreate, FinanceMandatoryCreate, FinanceCycleUpdate, FinanceAccountTransferCreate, FinanceMandatoryUpdate
+from .schemas import FinanceTransactionCreate, FinanceTransactionUpdate, FinanceCategoryCreate, FinanceCategoryUpdate, FinanceAccountCreate, FinanceMandatoryCreate, FinanceCycleUpdate, FinanceAccountTransferCreate, FinanceMandatoryUpdate
 
 from .period_rules import month_day as _month_day, period_bounds, configured_close_day
 from .account_access import account_visibility_scope as _account_visibility_scope
@@ -219,7 +219,7 @@ def create_category(db: Session, user: User, payload: FinanceCategoryCreate):
     item = FinanceCategory(
         family_id=user.family_id,
         workspace_owner_id=workspace_owner_id(user) if user.family_id is None else None,
-        entry_type=payload.entry_type, name=payload.name.strip(),
+        created_by=user.id, entry_type=payload.entry_type, name=payload.name.strip(),
     )
     db.add(item)
     try:
@@ -228,6 +228,46 @@ def create_category(db: Session, user: User, payload: FinanceCategoryCreate):
         db.rollback()
         raise ValueError("Такая категория уже существует")
     db.refresh(item)
+    return item
+
+
+def update_category(db: Session, user: User, category_id: int, payload: FinanceCategoryUpdate):
+    personal_scope = personal_workspace_scope(FinanceCategory, user)
+    scope = personal_scope if user.family_id is None else or_(
+        FinanceCategory.family_id == user.family_id, personal_scope
+    )
+    item = db.query(FinanceCategory).filter(
+        FinanceCategory.id == category_id, scope, FinanceCategory.is_active.is_(True)
+    ).first()
+    if item is None:
+        return None
+    if item.created_by != user.id and not _can_manage_shared_finance(user):
+        raise PermissionError("Изменять категорию может её автор или владелец пространства")
+    item.name = payload.name
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise ValueError("Такая категория уже существует")
+    db.refresh(item)
+    return item
+
+
+def deactivate_category(db: Session, user: User, category_id: int):
+    personal_scope = personal_workspace_scope(FinanceCategory, user)
+    scope = personal_scope if user.family_id is None else or_(
+        FinanceCategory.family_id == user.family_id, personal_scope
+    )
+    item = db.query(FinanceCategory).filter(
+        FinanceCategory.id == category_id, scope, FinanceCategory.is_active.is_(True)
+    ).first()
+    if item is None:
+        return None
+    if item.created_by != user.id and not _can_manage_shared_finance(user):
+        raise PermissionError("Отключить категорию может её автор или владелец пространства")
+    # Transactions keep their historical category text; only future selection is disabled.
+    item.is_active = False
+    db.commit()
     return item
 
 
