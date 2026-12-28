@@ -164,6 +164,10 @@ class V2HealthApiTests(unittest.TestCase):
                 owner_id=owner_id, member_id=guest_id, invited_by=owner_id,
                 can_health=True, is_active=True,
             ))
+            db.add(HealthRecord(
+                family_id=owner.family_id, owner_id=guest_id, member_name="Приватный профиль",
+                record_type="note", title="Приватная запись гостя", is_shared=False,
+            ))
             db.commit()
 
         owner_headers = {"x-csrf-token": self._csrf(self.member)}
@@ -188,6 +192,17 @@ class V2HealthApiTests(unittest.TestCase):
             headers=selected_headers,
         )
         self.assertEqual(guest_cannot_delete_owner_record.status_code, 403)
+
+        with Session(self.engine) as db:
+            private_guest_record = db.query(HealthRecord).filter(
+                HealthRecord.title == "Приватная запись гостя"
+            ).one()
+            private_guest_record_id = private_guest_record.id
+        guest_cannot_delete_private_record = self.outsider.delete(
+            f"/api/v2/health/records/measurements/{private_guest_record_id}",
+            headers=selected_headers,
+        )
+        self.assertEqual(guest_cannot_delete_private_record.status_code, 404)
 
         owner_deletes_guest_record = self.member.delete(
             f"/api/v2/health/records/measurements/{guest_record.json()['id']}",
