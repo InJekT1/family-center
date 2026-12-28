@@ -5,7 +5,7 @@ from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
 from . import service
-from .schemas import FinanceTransactionCreate, FinanceTransactionUpdate, FinanceCategoryCreate, FinanceCategoryUpdate, FinanceAccountCreate, FinanceMandatoryCreate, FinanceMandatoryUpdate, FinanceCycleUpdate, FinanceAccountAdjust, FinanceAccountTransferCreate
+from .schemas import FinanceTransactionCreate, FinanceTransactionUpdate, FinanceCategoryCreate, FinanceCategoryUpdate, FinanceAccountCreate, FinanceAccountUpdate, FinanceMandatoryCreate, FinanceMandatoryUpdate, FinanceCycleUpdate, FinanceAccountAdjust, FinanceAccountTransferCreate
 
 
 def build_finance_router(session_dependency):
@@ -245,6 +245,34 @@ def build_finance_router(session_dependency):
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         return {"id": item.id, "name": item.name, "balance": item.balance,
                 "target_amount": item.target_amount, "is_shared": item.is_shared}
+
+    @router.patch("/accounts/{account_id}")
+    def patch_account(account_id: int, payload: FinanceAccountUpdate,
+                      _csrf=Depends(require_csrf), user: User = Depends(current_user),
+                      db: Session = Depends(session_dependency)):
+        try:
+            item = service.update_account(db, user, account_id, payload)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if item is None:
+            raise HTTPException(status_code=404, detail="Счёт не найден")
+        return {"id": item.id, "name": item.name, "balance": item.balance,
+                "target_amount": item.target_amount, "is_shared": item.is_shared}
+
+    @router.delete("/accounts/{account_id}", status_code=status.HTTP_204_NO_CONTENT)
+    def delete_account(account_id: int, _csrf=Depends(require_csrf),
+                       user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        try:
+            item = service.deactivate_account(db, user, account_id)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        if item is None:
+            raise HTTPException(status_code=404, detail="Счёт не найден")
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
 
     @router.get("/mandatory")
     def get_mandatory(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
