@@ -711,5 +711,49 @@ class V2ShoppingApiTests(unittest.TestCase):
 
 
 
+    def test_both_shopping_fund_topups_are_internal_transfers_not_budget_transactions(self):
+        income = self.client.post("/api/v2/finance/transactions", json={
+            "entry_type": "income", "category": "Зарплата", "amount": 1000,
+        }, headers=self.headers())
+        self.assertEqual(income.status_code, 201, income.text)
+        funds = self.client.get("/api/v2/finance/accounts/shopping-funds").json()
+        summary_before = self.client.get("/api/v2/finance/summary").json()
+        source_id = next(
+            row["id"] for row in self.client.get("/api/v2/finance/accounts").json()["items"]
+            if row["name"] == "Общий бюджет"
+        )
+
+        for fund in funds["items"]:
+            topup = self.client.post(
+                f"/api/v2/finance/accounts/shopping-funds/{fund['id']}/topup",
+                json={"action": "add", "amount": 100, "comment": "Проверка внутреннего перевода"},
+                headers=self.headers(),
+            )
+            self.assertEqual(topup.status_code, 200, topup.text)
+            transfer = topup.json()
+            self.assertEqual(transfer["source_account_id"], source_id)
+            self.assertEqual(transfer["destination_account_id"], fund["id"])
+            self.assertEqual(transfer["amount"], 100)
+            self.assertTrue(transfer.get("transfer_id"))
+
+            source_history = self.client.get(
+                f"/api/v2/finance/accounts/{source_id}/history"
+            ).json()["items"]
+            destination_history = self.client.get(
+                f"/api/v2/finance/accounts/{fund['id']}/history"
+            ).json()["items"]
+            self.assertTrue(any(
+                row["transfer_id"] == transfer["transfer_id"] and row["action"] == "subtract"
+                for row in source_history
+            ))
+            self.assertTrue(any(
+                row["transfer_id"] == transfer["transfer_id"] and row["action"] == "add"
+                for row in destination_history
+            ))
+            summary_after = self.client.get("/api/v2/finance/summary").json()
+            self.assertEqual(summary_after["income"], summary_before["income"])
+            self.assertEqual(summary_after["expense"], summary_before["expense"])
+
+
 if __name__ == "__main__":
     unittest.main()
