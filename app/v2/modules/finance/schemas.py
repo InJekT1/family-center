@@ -19,6 +19,7 @@ class FinanceTransactionCreate(BaseModel):
     amount: float = Field(gt=0, allow_inf_nan=False)
     comment: str = Field(default="", max_length=500)
     is_personal: bool = False
+    is_shared: bool = False
     is_salary_contribution: bool = False
     occurred_on: date | None = None
 
@@ -44,6 +45,7 @@ class FinanceTransactionUpdate(BaseModel):
     amount: float | None = Field(default=None, gt=0, allow_inf_nan=False)
     comment: str | None = Field(default=None, max_length=500)
     is_personal: bool | None = None
+    is_shared: bool | None = None
     is_salary_contribution: bool | None = None
     occurred_on: date | None = None
 
@@ -54,7 +56,7 @@ class FinanceTransactionUpdate(BaseModel):
 
     @model_validator(mode="after")
     def validate_patch(self):
-        for field in ("entry_type", "category", "amount", "comment", "is_personal", "is_salary_contribution"):
+        for field in ("entry_type", "category", "amount", "comment", "is_personal", "is_shared", "is_salary_contribution"):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f"Поле {field} не может быть пустым")
         if self.entry_type is not None and self.entry_type not in {"income", "expense"}:
