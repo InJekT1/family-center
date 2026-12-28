@@ -91,6 +91,7 @@
             });
             document.getElementById("dashboard-note").textContent = "Права доступа обновлены.";
             await loadWorkspaceAccess();
+            document.dispatchEvent(new Event("fc-workspace-access-changed"));
           } catch (error) {
             document.getElementById("dashboard-note").textContent = error.message;
             save.disabled = false;
@@ -104,6 +105,7 @@
           try {
             await apiRequest("/api/v2/workspaces/access/" + member.member_id, { method: "DELETE" });
             await loadWorkspaceAccess();
+            document.dispatchEvent(new Event("fc-workspace-access-changed"));
             document.getElementById("dashboard-note").textContent = "Доступ отозван.";
           } catch (error) {
             document.getElementById("dashboard-note").textContent = error.message;
@@ -301,6 +303,7 @@
       });
       form.reset();
       await loadWorkspaceAccess();
+      document.dispatchEvent(new Event("fc-workspace-access-changed"));
       document.getElementById("dashboard-note").textContent = "Доступ к пространству выдан.";
     } catch (error) {
       document.getElementById("dashboard-note").textContent = error.message;
