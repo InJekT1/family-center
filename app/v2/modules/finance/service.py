@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from ..identity.models import User
 from ...core.workspaces import personal_workspace_scope, workspace_owner_id
 from .models import FinanceCategory, FinancePeriod, FinanceTransaction, FinanceAccount, FinanceMandatoryPayment, FinanceIncomeSchedule, FinanceAccountEntry, FinanceAccountTransfer, FinanceMandatoryPaymentRun
-from .schemas import FinanceTransactionCreate, FinanceTransactionUpdate, FinanceCategoryCreate, FinanceAccountCreate, FinanceMandatoryCreate, FinanceCycleUpdate, FinanceAccountTransferCreate
+from .schemas import FinanceTransactionCreate, FinanceTransactionUpdate, FinanceCategoryCreate, FinanceAccountCreate, FinanceMandatoryCreate, FinanceCycleUpdate, FinanceAccountTransferCreate, FinanceMandatoryUpdate
 
 from .period_rules import month_day as _month_day, period_bounds, configured_close_day
 from .account_access import account_visibility_scope as _account_visibility_scope
@@ -272,7 +272,7 @@ def create_mandatory(db: Session, user: User, payload: FinanceMandatoryCreate):
     return item
 
 
-def update_mandatory(db: Session, user: User, payment_id: int, payload: FinanceMandatoryCreate):
+def update_mandatory(db: Session, user: User, payment_id: int, payload: FinanceMandatoryUpdate):
     item = db.query(FinanceMandatoryPayment).filter(
         FinanceMandatoryPayment.id == payment_id,
         _mandatory_scope(user),
@@ -284,13 +284,11 @@ def update_mandatory(db: Session, user: User, payment_id: int, payload: FinanceM
         item.is_shared and _can_manage_shared_finance(user)
     ):
         raise PermissionError("Изменять обязательный платёж может его автор или владелец пространства")
-    if getattr(user, "workspace_is_guest", False) and not payload.is_shared:
+    changes = payload.model_dump(exclude_unset=True)
+    if getattr(user, "workspace_is_guest", False) and changes.get("is_shared") is False:
         raise ValueError("В общем пространстве гостю доступны только общие обязательные платежи")
-    item.title = payload.title.strip()
-    item.expected_amount = payload.expected_amount
-    item.due_day = payload.due_day
-    item.category = payload.category.strip()
-    item.is_shared = payload.is_shared
+    for field, value in changes.items():
+        setattr(item, field, value.strip() if field in {"title", "category"} else value)
     db.commit()
     db.refresh(item)
     return item
