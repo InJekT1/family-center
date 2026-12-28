@@ -150,10 +150,10 @@ def require_workspace_user(module_name: str, session_dependency):
             # in their workspace; ordinary family members retain family-admin
             # semantics for records created by other people.
             user.workspace_is_guest = False
-            user.workspace_is_owner = user.family_id is None or db.scalar(select(WorkspaceAccess.id).where(
-                WorkspaceAccess.owner_id == user.id,
-                WorkspaceAccess.is_active.is_(True),
-            ).limit(1)) is not None
+            # Only a standalone account or a family administrator owns the
+            # family-wide workspace. An ordinary member cannot gain family
+            # administration merely by inviting an external account.
+            user.workspace_is_owner = user.family_id is None or bool(user.is_admin)
             user.workspace_owner_id = user.id
             return user
         owner = db.get(User, context.owner_id)
@@ -206,10 +206,10 @@ def resolve_workspace_actor(session_dependency):
                 owner_id=user.id, member_id=user.id, is_owner=True,
                 module_name="dashboard",
             )
-            user.workspace_is_owner = user.family_id is None or db.scalar(select(WorkspaceAccess.id).where(
-                WorkspaceAccess.owner_id == user.id,
-                WorkspaceAccess.is_active.is_(True),
-            ).limit(1)) is not None
+            # Only a standalone account or a family administrator owns the
+            # family-wide workspace. An ordinary member cannot gain family
+            # administration merely by inviting an external account.
+            user.workspace_is_owner = user.family_id is None or bool(user.is_admin)
             user.workspace_owner_id = user.id
             return WorkspaceActor(
                 user=user, context=context,
