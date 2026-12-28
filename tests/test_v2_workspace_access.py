@@ -367,5 +367,57 @@ class WorkspaceAccessApiTests(unittest.TestCase):
         self.assertTrue(has_workspace_permission(SimpleNamespace(), "finance"))
 
 
+    def test_workspace_guest_sees_only_shared_tasks_and_owner_can_remove_guest_shared_task(self):
+        headers = {"x-csrf-token": self.csrf}
+        private = self.client.post("/api/v2/tasks", headers=headers, json={
+            "title": "Личная задача владельца",
+        })
+        shared = self.client.post("/api/v2/tasks", headers=headers, json={
+            "title": "Общая задача владельца", "is_shared": True,
+        })
+        self.assertEqual(private.status_code, 201, private.text)
+        self.assertEqual(shared.status_code, 201, shared.text)
+
+        granted = self.client.post("/api/v2/workspaces/access", headers=headers, json={
+            "username": "workspace-guest", "can_tasks": True,
+        })
+        self.assertEqual(granted.status_code, 201, granted.text)
+
+        guest = self.client.__class__(self.app)
+        try:
+            guest_csrf = self._login(guest, "workspace-guest")
+            selected = {"X-Workspace-Owner-ID": "101"}
+            listing = guest.get("/api/v2/tasks", headers=selected)
+            self.assertEqual(listing.status_code, 200, listing.text)
+            self.assertEqual(
+                {item["title"] for item in listing.json()["items"]},
+                {"Общая задача владельца"},
+            )
+
+            private_create = guest.post("/api/v2/tasks", headers={
+                "x-csrf-token": guest_csrf, **selected,
+            }, json={"title": "Личная задача гостя"})
+            self.assertEqual(private_create.status_code, 409, private_create.text)
+
+            guest_shared = guest.post("/api/v2/tasks", headers={
+                "x-csrf-token": guest_csrf, **selected,
+            }, json={"title": "Общая задача гостя", "is_shared": True})
+            self.assertEqual(guest_shared.status_code, 201, guest_shared.text)
+
+            forbidden_delete = guest.delete(
+                f"/api/v2/tasks/{shared.json()['id']}",
+                headers={"x-csrf-token": guest_csrf, **selected},
+            )
+            self.assertEqual(forbidden_delete.status_code, 404, forbidden_delete.text)
+
+            owner_delete = self.client.delete(
+                f"/api/v2/tasks/{guest_shared.json()['id']}",
+                headers=headers,
+            )
+            self.assertEqual(owner_delete.status_code, 204, owner_delete.text)
+        finally:
+            guest.close()
+
+
 if __name__ == "__main__":
     unittest.main()
