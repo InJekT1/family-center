@@ -204,19 +204,25 @@ DEFAULT_RECIPE_CATEGORIES = (
 
 def _recipe_category_scope(user: User):
     return RecipeCategory.family_id == user.family_id if user.family_id is not None else and_(
-        RecipeCategory.family_id.is_(None), RecipeCategory.owner_id == user.id
+        RecipeCategory.family_id.is_(None),
+        RecipeCategory.workspace_owner_id == _workspace_owner_id(user),
     )
 
 
 def _recipe_category_recipe_scope(user: User):
+    personal = personal_workspace_scope(
+        Recipe, user, shared_only=bool(getattr(user, "workspace_is_guest", False))
+    )
     if user.family_id is None:
-        return and_(Recipe.family_id.is_(None), Recipe.owner_id == user.id)
-    if _workspace_owner(user):
-        return and_(
-            Recipe.family_id == user.family_id,
-            or_(Recipe.is_shared.is_(True), Recipe.owner_id == user.id),
-        )
-    return and_(Recipe.family_id == user.family_id, Recipe.is_shared.is_(True))
+        return personal
+    family_scope = and_(
+        Recipe.family_id == user.family_id,
+        or_(
+            Recipe.is_shared.is_(True),
+            and_(_workspace_owner(user), Recipe.owner_id == user.id),
+        ),
+    )
+    return or_(family_scope, personal)
 
 
 def list_recipe_categories(db: Session, user: User) -> list[str]:
@@ -224,7 +230,7 @@ def list_recipe_categories(db: Session, user: User) -> list[str]:
     saved = list(db.scalars(select(RecipeCategory).where(scope).order_by(RecipeCategory.name)).all())
     if not saved:
         # Seed the editable defaults once for each family or standalone account.
-        saved = [RecipeCategory(family_id=user.family_id, owner_id=user.id, name=name)
+        saved = [RecipeCategory(family_id=user.family_id, owner_id=user.id, workspace_owner_id=_workspace_owner_id(user), name=name)
                  for name in DEFAULT_RECIPE_CATEGORIES]
         db.add_all(saved)
         db.commit()
@@ -237,7 +243,7 @@ def create_recipe_category(db: Session, user: User, name: str) -> RecipeCategory
     existing = list_recipe_categories(db, user)
     if normalized.casefold() in {item.casefold() for item in existing}:
         raise ValueError("Такая категория уже существует")
-    item = RecipeCategory(family_id=user.family_id, owner_id=user.id, name=normalized)
+    item = RecipeCategory(family_id=user.family_id, owner_id=user.id, workspace_owner_id=_workspace_owner_id(user), name=normalized)
     db.add(item)
     db.commit()
     db.refresh(item)
