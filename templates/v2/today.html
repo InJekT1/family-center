@@ -404,7 +404,9 @@
               <label>С даты<input type="date" name="from_date" required></label>
               <label>По дату<input type="date" name="to_date" required></label>
               <label>Магазин<input name="store_name" maxlength="100" placeholder="Необязательно"></label>
-              <button type="submit" class="fc-small-button">Ингредиенты периода в покупки</button>
+              <button type="button" class="fc-small-button" id="dated-menu-shopping-toggle-all">Снять все отметки</button>
+              <div id="dated-menu-shopping-options" class="fc-recipe-ingredients" aria-live="polite"></div>
+              <button type="submit" class="fc-small-button">Добавить выбранные ингредиенты</button>
               <p class="fc-form-hint" id="dated-menu-shopping-note" role="status" aria-live="polite"></p>
             </form>
           </section>
