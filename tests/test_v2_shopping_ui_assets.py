@@ -129,12 +129,14 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         self.assertIn('.fc-product-suggestions', styles)
         self.assertIn('.fc-shopping-store-row', styles)
 
-    def test_personal_mode_disables_family_budget_and_recipe_sharing(self):
+    def test_personal_mode_keeps_budget_off_and_recipes_private_by_default(self):
         script = (Path(__file__).resolve().parents[1] / "static/v2/today.js").read_text(encoding="utf-8")
         self.assertIn('form.elements.add_to_budget.disabled = true', script)
         self.assertIn('const addToBudget = Boolean(latestDashboardSnapshot?.family?.id || latestDashboardSnapshot?.family?.name)', script)
-        self.assertIn('form.elements.is_shared.disabled = !hasFamily', script)
-        self.assertIn('form.elements.is_shared.checked = hasFamily', script)
+        self.assertIn('const hasSharedWorkspace = Boolean(latestDashboardSnapshot?.family?.id || latestDashboardSnapshot?.family?.name)', script)
+        self.assertIn('Number(latestDashboardSnapshot?.workspace_member_count || 1) > 1', script)
+        self.assertIn('form.elements.is_shared.disabled = false', script)
+        self.assertIn('form.elements.is_shared.checked = hasSharedWorkspace', script)
 
 
 
