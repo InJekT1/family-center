@@ -4,6 +4,7 @@ The selected workspace owner is supplied through X-Workspace-Owner-ID. Omitting
 the header always selects the authenticated user's personal workspace.
 """
 from dataclasses import dataclass
+from types import SimpleNamespace
 
 from fastapi import Depends, Header, HTTPException
 from sqlalchemy import select
@@ -84,6 +85,37 @@ def require_module_access(module_name: str, session_dependency):
             is_owner=False,
             module_name=module_name,
             access_id=access.id,
+        )
+
+    return dependency
+
+
+def require_workspace_user(module_name: str, session_dependency):
+    """Resolve selected workspace and preserve the authenticated actor ID.
+
+    Services use user.id as actor/creator and user.family_id as the data boundary.
+    For a member view, family_id points to the owner's family while id remains
+    the signed-in member. A family-less foreign workspace is rejected until
+    records have explicit workspace_owner_id columns.
+    """
+    current_user = build_current_user_dependency(session_dependency)
+    access_dependency = require_module_access(module_name, session_dependency)
+
+    def dependency(
+        context: WorkspaceContext = Depends(access_dependency),
+        user: User = Depends(current_user),
+        db: Session = Depends(session_dependency),
+    ):
+        if context.is_owner:
+            return user
+        owner = db.get(User, context.owner_id)
+        if owner is None:
+            raise HTTPException(status_code=404, detail="Пространство не найдено")
+        if owner.family_id is None:
+            raise HTTPException(status_code=409, detail="Для общего доступа к личному пространству требуется миграция данных")
+        return SimpleNamespace(
+            id=user.id, family_id=owner.family_id, is_admin=user.is_admin,
+            username=user.username, display_name=user.display_name, role=user.role,
         )
 
     return dependency
