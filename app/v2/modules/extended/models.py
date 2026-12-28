@@ -103,7 +103,7 @@ class VehicleMaintenanceCompletion(BaseModel):
     mileage: int = Field(ge=0, le=2_000_000)
     amount: float = Field(default=0, ge=0, le=100_000_000)
     add_to_budget: bool = False
-    fund_source: str = Field(default="maintenance", pattern="^(fuel|maintenance|general)$")
+    fund_source: str = Field(default="general", pattern="^(fuel|maintenance|general)$")
     notes: str = Field(default="", max_length=1000)
 
     @field_validator("amount")
