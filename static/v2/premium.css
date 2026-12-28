@@ -1485,3 +1485,6 @@ html[data-fc-section="shopping"] #family-status-card {
   .fc-workspace-switch-label { display: none; }
   .fc-workspace-switch { width: min(132px, 34vw); min-width: 96px; }
 }
+
+
+.fc-item-author { display: block; color: var(--fc-muted, #8b91a0); font-size: 0.72rem; line-height: 1.25; margin-top: 2px; }
