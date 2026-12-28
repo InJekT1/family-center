@@ -105,6 +105,25 @@ class FinanceAccountCreate(BaseModel):
         return _validate_money_precision(value)
 
 
+class FinanceAccountUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    target_amount: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    is_shared: bool | None = None
+
+    @field_validator("target_amount")
+    @classmethod
+    def validate_target_precision(cls, value: float | None) -> float | None:
+        return _validate_money_precision(value) if value is not None else None
+
+    @model_validator(mode="after")
+    def validate_patch(self):
+        if not self.model_fields_set:
+            raise ValueError("Укажите хотя бы одно поле для изменения")
+        if self.name is not None and not self.name.strip():
+            raise ValueError("Укажите название счёта")
+        return self
+
+
 class FinanceMandatoryCreate(BaseModel):
     title: str = Field(min_length=1, max_length=120)
     expected_amount: float = Field(default=0, ge=0, allow_inf_nan=False)
