@@ -59,6 +59,11 @@ def build_workspace_router(session_dependency):
         payload: WorkspaceAccessCreate, _csrf=Depends(require_csrf),
         user: User = Depends(current_user), db: Session = Depends(session_dependency),
     ):
+        if user.family_id is None:
+            raise HTTPException(
+                status_code=409,
+                detail="Совместный доступ к личному пространству без семьи пока не включён",
+            )
         username = payload.username.strip()
         member = db.scalar(select(User).where(User.username == username))
         if member is None:
@@ -85,6 +90,11 @@ def build_workspace_router(session_dependency):
         member_id: int, payload: WorkspaceAccessUpdate, _csrf=Depends(require_csrf),
         user: User = Depends(current_user), db: Session = Depends(session_dependency),
     ):
+        if user.family_id is None:
+            raise HTTPException(
+                status_code=409,
+                detail="Совместный доступ к личному пространству без семьи пока не включён",
+            )
         access = db.scalar(select(WorkspaceAccess).where(
             WorkspaceAccess.owner_id == user.id, WorkspaceAccess.member_id == member_id
         ))
