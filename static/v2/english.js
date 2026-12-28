@@ -925,7 +925,7 @@
     });
   };
 
-  document.getElementById("english-open").addEventListener("click", async () => {
+  const openEnglishWorkspace = async () => {
     const openButton = document.getElementById("english-open");
     if (openButton.disabled) return;
     openButton.disabled = true;
@@ -958,7 +958,9 @@
     } finally {
       openButton.disabled = false;
     }
-  });
+  };
+  window.FCV2EnglishOpenWorkspace = openEnglishWorkspace;
+  document.getElementById("english-open").addEventListener("click", openEnglishWorkspace);
   $("#english-close").addEventListener("click", () => {
     app.hidden = true;
     document.getElementById("english-card").hidden = false;
