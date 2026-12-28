@@ -172,7 +172,7 @@ def _medication_course_scope(user):
     if user.family_id is None:
         return (MedicationCourse.family_id.is_(None) &
                 (MedicationCourse.owner_id == user.id))
-    if hasattr(user, "workspace_is_owner") and not user.workspace_is_owner:
+    if getattr(user, "workspace_is_guest", False):
         return (MedicationCourse.family_id == user.family_id) & MedicationCourse.is_shared.is_(True)
     return (MedicationCourse.family_id == user.family_id) & (
         MedicationCourse.is_shared.is_(True) | (MedicationCourse.owner_id == user.id)
