@@ -1,4 +1,4 @@
-from ...core.workspaces import require_workspace_user, workspace_owner_id
+from ...core.workspaces import personal_workspace_scope, require_workspace_user, workspace_owner_id
 from datetime import date, datetime, timedelta
 from typing import Annotated
 from zoneinfo import ZoneInfo
@@ -94,22 +94,22 @@ def _serialize_expense(item: HomeItemExpense) -> dict:
 
 
 def list_home_item_expenses(db: Session, user: User, item_id: int) -> list[dict]:
-    item_query = select(HomeItem).where(HomeItem.id == item_id, HomeItem.family_id == user.family_id)
-    if user.family_id is None:
-        item_query = item_query.where(HomeItem.owner_id == user.id)
-    else:
-        item_query = item_query.where(
+    personal = personal_workspace_scope(HomeItem, user, shared_only=_is_workspace_guest(user))
+    item_scope = personal if user.family_id is None else (
+        (HomeItem.family_id == user.family_id) & (
             HomeItem.is_shared.is_(True) if _is_workspace_guest(user)
             else or_(HomeItem.is_shared.is_(True), HomeItem.owner_id == user.id)
         )
+    )
+    item_query = select(HomeItem).where(HomeItem.id == item_id, item_scope)
     item = db.scalar(item_query)
     if item is None:
         raise HTTPException(status_code=404, detail="Вещь не найдена")
     expense_query = select(HomeItemExpense).where(
-        HomeItemExpense.item_id == item_id, HomeItemExpense.family_id == user.family_id,
+        HomeItemExpense.item_id == item_id,
+        HomeItemExpense.family_id == user.family_id,
+        HomeItemExpense.workspace_owner_id == workspace_owner_id(user),
     )
-    if user.family_id is None:
-        expense_query = expense_query.where(HomeItemExpense.owner_id == user.id)
     rows = db.scalars(expense_query.order_by(HomeItemExpense.occurred_on.desc(), HomeItemExpense.id.desc())).all()
     return [_serialize_expense(row) for row in rows]
 
@@ -229,10 +229,9 @@ def _serialize(item: HomeItem, user_id: int) -> dict:
 
 def list_home_items(db: Session, user: User, search: str = "", category: str = "",
                     room: str = "", shared: bool | None = None) -> list[dict]:
+    personal = personal_workspace_scope(HomeItem, user, shared_only=_is_workspace_guest(user))
     if user.family_id is None:
-        query = select(HomeItem).where(
-            HomeItem.family_id.is_(None), HomeItem.owner_id == user.id,
-        )
+        query = select(HomeItem).where(personal)
     else:
         query = select(HomeItem).where(
             HomeItem.family_id == user.family_id,
@@ -281,11 +280,12 @@ def list_home_reminders(
 
 
 def _editable(db: Session, user: User, item_id: int) -> HomeItem:
-    query = select(HomeItem).where(HomeItem.id == item_id, HomeItem.family_id == user.family_id)
+    personal = personal_workspace_scope(HomeItem, user, shared_only=_is_workspace_guest(user))
     if user.family_id is None:
-        query = query.where(HomeItem.owner_id == user.id)
+        query = select(HomeItem).where(HomeItem.id == item_id, personal)
     else:
-        query = query.where(
+        query = select(HomeItem).where(
+            HomeItem.id == item_id, HomeItem.family_id == user.family_id,
             HomeItem.is_shared.is_(True) if _is_workspace_guest(user)
             else or_(HomeItem.is_shared.is_(True), HomeItem.owner_id == user.id)
         )
@@ -379,11 +379,12 @@ def build_home_router(session_dependency):
     def post_item_expense(item_id: int, payload: HomeItemExpensePayload,
                           _csrf: Annotated[None, Depends(require_csrf)],
                           user: User = Depends(current_user), db: Session = Depends(session_dependency)):
-        item_query = select(HomeItem).where(HomeItem.id == item_id, HomeItem.family_id == user.family_id)
+        personal = personal_workspace_scope(HomeItem, user, shared_only=_is_workspace_guest(user))
         if user.family_id is None:
-            item_query = item_query.where(HomeItem.owner_id == user.id)
+            item_query = select(HomeItem).where(HomeItem.id == item_id, personal)
         else:
-            item_query = item_query.where(
+            item_query = select(HomeItem).where(
+                HomeItem.id == item_id, HomeItem.family_id == user.family_id,
                 HomeItem.is_shared.is_(True) if _is_workspace_guest(user)
                 else or_(HomeItem.is_shared.is_(True), HomeItem.owner_id == user.id)
             )
@@ -410,10 +411,9 @@ def build_home_router(session_dependency):
         ).where(
             HomeItemExpense.id == expense_id, HomeItemExpense.item_id == item_id,
             HomeItemExpense.family_id == user.family_id,
+            HomeItemExpense.workspace_owner_id == workspace_owner_id(user),
         )
-        if user.family_id is None:
-            expense_query = expense_query.where(HomeItemExpense.owner_id == user.id)
-        else:
+        if user.family_id is not None:
             expense_query = expense_query.where(
                 HomeItem.is_shared.is_(True) if _is_workspace_guest(user)
                 else or_(HomeItem.is_shared.is_(True), HomeItem.owner_id == user.id)
