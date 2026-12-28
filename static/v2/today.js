@@ -1039,7 +1039,10 @@
       node.dataset.workspaceAccessHidden = canAccess ? "false" : "true";
       node.hidden = !canAccess;
       if (canAccess) node.style.removeProperty("display");
-      else node.style.setProperty("display", "none", "important");
+      else {
+        node.style.setProperty("display", "none", "important");
+        if (node instanceof HTMLDialogElement && node.open) node.close();
+      }
     };
     const canShopping = allowed("can_shopping");
     const canRecipes = allowed("can_recipes");
@@ -1062,6 +1065,11 @@
     setNodeAccess("shopping-card", canShopping);
     setNodeAccess("shopping-history-archive", canShopping);
     setNodeAccess("shopping-recipes-archive", canRecipes);
+    ["shopping-trash-dialog", "shopping-stores-dialog", "shopping-receipt-dialog",
+      "shopping-item-dialog", "shopping-fund-topup-dialog", "shopping-checkout-dialog",
+      "weekly-ingredients-dialog"].forEach(id => setNodeAccess(id, canShopping));
+    ["recipe-detail-dialog", "recipe-categories-dialog", "recipe-menu-choice-dialog",
+      "recipe-menu-date-dialog"].forEach(id => setNodeAccess(id, canRecipes));
     setNodeAccess("recipe-editor-dialog", canRecipes);
     setNodeAccess("recipe-create-open", canRecipes);
     setNodeAccess("meal-recipe-select", canRecipes);
