@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
-from ..core.workspaces import require_workspace_user, workspace_owner_id
+from ...core.workspaces import require_workspace_user, workspace_owner_id
 from .models import WorkspaceAccess
 from .workspace_schemas import WorkspaceAccessCreate, WorkspaceAccessUpdate
 
