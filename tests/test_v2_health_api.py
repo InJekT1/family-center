@@ -240,7 +240,7 @@ class V2HealthApiTests(unittest.TestCase):
         self.assertEqual(self.owner.get("/api/v2/health/records?date_from=2026-03-01&date_to=2026-02-01").status_code, 422)
         self.assertEqual(self.owner.get("/api/v2/health/records?date_from=not-a-date").status_code, 422)
 
-    def test_csrf_and_no_family_guard(self):
+    def test_csrf_and_standalone_health_record_creation(self):
         response = self.owner.post("/api/v2/health/records", json={
             "member_name": "Дочь", "title": "Визит",
         })
@@ -248,7 +248,7 @@ class V2HealthApiTests(unittest.TestCase):
         outsider = self.outsider.post("/api/v2/health/records", json={
             "member_name": "Кто-то", "title": "Визит",
         }, headers={"x-csrf-token": self._csrf(self.outsider)})
-        self.assertEqual(outsider.status_code, 409)
+        self.assertEqual(outsider.status_code, 201, outsider.text)
 
     def test_reminders_endpoint_supports_custom_horizon_and_hides_completed(self):
         headers = {"x-csrf-token": self._csrf(self.owner)}
