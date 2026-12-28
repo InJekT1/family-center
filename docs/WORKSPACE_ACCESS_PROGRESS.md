@@ -66,7 +66,7 @@ Status legend:
 - [x] Shopping/task author labels are rendered on dashboard cards in multi-member workspaces when the API provides an author name.
 - [ ] Shopping WebSocket updates without full page rerender or loss of scroll/focus.
 - [~] V2 vehicle module has multi-vehicle profiles, paginated/filterable logs, maintenance rules/completion and monthly cost summaries in API/UI; still needs legacy-data import reconciliation and a full owner/guest mobile E2E pass.
-- [~] V2 chat has room creation/listing, message send/history pagination/search in API/UI; realtime delivery, push notifications, reconnect behavior and full mobile E2E remain outstanding.
+- [~] V2 chat has room creation/listing, message send/history pagination/search in API/UI, plus incremental foreground polling that preserves scroll position and pauses while the page is hidden; WebSocket/push delivery, robust reconnect handling and full mobile E2E remain outstanding.
 - [~] iPhone safe-area CSS and mobile dialog sizing are implemented; verify keyboard behavior, scrolling, and Safari interactions on a real device.
 - [ ] Keep mobile dashboard compact and avoid rendering every module as a large home-screen card.
 

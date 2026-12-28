@@ -23,7 +23,7 @@ This branch is configured for a controlled cutover on the **existing paid Amvera
 - [ ] Confirm existing service settings, HTTPS, persistent `/data` mount and required `FC_*` environment variables.
 - [ ] Deploy V2 to the existing service and verify live health/readiness endpoints and mobile smoke test.
 - [ ] Explicit legacy-to-V2 data mapping, import dry run, real-data reconciliation and verified rollback.
-- [~] Complete legacy parity: finance/tasks/shopping remain partial. V2 has a vehicle API and UI (multi-vehicle profiles, logs, maintenance rules and cost summaries) plus chat REST APIs and UI (rooms, messages, history pagination and search). These are initial V2 workflows, not yet verified as full legacy parity; chat has no realtime delivery/push workflow, and both modules still require migration/reconciliation of legacy records and broader end-to-end coverage.
+- [~] Complete legacy parity: finance/tasks/shopping remain partial. V2 has a vehicle API and UI (multi-vehicle profiles, logs, maintenance rules and cost summaries) plus chat REST APIs and UI (rooms, messages, history pagination and search). These are initial V2 workflows, not yet verified as full legacy parity; chat now refreshes newly arrived messages with lightweight visible-panel polling that preserves scroll position and avoids replacing the message list; it still has no WebSocket/push delivery, and both modules require migration/reconciliation of legacy records and broader end-to-end coverage.
 
 ## Existing Amvera storage and database isolation
 
@@ -52,7 +52,7 @@ Keep legacy environment variables during initial rollout so the previous branch 
 
 ## Data and feature limitations
 
-V2 currently initializes a new, empty database. Existing users, credentials, family data, finance data, shopping data, tasks and other legacy records are not automatically imported. Legacy users cannot sign in until a reviewed import/mapping is implemented. Vehicle management and chat are no longer wholly unported: V2 includes basic vehicle API/UI workflows and chat room/message REST API/UI workflows. However, chat realtime delivery and push behavior are not implemented/verified, legacy records are not imported, and full parity for vehicles, finance, tasks and shopping has not been established.
+V2 currently initializes a new, empty database. Existing users, credentials, family data, finance data, shopping data, tasks and other legacy records are not automatically imported. Legacy users cannot sign in until a reviewed import/mapping is implemented. Vehicle management and chat are no longer wholly unported: V2 includes basic vehicle API/UI workflows and chat room/message REST API/UI workflows. However, chat currently uses periodic foreground polling rather than WebSocket/push delivery, legacy records are not imported, and full parity for vehicles, finance, tasks and shopping has not been established.
 
 Therefore a live V2 process may be used only as a limited technical/test rollout with synthetic data. Do not represent it as a complete replacement or enter real family, financial, health or child information before migration and privacy review.
 
