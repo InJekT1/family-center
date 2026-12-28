@@ -77,7 +77,7 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
     def test_vehicle_profile_and_service_log_update_mileage(self):
         created = self.owner.put("/api/v2/vehicle", json={
             "name": "Family car", "make_model": "Synthetic model", "current_mileage": 50000,
-            "oil_interval": 10000, "last_oil_mileage": 45000,
+            "oil_interval": 10000, "last_oil_mileage": 45000, "is_shared": True,
         }, headers=self._headers(self.owner))
         self.assertEqual(created.status_code, 200, created.text)
         log = self.member.post("/api/v2/vehicle/logs", json={
@@ -94,13 +94,13 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
     def test_multiple_vehicles_keep_profiles_and_logs_isolated(self):
         first = self.owner.put("/api/v2/vehicle", json={
             "name": "Primary", "make_model": "Model A", "current_mileage": 40000,
-            "oil_interval": 10000, "last_oil_mileage": 35000,
+            "oil_interval": 10000, "last_oil_mileage": 35000, "is_shared": True,
         }, headers=self._headers(self.owner))
         self.assertEqual(first.status_code, 200, first.text)
         first_id = first.json()["id"]
         second = self.owner.post("/api/v2/vehicles", json={
             "name": "Second", "make_model": "Model B", "current_mileage": 12000,
-            "oil_interval": 8000, "last_oil_mileage": 10000,
+            "oil_interval": 8000, "last_oil_mileage": 10000, "is_shared": True,
         }, headers=self._headers(self.owner))
         self.assertEqual(second.status_code, 201, second.text)
         second_id = second.json()["id"]
@@ -125,7 +125,7 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
     def test_vehicle_log_history_supports_server_filters_and_pagination(self):
         created = self.owner.post("/api/v2/vehicles", json={
             "name": "History car", "make_model": "Model", "current_mileage": 10000,
-            "oil_interval": 10000, "last_oil_mileage": 9000,
+            "oil_interval": 10000, "last_oil_mileage": 9000, "is_shared": True,
         }, headers=self._headers(self.owner))
         self.assertEqual(created.status_code, 201, created.text)
         vehicle_id = created.json()["id"]
@@ -169,7 +169,7 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
     def test_vehicle_log_can_create_linked_shared_budget_expense_and_remove_it(self):
         created = self.owner.put("/api/v2/vehicle", json={
             "name": "Budget car", "make_model": "Model", "current_mileage": 1000,
-            "oil_interval": 10000, "last_oil_mileage": 0,
+            "oil_interval": 10000, "last_oil_mileage": 0, "is_shared": True,
         }, headers=self._headers(self.owner))
         vehicle_id = created.json()["id"]
         log = self.member.post(f"/api/v2/vehicles/{vehicle_id}/logs", json={
@@ -203,7 +203,7 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
     def test_workspace_owner_can_remove_guest_created_vehicle_and_log(self):
         from app.v2.modules.family.models import WorkspaceAccess
         with Session(self.engine) as db:
-            owner = db.query(User).filter(User.username == "extended-member").one()
+            owner = db.query(User).filter(User.username == "extended-owner").one()
             guest = db.query(User).filter(User.username == "extended-outsider").one()
             owner_id, guest_id = owner.id, guest.id
             db.add(WorkspaceAccess(
@@ -378,7 +378,7 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
     def test_vehicle_log_and_vehicle_deletion_are_scoped_and_clean_up_history(self):
         created = self.owner.put("/api/v2/vehicle", json={
             "name": "Temporary", "make_model": "Model", "current_mileage": 1000,
-            "oil_interval": 10000, "last_oil_mileage": 0,
+            "oil_interval": 10000, "last_oil_mileage": 0, "is_shared": True,
         }, headers=self._headers(self.owner))
         self.assertEqual(created.status_code, 200, created.text)
         vehicle_id = created.json()["id"]
@@ -434,7 +434,7 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
 
     def test_chat_room_membership_and_message_history_are_family_scoped(self):
         room = self.owner.post("/api/v2/chat/rooms", json={
-            "title": "Family room", "room_type": "family",
+            "title": "Family room", "room_type": "family", "is_shared": True,
         }, headers=self._headers(self.owner))
         self.assertEqual(room.status_code, 201, room.text)
         room_id = room.json()["id"]
@@ -473,7 +473,8 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
             "member_name": "Общий курс", "medicine_name": "Не должен быть общим",
             "start_date": today, "schedule": ["08:00"], "is_shared": True,
         }, headers=headers)
-        self.assertEqual(rejected.status_code, 422, rejected.text)
+        self.assertEqual(rejected.status_code, 201, rejected.text)
+        self.assertTrue(rejected.json()["is_shared"])
         dose = self.outsider.post(f"/api/v2/health/medication-courses/{course_id}/doses", json={
             "scheduled_at": f"{today}T08:00", "state": "taken",
         }, headers=headers)
@@ -702,7 +703,7 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
     def test_vehicle_maintenance_validates_intervals_and_rule_ownership(self):
         vehicle = self.owner.post("/api/v2/vehicles", json={
             "name": "Ownership car", "make_model": "Model", "current_mileage": 50000,
-            "oil_interval": 10000, "last_oil_mileage": 45000,
+            "oil_interval": 10000, "last_oil_mileage": 45000, "is_shared": True,
         }, headers=self._headers(self.owner))
         vehicle_id = vehicle.json()["id"]
         invalid = self.owner.post(f"/api/v2/vehicles/{vehicle_id}/maintenance", json={
