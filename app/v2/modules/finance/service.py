@@ -460,7 +460,7 @@ def period_breakdown(db: Session, user: User, period_id: int | None = None) -> d
         previous = {"shared": {"income": 0.0, "expense": 0.0},
                     "personal": {"income": 0.0, "expense": 0.0}}
         for row in previous_visible:
-            scope = "personal" if row.is_personal else "shared"
+            scope = "personal" if row.family_id is None or row.is_personal else "shared"
             previous[scope][row.entry_type] = round(previous[scope][row.entry_type] + row.amount, 2)
         result["comparison"] = {
             "previous_start": previous_start.isoformat(), "previous_end": previous_end.isoformat(),
