@@ -55,7 +55,7 @@ def _validate_members(db: Session, family_id: int | None, user_ids: list[int]) -
 def list_family_events(db: Session, user: User, from_at: datetime | None = None,
                        to_at: datetime | None = None) -> list[CalendarEvent]:
     return [
-        event for event in repository.list_events(db, user.family_id, from_at, to_at, user.id)
+        event for event in repository.list_events(db, user.family_id, from_at, to_at, _workspace_owner_id(user))
         if can_view_event(event, user)
     ]
 
@@ -173,7 +173,7 @@ def create_event(db: Session, user: User, payload: EventCreate) -> CalendarEvent
 
 
 def duplicate_event(db: Session, user: User, event_id: int) -> CalendarEvent | None:
-    source = repository.get_event(db, user.family_id, event_id, user.id)
+    source = repository.get_event(db, user.family_id, event_id, _workspace_owner_id(user))
     if source is None or not can_view_event(source, user):
         return None
     if not _can_manage_event(user, source):
@@ -199,7 +199,7 @@ def update_event(db: Session, user: User, event_id: int, payload: EventUpdate,
     if not _can_manage_event(user, event):
         raise PermissionError("Изменять событие может его автор или администратор семьи")
     root_id = event.recurrence_root_id or event.id
-    series = repository.list_series(db, user.family_id, root_id, user.id)
+    series = repository.list_series(db, user.family_id, root_id, _workspace_owner_id(user))
     changes = payload.model_dump(exclude_unset=True)
     if "allowed_user_ids" in changes:
         _validate_members(db, user.family_id, changes["allowed_user_ids"])
