@@ -42,7 +42,7 @@ def list_family_tasks(db: Session, user: User, include_completed: bool = True,
 
 
 def list_family_members(db: Session, user: User) -> list[dict]:
-    if getattr(user, "workspace_is_guest", False):
+    if user.family_id is None or getattr(user, "workspace_is_guest", False):
         from ..family.models import WorkspaceAccess
         owner_id = int(getattr(user, "workspace_owner_id", user.id) or user.id)
         member_ids = set(db.scalars(select(WorkspaceAccess.member_id).where(
