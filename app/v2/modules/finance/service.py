@@ -30,6 +30,8 @@ def list_transactions(db: Session, user: User, period_id: int | None = None):
     query = db.query(FinanceTransaction)
     if user.family_id:
         query = query.filter(FinanceTransaction.family_id == user.family_id)
+        if not getattr(user, "workspace_is_owner", True):
+            query = query.filter(FinanceTransaction.is_personal.is_(False))
     else:
         query = query.filter(
             FinanceTransaction.family_id.is_(None),
@@ -42,6 +44,8 @@ def list_transactions(db: Session, user: User, period_id: int | None = None):
 
 def create_transaction(db: Session, user: User, payload: FinanceTransactionCreate,
                        timezone_name: str = "Europe/Moscow"):
+    if not getattr(user, "workspace_is_owner", True) and payload.is_personal:
+        raise ValueError("В общем пространстве гостю доступны только общие финансовые операции")
     local_now = datetime.now(ZoneInfo(timezone_name))
     occurred_on = payload.occurred_on
     if occurred_on is not None and occurred_on > local_now.date():
@@ -82,6 +86,8 @@ def update_transaction(db: Session, user: User, transaction_id: int,
     query = db.query(FinanceTransaction).filter(FinanceTransaction.id == transaction_id)
     if user.family_id:
         query = query.filter(FinanceTransaction.family_id == user.family_id)
+        if not getattr(user, "workspace_is_owner", True):
+            query = query.filter(FinanceTransaction.is_personal.is_(False))
     else:
         query = query.filter(
             FinanceTransaction.family_id.is_(None),
@@ -116,6 +122,8 @@ def update_transaction(db: Session, user: User, transaction_id: int,
         "is_salary_contribution": changes.get("is_salary_contribution", item.is_salary_contribution),
     }
     validated = FinanceTransactionCreate.model_validate(combined)
+    if not getattr(user, "workspace_is_owner", True) and validated.is_personal:
+        raise PermissionError("В общем пространстве гостю доступны только общие финансовые операции")
     if (validated.is_personal or user.family_id is None) and item.user_id != user.id:
         raise PermissionError("Личную операцию может изменять только её автор")
     for field in ("entry_type", "category", "amount", "comment", "is_personal", "is_salary_contribution"):
@@ -238,7 +246,9 @@ def period_breakdown(db: Session, user: User, period_id: int | None = None) -> d
     if period_id is not None:
         query = query.filter(FinanceTransaction.period_id == period_id)
     rows = query.order_by(FinanceTransaction.occurred_at.asc(), FinanceTransaction.id.asc()).all()
-    visible = [row for row in rows if not row.is_personal or row.user_id == user.id]
+    visible = [row for row in rows if not row.is_personal or (
+        getattr(user, "workspace_is_owner", True) and row.user_id == user.id
+    )]
     members = {
         member.id: member.display_name
         for member in db.query(User).filter(User.family_id == user.family_id).all()
@@ -290,7 +300,9 @@ def period_breakdown(db: Session, user: User, period_id: int | None = None) -> d
                 FinanceTransaction.occurred_at >= datetime.combine(previous_start, datetime.min.time()),
                 FinanceTransaction.occurred_at < datetime.combine(period.start_date, datetime.min.time()),
             ).all()
-        previous_visible = [row for row in previous_rows if not row.is_personal or row.user_id == user.id]
+        previous_visible = [row for row in previous_rows if not row.is_personal or (
+            getattr(user, "workspace_is_owner", True) and row.user_id == user.id
+        )]
         previous = {"shared": {"income": 0.0, "expense": 0.0},
                     "personal": {"income": 0.0, "expense": 0.0}}
         for row in previous_visible:
