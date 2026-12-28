@@ -69,17 +69,21 @@ def list_stores(db: Session, user: User) -> list[dict]:
     return [{"id": row.id, "store_name": row.name} for row in rows]
 
 
-def _ensure_store(db: Session, user: User, name: str) -> None:
+def _ensure_store(db: Session, user: User, name: str, is_shared: bool = False) -> None:
     clean = " ".join((name or "").split())
     if not clean:
         return
     rows = db.scalars(select(ShoppingStore).where(store_scope_clause(user))).all()
-    if not any(row.name.casefold() == clean.casefold() for row in rows):
-        db.add(ShoppingStore(
-            family_id=user.family_id, owner_id=user.id,
-            workspace_owner_id=_workspace_owner_id(user),
-            is_shared=bool(getattr(user, "workspace_is_guest", False)), name=clean,
-        ))
+    existing = next((row for row in rows if row.name.casefold() == clean.casefold()), None)
+    if existing is not None:
+        if is_shared and _can_manage_shared_shopping(user):
+            existing.is_shared = True
+        return
+    db.add(ShoppingStore(
+        family_id=user.family_id, owner_id=user.id,
+        workspace_owner_id=_workspace_owner_id(user),
+        is_shared=bool(is_shared or getattr(user, "workspace_is_guest", False)), name=clean,
+    ))
 
 
 def create_store(db: Session, user: User, name: str) -> dict:
@@ -250,7 +254,7 @@ def create_item(db: Session, user: User, payload: ShoppingItemCreate) -> Shoppin
         notes=payload.notes,
     )
     db.add(item)
-    _ensure_store(db, user, payload.store_name)
+    _ensure_store(db, user, payload.store_name, is_shared=item.is_shared)
     db.commit()
     db.refresh(item)
     return item
@@ -533,7 +537,7 @@ def checkout_active_items(
             purchased_at=now,
         )
         db.add(receipt)
-        _ensure_store(db, user, store_name)
+        _ensure_store(db, user, store_name, is_shared=receipt.is_shared)
         db.flush()
         db.add_all([ShoppingReceiptLine(
             receipt_id=receipt.id, source_item_id=item.id, title=item.title,
