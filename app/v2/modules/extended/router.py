@@ -398,6 +398,11 @@ def build_extended_router(session_dependency):
         logs = db.scalars(select(VehicleLog).where(
             *_vehicle_scope(VehicleLog, user), VehicleLog.vehicle_id == vehicle.id
         )).all()
+        if any(log.finance_transaction_id for log in logs) and not has_workspace_permission(user, "finance"):
+            raise HTTPException(
+                status_code=403,
+                detail="Для удаления автомобиля со связанными расходами нужны права на финансы",
+            )
         for log in logs:
             if log.finance_transaction_id:
                 transaction = db.get(FinanceTransaction, log.finance_transaction_id)
