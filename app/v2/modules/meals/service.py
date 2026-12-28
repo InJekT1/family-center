@@ -139,7 +139,7 @@ def set_dated_slot(
 
 
 def delete_dated_slot(db: Session, user: User, plan_date: date, meal_type: str) -> bool:
-    if meal_type not in MEAL_TYPES:
+    if meal_type not in DATED_MEAL_TYPES:
         return False
     row = db.scalar(select(DatedMealPlan).where(
         _meal_write_scope(DatedMealPlan, user),
