@@ -111,6 +111,7 @@ def build_workspace_router(session_dependency):
         member_id: int, _csrf=Depends(require_csrf),
         user: User = Depends(current_user), db: Session = Depends(session_dependency),
     ):
+        _require_workspace_owner(user)
         access = db.scalar(select(WorkspaceAccess).where(
             WorkspaceAccess.owner_id == user.id, WorkspaceAccess.member_id == member_id
         ))
