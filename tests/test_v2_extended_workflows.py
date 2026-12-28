@@ -231,7 +231,7 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
             f"/api/v2/vehicles/{vehicle_id}/logs/{log_id}",
             headers=self._headers(self.outsider),
         )
-        self.assertEqual(denied.status_code, 409)
+        self.assertEqual(denied.status_code, 404)
         deleted_log = self.member.delete(
             f"/api/v2/vehicles/{vehicle_id}/logs/{log_id}",
             headers=self._headers(self.member),
