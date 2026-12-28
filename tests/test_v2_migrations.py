@@ -25,7 +25,7 @@ class V2MigrationTests(unittest.TestCase):
             config = Config(str(root / "alembic.ini"))
             config.set_main_option("script_location", str(root / "migrations"))
             config.set_main_option("sqlalchemy.url", url)
-            self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ["0040_personal_vehicle_records"])
+            self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ["0041_shopping_receipt_paid_by"])
             command.upgrade(config, "head")
             created = set(inspect(engine).get_table_names())
             self.assertTrue({
@@ -85,6 +85,9 @@ class V2MigrationTests(unittest.TestCase):
             unique_columns = {tuple(item["column_names"]) for item in provenance_constraints}
             self.assertIn(("source_system", "source_table", "source_id"), unique_columns)
             self.assertIn(("destination_table", "destination_id"), unique_columns)
+            receipt_columns = {column["name"]: column for column in inspect(engine).get_columns("shopping_receipts_v2")}
+            self.assertIn("paid_by_user_id", receipt_columns)
+            self.assertFalse(receipt_columns["paid_by_user_id"]["nullable"])
             shopping_columns = {
                 column["name"] for column in inspect(engine).get_columns("shopping_items_v2")
             }
