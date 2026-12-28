@@ -87,7 +87,7 @@ Status legend:
 - [x] CI run `52260878416` passed guest direct-chat creation and message exchange.
 - [x] CI run `52261369585` passed chat history retention and revoked-guest access denial.
 - [x] CI run `52268763777` passed all 50 workflow steps, including the incremental chat polling tests.
-- [~] CI run `52270724258` is queued for the latest task/calendar privacy-filter regression batch; do not mark it verified until the run completes successfully.
+- [x] CI run `52270880995` passed all 50 workflow steps on commit `178958a0`, including task/calendar private-series and restricted-event visibility tests, the complete workspace ACL suite, desktop/mobile browser smoke tests, migration safety, JavaScript syntax and template parsing.
 - [x] Session TTL configuration is clamped to 30–90 days.
 - [x] Auth dependency renews the session token and DB expiry within the 7-day renewal window, preserving the current session ID.
 - [x] Add regression coverage for renewal inside the 7-day window, no renewal outside it, stable session identity, DB expiry extension, revoked/expired sessions, and synchronized CSRF cookie lifetime.
@@ -99,7 +99,7 @@ Status legend:
 
 ## Next implementation batch
 
-1. Keep family-less shared spaces blocked. Task/calendar repository owner-scope reads are now implemented and covered by new tests; finish the remaining modules, guest membership/assignee rules, endpoint authorization audit and full owner/guest E2E before lifting the guard.
+1. Keep family-less shared spaces blocked. Task/calendar repository owner-scope reads and family private-series filters now pass CI; finish remaining module owner-scope work, guest membership/assignee rules, endpoint authorization audit and full owner/guest E2E before lifting the guard.
 2. Complete the endpoint-by-endpoint authorization/deletion audit, historical author labels, and legacy private-row rehoming.
 3. Complete shopping checkout ↔ budget ↔ receipt reconciliation, including no-double-count invariants, plus concurrent-transfer/account-adjustment coverage.
 4. Add shopping WebSocket partial updates and chat realtime/reconnect behavior; manually verify Wake Lock, keyboard, dialogs and scroll/focus on iPhone Safari.
