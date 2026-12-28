@@ -566,7 +566,11 @@ def run_browser_checks(base_url: str) -> None:
         page.locator("#dashboard-content").wait_for(state="visible", timeout=15000)
         workspace_switch = page.locator("#workspace-switch")
         workspace_switch.wait_for(state="visible", timeout=10000)
-        workspace_switch.select_option(label="Browser Test Family")
+        owner_workspace_id = workspace_switch.locator("option").evaluate_all(
+            "(options) => options.find(option => option.value)?.value || ''"
+        )
+        assert owner_workspace_id, "Invited workspace was not offered in the workspace selector"
+        workspace_switch.select_option(owner_workspace_id)
         page.locator("#shopping-card").wait_for(state="visible", timeout=10000)
         page.locator("#storage-card").wait_for(state="visible", timeout=10000)
         for denied_id in (
