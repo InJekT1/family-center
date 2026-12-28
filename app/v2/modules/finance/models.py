@@ -51,7 +51,7 @@ class FinanceAccount(Base):
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     balance: Mapped[float] = mapped_column(Float, nullable=False, default=0)
     target_amount: Mapped[float] = mapped_column(Float, nullable=False, default=0)
-    is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
 
@@ -64,7 +64,7 @@ class FinanceMandatoryPayment(Base):
     expected_amount: Mapped[float] = mapped_column(Float, nullable=False, default=0)
     due_day: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     category: Mapped[str] = mapped_column(String(80), nullable=False, default="Обязательные платежи")
-    is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
 
