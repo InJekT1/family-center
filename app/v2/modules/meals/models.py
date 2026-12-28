@@ -12,7 +12,7 @@ class WeeklyMealPlan(Base):
         UniqueConstraint("family_id", "day_index", "meal_type", name="uq_weekly_meal_v2_slot"),
         Index("ix_weekly_meal_plans_v2_family_day", "family_id", "day_index"),
         Index("ix_weekly_meal_plans_v2_user_id", "user_id"),
-        Index("uq_weekly_meal_v2_personal_slot", "user_id", "day_index", "meal_type",
+        Index("uq_weekly_meal_v2_personal_slot", "workspace_owner_id", "day_index", "meal_type",
               unique=True, sqlite_where=text("family_id IS NULL"),
               postgresql_where=text("family_id IS NULL")),
     )
@@ -43,7 +43,7 @@ class DatedMealPlan(Base):
         UniqueConstraint("family_id", "plan_date", "meal_type", name="uq_dated_meal_v2_slot"),
         Index("ix_dated_meal_plans_v2_family_date", "family_id", "plan_date"),
         Index("ix_dated_meal_plans_v2_user_id", "user_id"),
-        Index("uq_dated_meal_v2_personal_slot", "user_id", "plan_date", "meal_type",
+        Index("uq_dated_meal_v2_personal_slot", "workspace_owner_id", "plan_date", "meal_type",
               unique=True, sqlite_where=text("family_id IS NULL"),
               postgresql_where=text("family_id IS NULL")),
     )
