@@ -311,8 +311,6 @@ def build_health_router(session_dependency):
             raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие измерения")
         if _is_workspace_guest(user) and not payload.is_shared:
             raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие измерения")
-        if _is_workspace_guest(user) and not payload.is_shared:
-            raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие измерения")
         item = ChildMeasurement(
             family_id=user.family_id, owner_id=user.id, member_name=payload.member_name,
             measured_on=payload.measured_on, height_cm=payload.height_cm,
@@ -367,9 +365,12 @@ def build_health_router(session_dependency):
                  if user.family_id is None else ChildMeasurement.family_id == user.family_id)
         query = select(ChildMeasurement).where(ChildMeasurement.id == measurement_id, scope)
         if user.family_id is not None:
-            query = query.where(or_(
-                ChildMeasurement.is_shared.is_(True), ChildMeasurement.owner_id == user.id
-            ))
+            visible_scope = (
+                ChildMeasurement.is_shared.is_(True)
+                if _is_workspace_guest(user)
+                else or_(ChildMeasurement.is_shared.is_(True), ChildMeasurement.owner_id == user.id)
+            )
+            query = query.where(visible_scope)
         item = db.scalar(query)
         if item is None:
             raise HTTPException(status_code=404, detail="Измерение не найдено")
@@ -394,8 +395,6 @@ def build_health_router(session_dependency):
                     user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         if user.family_id is None and payload.is_shared:
             raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие медицинские записи")
-        if _is_workspace_guest(user) and not payload.is_shared:
-            raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие медицинские записи")
         if _is_workspace_guest(user) and not payload.is_shared:
             raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие медицинские записи")
         item = HealthRecord(
