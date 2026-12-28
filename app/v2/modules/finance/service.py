@@ -266,7 +266,36 @@ def cycle_summary(db: Session, user: User, timezone_name: str = "Europe/Moscow")
 def period_breakdown(db: Session, user: User, period_id: int | None = None) -> dict:
     """Aggregate visible transactions without mixing personal and family budgets."""
     if not user.family_id:
-        raise ValueError("Пользователь не состоит в семье")
+        rows = list_transactions(db, user, period_id)
+        result = {"shared": {"income": 0.0, "expense": 0.0, "by_category": {}},
+                  "personal": {"income": 0.0, "expense": 0.0, "by_category": {}},
+                  "by_member": {}}
+        for row in rows:
+            scope = "personal" if row.is_personal else "shared"
+            result[scope][row.entry_type] = round(result[scope][row.entry_type] + row.amount, 2)
+            bucket = result[scope]["by_category"].setdefault(
+                row.category, {"income": 0.0, "expense": 0.0}
+            )
+            bucket[row.entry_type] = round(bucket[row.entry_type] + row.amount, 2)
+            member = result["by_member"].setdefault(
+                str(row.user_id), {"display_name": row.author_name or "Участник",
+                                   "shared_income": 0.0, "shared_expense": 0.0,
+                                   "personal_income": 0.0, "personal_expense": 0.0}
+            )
+            member[f"{scope}_{row.entry_type}"] = round(
+                member[f"{scope}_{row.entry_type}"] + row.amount, 2
+            )
+        for scope in ("shared", "personal"):
+            expense_total = result[scope]["expense"]
+            for bucket in result[scope]["by_category"].values():
+                bucket["expense_share_percent"] = round(
+                    bucket["expense"] / expense_total * 100, 1
+                ) if expense_total else 0.0
+            result[scope]["balance"] = round(
+                result[scope]["income"] - result[scope]["expense"], 2
+            )
+        result["period"] = None
+        return result
     query = db.query(FinanceTransaction).filter(
         FinanceTransaction.family_id == user.family_id,
         FinanceTransaction.is_archived.is_(False),
@@ -874,12 +903,29 @@ def mandatory_overview(
 def spending_forecast(db: Session, user: User, timezone_name: str = "Europe/Moscow") -> dict:
     """Calculate a conservative daily spending guide from recorded balance and unpaid bills."""
     if not user.family_id:
-        return {"period": None, "recorded_balance": 0.0, "mandatory_remaining": 0.0,
-                "available_after_mandatory": 0.0, "days_remaining": 0,
-                "elapsed_days": 0, "shared_expense": 0.0,
-                "average_daily_expense": 0.0, "projected_period_end_balance": 0.0,
-                "daily_spending_limit": 0.0, "is_shortfall": False,
-                "projected_is_shortfall": False}
+        today = datetime.now(ZoneInfo(timezone_name)).date()
+        start = today.replace(day=1)
+        next_month = (start.replace(day=28) + timedelta(days=4)).replace(day=1)
+        end = next_month - timedelta(days=1)
+        transactions = [row for row in list_transactions(db, user)
+                       if start <= row.occurred_at.date() <= end]
+        income = sum(row.amount for row in transactions if row.entry_type == "income")
+        expense = sum(row.amount for row in transactions if row.entry_type == "expense")
+        balance = round(income - expense, 2)
+        elapsed = max(1, (today - start).days + 1)
+        remaining = max(0, (end - today).days + 1)
+        average = round(expense / elapsed, 2)
+        projected = round(balance - average * remaining, 2)
+        daily_limit = round(max(0.0, balance) / remaining, 2) if remaining else 0.0
+        return {
+            "period": {"start_date": start.isoformat(), "end_date": end.isoformat(), "status": "open"},
+            "recorded_balance": balance, "mandatory_remaining": 0.0,
+            "available_after_mandatory": balance, "days_remaining": remaining,
+            "elapsed_days": elapsed, "shared_expense": round(expense, 2),
+            "average_daily_expense": average, "projected_period_end_balance": projected,
+            "daily_spending_limit": daily_limit, "is_shortfall": balance < 0,
+            "projected_is_shortfall": projected < 0,
+        }
     today = datetime.now(ZoneInfo(timezone_name)).date()
     period = get_or_create_current_period(db, user.family_id, today, timezone_name)
     transactions = list_transactions(db, user, period.id)
@@ -916,7 +962,44 @@ def monthly_trend(db: Session, user: User, months: int = 12,
                   timezone_name: str = "Europe/Moscow") -> dict:
     """Return family-visible monthly income/expense history, excluding other members' private entries."""
     if not user.family_id:
-        return {"months": [], "category_expenses": []}
+        today = datetime.now(ZoneInfo(timezone_name)).date()
+        current_month = today.replace(day=1)
+        first_index = current_month.year * 12 + current_month.month - 1 - (months - 1)
+        first_year, first_month_zero = divmod(first_index, 12)
+        first_month = date(first_year, first_month_zero + 1, 1)
+        next_index = current_month.year * 12 + current_month.month
+        next_year, next_month_zero = divmod(next_index, 12)
+        after_last = date(next_year, next_month_zero + 1, 1)
+        buckets = {}
+        cursor = first_month
+        for _ in range(months):
+            key = cursor.strftime("%Y-%m")
+            buckets[key] = {"month": key, "income": 0.0, "expense": 0.0, "balance": 0.0}
+            index = cursor.year * 12 + cursor.month
+            year, month_zero = divmod(index, 12)
+            cursor = date(year, month_zero + 1, 1)
+        categories = {}
+        for row in list_transactions(db, user):
+            if not (datetime.combine(first_month, datetime.min.time()) <= row.occurred_at
+                    < datetime.combine(after_last, datetime.min.time())):
+                continue
+            key = row.occurred_at.strftime("%Y-%m")
+            bucket = buckets[key]
+            amount = round(float(row.amount), 2)
+            if row.entry_type == "income":
+                bucket["income"] = round(bucket["income"] + amount, 2)
+                bucket["balance"] = round(bucket["balance"] + amount, 2)
+            else:
+                bucket["expense"] = round(bucket["expense"] + amount, 2)
+                bucket["balance"] = round(bucket["balance"] - amount, 2)
+                categories[row.category] = round(categories.get(row.category, 0.0) + amount, 2)
+        return {
+            "months": list(buckets.values()),
+            "category_expenses": [
+                {"category": name, "amount": amount}
+                for name, amount in sorted(categories.items(), key=lambda item: (-item[1], item[0].casefold()))
+            ],
+        }
     today = datetime.now(ZoneInfo(timezone_name)).date()
     current_month = today.replace(day=1)
     first_index = current_month.year * 12 + current_month.month - 1 - (months - 1)
