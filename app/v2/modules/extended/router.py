@@ -931,8 +931,6 @@ def build_extended_router(session_dependency):
 
     @router.post("/api/v2/health/medication-courses", status_code=201)
     def create_medication_course(payload: MedicationPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(health_user), db: Session = Depends(session_dependency)):
-        if user.family_id is None and not getattr(user, "workspace_is_guest", False) and payload.is_shared:
-            raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие курсы")
         if getattr(user, "workspace_is_guest", False) and not payload.is_shared:
             raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие курсы")
         if payload.end_date and payload.end_date < payload.start_date:
@@ -957,8 +955,6 @@ def build_extended_router(session_dependency):
             raise HTTPException(status_code=404, detail="Курс лечения не найден")
         if not _can_manage_owned_workspace_record(user, item):
             raise HTTPException(status_code=403, detail="Изменять курс может его автор или владелец пространства")
-        if user.family_id is None and not getattr(user, "workspace_is_guest", False) and payload.is_shared:
-            raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие курсы")
         if getattr(user, "workspace_is_guest", False) and not payload.is_shared:
             raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие курсы")
         if payload.end_date and payload.end_date < payload.start_date:
