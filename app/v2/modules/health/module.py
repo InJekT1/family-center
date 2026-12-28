@@ -313,10 +313,12 @@ def build_health_router(session_dependency):
     ):
         scope = (ChildMeasurement.family_id.is_(None) & (ChildMeasurement.owner_id == user.id)
                  if user.family_id is None else ChildMeasurement.family_id == user.family_id)
-        item = db.scalar(select(ChildMeasurement).where(
-            ChildMeasurement.id == measurement_id, scope,
-            *((or_(ChildMeasurement.is_shared.is_(True), ChildMeasurement.owner_id == user.id),) if user.family_id is not None else ()),
-        ))
+        query = select(ChildMeasurement).where(ChildMeasurement.id == measurement_id, scope)
+        if user.family_id is not None:
+            query = query.where(or_(
+                ChildMeasurement.is_shared.is_(True), ChildMeasurement.owner_id == user.id
+            ))
+        item = db.scalar(query)
         if item is None:
             raise HTTPException(status_code=404, detail="Измерение не найдено")
         if user.family_id is None and payload.is_shared:
@@ -342,9 +344,12 @@ def build_health_router(session_dependency):
     ):
         scope = (ChildMeasurement.family_id.is_(None) & (ChildMeasurement.owner_id == user.id)
                  if user.family_id is None else ChildMeasurement.family_id == user.family_id)
-        item = db.scalar(select(ChildMeasurement).where(
-            ChildMeasurement.id == measurement_id, scope,
-        ))
+        query = select(ChildMeasurement).where(ChildMeasurement.id == measurement_id, scope)
+        if user.family_id is not None:
+            query = query.where(or_(
+                ChildMeasurement.is_shared.is_(True), ChildMeasurement.owner_id == user.id
+            ))
+        item = db.scalar(query)
         if item is None:
             raise HTTPException(status_code=404, detail="Измерение не найдено")
         if item.owner_id != user.id and (not user.is_admin or not item.is_shared):
