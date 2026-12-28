@@ -441,13 +441,10 @@ def build_home_router(session_dependency):
             )
             item_scope = or_(family_scope, personal)
         expense_query = expense_query.where(item_scope)
-        if HomeItem.family_id.is_(None) is not None:
-            expense_query = expense_query.where(
-                or_(
-                    HomeItem.family_id.is_not(None),
-                    HomeItemExpense.workspace_owner_id == workspace_owner_id(user),
-                )
-            )
+        expense_query = expense_query.where(or_(
+            HomeItem.family_id.is_not(None),
+            HomeItemExpense.workspace_owner_id == workspace_owner_id(user),
+        ))
         expense = db.scalar(expense_query)
         if expense is None:
             raise HTTPException(status_code=404, detail="Расход не найден")
