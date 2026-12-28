@@ -184,6 +184,12 @@ class V2MigrationTests(unittest.TestCase):
             self.assertTrue(calendar_family_column["nullable"])
             task_family_column = next(column for column in inspect(engine).get_columns("tasks") if column["name"] == "family_id")
             self.assertTrue(task_family_column["nullable"])
+            for table in ("tasks", "calendar_events"):
+                columns = {column["name"] for column in inspect(engine).get_columns(table)}
+                self.assertIn("workspace_owner_id", columns)
+                owner_column = next(column for column in inspect(engine).get_columns(table) if column["name"] == "workspace_owner_id")
+                self.assertTrue(owner_column["nullable"])
+                self.assertIn("ix_" + table + "_workspace_owner_id", {item["name"] for item in inspect(engine).get_indexes(table)})
             command.downgrade(config, "base")
             remaining = set(inspect(engine).get_table_names())
             self.assertEqual(remaining, {"families", "users", "alembic_version"})
