@@ -415,9 +415,16 @@ def remove_event(db: Session, user: User, event_id: int, scope: str = "single") 
             if item.id != new_root.id:
                 item.recurrence_root_id = new_root.id
             db.add(item)
-    for item in targets:
-        db.delete(item)
-    db.commit()
+    try:
+        for item in targets:
+            db.delete(item)
+        db.commit()
+    except Exception:
+        # Recurrence edits can touch several rows and may also materialize a
+        # successor. On failure, roll the entire series operation back so the
+        # request-scoped session is safe to reuse and no partial delete leaks.
+        db.rollback()
+        raise
     return True
 
 
