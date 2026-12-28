@@ -12,6 +12,12 @@ def _workspace_owner(user: User) -> bool:
     return bool(getattr(user, "workspace_is_owner", True))
 
 
+def _can_manage_shared_recipes(user: User) -> bool:
+    if hasattr(user, "workspace_is_owner"):
+        return bool(user.workspace_is_owner)
+    return bool(user.is_admin)
+
+
 def _visible_to_user(recipe: Recipe, user: User) -> bool:
     if recipe.family_id is None:
         return _workspace_owner(user) and recipe.owner_id == user.id
@@ -84,7 +90,7 @@ def update_recipe(
     db: Session, user: User, recipe_id: int, payload: RecipeUpdate
 ) -> Recipe | None:
     recipe = get_recipe(db, user, recipe_id)
-    if recipe is None or (recipe.owner_id != user.id and not _workspace_owner(user)):
+    if recipe is None or (recipe.owner_id != user.id and not _can_manage_shared_recipes(user)):
         return None
     changes = payload.model_dump(exclude_unset=True)
     if not _workspace_owner(user) and changes.get("is_shared") is False:
@@ -100,7 +106,7 @@ def update_recipe(
 
 def delete_recipe(db: Session, user: User, recipe_id: int) -> bool:
     recipe = get_recipe(db, user, recipe_id)
-    if recipe is None or (recipe.owner_id != user.id and not _workspace_owner(user)):
+    if recipe is None or (recipe.owner_id != user.id and not _can_manage_shared_recipes(user)):
         return False
     db.delete(recipe)
     db.commit()
