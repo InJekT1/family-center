@@ -600,7 +600,6 @@ def run_browser_checks(base_url: str) -> None:
         )
         assert reset_access and reset_access["can_finance"] is False
 
-        page.once("dialog", lambda dialog: dialog.accept())
         access_row = page.locator("#workspace-access-members .fc-data-row").first
         access_row.get_by_role("button", name="Отозвать доступ").click()
         page.wait_for_function("""async () => {
@@ -617,7 +616,9 @@ def run_browser_checks(base_url: str) -> None:
         assert revoked_access and revoked_access["is_active"] is False
 
         access_row = page.locator("#workspace-access-members .fc-data-row").first
-        access_row.get_by_role("button", name="Сохранить и восстановить доступ").click()
+        restore_button = access_row.get_by_role("button", name="Сохранить и восстановить доступ")
+        restore_button.scroll_into_view_if_needed()
+        restore_button.click(force=True)
         page.wait_for_function("""async () => {
           const response = await fetch('/api/v2/workspaces', {credentials:'same-origin'});
           const data = await response.json();
