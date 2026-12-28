@@ -27,6 +27,12 @@ class V2SessionTokenTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             create_session_token(42, "short", 3600, now=1_000)
 
+
+    def test_session_renewal_can_preserve_server_side_session_id(self):
+        token = create_session_token(42, self.SECRET, 3600, now=2_000, nonce="existing-session-id")
+        self.assertEqual(token.split(".")[4], "existing-session-id")
+        self.assertEqual(verify_session_token(token, self.SECRET, now=2_100), 42)
+
     def test_invalid_user_id_is_rejected(self):
         with self.assertRaises(ValueError):
             create_session_token(0, self.SECRET, 3600, now=1_000)
