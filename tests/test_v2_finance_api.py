@@ -36,6 +36,7 @@ class V2FinanceApiTests(unittest.TestCase):
                      family_id=family.id),
                 User(id=3, username="outsider", display_name="Чужой", hashed_password=hash_password("family password"),
                      family_id=other.id),
+                User(id=4, username="standalone", display_name="Личное пространство", hashed_password=hash_password("family password")),
             ])
             db.commit()
         settings = Settings(session_secret="finance-test-secret-more-than-32-bytes",
@@ -62,7 +63,7 @@ class V2FinanceApiTests(unittest.TestCase):
     def test_standalone_user_can_create_list_and_edit_private_transactions(self):
         personal = TestClient(self.app)
         try:
-            csrf = self.login(personal, "outsider")
+            csrf = self.login(personal, "standalone")
             headers = {"x-csrf-token": csrf}
             created = personal.post("/api/v2/finance/transactions", json={
                 "entry_type": "expense", "category": "Личное", "amount": 275.50,
