@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from .models import CalendarEvent
@@ -10,7 +10,7 @@ def list_events(db: Session, family_id: int | None, from_at: datetime | None = N
                 to_at: datetime | None = None, owner_id: int | None = None) -> list[CalendarEvent]:
     query = select(CalendarEvent).where(CalendarEvent.family_id == family_id)
     if family_id is None:
-        query = query.where(CalendarEvent.created_by == owner_id)
+        query = query.where(func.coalesce(CalendarEvent.workspace_owner_id, CalendarEvent.created_by) == owner_id)
     if from_at:
         # Include events that began before the visible range but overlap it.
         query = query.where(or_(
