@@ -39,7 +39,7 @@ class HomeItemExpense(Base):
     __tablename__ = "home_item_expenses_v2"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    family_id: Mapped[int | None] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=True, index=True)
     item_id: Mapped[int] = mapped_column(ForeignKey("home_items_v2.id", ondelete="CASCADE"), nullable=False, index=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     expense_type: Mapped[str] = mapped_column(String(20), nullable=False)
@@ -312,6 +312,8 @@ def build_home_router(session_dependency):
     @router.post("", status_code=status.HTTP_201_CREATED)
     def post_item(payload: HomeItemPayload, _csrf: Annotated[None, Depends(require_csrf)],
                   user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        if user.family_id is None and payload.is_shared:
+            raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие записи")
         item = HomeItem(family_id=user.family_id, owner_id=user.id, **payload.model_dump())
         return _save(db, item, user)
 
@@ -321,6 +323,8 @@ def build_home_router(session_dependency):
                    user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         item = _editable(db, user, item_id)
         changes = payload.model_dump(exclude_unset=True)
+        if user.family_id is None and changes.get("is_shared") is True:
+            raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие записи")
         effective = {
             "purchase_date": changes.get("purchase_date", item.purchase_date),
             "warranty_until": changes.get("warranty_until", item.warranty_until),
