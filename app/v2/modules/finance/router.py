@@ -215,8 +215,6 @@ def build_finance_router(session_dependency):
         user: User = Depends(current_user),
         db: Session = Depends(session_dependency),
     ):
-        if not user.family_id:
-            raise HTTPException(status_code=403, detail="Пользователь не состоит в семье")
         return service.mandatory_overview(
             db, user, request.app.state.settings.timezone_name
         )
@@ -224,10 +222,8 @@ def build_finance_router(session_dependency):
     @router.get("/mandatory/runs")
     def get_mandatory_runs(request: Request, user: User = Depends(current_user),
                            db: Session = Depends(session_dependency)):
-        if not user.family_id:
-            raise HTTPException(status_code=403, detail="Пользователь не состоит в семье")
-        period = service.get_or_create_current_period(
-            db, user.family_id, timezone_name=request.app.state.settings.timezone_name
+        period = service.get_or_create_user_period(
+            db, user, timezone_name=request.app.state.settings.timezone_name
         )
         return {"items": [
             {"id": x.id, "mandatory_payment_id": x.mandatory_payment_id,
@@ -239,8 +235,6 @@ def build_finance_router(session_dependency):
     @router.post("/mandatory/{payment_id}/pay")
     def post_mandatory_pay(request: Request, payment_id: int, _csrf=Depends(require_csrf),
                            user: User = Depends(current_user), db: Session = Depends(session_dependency)):
-        if not user.family_id:
-            raise HTTPException(status_code=403, detail="Пользователь не состоит в семье")
         try:
             run = service.pay_mandatory(db, user, payment_id, request.app.state.settings.timezone_name)
         except ValueError as exc:
@@ -254,8 +248,6 @@ def build_finance_router(session_dependency):
     @router.post("/mandatory", status_code=status.HTTP_201_CREATED)
     def post_mandatory(payload: FinanceMandatoryCreate, _csrf=Depends(require_csrf),
                        user: User = Depends(current_user), db: Session = Depends(session_dependency)):
-        if not user.family_id:
-            raise HTTPException(status_code=403, detail="Пользователь не состоит в семье")
         item = service.create_mandatory(db, user, payload)
         return {"id": item.id, "title": item.title, "expected_amount": item.expected_amount,
                 "due_day": item.due_day, "category": item.category, "is_shared": item.is_shared}
