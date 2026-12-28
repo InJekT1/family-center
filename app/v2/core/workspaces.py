@@ -40,6 +40,20 @@ class WorkspaceContext:
     access_id: int | None = None
 
 
+def has_workspace_permission(user, module_name: str) -> bool:
+    """Check a secondary module permission for cross-module workflows.
+
+    Workspace owners have full authority in their own space. Projected member
+    users carry only the permission set granted by the owner.
+    """
+    if module_name not in MODULE_PERMISSION_FIELDS:
+        raise ValueError(f"Unknown workspace module: {module_name}")
+    permissions = getattr(user, "workspace_permissions", None)
+    if permissions is None:
+        return True
+    return bool(permissions.get(module_name, False))
+
+
 def require_module_access(module_name: str, session_dependency):
     """Build a FastAPI dependency enforcing access to a selected owner workspace.
 
@@ -113,9 +127,17 @@ def require_workspace_user(module_name: str, session_dependency):
             raise HTTPException(status_code=404, detail="Пространство не найдено")
         if owner.family_id is None:
             raise HTTPException(status_code=409, detail="Для общего доступа к личному пространству требуется миграция данных")
+        access = db.get(WorkspaceAccess, context.access_id)
+        if access is None or not access.is_active:
+            raise HTTPException(status_code=404, detail="Пространство не найдено")
+        permissions = {
+            module: bool(getattr(access, field))
+            for module, field in MODULE_PERMISSION_FIELDS.items()
+        }
         return SimpleNamespace(
             id=user.id, family_id=owner.family_id, is_admin=user.is_admin,
             username=user.username, display_name=user.display_name, role=user.role,
+            workspace_permissions=permissions,
         )
 
     return dependency
