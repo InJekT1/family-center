@@ -8,18 +8,31 @@ from ...modules.shopping.models import ShoppingItem
 from ...modules.shopping.service import shopping_scope_clause, _ensure_store
 
 
+def _workspace_owner(user: User) -> bool:
+    return bool(getattr(user, "workspace_is_owner", True))
+
+
 def _visible_to_user(recipe: Recipe, user: User) -> bool:
     if recipe.family_id is None:
-        return recipe.owner_id == user.id
-    return user.family_id == recipe.family_id and (recipe.is_shared or recipe.owner_id == user.id)
+        return user.family_id is None and recipe.owner_id == user.id
+    return user.family_id == recipe.family_id and (
+        recipe.is_shared or (_workspace_owner(user) and recipe.owner_id == user.id)
+    )
 
 
 def list_recipes(db: Session, user: User, search: str = "", category: str = "") -> list[Recipe]:
     personal_scope = and_(Recipe.family_id.is_(None), Recipe.owner_id == user.id)
-    scope = or_(Recipe.family_id == user.family_id, personal_scope) if user.family_id is not None else personal_scope
+    if user.family_id is None:
+        scope = personal_scope
+    elif _workspace_owner(user):
+        scope = or_(Recipe.family_id == user.family_id, personal_scope)
+    else:
+        scope = Recipe.family_id == user.family_id
     statement = select(Recipe).where(scope)
     statement = statement.where(
-        (Recipe.is_shared.is_(True)) | (Recipe.owner_id == user.id)
+        (Recipe.is_shared.is_(True)) | (
+            Recipe.owner_id == user.id if _workspace_owner(user) else False
+        )
     ).order_by(Recipe.category.asc(), Recipe.title.asc())
     rows = list(db.scalars(statement).all())
     term, category_key = search.strip().casefold(), category.strip().casefold()
@@ -38,6 +51,8 @@ def get_recipe(db: Session, user: User, recipe_id: int) -> Recipe | None:
 
 
 def create_recipe(db: Session, user: User, payload: RecipeCreate) -> Recipe:
+    if not _workspace_owner(user) and not payload.is_shared:
+        raise ValueError("В общем пространстве гостю можно создавать только общие рецепты")
     recipe = Recipe(
         family_id=user.family_id, owner_id=user.id,
         category=payload.category or "Другое", title=payload.title,
@@ -57,7 +72,7 @@ def duplicate_recipe(db: Session, user: User, recipe_id: int) -> Recipe | None:
     duplicate = Recipe(
         family_id=user.family_id, owner_id=user.id, category=source.category,
         title=("Копия: " + source.title)[:200], ingredients=source.ingredients,
-        instructions=source.instructions, is_shared=False,
+        instructions=source.instructions, is_shared=not _workspace_owner(user),
     )
     db.add(duplicate)
     db.commit()
@@ -69,9 +84,12 @@ def update_recipe(
     db: Session, user: User, recipe_id: int, payload: RecipeUpdate
 ) -> Recipe | None:
     recipe = get_recipe(db, user, recipe_id)
-    if recipe is None or recipe.owner_id != user.id:
+    if recipe is None or (recipe.owner_id != user.id and not _workspace_owner(user)):
         return None
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    changes = payload.model_dump(exclude_unset=True)
+    if not _workspace_owner(user) and changes.get("is_shared") is False:
+        return None
+    for field, value in changes.items():
         if field == "is_shared" and user.family_id is None:
             value = False
         setattr(recipe, field, value)
@@ -82,7 +100,7 @@ def update_recipe(
 
 def delete_recipe(db: Session, user: User, recipe_id: int) -> bool:
     recipe = get_recipe(db, user, recipe_id)
-    if recipe is None or recipe.owner_id != user.id:
+    if recipe is None or (recipe.owner_id != user.id and not _workspace_owner(user)):
         return False
     db.delete(recipe)
     db.commit()
