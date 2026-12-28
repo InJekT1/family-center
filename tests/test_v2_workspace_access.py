@@ -419,5 +419,63 @@ class WorkspaceAccessApiTests(unittest.TestCase):
             guest.close()
 
 
+    def test_workspace_guest_sees_only_shared_events_and_owner_controls_shared_deletion(self):
+        headers = {"x-csrf-token": self.csrf}
+        private = self.client.post("/api/v2/calendar/events", headers=headers, json={
+            "title": "Личное событие владельца", "starts_at": "2027-01-05T10:00:00",
+        })
+        shared = self.client.post("/api/v2/calendar/events", headers=headers, json={
+            "title": "Общее событие владельца", "starts_at": "2027-01-05T11:00:00",
+            "is_shared": True,
+        })
+        self.assertEqual(private.status_code, 201, private.text)
+        self.assertEqual(shared.status_code, 201, shared.text)
+
+        granted = self.client.post("/api/v2/workspaces/access", headers=headers, json={
+            "username": "workspace-guest", "can_tasks": True,
+        })
+        self.assertEqual(granted.status_code, 201, granted.text)
+
+        guest = self.client.__class__(self.app)
+        try:
+            guest_csrf = self._login(guest, "workspace-guest")
+            selected = {"X-Workspace-Owner-ID": "101"}
+            listing = guest.get("/api/v2/calendar/events", headers=selected)
+            self.assertEqual(listing.status_code, 200, listing.text)
+            self.assertEqual(
+                {item["title"] for item in listing.json()["items"]},
+                {"Общее событие владельца"},
+            )
+
+            private_create = guest.post("/api/v2/calendar/events", headers={
+                "x-csrf-token": guest_csrf, **selected,
+            }, json={
+                "title": "Личное событие гостя", "starts_at": "2027-01-06T10:00:00",
+            })
+            self.assertEqual(private_create.status_code, 409, private_create.text)
+
+            guest_shared = guest.post("/api/v2/calendar/events", headers={
+                "x-csrf-token": guest_csrf, **selected,
+            }, json={
+                "title": "Общее событие гостя", "starts_at": "2027-01-06T11:00:00",
+                "is_shared": True,
+            })
+            self.assertEqual(guest_shared.status_code, 201, guest_shared.text)
+
+            forbidden_delete = guest.delete(
+                f"/api/v2/calendar/events/{shared.json()['id']}",
+                headers={"x-csrf-token": guest_csrf, **selected},
+            )
+            self.assertEqual(forbidden_delete.status_code, 403, forbidden_delete.text)
+
+            owner_delete = self.client.delete(
+                f"/api/v2/calendar/events/{guest_shared.json()['id']}",
+                headers=headers,
+            )
+            self.assertEqual(owner_delete.status_code, 204, owner_delete.text)
+        finally:
+            guest.close()
+
+
 if __name__ == "__main__":
     unittest.main()
