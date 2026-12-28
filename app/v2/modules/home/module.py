@@ -1,4 +1,4 @@
-from ...core.workspaces import require_workspace_user
+from ...core.workspaces import require_workspace_user, workspace_owner_id
 from datetime import date, datetime, timedelta
 from typing import Annotated
 from zoneinfo import ZoneInfo
@@ -335,7 +335,7 @@ def build_home_router(session_dependency):
                   user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         if user.family_id is None and payload.is_shared:
             raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие записи")
-        item = HomeItem(family_id=user.family_id, owner_id=user.id, **payload.model_dump())
+        item = HomeItem(family_id=user.family_id, owner_id=user.id, workspace_owner_id=workspace_owner_id(user), **payload.model_dump())
         return _save(db, item, user)
 
     @router.patch("/{item_id}")
@@ -391,7 +391,7 @@ def build_home_router(session_dependency):
         if item is None:
             raise HTTPException(status_code=404, detail="Вещь не найдена")
         expense = HomeItemExpense(
-            family_id=user.family_id, item_id=item.id, owner_id=user.id,
+            family_id=user.family_id, item_id=item.id, owner_id=user.id, workspace_owner_id=workspace_owner_id(user),
             expense_type=payload.expense_type, title=payload.title.strip(),
             amount=payload.amount, occurred_on=payload.occurred_on.isoformat(),
             notes=payload.notes.strip(),
