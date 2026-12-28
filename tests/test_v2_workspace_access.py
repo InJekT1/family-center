@@ -322,6 +322,7 @@ class WorkspaceAccessApiTests(unittest.TestCase):
 
     def test_workspace_list_hides_foreign_personal_spaces_until_data_scope_supports_them(self):
         from sqlalchemy.orm import Session
+        from app.v2.core.passwords import hash_password
         from app.v2.modules.identity.models import User
         from app.v2.modules.family.models import WorkspaceAccess
 
