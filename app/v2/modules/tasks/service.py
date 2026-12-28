@@ -147,12 +147,19 @@ def duplicate_task(db: Session, user: User, task_id: int) -> Task | None:
     if source is None or not can_mutate_task(user, source):
         return None
     assigned = repository.get_assignee_ids(db, source.id)
-    payload = TaskCreate(
-        title=source.title, notes=source.notes, due_at=source.due_at,
-        repeat_interval="once", custom_next_at=None, is_shared=source.is_shared,
-        parent_task_id=None, assigned_user_ids=assigned,
+    duplicate = Task(
+        family_id=source.family_id,
+        workspace_owner_id=source.workspace_owner_id,
+        created_by=user.id, title=source.title, notes=source.notes,
+        due_at=source.due_at, repeat_interval="once", custom_next_at=None,
+        is_shared=source.is_shared, parent_task_id=None,
     )
-    return create_task(db, user, payload)
+    db.add(duplicate)
+    db.flush()
+    repository.replace_assignees(db, duplicate.id, assigned)
+    db.commit()
+    db.refresh(duplicate)
+    return duplicate
 
 
 def can_mutate_task(user: User, task: Task) -> bool:
