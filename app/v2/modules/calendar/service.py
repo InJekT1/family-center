@@ -201,7 +201,7 @@ def update_event(db: Session, user: User, event_id: int, payload: EventUpdate,
                 scope: str = "all") -> CalendarEvent | None:
     if scope not in {"single", "following", "all"}:
         raise ValueError("Недопустимая область изменения серии")
-    event = repository.get_event(db, user.family_id, event_id, user.id)
+    event = repository.get_event(db, user.family_id, event_id, _workspace_owner_id(user), _include_private_events(user))
     if event is None or not can_view_event(event, user):
         return None
     if not _can_manage_event(user, event):
@@ -315,7 +315,7 @@ def _apply_event_completion(db: Session, event: CalendarEvent) -> None:
 
 
 def complete_event(db: Session, user: User, event_id: int) -> CalendarEvent | None:
-    event = repository.get_event(db, user.family_id, event_id, user.id)
+    event = repository.get_event(db, user.family_id, event_id, _workspace_owner_id(user), _include_private_events(user))
     if event is None or not can_view_event(event, user):
         return None
     _apply_event_completion(db, event)
@@ -323,7 +323,7 @@ def complete_event(db: Session, user: User, event_id: int) -> CalendarEvent | No
 
 
 def complete_events_batch(db: Session, user: User, event_ids: list[int]) -> list[dict] | None:
-    events = [repository.get_event(db, user.family_id, event_id, user.id) for event_id in event_ids]
+    events = [repository.get_event(db, user.family_id, event_id, _workspace_owner_id(user), _include_private_events(user)) for event_id in event_ids]
     if any(event is None or not can_view_event(event, user) for event in events):
         return None
     try:
@@ -340,7 +340,7 @@ def complete_events_batch(db: Session, user: User, event_ids: list[int]) -> list
 
 
 def delete_events_batch(db: Session, user: User, event_ids: list[int]) -> int | None:
-    events = [repository.get_event(db, user.family_id, event_id, user.id) for event_id in event_ids]
+    events = [repository.get_event(db, user.family_id, event_id, _workspace_owner_id(user), _include_private_events(user)) for event_id in event_ids]
     if any(event is None or not can_view_event(event, user) for event in events):
         return None
     if any(not _can_manage_event(user, event) for event in events):
@@ -356,24 +356,24 @@ def delete_events_batch(db: Session, user: User, event_ids: list[int]) -> int | 
 
 
 def get_event_series(db: Session, user: User, event_id: int) -> list[dict] | None:
-    event = repository.get_event(db, user.family_id, event_id, user.id)
+    event = repository.get_event(db, user.family_id, event_id, _workspace_owner_id(user), _include_private_events(user))
     if event is None or not can_view_event(event, user):
         return None
     root_id = event.recurrence_root_id or event.id
-    series = repository.list_series(db, user.family_id, root_id, user.id)
+    series = repository.list_series(db, user.family_id, root_id, _workspace_owner_id(user), _include_private_events(user))
     return [serialize_event(item) for item in series if can_view_event(item, user)]
 
 
 def remove_event(db: Session, user: User, event_id: int, scope: str = "single") -> bool:
     if scope not in {"single", "following", "all"}:
         raise ValueError("Недопустимая область удаления серии")
-    event = repository.get_event(db, user.family_id, event_id, user.id)
+    event = repository.get_event(db, user.family_id, event_id, _workspace_owner_id(user), _include_private_events(user))
     if event is None or not can_view_event(event, user):
         return False
     if not _can_manage_event(user, event):
         raise PermissionError("Удалить событие может его автор или владелец пространства")
     root_id = event.recurrence_root_id or event.id
-    series = repository.list_series(db, user.family_id, root_id, user.id)
+    series = repository.list_series(db, user.family_id, root_id, _workspace_owner_id(user), _include_private_events(user))
     if scope == "single":
         targets = [event]
         # Removing an uncompleted recurring occurrence means "skip this one",
