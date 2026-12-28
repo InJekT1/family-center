@@ -263,6 +263,14 @@ class V2ShoppingAndMealsWorkflowTests(unittest.TestCase):
         self.assertIn('id="meal-week-summary"', template)
         self.assertIn('id="meal-week-progress"', template)
         self.assertIn("filledSlots", script)
+        self.assertIn('localStorage.setItem("fc-v2-meal-day"', script)
+        self.assertIn('data-meals-filled', script)
+        self.assertIn("selectedDayFilled", script)
+        self.assertIn('weeklyIngredientsButton.disabled = weeklyIngredientCount === 0', script)
+        self.assertIn('id="weekly-ingredients-toggle-all"', template)
+        self.assertIn('id="weekly-ingredients-error"', template)
+        self.assertIn('weekly-ingredients-toggle-all")?.addEventListener("click"', script)
+        self.assertIn('weekly-ingredients-error', script)
 
 
 class V2ReminderHorizonWorkflowTests(unittest.TestCase):
