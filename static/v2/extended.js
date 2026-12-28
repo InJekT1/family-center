@@ -40,6 +40,12 @@
     summary.replaceChildren();
     const money=value=>Number(value||0).toLocaleString("ru-RU",{minimumFractionDigits:2,maximumFractionDigits:2})+" ₽";
     const number=value=>Number(value||0).toLocaleString("ru-RU",{maximumFractionDigits:1});
+    if(form.elements.current_mileage&&!form.elements.current_mileage.dataset.oilSync){
+      form.elements.current_mileage.addEventListener("input",()=>{
+        if(vehicleCreating||!activeVehicleId)form.elements.last_oil_mileage.value=form.elements.current_mileage.value||"0";
+      });
+      form.elements.current_mileage.dataset.oilSync="true";
+    }
     const setFormValues=item=>{
       ["name","make_model","plate","current_mileage","oil_interval","last_oil_mileage","tank_volume","avg_consumption","fuel_price","work_days_per_month","commute_one_way_km","weekend_km_per_month"].forEach(key=>{
         if(form.elements[key])form.elements[key].value=item?.[key]??({name:"",make_model:"",plate:"",current_mileage:0,oil_interval:10000,last_oil_mileage:0,tank_volume:55,avg_consumption:9.5,fuel_price:60,work_days_per_month:15,commute_one_way_km:0,weekend_km_per_month:0}[key]);
