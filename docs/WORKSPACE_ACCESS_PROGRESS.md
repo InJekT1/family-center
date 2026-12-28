@@ -18,7 +18,7 @@ Status legend:
 - [x] Workspace selector persists the selected owner and sends `X-Workspace-Owner-ID`.
 - [x] Access management UI for the eight permissions.
 - [ ] Shared access to a standalone (family-less) personal workspace remains blocked at the HTTP dependency until every module uses explicit owner scope and owner/guest E2E is complete.
-- [~] Tasks and calendar now use `workspace_owner_id` (with creator fallback for pre-migration/null rows) in standalone repository reads, including lists, detail, subtasks, series and agenda queries; guest-only queries filter to shared rows. Repository regression tests cover owner-vs-author separation. The family-less guest HTTP guard is intentionally still active.
+- [~] Tasks and calendar use `workspace_owner_id` (with creator fallback for pre-migration/null rows) in standalone reads. Family-scoped task detail/subtask/batch/series helpers now consistently filter private rows to their author or shared visibility; guest calendar series queries filter to shared events. Regression tests cover owner-vs-author separation and private-series isolation. The family-less guest HTTP guard is intentionally still active.
 - [~] Audit every endpoint and cross-module action for consistent owner/workspace context.
 
 ## 2. Personal-space data support
@@ -87,7 +87,7 @@ Status legend:
 - [x] CI run `52260878416` passed guest direct-chat creation and message exchange.
 - [x] CI run `52261369585` passed chat history retention and revoked-guest access denial.
 - [x] CI run `52268763777` passed all 50 workflow steps, including the incremental chat polling tests.
-- [~] New standalone task/calendar workspace-owner repository regression tests were added after that run; the next CI run must verify them before this scope change is considered covered.
+- [~] CI run `52270724258` is queued for the latest task/calendar privacy-filter regression batch; do not mark it verified until the run completes successfully.
 - [x] Session TTL configuration is clamped to 30–90 days.
 - [x] Auth dependency renews the session token and DB expiry within the 7-day renewal window, preserving the current session ID.
 - [x] Add regression coverage for renewal inside the 7-day window, no renewal outside it, stable session identity, DB expiry extension, revoked/expired sessions, and synchronized CSRF cookie lifetime.
