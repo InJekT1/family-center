@@ -1,11 +1,15 @@
 import unittest
+from itertools import product
 from types import SimpleNamespace
 
 from fastapi import HTTPException
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from app.v2.core.workspaces import WorkspaceContext, has_workspace_permission, require_module_access
+from app.v2.core.workspaces import (
+    MODULE_PERMISSION_FIELDS, WorkspaceContext, has_workspace_permission,
+    require_module_access,
+)
 from app.v2.modules.family.models import WorkspaceAccess
 
 
@@ -629,6 +633,41 @@ class WorkspaceAccessApiTests(unittest.TestCase):
         self.assertTrue(has_workspace_permission(member, "shopping"))
         self.assertTrue(has_workspace_permission(member, "recipes"))
         self.assertFalse(has_workspace_permission(member, "finance"))
+        self.assertTrue(has_workspace_permission(SimpleNamespace(), "finance"))
+
+
+    def test_all_256_workspace_permission_combinations_map_to_exact_modules(self):
+        permission_fields = tuple(dict.fromkeys(MODULE_PERMISSION_FIELDS.values()))
+        self.assertEqual(len(permission_fields), 8)
+        module_aliases = {"meals": "shopping"}
+        for values in product((False, True), repeat=len(permission_fields)):
+            granted = dict(zip(permission_fields, values))
+            permissions = {
+                module: granted[field]
+                for module, field in MODULE_PERMISSION_FIELDS.items()
+            }
+            member = SimpleNamespace(workspace_permissions=permissions)
+            for module, field in MODULE_PERMISSION_FIELDS.items():
+                expected = granted[field]
+                self.assertEqual(
+                    has_workspace_permission(member, module),
+                    expected,
+                    f"{module} must follow {field} in ACL combination {granted}",
+                )
+            self.assertEqual(
+                permissions["meals"], permissions["shopping"],
+                f"Meals must share the shopping permission: {granted}",
+            )
+            for module in module_aliases:
+                self.assertEqual(
+                    has_workspace_permission(member, module),
+                    granted[MODULE_PERMISSION_FIELDS[module]],
+                )
+
+        # A projected member with an incomplete ACL fails closed; an owner
+        # without a projected ACL remains unrestricted in their own workspace.
+        incomplete_member = SimpleNamespace(workspace_permissions={"shopping": True})
+        self.assertFalse(has_workspace_permission(incomplete_member, "finance"))
         self.assertTrue(has_workspace_permission(SimpleNamespace(), "finance"))
 
 
