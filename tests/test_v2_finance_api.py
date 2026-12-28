@@ -109,21 +109,22 @@ class V2FinanceApiTests(unittest.TestCase):
         personal = TestClient(self.app)
         try:
             csrf = self.login(personal, "standalone")
-            period = personal.get("/api/v2/finance/summary").json()["period"]
             with Session(self.engine) as db:
+                standalone_user = db.get(User, 4)
+                personal_period = finance_service.get_or_create_user_period(db, standalone_user)
                 db.add(WorkspaceAccess(
                     owner_id=4, member_id=1, can_finance=True, is_active=True,
                     invited_by=4,
                 ))
                 db.add_all([
                     FinanceTransaction(
-                        family_id=None, period_id=period["id"], user_id=4,
+                        family_id=None, period_id=personal_period.id, user_id=4,
                         workspace_owner_id=4, is_shared=True, entry_type="expense",
                         category="Личные расходы", amount=80, comment="",
                         is_personal=True, is_salary_contribution=False, author_name="Личное",
                     ),
                     FinanceTransaction(
-                        family_id=None, period_id=period["id"], user_id=4,
+                        family_id=None, period_id=personal_period.id, user_id=4,
                         workspace_owner_id=4, is_shared=True, entry_type="expense",
                         category="Общие расходы", amount=50, comment="",
                         is_personal=False, is_salary_contribution=False, author_name="Личное",
