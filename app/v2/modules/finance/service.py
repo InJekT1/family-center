@@ -611,7 +611,7 @@ def transfer_general_budget_to_fund(
         ))
         db.flush()
         db.add(FinanceAccountEntry(
-            family_id=user.family_id, account_id=destination.id, user_id=user.id,
+            family_id=user.family_id, workspace_owner_id=workspace_owner_id(user), account_id=destination.id, user_id=user.id,
             action="add", amount=amount, balance_after=destination_after,
             comment="Пополнение из общего бюджета",
         ))
@@ -647,7 +647,7 @@ def spend_shopping_fund(db: Session, user: User, account_id: int, amount: float,
         if balance_after is None:
             return None
         db.add(FinanceAccountEntry(
-            family_id=user.family_id, account_id=account_id, user_id=user.id,
+            family_id=user.family_id, workspace_owner_id=workspace_owner_id(user), account_id=account_id, user_id=user.id,
             action="subtract", amount=round(amount, 2), balance_after=balance_after,
             comment=comment[:300],
         ))
@@ -784,12 +784,12 @@ def transfer_between_accounts(db: Session, user: User, payload: FinanceAccountTr
         db.flush()
         db.add_all([
             FinanceAccountEntry(
-                family_id=user.family_id, account_id=source_id, user_id=user.id,
+                family_id=user.family_id, workspace_owner_id=workspace_owner_id(user), account_id=source_id, user_id=user.id,
                 action="subtract", amount=amount, balance_after=debited,
                 comment=payload.comment.strip(), transfer_id=transfer.id,
             ),
             FinanceAccountEntry(
-                family_id=user.family_id, account_id=destination_id, user_id=user.id,
+                family_id=user.family_id, workspace_owner_id=workspace_owner_id(user), account_id=destination_id, user_id=user.id,
                 action="add", amount=amount, balance_after=credited,
                 comment=payload.comment.strip(), transfer_id=transfer.id,
             ),
