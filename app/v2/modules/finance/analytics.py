@@ -7,7 +7,7 @@ from ...core.workspaces import workspace_owner_id
 from .models import FinanceMandatoryPayment, FinanceMandatoryPaymentRun, FinanceTransaction
 from .period_rules import month_day as _month_day
 from .common import get_or_create_current_period, get_or_create_user_period, list_transactions, serialize_period, _mandatory_scope
-from .account_service import list_mandatory, list_mandatory_runs
+from .account_service import list_mandatory
 
 
 def mandatory_overview(
