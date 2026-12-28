@@ -41,6 +41,10 @@ def _receipt_scope_clause(user: User):
     return _scope_clause(ShoppingReceipt, user)
 
 
+def store_scope_clause(user: User):
+    return _scope_clause(ShoppingStore, user)
+
+
 PRODUCT_CATALOG = [
     "Молоко", "Морковь", "Мука", "Макароны", "Масло сливочное", "Масло растительное",
     "Мясо", "Мандарины", "Мёд", "Майонез", "Мыло", "Мешки для мусора",
