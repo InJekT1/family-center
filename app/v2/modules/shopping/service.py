@@ -28,6 +28,11 @@ def _scope_clause(model, user: User):
         model, user, shared_only=bool(getattr(user, "workspace_is_guest", False))
     )
     if user.family_id is not None:
+        if getattr(user, "workspace_is_guest", False):
+            return or_(
+                and_(model.family_id == user.family_id, model.is_shared.is_(True)),
+                personal,
+            )
         return or_(model.family_id == user.family_id, personal)
     return personal
 
