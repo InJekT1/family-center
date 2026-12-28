@@ -25,7 +25,7 @@ class V2MigrationTests(unittest.TestCase):
             config = Config(str(root / "alembic.ini"))
             config.set_main_option("script_location", str(root / "migrations"))
             config.set_main_option("sqlalchemy.url", url)
-            self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ["0039_personal_child_measurements"])
+            self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ["0040_personal_vehicle_records"])
             command.upgrade(config, "head")
             created = set(inspect(engine).get_table_names())
             self.assertTrue({
@@ -71,6 +71,9 @@ class V2MigrationTests(unittest.TestCase):
             self.assertTrue(health_family_column["nullable"])
             measurement_family_column = next(column for column in inspect(engine).get_columns("child_measurements_v2") if column["name"] == "family_id")
             self.assertTrue(measurement_family_column["nullable"])
+            for table in ("vehicle_profiles_v2", "vehicle_logs_v2", "vehicle_maintenance_rules_v2"):
+                family_column = next(column for column in inspect(engine).get_columns(table) if column["name"] == "family_id")
+                self.assertTrue(family_column["nullable"], table)
             provenance_columns = {
                 column["name"] for column in inspect(engine).get_columns("legacy_record_maps_v2")
             }
