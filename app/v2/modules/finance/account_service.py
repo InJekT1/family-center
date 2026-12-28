@@ -122,48 +122,24 @@ def transfer_general_budget_to_fund(
                    if item.name == "Общий бюджет" and item.is_shared), None)
     if source is None:
         return None
-    if source.balance < amount:
-        raise ValueError("Недостаточно средств в общем бюджете для пополнения фонда")
-    source_scope = FinanceAccount.family_id == user.family_id if user.family_id else FinanceAccount.family_id.is_(None)
-    try:
-        source_after = db.execute(
-            update(FinanceAccount).where(
-                FinanceAccount.id == source.id, source_scope,
-                FinanceAccount.owner_id == source.owner_id,
-                FinanceAccount.balance >= amount,
-            ).values(balance=func.round(FinanceAccount.balance - amount, 2))
-            .returning(FinanceAccount.balance).execution_options(synchronize_session=False)
-        ).scalar_one_or_none()
-        if source_after is None:
-            raise ValueError("Недостаточно средств в общем бюджете для пополнения фонда")
-        destination_after = db.execute(
-            update(FinanceAccount).where(
-                FinanceAccount.id == destination.id, source_scope,
-                FinanceAccount.owner_id == destination.owner_id,
-                FinanceAccount.is_active.is_(True),
-            ).values(balance=func.round(FinanceAccount.balance + amount, 2))
-            .returning(FinanceAccount.balance).execution_options(synchronize_session=False)
-        ).scalar_one_or_none()
-        if destination_after is None:
-            raise ValueError("Не удалось пополнить выбранный фонд")
-        db.add(FinanceAccountEntry(
-            family_id=user.family_id, workspace_owner_id=workspace_owner_id(user), account_id=source.id, user_id=user.id,
-            action="subtract", amount=amount, balance_after=source_after,
+    transfer = transfer_between_accounts(
+        db, user,
+        FinanceAccountTransferCreate(
+            source_account_id=source.id,
+            destination_account_id=destination.id,
+            amount=amount,
             comment="Перевод в фонд " + destination.name,
-        ))
-        db.flush()
-        db.add(FinanceAccountEntry(
-            family_id=user.family_id, workspace_owner_id=workspace_owner_id(user), account_id=destination.id, user_id=user.id,
-            action="add", amount=amount, balance_after=destination_after,
-            comment="Пополнение из общего бюджета",
-        ))
-        db.commit()
-    except Exception:
-        db.rollback()
-        raise
-    return {"account_id": destination.id, "name": destination.name,
-            "balance": round(destination_after, 2),
-            "general_budget_balance": round(source_after, 2)}
+        ),
+    )
+    if transfer is None:
+        return None
+    return {
+        "account_id": destination.id,
+        "name": destination.name,
+        "balance": round(transfer["destination_balance"], 2),
+        "general_budget_balance": round(transfer["source_balance"], 2),
+        "transfer_id": transfer["id"],
+    }
 
 
 def spend_shopping_fund(db: Session, user: User, account_id: int, amount: float, comment: str = ""):
