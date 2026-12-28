@@ -506,5 +506,61 @@ class WorkspaceAccessApiTests(unittest.TestCase):
             guest.close()
 
 
+    def test_guest_personal_home_and_health_records_do_not_follow_them_into_owner_workspace(self):
+        headers = {"x-csrf-token": self.csrf}
+        private_home = self.client.post("/api/v2/home/items", headers=headers, json={
+            "item_name": "Личная вещь владельца", "is_shared": False,
+        })
+        shared_home = self.client.post("/api/v2/home/items", headers=headers, json={
+            "item_name": "Общая вещь семьи", "is_shared": True,
+        })
+        private_health = self.client.post("/api/v2/health/records", headers=headers, json={
+            "member_name": "Владелец", "record_type": "note",
+            "title": "Личная запись владельца", "is_shared": False,
+        })
+        shared_health = self.client.post("/api/v2/health/records", headers=headers, json={
+            "member_name": "Семья", "record_type": "note",
+            "title": "Общая запись семьи", "is_shared": True,
+        })
+        self.assertEqual(private_home.status_code, 201, private_home.text)
+        self.assertEqual(shared_home.status_code, 201, shared_home.text)
+        self.assertEqual(private_health.status_code, 201, private_health.text)
+        self.assertEqual(shared_health.status_code, 201, shared_health.text)
+
+        granted = self.client.post("/api/v2/workspaces/access", headers=headers, json={
+            "username": "workspace-guest", "can_home": True, "can_health": True,
+        })
+        self.assertEqual(granted.status_code, 201, granted.text)
+
+        guest = self.client.__class__(self.app)
+        try:
+            guest_csrf = self._login(guest, "workspace-guest")
+            own_home = guest.post("/api/v2/home/items", headers={"x-csrf-token": guest_csrf}, json={
+                "item_name": "Личная вещь гостя", "is_shared": False,
+            })
+            own_health = guest.post("/api/v2/health/records", headers={"x-csrf-token": guest_csrf}, json={
+                "member_name": "Гость", "record_type": "note",
+                "title": "Личная запись гостя", "is_shared": False,
+            })
+            self.assertEqual(own_home.status_code, 201, own_home.text)
+            self.assertEqual(own_health.status_code, 201, own_health.text)
+
+            selected = {"X-Workspace-Owner-ID": "101"}
+            home = guest.get("/api/v2/home/items", headers=selected)
+            health = guest.get("/api/v2/health/records", headers=selected)
+            self.assertEqual(home.status_code, 200, home.text)
+            self.assertEqual(health.status_code, 200, health.text)
+            self.assertEqual(
+                {item["item_name"] for item in home.json()["items"]},
+                {"Общая вещь семьи"},
+            )
+            self.assertEqual(
+                {item["title"] for item in health.json()["items"]},
+                {"Общая запись семьи"},
+            )
+        finally:
+            guest.close()
+
+
 if __name__ == "__main__":
     unittest.main()
