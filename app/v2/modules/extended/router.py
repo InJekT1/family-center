@@ -612,7 +612,10 @@ def build_extended_router(session_dependency):
                         amount=payload.amount, comment=payload.title, occurred_on=payload.event_date,
                         is_shared=vehicle.is_shared),
                     request.app.state.settings.timezone_name,
-                    commit=False,
+                    commit=False, use_scope_override=True,
+                    scope_family_id=vehicle.family_id,
+                    scope_workspace_owner_id=vehicle.workspace_owner_id,
+                    scope_is_personal=(vehicle.family_id is None and not getattr(user, "workspace_is_guest", False)),
                 )
             except ValueError as exc:
                 db.rollback()
