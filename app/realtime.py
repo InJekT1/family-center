@@ -222,13 +222,17 @@ def run_auto_migrations(target_engine=engine, create_backup=True):
         backup_path = _backup_sqlite_database(target_engine)
 
     with target_engine.begin() as conn:
+        # Apply only migrations whose table exists and whose column is absent.
+        # Some deployments initialize the legacy app before V2 model metadata
+        # is imported; skipping a not-yet-created V2 table keeps startup safe.
         for stmt in alter_statements:
-            try:
-                conn.execute(text(stmt))
-            except Exception as exc:
-                # Повторный запуск миграций штатен; остальные ошибки нельзя скрывать.
-                if "duplicate column name" not in str(exc).lower():
-                    raise
+            parts = stmt.split()
+            if len(parts) < 6 or parts[0].upper() != "ALTER" or parts[1].upper() != "TABLE":
+                continue
+            table_name, column_name = parts[2], parts[5]
+            if table_name not in existing_columns or column_name in existing_columns[table_name]:
+                continue
+            conn.execute(text(stmt))
         for stmt in index_statements:
             conn.execute(text(stmt))
 
