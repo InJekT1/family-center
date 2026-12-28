@@ -334,6 +334,7 @@ class V2FinanceApiTests(unittest.TestCase):
             json={"action": "add", "amount": 1000}, headers=self.headers(),
         )
 
+        summary_before_transfer = self.client.get("/api/v2/finance/summary").json()
         response = self.client.post("/api/v2/finance/accounts/transfer", json={
             "source_account_id": source.json()["id"],
             "destination_account_id": destination.json()["id"],
@@ -355,6 +356,20 @@ class V2FinanceApiTests(unittest.TestCase):
         self.assertEqual(credit["action"], "add")
         self.assertEqual(debit["transfer_id"], credit["transfer_id"])
         self.assertEqual(debit["transfer_id"], response.json()["id"])
+        self.assertEqual(debit["amount"], 250.5)
+        self.assertEqual(credit["amount"], 250.5)
+        summary_after_transfer = self.client.get("/api/v2/finance/summary").json()
+        self.assertEqual(summary_after_transfer["income"], summary_before_transfer["income"])
+        self.assertEqual(summary_after_transfer["expense"], summary_before_transfer["expense"])
+        with Session(self.engine) as db:
+            transfer_rows = db.query(FinanceAccountTransfer).filter(
+                FinanceAccountTransfer.id == response.json()["id"]
+            ).count()
+            ledger_rows = db.query(FinanceAccountEntry).filter(
+                FinanceAccountEntry.transfer_id == response.json()["id"]
+            ).count()
+            self.assertEqual(transfer_rows, 1)
+            self.assertEqual(ledger_rows, 2)
 
     def test_transfer_rejects_insufficient_funds_and_inaccessible_accounts(self):
         source = self.client.post("/api/v2/finance/accounts", json={
