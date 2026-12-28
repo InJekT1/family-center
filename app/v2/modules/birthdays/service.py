@@ -68,7 +68,7 @@ def update_birthday(db: Session, user: User, birthday_id: int, payload: Birthday
     item.gift_ideas = payload.gift_ideas.strip()
     item.is_shared = payload.is_shared
     result = serialize_birthday(repository.save(db, item))
-    result["is_owner"] = True
+    result["is_owner"] = item.owner_id == user.id
     return result
 
 
