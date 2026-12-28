@@ -4,6 +4,7 @@ from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from ...modules.identity.models import User
+from ...core.workspaces import personal_workspace_scope, workspace_owner_id as resolve_workspace_owner_id
 from ...modules.finance.models import FinanceTransaction
 from ...modules.finance.service import get_or_create_current_period
 from .models import ShoppingItem, ShoppingReceipt, ShoppingReceiptLine, ShoppingStore
@@ -19,30 +20,16 @@ def _can_manage_shared_shopping(user: User) -> bool:
 
 
 def _workspace_owner_id(user: User) -> int:
-    return int(getattr(user, "workspace_owner_id", user.id) or user.id)
+    return resolve_workspace_owner_id(user)
 
 
 def _scope_clause(model, user: User):
-    owner_id = _workspace_owner_id(user)
-    owner_scope = model.workspace_owner_id == owner_id
-    if getattr(user, "workspace_is_guest", False):
-        owner_scope = and_(owner_scope, model.is_shared.is_(True))
-    personal = and_(model.family_id.is_(None), owner_scope)
+    personal = personal_workspace_scope(
+        model, user, shared_only=bool(getattr(user, "workspace_is_guest", False))
+    )
     if user.family_id is not None:
         return or_(model.family_id == user.family_id, personal)
     return personal
-
-
-def shopping_scope_clause(model, user: User):
-    return _scope_clause(model, user)
-
-
-def _receipt_scope_clause(user: User):
-    return _scope_clause(ShoppingReceipt, user)
-
-
-def store_scope_clause(user: User):
-    return _scope_clause(ShoppingStore, user)
 
 
 PRODUCT_CATALOG = [
